@@ -223,3 +223,13 @@ test('the broker requires the Nod token, keeps no execution data and sends only 
   });
   assert.equal(send.parameters.options.redirect.redirect.followRedirects, false);
 });
+
+test('the traces definition carries Mute workflow, credential and webhook names', () => {
+  assert.equal(tracesWorkflow.path, 'mute/traces');
+  assert.equal(tracesWorkflow.credentialName, 'mute LangSmith traces');
+  assert.equal(tracesWorkflow.webhookCredentialName, 'mute traces webhook');
+  const receive = tracesWorkflowDefinition().nodes.find((node) => node.name === 'Receive trace');
+  assert.equal(receive.webhookId, 'mute-traces');
+  assert.equal(receive.parameters.path, 'mute/traces');
+  assert.equal(receive.parameters.authentication, 'headerAuth');
+});

@@ -5,6 +5,7 @@ import {
   checkFeedback,
   feedbackReceipt,
   feedbackWorkflow,
+  feedbackWorkflowCode,
   feedbackWorkflowNodes,
   formatFeedbackIssue,
   hashFeedback,
@@ -537,4 +538,14 @@ test('private upload preserves bytes and returned headers without forwarding API
     Object.assign(changed.body.data.fileUpload.uploadFile, change);
     assert.throws(() => prepareFeedbackUpload(changed, request.files[0], request, hashFeedback));
   }
+});
+
+test('the feedback definition carries Mute workflow and webhook names', () => {
+  assert.equal(feedbackWorkflow.path, 'mute/feedback');
+  const receive = feedbackWorkflowNodes().find((node) => node.name === 'Receive feedback');
+  assert.equal(receive.webhookId, 'mute-feedback');
+  assert.equal(receive.parameters.path, 'mute/feedback');
+  assert.ok(feedbackWorkflowCode().includes("workflow('mute-feedback','Mute Feedback')"));
+  const draft = feedbackWorkflowNodes().find((node) => node.name === 'Draft Linear issue');
+  assert.equal(draft.parameters.options.textFormat.textOptions.name, 'mute_feedback_issue');
 });

@@ -7,7 +7,7 @@ const request = trigger({
     name: 'Mute onboarding email submitted',
     parameters: {
       httpMethod: 'POST',
-      path: 'nod/onboarding-updates',
+      path: 'mute/onboarding-updates',
       authentication: 'none',
       responseMode: 'responseNode',
       options: {},
@@ -70,7 +70,7 @@ const upsert = node({
   type: 'n8n-nodes-base.customerIo',
   version: 1,
   config: {
-    name: 'Upsert Nod subscriber',
+    name: 'Upsert Mute subscriber',
     parameters: {
       resource: 'customer',
       operation: 'upsert',
@@ -80,7 +80,7 @@ const upsert = node({
         '{{ JSON.stringify({ email: $json.email, mute_updates_email_consent: true, mute_updates_email_consent_at: $json.consent_at, mute_updates_email_consent_version: $json.consent_version, mute_updates_email_consent_text: $json.consent_text, mute_updates_email_consent_privacy_url: $json.consent_privacy_url, nod_updates_email_consent: true, nod_updates_email_consent_at: $json.consent_at, nod_updates_email_consent_version: $json.consent_version, nod_updates_email_consent_text: $json.consent_text, nod_updates_email_consent_privacy_url: $json.consent_privacy_url, ...($json.profile ?? {}) }) }}',
       ),
     },
-    credentials: { customerIoApi: newCredential('Customer.io account 5') },
+    credentials: { customerIoApi: newCredential('mute onboarding updates') },
     onError: 'continueErrorOutput',
     position: [840, 200],
   },
@@ -132,7 +132,7 @@ const unavailable = node({
   output: [{ ok: false, error: 'unavailable' }],
 });
 
-export default workflow('nod-onboarding-updates', 'Mute onboarding updates')
+export default workflow('mute-onboarding-updates', 'Mute onboarding updates')
   .add(request)
   .to(validate)
   .to(accepted.onTrue(upsert.to(ok)).onFalse(bad))

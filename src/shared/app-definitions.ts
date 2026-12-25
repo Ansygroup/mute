@@ -1,7 +1,20 @@
 import { z } from 'zod';
 
-export const appSchemaId = 'https://nod.n8n.io/docs/schemas/apps/v1/app.schema.json';
-export const appContractSchemaId = 'https://nod.n8n.io/docs/schemas/apps/v1/contract.schema.json';
+// The legacy ids are upstream's, and every app file written so far carries one. The future
+// ids are Mute's own, under a host that does not resolve yet (see
+// src/providers/attribution.ts), so nothing may write them until that host serves these
+// schemas: an editor following a dead $schema URL gets no schema at all. Both are accepted
+// now, so the day DNS and hosting exist, writers can flip to the future ids and every
+// legacy file keeps parsing. Until then the exported ids below stay legacy, and they are
+// what scripts/create-app.ts writes and scripts/app-schemas.ts publishes as $id.
+export const legacyAppSchemaId = 'https://nod.n8n.io/docs/schemas/apps/v1/app.schema.json';
+export const legacyAppContractSchemaId =
+  'https://nod.n8n.io/docs/schemas/apps/v1/contract.schema.json';
+export const futureAppSchemaId = 'https://mute.ansygroup.com/docs/schemas/apps/v1/app.schema.json';
+export const futureAppContractSchemaId =
+  'https://mute.ansygroup.com/docs/schemas/apps/v1/contract.schema.json';
+export const appSchemaId = legacyAppSchemaId;
+export const appContractSchemaId = legacyAppContractSchemaId;
 
 export const appExtensionSchema = z.strictObject({ app: z.literal('./io.mute.mute/app.json') });
 
@@ -190,7 +203,7 @@ export const appConnectionSchema = z.union([
 ]);
 
 export const appDefinitionSchema = z.strictObject({
-  $schema: z.literal(appSchemaId),
+  $schema: z.enum([legacyAppSchemaId, futureAppSchemaId]),
   displayName: name(80),
   icon: z
     .string()
@@ -204,7 +217,7 @@ export const appDefinitionSchema = z.strictObject({
 });
 
 const contractBase = {
-  $schema: z.literal(appContractSchemaId),
+  $schema: z.enum([legacyAppContractSchemaId, futureAppContractSchemaId]),
   source: httpsUrl,
   output: z.json(),
 };

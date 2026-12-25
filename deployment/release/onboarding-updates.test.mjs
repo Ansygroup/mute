@@ -80,6 +80,14 @@ test('onboarding workflow accepts only consented email and fixed answer choices'
     assert.equal(validate(invalid).valid, false);
 });
 
+test('the onboarding definition carries Mute workflow, credential and webhook names', async () => {
+  const text = await readFile(new URL('./onboarding-updates.workflow.ts', import.meta.url), 'utf8');
+  assert.ok(text.includes("path: 'mute/onboarding-updates'"));
+  assert.ok(text.includes("workflow('mute-onboarding-updates', 'Mute onboarding updates')"));
+  assert.ok(text.includes("newCredential('mute onboarding updates')"));
+  assert.ok(text.includes("name: 'Upsert Mute subscriber'"));
+});
+
 test('onboarding workflow dual-writes Customer.io consent fields under both spellings', () => {
   // Transitional: mute_* is the stored key now; the legacy spelling stays with
   // identical values until Customer.io readers are confirmed on the new keys.

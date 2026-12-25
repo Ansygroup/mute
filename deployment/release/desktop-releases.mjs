@@ -6,6 +6,13 @@ import { createHash } from 'node:crypto';
 // Environment and the workflow refuses to generate without it rather than falling back to n8n.
 export const releaseBase = () => process.env.MUTE_RELEASE_BASE?.trim() ?? '';
 
+// The GitHub credential this workflow reads releases with, in the instance it is published
+// to. It used to be a credential id from upstream's instance, written into this file, which
+// would have pointed a fresh import at a credential Mute does not own. The id is required
+// from the environment instead, like the address above, and generation refuses without it.
+export const releaseCredentialId = () =>
+  process.env.MUTE_RELEASE_GITHUB_CREDENTIAL_ID?.trim() ?? '';
+
 /** The address the generated workflow answers on, or an empty string when none is configured. */
 export const base = releaseBase();
 
@@ -358,7 +365,11 @@ export function workflowNodes() {
     throw new Error(
       'Set MUTE_RELEASE_BASE to the address this release workflow is served from before generating it.',
     );
-  const credentials = { githubApi: { id: 'MMbt6yeENYWprLlw', name: 'nod Releases' } };
+  if (!releaseCredentialId())
+    throw new Error(
+      'Set MUTE_RELEASE_GITHUB_CREDENTIAL_ID to the GitHub credential in your own instance before generating this workflow.',
+    );
+  const credentials = { githubApi: { id: releaseCredentialId(), name: 'mute Releases' } };
   const response = { fullResponse: true, neverError: true, responseFormat: 'json' };
   const options = {
     timeout: 8000,
@@ -392,10 +403,10 @@ export function workflowNodes() {
     name,
     type: 'n8n-nodes-base.webhook',
     typeVersion: 2.1,
-    webhookId: 'nod',
+    webhookId: 'mute',
     parameters: {
       httpMethod: 'GET',
-      path: path.includes(':') ? `desktop/${path}` : `nod/desktop/${path}`,
+      path: path.includes(':') ? `desktop/${path}` : `mute/desktop/${path}`,
       authentication: 'none',
       responseMode: 'responseNode',
       options: {},
@@ -582,6 +593,6 @@ export function workflowCode() {
         `const n${index} = ${index < 5 ? 'trigger' : type === 'n8n-nodes-base.if' ? 'ifElse' : 'node'}(${literal({ ...(type === 'n8n-nodes-base.if' ? {} : { type }), version: typeVersion, config, output })});`,
     )
     .join('\n');
-  return `import { workflow, node, trigger, ifElse, expr } from '@n8n/workflow-sdk';\n${declarations}\nexport default workflow('nod-desktop-releases','Nod Desktop Releases')\n.add(n0).to(n5).to(n6.onTrue(n7.to(n8).to(n9)).onFalse(n12))\n.add(n9.onTrue(n10.to(n11).to(n12)).onFalse(n12))
+  return `import { workflow, node, trigger, ifElse, expr } from '@n8n/workflow-sdk';\n${declarations}\nexport default workflow('mute-desktop-releases','Mute Desktop Releases')\n.add(n0).to(n5).to(n6.onTrue(n7.to(n8).to(n9)).onFalse(n12))\n.add(n9.onTrue(n10.to(n11).to(n12)).onFalse(n12))
 .add(n1).to(n5).add(n2).to(n5).add(n3).to(n5).add(n4).to(n5)\n.group('Serve published desktop assets',[n5,n6,n7,n8,n9,n10,n11,n12],{description:'Validate fixed-repository release and asset identities, then return metadata, an exact update feed, or a temporary asset redirect.'});\n`;
 }

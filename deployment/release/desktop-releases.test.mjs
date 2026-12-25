@@ -9,6 +9,7 @@ import test from 'node:test';
 // Their expected URLs.
 const base = 'https://releases.example.test/mute/desktop';
 process.env.MUTE_RELEASE_BASE = base;
+process.env.MUTE_RELEASE_GITHUB_CREDENTIAL_ID = 'synthetic-credential-id';
 import {
   createDesktopUpdater,
   createUpdateSource,
@@ -18,6 +19,7 @@ import {
   checkRedirect,
   checkRequest,
   releaseResponse,
+  workflowCode,
   workflowNodes,
 } from './desktop-releases.mjs';
 
@@ -539,4 +541,27 @@ test('a bundle update address is honoured only on the host this build trusts', (
     undefined,
   );
   assert.equal(trustedUpdateSource('not a url', configured), undefined);
+});
+
+test('the release workflow refuses to generate without a credential from our own instance', () => {
+  const saved = process.env.MUTE_RELEASE_GITHUB_CREDENTIAL_ID;
+  delete process.env.MUTE_RELEASE_GITHUB_CREDENTIAL_ID;
+  try {
+    assert.throws(() => workflowNodes(), /Set MUTE_RELEASE_GITHUB_CREDENTIAL_ID/);
+  } finally {
+    process.env.MUTE_RELEASE_GITHUB_CREDENTIAL_ID = saved;
+  }
+});
+
+test('the release definition carries Mute workflow, credential and webhook names', () => {
+  const nodes = workflowNodes();
+  const triggers = nodes.filter((node) => node.type === 'n8n-nodes-base.webhook');
+  assert.ok(triggers.length > 0);
+  for (const trigger of triggers) assert.equal(trigger.webhookId, 'mute');
+  assert.equal(triggers[0].parameters.path, 'mute/desktop/releases');
+  for (const node of nodes.filter((entry) => entry.credentials))
+    assert.deepEqual(node.credentials, {
+      githubApi: { id: 'synthetic-credential-id', name: 'mute Releases' },
+    });
+  assert.ok(workflowCode().includes("workflow('mute-desktop-releases','Mute Desktop Releases')"));
 });
