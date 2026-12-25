@@ -30,6 +30,9 @@ function attempt(
     toolErrors: 0,
     firstReplySeconds: null,
     judgeCostUsd: null,
+    final: '',
+    transcript: '',
+    groundTruth: '',
   };
 }
 
