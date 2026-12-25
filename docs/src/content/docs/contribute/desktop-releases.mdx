@@ -52,3 +52,19 @@ The entries from 0.10.7 to 0.10.25 were reconstructed after the fact from the co
 ## Signing
 
 Published builds are unsigned. `signing.mode` in the release manifest is `unsigned`, Windows shows its SmartScreen warning the first time the installer runs, and the in-app updater refuses an unsigned build, so an update today means running the new installer. `deployment/release/install.ps1` installs an unsigned release after checking every file against the manifest's SHA-256 hashes. A signing identity of this project's own is still outstanding; when it exists, its certificate hash is pinned in `deployment/release/signing.txt` and the manifest names `artifact-signing`.
+
+### macOS
+
+No macOS artifact is published, so nothing in this path signs, notarizes or checks one. That is the whole of the current state: `windows-build` on a tag publishes the Windows x64 installer and its runtime pack, and there is no `.dmg` on any release to verify.
+
+The macOS build exists as a command you run on a Mac. `node desktop/scripts/build-app.mjs --release` refuses to start without the identity it needs: `MUTE_SIGNING_MODE`, `MUTE_SIGNING_IDENTITY`, `MUTE_SIGNING_KEYCHAIN` and `MUTE_SIGNING_CERTIFICATE_SHA256`, plus `MUTE_APPLE_TEAM_ID` and `MUTE_NOTARY_PROFILE` in `developer-id` mode, with the identity in the form `Developer ID Application: <name> (<TEAMID>)`. When it does run it signs, submits to the notary, staples the ticket and then checks its own work: `codesign --verify --deep --strict`, `xcrun stapler validate` and `spctl --assess --type execute`. A local preview (`--full`, no `--release`) is ad-hoc signed and not notarized, and says so in its own output.
+
+The moment a macOS artifact is published, three commands belong in the publish step, run against the exact file being uploaded, and a build with the identity absent has to fail rather than ship:
+
+```sh title="Terminal"
+codesign --verify --deep --strict --verbose=4 dist/desktop/Mute.app
+xcrun stapler validate dist/desktop/Mute.app
+spctl --assess --type execute --verbose=4 dist/desktop/Mute.app
+```
+
+That refusal is the check that matters. A build that signs when it can and publishes when it cannot is the shape that ships an unsigned bundle the first time the identity is missing, and the only person who finds out is the one who downloaded it.
