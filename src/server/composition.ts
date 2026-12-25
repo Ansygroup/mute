@@ -4180,11 +4180,14 @@ async function initializeApplication(
     if (localModel && !adapters.model.configured)
       void localModel
         .prepare()
-        // The row that makes the install answerable is built from this status, so the read is
-        // refreshed the moment the model is up: otherwise the first screen keeps its banner until
-        // the app is restarted, which is the failure this road exists to remove.
-        .then((status) => {
-          if (status.ready) void adapters.models?.reload();
+        // Every settled phase reloads, not only a ready one. The row that makes the install
+        // answerable is built from this status, and the models service takes the road's report into
+        // its snapshot, so a phase that never reloads is a phase the screen never sees: a machine
+        // that cannot run the model said so once and then showed "setting up a model" for the rest
+        // of the session, which is the one state a keyless person is stuck in and the one sentence
+        // that would tell them why. A reload also tells the client.
+        .then(() => {
+          void adapters.models?.reload();
         })
         .catch((error) => logFailure('local_model_prepare', error));
     return activity.start();
