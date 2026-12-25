@@ -8,13 +8,46 @@ The entries from 0.10.3 down are the history of the project Mute started from, u
 
 ## 0.10.29 - 2026-12-25
 
+### Features
+
+- **local-model:** LlmReady answers yes for a ready local model, so a keyless install can type. [commit](https://github.com/Ansygroup/mute/commit/48d6fc91f45cbd5a74aaa58f826fbfbccb0e575a) (48d6fc9)
+- **local-model:** The keyless row is built when the phase is ready. [commit](https://github.com/Ansygroup/mute/commit/3bd33f70a472a25ef3988d518a86ac2bfb39c4a3) (3bd33f7)
+- **state:** The turn's answer is on the state, not inferred from the status. [commit](https://github.com/Ansygroup/mute/commit/7408fdc829b960675f3247eaec7b76bcc7ce6bda) (7408fdc)
+
 ### Fixes
 
-- **turns:** A turn that answered is finished on the state, not inferred from its status. The answer is on `/api/state` as `answeredAt`, so a reply that landed stops reading as work still running. [commit](https://github.com/Ansygroup/mute/commit/d2d7520e2968150a09ba65dc5b115c2c1561ce5a) (d2d7520)
+- **models:** One home-root resolver, so an install that has only the old tree keeps it. [commit](https://github.com/Ansygroup/mute/commit/ddc749f6670c47159bd2a69131e3b7750b9301a1) (ddc749f)
+- **settings:** The jump still happens where scrollTo is missing, and a case proves the throw. [commit](https://github.com/Ansygroup/mute/commit/35be9e77ea9207d679776c20527f08ccef85e9f8) (35be9e7)
+- **chat:** The held line follows the newest turn, and only when the model is what it waits on. [commit](https://github.com/Ansygroup/mute/commit/37057f02609df76d82b773fa439bf873ef37d87a) (37057f0)
+- **first setup:** Whichever of the two arrivals lands second does the handoff, and the test names both call sites. [commit](https://github.com/Ansygroup/mute/commit/c8fc23c301293929629297a5d436156c20d91c2c) (c8fc23c)
+- **live-turn:** The composer is a circle until it is opened, so wait for the circle. [commit](https://github.com/Ansygroup/mute/commit/cfb0dd09fc7acca647c9177d60ccdea0d3cb26c8) (cfb0dd0)
+- **local-model:** LlmReady answers yes for a road that is still coming, not only a ready one. [commit](https://github.com/Ansygroup/mute/commit/abe446a2181e5330208b41f8a8124dab08edd18c) (abe446a)
+- **local-model:** A hold is a state the turn can see, not a silent absence. [commit](https://github.com/Ansygroup/mute/commit/a7a9a67082a1fd72d5976fd540ab18a7876f69b1) (a7a9a67)
+
+### Other changes
+
+- Main reports a version ahead of the published release, not behind it. [commit](https://github.com/Ansygroup/mute/commit/2fdcf34c91aaa7824f700a8b7d438ebe9aaf4866) (2fdcf34)
+- A deadline must never cover the only way back to a working app. [commit](https://github.com/Ansygroup/mute/commit/37dff2bd4fff6aaa1eb857a10350aede1c21f262) (37dff2b)
+- Say what a red launch step means, with the three causes and their runs. [commit](https://github.com/Ansygroup/mute/commit/9f3df2f06bdfd36e1298bcbb8f185eea01ce7db3) (9f3df2f)
+- Split the stack on a newline, not on a backslash. [commit](https://github.com/Ansygroup/mute/commit/a2c05b51d6ab31365277e7cc4817061f2ecf87f2) (a2c05b5)
+- Record what the gate saw when the chat window is created. [commit](https://github.com/Ansygroup/mute/commit/2e73236789458e925ad924f18a5bd9d6a3fa7b56) (2e73236)
+- The live-turn check accepts either composer state after a turn. [commit](https://github.com/Ansygroup/mute/commit/6e5f047ec9efeee8021b2abdec075b42ca2354df) (6e5f047)
+- The thread fixture can express work that swallows an abort. [commit](https://github.com/Ansygroup/mute/commit/e94a98a90fcb8cd5710f2fe2d493151278d74731) (e94a98a)
+
+<details>
+<summary>Maintenance (5 changes)</summary>
+
+- **capabilities:** Browser testCount 155 on main's own formatting. [commit](https://github.com/Ansygroup/mute/commit/9b55ecd437d0e540d7521239681eb894d05d527f) (9b55ecd)
+- **capabilities:** The Browser test count is 155, which is what the files hold. [commit](https://github.com/Ansygroup/mute/commit/068d01a75d7c18f6326e461ca91fbc88cde9f844) (068d01a)
+- **model-hold:** Hold the keyless road open with a test, not an expression in composition. [commit](https://github.com/Ansygroup/mute/commit/9e4a1b78da57712d53829016ad43a25c28296e2b) (9e4a1b7)
+- **windows:** When the composer never appears, say what the page actually served. [commit](https://github.com/Ansygroup/mute/commit/f8a58298f811ae832a2a1578adcae288d809861e) (f8a5829)
+- **server:** Prettier on thread.ts. [commit](https://github.com/Ansygroup/mute/commit/feb8b772163fdf4e7bcca732661af5ff6b4d34c2) (feb8b77)
+
+</details>
 
 ### What this release does not prove
 
-Nothing in this build has been shown, on Windows, to answer a message on a first run. The check that would show it runs against published files, so it can only be run after this release exists. That is owed, not done, and it is the first thing the next build measures.
+Nothing in this build has been shown, on Windows, to answer a message on a first run. The check that would show it runs against published files, so it can only run after this release exists. That is owed, not done, and it is the first thing the next build measures.
 
 A keyless install still cannot complete a turn: the free tier's only road takes 27 characters and the request is thousands, and the sentence a person reads names a key rather than the length. The fix is written and not in this build.
 
