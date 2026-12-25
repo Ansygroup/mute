@@ -137,6 +137,53 @@ export function writtenPaths(text: string): string[] {
   return [...new Set(paths)];
 }
 
+/**
+ * Words that turn the sentence into an admission rather than a report: the thing was not done.
+ *
+ * The sibling of a claim. A claim says it happened; an admission says it did not, and the runtime
+ * uses it only when no tool call succeeded, so it is the turn's own account of why nothing
+ * happened. It reads an admission and an action in the same sentence, because "I couldn't find
+ * that in the notes" is an answer, not a failure to act.
+ */
+const ADMISSION =
+  /\b(?:could(?:n't| not)|(?:was|were)(?:n't| not) able to|unable to|did(?:n't| not)|failed to|(?:has|have) not been able to)\b/i;
+
+/*
+ * Only the turn's own account counts. "The mailbox couldn't take it" describes the world; "I could
+ * not send it" is the turn saying it did not do the thing.
+ */
+const FIRST_PERSON = /\b(?:I|I'm|I've|I'd|I'll|we|we're|we've)\b/;
+
+/*
+ * A sentence that asks for the owner's yes is not an admission of failure: the turn is waiting for
+ * him, not reporting that it gave up. "I can't share it without your approval" was read as a
+ * failure and marked the turn as having given up while it was asking.
+ */
+const ASKS_FOR_APPROVAL =
+  /\b(?:without your (?:approval|permission|say-so|go-ahead)|your (?:approval|permission|say-so|go-ahead)|if you (?:approve|confirm|agree|want)|once you (?:approve|confirm|agree)|let me know|say the word|waiting for your)\b/i;
+
+/**
+ * The same actions as the infinitive, because an admission is phrased "could not <do>": a reply
+ * says "I could not send it", never "I could not sent it". Verbs of finding and knowing are
+ * deliberately absent: "I couldn't find that in the notes" is an answer, not a failure to act.
+ */
+const ACTION_INFINITIVE =
+  /\b(?:add|archive|book|cancel|charge|confirm|create|delete|disable|download|enable|file|install|log|move|order|organi[sz]e|pay|post|publish|record|remove|rename|reserve|save|schedule|send|set|share|sort|star|update|upload|write)\b/i;
+
+/** Every sentence in which the reply says the action did not happen. */
+export function admittedFailures(text: string): string[] {
+  const admissions: string[] = [];
+  for (const sentence of sentences(text)) {
+    if (NOT_A_CLAIM_OPENER.test(sentence)) continue;
+    if (!FIRST_PERSON.test(sentence) || ASKS_FOR_APPROVAL.test(sentence)) continue;
+    const admission = ADMISSION.exec(sentence);
+    if (!admission) continue;
+    if (!ACTION_INFINITIVE.test(sentence.slice(admission.index))) continue;
+    admissions.push(sentence);
+  }
+  return [...new Set(admissions)];
+}
+
 export type ToolOutcome = { name: string; ok: boolean };
 
 /**

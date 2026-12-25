@@ -6,6 +6,8 @@
    server already speaks to the app's push-to-talk, written once for the frame:
 
      GET  /api/transcription/status          can this build hear at all
+     GET  /api/speech                        is the recogniser on disk, and how far along
+     POST /api/speech/prepare                fetch it now, before the first hold
      POST /api/transcription/sessions        open one
      POST /api/transcription/sessions/:id/chunks   one window of audio, as base64
      POST /api/transcription/sessions/:id/stop     close it
@@ -14,9 +16,22 @@
    a decoder needs; each window is its own recorder and its own request. The pure parts
    are exported so they can be tested without a microphone. */
 
+/** What the status read says. A read that did not arrive is not a build that cannot hear. */
+export type HearStatus = 'yes' | 'no' | 'unreachable';
+
+/** Whether the recogniser is on this machine, and how far a first-use download has come. */
+export type HearInput = {
+  state: 'ready' | 'not_downloaded' | 'downloading' | 'failed';
+  progress?: number;
+};
+
 export type Hear = {
-  /** Whether this build can hear: the status read, once. */
-  status(): Promise<boolean>;
+  /** Whether this build can hear, once per read. */
+  status(): Promise<HearStatus>;
+  /** The recogniser's own state, so a download can start before the first hold. */
+  input(): Promise<HearInput>;
+  /** Starts that download. Resolves when the request is answered, not when the model is here. */
+  prepare(): Promise<void>;
   /** Opens a session and records until stop(). Each heard line arrives as it lands. */
   start(onLine: (text: string) => void): Promise<void>;
   /** Stops recording, waits for the last window to land, and closes the session. */
@@ -54,6 +69,23 @@ export function encodeAudio(bytes: ArrayBuffer): string {
     binary += String.fromCharCode(...view.subarray(index, index + 0x8000));
   return btoa(binary);
 }
+
+/**
+ * How many times the bar asks before it says it could not tell, and how long it waits
+ * between asks. The first read can land while the engine is still binding, and the answer
+ * to that is another ask, not a build that says it is deaf for the rest of the session.
+ */
+export const hearStatusAttempts = 3;
+
+export function hearStatusDelayMs(attempt: number): number {
+  return attempt === 0 ? 0 : 500 * 2 ** (attempt - 1);
+}
+
+/** How often the bar asks how far the first-use download has come. */
+export const hearPrepareEveryMs = 1_000;
+
+/** The server gives a first-use download twenty minutes; past that the bar stops asking. */
+export const hearPrepareDeadlineMs = 20 * 60_000;
 
 type Session = {
   id: string;
@@ -118,15 +150,15 @@ export function createHear(fetcher: typeof fetch = fetch): Hear {
     });
     recorder.start();
     window.setTimeout(() => {
-      if (recorder.state === 'recording') recorder.stop();
+      if (!current.stopped) recorder.stop();
     }, current.windowMs);
   };
 
   const close = async () => {
     const current = session;
-    if (!current || current.stopped) return;
+    if (!current) return;
     current.stopped = true;
-    if (current.recorder.state !== 'inactive') current.recorder.stop();
+    current.recorder.stop();
     await current.windowEnded;
     for (const track of current.stream.getTracks()) track.stop();
     await current.sending.catch(() => {});
@@ -136,10 +168,45 @@ export function createHear(fetcher: typeof fetch = fetch): Hear {
 
   return {
     async status() {
-      const response = await fetcher('/api/transcription/status');
-      if (!response.ok) return false;
-      const body = (await response.json()) as { enabled?: boolean };
-      return body.enabled === true;
+      // A read that failed says so: "unreachable" is not a build that cannot hear, and the
+      // two must not share a word or the bar reports the wrong one as a fact.
+      let response: Response;
+      try {
+        response = await fetcher('/api/transcription/status');
+      } catch {
+        return 'unreachable';
+      }
+      if (!response.ok) return 'unreachable';
+      const body = (await response.json().catch(() => null)) as { enabled?: unknown } | null;
+      if (typeof body?.enabled !== 'boolean') return 'unreachable';
+      return body.enabled ? 'yes' : 'no';
+    },
+
+    async input() {
+      // An unreadable answer is not a reason to block the circle: the hold behaves as it
+      // did before the recogniser was prepared, and the first window pays for the download.
+      try {
+        const response = await fetcher('/api/speech');
+        if (!response.ok) return { state: 'ready' };
+        const body = (await response.json()) as {
+          localInput?: { state?: unknown; progress?: unknown };
+        };
+        const state = body.localInput?.state;
+        const progress = body.localInput?.progress;
+        if (state !== 'not_downloaded' && state !== 'downloading' && state !== 'failed')
+          return { state: 'ready' };
+        return typeof progress === 'number' ? { state, progress } : { state };
+      } catch {
+        return { state: 'ready' };
+      }
+    },
+
+    prepare() {
+      // The request stays open for the whole download and is answered when the model is
+      // here. The bar does not wait on it: it reads the progress on its own clock, so a
+      // window that closes does not undo what the server has already started.
+      void post('/api/speech/prepare', { inputOnly: true }).catch(() => undefined);
+      return Promise.resolve();
     },
 
     async start(onLine) {

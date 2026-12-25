@@ -4,7 +4,10 @@
    The bar has one job beyond recording: it must not invite a hold that cannot
    send anything. A build whose /api/transcription/status says transcription is
    off has no way to hear, so the circle says that in one line and stops asking to
-   be held. The states here are the whole truth the bar can tell. */
+   be held. A status read that did not arrive is a different thing from a build
+   that cannot hear, and it says so in its own words, because reporting a failed
+   read as a fact about the build is how a working build gets called deaf. The
+   states here are the whole truth the bar can tell. */
 
 export type VoiceTone = 'hint' | 'quiet' | 'error';
 
@@ -15,6 +18,10 @@ export type VoiceInput = {
   checked: boolean;
   /** The build can hear: transcription is configured. */
   available: boolean;
+  /** The status read failed, so this build's hearing is unknown rather than off. */
+  statusFailed?: boolean;
+  /** The recogniser is being fetched, and how far the first-use download has come. */
+  preparing?: { progress?: number };
   /** A recording is open right now. */
   recording: boolean;
   /** A message is on its way to the thread. */
@@ -30,9 +37,22 @@ export type VoiceInput = {
 export const voiceOffLine =
   'This build cannot hear: no transcription is configured, so the circle has nothing to send.';
 export const voiceCheckingLine = 'Checking whether this build can hear.';
+export const voiceUnreachableLine =
+  'Mute did not answer, so the circle cannot tell whether this build can hear. It asks again when you come back to this window.';
 export const voiceNoThreadLine = 'Nothing to talk to at this address.';
 export const voiceUnsentLine = 'It did not send. Hold the circle to say it again.';
 export const voiceWorkingLine = 'Working. Hold the circle to stop it.';
+export const voicePrepareFailedLine =
+  'The voice could not be got ready on this machine. The circle stays off until it can.';
+
+/** The one line for a first-use download: what is happening, and that it happens once. */
+export function voicePreparingLine(progress?: number): string {
+  const percent =
+    typeof progress === 'number' && Number.isFinite(progress)
+      ? ` (${Math.max(0, Math.min(100, Math.round(progress)))}%)`
+      : '';
+  return `Getting the voice ready${percent}. This happens once, and the words you say before it is ready cannot be heard.`;
+}
 
 /** Transcript lines join into one message; a later line never replaces an earlier one. */
 export function joinHeard(current: string, heard: string): string {
@@ -50,17 +70,21 @@ export type VoiceHold = 'stop' | 'hear' | 'none';
  *
  * Stopping needs no microphone, so it is offered on a build that cannot hear: the one
  * thing a person reaches for when Mute is doing the wrong thing must not depend on
- * whether this build can listen.
+ * whether this build can listen. While the recogniser is still being fetched a hold is
+ * nothing, because a recording that cannot be read is worse than a circle that says why.
  */
 export function voiceHold(input: {
   thread: boolean;
   checked: boolean;
   available: boolean;
+  statusFailed?: boolean;
+  preparing?: { progress?: number };
   sending: boolean;
   working: boolean;
 }): VoiceHold {
   if (!input.thread) return 'none';
   if (input.working) return 'stop';
+  if (input.preparing) return 'none';
   if (input.checked && input.available && !input.sending) return 'hear';
   return 'none';
 }
@@ -70,6 +94,8 @@ export function voiceCanHold(input: {
   thread: boolean;
   checked: boolean;
   available: boolean;
+  statusFailed?: boolean;
+  preparing?: { progress?: number };
   sending: boolean;
   working: boolean;
 }) {
@@ -88,7 +114,9 @@ export function voiceHint(input: VoiceInput): { text: string; tone: VoiceTone } 
   if (input.working) return { text: voiceWorkingLine, tone: 'hint' };
   if (!input.thread) return { text: voiceNoThreadLine, tone: 'quiet' };
   if (!input.checked) return { text: voiceCheckingLine, tone: 'quiet' };
+  if (input.statusFailed) return { text: voiceUnreachableLine, tone: 'quiet' };
   if (!input.available) return { text: voiceOffLine, tone: 'quiet' };
+  if (input.preparing) return { text: voicePreparingLine(input.preparing.progress), tone: 'hint' };
   if (input.recording) return { text: 'Listening', tone: 'hint' };
   if (voiceSends(input.text)) return { text: voiceUnsentLine, tone: 'error' };
   return { text: 'Hold to talk', tone: 'hint' };

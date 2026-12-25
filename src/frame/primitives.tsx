@@ -228,8 +228,12 @@ export function Ask({
     let live = true;
     void hear
       .status()
-      .then((can) => live && setListening(can))
-      .catch(() => live && setListening(false));
+      // A read that did not arrive is unknown, not a build that cannot hear: the card keeps
+      // the press as the whole gesture and says nothing about a microphone it never asked.
+      .then(
+        (answer) => live && setListening(answer === 'yes' ? true : answer === 'no' ? false : null),
+      )
+      .catch(() => live && setListening(null));
     return () => {
       live = false;
     };
