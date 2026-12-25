@@ -1684,18 +1684,28 @@ export const approvalCases = inParts(
             (await request('GET', `/api/messages/around/${id}`))
               .json()
               .find((message: { id: string }) => message.id === id);
-          assert.deepEqual((await listed(clickCard.confirmation_message_id)).approval, {
-            id: clickCard.id,
-            state: 'pending',
-            title: 'Send email',
-            app: 'Gmail',
-            slug: 'gmail',
-            fields: [
-              { label: 'To', value: 'click@example.test' },
-              { label: 'Subject', value: 'Synthetic invoices' },
-            ],
-            body: 'Synthetic forwarded content.',
-          });
+          const approval = (await listed(clickCard.confirmation_message_id)).approval;
+          // The account line is on every card, and this send is bound to the connected Gmail
+          // account the fixture made: the verifier records {name, identity} for it, so the line
+          // names the service and the account's own address.
+          const [account, ...fields] = approval.fields;
+          assert.equal(account.label, 'Account');
+          assert.match(account.value, /^Gmail, tester\d+@example\.test$/);
+          assert.deepEqual(
+            { ...approval, fields },
+            {
+              id: clickCard.id,
+              state: 'pending',
+              title: 'Send email',
+              app: 'Gmail',
+              slug: 'gmail',
+              fields: [
+                { label: 'To', value: 'click@example.test' },
+                { label: 'Subject', value: 'Synthetic invoices' },
+              ],
+              body: 'Synthetic forwarded content.',
+            },
+          );
           const click = (approvalId: string) =>
             request('POST', '/api/messages', {
               text: 'Send',
