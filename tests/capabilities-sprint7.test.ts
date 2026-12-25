@@ -50,3 +50,15 @@ test('episodic words cover more than Latin and Arabic', () => {
   assert.deepEqual(words('موضوع الواسبر'), ['موضوع', 'الواسبر']);
   assert.deepEqual(words('a %_ b'), []);
 });
+
+// Devanagari, Tamil, Bengali and Thai write their vowels as combining marks, so a word class of
+// Letters and digits alone broke every Indic word at its vowel signs: वेरिफिकेशन came back as
+// "शन", a suffix fragment that then went to ILIKE ANY and matched unrelated rows, and যাচাই came
+// Back as nothing at all and fell through to the recent rows. These are sentences a native speaker
+// Writes.
+test('episodic words keep Indic words whole, marks included', () => {
+  assert.deepEqual(words('वेरिफिकेशन टूल यहाँ है'), ['वेरिफिकेशन', 'टूल', 'यहाँ', 'है']);
+  assert.deepEqual(words('சரிபார்ப்பு கருவி'), ['சரிபார்ப்பு', 'கருவி']);
+  assert.deepEqual(words('যাচাই টুল'), ['যাচাই', 'টুল']);
+  assert.deepEqual(words('การตรวจสอบเครื่องมือ'), ['การตรวจสอบเครื่องมือ']);
+});

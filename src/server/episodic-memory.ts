@@ -108,11 +108,14 @@ export function projectOf(paths: readonly string[]) {
 export const words = (value: string) =>
   [
     ...new Set(
-      value
-        .toLowerCase()
-        .match(
-          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|[\p{L}\p{N}]{2,}/gu,
-        ) ?? [],
+      value.toLowerCase().match(
+        // Marks belong in the word class: Devanagari, Tamil, Bengali and Thai write their vowels
+        // as combining marks, so a class of letters and digits alone broke every Indic word at its
+        // vowel signs and sent the fragments to ILIKE ANY. A mark is not a wildcard, so the
+        // wildcard safety this pattern carries is unchanged. The CJK alternative stays first so
+        // Han, Hiragana, Katakana and Hangul keep one-character terms.
+        /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|[\p{L}\p{M}\p{N}]{2,}/gu,
+      ) ?? [],
     ),
   ].slice(0, 6);
 
