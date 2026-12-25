@@ -6039,7 +6039,10 @@ test(
     await assert.rejects(stat(computer(profiles[0])), { code: 'ENOENT' });
     assert.equal(await readFile(join(profiles[1], 'desktop-runtime/state.json'), 'utf8'), '{}');
     assert.equal(await readFile(join(computer(profiles[1]), 'nod/lima.yaml'), 'utf8'), '{}');
-    await removeProfile({ dataRoot: profiles[1], resourcesPath: root });
+    // This profile's machine exists and its runtime assets do not, which is the case that used to
+    // refuse the removal. The disk still goes, and the sentence says which part did not happen.
+    const removal = await removeProfile({ dataRoot: profiles[1], resourcesPath: root });
+    assert.match(removal, /could not be unregistered with Lima/);
     await assert.rejects(stat(homes), { code: 'ENOENT' });
     assert.deepEqual(await readdir(join(root, 'nod/profiles')), []);
   },
