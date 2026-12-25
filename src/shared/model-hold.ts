@@ -65,7 +65,12 @@ export function refusalFor(input: {
  * The turn the held line belongs to: the newest turn, and only when it is the one waiting on the
  * model.
  *
- * The page used to take the newest waiting turn anywhere in the list, which drew a hold over a
+ * The array is newest-first, which is the order the server builds it in (app.ts: `turns: [...turns.
+ * rows, ...olderTurns]`, and `turns.rows` is `ORDER BY u.created_at DESC`), and nothing on the client
+ * reorders it: src/web/app.tsx reads `state.turns[0]` as the current turn and feedback-diagnostics
+ * reverses it to get the other order. So the newest turn is `turns[0]`.
+ *
+ * The page used to take the newest *waiting* turn anywhere in the list, which drew a hold over a
  * question or an approval that happened to be waiting while the phase was still downloading - the
  * body of the change that introduced it said those were excluded, and nothing implemented the
  * exclusion. Only the newest turn can be the one a person is waiting on, and only a `model` reason
@@ -74,6 +79,6 @@ export function refusalFor(input: {
 export function heldTurnOf<T extends { status?: string; waitingReason?: string | null }>(
   turns: readonly T[],
 ): T | undefined {
-  const newest = turns.at(-1);
+  const newest = turns[0];
   return newest?.status === 'waiting' && newest.waitingReason === 'model' ? newest : undefined;
 }

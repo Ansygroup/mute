@@ -74,33 +74,37 @@ test('a road that stopped trying refuses in its own words', () => {
   );
 });
 
-test('the held line belongs to the newest turn, and only when the model is what it waits on', () => {
-  // A question that happens to be waiting is not a model hold, whatever the phase says. The page
-  // drew a hold over it because it took the newest waiting turn anywhere in the list.
+test('the held line belongs to the newest turn, in the order the server sends it', () => {
+  // The array is newest-first: app.ts builds `turns: [...turns.rows, ...olderTurns]` and turns.rows
+  // is ORDER BY created_at DESC, so index 0 is the newest and the tests below are written that way.
+  // A question that happens to be waiting is not a model hold, whatever the phase says.
   assert.equal(
     heldTurnOf([
-      { id: 'a', status: 'succeeded' },
-      { id: 'b', status: 'waiting', waitingReason: 'question' },
+      { id: 'newest', status: 'waiting', waitingReason: 'question' },
+      { id: 'older', status: 'succeeded' },
     ]),
     undefined,
   );
   assert.equal(
     heldTurnOf([
-      { id: 'a', status: 'succeeded' },
-      { id: 'b', status: 'waiting', waitingReason: 'approval' },
+      { id: 'newest', status: 'waiting', waitingReason: 'approval' },
+      { id: 'older', status: 'succeeded' },
     ]),
     undefined,
   );
   // An older held turn does not stand in for the newest one: the line follows what is running now.
   assert.equal(
     heldTurnOf([
-      { id: 'a', status: 'waiting', waitingReason: 'model' },
-      { id: 'b', status: 'succeeded' },
+      { id: 'newest', status: 'succeeded' },
+      { id: 'older', status: 'waiting', waitingReason: 'model' },
     ]),
     undefined,
   );
-  // And the newest turn waiting on the model is the one the line belongs to.
-  const held = { id: 'b', status: 'waiting', waitingReason: 'model' };
-  assert.deepEqual(heldTurnOf([{ id: 'a', status: 'succeeded' }, held]), held);
+  // And the newest turn waiting on the model is the one the line belongs to - the turn at index 0,
+  // which is the message a person is looking at.
+  const held = { id: 'newest', status: 'waiting', waitingReason: 'model' };
+  const picked = heldTurnOf([held, { id: 'older', status: 'succeeded' }]);
+  assert.equal(picked?.id, 'newest');
+  assert.deepEqual(picked, held);
   assert.equal(heldTurnOf([]), undefined);
 });
