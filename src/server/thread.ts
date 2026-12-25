@@ -86,7 +86,7 @@ import {
   type ModelFailure,
 } from '../ports/agent.ts';
 import { isMessageReaction, reactionEmoji } from '../shared/emoji.ts';
-import { deliversDroppedFinal, recordsSilentRun } from '../shared/final-drop.ts';
+import { deliversDroppedFinal, droppedFinalEvent, recordsSilentRun } from '../shared/final-drop.ts';
 import { defaultPreferences, isQuietTime } from './preferences.ts';
 import { formattingLocale, timeZoneRegion } from '../shared/date-locale.ts';
 import { initiativeEnabled } from './initiative-slice.ts';
@@ -1382,6 +1382,19 @@ export async function cancelTurns(
        AND ($5::text IS NULL OR source_id LIKE $5 || '%') AND status IN ('queued','running','waiting') RETURNING id,session_id`,
     values,
   );
+  /*
+   * An approval the owner confirmed whose execution turn is cancelled here will never run. Left
+   * alone the row keeps saying 'confirmed' for ever: not done, not refused, not uncertain, and a
+   * second request for the same action is refused because the row still looks pending. The owner
+   * said yes and cannot tell whether it happened, so the row is settled where the cancel happens.
+   */
+  if (cancelledIds.length)
+    await client.query(
+      `UPDATE approvals a SET status='uncertain' FROM turns u
+       WHERE u.id=a.execution_turn_id AND a.owner_id=$2 AND a.status='confirmed'
+         AND u.owner_id=$2 AND u.id=ANY($1::uuid[])`,
+      [cancelledIds, ownerId],
+    );
   if (actor === 'owner' && scope.withdrawRequest !== false) {
     const stopped = new Set(current.rows.map((row) => row.id as string));
     await withdraw(
@@ -3868,6 +3881,13 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       }
     }
     const written = await current(async (client) => {
+      /*
+       * A dropped final is recorded on the turn whatever the turn ends as: the drop happened before
+       * the status was decided, and a record that only covers the success path would lose exactly
+       * the case that matters, a turn stopped with an answer in hand.
+       */
+      const stoppedDrop = droppedFinalEvent(result.droppedFinalStopped ?? 0);
+      if (stoppedDrop) await insertEvent(client, turnId, 'dropped_final', stoppedDrop);
       if (result.status === 'succeeded') {
         const dropped = deliversDroppedFinal({
           status: result.status,

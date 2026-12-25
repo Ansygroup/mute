@@ -607,6 +607,7 @@ export function createAgentRuntime(dependencies: {
     let finalDelivered = false;
     /* An answer written by a run that does not speak: kept so the turn can deliver it. */
     let droppedFinal: string | undefined;
+    let droppedFinalStopped: number | undefined;
     // Whether anything at all reached the owner's thread this turn. A turn that ends with a failed
     // tool and an empty last step is only a dead turn when this is still false: a pause, a card or
     // a line of text is a visible outcome, and silence beside it is the turn working as designed.
@@ -2282,6 +2283,8 @@ export function createAgentRuntime(dependencies: {
               // A stopped turn's words are rightly dropped; a run that does not speak keeps its
               // answer here, because the turn that owns it may still have an owner to tell.
               if (!stopped) droppedFinal = event.text;
+              // A drop nobody can count is a drop nobody knows about: the count goes on the turn.
+              else droppedFinalStopped = event.text.trim().length;
             }
             return;
           }
@@ -2634,6 +2637,7 @@ export function createAgentRuntime(dependencies: {
         ...(toolsOk || toolsFailed ? { toolsRan: toolsOk } : {}),
         ...(memoryWasSaved() && !spokenReply ? { silent: true } : {}),
         ...(droppedFinal ? { droppedFinal } : {}),
+        ...(droppedFinalStopped ? { droppedFinalStopped } : {}),
         ...(unverifiedClaim ? { unverifiedClaim } : {}),
       };
     } finally {
