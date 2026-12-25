@@ -396,6 +396,13 @@ export interface RuntimeResult {
    */
   silent?: boolean;
   /**
+   * The answer a run that does not speak wrote and could not send. A schedule run has no other way
+   * to reach the owner, so the caller decides whether it is delivered instead of dropped.
+   */
+  droppedFinal?: string;
+  /* How much text a stopped turn wrote and lost, so the drop can be counted without the text. */
+  droppedFinalStopped?: number;
+  /**
    * The turn finished without doing the thing: either the reply claimed a completed action with no
    * tool call behind it, or it said the action did not happen. Nothing behind either is confirmed.
    * The reply is still delivered, with a marker after it.

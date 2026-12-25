@@ -18,3 +18,52 @@ export function logDroppedFinal(
   warn(line);
   return line;
 }
+
+/**
+ * The line the turn carries when a stopped turn's answer was dropped.
+ *
+ * Nothing is delivered: the words were written for a turn that had already stopped, and the owner
+ * was asked something or stopped the turn himself. What the record gains is the fact that a final
+ * existed and how much of it went, so the drop can be counted rather than only logged.
+ */
+export function droppedFinalEvent(chars: number): string | undefined {
+  if (!Number.isFinite(chars) || chars <= 0) return undefined;
+  return `Dropped the answer the model wrote because the turn stopped (${chars} characters).`;
+}
+
+/**
+ * Whether a final the runtime dropped should still reach the owner.
+ *
+ * A background run has no other way to speak: a schedule run is told to deliver with send_message,
+ * and when it answers in text instead those words are dropped where nobody reads them, so the run
+ * is recorded as a success that reported nothing. The owner cannot tell that apart from a run with
+ * nothing to report. Work he scheduled is his, so it is delivered; work nobody asked for stays
+ * silent, because silence is the point there.
+ */
+export function deliversDroppedFinal(input: {
+  status: string;
+  droppedFinal?: string;
+  ownerScheduled: boolean;
+  delivered: boolean;
+}): string | undefined {
+  if (input.status !== 'succeeded' || !input.ownerScheduled || input.delivered) return undefined;
+  const text = input.droppedFinal?.trim();
+  return text ? text : undefined;
+}
+
+/**
+ * Whether a run that ended clean delivered nothing and said nothing about it.
+ *
+ * A silent background run is allowed: an initiative turn that found nothing worth saying is doing
+ * its job. What is not allowed is a silent run that reads as a clean success, because the owner
+ * cannot tell it from a run that reported nothing to him. The fact is recorded; no message is
+ * invented to fill the silence.
+ */
+export function recordsSilentRun(input: {
+  background: boolean;
+  declaredSilent: boolean;
+  delivered: boolean;
+  dropped: boolean;
+}): boolean {
+  return input.background && !input.declaredSilent && !input.delivered && !input.dropped;
+}

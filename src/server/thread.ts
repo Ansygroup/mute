@@ -86,6 +86,7 @@ import {
   type ModelFailure,
 } from '../ports/agent.ts';
 import { isMessageReaction, reactionEmoji } from '../shared/emoji.ts';
+import { deliversDroppedFinal, droppedFinalEvent, recordsSilentRun } from '../shared/final-drop.ts';
 import { defaultPreferences, isQuietTime } from './preferences.ts';
 import { formattingLocale, timeZoneRegion } from '../shared/date-locale.ts';
 import { initiativeEnabled } from './initiative-slice.ts';
@@ -494,7 +495,8 @@ export interface ThreadDependencies {
     sourcePrompt?: string,
   ) => Promise<unknown>;
   taskContext?: (turn: TurnRef) => Promise<RuntimeContext['taskContext']>;
-  settleTask?: (turn: TurnRef, result: string) => Promise<void>;
+  /* The task's close runs in the caller's transaction, with the write that records the turn. */
+  settleTask?: (turn: TurnRef, result: string, client?: PoolClient) => Promise<void>;
   taskLedger?: (threadId: string) => Promise<NonNullable<RuntimeContext['tasks']>>;
   startTurn?: (turn: TurnRef) => Promise<void>;
   runTurn: (context: RuntimeContext) => Promise<RuntimeResult>;
@@ -1381,6 +1383,19 @@ export async function cancelTurns(
        AND ($5::text IS NULL OR source_id LIKE $5 || '%') AND status IN ('queued','running','waiting') RETURNING id,session_id`,
     values,
   );
+  /*
+   * An approval the owner confirmed whose execution turn is cancelled here will never run. Left
+   * alone the row keeps saying 'confirmed' for ever: not done, not refused, not uncertain, and a
+   * second request for the same action is refused because the row still looks pending. The owner
+   * said yes and cannot tell whether it happened, so the row is settled where the cancel happens.
+   */
+  if (cancelledIds.length)
+    await client.query(
+      `UPDATE approvals a SET status='uncertain' FROM turns u
+       WHERE u.id=a.execution_turn_id AND a.owner_id=$2 AND a.status='confirmed'
+         AND u.owner_id=$2 AND u.id=ANY($1::uuid[])`,
+      [cancelledIds, ownerId],
+    );
   if (actor === 'owner' && scope.withdrawRequest !== false) {
     const stopped = new Set(current.rows.map((row) => row.id as string));
     await withdraw(
@@ -3030,6 +3045,13 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     refresh();
   };
   const shared: Artifact[] = [];
+  /*
+   * What would close the turn's task, decided from the runtime's result here and closed inside the
+   * transaction that records the turn as succeeded. Closing it at this point - before the row was
+   * written - is what let a Stop between the result and the row leave a task marked done by a turn
+   * recorded as cancelled: the record said the work finished when it did not.
+   */
+  let taskSettle: string | undefined;
   try {
     if (turn.source_id && (await dependencies.skipTurn?.(turn.source_id))) {
       await current((client) => finishTurn(client, turnId, 'cancelled'));
@@ -3344,6 +3366,15 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         : undefined;
     const ceilingKind: 'chat' | 'run' | undefined =
       turn.source === 'schedule' || turn.source === 'event' ? 'run' : 'chat';
+    /*
+     * Work the owner scheduled, or a task he started, is work he is waiting on. Background work
+     * nobody asked for is the only kind that may stay silent, so the two are told apart here once
+     * and the gate, the runtime and the dropped answer all read the same answer.
+     */
+    const ownerScheduled =
+      turn.source === 'schedule' ||
+      turn.source === 'task' ||
+      Boolean((turn as { task_id?: string | null }).task_id);
     const speech = {
       mode: (await dependencies.audioReplies?.()) ?? defaultPreferences.speechReply,
       available: Boolean(dependencies.speech.configured),
@@ -3372,14 +3403,11 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
          * The gate reads the turn's kind. A turn the owner started, or one his own schedule
          * started, has him behind it; background work nobody asked for does not.
          */
-        turnKind:
-          turn.source === 'schedule' ||
-          turn.source === 'task' ||
-          (turn as { task_id?: string | null }).task_id
-            ? ('owner-scheduled' as const)
-            : turn.background
-              ? ('initiative' as const)
-              : ('interactive' as const),
+        turnKind: ownerScheduled
+          ? ('owner-scheduled' as const)
+          : turn.background
+            ? ('initiative' as const)
+            : ('interactive' as const),
         ...(scheduleCache ? { scheduleCache } : {}),
         ...(routed ? { model: routed.selection } : {}),
         channel: String(turn.channel).split(':')[0],
@@ -3757,13 +3785,13 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     }
     if (taskContext && result.status === 'succeeded' && result.result)
       await post(result.result, shared.splice(0));
-    if (taskContext && result.completed) await dependencies.settleTask?.(ref, result.completed);
+    if (taskContext && result.completed) taskSettle = result.completed;
     // A scheduled run can open a task of its own; the run's end is what closes it.
     const opened =
       !taskContext && result.status === 'succeeded'
         ? await dependencies.taskContext?.(ref)
         : undefined;
-    if (opened) await dependencies.settleTask?.(ref, replies.at(-1)?.text.trim() || opened.title);
+    if (opened && !taskSettle) taskSettle = replies.at(-1)?.text.trim() || opened.title;
     // A reply the owner never received is a failure: the model wrote words and nothing carried
     // Them to the screen, so the request disappears with an answer nobody saw.
     const spoken = (result.spokenReply ?? '').trim();
@@ -3867,7 +3895,76 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       }
     }
     const written = await current(async (client) => {
+      /*
+       * A dropped final is recorded on the turn whatever the turn ends as: the drop happened before
+       * the status was decided, and a record that only covers the success path would lose exactly
+       * the case that matters, a turn stopped with an answer in hand.
+       */
+      const stoppedDrop = droppedFinalEvent(result.droppedFinalStopped ?? 0);
+      if (stoppedDrop) await insertEvent(client, turnId, 'dropped_final', stoppedDrop);
       if (result.status === 'succeeded') {
+        const dropped = deliversDroppedFinal({
+          status: result.status,
+          ...(result.droppedFinal ? { droppedFinal: result.droppedFinal } : {}),
+          ownerScheduled,
+          delivered:
+            replies.length > 0 ||
+            shared.length > 0 ||
+            published.size > 0 ||
+            attachmentsStored > 0 ||
+            Boolean(opened),
+        });
+        if (dropped) {
+          await insertAssistantMessage(
+            client,
+            ref,
+            dropped,
+            [],
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            dependencies.analytics,
+          );
+          /*
+           * Counted on the turn, not just in a log line: if this fires on most scheduled runs then
+           * the schedule prompt is teaching the model to answer in text it never sends, and the
+           * prompt is the defect rather than the delivery.
+           */
+          await insertEvent(
+            client,
+            turnId,
+            'delivered',
+            'Delivered the answer the run wrote without sending it.',
+          );
+        }
+        /*
+         * A background run that delivered nothing and declared nothing has no trace of its silence:
+         * the turn reads as a clean success, which the owner cannot tell from a run with nothing to
+         * report. The fact is recorded here rather than a message invented to fill it, because a
+         * silent run is allowed and a silent run that looks like a success is not.
+         */
+        else if (
+          recordsSilentRun({
+            background: turn.background,
+            declaredSilent: Boolean(result.silent),
+            delivered:
+              replies.length > 0 ||
+              shared.length > 0 ||
+              published.size > 0 ||
+              attachmentsStored > 0 ||
+              Boolean(opened),
+            dropped: Boolean(dropped),
+          })
+        )
+          await insertEvent(client, turnId, 'silent', 'The run finished without sending anything.');
+        /*
+         * The task closes here, inside the transaction that is about to record the turn as
+         * succeeded, and before that write so the turn is still the running row this is allowed
+         * under. A turn that ends any other way never reaches this line, and a write that fails
+         * takes the closed task back with it.
+         */
+        if (taskSettle) await dependencies.settleTask?.(ref, taskSettle, client);
         await cardInteractions.fulfillSession(client, turn.session_id);
         return finishTurn(client, turnId, 'succeeded', {
           ...(result.unverifiedClaim
