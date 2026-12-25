@@ -24,7 +24,7 @@
     "desktop:windows:build": "node desktop/scripts/build-windows.mjs",
     "desktop:test": "pnpm --dir desktop test",
     "build": "pnpm run typecheck && vite build && node desktop/scripts/build-ui.mjs",
-    "check": "pnpm run check:apps && pnpm run typecheck && pnpm run lint && pnpm run format:check",
+    "check": "pnpm run check:apps && pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run check:skills",
     "check:local": "node scripts/check-local.mjs",
     "check:skills": "node scripts/check-skill-citations.mjs",
     "count:old-name": "node scripts/nod-sweep.mjs",
