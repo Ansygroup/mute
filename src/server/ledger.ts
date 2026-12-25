@@ -1,4 +1,4 @@
-import { logFailure } from './failure-log.ts';
+import { logFailure, safeFailureReason } from './failure-log.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { FastifyInstance } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
@@ -377,7 +377,8 @@ export function createLedger({
   /*
    * A ledger row that cannot be written is a cost nobody recorded, and the cap sums this table:
    * swallowing the failure lets a turn spend past a limit the owner set and leaves Usage short by
-   * exactly what was lost. It throws, so the work that could not be billed fails instead.
+   * exactly what was lost. It throws instead of logging, and the flush that meets the failure
+   * decides what to do with it.
    */
   function save(sql: string, values: unknown[]) {
     return pool.query(sql, values).then(() => undefined);
@@ -404,9 +405,9 @@ export function createLedger({
     }
   >();
   /*
-   * Writes every usage row that has not landed, retries the ones that failed once, and then throws
-   * The first failure. A row that still cannot be written is a cost nobody recorded, so the work
-   * That spent it fails rather than continuing with a ledger the owner's cap cannot see.
+   * Writes every usage row that has not landed and retries the ones that failed once, then throws
+   * the first failure that is still pending. This is the flush before new work: a row that still
+   * cannot be written is a cost nobody recorded, so the charge that would follow it does not start.
    */
   async function flushUsage() {
     let failure: unknown;
@@ -435,26 +436,62 @@ export function createLedger({
      * first rejection turns a completed turn into a failed one and teaches the owner the wrong
      * lesson about the turn instead of the right one about the database.
      */
-    if (!failure || ![...failed].some((id) => pendingUsage.has(id))) return;
-    /*
-     * A turn that has already written its reply must not be failed for a cost that could not be
-     * Recorded: the owner has the answer, and a failed record beside it teaches him not to trust
-     * A turn that worked. The gap is logged and the rows stay pending for the next flush, which
-     * Retries them; before the reply exists the failure stops the work instead, because a turn
-     * That ran on a cost nobody recorded is the defect this closes.
-     */
-    const turnId = activeTurn.getStore()?.id;
-    const answered = turnId
-      ? await pool
-          .query(
-            "SELECT 1 FROM messages WHERE turn_id=$1 AND owner_id=$2 AND role='assistant' LIMIT 1",
-            [turnId, ownerId],
-          )
-          .then((result) => Boolean(result.rowCount))
-          .catch(() => false)
-      : false;
-    if (!answered) throw failure;
-    logFailure('ledger_usage_unrecorded', failure, { turnId });
+    if (failure && [...failed].some((id) => pendingUsage.has(id))) throw failure;
+  }
+
+  /*
+   * Records what work already spent, after it has run. The failure reaches that work only while the
+   * work can still fail honestly: a turn that has already written its reply keeps it, and work with
+   * no turn to fail (speech and transcription) is not failed over a bookkeeping problem. In both
+   * cases the gap is logged and the rows stay pending, so the next preflight flush still refuses a
+   * new charge until they land. When the work failed for its own reason, that reason is the error
+   * the caller sees and the usage gap is logged beside it instead of over it.
+   */
+  async function settleUsage(inFlight?: { error: unknown }) {
+    try {
+      await flushUsage();
+    } catch (usageError) {
+      if (inFlight) {
+        logFailure('ledger_usage_unrecorded', usageError, {
+          alongside: safeFailureReason(
+            inFlight.error instanceof Error ? inFlight.error.message : String(inFlight.error),
+          ),
+        });
+        return;
+      }
+      const turnId = activeTurn.getStore()?.id;
+      if (!turnId) {
+        logFailure('ledger_usage_unrecorded', usageError);
+        return;
+      }
+      /*
+       * answered_at is written in the same transaction as the reply, so it is the fact to read
+       * here: a turn that answered keeps its answer, and the cost it could not record is logged
+       * and retried by the next flush instead of turning a reply the owner has into a failure.
+       */
+      const answered = await pool
+        .query('SELECT 1 FROM turns WHERE id=$1 AND owner_id=$2 AND answered_at IS NOT NULL', [
+          turnId,
+          ownerId,
+        ])
+        .then((result) => Boolean(result.rowCount))
+        .catch(() => false);
+      if (!answered) throw usageError;
+      logFailure('ledger_usage_unrecorded', usageError, { turnId });
+    }
+  }
+
+  // Runs work and settles what it spent. A failure of the work stays the error the caller sees.
+  async function flushed<T>(work: () => Promise<T>): Promise<T> {
+    let inFlight: { error: unknown } | undefined;
+    try {
+      return await work();
+    } catch (error) {
+      inFlight = { error };
+      throw error;
+    } finally {
+      await settleUsage(inFlight);
+    }
   }
 
   function record(
@@ -485,7 +522,7 @@ export function createLedger({
       if (scope?.closed) await releasePreparation(scope.id);
     };
     const pending = pool.query(usageSql, values).then(saved);
-    // The rejection is kept for flushUsage, which throws it to the work that spent the money; this
+    // The rejection is kept for the flush, which passes it to the work that spent the money; this
     // handler only keeps it from being reported as unhandled before that flush runs.
     void pending.catch(() => {});
     pendingUsage.set(id, { values, pending, scope, saved });
@@ -601,14 +638,10 @@ export function createLedger({
     const scope = { id, closed: false };
     return preparation.run(scope, async () => {
       try {
-        return await run();
+        return await flushed(run);
       } finally {
         scope.closed = true;
-        try {
-          await flushUsage();
-        } finally {
-          await releasePreparation(id);
-        }
+        await releasePreparation(id);
       }
     });
   }
@@ -662,11 +695,7 @@ export function createLedger({
               throw new DOMException('The model request was stopped.', 'AbortError');
             if (limited) throw new Error(spendingLimitReached);
             attempt = 1;
-            try {
-              await activeExecution.run(session, () => opened.prompt(...args));
-            } finally {
-              await flushUsage();
-            }
+            await flushed(() => activeExecution.run(session, () => opened.prompt(...args)));
           },
         };
       },
@@ -687,8 +716,8 @@ export function createLedger({
             request.automatic ??
             (!ownerReply.getStore() && (activeTurn.getStore()?.automatic ?? true)),
         };
-        try {
-          return await base.curate(request, signal, (value) => {
+        const curate = () =>
+          base.curate(request, signal, (value) => {
             const usage: ProviderUsageEvent = {
               provider: value.provider ?? 'model',
               category:
@@ -713,9 +742,7 @@ export function createLedger({
             activeExecution.getStore()?.onEvent({ type: 'provider_usage', usage });
             report?.(value);
           });
-        } finally {
-          await flushUsage();
-        }
+        return await flushed(curate);
       },
     };
   }
@@ -728,15 +755,13 @@ export function createLedger({
     ) {
       signal?.throwIfAborted();
       if (await limitReached()) throw new Error(spendingLimitReached);
-      try {
-        return await work((usage) => {
+      return await flushed(() =>
+        work((usage) => {
           record(usage);
           activeExecution.getStore()?.onEvent({ type: 'provider_usage', usage });
           report?.(usage);
-        });
-      } finally {
-        await flushUsage();
-      }
+        }),
+      );
     }
     return {
       get configured() {
@@ -817,8 +842,8 @@ export function createLedger({
             'Automatic preparation cannot reserve the cost of speech generation. Ask for the audio in chat.',
           );
         if (await limitReached()) throw new Error(spendingLimitReached);
-        try {
-          return await base.synthesize(
+        return await flushed(() =>
+          base.synthesize(
             text,
             signal,
             (usage) => {
@@ -826,23 +851,19 @@ export function createLedger({
               onUsage?.(usage);
             },
             options,
-          );
-        } finally {
-          await flushUsage();
-        }
+          ),
+        );
       },
       ...(base.transcribe
         ? ({
             async transcribe(audio, signal, onUsage) {
               await flushUsage();
-              try {
-                return await base.transcribe!(audio, signal, (usage) => {
+              return await flushed(() =>
+                base.transcribe!(audio, signal, (usage) => {
                   report(usage, true);
                   onUsage?.(usage);
-                });
-              } finally {
-                await flushUsage();
-              }
+                }),
+              );
             },
           } satisfies Pick<SpeechProvider, 'transcribe'>)
         : {}),
