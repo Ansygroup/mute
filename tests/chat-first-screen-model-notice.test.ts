@@ -154,7 +154,15 @@ globalThis.__models = { localModel: { phase: 'downloading', message: 'Downloadin
   const state = {
     threadId: 'synthetic-thread',
     messages: [{ id: 'held-message', role: 'user', text: 'Open the browser and find the price.', createdAt: new Date().toISOString(), turnId: 'held-turn', attachments: [] }],
-    turns: [{ id: 'held-turn', status: 'waiting', source: 'user', createdAt: new Date().toISOString() }],
+    turns: [
+      {
+        id: 'held-turn',
+        status: 'waiting',
+        waitingReason: 'model',
+        source: 'user',
+        createdAt: new Date().toISOString(),
+      },
+    ],
     activity: [],
     tasks: [],
     configuration: { llmReady: false },
@@ -176,6 +184,50 @@ globalThis.__models = { localModel: { phase: 'downloading', message: 'Downloadin
   await act(async () => root.unmount());
 }
 heldHost.remove();
+
+// 7b. The same phase, and a newest turn that is waiting on a question rather than on the model: no
+// held line at all. The turns array is newest-first, as the server sends it, so the model-held turn
+// below is the OLDER one and must not stand in for the newest.
+const questionHost = document.createElement('div');
+document.getElementById('root').append(questionHost);
+globalThis.__models = { localModel: { phase: 'downloading', message: 'Downloading 3 of 8 GB.' } };
+{
+  const root = createRoot(questionHost);
+  const state = {
+    threadId: 'synthetic-thread',
+    messages: [{ id: 'question-message', role: 'user', text: 'Which account?', createdAt: new Date().toISOString(), turnId: 'question-turn', attachments: [] }],
+    turns: [
+      {
+        id: 'question-turn',
+        status: 'waiting',
+        waitingReason: 'question',
+        source: 'user',
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: 'older-held-turn',
+        status: 'waiting',
+        waitingReason: 'model',
+        source: 'user',
+        createdAt: new Date(Date.now() - 60_000).toISOString(),
+      },
+    ],
+    activity: [],
+    tasks: [],
+    configuration: { llmReady: false },
+    verificationRequests: [],
+  };
+  await act(async () => root.render(createElement(Chat, { ownerId: 'synthetic-owner', state, streams: {}, refresh: async () => {}, visible: true })));
+  for (let attempt = 0; attempt < 40; attempt++)
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  assert.equal(
+    questionHost.querySelector('.thinking-held'),
+    null,
+    'a question that happens to be waiting drew the model hold, which is the thing #1422 said it never did',
+  );
+  await act(async () => root.unmount());
+}
+questionHost.remove();
 
 // 5. No field at all keeps the screen the page already had.
 const absent = await render({ llmReady: false });
