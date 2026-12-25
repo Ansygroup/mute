@@ -4440,6 +4440,15 @@ test(
              VALUES($1,$2,$3,'schedule','answered stranded fixture','running',true,now(),now(),now()-interval '1 second')`,
             [answered, ownerId, threadId],
           );
+          // Before the sweep: the row says running and the answer is already in the thread, so the
+          // state carries the answer rather than leaving a reader to assume a running turn has said
+          // nothing yet.
+          const shown = (await request('GET', '/api/state')).json<{
+            turns: Array<{ id: string; status: string; answeredAt: string | null }>;
+          }>();
+          const mine = shown.turns.find((turn) => turn.id === answered);
+          assert.equal(mine?.status, 'running');
+          assert.ok(mine?.answeredAt, 'the state says this turn has answered');
           await thread.sweepExpiredTurns({ desktop: true });
           const row = (
             await db.pool.query(
