@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import { communityLinks } from '../../shared/onboarding';
-import { checkDesktopUpdate, desktopFeedbackContext } from '../lib/desktop';
+import {
+  checkDesktopUpdate,
+  desktopFeedbackContext,
+  installOfflineDesktopUpdate,
+  rollbackDesktopUpdate,
+} from '../lib/desktop';
 import { shortcutLabel, sidebarItems } from '../lib/navigation';
 
 /**
@@ -56,6 +61,56 @@ export function AboutSettings() {
             }}
           >
             {checking ? 'Checking…' : 'Check for updates'}
+          </button>
+        </div>
+        <div className="account-preference-row">
+          <span>Offline update</span>
+          <button
+            type="button"
+            disabled={checking}
+            onClick={() => {
+              setChecking(true);
+              setUpdateState(undefined);
+              void installOfflineDesktopUpdate()
+                .then((result) =>
+                  setUpdateState(
+                    result.cancelled
+                      ? 'Offline update cancelled.'
+                      : result.installed
+                        ? `Mute ${result.version} installed from this computer.`
+                        : `Mute ${result.failedVersion} did not pass its health check; Mute ${result.version} was restored.`,
+                  ),
+                )
+                .catch((error: Error) => setUpdateState(error.message))
+                .finally(() => setChecking(false));
+            }}
+          >
+            Install from file…
+          </button>
+        </div>
+        <div className="account-preference-row">
+          <span>Previous version</span>
+          <button
+            type="button"
+            disabled={checking}
+            onClick={() => {
+              setChecking(true);
+              setUpdateState(undefined);
+              void rollbackDesktopUpdate()
+                .then((result) =>
+                  setUpdateState(
+                    result.cancelled
+                      ? 'Rollback cancelled.'
+                      : result.rolledBack
+                        ? `Returned to Mute ${result.version}.`
+                        : `Rollback did not pass its health check; Mute ${result.version} is still installed.`,
+                  ),
+                )
+                .catch((error: Error) => setUpdateState(error.message))
+                .finally(() => setChecking(false));
+            }}
+          >
+            Roll back
           </button>
         </div>
         {updateState ? (

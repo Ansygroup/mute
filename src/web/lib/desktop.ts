@@ -108,6 +108,8 @@ type DesktopWindow = Window & {
     onStatus?(listener: (status: DesktopStatus) => void): () => void;
     updateStatus?(): Promise<DesktopUpdateStatus>;
     checkUpdate?(): Promise<DesktopUpdateStatus>;
+    installOfflineUpdate?(): Promise<DesktopOfflineUpdateResult>;
+    rollbackUpdate?(): Promise<DesktopOfflineUpdateResult>;
     onUpdateStatus?(listener: (status: DesktopUpdateStatus) => void): () => void;
     dismissUpdate?(version: string | number): Promise<void>;
     retryUpdate?(id: number): Promise<void>;
@@ -362,6 +364,28 @@ export function checkDesktopUpdate() {
   const check = (window as DesktopWindow).muteDesktop?.checkUpdate;
   if (!check) return Promise.reject(new Error('Desktop updates are unavailable.'));
   return check();
+}
+
+export type DesktopOfflineUpdateResult = {
+  cancelled?: boolean;
+  installed?: boolean;
+  rolledBack?: boolean;
+  version?: string;
+  previousVersion?: string;
+  failedVersion?: string;
+  error?: string;
+};
+
+export function installOfflineDesktopUpdate() {
+  const install = (window as DesktopWindow).muteDesktop?.installOfflineUpdate;
+  if (!install) return Promise.reject(new Error('Desktop updates are unavailable.'));
+  return install();
+}
+
+export function rollbackDesktopUpdate() {
+  const rollback = (window as DesktopWindow).muteDesktop?.rollbackUpdate;
+  if (!rollback) return Promise.reject(new Error('Desktop updates are unavailable.'));
+  return rollback();
 }
 
 export function dismissDesktopUpdate(version: string | number) {
