@@ -41,6 +41,7 @@ import {
   busyLogLine,
   humanFailureText,
   presentedFailureText,
+  turnTimeLimitText,
 } from '../shared/failure-text.ts';
 import { pendingAnswerChoicesSql } from './answer-choices.ts';
 import { createHash, randomUUID } from 'node:crypto';
@@ -136,6 +137,12 @@ const cardInteractions = createCardInteractions(pool, ownerId);
 const turnLeaseMs = 60_000;
 const turnHeartbeatMs = 20_000;
 const turnMaxWallClockMs = 30 * 60_000;
+/*
+ * What the turn carries as its error when the wall clock stops it. This is the record's line, not
+ * the owner's sentence: the presenter writes that, from the cause below, because a first-person
+ * line stored as a reason gets paraphrased by the presenter and doubled by the fallback.
+ */
+const turnTimeLimitReason = `The turn reached its ${turnMaxWallClockMs / 60_000}-minute limit and was stopped.`;
 // A transient model failure is retried a few times, with a growing delay between attempts.
 const defaultRetryDelaysMs = [2_000, 6_000, 15_000];
 
@@ -410,7 +417,14 @@ export interface ThreadDependencies {
     threadId: string,
     input:
       | { kind: 'interrupted'; work?: string; outsideAction: boolean }
-      | { kind: 'failed'; error: string; next?: string; work?: string },
+      | {
+          kind: 'failed';
+          error: string;
+          next?: string;
+          work?: string;
+          cause?: 'turn_time_limit';
+          minutes?: number;
+        },
     signal?: AbortSignal,
     turnId?: string,
   ) => Promise<string>;
@@ -1994,6 +2008,7 @@ async function failTurn(
     expected = false,
     type,
     stopCause,
+    limitMinutes,
   }: {
     next?: string;
     failure?: 'model' | 'offline' | 'unknown';
@@ -2002,6 +2017,12 @@ async function failTurn(
     expected?: boolean;
     type?: string;
     stopCause?: string;
+    /*
+     * The turn was stopped by Mute's own wall-clock limit. The presenter writes the owner's
+     * sentence for it, and when there is no presenter the fallback is that same sentence whole
+     * rather than the reason inside "I couldn't finish this", which said it twice in two voices.
+     */
+    limitMinutes?: number;
   } = {},
 ) {
   const modelFailure = failure === 'model' || failure === 'offline';
@@ -2073,7 +2094,13 @@ async function failTurn(
         turn.thread_id,
         error === interrupted
           ? { kind: 'interrupted', outsideAction: turn.outside_action, ...(work ? { work } : {}) }
-          : { kind: 'failed', error, ...(next ? { next } : {}), ...(work ? { work } : {}) },
+          : {
+              kind: 'failed',
+              error,
+              ...(next ? { next } : {}),
+              ...(work ? { work } : {}),
+              ...(limitMinutes ? { cause: 'turn_time_limit', minutes: limitMinutes } : {}),
+            },
         undefined,
         turnId,
       ).catch(() => undefined);
@@ -2082,7 +2109,9 @@ async function failTurn(
       ? presented
       : error === interrupted
         ? `I was interrupted before I finished${work ? ` “${work}”` : ''}. ${turn.outside_action ? 'Something I started outside Mute may not have finished, so check it before you ask me to continue.' : 'Nothing was sent, submitted or deleted since your last message. Reply to continue.'}`
-        : `I couldn't finish ${work ? `“${work}”` : 'this'}. ${error}${next && (work || failure !== 'offline') ? ` ${next}` : ''}`;
+        : limitMinutes
+          ? turnTimeLimitText(limitMinutes)
+          : `I couldn't finish ${work ? `“${work}”` : 'this'}. ${error}${next && (work || failure !== 'offline') ? ` ${next}` : ''}`;
   const message =
     failure === 'model'
       ? `${body}\n\n[Change the model or check its connection in ${appPages['/settings/models']}](/settings/models).`
@@ -4026,12 +4055,12 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     });
     if (timedOut) {
       outcome = 'failed';
-      await failTurn(
-        turnId,
-        dependencies.present,
-        'This turn reached its 30-minute runtime limit and was stopped.',
-        { expected: true, failure: 'unknown' },
-      );
+      await failTurn(turnId, dependencies.present, turnTimeLimitReason, {
+        expected: true,
+        failure: 'unknown',
+        stopCause: 'limit',
+        limitMinutes: turnMaxWallClockMs / 60_000,
+      });
       return;
     }
     // The row is the record, not the runtime's own status: the write that finishes a turn only
@@ -4053,12 +4082,12 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     if (signal.aborted) {
       if (timedOut) {
         outcome = 'failed';
-        await failTurn(
-          turnId,
-          dependencies.present,
-          'This turn reached its 30-minute runtime limit and was stopped.',
-          { expected: true, failure: 'unknown' },
-        );
+        await failTurn(turnId, dependencies.present, turnTimeLimitReason, {
+          expected: true,
+          failure: 'unknown',
+          stopCause: 'limit',
+          limitMinutes: turnMaxWallClockMs / 60_000,
+        });
         return;
       }
       if (leaseLost) {
