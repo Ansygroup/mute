@@ -234,11 +234,17 @@ test(
         await delay(20);
       }
       const ledger = createLedger({ pool, ownerId });
+      /*
+       * The page lists a turn once it has something to say: it spent something, it did something,
+       * or it carries one of the records of what became of it. This turn has none of the three yet,
+       * so it is not listed - and that is the rule the drop below has to change, which is why it is
+       * asserted rather than assumed.
+       */
       const ordinary = await ledger.read();
       assert.equal(
-        ordinary.entries.find((entry) => entry.id === turnId)?.note,
+        ordinary.entries.find((entry) => entry.id === turnId),
         undefined,
-        'an ordinary turn already carries a note, so a note would say nothing',
+        'a turn with nothing to show is listed, so the page rule this case rests on has changed',
       );
       await pool.query(
         "INSERT INTO turn_events(id,turn_id,type,summary) VALUES($1,$2,'dropped_final',$3)",
@@ -250,7 +256,10 @@ test(
       );
       const after = await ledger.read();
       const entry = after.entries.find((row) => row.id === turnId);
-      assert.ok(entry, 'the turn is not on the page at all, so nothing about it can be read');
+      assert.ok(
+        entry,
+        'the drop is recorded but the page does not list the turn, so the record cannot be read',
+      );
       assert.match(
         entry.note ?? '',
         /Dropped the answer the model wrote because the turn stopped/,

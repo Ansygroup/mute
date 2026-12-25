@@ -1183,7 +1183,15 @@ export function createLedger({
          AND ($4::uuid IS NULL OR u.session_id=$4)
          AND ($5::timestamptz IS NULL OR u.created_at>=$5) AND ($6::timestamptz IS NULL OR u.created_at<$6)
          AND ($8::timestamptz IS NULL OR (u.created_at,u.id)>($8,$9::uuid))
-         AND (c.used>0 OR EXISTS(SELECT 1 FROM app_actions a WHERE a.turn_id=u.id AND a.owner_id=$1))
+         AND (c.used>0 OR EXISTS(SELECT 1 FROM app_actions a WHERE a.turn_id=u.id AND a.owner_id=$1)
+           /*
+            * A turn with nothing to say is not on this page: no spend and no action means there is
+            * nothing to read. A record of what became of it is a third reason to be here, and
+            * without this the drop the engine writes is reachable only by hand-written SQL - the
+            * entry that is supposed to carry it would never be listed.
+            */
+           OR EXISTS(SELECT 1 FROM turn_events e WHERE e.turn_id=u.id
+             AND e.type IN ('dropped_final','silent','delivered','usage_unrecorded')))
        ORDER BY u.created_at ${after === undefined ? 'DESC' : 'ASC'},u.id ${after === undefined ? 'DESC' : 'ASC'} LIMIT $7`,
       [
         ownerId,
