@@ -320,6 +320,12 @@ export interface AppDependencies {
    * that waits for its model and one that throws the message away.
    */
   localModel?: () => { state: string; message?: string } | undefined;
+  /**
+   * Whether the owner has a model connection of their own, which is a narrower question than
+   * `llmReady`: that one now also answers yes for a local model that is ready, and a hold or a
+   * refusal keyed on it would change meaning the moment the interface widened again.
+   */
+  providerConfigured?: () => boolean;
   onboard?: (timeZone?: string, threadId?: string) => Promise<unknown>;
   forgetLearned?: () => Promise<void>;
   taskLedger?: () => Promise<import('../shared/contracts.ts').Task[]>;
@@ -1044,7 +1050,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
      * its own words because that sentence is the only clue the person has.
      */
     const refusal = refusalFor({
-      configured: publicConfiguration().llmReady,
+      configured: dependencies.providerConfigured?.() ?? publicConfiguration().llmReady,
       local: localModelState(),
     });
     if (refusal)
