@@ -40,6 +40,11 @@ export interface LocalModelOptions {
   enabled?: boolean;
   /** Where the server's own log goes. */
   logPath?: string;
+  /**
+   * Called when the phase changes kind, and once more when it reaches a terminal state. Never on
+   * progress: a download that announced every megabyte would revalidate the app continuously.
+   */
+  onChange?: (status: LocalModelStatus) => void;
 }
 
 /**
@@ -125,6 +130,19 @@ export function createLocalModel(options: LocalModelOptions = {}): LocalModelCon
   const downloadBytes = installBytes(build);
   const enabled = options.enabled ?? localModelEnabled();
 
+  /*
+   * The phase is a fact the whole app reads, so it is announced when it changes and not while a
+   * download makes progress: a page that revalidated on every megabyte would refetch itself for ten
+   * minutes, which is worse than the stale screen this replaces. `announce` is called at each
+   * assignment and compares before it speaks, so progress inside one phase never fires it.
+   */
+  let announced: LocalModelState | undefined;
+  const announce = () => {
+    if (announced === state) return;
+    announced = state;
+    options.onChange?.(status());
+  };
+
   let state: LocalModelState = enabled ? 'not-installed' : 'off';
   let message: string | undefined = enabled
     ? undefined
@@ -149,6 +167,7 @@ export function createLocalModel(options: LocalModelOptions = {}): LocalModelCon
   const fail = (next: LocalModelState, sentence: string): LocalModelStatus => {
     state = next;
     message = sentence;
+    announce();
     return status();
   };
 
@@ -156,6 +175,7 @@ export function createLocalModel(options: LocalModelOptions = {}): LocalModelCon
     if (!build) throw new Error('no build');
     state = 'downloading';
     message = 'Downloading the model Mute runs on this computer.';
+    announce();
     const archive = await downloadVerified(
       {
         url: build.archive.url,
@@ -251,6 +271,7 @@ export function createLocalModel(options: LocalModelOptions = {}): LocalModelCon
         installed = await downloadAll(options.signal);
       }
       state = 'starting';
+      announce();
       message = `Starting ${localModel.name} on this computer.`;
       server = await startLocalServer({
         binary: installed.binary,
@@ -263,6 +284,7 @@ export function createLocalModel(options: LocalModelOptions = {}): LocalModelCon
         port: localModelPort,
       });
       state = 'ready';
+      announce();
       message = undefined;
       return status();
     } catch (error) {
@@ -293,13 +315,17 @@ export function createLocalModel(options: LocalModelOptions = {}): LocalModelCon
       }
       await rm(join(directory, 'manifest.json'), { force: true });
       state = enabled ? 'not-installed' : 'off';
+      announce();
       message = `Mute deleted its own model and freed ${gib(freedBytes)} GB.`;
       return { freedBytes };
     },
     async close() {
       await server?.stop();
       server = undefined;
-      if (state === 'ready') state = 'not-installed';
+      if (state === 'ready') {
+        state = 'not-installed';
+        announce();
+      }
     },
   };
 }
