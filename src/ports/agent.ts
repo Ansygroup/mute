@@ -214,6 +214,8 @@ export interface RuntimeContext {
   sessionCeiling?: SessionCeiling;
   spendingLimitReached?: { monthlyUsd: number };
   previousFailure?: string;
+  /** Why the previous turn stopped, when the runtime recorded a cause: circles is the same call failing in a row. */
+  previousStop?: string;
   /** How many older messages were left out of the history this request carries. */
   historyOmitted?: number;
   withdrawnRequest?: 'stopped' | 'failed';
@@ -374,7 +376,7 @@ export interface RuntimeContext {
 }
 export interface RuntimeResult {
   status: 'succeeded' | 'waiting_credentials' | 'waiting_user';
-  waitingFor?: 'question' | 'approval' | 'credentials';
+  waitingFor?: 'question' | 'approval' | 'credentials' | 'model';
   message?: string;
   replyToMessageId?: string | null;
   answerChoices?: AnswerChoices;

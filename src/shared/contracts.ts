@@ -92,6 +92,12 @@ export interface Turn {
    */
   answeredAt?: string | null;
   status: TurnStatus;
+  /**
+   * Why a waiting turn is waiting. A turn held on the model on this computer carries `model`, which
+   * is what lets the chat page tell a model hold from a question or an approval that also happens to
+   * be waiting.
+   */
+  waitingReason?: 'question' | 'approval' | 'credentials' | 'model' | null;
   source: 'user' | 'schedule' | 'event' | 'resume' | 'task';
   createdAt: string;
   finishedAt?: string | null;

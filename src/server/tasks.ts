@@ -965,9 +965,15 @@ export function createTasks(options: {
     refresh();
   }
 
-  async function settle(turn: TurnRef, result: string) {
+  async function settle(turn: TurnRef, result: string, joined?: PoolClient) {
     const capture = snapshotAnalytics(options.analytics);
-    await transaction(async (client) => {
+    /*
+     * The close runs in the same transaction that writes the turn's success, so the two cannot come
+     * apart: a turn recorded as anything else never wrote that row, and the rollback that follows a
+     * failed write takes the closed task with it. That is why this takes a client - the caller owns
+     * the transaction that decides the turn's fate, and the task's fate is decided with it.
+     */
+    const close = async (client: PoolClient) => {
       await lockThread(client);
       await withTurnLock(
         turn.turnId,
@@ -995,7 +1001,12 @@ export function createTasks(options: {
         },
         client,
       );
-    }, pool);
+    };
+    if (joined) {
+      await close(joined);
+      return;
+    }
+    await transaction(close, pool);
     refresh();
   }
 
