@@ -24,4 +24,5 @@ export declare function renderVerdict(input: RenderVerdictInput): RenderVerdict;
 export declare function renderFailureMessage(input: {
   listened: boolean;
   waitedMs: number;
+  sinceListeningMs?: number;
 }): string;

@@ -37,17 +37,34 @@ export function renderVerdict({
   capMs = RENDER_CAP_MS,
 }) {
   const waitedMs = now - openedAt;
-  if (waitedMs >= capMs) return { verdict: 'fail', listened, waitedMs };
-  if (!listened) return { verdict: 'wait', listened, waitedMs };
+  /*
+   * The cap and the grace measure different intervals, so neither may cut the other short. A cap
+   * measured from the window opening would end the grace before it began on a slow machine: a
+   * service that answered at 9m59s would get one second of grace and fail. So the cap bounds only
+   * the wait for an answer, and once the service has answered the grace is the only bound - it
+   * starts there, and it is what fails a renderer that never presents.
+   */
+  if (!listened)
+    return waitedMs >= capMs
+      ? { verdict: 'fail', listened, waitedMs }
+      : { verdict: 'wait', listened, waitedMs };
   const sinceListeningMs = now - (listeningAt ?? openedAt);
   if (sinceListeningMs >= graceMs) return { verdict: 'fail', listened, waitedMs, sinceListeningMs };
-  return { verdict: 'wait', listened, waitedMs };
+  return { verdict: 'wait', listened, waitedMs, sinceListeningMs };
 }
 
-/** What the person is told when the window did not present, and what would actually help. */
-export function renderFailureMessage({ listened, waitedMs }) {
+/**
+ * What the person is told when the window did not present, and what would actually help.
+ *
+ * Each sentence states the interval it is about, measured: the wait since the window opened while
+ * the service has not answered, and the wait since it answered once it has. Reporting one interval
+ * with the other's name is how a 31-second wait gets printed as 630 seconds.
+ */
+export function renderFailureMessage({ listened, waitedMs, sinceListeningMs }) {
+  if (listened) {
+    const since = Math.round((sinceListeningMs ?? waitedMs) / 1000);
+    return `Mute's window did not finish loading, ${since} seconds after the background service answered. Quit Mute and open it again; Try again reloads the same window.`;
+  }
   const seconds = Math.round(waitedMs / 1000);
-  return listened
-    ? `Mute's window did not finish loading, ${seconds} seconds after the background service answered. Quit Mute and open it again; Try again reloads the same window.`
-    : `Mute's background service has not answered yet, ${seconds} seconds after the window opened. It is still starting: the window opens when it does. If this message stays, quit Mute and open it again.`;
+  return `Mute's background service has not answered yet, ${seconds} seconds after the window opened. It is still starting: the window opens when it does. If this message stays, quit Mute and open it again.`;
 }

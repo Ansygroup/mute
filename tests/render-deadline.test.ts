@@ -83,3 +83,34 @@ test('the two failures say different things, because only one of them is Try aga
   assert.ok(!/could not open/i.test(never), 'the old sentence named nothing and is gone');
   assert.ok(!/could not open/i.test(late), 'the old sentence named nothing and is gone');
 });
+
+test('a service that answers late still gets its whole grace period', () => {
+  // The cap is measured from the window opening and the grace from the service answering. Checking
+  // the cap first gave a machine whose service answered at 9m59s one second of grace and failed it.
+  const openedAt = 0;
+  const listeningAt = 599_000;
+  assert.equal(
+    renderVerdict({ listened: true, listeningAt, openedAt, now: 600_000 }).verdict,
+    'wait',
+  );
+  const late = renderVerdict({
+    listened: true,
+    listeningAt,
+    openedAt,
+    now: listeningAt + RENDER_GRACE_MS,
+  });
+  assert.equal(late.verdict, 'fail');
+  assert.equal(late.sinceListeningMs, RENDER_GRACE_MS);
+});
+
+test('each failure states the interval it is about', () => {
+  // "630 seconds after the background service answered" for a service that answered 31 seconds
+  // earlier: the sentence reported the wait since the window opened under the other interval's name.
+  const message = renderFailureMessage({
+    listened: true,
+    waitedMs: 630_000,
+    sinceListeningMs: 31_000,
+  });
+  assert.match(message, /31 seconds after the background service answered/);
+  assert.doesNotMatch(message, /630 seconds after the background service answered/);
+});
