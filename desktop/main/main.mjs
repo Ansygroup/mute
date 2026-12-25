@@ -1462,6 +1462,25 @@ async function showEngine({ focus = true } = {}) {
   if (process.platform === 'win32') overlayWindows.add(engineWindow);
   protectWindow(engineWindow, engineOrigin);
   const window = engineWindow;
+  /*
+   * The gate above is supposed to make this window impossible before the engine is ready, and a
+   * release run on 2026-12-24 opened one thirty-five seconds before `Local runtime prepared.`, so
+   * either the gate's inputs were not what the gate assumes or a path reached here without it. The
+   * four inputs and the caller are written here because they are the only facts that tell those two
+   * apart, and neither is visible after the fact: `engineReady` is a mutable flag, and every caller
+   * of showEngine() looks the same in a stack once it is gone.
+   */
+  void writeDiagnostic(
+    `Chat window created. ${diagnosticFields({
+      ms: Math.round(performance.now()),
+      enginePreferencesReady,
+      hasOrigin: Boolean(engineOrigin),
+      engineReady,
+      pastWelcome: pastWelcome({ onboardingCompleted, welcomePassed }),
+      from: new Error().stack?.split('\\n')[2]?.trim().slice(0, 160),
+    })}`,
+    { event: 'chat_window_created' },
+  ).catch(() => {});
   window.webContents.on('render-process-gone', (_event, details) => {
     if (quitting || window.isDestroyed() || details.reason === 'clean-exit') return;
     void writeDiagnostic(
