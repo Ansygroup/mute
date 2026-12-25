@@ -110,7 +110,7 @@ const windowsHidden = new Set([
 ]);
 const privateFolders = new Set(['library', 'appdata', 'backups.backupdb']);
 const secretNames = [
-  /\.(pem|p12|pfx|ppk|kdbx|kdb|keychain|keychain-db|ovpn|gpg|asc|tfstate|1pux|1pif|env)$/i,
+  /\.(pem|key|p12|pfx|ppk|kdbx|kdb|keychain|keychain-db|ovpn|gpg|asc|tfstate|1pux|1pif|env)$/i,
   /^id_(rsa|dsa|ecdsa|ed25519)/i,
   /^wallet\.dat$/i,
   /^ntuser\.dat/i,

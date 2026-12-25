@@ -103,7 +103,7 @@ export function createAccountStore(
         result.rows[0] ?? {
           theme: 'system',
           onboardingCompleted: false,
-          usageData: true,
+          usageData: false,
           traces: false,
           freeTier: false,
         }
