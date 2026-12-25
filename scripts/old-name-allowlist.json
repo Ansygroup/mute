@@ -224,8 +224,8 @@
   },
   {
     "path": "desktop/CHANGELOG.md",
-    "count": 1151,
-    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps",
+    "count": 1152,
+    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps; one more since the generated 0.10.27 entry quotes a historical commit subject that cannot be renamed",
     "required": true
   },
   {
