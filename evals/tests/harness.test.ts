@@ -3019,7 +3019,7 @@ test('background calendar checks reject leaked context and repeated outside effe
       now: () => Date.parse('2026-10-07T12:00:00Z'),
     }) as ReturnType<typeof definition.world> & { state: { held: boolean }; release(): void };
     const session = await pending.apps!.provider.createSession('synthetic-owner', {});
-    const { accountId } = await session.authorize('googlecalendar', 'https://nod.example/callback');
+    const { accountId } = await session.authorize('googlecalendar', 'https://mute.example/callback');
     const read = session.execute(action, {}, accountId);
     try {
       assert.equal(pending.state.held, true, `${action} must pause before the event arrives`);

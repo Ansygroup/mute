@@ -254,7 +254,7 @@ async function attemptOnce(options: {
 }) {
   const { directory, model, backgroundModel, effort, judge, source, task } = options;
   const file = join(directory, 'attempts', `${task.item.id}.${task.attempt}.json`);
-  const specPath = join(tmpdir(), `nod-eval-${randomUUID()}.json`);
+  const specPath = join(tmpdir(), `mute-eval-${randomUUID()}.json`);
   await writeFile(
     specPath,
     JSON.stringify({
@@ -333,7 +333,7 @@ async function checkHarness(
   source?: string,
 ) {
   const item = scenarios.find((entry) => entry.id === 'harness-canary')!;
-  const directory = join(tmpdir(), `nod-eval-canary-${randomUUID()}`);
+  const directory = join(tmpdir(), `mute-eval-canary-${randomUUID()}`);
   await mkdir(join(directory, 'attempts'), { recursive: true });
   await mkdir(join(directory, 'logs'), { recursive: true });
   let broken = '';
@@ -410,7 +410,7 @@ export async function runSuite(options: RunOptions) {
   if (options.ref) {
     if (options.ref.startsWith('-')) throw new Error('A git ref cannot start with a dash.');
     refCommit = git('rev-parse', '--verify', `${options.ref}^{commit}`);
-    source = join(tmpdir(), `nod-eval-ref-${refCommit.slice(0, 10)}-${randomUUID().slice(0, 6)}`);
+    source = join(tmpdir(), `mute-eval-ref-${refCommit.slice(0, 10)}-${randomUUID().slice(0, 6)}`);
     git('worktree', 'add', '--detach', source, refCommit);
     await symlink(join(repository, 'node_modules'), join(source, 'node_modules'));
   }

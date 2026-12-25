@@ -3868,7 +3868,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
           return;
         }
         if (request.url === '/shadow') {
-          response.setHeader('Content-Security-Policy', "style-src 'nonce-nod-fixture'");
+          response.setHeader('Content-Security-Policy', "style-src 'nonce-mute-fixture'");
           response.end(
             `<card-panel></card-panel><button id="report">Report</button><script>
           document.querySelector('#report').onclick = () => { const mutated = globalThis.maskMutations > 0; globalThis.privateStyles[0].style.setProperty('outline-width', '1px'); setTimeout(() => fetch('/record?value=' + encodeURIComponent('report:' + JSON.stringify({ mutated, styles: globalThis.privateStyles.map(node => [getComputedStyle(node).opacity, getComputedStyle(node).transitionProperty, node.style.getPropertyValue('transition-property'), node.style.getPropertyValue('opacity')]) }))), 0); };

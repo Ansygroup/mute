@@ -18,7 +18,7 @@ if (fixture) {
   html = readFileSync(fixture, "utf8");
 } else {
   if (!url) { console.error("usage: seo-check.mjs URL | --fixture FILE"); process.exit(1); }
-  const res = await fetch(url, { headers: { "user-agent": "nod-seo-check/1.0" }, redirect: "follow" });
+  const res = await fetch(url, { headers: { "user-agent": "mute-seo-check/1.0" }, redirect: "follow" });
   if (!res.ok) { console.error(`fetch failed: HTTP ${res.status}`); process.exit(1); }
   html = await res.text();
 }

@@ -84,7 +84,7 @@ async function attempt(
   model: string,
 ) {
   const outFile = join(directory, 'raw', `${item.question_id}.json`);
-  const specPath = join(tmpdir(), `nod-longmemeval-${randomUUID()}.json`);
+  const specPath = join(tmpdir(), `mute-longmemeval-${randomUUID()}.json`);
   await writeFile(specPath, JSON.stringify({ item, setups, model, outFile }));
   const child = spawn(
     process.execPath,

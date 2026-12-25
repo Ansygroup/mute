@@ -17,7 +17,7 @@ let html;
 if (fixture) {
   html = readFileSync(fixture, "utf8");
 } else {
-  const res = await fetch(url, { headers: { "user-agent": "nod-summarizer/1.0" } });
+  const res = await fetch(url, { headers: { "user-agent": "mute-summarizer/1.0" } });
   if (!res.ok) { console.error(`fetch failed: HTTP ${res.status}`); process.exit(1); }
   html = await res.text();
 }
