@@ -150,6 +150,13 @@ Section "Mute"
       SetErrorLevel 1
       Abort
   runtime_copied:
+  ; A joined pack is 3 GB of %TEMP% that nothing else reads: it exists only because the release
+  ; ships the runtime as two files. Left alone, every person who downloads the parts keeps 3 GB of
+  ; it after installing, and nobody looks in %TEMP% for something they did not put there.
+  StrCmp "$R0" "$TEMP\mute-runtime.tar.gz" 0 runtime_cleaned
+  IfFileExists "$INSTDIR\resources\engine\windows-runtime\guest.tar.gz" 0 runtime_cleaned
+  Delete "$TEMP\mute-runtime.tar.gz"
+  runtime_cleaned:
   CreateDirectory "$SMPROGRAMS\Mute"
   CreateShortcut "$SMPROGRAMS\Mute\Mute.lnk" "$INSTDIR\mute.exe"
   CreateShortcut "$SMPROGRAMS\Mute\Uninstall.lnk" "$INSTDIR\Uninstall.exe"
