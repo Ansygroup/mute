@@ -58,9 +58,12 @@ test('a job GitHub never started has no duration', () => {
   );
 });
 
-const jobs = (conclusion, startedAt, completedAt, name = 'check-shard (1/3)') => [
-  { name, conclusion, started_at: startedAt, completed_at: completedAt },
-];
+const jobs = (
+  conclusion: string,
+  startedAt: string | null,
+  completedAt: string | null,
+  name = 'check-shard (1/3)',
+) => [{ name, conclusion, started_at: startedAt, completed_at: completedAt }];
 
 test('a cancel one second before the grace boundary is a superseded push, not a timeout', () => {
   const ceilings = ceilingsFrom(workflow);
