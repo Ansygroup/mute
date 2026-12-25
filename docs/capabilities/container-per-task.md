@@ -150,8 +150,10 @@ modules pass; the first full run of the two lint tools is CI's.
 - This paragraph used to say CI does not run the docker suite, because nothing set
   `MUTE_DOCKER_TESTS`. That stopped being true: `.github/workflows/first-run.yml:170` sets it to 1,
   runs the seven isolation cases on every pull request that touches `src/**`, and fails the job on
-  any skip. The gap this paragraph described is closed; what it still cannot say is that the suite
-  has ever passed on a machine where the app also launched, which is what the smoke's record shows.
+  any skip. The gap this paragraph described is closed, and it is closed the way it was meant to be:
+  the isolation cases run last in that job, after the app has launched and the first run has been
+  driven in a browser, and run 415 on main at 09:01Z today passed all sixteen steps - the browser
+  walk green at step 9 and the seven isolation cases green at step 13, in the same job.
 - The runtime passes `taskLimits(tools)` without `paths`, so a task's whole folder is writable in
   its container. The narrowing in rule 7 is built and tested in the plan, but no caller sets it yet.
 - Installed CLIs land in the task's own home and disappear with the container, which is the price of
