@@ -28,16 +28,23 @@ export function parseCargo(text) {
   return { name, licence };
 }
 
-/** The licence ids an SPDX expression names, without the `WITH <exception>` tail. */
+/**
+ * The licence ids an SPDX expression names, without the `WITH <exception>` tail.
+ *
+ * Three separators, not two. `OR` and `AND` are the expression's own, and `/` is the shorthand a
+ * great many crates write - `license = "MIT/Apache-2.0"` is legal SPDX-equivalent Cargo and means
+ * the same as `MIT OR Apache-2.0`. Splitting on the words alone returned one id, `MIT/Apache-2.0`,
+ * and the gate then demanded a file at `LICENSES/MIT/Apache-2.0.txt`: a rule that cannot be
+ * satisfied, which teaches the next person to route around the gate rather than satisfy it.
+ *
+ * Parentheses are removed wherever they appear, because grouping is not a licence id and a part
+ * that keeps one is a part the file lookup cannot match.
+ */
 export function licenceIds(expression) {
   return expression
-    .split(/\s+(?:OR|AND)\s+/i)
-    .map((part) =>
-      part
-        .replace(/^\(|\)$/g, '')
-        .replace(/\s+WITH\s+.*$/i, '')
-        .trim(),
-    )
+    .replace(/[()]/g, ' ')
+    .split(/\s+(?:OR|AND)\s+|\//i)
+    .map((part) => part.replace(/\s+WITH\s+.*$/i, '').trim())
     .filter(Boolean);
 }
 

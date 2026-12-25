@@ -103,4 +103,19 @@ test('an SPDX expression is split into ids, and an exception is not a file', () 
   assert.deepEqual(licenceIds('MIT OR Apache-2.0'), ['MIT', 'Apache-2.0']);
   assert.deepEqual(licenceIds('(MIT AND BSD-3-Clause)'), ['MIT', 'BSD-3-Clause']);
   assert.deepEqual(licenceIds('Apache-2.0 WITH LLVM-exception'), ['Apache-2.0']);
+  /*
+   * The shorthand a great many crates actually write. It is not a licence id and there is no file
+   * that could ever be named after it, so a gate that reads it as one refuses a tree that is right.
+   */
+  assert.deepEqual(licenceIds('MIT/Apache-2.0'), ['MIT', 'Apache-2.0']);
+  assert.deepEqual(licenceIds('MIT/Apache-2.0 OR BSD-3-Clause'), [
+    'MIT',
+    'Apache-2.0',
+    'BSD-3-Clause',
+  ]);
+  assert.deepEqual(licenceIds('(MIT OR Apache-2.0) AND BSD-3-Clause'), [
+    'MIT',
+    'Apache-2.0',
+    'BSD-3-Clause',
+  ]);
 });
