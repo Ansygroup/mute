@@ -33,6 +33,7 @@ import { requestDifficulty } from '../../shared/request-difficulty.ts';
 import { createMemoryStore, type FreeTierStore } from './state-store.ts';
 import { noteProviderLimit } from '../../shared/provider-limit.ts';
 import { REQUEST_OVER_BUDGET, fitRequestBody } from '../../shared/request-budget.ts';
+import { sizeRefusalBody } from '../../shared/free-tier.ts';
 import { finalProviderBody } from '../../shared/provider-request.ts';
 
 /**
@@ -987,6 +988,23 @@ export function registerFreeTierGateway(
       console.warn(
         `[free-tier] skipped for size: ${tooBig.map(([name, reason]) => `${name} (${reason})`).join('; ')}`,
       );
+    // Every road refused the request on its size. That is not a provider being busy and the answer
+    // must not say it is: no wait makes a request smaller. The sentence names the size and the
+    // largest road, which are the two numbers that make the next step obvious.
+    if (chain.length && tooBig.length === chain.length) {
+      const largest = chain
+        .filter((provider) => provider.requestChars)
+        .sort((a, b) => (b.requestChars ?? 0) - (a.requestChars ?? 0))[0];
+      return reply
+        .code(413)
+        .type('application/json')
+        .send(
+          sizeRefusalBody(
+            size.chars,
+            largest ? { name: largest.name, requestChars: largest.requestChars! } : undefined,
+          ),
+        );
+    }
     const ask = newestAsk(body);
     // The class is taken once here so the routing line and the chain order agree on it.
     const askDifficulty = requestDifficulty(ask).difficulty;
