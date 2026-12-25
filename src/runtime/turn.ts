@@ -40,7 +40,7 @@ export interface Turn {
    * The reply gate for this thread: a repeated shape or a finished claim with nothing recorded is
    * refused before the message leaves, and the refusal is what the model gets to answer.
    */
-  checkReply?(text: string): string;
+  checkReply?(text: string): string | Promise<string>;
   /* Claims this thread already made, so a superseded one cannot be repeated without a correction. */
   claims?(): Claim[];
   visited(browserId: string, url: string): void;

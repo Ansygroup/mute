@@ -2886,7 +2886,12 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     handoff = false,
     retryable = false,
   ) => {
-    text = replyGate.check(text, !attachments.length && !presentation, retryable);
+    text = await replyGate.check(
+      text,
+      !attachments.length && !presentation,
+      retryable,
+      turn.prompt,
+    );
     const source = text;
     const postedFor = sourceMessageId;
     let plain = !attachments.length && !presentation;
@@ -3451,7 +3456,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           );
           shared.splice(0, pending.length);
         },
-        recordToolResult: (tool, output) => replyGate.record(tool, output),
+        recordToolResult: (tool, output, command) => replyGate.record(tool, output, command),
         delta: (text, streamId, done) => {
           if (!signal.aborted) markFirstToken(turnId);
           if (!signal.aborted && !turn.background && turn.channel === 'web') {

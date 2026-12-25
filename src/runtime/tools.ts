@@ -2082,7 +2082,7 @@ export function muteTools(
         const completion = completionProblem({ claim: p.text, evidence: produced });
         if (completion) throw new MessageRejectedError('message_rules', completion);
       }
-      const gated = turn.checkReply?.(p.text) ?? p.text;
+      const gated = (await turn.checkReply?.(p.text)) ?? p.text;
       const correction = requiredCorrection(turn.claims?.() ?? [], produced ?? []);
       if (correction && !carriesCorrection(p.text, correction))
         throw new MessageRejectedError('message_rules', correction);
