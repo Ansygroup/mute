@@ -348,12 +348,19 @@ export function createApprovalTargetVerifier(options: {
 
     const prepareConfirmation = async () => {
       const { turn, action, prepared, verdict, readWork, signal } = params;
+      /*
+       * A tool the model calls arrives as `mcp__<namespace>__<tool>`, never as CONNECTED_MCP_CALL,
+       * so the route below never ran for it and the card said Unknown while a connection existed.
+       */
+      const namespace = /^mcp__(.+?)__/.exec(action)?.[1];
+      const mcpAccount =
+        !connected && namespace ? await discovered.mcpAccountFor(namespace) : undefined;
       connected ??=
         action === 'CONNECTED_MCP_CALL'
           ? await discovered.approvalDetails(action, prepared, signal)
           : undefined;
       const account =
-        !connected && typeof prepared.connectionId === 'string'
+        !connected && !mcpAccount && typeof prepared.connectionId === 'string'
           ? (await integrations.list(ownerId, { refresh: false })).find(
               (item) => item.connectionId === prepared.connectionId,
             )
@@ -472,6 +479,7 @@ export function createApprovalTargetVerifier(options: {
               },
             }
           : {}),
+        ...(mcpAccount ? { account: mcpAccount } : {}),
         ...(connected ?? {}),
         ...(target ? { target } : {}),
         ...(targetBinding ? { verifiedBinding: targetBinding } : {}),
