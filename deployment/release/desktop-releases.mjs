@@ -29,8 +29,7 @@ export function checkRequest(input) {
     return invalid();
   const keys = Object.keys(params).sort().join(',');
   const queryKeys = Object.keys(query).sort().join(',');
-  // This repository's own releases. It was https://api.github.com/repositories/1387586059/releases,
-  // Which is n8n-io/nod.
+  // This repository's own releases, and no other repository's.
   const api = 'https://api.github.com/repos/Ansygroup/mute/releases';
   if (!keys && !queryKeys) return { operation: 'list', apiUrl: `${api}?per_page=100` };
   if (
@@ -268,7 +267,7 @@ export function releaseResponse(pages, request, baseUrl) {
     if (request.operation === 'asset') {
       if (asset.name !== request.filename) return missing();
       const result = {
-        assetUrl: `https://api.github.com/repositories/1387586059/releases/assets/${asset.id}`,
+        assetUrl: `https://api.github.com/repos/Ansygroup/mute/releases/assets/${asset.id}`,
       };
       if (asset.name.endsWith('.json')) {
         if (asset.size > 2 * 1024 * 1024) return unavailable();
@@ -418,7 +417,7 @@ export function workflowNodes() {
           json: {
             operation: 'list',
             status: 0,
-            apiUrl: 'https://api.github.com/repositories/1387586059/releases?per_page=100',
+            apiUrl: 'https://api.github.com/repos/Ansygroup/mute/releases?per_page=100',
           },
         },
       ],

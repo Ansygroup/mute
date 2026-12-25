@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { communityLinks } from '../../shared/onboarding';
-import { desktopFeedbackContext } from '../lib/desktop';
+import { checkDesktopUpdate, desktopFeedbackContext } from '../lib/desktop';
 import { shortcutLabel, sidebarItems } from '../lib/navigation';
 
 /**
@@ -11,6 +11,8 @@ import { shortcutLabel, sidebarItems } from '../lib/navigation';
  */
 export function AboutSettings() {
   const [version, setVersion] = useState<string>();
+  const [updateState, setUpdateState] = useState<string>();
+  const [checking, setChecking] = useState(false);
   useEffect(() => {
     let active = true;
     void desktopFeedbackContext()?.then((context) => {
@@ -28,8 +30,39 @@ export function AboutSettings() {
           <span className="field-hint">{version ?? 'Web'}</span>
         </div>
         <p className="field-hint">
-          Updates arrive with the app. A new version asks before it restarts.
+          Updates come only from Mute's own release channel. A new version asks before it
+          restarts, and you can return to the previous version if needed.
         </p>
+        <div className="account-preference-row">
+          <span>Updates</span>
+          <button
+            type="button"
+            disabled={checking}
+            onClick={() => {
+              setChecking(true);
+              setUpdateState(undefined);
+              void checkDesktopUpdate()
+                .then((status) =>
+                  setUpdateState(
+                    status.readyVersion
+                      ? `Mute ${status.readyVersion} is ready.`
+                      : status.failure
+                        ? status.failure.message
+                        : 'Mute is up to date.',
+                  ),
+                )
+                .catch((error: Error) => setUpdateState(error.message))
+                .finally(() => setChecking(false));
+            }}
+          >
+            {checking ? 'Checking…' : 'Check for updates'}
+          </button>
+        </div>
+        {updateState ? (
+          <p className="field-hint" role="status">
+            {updateState}
+          </p>
+        ) : null}
       </section>
       <section className="account-region">
         <h3>Keyboard</h3>
