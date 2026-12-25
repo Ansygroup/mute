@@ -139,6 +139,34 @@ jobs:
           $application = Join-Path $install 'mute.exe'
           $entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Mute'
           $legacy = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\nod'
+          # The idle window this step has never measured: the app sits on its preparation screen for
+          # minutes and nothing in the run said what that cost. Sampled from beside the check rather
+          # than inside it, so the number belongs to the app and not to the walker, and so the
+          # sampler cannot change what the walk does.
+          function Start-MuteProcessSampler {
+            param([string]$Path)
+            Start-Job -ArgumentList $Path -ScriptBlock {
+              param($out)
+              $lines = New-Object System.Collections.Generic.List[string]
+              while ($true) {
+                $app = Get-Process -Name mute -ErrorAction SilentlyContinue | Select-Object -First 1
+                if ($app) {
+                  $children = @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($app.Id)" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
+                  $kids = if ($children.Count) { $children -join ',' } else { 'none' }
+                  $lines.Add(('{0:HH:mm:ss} pid={1} workingSetMB={2:N0} privateMB={3:N0} handles={4} threads={5} children={6}' -f (Get-Date), $app.Id, ($app.WorkingSet64 / 1MB), ($app.PrivateMemorySize64 / 1MB), $app.HandleCount, $app.Threads.Count, $kids))
+                  Set-Content -LiteralPath $out -Value $lines
+                }
+                Start-Sleep -Seconds 10
+              }
+            }
+          }
+          function Stop-MuteProcessSampler {
+            param($Job, [string]$Path)
+            if ($Job) { Stop-Job $Job -ErrorAction SilentlyContinue; Remove-Job $Job -Force -ErrorAction SilentlyContinue }
+            if (Test-Path $Path) { Write-Host '== the app process while it worked'; Get-Content -LiteralPath $Path | Write-Host }
+            else { Write-Host '== the app process while it worked: no sample was taken' }
+          }
+          $samples = Join-Path $env:RUNNER_TEMP 'app-process.txt'
           if (Test-Path $install) { throw "Mute is already installed at $install on this runner." }
           Write-Host 'Installing silently from the built installer.'
           $installed = Start-Process -FilePath $setup -ArgumentList '/S' -Wait -PassThru
@@ -152,8 +180,11 @@ jobs:
           Write-Host "Installed $($values.DisplayName) $($values.DisplayVersion) by $($values.Publisher) at $install."
           if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
             $env:MUTE_APPLICATION = $application
+            $sampler = Start-MuteProcessSampler -Path $samples
             node scripts/first-run-voice.mjs fresh
-            if ($LASTEXITCODE -ne 0) { throw 'Fresh no-key voice check failed.' }
+            $freshExit = $LASTEXITCODE
+            Stop-MuteProcessSampler -Job $sampler -Path $samples
+            if ($freshExit -ne 0) { throw 'Fresh no-key voice check failed.' }
             $fw = Get-NetFirewallProfile -PolicyStore ActiveStore
             if ($fw | Where-Object { $_.Enabled -ne 'True' }) {
               throw 'Windows Firewall is not enabled for all profiles; the offline check would not prove anything.'
@@ -196,8 +227,11 @@ jobs:
             Write-Host 'Opening it with no key and driving it to the composer.'
             $env:MUTE_APPLICATION = $application
             $env:VOICE_SMOKE_OUT = Join-Path $env:RUNNER_TEMP 'first-run-open'
+            $sampler = Start-MuteProcessSampler -Path $samples
             node scripts/first-run-voice.mjs open
-            if ($LASTEXITCODE -ne 0) {
+            $openExit = $LASTEXITCODE
+            Stop-MuteProcessSampler -Job $sampler -Path $samples
+            if ($openExit -ne 0) {
               $out = $env:VOICE_SMOKE_OUT
               if (Test-Path $out) {
                 Get-ChildItem -Path $out -File | ForEach-Object {
