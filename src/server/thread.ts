@@ -86,6 +86,7 @@ import {
   type ModelFailure,
 } from '../ports/agent.ts';
 import { isMessageReaction, reactionEmoji } from '../shared/emoji.ts';
+import { deliversDroppedFinal } from '../shared/final-drop.ts';
 import { defaultPreferences, isQuietTime } from './preferences.ts';
 import { formattingLocale, timeZoneRegion } from '../shared/date-locale.ts';
 import { initiativeEnabled } from './initiative-slice.ts';
@@ -3338,6 +3339,15 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         : undefined;
     const ceilingKind: 'chat' | 'run' | undefined =
       turn.source === 'schedule' || turn.source === 'event' ? 'run' : 'chat';
+    /*
+     * Work the owner scheduled, or a task he started, is work he is waiting on. Background work
+     * nobody asked for is the only kind that may stay silent, so the two are told apart here once
+     * and the gate, the runtime and the dropped answer all read the same answer.
+     */
+    const ownerScheduled =
+      turn.source === 'schedule' ||
+      turn.source === 'task' ||
+      Boolean((turn as { task_id?: string | null }).task_id);
     const speech = {
       mode: (await dependencies.audioReplies?.()) ?? defaultPreferences.speechReply,
       available: Boolean(dependencies.speech.configured),
@@ -3366,14 +3376,11 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
          * The gate reads the turn's kind. A turn the owner started, or one his own schedule
          * started, has him behind it; background work nobody asked for does not.
          */
-        turnKind:
-          turn.source === 'schedule' ||
-          turn.source === 'task' ||
-          (turn as { task_id?: string | null }).task_id
-            ? ('owner-scheduled' as const)
-            : turn.background
-              ? ('initiative' as const)
-              : ('interactive' as const),
+        turnKind: ownerScheduled
+          ? ('owner-scheduled' as const)
+          : turn.background
+            ? ('initiative' as const)
+            : ('interactive' as const),
         ...(scheduleCache ? { scheduleCache } : {}),
         ...(routed ? { model: routed.selection } : {}),
         channel: String(turn.channel).split(':')[0],
@@ -3862,6 +3869,41 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     }
     const written = await current(async (client) => {
       if (result.status === 'succeeded') {
+        const dropped = deliversDroppedFinal({
+          status: result.status,
+          ...(result.droppedFinal ? { droppedFinal: result.droppedFinal } : {}),
+          ownerScheduled,
+          delivered:
+            replies.length > 0 ||
+            shared.length > 0 ||
+            published.size > 0 ||
+            attachmentsStored > 0 ||
+            Boolean(opened),
+        });
+        if (dropped) {
+          await insertAssistantMessage(
+            client,
+            ref,
+            dropped,
+            [],
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            dependencies.analytics,
+          );
+          /*
+           * Counted on the turn, not just in a log line: if this fires on most scheduled runs then
+           * the schedule prompt is teaching the model to answer in text it never sends, and the
+           * prompt is the defect rather than the delivery.
+           */
+          await insertEvent(
+            client,
+            turnId,
+            'delivered',
+            'Delivered the answer the run wrote without sending it.',
+          );
+        }
         await cardInteractions.fulfillSession(client, turn.session_id);
         return finishTurn(client, turnId, 'succeeded', {
           ...(result.unverifiedClaim
