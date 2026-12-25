@@ -24,6 +24,7 @@ import { cancelTurnOperations } from './turn-cancellation.ts';
 import { planRestarts, requeueRestartedTurn, type PendingCallReader } from './restart-resume.ts';
 import { capHistory, historyWindowChars } from '../shared/history-cap.ts';
 import { detectReplyLanguage, type ReplyLanguage } from '../shared/language.ts';
+import { requestedLocaleForReplyLanguage } from '../shared/reply-locale.ts';
 import {
   modelFailureAdvice,
   modelFailureReason,
@@ -3165,6 +3166,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     console.log(
       `[language] turn=${turnId} detected=${loaded.context.replyLanguage ?? 'none'} required=${loaded.context.replyLanguage ?? 'none'} regenerated=no`,
     );
+    replyGate.setRequestedLocale(requestedLocaleForReplyLanguage(loaded.context.replyLanguage));
     const proactivity = await dependencies.proactivity?.(ref, signal);
     sourceMessageId = loaded.sourceMessageId;
     if (sourceMessageId) {
