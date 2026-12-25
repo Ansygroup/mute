@@ -7,6 +7,9 @@
 // to find out. The rule was written down after the first and did not stop the next two, so it lives
 // here instead: no dependencies, a second to run, and it names the file and the line.
 //
+// It walks .ts, .tsx and .mts: .tsx first missed this, and src/web/components is most of the UI
+// tree, so the check's own gap was where the next untyped import was most likely to land.
+//
 // The declaration is the .d.mts beside the .mjs, which is the shape scripts/lib/browser-driver.d.mts
 // and the others already use: the module stays JavaScript because a workflow runs it under plain
 // node, and the declaration is only what the type checker sees.
@@ -23,7 +26,7 @@ const SKIP = new Set([
   '.cache',
   '.turbo',
 ]);
-const TYPESCRIPT = /\.(ts|mts)$/;
+const TYPESCRIPT = /\.(ts|tsx|mts)$/;
 
 function walk(dir, files = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -50,6 +53,9 @@ export function moduleImports(text) {
   const patterns = [
     /(?:from\s*|import\s*\(\s*)['"]([^'"]+\.mjs)['"]/g,
     /require\s*\(\s*['"]([^'"]+\.mjs)['"]\s*\)/g,
+    // A side-effect import names the module and nothing else, and it is the form that runs a
+    // script for its effect: no `from`, no parentheses, and until now no match here either.
+    /^\s*import\s*['"]([^'"]+\.mjs)['"]/gm,
   ];
   const lines = text.split('\n');
   for (const pattern of patterns) {

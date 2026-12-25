@@ -86,3 +86,30 @@ test('the walk reads both import shapes and ignores node_modules', () => {
   });
   assert.deepEqual(missingDeclarations(root), []);
 });
+
+test('a .tsx file is walked, because src/web/components is most of the UI tree', () => {
+  const root = tree({
+    'scripts/thing.mjs': 'export const thing = 1;\n',
+    'src/web/components/probe.tsx':
+      "import { thing } from '../../../scripts/thing.mjs';\nexport const Probe = () => thing;\n",
+  });
+  assert.deepEqual(
+    missingDeclarations(root).map((entry) => entry.file),
+    ['src/web/components/probe.tsx'],
+  );
+});
+
+test('a side-effect import names the module too, with no from and no parentheses', () => {
+  assert.deepEqual(
+    moduleImports("import './thing.mjs';\n").map((entry) => entry.specifier),
+    ['./thing.mjs'],
+  );
+  const root = tree({
+    'scripts/thing.mjs': 'globalThis.thing = 1;\n',
+    'tests/side-effect.test.ts': "import '../scripts/thing.mjs';\n",
+  });
+  assert.deepEqual(
+    missingDeclarations(root).map((entry) => entry.file),
+    ['tests/side-effect.test.ts'],
+  );
+});
