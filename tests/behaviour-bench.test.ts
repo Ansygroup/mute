@@ -90,6 +90,12 @@ test(
       'react_to_message',
       'mute',
     ]);
+    /*
+     * What the scripted session reports it spent. A real session reports usage from its provider;
+     * the script reports nothing unless a case says it does, which is also how the "unknown is not
+     * zero" half of the usage rule is expressed.
+     */
+    let reported: import('../src/shared/turn-usage.ts').TurnUsage | undefined;
     let currentTools: Array<{ name: string; execute: (args: never) => Promise<unknown> }> = [];
     const logged = (tools: Array<{ name: string; execute: (args: never) => Promise<unknown> }>) =>
       tools.map((tool) => ({
@@ -135,6 +141,7 @@ test(
               resumed: false,
               abort() {},
               dispose() {},
+              turnUsage: () => reported,
               async prompt() {
                 await script(options.onEvent);
               },
@@ -424,6 +431,99 @@ test(
      * the app with a scripted model that only writes text, which is the shape that used to end
      * succeeded with nothing in the conversation.
      */
+    /*
+     * What the turn spent. The accumulator is unit-tested (tests/turn-usage.test.ts) and the
+     * ledger's reader is not, so nothing crosses the seam between them: the writer could stop
+     * writing and the ledger page would look exactly as it does for a turn that spent nothing. The
+     * case reads the record back through the reader the ledger itself uses, and then proves the
+     * other half - a turn whose provider reported no usage has no usage row rather than a row of
+     * zeroes, because unknown and zero are different numbers.
+     */
+    await t.test('a turn records what it spent, and the ledger reads it back', async () => {
+      const { turnUsageOf } = await import('../src/server/ledger.ts');
+      reported = {
+        turnId: '',
+        models: [
+          {
+            provider: 'openai',
+            model: 'gpt-6.1-sol',
+            requests: 2,
+            failed: 0,
+            inputTokens: 1200,
+            outputTokens: 340,
+            cacheReadTokens: 0,
+            cacheWriteTokens: 0,
+            totalTokens: 1540,
+            billedUsd: 0.0123,
+            estimateUsd: 0.0123,
+            unpriced: 0,
+          },
+        ],
+        inputTokens: 1200,
+        outputTokens: 340,
+        totalTokens: 1540,
+        billedUsd: 0.0123,
+        estimateUsd: 0.0123,
+        unpriced: 0,
+        fallbacks: [],
+      };
+      script = async (emit) => emit({ type: 'final', text: 'Done: the two notes are filed.' });
+      const { turnId } = await submitUserMessage('Synthetic task for the behaviour bench');
+      // The usage row is written after the turn settles, so wait for the row, not the status.
+      let rows: Array<{ detail: string | null }> = [];
+      for (let attempt = 0; attempt < 600; attempt++) {
+        rows = (
+          await pool.query(
+            "SELECT detail FROM turn_events WHERE turn_id=$1 AND type='turn_usage'",
+            [turnId],
+          )
+        ).rows as Array<{ detail: string | null }>;
+        if (rows.length) break;
+        await delay(20);
+      }
+      assert.equal(
+        rows.length,
+        1,
+        `the turn spent 1540 tokens and left ${rows.length} usage rows; an unrecorded spend reads as free`,
+      );
+      // Read it the way the ledger does, so the writer and the reader are held to each other.
+      const read = turnUsageOf(rows[0]?.detail);
+      assert.equal(read.turnUsage?.totalTokens, 1540, 'the ledger reads back a different total');
+      assert.equal(read.turnUsage?.billedUsd, 0.0123, 'the ledger reads back a different cost');
+      assert.equal(
+        read.turnUsage?.models[0]?.model,
+        'gpt-6.1-sol',
+        'the ledger reads back a different model',
+      );
+      assert.equal(
+        read.turnUsage?.models[0]?.requests,
+        2,
+        'the ledger reads back a different request count',
+      );
+      // And a turn whose provider reported nothing records nothing, rather than a row of zeroes.
+      reported = undefined;
+      script = async (emit) => emit({ type: 'final', text: 'Done: nothing to report.' });
+      const quiet = await submitUserMessage('Synthetic task for the behaviour bench');
+      for (let attempt = 0; attempt < 600; attempt++) {
+        const status = (await pool.query('SELECT status FROM turns WHERE id=$1', [quiet.turnId]))
+          .rows[0]?.status;
+        if (['succeeded', 'failed', 'cancelled', 'waiting'].includes(status)) break;
+        await delay(20);
+      }
+      await delay(200);
+      const none = (
+        await pool.query(
+          "SELECT count(*)::int AS n FROM turn_events WHERE turn_id=$1 AND type='turn_usage'",
+          [quiet.turnId],
+        )
+      ).rows[0]?.n as number;
+      assert.equal(
+        none,
+        0,
+        'a turn whose provider reported no usage recorded one anyway; unknown was written as zero',
+      );
+    });
+
     await t.test('a scheduled run that answers in text still reaches the owner', async () => {
       const { enqueueTurn } = await import('../src/server/thread.ts');
       const { transaction } = await import('../src/server/transaction.ts');
