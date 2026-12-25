@@ -64,6 +64,33 @@ const loopbackHosts = new Set(['127.0.0.1', 'localhost', '[::1]']);
  * will never come. Measured 2026-12-24 on a keyless build: the request was 4,990 characters, the
  * only keyless road takes 27, and the app said every provider was busy.
  */
+/**
+ * Row 0: no key at all, and the free road refuses the size.
+ *
+ * The binding constraint here is the missing key, not the length. Nothing this person could shorten
+ * fits in the free road's ceiling, so "your request was 4,990 characters" would invite an action
+ * that cannot succeed, which is the same defect as "try again in five minutes" in better-sounding
+ * words. So the sentence names the key and the local model first, and gives the road's ceiling as
+ * the second clause: it is why the free road refused, not an instruction.
+ */
+export function noKeyForSizeBody(
+  largest: { name: string; requestChars: number } | undefined,
+  local: boolean,
+) {
+  const road = largest
+    ? `The free road takes ${largest.requestChars} characters, so a request this size cannot go through it.`
+    : 'The free roads take less than this request, so it cannot go through them.';
+  return {
+    error: {
+      message: `No provider that can answer is available without a key: add a key in Settings${
+        local ? ', or use the local model' : ''
+      }. ${road}`,
+      type: 'service_unavailable',
+      code: 'no_key',
+    },
+  };
+}
+
 export function sizeRefusalBody(chars: number, largest?: { name: string; requestChars: number }) {
   const size = chars.toLocaleString('en-US');
   return {
