@@ -111,7 +111,8 @@ test(
 
     // Case one: the work notices the abort, so the turn body settles its own row.
     const noticingTurn = await thread.enqueueTurn('probe: the work notices the abort', {
-      source: 'user',
+      source: 'event',
+      background: false,
       sessionId: threadId,
     });
     await waitFor(() => noticing.has(noticingTurn), 'the first turn never started.');
@@ -141,7 +142,8 @@ test(
     // find the reason the timer wrote rather than invent one from an expired lease.
     armed.length = 0;
     const stuckTurn = await thread.enqueueTurn('probe: this one never settles', {
-      source: 'user',
+      source: 'event',
+      background: false,
       sessionId: threadId,
     });
     await waitFor(() => stuck.has(stuckTurn), 'the second turn never started.');

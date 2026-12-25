@@ -44,12 +44,14 @@ test(
 
     // A turn whose lease ran out with the clock's reason already on it.
     const clockStopped = await thread.enqueueTurn('probe: the clock stopped this turn', {
-      source: 'user',
+      source: 'event',
+      background: false,
       sessionId: threadId,
     });
     // The same expired lease with nothing naming the reason.
     const unnamed = await thread.enqueueTurn('probe: nothing named this one', {
-      source: 'user',
+      source: 'event',
+      background: false,
       sessionId: threadId,
     });
     for (const [id, reason] of [
@@ -65,7 +67,8 @@ test(
 
     // The clock writes its reason on a running row, and never on one that already settled.
     const settledBefore = await thread.enqueueTurn('probe: this one had already finished', {
-      source: 'user',
+      source: 'event',
+      background: false,
       sessionId: threadId,
     });
     await db.pool.query(
