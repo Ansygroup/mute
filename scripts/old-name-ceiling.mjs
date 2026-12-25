@@ -16,7 +16,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { measure, repositoryRoot } from './nod-sweep.mjs';
@@ -46,7 +46,17 @@ export function allowlist() {
  */
 export function compare(measured, allowed) {
   const counts = new Map();
-  for (const { path } of measured.occurrences) counts.set(path, (counts.get(path) ?? 0) + 1);
+  /*
+   * The allowlist is the record of the decision, not code that ships the name. Counting its own text
+   * would make a reason that spells the paths it allows cost occurrences, which pushes writers towards
+   * vaguer reasons - backwards, because the reason is the part a person reads. So it never counts
+   * against itself.
+   */
+  const self = relative(repositoryRoot, allowlistPath).split(sep).join('/');
+  for (const { path } of measured.occurrences) {
+    if (path === self) continue;
+    counts.set(path, (counts.get(path) ?? 0) + 1);
+  }
   const raised = [];
   for (const [path, count] of counts) {
     const entry = allowed.get(path);
