@@ -6,9 +6,12 @@ import test from 'node:test';
 import { missingDeclarations, moduleImports } from '../scripts/check-module-declarations.mjs';
 
 // Three TS7016s in one night came from the same thing: a TypeScript test importing a repository
-// .mjs with nothing beside it. The repository answers that three ways - a .d.mts, a
-// @ts-expect-error, or `import('...' as string)` which never resolves the module - and silence is
-// the one answer that costs a CI run.
+// .mjs with nothing beside it. The repository answers that three ways - a `.d.mts`, a
+// `@ts-expect-error` on or above the line, or `import('...' as string)` which never resolves the
+// module - and silence is the one answer that costs a CI run. The first draft of this comment
+// began the third line with the directive itself, which the typecheck read as an unused directive
+// and refused with TS2578: a gate whose description satisfies the gate is the same defect as the
+// fenced example that satisfied the one it described.
 
 function tree(files: Record<string, string>): string {
   const root = mkdtempSync(join(tmpdir(), 'module-declarations-'));
