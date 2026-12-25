@@ -11,7 +11,13 @@ import { parallelWorkers } from '../src/server/orchestrator/limits.ts';
 
 // The measured turn that motivated this: tools 9,948 + system 6,114 over a 16,000 ceiling.
 test('allocation refuses instead of trimming safety constraints', () => {
-  const refused = allocateContext({ ceiling: 16_000, safety: 15_000, system: 0, tools: 0, message: 500 });
+  const refused = allocateContext({
+    ceiling: 16_000,
+    safety: 15_000,
+    system: 0,
+    tools: 0,
+    message: 500,
+  });
   assert.equal(refused.ok, false);
   assert.match(refused.reason ?? '', /refusing rather than trimming a constraint/);
 });
@@ -53,32 +59,55 @@ test('allocation shrinks memory, then tools, then system, never safety or messag
 });
 
 const entries: ToolSchemaEntry[] = [
-  { name: 'mute_tool_search', summary: 'load a tool schema', schema: { name: 'mute_tool_search' }, protected: true },
+  {
+    name: 'mute_tool_search',
+    summary: 'load a tool schema',
+    schema: { name: 'mute_tool_search' },
+    protected: true,
+  },
   ...Array.from({ length: 22 }, (_, index) => ({
     name: `tool_${index}`,
     summary: `does thing ${index}`,
-    schema: { name: `tool_${index}`, parameters: { type: 'object', properties: { q: { type: 'string', description: 'x'.repeat(380) } } } },
+    schema: {
+      name: `tool_${index}`,
+      parameters: {
+        type: 'object',
+        properties: { q: { type: 'string', description: 'x'.repeat(380) } },
+      },
+    },
   })),
 ];
 
 test('lazy schemas ship an index plus only the loaded tools', () => {
   const selection = selectToolSchemas(entries, ['tool_1', 'tool_2'], 2_300);
   assert.ok(selection.totalCharacters <= 2_300, `${selection.totalCharacters}`);
-  assert.deepEqual(selection.loaded.map((entry) => entry.name), ['mute_tool_search', 'tool_1', 'tool_2']);
+  assert.deepEqual(
+    selection.loaded.map((entry) => entry.name),
+    ['mute_tool_search', 'tool_1', 'tool_2'],
+  );
   assert.ok(selection.totalCharacters < eagerCharacters(entries) / 4);
 });
 
 test('a selected tool that does not fit is deferred, protected tools still load', () => {
   const selection = selectToolSchemas(entries, ['tool_1'], 10);
-  assert.deepEqual(selection.loaded.map((entry) => entry.name), ['mute_tool_search']);
+  assert.deepEqual(
+    selection.loaded.map((entry) => entry.name),
+    ['mute_tool_search'],
+  );
   assert.deepEqual(selection.deferred, ['tool_1']);
 });
 
 test('cost gate reserves before spending and refuses over any ceiling', () => {
   const gate = new CostGate({ dollars: 0, calls: 2, tokens: 10_000 });
   gate.reserve('a:1', { dollars: 0, calls: 1, tokens: 4_000 });
-  assert.throws(() => gate.reserve('b:1', { dollars: 0.01, calls: 1, tokens: 1 }), /over its ceiling/);
-  gate.settle({ id: 'a:1', estimate: { dollars: 0, calls: 1, tokens: 4_000 } }, { dollars: 0, calls: 1, tokens: 3_500 });
+  assert.throws(
+    () => gate.reserve('b:1', { dollars: 0.01, calls: 1, tokens: 1 }),
+    /over its ceiling/,
+  );
+  gate.settle(
+    { id: 'a:1', estimate: { dollars: 0, calls: 1, tokens: 4_000 } },
+    { dollars: 0, calls: 1, tokens: 3_500 },
+  );
   assert.deepEqual(gate.spent(), { dollars: 0, calls: 1, tokens: 3_500 });
 });
 
@@ -91,7 +120,10 @@ test('unmeasurable spend stops the gate instead of counting zero', () => {
 
 test('done requires evidence', () => {
   assert.equal(evidenceGate({ summary: 'did it' }).status, 'unverified');
-  assert.equal(evidenceGate({ summary: 'did it', evidence: ['tests/x.test.ts: pass'] }).status, 'done');
+  assert.equal(
+    evidenceGate({ summary: 'did it', evidence: ['tests/x.test.ts: pass'] }).status,
+    'done',
+  );
   assert.equal(
     evidenceGate({ summary: 'did it', evidence: ['x'], verifierObjection: 'no diff' }).status,
     'unverified',

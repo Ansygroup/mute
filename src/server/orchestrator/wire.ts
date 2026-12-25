@@ -64,9 +64,7 @@ export async function runOrchestrated(options: WireOptions): Promise<Orchestrate
     const started = Date.now();
     if (options.signal?.aborted) throw new Error('The run was stopped by its caller.');
     const turnId = await options.enqueue(task, attempt, sourceId);
-    const combined = options.signal
-      ? AbortSignal.any([signal, options.signal])
-      : signal;
+    const combined = options.signal ? AbortSignal.any([signal, options.signal]) : signal;
     const outcome = await options.awaitTurn(turnId, combined);
     options.onOutcome?.(task, attempt, outcome);
     return {
