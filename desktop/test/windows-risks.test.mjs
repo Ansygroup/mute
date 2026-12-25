@@ -13,14 +13,14 @@ import { removeStaleImages } from '../runtime/index.mjs';
 test('stale image cleanup removes only manifest-owned repositories', async () => {
   const manifest = {
     images: [
-      { name: 'workspace', reference: 'nod-desktop-workspace:experiment', id: 'sha256:keep-w' },
-      { name: 'browser', reference: 'nod-desktop-browser:experiment', id: 'sha256:keep-b' },
+      { name: 'workspace', reference: 'mute-desktop-workspace:experiment', id: 'sha256:keep-w' },
+      { name: 'browser', reference: 'mute-desktop-browser:experiment', id: 'sha256:keep-b' },
       { name: 'postgres', reference: 'postgres:17-alpine', id: 'sha256:keep-p' },
     ],
   };
   const tags = {
-    'sha256:keep-w': 'nod-desktop-workspace:experiment\n',
-    'sha256:old-w': 'nod-desktop-workspace:experiment\n',
+    'sha256:keep-w': 'mute-desktop-workspace:experiment\n',
+    'sha256:old-w': 'mute-desktop-workspace:experiment\n',
     'sha256:foreign': 'someone-elses/tool:latest\n',
     'sha256:untagged': '\n',
   };
