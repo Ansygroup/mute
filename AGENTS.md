@@ -21,6 +21,7 @@ The rest of this file is the rules every change follows, in every area.
 ## Rules
 
 - Do not push, deploy or publish without explicit authorization.
+- Work does not stop for the hour. A lane that finishes takes the next open outcome instead of waiting to be woken, and no lane idles until morning. Being blocked is not idling: a lane waiting on a run, a review or the owner's decision says which one in a line, then takes work that is not blocked behind it.
 - Never edit this repository through the GitHub web editor; changes land through git and a reviewed commit.
 - Project notes live in the private vault repository `Ansygroup/mute-vault`; keep them there, never in this public repository.
 - Before a pull request merges, list the files it changes and compare them with its title. A change that touches files its title does not name is split into separate pull requests, not merged.
