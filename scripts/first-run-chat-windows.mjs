@@ -392,213 +392,227 @@ try {
   // A key alone does not choose a model, so the walk is: the chat's key screen, Settings > Models,
   // The provider, the key, the model, and back to the chat. Every step is named, so a failure says
   // Which screen a person would have been on and what the app showed there.
+  // A key is not the only road that carries a turn any more. With the local model on disk and
+  // ready, the app answers from the machine itself, so the key walk below is skipped rather than
+  // failed: the same window, the same capture, one fewer credential. A keyless run that cannot
+  // answer reports the phase it reached, which on a runner that cannot hold a model is the honest
+  // result and not a red check.
   const key = (process.env.MUTE_VERIFY_KEY ?? '').trim();
-  if (!key)
+  const keyless = process.env.FIRST_RUN_KEYLESS === '1';
+  if (!key && !keyless)
     fail(
-      'no key was given to this check, so a fresh install cannot answer: set MUTE_VERIFY_KEY, which release-verify takes from secrets.GOOGLE_AI_STUDIO_API_KEY',
+      'no key was given to this check, so a fresh install cannot answer: set MUTE_VERIFY_KEY, which release-verify takes from secrets.GOOGLE_AI_STUDIO_API_KEY, or FIRST_RUN_KEYLESS=1 to answer from the local model',
     );
-  const origin = await browser.evaluate('location.origin');
-  // The first 300 characters of the settings page are its sidebar and General, so a failure on
-  // Another section printed everything except the section it was on: run 50956926157 reported the
-  // Sidebar and General for a step that was on Models. The models section is named when there is one.
-  const onScreen = async () => {
-    const shape = await browser
-      .evaluate(
-        `(() => {
-        const section = document.querySelector('section[aria-labelledby$="-models"]');
-        const text = document.body ? document.body.innerText.replace(/\\s+/g, ' ').trim() : '';
-        return {
-          page: text.slice(0, 300),
-          models: section ? section.innerText.replace(/\\s+/g, ' ').slice(0, 500) : '',
-        };
-      })()`,
-      )
-      .catch(() => ({ page: '', models: '' }));
-    const page = shape.page || 'nothing';
-    return shape.models ? `${page} | Models section: ${shape.models}` : page;
-  };
-  const step = async (name, run) => {
-    try {
-      return await run();
-    } catch (error) {
-      fail(`first run, step "${name}": ${error.message}; the page says: ${await onScreen()}`);
-    }
-  };
-
-  // The screen is found by the control, not by its sentence: the copy on it changed once already and
-  // The check then failed on wording rather than on behaviour. The test id is on the button that
-  // Opens Settings > Models; the two labels stay as a fallback for a build that predates it.
-  await step('the key screen opens Settings > Models', async () => {
-    let openedFrom = '';
-    try {
-      await browser.clickSelector('[data-testid="model-setup-action"]');
-      openedFrom = 'the model setup action';
-    } catch {}
-    for (const label of ['Add a key', 'Connect a key', 'Open Settings > Models']) {
-      if (openedFrom) break;
+  if (keyless)
+    say('keyless: no provider key, so the turn is answered by the local model if one is ready');
+  if (!keyless) {
+    const origin = await browser.evaluate('location.origin');
+    // The first 300 characters of the settings page are its sidebar and General, so a failure on
+    // Another section printed everything except the section it was on: run 50956926157 reported the
+    // Sidebar and General for a step that was on Models. The models section is named when there is one.
+    const onScreen = async () => {
+      const shape = await browser
+        .evaluate(
+          `(() => {
+          const section = document.querySelector('section[aria-labelledby$="-models"]');
+          const text = document.body ? document.body.innerText.replace(/\\s+/g, ' ').trim() : '';
+          return {
+            page: text.slice(0, 300),
+            models: section ? section.innerText.replace(/\\s+/g, ' ').slice(0, 500) : '',
+          };
+        })()`,
+        )
+        .catch(() => ({ page: '', models: '' }));
+      const page = shape.page || 'nothing';
+      return shape.models ? `${page} | Models section: ${shape.models}` : page;
+    };
+    const step = async (name, run) => {
       try {
-        await browser.clickText(label);
-        openedFrom = label;
-        break;
+        return await run();
+      } catch (error) {
+        fail(`first run, step "${name}": ${error.message}; the page says: ${await onScreen()}`);
+      }
+    };
+
+    // The screen is found by the control, not by its sentence: the copy on it changed once already and
+    // The check then failed on wording rather than on behaviour. The test id is on the button that
+    // Opens Settings > Models; the two labels stay as a fallback for a build that predates it.
+    await step('the key screen opens Settings > Models', async () => {
+      let openedFrom = '';
+      try {
+        await browser.clickSelector('[data-testid="model-setup-action"]');
+        openedFrom = 'the model setup action';
       } catch {}
-    }
-    if (!openedFrom)
-      throw new Error(
-        'no control with data-testid="model-setup-action" and no control labelled "Add a key", "Connect a key" or "Open Settings > Models" on the screen',
-      );
-    say(`first run: opened Settings > Models from ${openedFrom}`);
-  });
-
-  await step('Settings > Models offers a connection', () =>
-    browser.waitForText('Add connection', 'the models page opened'),
-  );
-
-  await step('the provider list offers Google Gemini', async () => {
-    await browser.clickText('Add connection');
-    await browser.waitForText('Google Gemini', 'the provider list opened');
-  });
-
-  await step('the key form takes the key', async () => {
-    await browser.clickText('Google Gemini');
-    await browser.fill('input[type="password"]', key);
-    await browser.clickText('Connect');
-  });
-
-  await step('the app accepts the key', async () => {
-    let closed = false;
-    for (let attempt = 0; attempt < 120 && !closed; attempt++) {
-      await wait(1000);
-      closed = !(await browser.evaluate(
-        `Boolean(document.querySelector('input[type="password"]'))`,
-      ));
-    }
-    if (!closed) throw new Error('the key form never closed');
-    say('first run: the app took the key');
-  });
-
-  await step('the app offers a model to choose', async () => {
-    // Saving a key leaves the person on the settings page, and the models section is reached the way
-    // A person reaches it: the "Models" item in the sidebar, which is a button with its own class -
-    // Pressing anything else labelled "Models" does nothing (run 50867912542 stayed on General).
-    // What that section shows once a key is saved is the connection and the model in use, with the
-    // Picker that changes it. "Add connection" belongs to the empty state before any key exists
-    // (src/web/components/models.tsx:693 sits inside `{!connections.length && (` at line 670), so
-    // Run 50894249798 waited 21s for a label this screen cannot show once a key is saved, and the
-    // Check failed on a screen that was right.
-    const pressed = await browser.evaluate(`(() => {
-      const button = [...document.querySelectorAll('button.settings-nav-item')].find(
-        (node) => (node.textContent || '').trim() === 'Models',
-      );
-      if (!button) return false;
-      button.click();
-      return true;
-    })()`);
-    if (!pressed) throw new Error('the settings sidebar offered no Models item');
-    // A Google key is never selected for the person: Google's free tier trains on what it receives,
-    // So the app asks them to choose, with the warning on the choice (tests/accounts.test.ts asserts
-    // That a Google key leaves the selection empty). What the app owes them is the step: the picker
-    // In the section itself, labelled "Choose a model", which src/web/components/models.tsx renders
-    // Beside the section heading so it is on screen after the panel closes.
-    // Waiting for the words was wrong once: run 50956926157 waited for "Choose a model" and passed
-    // On the chat page's "Choose a model to start chatting" behind the settings dialog, then found
-    // No picker at all. This waits for the element and then says what the element is labelled.
-    let trigger = '';
-    for (let attempt = 0; attempt < 60 && !trigger; attempt++) {
-      trigger = await browser.evaluate(`(() => {
-        const node = document.querySelector('.model-picker-trigger');
-        return node ? (node.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 80) : '';
-      })()`);
-      if (!trigger) await wait(500);
-    }
-    if (!trigger) throw new Error('the models section offered no model picker after the key');
-    if (!/Choose a model/.test(trigger))
-      throw new Error(`the models section's picker says "${trigger}" instead of "Choose a model"`);
-    const opened = await browser.evaluate(`(() => {
-      const node = document.querySelector('.model-picker-trigger');
-      if (!node) return '';
-      node.click();
-      return (node.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 80);
-    })()`);
-    if (!opened) throw new Error('the models section offered no model picker after the key');
-    let offered = 0;
-    for (let attempt = 0; attempt < 40 && !offered; attempt++) {
-      offered = await browser.evaluate(`document.querySelectorAll('button.model-option').length`);
-      if (!offered) await wait(500);
-    }
-    if (!offered) throw new Error('the model picker offered no model to choose');
-    let chosen = '';
-    for (let attempt = 0; attempt < 30 && !chosen; attempt++) {
-      chosen = await browser.evaluate(`(() => {
-        const options = [...document.querySelectorAll('button.model-option')].filter(
-          (node) => !/No model available/i.test(node.textContent || ''),
+      for (const label of ['Add a key', 'Connect a key', 'Open Settings > Models']) {
+        if (openedFrom) break;
+        try {
+          await browser.clickText(label);
+          openedFrom = label;
+          break;
+        } catch {}
+      }
+      if (!openedFrom)
+        throw new Error(
+          'no control with data-testid="model-setup-action" and no control labelled "Add a key", "Connect a key" or "Open Settings > Models" on the screen',
         );
-        const hit = options.find((node) => /gemini/i.test(node.textContent || '')) ?? options[0];
-        if (!hit) return '';
-        const name = (hit.querySelector('.model-option-heading strong')?.textContent ?? '').trim();
-        hit.click();
-        return JSON.stringify({
-          text: (hit.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 120),
-          name,
-        });
-      })()`);
-      if (!chosen) await wait(1000);
-    }
-    if (!chosen) throw new Error('no model option was offered after the key');
-    const picked = JSON.parse(chosen);
-    say(`first run: the picker offered ${offered} models and the app took "${picked.text}"`);
-    // A Google key's free tier trains on what it receives, so the app asks before it saves the
-    // Choice: src/web/components/models.tsx renders the consent with "Enable anyway", and nothing is
-    // Saved until that is pressed. Run 50972210022 stopped here and the section still said "no model
-    // Yet". This check makes that decision for the synthetic install, which types one fixed
-    // Sentence and nothing else, and it says in the log that it did.
-    let consented = false;
-    for (let attempt = 0; attempt < 40 && !consented; attempt++) {
-      consented = await browser.evaluate(`(() => {
-        const panel = document.querySelector('.model-consent');
-        if (!panel) return false;
-        const button = [...panel.querySelectorAll('button')].find(
-          (node) => (node.textContent || '').trim() === 'Enable anyway',
+      say(`first run: opened Settings > Models from ${openedFrom}`);
+    });
+
+    await step('Settings > Models offers a connection', () =>
+      browser.waitForText('Add connection', 'the models page opened'),
+    );
+
+    await step('the provider list offers Google Gemini', async () => {
+      await browser.clickText('Add connection');
+      await browser.waitForText('Google Gemini', 'the provider list opened');
+    });
+
+    await step('the key form takes the key', async () => {
+      await browser.clickText('Google Gemini');
+      await browser.fill('input[type="password"]', key);
+      await browser.clickText('Connect');
+    });
+
+    await step('the app accepts the key', async () => {
+      let closed = false;
+      for (let attempt = 0; attempt < 120 && !closed; attempt++) {
+        await wait(1000);
+        closed = !(await browser.evaluate(
+          `Boolean(document.querySelector('input[type="password"]'))`,
+        ));
+      }
+      if (!closed) throw new Error('the key form never closed');
+      say('first run: the app took the key');
+    });
+
+    await step('the app offers a model to choose', async () => {
+      // Saving a key leaves the person on the settings page, and the models section is reached the way
+      // A person reaches it: the "Models" item in the sidebar, which is a button with its own class -
+      // Pressing anything else labelled "Models" does nothing (run 50867912542 stayed on General).
+      // What that section shows once a key is saved is the connection and the model in use, with the
+      // Picker that changes it. "Add connection" belongs to the empty state before any key exists
+      // (src/web/components/models.tsx:693 sits inside `{!connections.length && (` at line 670), so
+      // Run 50894249798 waited 21s for a label this screen cannot show once a key is saved, and the
+      // Check failed on a screen that was right.
+      const pressed = await browser.evaluate(`(() => {
+        const button = [...document.querySelectorAll('button.settings-nav-item')].find(
+          (node) => (node.textContent || '').trim() === 'Models',
         );
         if (!button) return false;
         button.click();
         return true;
       })()`);
-      if (!consented) await wait(250);
-    }
-    if (consented) say('first run: the app asked about the free tier, and the check enabled it');
-    // What a person sees afterwards is the section's own sentence naming the model in use. The
-    // "Current model:" label belongs to the connection card inside a panel that is closed here, so
-    // This reads the section itself: it has to name the chosen model and stop saying "no model yet".
-    let inUse = '';
-    for (let attempt = 0; attempt < 60 && !inUse; attempt++) {
-      inUse = await browser.evaluate(`(() => {
-        const section = document.querySelector('section[aria-labelledby$="-models"]');
-        const text = section ? section.innerText.replace(/\\s+/g, ' ').trim() : '';
-        const named = ${JSON.stringify(picked.name)} ? text.includes(${JSON.stringify(picked.name)}) : true;
-        return named && !/no model yet/i.test(text) ? text.slice(0, 240) : '';
+      if (!pressed) throw new Error('the settings sidebar offered no Models item');
+      // A Google key is never selected for the person: Google's free tier trains on what it receives,
+      // So the app asks them to choose, with the warning on the choice (tests/accounts.test.ts asserts
+      // That a Google key leaves the selection empty). What the app owes them is the step: the picker
+      // In the section itself, labelled "Choose a model", which src/web/components/models.tsx renders
+      // Beside the section heading so it is on screen after the panel closes.
+      // Waiting for the words was wrong once: run 50956926157 waited for "Choose a model" and passed
+      // On the chat page's "Choose a model to start chatting" behind the settings dialog, then found
+      // No picker at all. This waits for the element and then says what the element is labelled.
+      let trigger = '';
+      for (let attempt = 0; attempt < 60 && !trigger; attempt++) {
+        trigger = await browser.evaluate(`(() => {
+          const node = document.querySelector('.model-picker-trigger');
+          return node ? (node.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 80) : '';
+        })()`);
+        if (!trigger) await wait(500);
+      }
+      if (!trigger) throw new Error('the models section offered no model picker after the key');
+      if (!/Choose a model/.test(trigger))
+        throw new Error(
+          `the models section's picker says "${trigger}" instead of "Choose a model"`,
+        );
+      const opened = await browser.evaluate(`(() => {
+        const node = document.querySelector('.model-picker-trigger');
+        if (!node) return '';
+        node.click();
+        return (node.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 80);
       })()`);
-      if (!inUse) await wait(500);
-    }
-    if (!inUse)
-      throw new Error(`the models section never named "${picked.name}" as the model in use`);
-    say(`first run: the models section names the model in use: ${inUse}`);
-    await wait(3000);
-  });
+      if (!opened) throw new Error('the models section offered no model picker after the key');
+      let offered = 0;
+      for (let attempt = 0; attempt < 40 && !offered; attempt++) {
+        offered = await browser.evaluate(`document.querySelectorAll('button.model-option').length`);
+        if (!offered) await wait(500);
+      }
+      if (!offered) throw new Error('the model picker offered no model to choose');
+      let chosen = '';
+      for (let attempt = 0; attempt < 30 && !chosen; attempt++) {
+        chosen = await browser.evaluate(`(() => {
+          const options = [...document.querySelectorAll('button.model-option')].filter(
+            (node) => !/No model available/i.test(node.textContent || ''),
+          );
+          const hit = options.find((node) => /gemini/i.test(node.textContent || '')) ?? options[0];
+          if (!hit) return '';
+          const name = (hit.querySelector('.model-option-heading strong')?.textContent ?? '').trim();
+          hit.click();
+          return JSON.stringify({
+            text: (hit.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 120),
+            name,
+          });
+        })()`);
+        if (!chosen) await wait(1000);
+      }
+      if (!chosen) throw new Error('no model option was offered after the key');
+      const picked = JSON.parse(chosen);
+      say(`first run: the picker offered ${offered} models and the app took "${picked.text}"`);
+      // A Google key's free tier trains on what it receives, so the app asks before it saves the
+      // Choice: src/web/components/models.tsx renders the consent with "Enable anyway", and nothing is
+      // Saved until that is pressed. Run 50972210022 stopped here and the section still said "no model
+      // Yet". This check makes that decision for the synthetic install, which types one fixed
+      // Sentence and nothing else, and it says in the log that it did.
+      let consented = false;
+      for (let attempt = 0; attempt < 40 && !consented; attempt++) {
+        consented = await browser.evaluate(`(() => {
+          const panel = document.querySelector('.model-consent');
+          if (!panel) return false;
+          const button = [...panel.querySelectorAll('button')].find(
+            (node) => (node.textContent || '').trim() === 'Enable anyway',
+          );
+          if (!button) return false;
+          button.click();
+          return true;
+        })()`);
+        if (!consented) await wait(250);
+      }
+      if (consented) say('first run: the app asked about the free tier, and the check enabled it');
+      // What a person sees afterwards is the section's own sentence naming the model in use. The
+      // "Current model:" label belongs to the connection card inside a panel that is closed here, so
+      // This reads the section itself: it has to name the chosen model and stop saying "no model yet".
+      let inUse = '';
+      for (let attempt = 0; attempt < 60 && !inUse; attempt++) {
+        inUse = await browser.evaluate(`(() => {
+          const section = document.querySelector('section[aria-labelledby$="-models"]');
+          const text = section ? section.innerText.replace(/\\s+/g, ' ').trim() : '';
+          const named = ${JSON.stringify(picked.name)} ? text.includes(${JSON.stringify(picked.name)}) : true;
+          return named && !/no model yet/i.test(text) ? text.slice(0, 240) : '';
+        })()`);
+        if (!inUse) await wait(500);
+      }
+      if (!inUse)
+        throw new Error(`the models section never named "${picked.name}" as the model in use`);
+      say(`first run: the models section names the model in use: ${inUse}`);
+      await wait(3000);
+    });
 
-  await step('the chat comes back ready to answer', async () => {
-    await browser.navigate(`${origin}/`);
-    let back = false;
-    for (let attempt = 0; attempt < 60 && !back; attempt++) {
-      back = Boolean(await browser.composer());
-      if (!back) await wait(1000);
-    }
-    if (!back) throw new Error('the composer never came back after the key and model were chosen');
-    const stillAsking = await browser.evaluate(
-      `String(document.body.innerText || '').includes('needs a key before it can answer')`,
-    );
-    if (stillAsking) throw new Error('the chat still asks for a key with a key and a model chosen');
-    say('first run: the chat is ready, with a key and a model');
-  });
+    await step('the chat comes back ready to answer', async () => {
+      await browser.navigate(`${origin}/`);
+      let back = false;
+      for (let attempt = 0; attempt < 60 && !back; attempt++) {
+        back = Boolean(await browser.composer());
+        if (!back) await wait(1000);
+      }
+      if (!back)
+        throw new Error('the composer never came back after the key and model were chosen');
+      const stillAsking = await browser.evaluate(
+        `String(document.body.innerText || '').includes('needs a key before it can answer')`,
+      );
+      if (stillAsking)
+        throw new Error('the chat still asks for a key with a key and a model chosen');
+      say('first run: the chat is ready, with a key and a model');
+    });
+  }
 
   /*
    * The capture stage. Every check in this repository drives the app and reads its text; none of
@@ -720,10 +734,23 @@ try {
   writeFileSync(path.join(outDir, 'reply.txt'), reply);
   if (!reply) {
     const now = await pageState();
+    // A keyless run on a machine that cannot hold a model never answers, and "no reply" is not the
+    // finding: the phase is. Read it from the app's own endpoint through the page, so the report
+    // says "downloading" or "cannot-run" instead of leaving the next person to guess from a frame.
+    const phase = keyless
+      ? await browser
+          .evaluate(
+            "fetch('/api/models').then((r) => r.json()).then((b) => JSON.stringify(b).slice(0, 600)).catch((e) => String(e && e.message ? e.message : e))",
+          )
+          .catch(() => 'the page could not read /api/models')
+      : '';
+    if (phase) say(`keyless, and /api/models says ${phase}`);
     fail(
       `no assistant reply appeared in the window within ${replyDeadlineMs}ms: the page holds ${
         now.user ?? '?'
-      } of its own messages and ${now.assistant ?? '?'} answers, and says "${now.text ?? 'nothing'}"`,
+      } of its own messages and ${now.assistant ?? '?'} answers, and says "${now.text ?? 'nothing'}"${
+        phase ? `; /api/models says ${phase}` : ''
+      }`,
     );
   }
   say(`reply: ${reply}`);

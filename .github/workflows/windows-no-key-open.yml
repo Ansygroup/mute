@@ -19,8 +19,24 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to install, for example mute-v0.10.25'
+        description: 'Release tag to install, for example mute-v0.10.25 (used when source is release)'
+        required: false
+        type: string
+      # The published path asks a question about the installer a person can download. The artifact
+      # path asks the same question about a build that is not published yet, which is the only way a
+      # change can be checked before it ships: a job that only installs published releases cannot
+      # demonstrate anything a release does not already contain.
+      source:
+        description: 'release installs the published tag; artifact installs windows-installer from the run of `ref`'
         required: true
+        default: release
+        type: choice
+        options:
+          - release
+          - artifact
+      ref:
+        description: 'Branch or SHA whose windows-build artifact to install when source is artifact'
+        required: false
         type: string
   # The prefix is what keeps this off the release build: `windows-build` runs on `mute-v*` and
   # `verify/` does not match it, so one tag push checks the published release without rebuilding it.
@@ -43,20 +59,41 @@ jobs:
         run: |
           $event = '${{ github.event_name }}'
           $tag = if ($event -eq 'workflow_dispatch') { '${{ inputs.tag }}' } else { '${{ github.ref_name }}' -replace '^verify/', '' }
-          if (-not $tag) { throw 'No tag to install.' }
+          # An artifact run installs a build that has no release tag yet, so the tag is only
+          # required on the published path.
+          if (-not $tag -and '${{ inputs.source || 'release' }}' -eq 'release') { throw 'No tag to install.' }
           Write-Host "installing release $tag from a $event"
           "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           # The artifact name comes from this step's output, not from `inputs`, which is empty on
           # the tag push that actually starts this workflow.
           "artifact=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-      - name: Download the published installer
+      - name: Download the installer from the source this run named
         shell: pwsh
+        env:
+          SOURCE: ${{ inputs.source || 'release' }}
+          REF: ${{ inputs.ref }}
         run: |
           $ErrorActionPreference = 'Stop'
-          gh release download $env:TAG --repo '${{ github.repository }}' --pattern 'mute-Setup-x64.exe' --dir $env:RUNNER_TEMP
           $installer = Join-Path $env:RUNNER_TEMP 'mute-Setup-x64.exe'
+          if ($env:SOURCE -eq 'artifact') {
+            # The build that produces a downloadable installer is windows-build, and its artifact is
+            # `windows-installer`. The run is chosen by the branch it was built from, so the frames
+            # this job writes are about that branch and say so.
+            $ref = $env:REF
+            if (-not $ref) { throw 'source=artifact needs ref: the branch or SHA to take the build from.' }
+            $run = gh run list --repo '${{ github.repository }}' --workflow windows-build.yml --branch $ref --limit 1 --json databaseId,headSha,conclusion | ConvertFrom-Json
+            if (-not $run) { throw "windows-build has no run for $ref." }
+            $id = @($run)[0].databaseId
+            Write-Host "installing the artifact from windows-build run $id on $ref"
+            gh run download $id --repo '${{ github.repository }}' --name windows-installer --dir $env:RUNNER_TEMP
+            "INSTALLER_SOURCE=artifact $ref (windows-build run $id)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          } else {
+            gh release download $env:TAG --repo '${{ github.repository }}' --pattern 'mute-Setup-x64.exe' --dir $env:RUNNER_TEMP
+            "INSTALLER_SOURCE=published release $env:TAG" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          }
+          if (-not (Test-Path $installer)) { throw "the source wrote no $installer" }
           $hash = (Get-FileHash -Algorithm SHA256 -Path $installer).Hash.ToLower()
-          Write-Host "installer bytes=$((Get-Item $installer).Length) sha256=$hash"
+          Write-Host "installer from $env:INSTALLER_SOURCE bytes=$((Get-Item $installer).Length) sha256=$hash"
       - name: Install it
         shell: pwsh
         run: |
@@ -114,6 +151,59 @@ jobs:
             if ($named.Count) { $reached = $named[-1] }
           }
           throw "The published app did not open chat with no key: it reached '$reached' and stopped."
+      - name: Send one message with no key and photograph the turn in flight
+        # The turn, not the settled screen. Every other Windows job asks a question about a moment;
+        # this one types into the window and photographs it while the work is happening. No provider
+        # secret is in this step: with the local model road in, the app answers from the machine.
+        shell: pwsh
+        continue-on-error: true
+        env:
+          MUTE_DEBUG_PORT: '9222'
+          FIRST_RUN_CAPTURE: '1'
+          FIRST_RUN_KEYLESS: '1'
+          FIRST_RUN_OUT: ${{ runner.temp }}/keyless-turn
+          FIRST_RUN_PROMPT: 'In one short sentence, tell me what you can do for me today.'
+          # A local model on a CPU runner is slow. This is not raised to make the job pass: if the
+          # turn cannot answer inside it, the run reports the phase it reached and that is the finding.
+          FIRST_RUN_REPLY_DEADLINE_MS: '600000'
+        run: |
+          node scripts/first-run-chat-windows.mjs
+          Write-Host "keyless drive exited with $LASTEXITCODE"
+      - name: Say what the keyless run produced, and where its installer came from
+        if: always()
+        shell: pwsh
+        run: |
+          Write-Host "installer source: $env:INSTALLER_SOURCE"
+          $out = Join-Path $env:RUNNER_TEMP 'keyless-turn'
+          if (-not (Test-Path $out)) {
+            Write-Host 'the keyless drive wrote nothing at all, so it never reached the window'
+            exit 0
+          }
+          $frames = @(Get-ChildItem -Path $out -Filter 'turn-*.png' -ErrorAction SilentlyContinue)
+          Write-Host "frames: $($frames.Count)"
+          foreach ($frame in $frames) { Write-Host ("  {0,10} {1}" -f $frame.Length, $frame.Name) }
+          $record = Join-Path $out 'turn.jsonl'
+          if (-not (Test-Path $record)) {
+            Write-Host 'no turn.jsonl: the run never reached the capture stage'
+            exit 0
+          }
+          $lines = @(Get-Content -Path $record | ForEach-Object { $_ | ConvertFrom-Json })
+          $withRail = @($lines | Where-Object { $_.rail -and $_.rail.Trim() })
+          $withSteps = @($lines | Where-Object { $_.steps -and $_.steps.Count -gt 0 })
+          $answered = @($lines | Where-Object { $_.assistant -gt 0 })
+          Write-Host "stages: $($lines.Count); rail said something in $($withRail.Count); a step was listed in $($withSteps.Count); an answer existed in $($answered.Count)"
+          foreach ($line in $lines) {
+            Write-Host "== $($line.stage) at $($line.at) rail: $($line.rail)"
+          }
+          # A frame of an idle screen is the thing this job exists to avoid calling a result.
+          if ($withRail.Count -eq 0) { Write-Host '::warning::no frame shows the rail saying anything, so the turn was never seen working' }
+      - name: Keep the keyless frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: keyless-turn-${{ steps.tag.outputs.artifact || inputs.ref }}
+          path: ${{ runner.temp }}/keyless-turn
+          if-no-files-found: warn
       - name: Show what the app wrote while it started
         if: always()
         shell: pwsh
