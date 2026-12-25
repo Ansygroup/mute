@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { holdForModel, refusalFor } from '../src/shared/model-hold.ts';
+import { holdForModel, refusalFor, turnCanStart } from '../src/shared/model-hold.ts';
 
 test('a message waits while the road is coming', () => {
   for (const phase of ['waiting', 'downloading', 'starting']) {
@@ -72,4 +72,25 @@ test('a road that stopped trying refuses in its own words', () => {
     refusalFor({ configured: false, local: { phase: 'off' } }),
     'Add an AI provider in Settings, or turn on the free tier, before starting a conversation.',
   );
+});
+
+test('a keyless install whose model is ready can start a conversation', () => {
+  // The composer reads this flag. If it goes back to "the owner has a provider", a person with no
+  // key cannot type at all, and nothing else in this file notices: that is why the rule is a
+  // function with a test rather than an expression inside composition.
+  assert.equal(turnCanStart({ configured: false, local: { phase: 'ready' } }), true);
+  for (const phase of ['not-installed', 'waiting', 'downloading', 'starting'])
+    assert.equal(turnCanStart({ configured: false, local: { phase } }), true, phase);
+});
+
+test('a road that has stopped trying does not open the composer', () => {
+  for (const phase of ['cannot-run', 'failed', 'off'])
+    assert.equal(turnCanStart({ configured: false, local: { phase } }), false, phase);
+  assert.equal(turnCanStart({ configured: false }), false, 'no road and no provider');
+  assert.equal(turnCanStart({ configured: false, local: {} }), false, 'a report with no phase');
+});
+
+test('a provider of the owner own opens it whatever the road is doing', () => {
+  for (const phase of ['cannot-run', 'failed', 'off', 'ready'])
+    assert.equal(turnCanStart({ configured: true, local: { phase } }), true, phase);
 });
