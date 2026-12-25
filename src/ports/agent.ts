@@ -398,6 +398,8 @@ export interface RuntimeResult {
    * to reach the owner, so the caller decides whether it is delivered instead of dropped.
    */
   droppedFinal?: string;
+  /* How much text a stopped turn wrote and lost, so the drop can be counted without the text. */
+  droppedFinalStopped?: number;
   /**
    * The turn finished without doing the thing: either the reply claimed a completed action with no
    * tool call behind it, or it said the action did not happen. Nothing behind either is confirmed.

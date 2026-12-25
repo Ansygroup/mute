@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { deliversDroppedFinal, recordsSilentRun } from '../src/shared/final-drop.ts';
+import {
+  deliversDroppedFinal,
+  droppedFinalEvent,
+  recordsSilentRun,
+} from '../src/shared/final-drop.ts';
 
 const answer = 'The three invoices this week came to 4,180 EGP; the largest was the host.';
 
@@ -80,4 +84,17 @@ test('a run that delivered, declared silence or delivered a dropped answer is no
     { background: false, declaredSilent: false, delivered: false, dropped: false },
   ])
     assert.equal(recordsSilentRun(input), false);
+});
+
+test('a stopped turn records the drop it cannot show, and carries none of the words', () => {
+  /*
+   * The words are rightly dropped - the owner was asked something or stopped the turn himself - but
+   * a drop carried only by a log line is a drop nobody can count. The event says how much went and
+   * never what it said.
+   */
+  const line = droppedFinalEvent(42);
+  assert.match(line ?? '', /because the turn stopped/);
+  assert.match(line ?? '', /\(42 characters\)/);
+  assert.equal(droppedFinalEvent(0), undefined);
+  assert.equal(droppedFinalEvent(Number.NaN), undefined);
 });
