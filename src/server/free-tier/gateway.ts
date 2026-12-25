@@ -149,8 +149,41 @@ export interface FreeTierGateway {
   close(): void;
 }
 
-/** Health checks run on this cadence for every model in the chain. */
+/** Scheduled health checks run on this cadence for every model in the chain. */
 export const PROBE_INTERVAL_MS = 15 * 60_000;
+
+/**
+ * How the free-tier chain checks provider health. `lazy` (the default) never
+ * phones a remote provider before the user's first real request: no boot
+ * self-check and no timer, so an idle install spends none of a free quota it
+ * has not been asked to use. `scheduled` is the old boot + 15-minute
+ * self-check, opt-in only. `off` disables every probe, the loopback local
+ * probe included. Hydration runs in every mode.
+ */
+export type FreeTierProbeMode = 'lazy' | 'scheduled' | 'off';
+
+/**
+ * The most scheduled remote probes one provider may receive in a rolling
+ * 24 hours. At the 15-minute cadence an uncapped timer would send up to 96
+ * pings a day against free quotas that can be near 100 requests a day, so
+ * the scheduled mode is capped well under that; the first real request is
+ * always allowed and is never counted against this cap.
+ */
+export const PROBE_DAILY_CAP = 24;
+
+export function freeTierProbeMode(
+  option: boolean | FreeTierProbeMode | undefined,
+  env: Record<string, string | undefined> = process.env,
+): FreeTierProbeMode {
+  if (option === true) return 'scheduled';
+  if (option === false) return 'off';
+  if (option) return option;
+  const raw = env.NOD_FREE_TIER_PROBE?.trim().toLowerCase();
+  if (raw === 'scheduled' || raw === 'off' || raw === 'lazy') return raw;
+  if (raw) console.warn(`[free-tier] unknown NOD_FREE_TIER_PROBE=${raw}; using lazy`);
+  return 'lazy';
+}
+
 /**
  * How often a road that is cooling is asked one light question anyway.
  *
@@ -720,7 +753,11 @@ export function registerFreeTierGateway(
     fetchFn?: typeof fetch;
     cache?: boolean;
     store?: FreeTierStore;
-    probe?: boolean;
+    /**
+     * Health-check mode. `true` keeps the old scheduled self-check, `false`
+     * disables every probe; absent means `NOD_FREE_TIER_PROBE` or `lazy`.
+     */
+    probe?: boolean | FreeTierProbeMode;
     /**
      * Include providers marked opt-in (those that may train on content). Off by
      * default so the gateway never routes owner content to them.
@@ -748,6 +785,9 @@ export function registerFreeTierGateway(
   const attemptTimeoutMs = options.attemptTimeoutMs ?? ATTEMPT_TIMEOUT_MS;
   const requestBudgetMs = options.requestBudgetMs ?? REQUEST_BUDGET_MS;
   const store = options.store ?? createMemoryStore();
+  const probeMode = freeTierProbeMode(options.probe);
+  // Rolling window of scheduled remote probes per provider, for the daily cap.
+  const scheduledProbes = new Map<string, number[]>();
   const state = createRouterState();
   const cache = new Map<string, CacheEntry>();
   const cacheOn = options.cache !== false;
@@ -857,9 +897,21 @@ export function registerFreeTierGateway(
   };
 
   const lastColdProbe = new Map<string, number>();
-  const probeChain = async () => {
+  const probeChain = async (scheduledRun = false) => {
     for (const provider of chain) {
       if (!providerConfigured(provider)) continue;
+      if (scheduledRun && !provider.local) {
+        const now = Date.now();
+        const recent = (scheduledProbes.get(provider.name) ?? []).filter(
+          (at) => now - at < PROBE_HISTORY_MS,
+        );
+        if (recent.length >= PROBE_DAILY_CAP) {
+          scheduledProbes.set(provider.name, recent);
+          continue;
+        }
+        recent.push(now);
+        scheduledProbes.set(provider.name, recent);
+      }
       const live = pickRoute([provider], state, Date.now(), {
         allowOptIn: true,
         ownerContent: false,
@@ -874,19 +926,26 @@ export function registerFreeTierGateway(
   };
 
   const scheduled =
-    options.probe !== false ? setInterval(() => void probeChain(), PROBE_INTERVAL_MS) : undefined;
+    probeMode === 'scheduled'
+      ? setInterval(() => void probeChain(true), PROBE_INTERVAL_MS)
+      : undefined;
   scheduled?.unref?.();
 
-  if (options.probe !== false)
-    void (async () => {
-      await store.hydrate(state);
-      await probeChain();
-    })();
+  // Saved cooldowns, retirements and quota come back in every mode; only the
+  // outbound self-check is gated. Silencing the probe must not amnesia the router.
+  void (async () => {
+    await store.hydrate(state);
+    if (probeMode === 'scheduled') await probeChain(true);
+  })();
 
   const localProviders = chain.filter((provider) => provider.local);
-  const interval = localProviders.length
-    ? setInterval(() => localProviders.forEach((provider) => void probeProvider(provider)), 60_000)
-    : undefined;
+  const interval =
+    probeMode !== 'off' && localProviders.length
+      ? setInterval(
+          () => localProviders.forEach((provider) => void probeProvider(provider)),
+          60_000,
+        )
+      : undefined;
   interval?.unref?.();
 
   const cacheKey = (raw: string) => createHash('sha256').update(raw).digest('hex');
@@ -1391,11 +1450,16 @@ export function registerFreeTierGateway(
   // Installs, so a customer or an anonymous request never reaches this payload,
   // Which does name providers and models.
   app.get(STATUS_PATH, async () => {
-    const history = await store.probes(Date.now() - PROBE_HISTORY_MS, 100);
+    // Counted over a wider window than the history shown, so probesLast24h
+    // does not silently stop at the size of the displayed list.
+    const history = await store.probes(Date.now() - PROBE_HISTORY_MS, 1_000);
     const now = Date.now();
     const lastByProvider = new Map<string, (typeof history)[number]>();
     for (const probe of history)
       if (!lastByProvider.has(probe.provider)) lastByProvider.set(probe.provider, probe);
+    const probesLast24h = new Map<string, number>();
+    for (const probe of history)
+      probesLast24h.set(probe.provider, (probesLast24h.get(probe.provider) ?? 0) + 1);
     const rows = describeChain(chain, state, now).map((provider) => {
       const last = lastByProvider.get(provider.name);
       // Every row says what it can do right now, so a provider that cannot
@@ -1416,6 +1480,7 @@ export function registerFreeTierGateway(
         lastLatencyMs: last?.latencyMs ?? undefined,
         lastProbeStatus: last?.status ?? undefined,
         lastProbeReason: last?.reason ?? undefined,
+        probesLast24h: probesLast24h.get(provider.name) ?? 0,
       };
     });
     return {
@@ -1442,8 +1507,10 @@ export function registerFreeTierGateway(
         },
       },
       lastProbe: history[0]?.at ? new Date(history[0].at).toISOString() : null,
-      probeIntervalMs: PROBE_INTERVAL_MS,
-      history: history.map((probe) => ({
+      probeMode,
+      probeIntervalMs: probeMode === 'scheduled' ? PROBE_INTERVAL_MS : null,
+      probeDailyCap: PROBE_DAILY_CAP,
+      history: history.slice(0, 100).map((probe) => ({
         provider: probe.provider,
         model: probe.model,
         ok: probe.ok,
