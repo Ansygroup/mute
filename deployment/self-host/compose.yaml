@@ -28,6 +28,11 @@ services:
       DOCKER_HOST: tcp://runtime:2375
       WORKSPACE_CONTAINER: mute-workspace-${COMPOSE_PROJECT_NAME:-mute-server}
       BROWSER_CONTAINER: mute-browser-${COMPOSE_PROJECT_NAME:-mute-server}
+      # A task container is created by the server, and this deployment's runtime proxy allows only
+      # exec into the two containers above: it refuses POST /containers/create. A task container's
+      # mounts would also name paths inside this container, which the host daemon cannot see. Tasks
+      # run in the shared workspace here until the proxy can create and remove one safely.
+      MUTE_TASK_CONTAINERS: 'off'
     ports:
       - '${MUTE_BIND_ADDRESS:-127.0.0.1}:${PORT:-4310}:${PORT:-4310}'
     volumes:
@@ -81,6 +86,11 @@ services:
     environment:
       WORKSPACE_CONTAINER: mute-workspace-${COMPOSE_PROJECT_NAME:-mute-server}
       BROWSER_CONTAINER: mute-browser-${COMPOSE_PROJECT_NAME:-mute-server}
+      # A task container is created by the server, and this deployment's runtime proxy allows only
+      # exec into the two containers above: it refuses POST /containers/create. A task container's
+      # mounts would also name paths inside this container, which the host daemon cannot see. Tasks
+      # run in the shared workspace here until the proxy can create and remove one safely.
+      MUTE_TASK_CONTAINERS: 'off'
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./docker-proxy.mjs:/app/docker-proxy.mjs:ro

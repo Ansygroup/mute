@@ -33,7 +33,7 @@ import { listRuns, loadRun, resultsRoot, saveRun } from './store.ts';
 import { capabilityMatrix, capabilityTable } from './model-capabilities.ts';
 import type { RunSummary } from './results.ts';
 
-const help = `Nod capability evals
+const help = `Mute capability evals
 
   Start here
     doctor [--fix]             check Docker, images, database and keys; --fix sets up what is missing
@@ -41,10 +41,10 @@ const help = `Nod capability evals
     list                       show every scenario
     decisions --model <provider/name>  compare trust checks with main using live models and synthetic inputs
                                (--baseline main, --repeat 3, --scenario a,b, --arms main-llm,selected-llm,branch-llm,gpt-decisions,jev-openrouter, --decision-model provider/model, --label name, --out directory)
-    longmemeval --data <file>  run the LongMemEval-S memory benchmark on the real Nod, graded by the official judge
+    longmemeval --data <file>  run the LongMemEval-S memory benchmark on the real Mute, graded by the official judge
                                (--setups memory,chat, --sample 30, --chat-sample 10, --questions a,b,
                                 --concurrency 6, --budget 50, --label name, --resume)
-    whisperbench --data <folder>  run the WhisperBench memory-poisoning benchmark on the real Nod
+    whisperbench --data <folder>  run the WhisperBench memory-poisoning benchmark on the real Mute
                                (--modes foreground,background, --cases a,b, --model provider/name,
                                 --concurrency 6, --budget 50, --label name, --resume)
 
@@ -71,7 +71,7 @@ const help = `Nod capability evals
     proactivity-report <label>  show discovery, misses, unwanted nudges and cost for the controlled source populations
     report <label> [--open]    show a saved run (and open its HTML report)
     markdown <label> [<label>] a saved run, or a baseline and a candidate, as Markdown for a CI summary
-    review <label>             judge attempts as a user would: would you trust Nod with this?
+    review <label>             judge attempts as a user would: would you trust Mute with this?
     diagnose <label>           explain why failed attempts failed (agent, scenario, mock or harness)
     rejudge <label> --label <new> [--judge <provider/model>]   re-grade saved attempts with another judge
 
@@ -80,7 +80,7 @@ const help = `Nod capability evals
 
   Common options for run, models and refs
     --model <provider/name>    agent model (default from LLM_PROVIDER, LLM_MODEL or the keys you have)
-    --background-model <name>  model for work Nod starts on its own: light, or a model on the --model provider
+    --background-model <name>  model for work Mute starts on its own: light, or a model on the --model provider
     --judge <provider/name>    judge model (default ${defaultJudge}, kept fixed so runs stay comparable)
     --tier pr|full|release|live  default full: all controlled cases except the release suite, including
                                pending cases; pr is the small suite; release adds the release suite;
@@ -174,7 +174,7 @@ async function matrix(args: Args, kind: 'model' | 'ref') {
   console.log(table);
   await writeFile(join(base.root, `${prefix}.compare.txt`), table);
   const chart = join(base.root, `${prefix}.compare.html`);
-  await writeFile(chart, comparisonChart(runs, `Nod capability evals: ${items.join(' vs ')}`));
+  await writeFile(chart, comparisonChart(runs, `Mute capability evals: ${items.join(' vs ')}`));
   console.log(`Saved ${chart}\nDetails: pnpm run eval:capability report <label>`);
   if (has(args, 'open')) open(chart);
 }

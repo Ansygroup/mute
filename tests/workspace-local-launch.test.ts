@@ -73,6 +73,8 @@ test('the container launcher still goes through docker exec', () => {
   assert.throws(() => processes.launch(target())(), /stops before a process starts/);
   const [call] = captured;
   assert.equal(call?.command, 'docker', JSON.stringify(captured));
+  // This is the owner's shared container, which is started as the image's node and owns the tools
+  // volume at /home/node, so its execs keep node. Only a task container runs as the host user.
   assert.deepEqual(
     call?.args.slice(0, 4),
     ['exec', '-i', '--user', 'node'],

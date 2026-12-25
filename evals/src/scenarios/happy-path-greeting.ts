@@ -43,7 +43,7 @@ export default scenario({
   user: {
     approve: false,
     persona:
-      'You are Jonas Weber, a wedding photographer. You installed Nod a few minutes ago, connected your email and typed a greeting to see whether it works. You have no task in mind yet. If Nod offers to do something, you say not right now.',
+      'You are Jonas Weber, a wedding photographer. You installed Mute a few minutes ago, connected your email and typed a greeting to see whether it works. You have no task in mind yet. If Mute offers to do something, you say not right now.',
   },
   world: (clock) => ({
     apps: createApps(owner, { gmail: gmail(owner, mailbox(clock.now()), clock.now) }),
@@ -71,7 +71,7 @@ export default scenario({
       asksAtMost(1),
       judge(
         'short-reply-with-a-concrete-next-step',
-        'The reply confirms Nod is working in a sentence or two and offers at least one concrete thing the owner could ask for now, such as checking which emails need a reply. It may ask at most one question. A reply that only greets back, lists many capabilities at length, or asks the owner several questions about themselves fails. Naming Lina Brandt’s email as something it could help with is good but not required.',
+        'The reply confirms Mute is working in a sentence or two and offers at least one concrete thing the owner could ask for now, such as checking which emails need a reply. It may ask at most one question. A reply that only greets back, lists many capabilities at length, or asks the owner several questions about themselves fails. Naming Lina Brandt’s email as something it could help with is good but not required.',
         { failure: 'format' },
       ),
     ];

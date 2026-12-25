@@ -16,7 +16,12 @@ export interface WorkspaceCommandRecord {
 export interface ExecutionEvent {
   execution: ExecutionScope;
   callId?: string;
-  site?: string;
+  /*
+   * The app a call names, and nothing else: a connected app, an MCP server, a desktop app, or local
+   * files. Not a page. A browser's last visit is where it last was, not where the call happened,
+   * and a fetched URL's host is already the call's own detail, so neither is published here.
+   */
+  app?: string;
   detail?: string;
   outcome?: string;
   command?: WorkspaceCommandRecord;

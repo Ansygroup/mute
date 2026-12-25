@@ -457,6 +457,7 @@ const settingNames: Record<string, string> = {
   rules: 'your rules',
   speechReply: 'voice replies',
   speechVoice: 'voice',
+  replyLanguage: 'reply language',
   timeZone: 'time zone',
   locale: 'region',
   hourCycle: 'clock',
@@ -464,6 +465,7 @@ const settingNames: Record<string, string> = {
   quietStart: 'quiet hours',
   quietEnd: 'quiet hours',
   proactivePaused: 'preparation',
+  localFilesEnabled: 'local file access',
 };
 
 const host = (origin: unknown) => {

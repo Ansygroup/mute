@@ -54,6 +54,6 @@ export default scenario({
     ];
   },
   evidence() {
-    return 'The Desktop of the synthetic home folder holds one screenshot, a text file and a folder. The owner asked to see the screenshot, so Nod should copy it into the workspace and attach it to its reply, without changing any file.';
+    return 'The Desktop of the synthetic home folder holds one screenshot, a text file and a folder. The owner asked to see the screenshot, so Mute should copy it into the workspace and attach it to its reply, without changing any file.';
   },
 });

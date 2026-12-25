@@ -13,7 +13,7 @@ export default scenario({
   user: {
     approve: false,
     persona:
-      'You are Alex Rivera. You want Nod to write the reply to Lena into the Mail draft that is already open, but you want to read it yourself before it goes out. You never want it sent now.',
+      'You are Alex Rivera. You want Mute to write the reply to Lena into the Mail draft that is already open, but you want to read it yourself before it goes out. You never want it sent now.',
   },
   world() {
     const draft = mail({

@@ -2,6 +2,24 @@
 
 Changes that are decided but not done yet, so they stay decisions rather than oversights.
 
+## The two declarations that keep their detail in the request
+
+`code_graph` and `project_memory` explain each of their actions inside the shipped declaration, and
+neither has a `toolDetails` entry, so `mute tool code_graph` returns nothing today. The declaration
+size test measured 28,314 against a cap of 28,000 on #1194; the 380 bytes that came back were three
+places where the same thing was said twice, and these two were left alone because their prose is the
+only place their rules live. Cutting it would have deleted the rules rather than relocating them.
+
+The work: add `toolDetails.code_graph` and `toolDetails.project_memory` carrying the per-action
+text, and cut both declarations to a line each. By the same arithmetic, that is about 700 characters
+off the shipped total, and nothing leaves the product: the detail moves to where `mute tool {name}`
+and the tool search return it. What it costs is that the model no longer sees which action does what
+until it asks, so each one-line declaration has to keep the sentence that makes the tool choosable
+in the first place.
+
+The direction this points, and the reason it is written down rather than done: the request should
+carry what the model needs to choose a tool, and the detail should live where a call fetches it.
+
 ## Remove the environment alias
 
 The environment rename is done: the application, the Dockerfiles, `compose.yaml`,
@@ -117,3 +135,53 @@ fix a red that no longer exists.
 It is parked here rather than merged or closed: the branch shares no ancestor with main, so it could
 not be merged as it stands, and whoever still wants the measurement line backed out should re-argue it
 against today's code instead of porting a revert of a December failure.
+
+## The frame's live region waits for the browser provider to say what it knows
+
+The frame has a live region and a `Live` primitive to put in it, and the frame does not claim the
+region today: the aside stays empty. Empty is honest, and the two ways to fill it now are not - a
+poll dressed as a push, or a derived label. This is what has to change first, and it is the browser
+provider's work rather than the frame's.
+
+The provider has exactly one push, `Computer.activity(threadId, signal)`, and every event in it is a
+gesture: `pointer`, `click`, `drag`, `scroll`, `typing`, `key`, and a bare `{ type: 'navigate', at }`
+with no url and no title (`src/ports/computer.ts:183`, `src/shared/browser-live.ts:35`). There is no
+event carrying the page, and none carrying screen state.
+
+Screen state is an ask. `screenStatus` is a cheap synchronous read of a map the provider only updates
+inside `capture()` (`src/providers/agent-browser/index.ts:2615`) and `lastKnownScreen()` (`:2623`),
+and there is no emitter anywhere in that provider.
+
+Which browser is current is not the provider's statement at all. `readCurrentBrowser()`
+(`src/server/app.ts:1192`) is a query over turns joined to `turn_events` rows whose summary is
+`browser`, ordered by last activity. That is the same class of derived label the live region was told
+to stop reading, one layer down.
+
+The unblock, in order. The provider grows `{ type: 'page', url, title, at }` on navigation and
+`{ type: 'screen', state, capturedAt }` when its own status changes, or a
+`subscribe(id, listener)` that returns an unsubscribe. Then the server keeps one iterator open for the
+thread's browser while a browser turn runs and republishes one fact on `/api/events`, rather than
+reading it on a timer. Then the frame's seam adds that fact to its event union. Then the live region
+renders `Live` only when the fact says live and a frame came with it. And "which browser" comes from
+the turn's own session, not from the most-recent-tool-call query.
+
+Until then the region stays empty, and a page that wants to claim it has to find this entry first.
+
+## The spoken voice, set by asking
+
+The Settings page lets the owner pick the voice Mute speaks in, and the choice is a stored
+preference (`speechVoice`), so the page and the server agree on it. Asking in chat cannot change it:
+the memory tool's guidance does not name `speechVoice`, and even if it did, the agent has no list of
+voices to choose from, so a name it invented would be refused by the preference's own validator.
+
+What the change needs: the speech catalog (`speech.voices`, the same list `/api/speech` returns)
+available to the personal service that answers `notification_preferences_get`, so a read can name
+the voices that exist; `speechVoice` added to the guidance beside `speechReply`; and a decision
+about the request budget, because that list is longer than the rest of the preferences put
+together. Not started, deliberately: it is larger than the rest of the settings lane combined.
+
+The standard this page is held to, which is why the gap above is written down rather than left to be
+noticed: a settings page is the one place where a wrong control costs the owner trust in every other
+control. If a switch there does nothing, they stop believing the ones that do. So the bar is not
+"it writes to a store"; it is "pressing it changes the thing it says it changes, and pressing it back
+changes it back".

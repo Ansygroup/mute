@@ -41,6 +41,8 @@ flowchart LR
 | Browser profiles      | Through the bridge               | No                        | No                        | Yes                                              |
 | Internet              | Yes                              | Yes, see the limits below | Yes, with the same limits | Public addresses only, signed-in pages included. |
 
+A delegated coding task reaches the internet through the workspace container's network, not through the task's tool list; the tool list decides what the task's own commands may reach.
+
 ## The workspace container
 
 Pi's native tools (`read`, `bash`, `edit` and `write`) run inside the workspace through `WorkspaceSession.exec`. Each thread works in `/workspace/<thread ID>`. A source install mounts `MUTE_DATA_ROOT/workspaces`; self-hosted and desktop runtimes use a persistent workspace volume. `/home/node` is a separate volume, so tools Pi installs persist.
@@ -51,6 +53,8 @@ The tools use the thread's Linux workspace path on every host, including Windows
 - Bash gets no host environment. It sets the owner's `TZ` when known.
 - No workspace file is loaded as instructions.
 - `mute-ready` reports which tools and Python packages are installed, free disk space in the workspace and `/home/node`, the container's limits and whether the npm and PyPI registries are reachable, with next steps for anything missing. It changes nothing; `--offline` skips the internet check and `--json` prints JSON.
+
+Without Docker, a task's commands run as processes in the app's own container: they share its filesystem and its network, and the per-task folders are a convention rather than a boundary.
 
 Both the workspace and browser containers drop all capabilities, set `no-new-privileges` and have these limits:
 

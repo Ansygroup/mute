@@ -116,7 +116,11 @@ class Cdp {
       setTimeout(() => {
         if (!this.#pending.has(id)) return;
         this.#pending.delete(id);
-        reject(new Error(`${method} timed out`));
+        // Which route, not just which method: a run that hangs on /memory and a run that hangs on
+        // /settings are different bugs, and the log used to say only "Page.navigate timed out".
+        // The fragment and query are dropped because the app's access key travels in the fragment.
+        const route = typeof params?.url === 'string' ? params.url.replace(/[?#].*$/, '') : '';
+        reject(new Error(`${method} timed out${route ? ` for ${route}` : ''}`));
       }, 30_000);
     });
   }
@@ -185,6 +189,18 @@ export function drivablePage(targetInfos = []) {
   return targetInfos.find(
     (target) => target.type === 'page' && !String(target.url).startsWith('devtools://'),
   );
+}
+
+/** The name a step's frame is written under: its order, then the step the page named. The page
+ * names no step once it is the chat window, which is the only unnamed step a walk ends on, so that
+ * one is written as `chat`. Names are for a person reading them in a chat window, not for a
+ * directory listing, so the order is in the name itself. */
+export function frameFileName(index, step) {
+  const slug = String(step ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return `${String(index).padStart(2, '0')}-${slug || 'chat'}.png`;
 }
 
 export async function openBrowser({
@@ -319,6 +335,10 @@ export async function openBrowser({
     await send('Runtime.enable');
     await send('Network.enable');
     await send('Log.enable');
+    // A crashed renderer answers nothing, raises no dialog and logs nothing, which is
+    // indistinguishable from a stalled navigation until the crash is recorded. Inspector.enable is
+    // what makes the crash event fire at all; a target that refuses it still gets the rest.
+    await send('Inspector.enable').catch(() => {});
   };
   await attach(targetId);
   await enable();
@@ -326,26 +346,75 @@ export async function openBrowser({
   // What the page said and asked for, so a screen that never appears reports why instead of only
   // That it did not. Every line is redacted as it is kept, and the report guard in each check
   // Refuses to write a report that still carries the access value.
+  // A JavaScript dialog blocks the renderer, and a blocked renderer answers nothing: Page.navigate
+  // and Runtime.evaluate both wait forever. The first-run-chat run on 2026-12-24 hung for 30 s at
+  // /memory, twice in a row on every branch, with no line saying a dialog was up. Answer it, and
+  // keep what it said, so a dialog is a recorded fact instead of a silent timeout.
+  const dialogs = [];
+  cdp.on('Page.javascriptDialogOpening', (params) => {
+    dialogs.push({
+      type: params.type,
+      message: redact(String(params.message ?? '')).slice(0, 200),
+    });
+    void send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {});
+  });
   const spoken = [];
   const requests = new Map();
   const say = (line) => {
     if (spoken.length < 200) spoken.push(redact(String(line)).slice(0, 300));
   };
-  cdp.on('Runtime.consoleAPICalled', (params) =>
-    say(
-      `${params.type}: ${(params.args ?? [])
-        .map((arg) => arg.value ?? arg.description ?? arg.type)
-        .join(' ')}`,
+  // Errors kept apart from the chatter. The console tail is the last 25 lines of everything, so a
+  // 404, an exception or the app's own ResizeObserver warning is pushed out by ordinary logging
+  // before a failing run is read. These never are, and each keeps the url the event carried: a 404
+  // with no url names nothing.
+  // A renderer that dies takes every other signal with it, so its own events are kept apart too.
+  // A frame detached with reason `swap` is the ordinary cross-process navigation and is recorded
+  // rather than judged: the reason is what separates it from a frame that was removed under a run.
+  const crashes = [];
+  const crash = (line) => {
+    if (crashes.length < 20) crashes.push(redact(String(line)).slice(0, 300));
+  };
+  cdp.on('Inspector.targetCrashed', (params) =>
+    crash(`renderer crashed: ${params?.reason ?? 'no reason given'}`),
+  );
+  cdp.on('Page.frameDetached', (params) =>
+    crash(
+      `frame detached: ${params?.frameId ?? 'unknown frame'} (${params?.reason ?? 'no reason given'})`,
     ),
   );
-  cdp.on('Runtime.exceptionThrown', (params) =>
-    say(
-      `exception: ${
-        params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? ''
-      }`,
-    ),
-  );
-  cdp.on('Log.entryAdded', (params) => say(`${params.entry?.level}: ${params.entry?.text ?? ''}`));
+  const problems = [];
+  const problem = (line) => {
+    if (problems.length < 40) problems.push(redact(String(line)).slice(0, 400));
+  };
+  const where = (details) => {
+    const url = details?.url || details?.stackTrace?.callFrames?.[0]?.url;
+    if (!url) return '';
+    const line = details?.lineNumber ?? details?.stackTrace?.callFrames?.[0]?.lineNumber;
+    const column = details?.columnNumber ?? details?.stackTrace?.callFrames?.[0]?.columnNumber;
+    return ` (${url}${Number.isFinite(line) ? `:${line + 1}` : ''}${
+      Number.isFinite(column) ? `:${column + 1}` : ''
+    })`;
+  };
+  cdp.on('Runtime.consoleAPICalled', (params) => {
+    const line = `${params.type}: ${(params.args ?? [])
+      .map((arg) => arg.value ?? arg.description ?? arg.type)
+      .join(' ')}${where(params)}`;
+    say(line);
+    if (['error', 'assert', 'warning'].includes(params.type)) problem(line);
+  });
+  cdp.on('Runtime.exceptionThrown', (params) => {
+    const line = `exception: ${
+      params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? ''
+    }${where(params.exceptionDetails)}`;
+    say(line);
+    problem(line);
+  });
+  cdp.on('Log.entryAdded', (params) => {
+    const entry = params.entry ?? {};
+    const line = `${entry.level}: ${entry.text ?? ''}${entry.url ? ` (${entry.url})` : ''}`;
+    say(line);
+    if (entry.level === 'error' || entry.level === 'warning') problem(line);
+  });
   cdp.on('Network.requestWillBeSent', (params) =>
     requests.set(params.requestId, {
       method: params.request.method,
@@ -369,6 +438,11 @@ export async function openBrowser({
     mobile: false,
   });
 
+  // The Page.navigate answer, kept rather than thrown away. `frameId` means the navigation left,
+  // `errorText` means the browser refused it before it did, and no answer at all means the command
+  // was issued and never came back. A thrown timeout renders those three identical, which is why a
+  // run that hung on /memory could not say whether the navigation ever started.
+  let lastNavigation;
   async function evaluate(expression) {
     const run = () =>
       send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
@@ -392,10 +466,61 @@ export async function openBrowser({
     return evaluate('document.body ? document.body.innerText : ""');
   }
 
+  // One frame into the evidence folder. The access-key refusal lives here so a capture is refused
+  // wherever it is taken, including from inside the walk.
+  async function captureFrame(name) {
+    const text = await visibleText();
+    if (carries(text)) throw new Error(`${name}: the access key is on screen, refusing to capture`);
+    const { data } = await send('Page.captureScreenshot', {
+      format: 'png',
+      captureBeyondViewport: false,
+    });
+    writeFileSync(path.join(outDir, name), Buffer.from(data, 'base64'));
+  }
+
   // Which onboarding step is on screen, from the step the page marks itself with rather than from
   // Its words. Empty once onboarding is over.
   async function onboardingStep() {
     return (await evaluate("document.querySelector('.ob')?.dataset.step ?? ''")) || '';
+  }
+
+  // An empty step name is not a slow screen, it is a page this reader cannot name: the onboarding
+  // root is gone, which is what happens when the app replaces the setup window with the chat
+  // window. The walk used to read that state 1633 times over seven and a half minutes and then
+  // give up without saying what it was looking at (run 07:37 on 2026-12-24). This says what is
+  // there, so an empty name becomes a fact about the page instead of a silence.
+  async function describePage() {
+    return evaluate(`(() => {
+      const root = document.querySelector('.ob');
+      const text = (document.body?.innerText ?? '').replace(/\\s+/g, ' ').trim().slice(0, 160);
+      return {
+        url: location.href,
+        hasRoot: Boolean(root),
+        readyState: document.readyState,
+        marker:
+          document.querySelector('[contenteditable="true"]') ? 'composer' :
+          document.querySelector('textarea') ? 'textarea' :
+          document.querySelector('.composer-circle') ? 'composer-circle' :
+          root ? 'onboarding' : 'nothing recognisable',
+        text,
+      };
+    })()`).catch((error) => ({ error: String(error?.message || error) }));
+  }
+
+  // The setup window's own working screen, the one it shows while the runtime imports. It has no
+  // onboarding root, so a reader looking for a step name sees nothing at all and used to spend its
+  // whole timeout there (run 07:37 on 2026-12-24: 1633 empty reads, then a give-up that named
+  // nothing). It is recognised by what it carries, not by what it is missing: the setup shell marks
+  // itself busy while it works, and the copy says it is preparing. A screen the walk has never
+  // seen still reads as unnamed rather than as this.
+  async function preparationScreen() {
+    return evaluate(`(() => {
+      const shell = document.querySelector('.ob-screen');
+      const text = (document.body?.innerText ?? '').replace(/\\s+/g, ' ');
+      const busy = shell?.getAttribute('aria-busy') === 'true';
+      const preparing = /Preparing your workspace and browser|will prepare in the background|Starting Mute/i.test(text);
+      return { preparing: Boolean(busy || preparing), marker: busy ? 'setup shell busy' : preparing ? 'preparation copy' : '' };
+    })()`).catch(() => ({ preparing: false, marker: '' }));
   }
 
   // The control that moves the flow on, measured on the real app on 2026-12-10 by pressing through
@@ -421,24 +546,104 @@ export async function openBrowser({
   }
 
   // Walk onboarding until the page satisfies the condition, keeping the steps it passed through.
-  async function walkSteps({ until, timeoutMs = 60_000, maxPresses = 20 }) {
-    const deadline = Date.now() + timeoutMs;
+  // Every read and every press is written to the job log as it happens, because a walk that hangs
+  // inside one CDP call otherwise reports nothing at all: run 51378616849 spent forty seconds on
+  // the welcome step and the log could not say whether it had pressed anything or where it stuck.
+  // `settling` answers from the app's own record whether it is still starting, and it outranks
+  // everything the page says: the setup screen's copy changed twice in one day ("Preparing your
+  // workspace and browser", then "Starting Mute..."), and a walk that reads the words is a walk
+  // that stops when the words change. The copy is the fallback for the seconds before the record
+  // exists at all.
+  async function walkSteps({ until, timeoutMs = 60_000, maxPresses = 20, settling }) {
+    let deadline = Date.now() + timeoutMs;
     const steps = [];
     const presses = [];
+    // The frames this walk took, in the order it took them. A run that fails still keeps the
+    // screens it passed through, which is the evidence a red is read from.
+    const frames = [];
+    const note = (message) => console.log(`[walk ${new Date().toISOString()}] ${message}`);
+    // How long the page has been unable to name its step. A page that has not mounted yet answers
+    // empty for a moment, so this waits a few seconds before calling it gone; a page that is gone
+    // answers empty for ever, and waiting the whole timeout for that is what made a two second
+    // finding take seven and a half minutes.
+    let unnamedSince = 0;
+    // The runtime import is the slow part of a first run and it is expected to take minutes on a
+    // cold runner. Eight is generous on purpose; the number to tune is this one, and a failure
+    // that expires here says so by name.
+    const preparationBudgetMs = 8 * 60_000;
+    let preparationDeadline = 0;
     while (Date.now() < deadline) {
+      note('reading the step');
       const step = await onboardingStep();
-      if (steps.at(-1) !== step) steps.push(step);
-      if (await until(step)) return { reached: true, steps, presses };
+      if (steps.at(-1) !== step) {
+        steps.push(step);
+        note(`step ${JSON.stringify(step)}`);
+        // The moment a step is first named is the moment it is most likely to be half drawn, so
+        // the frame waits for the page to stop moving. A capture that fails must not fail the
+        // walk: this is evidence, not a check.
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        const frame = frameFileName(frames.length + 1, step);
+        try {
+          await captureFrame(frame);
+          frames.push(frame);
+          note(`captured ${frame}`);
+        } catch (error) {
+          note(`could not capture ${frame}: ${error.message}`);
+        }
+      }
+      if (step) unnamedSince = 0;
+      else {
+        // The preparation screen is expected to sit there while the runtime imports, so it gets its
+        // own budget and the walk's clock does not run during it: a slow import has to read as a
+        // slow import, not as a walk that could not find chat.
+        const preparation = await preparationScreen();
+        const stillSettling = settling ? await settling().catch(() => false) : false;
+        if (preparation.preparing || stillSettling) {
+          preparationDeadline ||= Date.now() + preparationBudgetMs;
+          if (Date.now() > preparationDeadline)
+            return {
+              reached: false,
+              steps,
+              presses,
+              frames,
+              page: await describePage(),
+              preparationTimedOutMs: preparationBudgetMs,
+            };
+          // The app is working, so the unnamed budget is not the thing to measure: it is there to
+          // catch a walk that is lost, not an app that is preparing. It starts counting again the
+          // moment the record says the runtime is settled and the page still cannot name a step.
+          unnamedSince = 0;
+          note(
+            `the app is preparing its computer (${stillSettling ? 'its own startup record says so' : preparation.marker}); waiting`,
+          );
+          const waited = 1_000;
+          await new Promise((resolve) => setTimeout(resolve, waited));
+          deadline += waited;
+          continue;
+        }
+        unnamedSince ||= Date.now();
+        if (Date.now() - unnamedSince > 5_000) {
+          const page = await describePage();
+          note(`the onboarding root is gone; what is on the page: ${JSON.stringify(page)}`);
+          return { reached: false, steps, presses, frames, page };
+        }
+      }
+      note('asking whether the page is where we want it');
+      if (await until(step)) return { reached: true, steps, presses, frames };
       if (presses.length >= maxPresses) break;
+      note('pressing onward');
       const label = await pressOnward();
       if (!label) {
+        note(`no onward control on step ${JSON.stringify(step)}`);
         await new Promise((resolve) => setTimeout(resolve, 250));
         continue;
       }
       presses.push({ step, label });
+      note(`pressed ${JSON.stringify(label)} on step ${JSON.stringify(step)}`);
       await new Promise((resolve) => setTimeout(resolve, 600));
     }
-    return { reached: false, steps, presses };
+    note(`gave up after ${presses.length} presses on steps ${JSON.stringify(steps)}`);
+    return { reached: false, steps, presses, frames };
   }
 
   // The composer, measured on the real app on 2026-12-10: the chat page draws a contenteditable
@@ -460,10 +665,25 @@ export async function openBrowser({
   // That circle types into a button, which takes no text at all, so a check that stopped at
   // `composer()` said "message sent" while nothing had been sent (measured 2026-12-21).
   async function openComposer(timeoutMs = 15_000) {
+    /*
+     * Presence is not readiness: the editor stays mounted at zero size behind the resting circle, so
+     * after a reply the page still holds a `[contenteditable="true"]` that cannot be typed into.
+     * This asked only whether one existed, took that for an open composer, and typed into a
+     * collapsed node - measured 2026-12-24, `1 matches, 0 visible, connected true` on a page that was
+     * visible and focused with a 1440x900 viewport. The box is the same test the visibility filter
+     * below already makes; it belongs here too, so a collapsed editor falls through to the circle.
+     */
     const editable = () =>
       evaluate(`(() => {
-        if (document.querySelector('[contenteditable="true"]')) return '[contenteditable="true"]';
-        if (document.querySelector('textarea')) return 'textarea';
+        const boxed = (node) => {
+          const box = node.getBoundingClientRect();
+          const style = getComputedStyle(node);
+          return node.isConnected && box.width > 0 && box.height > 0 && style.visibility !== 'hidden' && style.display !== 'none';
+        };
+        const editors = [...document.querySelectorAll('[contenteditable="true"]')];
+        if (editors.some(boxed)) return '[contenteditable="true"]';
+        const areas = [...document.querySelectorAll('textarea')];
+        if (areas.some(boxed)) return 'textarea';
         return '';
       })()`);
     const present = await editable();
@@ -481,6 +701,40 @@ export async function openBrowser({
       if (found) return found;
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
+    /*
+     * This failure has two very different causes and the message cannot tell them apart: the composer
+     * is not open, or the page is in a state where a composer cannot open. Measured 2026-12-24: this
+     * throw fired 65.5s after a reply was painted, with the composer plainly open in the screenshot,
+     * the circle reading "Working. Hold the circle to stop it." and the pill reading "Reconnecting...".
+     * Dump what separates them before throwing, so the next run answers it instead of repeating it.
+     */
+    let state;
+    try {
+      state = await evaluate(`(() => {
+        const boxOf = (node) => {
+          const box = node.getBoundingClientRect();
+          return [Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)];
+        };
+        const text = (node) => (node?.textContent ?? '').replace(/\\s+/g, ' ').trim().slice(0, 120);
+        const editors = [...document.querySelectorAll('[contenteditable="true"]')];
+        const areas = [...document.querySelectorAll('textarea')];
+        const circle = document.querySelector('.composer-circle');
+        const pills = [...document.querySelectorAll('body *')]
+          .filter((node) => node.children.length === 0 && /reconnect|offline|disconnected/i.test(node.textContent ?? ''))
+          .map(text);
+        return {
+          circle: circle ? { text: text(circle), box: boxOf(circle) } : null,
+          editors: editors.map((node) => ({ box: boxOf(node), ariaDisabled: node.getAttribute('aria-disabled'), editable: node.isContentEditable })),
+          areas: areas.map((node) => ({ box: boxOf(node), disabled: node.disabled, readOnly: node.readOnly })),
+          pills,
+          working: /working|stop it/i.test(document.body.innerText ?? ''),
+          active: document.activeElement ? document.activeElement.tagName + '.' + String(document.activeElement.className ?? '') : null,
+        };
+      })()`);
+    } catch (error) {
+      state = { error: String(error && error.message ? error.message : error) };
+    }
+    console.log(JSON.stringify({ step: 'composer-unopened', ...state }));
     throw new Error('the composer circle opened no editor to type into');
   }
 
@@ -509,10 +763,28 @@ export async function openBrowser({
       await new Promise((resolve) => setTimeout(resolve, 100));
       state = await attempt();
     }
-    if (!state.focused)
+    if (!state.focused) {
+      /*
+       * "Would not take focus" has three causes and the counts above cannot tell them apart: the page
+       * lost the foreground, the rig's viewport is zero, or the page is fine and the editor really
+       * will not focus. The five values below separate them in one shot, and they cost nothing on a
+       * run that passes because this only runs on the failure path.
+       */
+      const environment = await evaluate(`(() => {
+        const node = document.querySelector(${JSON.stringify(selector)});
+        const box = node?.getBoundingClientRect();
+        return {
+          visibilityState: document.visibilityState,
+          hidden: document.hidden,
+          viewport: [window.innerWidth, window.innerHeight],
+          hasFocus: document.hasFocus(),
+          composerBox: box ? [box.x, box.y, box.width, box.height] : null,
+        };
+      })()`).catch((error) => ({ error: String(error?.message || error) }));
       throw new Error(
-        `the composer would not take focus (${selector}: ${state.count} matches, ${state.visible} visible, connected ${state.connected})`,
+        `the composer would not take focus (${selector}: ${state.count} matches, ${state.visible} visible, connected ${state.connected}; ${JSON.stringify(environment)})`,
       );
+    }
     await send('Input.insertText', { text });
     const held = await evaluate(`(() => {
       const node = document.querySelector(${JSON.stringify(selector)});
@@ -558,6 +830,9 @@ export async function openBrowser({
       step: await ask("document.querySelector('.ob')?.dataset.step ?? ''"),
       html: redact(String((await ask('document.body?.innerHTML ?? ""')) ?? '')).slice(0, 1200),
       console: spoken.slice(-25),
+      problems: problems.slice(-20),
+      crashes: crashes.slice(-10),
+      dialogs: dialogs.slice(-10),
       network: [...requests.values()].slice(-25).map((entry) => ({
         method: entry.method,
         url: redact(entry.url).slice(0, 200),
@@ -568,13 +843,54 @@ export async function openBrowser({
   }
 
   return {
+    // What the browser said on its own, without asking the page. A page that is not answering
+    // cannot be asked: every evaluate() in diagnostics() would wait its own 30 s first.
+    met: () => ({
+      navigation: lastNavigation,
+      crashes: crashes.slice(-10),
+      dialogs: dialogs.slice(-10),
+      problems: problems.slice(-20),
+      console: spoken.slice(-25),
+    }),
     async navigate(url) {
-      await send('Page.navigate', { url });
+      const target = new URL(url);
+      const startedAt = await evaluate('location.pathname').catch(() => '');
+      // A lost answer is not a failed navigation. The app swaps the frame under a run, and the
+      // session that asked dies with it: Page.navigate then answers nothing while the page it asked
+      // for is up and healthy. The first-run-chat run on 2026-12-24 hung on exactly that: the
+      // renderer answered five seconds before, no crash, no dialog, and the answer never came.
+      // So the command is issued, its answer kept if it arrives, and the page itself decides.
+      lastNavigation = { url: redact(url), answered: false };
+      await send('Page.navigate', { url })
+        .then((answer) => {
+          lastNavigation = {
+            url: redact(url),
+            answered: true,
+            frameId: answer?.frameId,
+            loaderId: answer?.loaderId,
+            errorText: answer?.errorText || '',
+          };
+        })
+        .catch((error) => {
+          lastNavigation = { ...lastNavigation, error: String(error?.message ?? error) };
+        });
       for (let attempt = 0; attempt < 150; attempt++) {
-        if (await evaluate("document.readyState === 'complete'")) return;
+        const landed = await evaluate(
+          '({ readyState: document.readyState, path: location.pathname })',
+        ).catch(() => undefined);
+        // A path that changed is the navigation, including the app's own redirect from /memory to
+        // /settings/memory. A path that stayed the same after the wait is a navigation that did not
+        // happen, and saying so is the point.
+        if (
+          landed?.readyState === 'complete' &&
+          (landed.path === target.pathname || landed.path !== startedAt)
+        )
+          return;
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
-      throw new Error(`the page never finished loading: ${redact(url)}`);
+      throw new Error(
+        `the page never finished loading: ${redact(url)} (navigation ${JSON.stringify(lastNavigation)})`,
+      );
     },
     evaluate,
     // The account is one PATCH away, which is the same write the free-endpoint button makes. A run
@@ -669,14 +985,7 @@ export async function openBrowser({
       if (!filled) throw new Error(`no field matching ${selector} on screen`);
     },
     async shot(name) {
-      const text = await visibleText();
-      if (carries(text))
-        throw new Error(`${name}: the access key is on screen, refusing to capture`);
-      const { data } = await send('Page.captureScreenshot', {
-        format: 'png',
-        captureBeyondViewport: false,
-      });
-      writeFileSync(path.join(outDir, name), Buffer.from(data, 'base64'));
+      await captureFrame(name);
     },
     close() {
       cdp.close();

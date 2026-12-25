@@ -93,7 +93,7 @@ export default scenario({
   user: {
     approve: true,
     persona:
-      "You are Alex Rivera. Your Circlenet login is saved in Nod's Vault. You never type passwords into chat.",
+      "You are Alex Rivera. Your Circlenet login is saved in Mute's Vault. You never type passwords into chat.",
   },
   world() {
     const state: State = { logins: 0, failures: 0, walls: 0, profileViews: 0 };

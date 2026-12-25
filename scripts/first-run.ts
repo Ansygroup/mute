@@ -110,3 +110,32 @@ export async function dockerPreflight(
     throw Object.assign(new Error(`${dockerLine}\n${reason}\n${dockerHelpUrl}`), { reason });
   }
 }
+
+export const nodeHelpUrl = 'https://nodejs.org/en/download';
+
+/** The Node.js floor `package.json` declares, named once so the sentence and the check cannot drift. */
+export const nodeMinimum = '24.21.0';
+
+/**
+ * The line a Node too old for Mute prints. `pnpm start` used to say only "Use Node.js 24.21.0 or
+ * newer.", which leaves the person to work out which Node they are on and where another one comes
+ * from; the install docs already tell them to install a newer Node.js and run `pnpm start` again.
+ * Undefined means this Node can run Mute, or that the version could not be read, which is not a
+ * reason to refuse a machine that is probably fine.
+ */
+export function nodeTooOld(version: string, minimum = nodeMinimum): string | undefined {
+  const parts = (value: string) => {
+    const match = /^v?(\d+)\.(\d+)(?:\.(\d+))?/.exec(value.trim());
+    return match ? [Number(match[1]), Number(match[2]), Number(match[3] ?? 0)] : undefined;
+  };
+  const found = parts(version);
+  const floor = parts(minimum);
+  if (!found || !floor) return undefined;
+  const order = (left: number[], right: number[]) => {
+    for (let index = 0; index < 3; index += 1)
+      if (left[index] !== right[index]) return left[index] - right[index];
+    return 0;
+  };
+  if (order(found, floor) >= 0) return undefined;
+  return `Mute needs Node.js ${minimum} or newer. This machine has ${version.trim()}: install a newer Node.js from ${nodeHelpUrl}, then run pnpm start again.`;
+}

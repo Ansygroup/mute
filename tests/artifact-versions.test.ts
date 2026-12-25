@@ -21,7 +21,7 @@ const schema = `
 `;
 
 async function fixture(t: test.TestContext) {
-  const root = await mkdtemp(join(tmpdir(), 'nod-artifact-versions-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-artifact-versions-'));
   const name = 'test_artifact_versions_' + randomUUID().replaceAll('-', '');
   const admin = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
   await admin.query(`CREATE SCHEMA ${name}`);

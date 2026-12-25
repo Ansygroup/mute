@@ -1,0 +1,22 @@
+[
+  {
+    "tool": "ask_user",
+    "reason": "the question Mute asks its owner; the Approvals row covers the gate that decides, not the question itself"
+  },
+  {
+    "tool": "computer",
+    "reason": "driving the desktop; the Sandboxed execution row covers the sandbox a turn runs in, not the device"
+  },
+  {
+    "tool": "mute",
+    "reason": "Mute's own settings and initiative actions; no row describes them"
+  },
+  {
+    "tool": "projects",
+    "reason": "the project registry; no row describes it"
+  },
+  {
+    "tool": "share_file",
+    "reason": "handing the owner a file in the conversation; the Messaging row covers delivery to a channel, not this"
+  }
+]

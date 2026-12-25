@@ -1,0 +1,147 @@
+name: windows-no-key-open
+# One question, asked of every published installer: does it open chat on a fresh Windows profile
+# with no key? A locally built package from main failed that once, and the published 0.10.25 was
+# only ever driven on the keyed road, where onboarding finishes and the engine is up before chat is
+# shown, so the two results were never comparable.
+#
+# It runs off the same `verify/mute-v*` tag that release-verify does, and for the same reason: a
+# verdict that depends on someone remembering a dispatch with a typed tag is a verdict that gets
+# skipped on the release where it matters. `verify/` does not match `mute-v*`, so the tag checks a
+# published release without rebuilding it. The dispatch stays for re-checking an older tag.
+#
+# It is not a knob on windows-build: that workflow builds the artifact, and this one asks a question
+# about the artifact a person can download. It also does not touch release-verify, whose keyed drive
+# needs the fresh profile this check consumes.
+#
+# The verdict is about the window, not about voice. A build that reaches chat and then fails the
+# voice control is reported, with the check's own words, rather than counted against the window.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to install, for example mute-v0.10.25'
+        required: true
+        type: string
+  # The prefix is what keeps this off the release build: `windows-build` runs on `mute-v*` and
+  # `verify/` does not match it, so one tag push checks the published release without rebuilding it.
+  push:
+    tags:
+      - 'verify/mute-v*'
+permissions:
+  contents: read
+jobs:
+  no-key-open:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve the release tag
+        id: tag
+        shell: pwsh
+        run: |
+          $event = '${{ github.event_name }}'
+          $tag = if ($event -eq 'workflow_dispatch') { '${{ inputs.tag }}' } else { '${{ github.ref_name }}' -replace '^verify/', '' }
+          if (-not $tag) { throw 'No tag to install.' }
+          Write-Host "installing release $tag from a $event"
+          "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          # The artifact name comes from this step's output, not from `inputs`, which is empty on
+          # the tag push that actually starts this workflow.
+          "artifact=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+      - name: Download the published installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          gh release download $env:TAG --repo '${{ github.repository }}' --pattern 'mute-Setup-x64.exe' --dir $env:RUNNER_TEMP
+          $installer = Join-Path $env:RUNNER_TEMP 'mute-Setup-x64.exe'
+          $hash = (Get-FileHash -Algorithm SHA256 -Path $installer).Hash.ToLower()
+          Write-Host "installer bytes=$((Get-Item $installer).Length) sha256=$hash"
+      - name: Install it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = Join-Path $env:RUNNER_TEMP 'mute-Setup-x64.exe'
+          $install = Join-Path $env:LOCALAPPDATA 'Programs/Mute'
+          if (Test-Path $install) { throw "Mute is already installed at $install on this runner." }
+          $appData = Join-Path $env:APPDATA 'Mute'
+          if (Test-Path $appData) { Remove-Item -Path $appData -Recurse -Force }
+          $setup = Start-Process -FilePath $installer -ArgumentList '/S' -PassThru -Wait
+          Write-Host "installer exited with $($setup.ExitCode)"
+          $application = Join-Path $install 'mute.exe'
+          if (-not (Test-Path $application)) { throw "The installer wrote no $application." }
+          "MUTE_APPLICATION=$application" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - name: Open it with no key and watch what the window does
+        shell: pwsh
+        env:
+          VOICE_SMOKE_OUT: ${{ runner.temp }}/first-run-voice
+        # A failure here is evidence, not a verdict: the next step reads it and says which
+        # Failure it was. This one keeps the check's own words and its screenshot in the artifact.
+        continue-on-error: true
+        run: |
+          node scripts/first-run-voice.mjs fresh
+          Write-Host "check exited with $LASTEXITCODE"
+      - name: Say whether the published app opened chat with no key
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = Join-Path $env:RUNNER_TEMP 'first-run-voice'
+          $failure = Join-Path $out 'fresh-failure.txt'
+          $marker = Join-Path $out 'fresh-reached-chat.txt'
+          $text = if (Test-Path $failure) { Get-Content -Path $failure -Raw } else { '' }
+          # The marker is the positive evidence: the check writes it the moment the walk reaches the
+          # Composer, and nothing else writes it. Its absence is a failure whatever the check said,
+          # Because a check that stopped earlier is not a run where the app opened.
+          if (Test-Path $marker) {
+            Write-Host 'The app reached chat with no key:'
+            Get-Content -Path $marker | Write-Host
+            if ($text) {
+              Write-Host 'It failed after that, which is the voice control this build predates:'
+              Write-Host $text
+            }
+            exit 0
+          }
+          Write-Host 'The app never reached chat with no key. What the check said:'
+          if ($text) { Write-Host $text } else { Write-Host 'the check wrote no failure text at all' }
+          # Name the phase it did reach, so the next person does not have to infer it from a picture.
+          $reached = 'nothing it named'
+          if ($text -match 'steps=(\[[^\]]*\])') {
+            $steps = $Matches[1] | ConvertFrom-Json
+            $named = @($steps | Where-Object { $_ })
+            if ($named.Count) { $reached = $named[-1] }
+          }
+          throw "The published app did not open chat with no key: it reached '$reached' and stopped."
+      - name: Show what the app wrote while it started
+        if: always()
+        shell: pwsh
+        run: |
+          # Both roots, because the profile and the runtime are not required to share one, and the
+          # Run that answered the first question collected no log at all by looking in one place.
+          $roots = @((Join-Path $env:APPDATA 'Mute'), (Join-Path $env:LOCALAPPDATA 'Mute'))
+          $logs = @()
+          foreach ($root in $roots) {
+            if (-not (Test-Path $root)) {
+              Write-Host "$root does not exist."
+              continue
+            }
+            $files = @(Get-ChildItem -Path $root -Recurse -File -ErrorAction SilentlyContinue)
+            Write-Host "$root holds $($files.Count) files, $((($files | Measure-Object -Property Length -Sum).Sum)) bytes"
+            $logs += @($files | Where-Object { $_.Extension -eq '.log' })
+          }
+          if (-not $logs.Count) {
+            Write-Host 'No .log file under either root: the app wrote no log at all, which is a fact about this run and not about its startup.'
+          }
+          foreach ($log in $logs) {
+            Write-Host "== $($log.FullName), $($log.Length) bytes, every line:"
+            Get-Content -Path $log.FullName -ErrorAction SilentlyContinue | Write-Host
+          }
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: no-key-open-${{ steps.tag.outputs.artifact }}
+          path: ${{ runner.temp }}/first-run-voice
+          if-no-files-found: warn

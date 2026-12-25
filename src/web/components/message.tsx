@@ -377,6 +377,7 @@ export const MessageBubble = memo(function MessageBubble({
   handoffPaused,
   work,
   task,
+  modelConfigured = true,
   pickQuestion,
   choicesOnCard = false,
   onChoose,
@@ -389,6 +390,12 @@ export const MessageBubble = memo(function MessageBubble({
   chosenText?: string;
   work?: MessageWork;
   task?: ReactNode;
+  /**
+   * Whether a model was configured when this reply was made. A first run with no model did not
+   * fail at anything: there was nothing to try, and a card saying the reply failed would be the
+   * screen telling the person their own fault back to them.
+   */
+  modelConfigured?: boolean;
   pendingAudio?: ImagePreview;
   connectedAppIds?: ReadonlySet<string>;
   grouped?: boolean;
@@ -928,7 +935,10 @@ export const MessageBubble = memo(function MessageBubble({
     setQuote('');
   }
   const modelFailure =
-    !run && message.role === 'assistant' && message.streamId?.startsWith('model-failure:')
+    modelConfigured &&
+    !run &&
+    message.role === 'assistant' &&
+    message.streamId?.startsWith('model-failure:')
       ? describeModelFailure(message.text)
       : undefined;
   return (

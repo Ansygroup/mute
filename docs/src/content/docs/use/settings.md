@@ -52,7 +52,7 @@ What Mute has learned about you and your work, grouped by how sure it is. See [M
 
 ## Rules
 
-A rule names one action, optionally one command, and says whether it may run without asking or must always ask first. A rule that always asks wins over one that allows. See [Approvals](/trust/approvals/) for what the model checks before an action runs.
+A rule names one action, optionally one command, and says whether it may run without asking or must always ask first. A rule that always asks wins over one that allows. An action that cannot be undone always asks, whatever your rules say: a rule can require a question, but it cannot lift one. See [Approvals](/trust/approvals/) for what the model checks before an action runs.
 
 ## Computer use
 

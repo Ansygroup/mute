@@ -22,8 +22,9 @@ not the path the main agent runs on, and `MUTE_TASK_CONTAINERS=off` keeps the ol
   `seconds`, carried on `WorkspaceTask` in `src/ports/computer.ts`.
 - Configuration: the workspace image (`mute-local-workspace`), the tools volume
   (`mute-local_workspace-tools`), the docker network a networked task joins (`mute-local_default`),
-  and the host workspace root (`${MUTE_DATA_ROOT}/workspaces`). `WORKSPACE_IMAGE`,
-  `WORKSPACE_TOOLS_VOLUME` and `WORKSPACE_NETWORK` override the first three.
+  the memory and CPU budget the deployment gives its workspace (`MUTE_WORKSPACE_MEMORY`,
+  `MUTE_WORKSPACE_CPUS`), and the host workspace root (`${MUTE_DATA_ROOT}/workspaces`).
+  `WORKSPACE_IMAGE`, `WORKSPACE_TOOLS_VOLUME` and `WORKSPACE_NETWORK` override the first three.
 - The host clock, passed in, so the plan is deterministic and testable.
 
 ## Outputs
@@ -60,7 +61,10 @@ not the path the main agent runs on, and `MUTE_TASK_CONTAINERS=off` keeps the ol
    `PIPX_HOME`, `PIPX_BIN_DIR` and `PATH` all point there), so one task cannot change the tools
    another task runs.
 6. Everything else under the thread workspace is bind-mounted read-only, so a task cannot write to
-   another task's folder, to the thread root, or to a file the owner put there.
+   another task's folder, to the thread root, or to a file the owner put there. Read-only is not
+   absent: a task can read a sibling task's folder and the thread root, because a task usually needs
+   the owner's inputs that sit in the thread root. The boundary this capability carries is write
+   access, the network and the owner, not sight.
 7. When a task declares `paths`, its folder is mounted read-only and only the listed folders are
    bound back writable, one level at a time, the same rule `sandbox-run.sh` applies. A path that is
    absolute, contains `..`, or names a file rather than a folder is refused before the container
@@ -155,5 +159,18 @@ modules pass; the first full run of the two lint tools is CI's.
 - The task container still runs as uid 1000 with the image's tools; a kernel bug in the container
   runtime is outside what a container can promise.
 - The owner's thread keeps the shared container, so this isolation applies to tasks only.
-- Memory and CPU per task (4 GB, 2 CPUs) are chosen numbers, not measured ones, and five concurrent
-  tasks now reserve more than the single 8 GB container they replaced.
+- A task can read, not write, a sibling task's folder in the same thread. That is the read-only
+  thread mount doing its job, and it is deliberate: a task usually needs the owner's inputs that
+  sit in the thread root, and the boundaries that carry the promise are write access, the network
+  and the owner.
+- The self-hosted deployment runs with `MUTE_TASK_CONTAINERS=off`, so its tasks keep the shared
+  workspace. Its runtime proxy allows only exec into the two containers it names and refuses
+  `POST /containers/create`, and a task container's mounts name paths inside the server container
+  that the host daemon cannot see. Turning the capability on there needs both, and neither is a
+  configuration change.
+- Memory and CPU per task are the deployment's workspace budget, read from `MUTE_WORKSPACE_MEMORY`
+  and `MUTE_WORKSPACE_CPUS`, the same values compose gives the shared workspace, because a task
+  container replaces that workspace for the work it runs. A deployment that declares neither gets
+  1 GB and 2 CPUs, the smallest workspace budget these docs list, so a task never claims more than
+  the container it replaced; it can still claim less than the host has, and concurrent tasks are
+  capped one by one rather than added up.

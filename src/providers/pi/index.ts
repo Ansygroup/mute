@@ -1969,7 +1969,13 @@ export function createPiAgent(options: {
             `[calls] turn=${input.turnId} n=${modelCalls} cap=${cap} asked=${asked.join(',') || 'none'}`,
           );
           if (stopsAtCap(modelCalls, cap, event.message.stopReason)) {
-            input.onEvent({ type: 'final', text: cappedReply(modelCalls, calledTools) });
+            // The cap is this provider's own decision, so it says so here: the closing text reads
+            // Like an answer and used to be recognised by matching its English words downstream.
+            input.onEvent({
+              type: 'final',
+              text: cappedReply(modelCalls, calledTools),
+              incomplete: 'stopped at the model-call cap',
+            });
             void session.abort();
           }
           if (

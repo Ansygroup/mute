@@ -46,6 +46,7 @@ test(
       initiativeId,
       action: 'send_message',
       target: 'to=telegram:owner',
+      args: { to: 'telegram:owner', text: 'the report is ready' },
       timeZone: 'Africa/Cairo',
       ttlMinutes: 30,
     });
@@ -54,7 +55,7 @@ test(
     const second = new pg.Pool({ connectionString: process.env.DATABASE_URL });
     t.after(() => second.end());
     const stored = await second.query(
-      'SELECT action, target, status, initiative_id, expires_at FROM approvals WHERE id=$1',
+      'SELECT action, target, status, initiative_id, expires_at, args, args_digest FROM approvals WHERE id=$1',
       [raised.id],
     );
     assert.equal(stored.rowCount, 1);
@@ -63,6 +64,9 @@ test(
     assert.equal(stored.rows[0].target, 'to=telegram:owner');
     assert.equal(stored.rows[0].initiative_id, initiativeId);
     assert.ok(stored.rows[0].expires_at);
+    // The row keeps the payload the card was raised for, and the digest of it.
+    assert.deepEqual(stored.rows[0].args, { to: 'telegram:owner', text: 'the report is ready' });
+    assert.match(stored.rows[0].args_digest, /^[a-f0-9]{64}$/);
 
     // The card says what it is for, in words.
     const card = await second.query('SELECT text FROM messages WHERE id=$1', [raised.messageId]);
@@ -76,6 +80,7 @@ test(
         ownerId,
         action: 'send_message',
         target: 'to=telegram:owner',
+        args: { to: 'telegram:owner', text: 'the report is ready' },
       }),
       null,
     );
@@ -83,12 +88,26 @@ test(
     // Answered.
     await pool.query("UPDATE approvals SET status='approved' WHERE id=$1", [raised.id]);
 
-    // Exactly that tool and that target, once.
+    // The card was for one payload. A different body under the same action and the same target is
+    // a different action: it neither spends the yes nor runs.
+    assert.equal(
+      await grantToolApproval({
+        pool,
+        ownerId,
+        action: 'send_message',
+        target: 'to=telegram:owner',
+        args: { to: 'telegram:owner', text: 'send the invoice instead' },
+      }),
+      null,
+    );
+
+    // Exactly that tool, that target and that payload, once.
     const granted = await grantToolApproval({
       pool,
       ownerId,
       action: 'send_message',
       target: 'to=telegram:owner',
+      args: { to: 'telegram:owner', text: 'the report is ready' },
     });
     assert.ok(granted);
     assert.equal(
@@ -97,11 +116,18 @@ test(
         ownerId,
         action: 'send_message',
         target: 'to=telegram:owner',
+        args: { to: 'telegram:owner', text: 'the report is ready' },
       }),
       null,
     );
     assert.equal(
-      await grantToolApproval({ pool, ownerId, action: 'send_message', target: 'to=elsewhere' }),
+      await grantToolApproval({
+        pool,
+        ownerId,
+        action: 'send_message',
+        target: 'to=elsewhere',
+        args: { to: 'telegram:owner', text: 'the report is ready' },
+      }),
       null,
     );
 
@@ -114,6 +140,7 @@ test(
       initiativeId,
       action: 'send_message',
       target: 'to=telegram:owner',
+      args: { to: 'telegram:owner', text: 'the report is ready' },
       timeZone: 'Africa/Cairo',
       ttlMinutes: 30,
     });

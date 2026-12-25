@@ -30,9 +30,12 @@ on:
 permissions:
   contents: write
 
+# A superseded pull request build is wasted work, so it cancels. A tag build never does: the tag
+# is the release, and cancelling it would leave a release with no installer. Same shape as `check`:
+# the ref on a pull request, the commit everywhere else.
 concurrency:
-  group: windows-build-${{ github.ref }}
-  cancel-in-progress: false
+  group: windows-build-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   runtime:
@@ -51,51 +54,6 @@ jobs:
         run: pnpm run desktop:windows:prepare
       - name: Show what was built
         run: ls -l .local/windows-runtime-assets && cat .local/windows-runtime-assets/manifest.json
-      # The pack is also published one file at a time, so a first run can fetch the ~0.25 GB it
-      # needs and leave the two big images to arrive behind the window. A release asset name
-      # cannot contain a slash, so `images/workspace.tar.zst` ships as
-      # `images-workspace.tar.zst`, and a file over the 2 GiB cap is split, which is why the
-      # workspace image is `.part1` and `.part2`. The descriptor's own addresses name these
-      # files, so the client never builds one.
-      # Written but unrun: only a release proves this step.
-      - name: Stage the runtime files as separate assets
-        if: github.ref_type == 'tag'
-        shell: bash
-        run: |
-          set -euo pipefail
-          out=dist/windows/runtime-assets
-          assets=dist/windows/assets
-          rm -rf "$assets"; mkdir -p "$assets"
-          if [ ! -f dist/windows/runtime-release.json ]; then
-            # The archive fields stay in the descriptor, so a release without these files is
-            # still a working release: clients fall back to the tarball. Skip rather than fail.
-            echo 'No runtime-release.json: publishing the pack as one archive only.' >&2
-            exit 0
-          fi
-          node -e '
-            const release = require("./dist/windows/runtime-release.json").runtime ?? {};
-            for (const file of release.files ?? []) {
-              const name = file.path.replaceAll("/", "-");
-              const parts = file.parts?.length ? file.parts.map((part) => part.bytes) : [];
-              console.log(JSON.stringify({ path: file.path, name, parts }));
-            }
-          ' | while read -r line; do
-            path=$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).path)' "$line")
-            name=$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).name)' "$line")
-            parts=$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).parts.join(" "))' "$line")
-            if [ -z "$parts" ]; then
-              cp "$out/$path" "$assets/$name"
-            else
-              index=1
-              offset=0
-              for bytes in $parts; do
-                tail -c +$((offset + 1)) "$out/$path" | head -c "$bytes" > "$assets/$name.part$index"
-                offset=$((offset + bytes))
-                index=$((index + 1))
-              done
-            fi
-          done
-          ls -l "$assets"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-runtime-assets
@@ -229,33 +187,42 @@ jobs:
               }
             }
           } else {
-            Write-Host 'Starting it and waiting for its window.'
-            $running = Start-Process -FilePath $application -PassThru
-            $deadline = (Get-Date).AddMinutes(10)
-            while ((Get-Date) -lt $deadline) {
-              Start-Sleep -Seconds 5
-              if ($running.HasExited) { break }
-              $running.Refresh()
-              if ($running.MainWindowHandle -ne 0) { break }
-            }
-            $window = -not $running.HasExited -and $running.MainWindowHandle -ne 0
-            if (-not $window) {
-              Write-Host 'No window appeared. What the app left behind:'
-              if (Test-Path (Join-Path $env:APPDATA 'Mute')) {
-                Get-ChildItem -Path (Join-Path $env:APPDATA 'Mute') -Recurse -File -ErrorAction SilentlyContinue |
-                  Select-Object -First 20 FullName, Length | Format-Table -AutoSize | Out-String | Write-Host
-                Get-ChildItem -Path (Join-Path $env:APPDATA 'Mute') -Recurse -Filter *.log -ErrorAction SilentlyContinue |
-                  ForEach-Object { Write-Host "== $($_.FullName)"; Get-Content $_.FullName -Tail 40 }
+            # A window handle is the setup window, which exists before chat does, so this step
+            # used to pass on a handle while chat had never opened. Nothing in the step drives the
+            # app: on a fresh profile it waits on its first screen until someone presses, which is
+            # why the record of chat opening could never appear here. So the step drives it with
+            # the check the no-key run uses, stopping at the composer; the marker that check writes
+            # is this build having opened chat with no key.
+            Write-Host 'Opening it with no key and driving it to the composer.'
+            $env:MUTE_APPLICATION = $application
+            $env:VOICE_SMOKE_OUT = Join-Path $env:RUNNER_TEMP 'first-run-open'
+            node scripts/first-run-voice.mjs open
+            if ($LASTEXITCODE -ne 0) {
+              $out = $env:VOICE_SMOKE_OUT
+              if (Test-Path $out) {
+                Get-ChildItem -Path $out -File | ForEach-Object {
+                  Write-Host "== $($_.Name)"
+                  if ($_.Extension -in '.txt', '.json') { Get-Content $_.FullName -Tail 40 | Write-Host }
+                }
               }
-              if ($running.HasExited) { throw "mute.exe exited with $($running.ExitCode) and never showed a window." }
-              throw 'mute.exe ran for 10 minutes without showing a window.'
+              # Name the screen it stopped on, so a red says where the install stopped rather than
+              # only that it did. The check writes the screens it walked in steps=[...].
+              $reached = 'nothing it named'
+              $failure = Join-Path $out 'open-failure.txt'
+              if (Test-Path $failure) {
+                $text = Get-Content -Path $failure -Raw
+                if ($text -match 'steps=(\[[^\]]*\])') {
+                  $named = @($Matches[1] | ConvertFrom-Json | Where-Object { $_ })
+                  if ($named.Count) { $reached = $named[-1] }
+                }
+              }
+              throw "The installed build did not reach chat with no key: it reached '$reached' and stopped."
             }
-            $elapsed = [int](((Get-Date) - $running.StartTime).TotalSeconds)
-            Write-Host "The window appeared after $elapsed seconds."
-            $quit = Start-Process -FilePath $application -ArgumentList '--quit' -Wait -PassThru
-            $running.WaitForExit(120000) | Out-Null
-            if (-not $running.HasExited) { Stop-Process -Id $running.Id -Force; throw 'mute.exe did not quit when asked.' }
-            Write-Host 'Quit cleanly.'
+            $marker = Join-Path $env:VOICE_SMOKE_OUT 'open-reached-chat.txt'
+            if (-not (Test-Path $marker)) {
+              throw 'The open check exited without reaching chat, so this run does not prove that it opens.'
+            }
+            Get-Content $marker | Write-Host
           }
           Write-Host 'Uninstalling.'
           $removed = Start-Process -FilePath (Join-Path $install 'Uninstall.exe') -ArgumentList '/S' -Wait -PassThru
@@ -267,6 +234,47 @@ jobs:
           if (Test-Path $legacy) { throw 'The uninstaller left the old nod uninstall key behind.' }
           Write-Host 'The uninstaller removed the folder and both registry names.'
 
+      # A failed launch is a picture of the recovery screen and nothing else: the check's own
+      # folder holds the failure line and a screenshot, and the app's logs, which say why the
+      # window never came up, stay under %APPDATA%\Mute. They are copied and printed here on
+      # every event, so a dispatch run carries them too.
+      - name: Collect the app's own logs, whatever happened
+        if: always()
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'first-run-voice'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $root = Join-Path $env:APPDATA 'Mute'
+          if (-not (Test-Path $root)) {
+            Write-Host "the app wrote nothing under $root"
+            'the app wrote no app data folder' | Set-Content -Path (Join-Path $out 'app-logs.txt')
+            return
+          }
+          $logs = @(Get-ChildItem -Path $root -Recurse -File -Filter '*.log' -ErrorAction SilentlyContinue)
+          Write-Host "the app wrote $($logs.Count) log files under $root"
+          if (-not $logs.Count) { 'the app wrote no .log file' | Set-Content -Path (Join-Path $out 'app-logs.txt') }
+          foreach ($log in $logs) {
+            $relative = $log.FullName.Substring($root.Length).TrimStart('\')
+            $target = Join-Path (Join-Path $out 'app') $relative
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+            Copy-Item -Path $log.FullName -Destination $target -Force
+            Write-Host "== $relative, $($log.Length) bytes, every line:"
+            Get-Content -Path $log.FullName -ErrorAction SilentlyContinue | Write-Host
+          }
+
+      # The open phase writes its own folder and no step published it, so on a tag or a pull request
+      # the proof that chat opened - the marker, the timings and the screenshot - lived only in the
+      # job log, which expires. This is the same folder rule as the voice evidence above, with the
+      # event inverted, so exactly one of the two uploads runs on any event.
+      - name: Keep the open check evidence
+        if: always() && github.event_name != 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-first-run-open
+          path: ${{ runner.temp }}/first-run-open
+          retention-days: 5
+          if-no-files-found: warn
+
       - name: Keep the installed voice check evidence
         if: always() && github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
@@ -276,17 +284,63 @@ jobs:
           retention-days: 5
           if-no-files-found: warn
 
+      # What the release publishes is decided by the build that produced the files, and written
+      # down once. The release step reads this instead of keeping its own list: a hand-kept list
+      # beside the step that produces the files is a list that stops being true the first time the
+      # build changes shape, which is how a release failed on a pattern nothing would ever write.
+      - name: Describe what this release publishes
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const root = "dist/windows";
+            const release = JSON.parse(fs.readFileSync(path.join(root, "release-win32-x64.json"), "utf8"));
+            const parts = fs
+              .readdirSync(root)
+              .filter((name) => /^mute-Runtime-win32-x64\.tar\.gz\.part\d+$/.test(name))
+              .sort((a, b) => Number(a.split(".part")[1]) - Number(b.split(".part")[1]))
+              .map((name) => ({ path: name, bytes: fs.statSync(path.join(root, name)).size }));
+            const total = parts.reduce((sum, part) => sum + part.bytes, 0);
+            if (parts.length && total !== release.runtime.bytes)
+              throw new Error(`The runtime parts are ${total} bytes and the pack is ${release.runtime.bytes}, so the parts are not the pack.`);
+            const descriptor = {
+              version: 1,
+              platform: "win32-x64",
+              form: "single-archive",
+              archive: { file: release.runtime.file, bytes: release.runtime.bytes, sha256: release.runtime.sha256 },
+              installer: { file: release.installer.file, bytes: release.installer.bytes, sha256: release.installer.sha256 },
+              parts,
+            };
+            fs.writeFileSync(path.join(root, "runtime-release.json"), JSON.stringify(descriptor, null, 2) + "\n");
+            console.log(`runtime-release.json: form=${descriptor.form} pack=${descriptor.archive.bytes} parts=${parts.length}`);
+          '
+          cat dist/windows/runtime-release.json
+      - name: Name the files this release publishes
+        id: release-files
+        shell: bash
+        run: |
+          set -euo pipefail
+          files=(
+            "dist/windows/$(node -p 'require("./dist/windows/release-win32-x64.json").installer.file')"
+            dist/windows/SHA256SUMS
+            dist/windows/release-win32-x64.json
+            dist/windows/runtime-release.json
+          )
+          while read -r part; do
+            [ -n "$part" ] && files+=("dist/windows/$part")
+          done < <(node -p 'require("./dist/windows/runtime-release.json").parts.map((part) => part.path).join("\n")')
+          {
+            echo 'files<<RELEASE_FILES'
+            printf '%s\n' "${files[@]}"
+            echo 'RELEASE_FILES'
+          } >> "$GITHUB_OUTPUT"
+          printf 'This release publishes:\n'
+          printf '  %s\n' "${files[@]}"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
-          path: |
-            dist/windows/mute-Setup-x64.exe
-            dist/windows/mute-Runtime-win32-x64.tar.gz.part1
-            dist/windows/mute-Runtime-win32-x64.tar.gz.part2
-            dist/windows/SHA256SUMS
-            dist/windows/release-win32-x64.json
-            dist/windows/assets/*
-            dist/windows/runtime-release.json
+          path: ${{ steps.release-files.outputs.files }}
           retention-days: 14
       - name: Write the release body from what changed since the last tag
         if: github.ref_type == 'tag'
@@ -308,12 +362,5 @@ jobs:
         if: github.ref_type == 'tag'
         with:
           body_path: release-body.md
-          files: |
-            dist/windows/mute-Setup-x64.exe
-            dist/windows/mute-Runtime-win32-x64.tar.gz.part1
-            dist/windows/mute-Runtime-win32-x64.tar.gz.part2
-            dist/windows/SHA256SUMS
-            dist/windows/release-win32-x64.json
-            dist/windows/runtime-release.json
-            dist/windows/assets/*
+          files: ${{ steps.release-files.outputs.files }}
           fail_on_unmatched_files: true

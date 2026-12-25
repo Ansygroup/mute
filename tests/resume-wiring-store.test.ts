@@ -25,7 +25,7 @@ test(
     const url = new URL(process.env.TEST_DATABASE_URL!);
     url.searchParams.set('options', `-c search_path=${schema}`);
     process.env.DATABASE_URL = url.href;
-    const dataDirectory = await mkdtemp(join(tmpdir(), 'nod-resume-wiring-'));
+    const dataDirectory = await mkdtemp(join(tmpdir(), 'mute-resume-wiring-'));
     process.env.MUTE_DATA_ROOT = dataDirectory;
     t.after(() => rm(dataDirectory, { recursive: true, force: true }));
 

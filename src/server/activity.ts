@@ -48,7 +48,7 @@ const trimCharacters =
 const query = (
   runs: boolean,
 ) => `SELECT DISTINCT ON (u.session_id) u.id,u.channel,u.status,COALESCE(u.started_at,u.created_at) AS since,
-    ${ownerStarted()} AS owner_started,t.id AS task_id,t.title,o.site,o.detail,o.calling,o.tool,h.recent,
+    ${ownerStarted()} AS owner_started,t.id AS task_id,t.title,o.app,o.detail,o.calling,o.tool,h.recent,
     GREATEST(COALESCE(u.started_at,u.created_at),w.last) AS quiet_since,
     COALESCE(t.message_id,(SELECT m.id FROM messages m WHERE m.turn_id=u.id AND m.owner_id=u.owner_id
       AND m.role='assistant' ORDER BY m.created_at,m.id LIMIT 1)) AS message_id,
@@ -67,13 +67,13 @@ const query = (
   ) r ON true
   LEFT JOIN LATERAL (SELECT type,summary,created_at FROM turn_events WHERE turn_id=u.id AND type IN ('step','thought','retry','intent')
     ORDER BY created_at DESC,id DESC LIMIT 1) s ON true
-  LEFT JOIN LATERAL (SELECT true AS calling,e.site,e.detail,e.summary AS tool FROM turn_events e WHERE e.turn_id=u.id AND e.type='tool_start'
+  LEFT JOIN LATERAL (SELECT true AS calling,e.app,e.detail,e.summary AS tool FROM turn_events e WHERE e.turn_id=u.id AND e.type='tool_start'
     AND e.call_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM turn_events c WHERE c.turn_id=e.turn_id
       AND c.call_id=e.call_id AND c.type IN ('tool_complete','tool_failed'))
-    ORDER BY (e.site IS NOT NULL) DESC,e.created_at DESC,e.id DESC LIMIT 1) o ON true
+    ORDER BY (e.app IS NOT NULL) DESC,e.created_at DESC,e.id DESC LIMIT 1) o ON true
   LEFT JOIN LATERAL (SELECT jsonb_agg(e ORDER BY e.created_at DESC,e.id DESC) AS recent FROM (
     SELECT * FROM (
-      SELECT DISTINCT ON (COALESCE(p.id,e.id)) e.id,e.summary,e.site,e.detail,e.outcome,e.created_at,p.summary AS step
+      SELECT DISTINCT ON (COALESCE(p.id,e.id)) e.id,e.summary,e.app,e.detail,e.outcome,e.created_at,p.summary AS step
       FROM turn_events e
       LEFT JOIN LATERAL (
         SELECT CASE WHEN p.type='step' AND btrim(p.summary,$2)<>'' THEN p.id END AS id,
@@ -118,13 +118,25 @@ const toolLabels = new Map([
   ['share file', 'Preparing a file'],
 ]);
 
-function labelTool(tool: string, site: string | null, detail: string | null, done: boolean) {
+/**
+ * The host as the owner reads it. The row keeps what the browser was actually on, with its www.;
+ * the screen is where the www. is dropped, so the record stays the fact and the label stays short.
+ */
+export const shownHost = (host: string) => host.replace(/^www\./, '');
+
+/*
+ * What a call is doing, and the app it names when it names one. A page is never the app: it goes
+ * into the label as the place the call went, which is where a reader looks for it.
+ */
+export function labelTool(tool: string, app: string | null, detail: string | null, done: boolean) {
   if (tool === 'web search' && detail)
-    return { tool: `${done ? 'Searched' : 'Searching'} “${detail}”`, site: null };
-  if (tool === 'fetch content' && site)
-    return { tool: `${done ? 'Read' : 'Reading'} ${site}`, site: null };
-  const label = done ? toolTitle(tool) : !site ? toolLabels.get(tool) : undefined;
-  return { ...(label ? { tool: label } : {}), site };
+    return { tool: `${done ? 'Searched' : 'Searching'} “${detail}”`, app: null };
+  if (tool === 'fetch content' && detail)
+    return { tool: `${done ? 'Read' : 'Reading'} ${shownHost(detail)}`, app: null };
+  if ((tool === 'nod browser' || tool === 'browser' || tool === 'browser run') && detail)
+    return { tool: `${done ? 'Browsed' : 'Browsing'} ${shownHost(detail)}`, app: null };
+  const label = done ? toolTitle(tool) : !app ? toolLabels.get(tool) : undefined;
+  return { ...(label ? { tool: label } : {}), app };
 }
 
 export function createActivity({
@@ -195,7 +207,7 @@ export function createActivity({
         taskId: row.task_id,
         title: row.title,
         step: row.step,
-        site: row.site,
+        app: row.app,
         since: row.since.toISOString(),
         doing: (row.status === 'queued'
           ? 'queued'
@@ -203,7 +215,7 @@ export function createActivity({
             ? 'tool'
             : 'model') as Activity['doing'],
         quietSince: row.quiet_since.toISOString(),
-        ...(row.calling ? labelTool(row.tool, row.site, row.detail, false) : {}),
+        ...(row.calling ? labelTool(row.tool, row.app, row.detail, false) : {}),
         ...(name ? { model: name } : {}),
         ...(row.recent?.length
           ? {
@@ -211,26 +223,33 @@ export function createActivity({
                 (event: {
                   id: string;
                   summary: string;
-                  site: string | null;
+                  app: string | null;
                   detail: string | null;
                   outcome: string | null;
                   step: string | null;
+                  created_at?: string | Date | null;
                 }) => {
                   const outcome = event.outcome?.trim();
                   const step = event.step?.trim();
+                  // The query already selects when each event happened; it used to be dropped
+                  // here, which is why the frame's step list had a time slot that never filled.
+                  // A step without a time keeps it absent rather than guessed.
+                  const at = event.created_at ? String(event.created_at) : '';
                   if (step)
                     return {
                       id: event.id,
                       summary: step,
-                      site: event.site,
+                      app: event.app,
                       ...(outcome ? { outcome } : {}),
+                      ...(at ? { at } : {}),
                     };
-                  const done = labelTool(event.summary, event.site, event.detail, true);
+                  const done = labelTool(event.summary, event.app, event.detail, true);
                   return {
                     id: event.id,
                     summary: done.tool!,
-                    site: done.site,
+                    app: done.app,
                     ...(outcome ? { outcome } : {}),
+                    ...(at ? { at } : {}),
                   };
                 },
               ),

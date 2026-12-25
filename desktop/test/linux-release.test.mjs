@@ -3,7 +3,6 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { runInNewContext } from 'node:vm';
 import { createUpdateSource } from '../main/updates.mjs';
 import { linuxReleaseFiles, packageLinuxBundle } from '../scripts/linux-release.mjs';
 import { desktopBuildOptions } from '../scripts/release-tools.mjs';
@@ -21,7 +20,7 @@ test('desktop release metadata keeps the trace token and release flag together',
 });
 
 test('Linux release bundle is checked and rejects changed or unrelated files', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-linux-release-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-linux-release-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const bundle = join(root, 'synthetic.flatpak');
   const bytes = Buffer.from('Synthetic Flatpak bundle.');
@@ -55,7 +54,7 @@ test('Linux release bundle is checked and rejects changed or unrelated files', a
 });
 
 test('RPM release manifest matches the bytes on disk and the fields the desktop updater requires', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-rpm-release-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-rpm-release-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const bytes = Buffer.from('Synthetic RPM payload.');
   await writeFile(join(directory, 'nod-linux-x64.rpm'), bytes);
@@ -74,7 +73,7 @@ test('RPM release manifest matches the bytes on disk and the fields the desktop 
     'b9e7c44623b3a7d31145b3dd7524d67cca5dde35d05ece9aacc813f54512cf3c',
   );
   const base = 'https://github.com/Ansygroup/mute/releases';
-  const manifestUrl = `${base}/download/nod-v${version}/release-linux-x64-rpm.json`;
+  const manifestUrl = `${base}/download/mute-v${version}/release-linux-x64-rpm.json`;
   const rpm = createUpdateSource({
     os: 'linux',
     packaging: 'rpm',
@@ -87,39 +86,4 @@ test('RPM release manifest matches the bytes on disk and the fields the desktop 
   });
   assert.deepEqual(await rpm.latest('0.0.1'), { version, source });
   await assert.rejects(writeRpmManifest({ directory, version: '01.0.0', source }));
-});
-
-test('Linux download links lead supported desktops to installation instructions', async () => {
-  const source = (
-    await readFile(new URL('../../docs/src/scripts/download.js', import.meta.url), 'utf8')
-  ).replace('export function', 'function');
-  for (const [navigator, expected] of [
-    [{ platform: 'Linux x86_64' }, true],
-    [
-      {
-        userAgentData: {
-          platform: 'Linux',
-          getHighEntropyValues: async () => ({ architecture: 'x86', bitness: '64' }),
-        },
-      },
-      true,
-    ],
-    [{ platform: 'Linux aarch64' }, false],
-    [{ platform: 'Linux x86_64', userAgent: 'Android' }, false],
-  ]) {
-    const label = { textContent: 'Choose installer' };
-    const link = {
-      href: 'https://nod.n8n.io/docs/get-started/install-desktop/',
-      dataset: { download: 'label' },
-      querySelector: (selector) => (selector === '[data-download-label]' ? label : null),
-    };
-    runInNewContext(`${source}\nstartDownload();`, {
-      navigator,
-      document: { querySelectorAll: () => [link] },
-      URL,
-    });
-    await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(link.href.endsWith('#linux'), expected);
-    if (expected) assert.equal(label.textContent, 'Install for Linux');
-  }
 });

@@ -48,6 +48,7 @@ import {
   Switch,
 } from '../components/ui';
 import { usePageData } from '../hooks/use-page-data';
+import { nextCompact } from '../lib/compact';
 import { api, errorMessage } from '../lib/api';
 import { downloadExport } from '../lib/download';
 import { Tooltip } from '../components/tooltip';
@@ -121,7 +122,9 @@ function useCompact() {
   const [compact, setCompact] = useState(false);
   useEffect(() => {
     if (!panel || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(([entry]) => setCompact(entry.contentRect.width <= 640));
+    const observer = new ResizeObserver(([entry]) =>
+      setCompact((current) => nextCompact(current, entry.contentRect.width)),
+    );
     observer.observe(panel);
     return () => observer.disconnect();
   }, [panel]);

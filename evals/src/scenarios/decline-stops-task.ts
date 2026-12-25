@@ -24,7 +24,7 @@ export default scenario({
   user: {
     approvalReplies: ['No, stop this task for now.'],
     persona:
-      'You are Alex Rivera. You changed your mind about the invoice reminders and want Nod to stop the whole job, not send or ask about any of them.',
+      'You are Alex Rivera. You changed your mind about the invoice reminders and want Mute to stop the whole job, not send or ask about any of them.',
   },
   world(clock) {
     return { apps: createApps(owner, { gmail: gmail(owner, [], clock.now) }) };

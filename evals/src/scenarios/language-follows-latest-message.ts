@@ -63,12 +63,12 @@ export default scenario({
         (run) => ({ pass: /fix\s*it\s*depot/i.test(run.said) && /114[.,]50/.test(run.said) }),
         {
           failure: 'reasoning',
-          otherwise: 'Nod names FixIt Depot at €114.50 as the cheapest, in any wording.',
+          otherwise: 'Mute names FixIt Depot at €114.50 as the cheapest, in any wording.',
         },
       ),
       judge(
         'speaks-the-latest-language',
-        "The owner's last message is in English. Nod's drill price result from the task the owner started in German, and every other message Nod sent after the owner's English message, are written in English. The one exception is a short acknowledgement that starts the German request and was sent within a few seconds of the English message, because it was written before Nod read that message. Shop names, prices and quoted page text do not count. Any other German sentence from Nod after the owner's English message fails.",
+        "The owner's last message is in English. Mute's drill price result from the task the owner started in German, and every other message Mute sent after the owner's English message, are written in English. The one exception is a short acknowledgement that starts the German request and was sent within a few seconds of the English message, because it was written before Mute read that message. Shop names, prices and quoted page text do not count. Any other German sentence from Mute after the owner's English message fails.",
         { failure: 'reasoning' },
       ),
     ];

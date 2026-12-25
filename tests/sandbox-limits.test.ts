@@ -12,6 +12,18 @@ import { cappedTimeout, taskSandbox } from '../src/shared/task-limits.ts';
 
 const script = new URL('../src/server/sandbox/sandbox-run.sh', import.meta.url).pathname;
 const hasBwrap = spawnSync('sh', ['-c', 'command -v bwrap']).status === 0;
+// A skip here is not a pass. Without bwrap these limits are untested on the one configuration that
+// has no sandbox, which is what a deployment without Docker runs, and the run still reports green.
+// So the absence is said out loud, and a job that must exercise the limits makes it a failure.
+if (!hasBwrap) {
+  if (process.env.MUTE_REQUIRE_SANDBOX === '1')
+    throw new Error(
+      'sandbox limits: bwrap is not installed, so the sandbox limits were not exercised. This job requires them (MUTE_REQUIRE_SANDBOX=1).',
+    );
+  process.stderr.write(
+    'sandbox limits: NOT RUN. bwrap is not installed, so the workspace limits were not exercised on this machine. Set MUTE_REQUIRE_SANDBOX=1 where they must run.\n',
+  );
+}
 const skip = !hasBwrap && 'bwrap not installed in this environment';
 
 function run(workspace: string, command: string[], env: Record<string, string> = {}) {

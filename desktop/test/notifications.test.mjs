@@ -311,7 +311,7 @@ test('unread badges ignore first-run history and count committed assistant messa
 });
 
 test('unread badges preserve their count through a runtime restart using a reopened durable cursor', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-unread-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-unread-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const owner = message(500).id;
   const thread = message(501).id;

@@ -32,11 +32,22 @@ export interface LivePoint {
   y: number;
 }
 
+/**
+ * The element a step was aimed at, in the words the snapshot used. The live screen shows
+ * this, so the person watching reads the same id the model acted on rather than a bare
+ * pointer moving on pixels.
+ */
+export interface LiveTarget {
+  ref: string;
+  role: string;
+  name: string;
+}
+
 export type LiveBrowserEvent =
-  | { type: 'pointer' | 'click' | 'drag'; points: LivePoint[]; at: number }
-  | { type: 'scroll'; direction: 'up' | 'down'; point?: LivePoint; at: number }
-  | { type: 'typing'; point?: LivePoint; at: number }
-  | { type: 'key'; key?: string; at: number }
+  | { type: 'pointer' | 'click' | 'drag'; points: LivePoint[]; at: number; target?: LiveTarget }
+  | { type: 'scroll'; direction: 'up' | 'down'; point?: LivePoint; at: number; target?: LiveTarget }
+  | { type: 'typing'; point?: LivePoint; at: number; target?: LiveTarget }
+  | { type: 'key'; key?: string; at: number; target?: LiveTarget }
   | { type: 'navigate'; at: number }
   | { type: 'paused'; reason: 'credentials' | 'closed' | 'busy'; at: number }
   | { type: 'alive'; at: number };
@@ -113,27 +124,29 @@ export function liveEventFromAction(
   input: { action: string; direction?: 'up' | 'down'; key?: string },
   points: LivePoint[] | undefined,
   at = Date.now(),
+  target?: LiveTarget,
 ): LiveBrowserEvent | undefined {
   const safe = (points ?? []).flatMap((point) => {
     const value = finitePoint(point);
     return value ? [value] : [];
   });
+  const named = target ? { target } : {};
   switch (input.action) {
     case 'click':
     case 'check':
     case 'uncheck':
     case 'select':
-      return safe.length ? { type: 'click', points: safe.slice(0, 1), at } : undefined;
+      return safe.length ? { type: 'click', points: safe.slice(0, 1), at, ...named } : undefined;
     case 'hover':
-      return safe.length ? { type: 'pointer', points: safe.slice(0, 1), at } : undefined;
+      return safe.length ? { type: 'pointer', points: safe.slice(0, 1), at, ...named } : undefined;
     case 'drag':
-      return safe.length ? { type: 'drag', points: safe.slice(0, 32), at } : undefined;
+      return safe.length ? { type: 'drag', points: safe.slice(0, 32), at, ...named } : undefined;
     case 'fill':
     case 'type':
-      return { type: 'typing', ...(safe[0] ? { point: safe[0] } : {}), at };
+      return { type: 'typing', ...(safe[0] ? { point: safe[0] } : {}), at, ...named };
     case 'press': {
       const key = safeKeyName(input.key);
-      return { type: 'key', ...(key ? { key } : {}), at };
+      return { type: 'key', ...(key ? { key } : {}), at, ...named };
     }
     case 'scroll':
       return {
@@ -141,6 +154,7 @@ export function liveEventFromAction(
         direction: input.direction === 'up' ? 'up' : 'down',
         ...(safe[0] ? { point: safe[0] } : {}),
         at,
+        ...named,
       };
     case 'open':
     case 'back':

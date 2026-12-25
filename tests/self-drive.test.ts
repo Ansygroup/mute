@@ -2,8 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   selfDriveAllows,
+  selfDriveDriving,
+  selfDriveLeaseMs,
+  selfDriveControlRefusal,
   selfDriveRefusal,
   selfDriveRefused,
+  selfDriveRefusedControl,
   selfDriveRefusedLabels,
   selfDriveRefusedName,
 } from '../src/shared/self-drive.ts';
@@ -53,4 +57,13 @@ test('the three surfaces are recognised by the name a driver would click', () =>
   assert.equal(selfDriveRefusedName('Privacy & data'), 'privacy');
   assert.equal(selfDriveRefusedName('Models'), null);
   assert.equal(selfDriveRefusedName('Memory'), null);
+});
+
+test('a driven step counts for the lease and not a moment longer', () => {
+  const now = 1_000_000;
+  assert.equal(selfDriveDriving(0, now), false);
+  assert.equal(selfDriveDriving(now - 1, now), true);
+  assert.equal(selfDriveDriving(now - selfDriveLeaseMs + 1, now), true);
+  assert.equal(selfDriveDriving(now - selfDriveLeaseMs, now), false);
+  assert.equal(selfDriveDriving(now - selfDriveLeaseMs - 1, now), false);
 });

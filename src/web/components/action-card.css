@@ -391,6 +391,11 @@ button.choice-card-row[aria-disabled='true'] {
 .action-card-fields dt {
   color: var(--text-secondary);
 }
+/* The value column carries amounts, dates and destinations. Tabular figures keep it still
+   while a number changes, and keep two cards' amounts aligned. */
+.action-card-fields dd {
+  font-variant-numeric: tabular-nums;
+}
 .action-card-fields :is(dt:nth-last-child(2), dd:last-child) {
   border-bottom: 0;
 }

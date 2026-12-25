@@ -69,14 +69,14 @@ export function MuteGlyph({
           )}
         </>
       )}
-      <circle
-        className={cn('ob-glyph-ring', mode === 'idle' && phase === 'rest' && 'ob-glyph-pulse')}
-        cx="16"
-        cy="16"
-        r="10"
-        stroke="currentColor"
-        strokeWidth="4"
-      />
+      <g className={cn('ob-glyph-mark', mode === 'idle' && phase === 'rest' && 'ob-glyph-pulse')}>
+        <g transform="translate(4 7.045) scale(0.179104)">
+          <path
+            d="M8.000,37.000 h0.000 a8.000,8.000 0 0 1 8.000,8.000 v10.000 a8.000,8.000 0 0 1 -8.000,8.000 h-0.000 a8.000,8.000 0 0 1 -8.000,-8.000 v-10.000 a8.000,8.000 0 0 1 8.000,-8.000 ZM36.500,21.000 h0.000 a9.000,9.000 0 0 1 9.000,9.000 v40.000 a9.000,9.000 0 0 1 -9.000,9.000 h-0.000 a9.000,9.000 0 0 1 -9.000,-9.000 v-40.000 a9.000,9.000 0 0 1 9.000,-9.000 ZM67.000,0.000 h0.000 a10.000,10.000 0 0 1 10.000,10.000 v80.000 a10.000,10.000 0 0 1 -10.000,10.000 h-0.000 a10.000,10.000 0 0 1 -10.000,-10.000 v-80.000 a10.000,10.000 0 0 1 10.000,-10.000 ZM97.500,21.000 h0.000 a9.000,9.000 0 0 1 9.000,9.000 v40.000 a9.000,9.000 0 0 1 -9.000,9.000 h-0.000 a9.000,9.000 0 0 1 -9.000,-9.000 v-40.000 a9.000,9.000 0 0 1 9.000,-9.000 ZM126.000,37.000 h0.000 a8.000,8.000 0 0 1 8.000,8.000 v10.000 a8.000,8.000 0 0 1 -8.000,8.000 h-0.000 a8.000,8.000 0 0 1 -8.000,-8.000 v-10.000 a8.000,8.000 0 0 1 8.000,-8.000 Z"
+            fill="currentColor"
+          />
+        </g>
+      </g>
       <g
         className="ob-glyph-orbit"
         data-phase={phase}
@@ -94,7 +94,7 @@ export function MuteGlyph({
             setPhase(live.current.thinking ? 'spin' : 'rest');
         }}
       >
-        {/* The mark is one ring, so work in progress is a sweep of the same orbit, not a dot. */}
+        {/* The mark is the five bars; work in progress is a sweep around it, not a dot on it. */}
         {!orbiting && phase !== 'rest' && (
           <circle
             className="ob-glyph-arc"

@@ -17,10 +17,12 @@ import { appConfirmation } from '../ports/agent.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
 import { localTimestamp } from '../shared/date-locale.ts';
 import { lockKey, locksTable } from './locks.ts';
-import { approvalCardText } from '../shared/autonomy.ts';
+import { approvalCardText, cardPayload } from '../shared/autonomy.ts';
+import { argsDigest } from '../shared/args-digest.ts';
 import { withdrawnSql } from './turn-chain.ts';
 import { afterCommit, transaction } from './transaction.ts';
 import { computerRequestArgs, isComputerAction } from './computer-use.ts';
+import { irreversibleGate, typedAnswerRefused } from './gates.ts';
 import { createErrorRedactor } from './redaction.ts';
 import type { CaptureAnalytics } from './analytics.ts';
 import type { TrustBasis } from './trust-basis.ts';
@@ -358,8 +360,19 @@ export async function createApprovals(
       },
     });
   };
+  /*
+   * An approval that was executing when the process stopped will not run: its outcome is unknown,
+   * and it is settled as such. So is one the owner confirmed whose execution turn is not queued or
+   * running any more - a turn cancelled between the yes and the call, or a restart that found the
+   * turn already gone. Without this the row keeps saying 'confirmed' for ever, the owner cannot
+   * tell whether their yes did anything, and asking again is refused as still pending.
+   */
   await pool.query(`${locksTable};
-    UPDATE approvals SET status='uncertain' WHERE status='executing';
+    UPDATE approvals a SET status='uncertain'
+     WHERE a.status='executing'
+        OR (a.status='confirmed' AND NOT EXISTS (
+              SELECT 1 FROM turns u
+               WHERE u.id=a.execution_turn_id AND u.status IN ('queued','running')));
   `);
 
   async function request(
@@ -774,6 +787,14 @@ export async function createApprovals(
           throw new Error('The confirmation formatter did not produce a valid question.');
         if (title !== undefined && (!title.trim() || title.length > 64 || /[\r\n]/.test(title)))
           throw new Error('The confirmation model did not produce a valid action label.');
+        /*
+         * The warning is decided by the rule, not by the model that wrote the question: a card for a
+         * call that cannot be undone says so, and a card for anything else does not.
+         */
+        if (irreversibleGate(action, snapshot)) {
+          question = `${question} This cannot be undone.`;
+          if (cardQuestion) cardQuestion = `${cardQuestion} This cannot be undone.`;
+        }
       }
     }
     if (!question) {
@@ -814,7 +835,7 @@ export async function createApprovals(
       );
       const approval = (
         await client.query(
-          "INSERT INTO approvals(id,owner_id,thread_id,turn_id,action,args,status,source_message_id,confirmation_message_id,expected_revision,details,title,instruction_change,decline,card_question) VALUES($1,$2,$3,$4,$5,$6,'pending',$7,$8,$9,$10::jsonb,$11,$12::jsonb,$13,$14) RETURNING *",
+          "INSERT INTO approvals(id,owner_id,thread_id,turn_id,action,args,status,source_message_id,confirmation_message_id,expected_revision,details,title,instruction_change,decline,card_question,args_digest) VALUES($1,$2,$3,$4,$5,$6,'pending',$7,$8,$9,$10::jsonb,$11,$12::jsonb,$13,$14,$15) RETURNING *",
           [
             randomUUID(),
             ownerId,
@@ -830,6 +851,7 @@ export async function createApprovals(
             instructionChange ? JSON.stringify(instructionChange) : null,
             decline ?? null,
             cardQuestion?.trim() || null,
+            argsDigest(snapshot),
           ],
         )
       ).rows[0];
@@ -944,6 +966,33 @@ export async function createApprovals(
           }
         : undefined;
     if (!active) return undefined;
+    /*
+     * A call that cannot be undone is answered by the button, never by a word - but only where a card
+     * with answers was actually shown. `card_question` is that card: it is set when the confirmation
+     * was presented as a card with answers, and null when the confirmation is a plain question that
+     * the owner can only answer by replying. Refusing a reply there would not guard the action, it
+     * would make it impossible to confirm at all.
+     */
+    if (
+      typedAnswerRefused(approval.action, approval.args, {
+        clicked: Boolean(input.clicked),
+        offered: Boolean(approval.card_question),
+      })
+    ) {
+      await client.query(
+        "INSERT INTO messages(id,owner_id,role,text,thread_id,turn_id) VALUES($1,$2,'assistant',$3,$4,$5)",
+        [
+          randomUUID(),
+          ownerId,
+          'That action cannot be undone, so it needs the button rather than a reply. Nothing has run.',
+          input.threadId,
+          approval.turn_id,
+        ],
+      );
+      afterCommit(client, () => refresh());
+      onInserted?.();
+      return undefined;
+    }
     const prompt = approved
       ? 'The user confirmed the exact saved action. The trusted worker must execute that snapshot once before continuing. Do not substitute an action or execute it yourself.'
       : input.clicked
@@ -1005,6 +1054,22 @@ export async function createApprovals(
       ).rows[0];
       if (!selected) return undefined;
       const refused = await (async () => {
+        /*
+         * The card named one payload. If the row no longer holds it, nothing runs: a changed set of
+         * arguments is a different action, whatever the label on the card says. A row raised before
+         * Mute kept the payload is refused for the same reason, and says so: nothing changed, the
+         * card simply cannot name what it approved.
+         */
+        const mismatch = approvalArgsMismatch(selected);
+        if (mismatch)
+          throw Object.assign(
+            new Error(
+              mismatch === 'unbound'
+                ? 'This approval was raised before Mute bound approvals to the exact action, so nothing ran. Request a fresh one.'
+                : 'The action changed after it was approved. Nothing ran.',
+            ),
+            { notRun: true },
+          );
         if (selected.instruction_change)
           await validateInstructionChange(client, ownerId, selected.instruction_change);
         return preflight?.(
@@ -1288,21 +1353,31 @@ export async function raiseToolApproval(options: {
   initiativeId: string | null;
   action: string;
   target: string;
+  /* The exact payload the turn wanted to run, kept on the row so the yes covers it and not a shape. */
+  args: Record<string, unknown>;
   timeZone: string;
   ttlMinutes: number;
   /* Why the turn could not do this itself, kept on the card's row so the reason survives. */
   reason?: string;
   /* The owner's own sentence that started this work, quoted on the card. */
   quote?: string;
+  /*
+   * What the call would carry, already redacted by the caller. Without it the card names the tool
+   * and the target only, and the owner is asked to approve a payload he cannot read.
+   */
+  payload?: string;
 }): Promise<{ id: string; messageId: string; expiresAt: Date }> {
   const { pool: target, ownerId: owner, threadId, turnId, initiativeId } = options;
   const expiresAt = new Date(Date.now() + options.ttlMinutes * 60_000);
+  const payload = options.payload ?? cardPayload(options.args);
   const text = approvalCardText({
     tool: options.action,
     target: options.target,
     expiresAt: expiresAt.getTime(),
     timeZone: options.timeZone,
     ...(options.quote ? { quote: options.quote } : {}),
+    ...(payload ? { payload } : {}),
+    irreversible: irreversibleGate(options.action, options.args) !== undefined,
   });
   const messageId = randomUUID();
   const id = randomUUID();
@@ -1312,19 +1387,21 @@ export async function raiseToolApproval(options: {
       [messageId, owner, threadId, turnId, text],
     );
     await client.query(
-      `INSERT INTO approvals(id,owner_id,thread_id,turn_id,action,args,status,confirmation_message_id,target,initiative_id,expires_at,card_question)
-       VALUES($1,$2,$3,$4,$5,'{}'::jsonb,'pending',$6,$7,$8,$9,$10)`,
+      `INSERT INTO approvals(id,owner_id,thread_id,turn_id,action,args,status,confirmation_message_id,target,initiative_id,expires_at,card_question,args_digest)
+       VALUES($1,$2,$3,$4,$5,$6::jsonb,'pending',$7,$8,$9,$10,$11,$12)`,
       [
         id,
         owner,
         threadId,
         turnId,
         options.action,
+        JSON.stringify(options.args),
         messageId,
         options.target,
         initiativeId,
         expiresAt,
         text,
+        argsDigest(options.args),
       ],
     );
   }, target);
@@ -1332,27 +1409,45 @@ export async function raiseToolApproval(options: {
 }
 
 /*
- * Takes the one approval that covers this action and this target, and spends it in the same
- * statement, so two calls cannot both see it. An approval past its expiry, or one already spent,
- * is not granted.
+ * Why a row cannot stand for the action that was approved, or null when it can. A row raised before
+ * Mute kept the payload carries no digest, and an unbound card cannot say which action it approved.
+ */
+export function approvalArgsMismatch(row: {
+  args: unknown;
+  args_digest?: string | null;
+}): 'unbound' | 'changed' | null {
+  if (!row.args_digest) return 'unbound';
+  return argsDigest(row.args) === row.args_digest ? null : 'changed';
+}
+
+/* Whether the row still holds the payload the card named. */
+export function approvalArgsMatch(row: { args: unknown; args_digest?: string | null }): boolean {
+  return approvalArgsMismatch(row) === null;
+}
+
+/*
+ * Takes the one approval that covers this action, this target and this exact payload, and spends
+ * it in the same statement, so two calls cannot both see it. An approval past its expiry, one
+ * already spent, or one raised for different arguments is not granted.
  */
 export async function grantToolApproval(options: {
   pool: import('pg').Pool;
   ownerId: string;
   action: string;
   target: string;
+  args: Record<string, unknown>;
 }): Promise<{ id: string; expiresAt: number } | null> {
   const granted = await options.pool.query(
     `UPDATE approvals SET status='used', consumed_at=now()
      WHERE id = (
        SELECT id FROM approvals
-       WHERE owner_id=$1 AND action=$2 AND target=$3 AND status='approved'
+       WHERE owner_id=$1 AND action=$2 AND target=$3 AND args_digest=$4 AND status='approved'
          AND (expires_at IS NULL OR expires_at > now())
        ORDER BY created_at
        LIMIT 1
        FOR UPDATE SKIP LOCKED)
      RETURNING id, expires_at`,
-    [options.ownerId, options.action, options.target],
+    [options.ownerId, options.action, options.target, argsDigest(options.args)],
   );
   const row = granted.rows[0];
   if (!row) return null;

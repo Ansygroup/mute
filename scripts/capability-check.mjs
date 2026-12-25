@@ -114,6 +114,56 @@ for (const capability of capabilities) {
     if (token.includes('/') && !pathExists(token))
       problems.push(`catalog.json: ${capability.name} names a path that does not exist: ${token}`);
 }
+// The other direction. Everything above proves a row against the tree; nothing proved the tree
+// against the rows, so a tool that existed with no row was invisible and this check still passed.
+// The registry is the object literal `toolDefinitions` in src/runtime/tools.ts, one `name:
+// defineTool(` per tool. It is read as source because this script runs in CI with no install, and
+// the read fails loudly rather than passing over nothing when the shape it knows is gone.
+const toolsSource = readFileSync(new URL('../src/runtime/tools.ts', import.meta.url), 'utf8');
+const registry = toolsSource.split('export const toolDefinitions = {')[1] ?? '';
+const registered = [...registry.matchAll(/^ {2}([a-z][A-Za-z0-9_]*): defineTool\(/gm)].map(
+  (match) => match[1],
+);
+if (!registry || !registered.length)
+  problems.push(
+    'tools.ts: toolDefinitions or its tools were not found, so the walk below proves nothing',
+  );
+
+const allowlist = JSON.parse(
+  readFileSync(new URL('capability-tools-allowlist.json', import.meta.url), 'utf8'),
+);
+const allowed = new Map();
+for (const entry of allowlist) {
+  if (!entry.tool || !entry.reason)
+    throw new Error(`the allowlist entry ${JSON.stringify(entry)} needs a tool and a reason`);
+  allowed.set(entry.tool, entry.reason);
+  if (!registered.includes(entry.tool))
+    problems.push(
+      `capability-tools-allowlist.json: ${entry.tool} is listed and no tool registers it; drop the entry`,
+    );
+}
+
+const claims = new Map();
+for (const capability of capabilities)
+  for (const tool of Array.isArray(capability.tools) ? capability.tools : []) {
+    if (claims.has(tool))
+      problems.push(
+        `catalog.json: ${tool} is claimed by ${claims.get(tool)} and again by ${capability.name}`,
+      );
+    claims.set(tool, capability.name);
+    if (!registered.includes(tool))
+      problems.push(`catalog.json: ${capability.name} claims ${tool}, which no tool registers`);
+    if (allowed.has(tool))
+      problems.push(
+        `catalog.json: ${capability.name} claims ${tool}, which the allowlist also excuses; drop one`,
+      );
+  }
+for (const tool of registered)
+  if (!claims.has(tool) && !allowed.has(tool))
+    problems.push(
+      `tools.ts: ${tool} is registered and no capability row claims it; name it in a row's tools, or in scripts/capability-tools-allowlist.json with the reason it has none`,
+    );
+
 /**
  * Writes the file the way `pnpm format` would, so a generated file cannot fail the format check
  * that every pull request runs.

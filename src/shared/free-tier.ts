@@ -7,8 +7,12 @@
 export const freeTierBaseUrls = [
   // Keyless anonymous tier.
   'https://text.pollinations.ai/openai',
-  // Local models: the user's own hardware, no quota.
+  // Local models: the user's own hardware, no quota. The second one is the model Mute installs and
+  // Runs itself, on `localModelPort` in `src/ports/local-model.ts`; the literal is here because this
+  // File may only read `shared`, and `tests/pi.test.ts` fails if the chain's own address stops being
+  // Recognised, which is what catches a port that changes without this line.
   'http://127.0.0.1:11434/v1',
+  'http://127.0.0.1:8642/v1',
   // Local free-tier gateway.
   'http://127.0.0.1:3001/v1',
   'http://127.0.0.1:3000/v1/free-tier',

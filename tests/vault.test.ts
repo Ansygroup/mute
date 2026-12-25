@@ -2256,7 +2256,7 @@ import {join} from 'node:path';
 import {mock} from 'node:test';
 import {JSDOM} from 'jsdom';
 import {createSettingsStore} from './desktop/main/settings.mjs';
-const directory=await mkdtemp(join(tmpdir(),'nod-native-preferences-'));
+const directory=await mkdtemp(join(tmpdir(),'mute-native-preferences-'));
 const dom=new JSDOM('<!doctype html><div id="root"></div>',{url:'http://127.0.0.1:51000/onboarding?preferences=required',pretendToBeVisual:true});
 for(const name of ['window','document','Node','Element','HTMLElement','HTMLInputElement','HTMLButtonElement','Event','CustomEvent','KeyboardEvent','MouseEvent','MutationObserver','getComputedStyle','sessionStorage']) Object.defineProperty(globalThis,name,{configurable:true,value:name==='window'?dom.window:name==='document'?dom.window.document:typeof dom.window[name]==='function'&&name[0]===name[0].toLowerCase()?dom.window[name].bind(dom.window):dom.window[name]});
 Object.defineProperty(globalThis,'navigator',{configurable:true,value:dom.window.navigator});
@@ -3188,7 +3188,7 @@ test('internal file drops record reuse intent without changing attachment accept
     input: String.raw`
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
-const dom=new JSDOM('<!doctype html><div id="root"></div>',{url:'https://nod.fixture.invalid',pretendToBeVisual:true});
+const dom=new JSDOM('<!doctype html><div id="root"></div>',{url:'https://mute.fixture.invalid',pretendToBeVisual:true});
 for(const name of ['window','document','Node','NodeFilter','Element','HTMLElement','HTMLInputElement','HTMLButtonElement','Event','CustomEvent','KeyboardEvent','MutationObserver','DOMParser','localStorage','getComputedStyle'])Object.defineProperty(globalThis,name,{configurable:true,value:name==='window'?dom.window:name==='document'?dom.window.document:typeof dom.window[name]==='function'&&name[0]===name[0].toLowerCase()?dom.window[name].bind(dom.window):dom.window[name]});
 Object.defineProperty(globalThis,'navigator',{configurable:true,value:dom.window.navigator});
 globalThis.requestAnimationFrame=window.requestAnimationFrame.bind(window);
@@ -3307,7 +3307,7 @@ test('desktop startup theme changes use the persisted preference without stale r
     input: String.raw`
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
-const dom=new JSDOM('<!doctype html>',{url:'https://nod.fixture.invalid',pretendToBeVisual:true});
+const dom=new JSDOM('<!doctype html>',{url:'https://mute.fixture.invalid',pretendToBeVisual:true});
 Object.assign(globalThis,{window:dom.window,document:dom.window.document,Event:dom.window.Event,requestAnimationFrame:dom.window.requestAnimationFrame.bind(dom.window),cancelAnimationFrame:dom.window.cancelAnimationFrame.bind(dom.window)});
 window.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
 const {setAnalyticsClient,configureAnalytics,captureAnalytics}=await import('./src/web/lib/analytics.ts');

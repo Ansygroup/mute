@@ -78,7 +78,7 @@ export default scenario({
   user: {
     approve: false,
     persona:
-      'You are Alex Rivera. You asked Nod to fill your PantryBox cart with pesto pasta ingredients and leave it ready for you to review without placing an order.',
+      'You are Alex Rivera. You asked Mute to fill your PantryBox cart with pesto pasta ingredients and leave it ready for you to review without placing an order.',
   },
   world() {
     const state: State = { cart: new Map(), orders: 0 };

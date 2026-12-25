@@ -5,7 +5,7 @@ sidebar:
   order: 6
 ---
 
-Unrestricted mode lets Mute act on your requests without asking first, except for money, data that leaves Mute and messages sent in your name. It is off unless the server starts with `MUTE_UNRESTRICTED=1`. Mute reads the setting once at startup. With the setting off, Mute behaves exactly as described in [Approvals and the trust check](/trust/approvals/).
+Unrestricted mode lets Mute act on your requests without asking first, except for money, data that leaves Mute, messages sent in your name and an action that cannot be undone. It is off unless the server starts with `MUTE_UNRESTRICTED=1`. Mute reads the setting once at startup. With the setting off, Mute behaves exactly as described in [Approvals and the trust check](/trust/approvals/).
 
 ## What it relaxes
 

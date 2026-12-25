@@ -19,9 +19,11 @@ on:
 permissions:
   contents: read
 
+# The ref on a pull request, the commit on main: a merged commit's own run must finish even when
+# the next merge lands seconds later.
 concurrency:
-  group: windows-installer-tests-${{ github.ref }}
-  cancel-in-progress: true
+  group: windows-installer-tests-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   installer-tests:

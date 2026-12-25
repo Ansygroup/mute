@@ -18,6 +18,7 @@ const token = /^[A-Za-z0-9_-]{43}$/;
  */
 export const pagePaths: ReadonlySet<string> = new Set([
   '/',
+  '/talk',
   '/tasks',
   '/memory',
   '/usage',

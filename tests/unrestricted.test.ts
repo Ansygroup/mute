@@ -342,7 +342,7 @@ test(
   'unrestricted trust, task admission and self-updates against a disposable database',
   { skip: !process.env.TEST_DATABASE_URL, timeout: 180_000 },
   async (t) => {
-    const fixtureRoot = await realpath(await mkdtemp(join(tmpdir(), 'nod-unrestricted-')));
+    const fixtureRoot = await realpath(await mkdtemp(join(tmpdir(), 'mute-unrestricted-')));
     const previousDirectory = process.cwd();
     process.chdir(fixtureRoot);
     const suffix = randomUUID().replaceAll('-', '').slice(0, 16);
@@ -474,13 +474,21 @@ test(
       },
     );
 
-    await t.test('(d) flag off: the trust model still decides every action', async () => {
-      reviews.length = 0;
-      const verdict = await strictTrust.check(owned, 'NOD_browser', { ...nextStep });
-      assert.equal(verdict.confirm, false);
-      assert.equal(reviews.filter((entry) => entry.startsWith('You decide whether')).length, 1);
-      assert.deepEqual(await gated(strictTrust, owned), [false, false, false]);
-    });
+    await t.test(
+      '(d) flag off: the trust model decides, and an action that cannot be undone still asks',
+      async () => {
+        reviews.length = 0;
+        const verdict = await strictTrust.check(owned, 'NOD_browser', { ...nextStep });
+        assert.equal(verdict.confirm, false);
+        assert.equal(reviews.filter((entry) => entry.startsWith('You decide whether')).length, 1);
+        /*
+         * With the flag off the model decides, and the floor still asks about an action that cannot
+         * be undone: the browser step labelled "Place order", the send and the command that uploads
+         * a file all ask. Unrestricted mode never lifted this floor, so neither does its absence.
+         */
+        assert.deepEqual(await gated(strictTrust, owned), [true, true, true]);
+      },
+    );
 
     await t.test('(f) flag on: self-started payment or export is not run', async () => {
       assert.deepEqual(await gated(relaxedTrust, scheduled), [true, true, true]);

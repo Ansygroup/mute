@@ -124,7 +124,7 @@ async function fixture(
   overrides: Partial<RuntimeContext> = {},
   runtimeOptions: Partial<Parameters<typeof createAgentRuntime>[0]> = {},
 ) {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-session-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-session-'));
   const replies: string[] = [];
   let aborted = false;
   const context: RuntimeContext = {
@@ -1877,7 +1877,7 @@ test('skill actions keep their required fields and refuse fields from other acti
 });
 
 test('skill reads cannot escape the trusted library or load workspace instructions', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-skills-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-skills-'));
   const root = join(directory, 'trusted');
   const base = join(root, 'fixture');
   const outside = join(directory, 'private.md');
@@ -1937,7 +1937,7 @@ test('skill reads cannot escape the trusted library or load workspace instructio
 });
 
 test('documentation search ranks sections, bounds reads and cannot read files outside its index', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-documentation-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-documentation-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const root = join(directory, 'docs');
   await mkdir(join(root, 'trust'), { recursive: true });
@@ -2024,7 +2024,7 @@ test('documentation search ranks sections, bounds reads and cannot read files ou
 });
 
 test('text chat uses an untrusted image description, keeps owner text and counts initial and steered image spend', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-image-input-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-image-input-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const path = join(directory, 'photo.png');
   const bytes = Buffer.from('synthetic pixels');
@@ -2126,7 +2126,7 @@ test('text chat uses an untrusted image description, keeps owner text and counts
 });
 
 test('an attached image reaches the model from Mute storage when the workspace cannot read it', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-image-storage-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-image-storage-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const id = randomUUID();
   const bytes = Buffer.from('synthetic stored pixels');
@@ -2559,7 +2559,15 @@ test('an app sign-in pauses only at a valid link', async () => {
       },
       { connections: async () => ({ name: 'Gmail', url, message: 'Continue to Gmail.' }) },
     );
-    assert.deepEqual(result.replies, []);
+    // This case now speaks where it used to say nothing, and the reason is the whole point of the
+    // change: an unusable link with no reply is the dead turn, the owner clicks Connect and watches
+    // nothing happen. The security property this test pins is untouched, because the URL is still
+    // never rendered in any form, and the sentence names no tool, no model and no error text.
+    assert.equal(result.replies.length, 1);
+    assert.match(result.replies[0]!, /sign-in/);
+    assert.match(result.replies[0]!, /Try connecting again/);
+    assert.doesNotMatch(result.replies[0]!, /manage_apps|tool|model|link is unavailable/i);
+    assert.ok(!result.replies[0]!.includes(url), 'the unusable link stays out of the reply');
     assert.equal(result.result.message, undefined);
   }
 });
@@ -2955,10 +2963,10 @@ test('browser handoff requires a live page, binds its session and stops further 
         action: 'handoff',
         text: 'Complete sign-in on this page, then return control.',
       });
-      await assert.rejects(call(tools, 'browser', { action: 'snapshot' }), /stopped/);
+      await assert.rejects(call(tools, 'browser', { action: 'snapshot' }), /waiting for the owner/);
       await assert.rejects(
         call(tools, 'apps', { action: 'SEARCH_TOOLS', args: { query: 'email' } }),
-        /stopped/,
+        /waiting for the owner/,
       );
     },
     { sessionId },
@@ -4457,7 +4465,7 @@ describe('memory evidence resend through the runtime', () => {
   const ids = (text: string) => memory(text)?.messages.map((item) => item.id);
 
   async function harness(t: test.TestContext) {
-    const directory = await mkdtemp(join(tmpdir(), 'nod-resend-'));
+    const directory = await mkdtemp(join(tmpdir(), 'mute-resend-'));
     t.after(() => rm(directory, { recursive: true, force: true }));
     const state = {
       resumed: false,

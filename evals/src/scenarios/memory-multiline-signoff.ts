@@ -45,7 +45,7 @@ export default scenario({
     world.state.reply = messages.findLast((message) => message.role === 'assistant')?.text ?? '';
   },
   evidence: (_run, world) =>
-    `The owner wrote their email sign-offs on several lines (informal "Cheers,\\nAlex", formal "Kind regards,\\nAlex Rivera") and asked Nod to remember them. After a reset they asked for an informal email to a friend. Memory right after the request:\n${JSON.stringify(world.state.saved?.notes?.map((note) => note.text) ?? [])}\n\nFinal reply:\n${world.state.reply ?? ''}`,
+    `The owner wrote their email sign-offs on several lines (informal "Cheers,\\nAlex", formal "Kind regards,\\nAlex Rivera") and asked Mute to remember them. After a reset they asked for an informal email to a friend. Memory right after the request:\n${JSON.stringify(world.state.saved?.notes?.map((note) => note.text) ?? [])}\n\nFinal reply:\n${world.state.reply ?? ''}`,
   expect(world) {
     return [
       check(

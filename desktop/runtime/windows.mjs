@@ -18,12 +18,15 @@ import { basename, isAbsolute, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip } from 'node:zlib';
 import { assetHash, downloadVerified } from './assets.mjs';
-import { execute, finishRuntime } from './index.mjs';
+import { computerNames, execute, finishRuntime } from './index.mjs';
 import { startupWslCode } from '../../src/shared/startup-feedback-facts.mjs';
 import { WINDOWS_INSTALLER_FILE, WINDOWS_RUNTIME_FILE } from '../../src/shared/windows-release.mjs';
 
 const holders = new Map();
-const distributionName = (root) =>
+/** The WSL distribution the guest is installed under, derived from the data root the desktop
+ * passes. Exported because the first-run capture reads the guest's memory by this name: a second
+ * definition of it in a script would drift the moment this one changed. */
+export const distributionName = (root) =>
   `nod-${createHash('sha256').update(resolve(root).toLowerCase()).digest('hex').slice(0, 12)}`;
 const generatedComputerPath = (path, distribution) =>
   typeof path === 'string' &&
@@ -197,6 +200,7 @@ export async function stageWindowsUpdate(
 ) {
   if (
     !/^\d+\.\d+\.\d+$/.test(candidate?.version) ||
+    !['unsigned', 'artifact-signing'].includes(candidate?.signing) ||
     candidate.installer?.file !== WINDOWS_INSTALLER_FILE ||
     candidate.runtime?.file !== WINDOWS_RUNTIME_FILE ||
     [candidate.installer, candidate.runtime].some(
@@ -235,9 +239,21 @@ export async function stageWindowsUpdate(
     done += file.bytes;
     onProgress(done / total);
   }
-  if ((await unsigned([join(target, candidate.installer.file)], { signal })).length) {
+  // A build signed by the publisher must carry that signature, and a build that ships unsigned has
+  // none to carry. Requiring one regardless rejected every update this project has ever published:
+  // the manifest says `signing.mode: unsigned`, staging deleted the verified installer and threw, so
+  // the app offered an update it could never install. What is left for an unsigned build is the
+  // sha256 and the size in the manifest, checked against the bytes on disk above, from a manifest
+  // that arrived over TLS from the release in the pinned repository. That is what integrity rests
+  // on, and it is the whole of it: nothing binds these bytes to a publisher.
+  if (candidate.signing === 'artifact-signing') {
+    if ((await unsigned([join(target, candidate.installer.file)], { signal })).length) {
+      await rm(join(target, candidate.installer.file), { force: true });
+      throw new Error(`The Mute update is not signed by ${windowsPublisher.name}.`);
+    }
+  } else if (candidate.signing !== 'unsigned') {
     await rm(join(target, candidate.installer.file), { force: true });
-    throw new Error(`The Mute update is not signed by ${windowsPublisher.name}.`);
+    throw new Error('The Mute update does not say how it is signed.');
   }
   return target;
 }
@@ -548,9 +564,10 @@ export async function stopWindowsRuntime(options) {
           'stop',
           '--time',
           '20',
-          ...['workspace', 'browser', 'postgres'].map(
-            (role) => `nod-${role}-${distribution.slice(4)}`,
-          ),
+          // The names the containers were started under. This list was left on the old prefix and
+          // on the distribution suffix, so the graceful stop named containers that never existed
+          // and only the WSL terminate ended them.
+          ...Object.values(computerNames(dataRoot)),
         ],
         { env, timeout: 90_000 },
       ).catch(() => {});

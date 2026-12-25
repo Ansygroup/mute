@@ -58,7 +58,7 @@ test('reads and a navigation are retried after a rebind, other writes are not', 
 });
 
 test('a snapshot that meets a dead tab rebinds once and comes back', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-tab-recovery-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-tab-recovery-'));
   const fixture = stagedLoginBrowser();
   const commands: Array<Record<string, unknown>> = [];
   let died = false;
@@ -91,7 +91,7 @@ test('a snapshot that meets a dead tab rebinds once and comes back', async () =>
 });
 
 test('a navigation that meets a dead tab rebinds and opens the last url', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-tab-navigate-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-tab-navigate-'));
   const fixture = stagedLoginBrowser();
   const commands: Array<Record<string, unknown>> = [];
   let died = false;
@@ -125,7 +125,7 @@ test('a navigation that meets a dead tab rebinds and opens the last url', async 
 });
 
 test('a click that meets a dead tab fails instead of pressing twice', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-tab-refused-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-tab-refused-'));
   const fixture = stagedLoginBrowser();
   const commands: Array<Record<string, unknown>> = [];
   const computer = createBrowserFixture({
@@ -178,7 +178,7 @@ test('a replaced tab is bound from the daemon data, and only when it says so', (
 });
 
 test('a navigation the daemon replaced rebinds to the new target and retries once', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-tab-replaced-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-tab-replaced-'));
   const fixture = stagedLoginBrowser();
   const commands: Array<Record<string, unknown>> = [];
   const notes: string[] = [];

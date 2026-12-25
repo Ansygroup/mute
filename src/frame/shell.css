@@ -1,0 +1,324 @@
+/* The shell's arrangement. The frame shipped its tokens and its components and no
+   rules that place them, so these are the region measurements from its own README
+   and tokens.css, translated and nothing else.
+
+   Every number below is a token from tokens.css. Two choices were made because the
+   frame gives no measurement for them, and they are named here rather than buried:
+   the circle is --space-10 square (64px, the mark's height, the only square size the
+   frame already uses), and the page's vertical padding is --space-6.
+
+   Selectors are scoped under .shell so a page's own classes cannot be caught by them;
+   the old app has .page-heading, .voice-choice and .live-line, and none of those are
+   touched by the rules below. */
+
+.shell {
+  height: 100dvh;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: var(--mark-height) minmax(0, 1fr) var(--voice-height);
+  grid-template-areas:
+    'mark mark'
+    'page live'
+    'voice voice';
+  background: var(--canvas);
+  color: var(--foreground);
+}
+
+/* The mark: the only persistent chrome. 64px tall, opens the index. */
+.shell > .mark {
+  grid-area: mark;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--mark-height);
+  padding-inline: var(--page-inline);
+  cursor: pointer;
+  user-select: none;
+}
+.shell > .mark .glyph {
+  display: inline-flex;
+  align-items: center;
+}
+.shell > .mark .glyph svg {
+  display: block;
+  height: var(--space-4);
+  width: auto;
+  color: var(--foreground);
+}
+.shell > .mark .word {
+  font-size: var(--type-17);
+  font-weight: 500;
+  letter-spacing: var(--tracking-tight);
+}
+.shell > .mark:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+/* The page: centred, 880 for talk and 1184 for work, and it owns the scrolling. */
+.shell > .page {
+  grid-area: page;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* The mount's two concessions to the old shell. The app sets its own height to
+   100dvh, which inside a page region pushes the voice bar off the screen; and it
+   fills its parent, which here has no height of its own, so 100% resolved against
+   auto and the surface stopped short of the region with a dead gap under it. The
+   first rule gives the region a height to pass down, and only when the app is what
+   it holds, so the frame's own pages keep growing with their content. Between them
+   the app fills the region. Neither changes a colour, a spacing or a component of
+   the old app, and both go the day the pages are rebuilt. */
+.shell > .page > .page-body:has(> .app-shell) {
+  height: 100%;
+}
+.shell > .page > .page-body > .app-shell {
+  height: 100%;
+}
+.shell > .page > .page-body {
+  width: 100%;
+  max-width: var(--chat-width);
+  margin-inline: auto;
+  padding: var(--space-6) var(--page-inline);
+}
+
+/* In a short region the padding is what the app loses. At a 300px surface the page
+   region is 120 tall, and 24px of block padding top and bottom took 48 of it, leaving
+   the app 72 and its rail one and a half items. The app brings its own inset, so below
+   480 the region stops adding one of its own and hands the height over whole. */
+@media (max-height: 480px) {
+  .shell > .page > .page-body:has(> .app-shell) {
+    padding-block: 0;
+  }
+}
+.shell > .page[data-wide='true'] > .page-body {
+  max-width: var(--page-width);
+}
+
+/* The live region: empty means zero width. */
+.shell > .live {
+  grid-area: live;
+  width: var(--live-width);
+  min-width: var(--live-min);
+  max-width: var(--live-max);
+  min-height: 0;
+  overflow: auto;
+  border-left: var(--hairline-w) solid var(--border);
+}
+.shell > .live[data-empty='true'] {
+  width: 0;
+  min-width: 0;
+  border-left: 0;
+}
+
+/* The voice: the circle and one line under it, never scrolled away. The region is a
+   fixed 116px, so nothing in it may grow: the transcript is clamped to one line and the
+   line under the circle wraps at most twice, which is the most that fits beside the
+   circle at the narrowest width. */
+.shell > .voice {
+  grid-area: voice;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: var(--voice-height);
+  padding-inline: var(--page-inline);
+  border-top: var(--hairline-w) solid var(--border);
+  background: var(--canvas);
+}
+.shell > .voice .circle {
+  display: grid;
+  place-items: center;
+  width: var(--space-10);
+  height: var(--space-10);
+  border: var(--hairline-w) solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--foreground);
+  cursor: pointer;
+  transition:
+    background var(--time-1) ease,
+    transform var(--time-1) ease;
+}
+.shell > .voice .circle[data-state='held'] {
+  background: var(--accent-soft);
+  transform: scale(0.96);
+}
+/* A build that cannot hear: the circle is still the region's shape, but it does not
+   ask to be pressed and it does not look pressable. */
+.shell > .voice .circle[data-state='off'] {
+  color: var(--muted-foreground);
+  border-style: dashed;
+  cursor: default;
+}
+.shell > .voice .circle[data-state='working'] {
+  background: var(--accent-soft);
+}
+.shell > .voice .circle svg {
+  width: var(--space-6);
+  height: var(--space-6);
+}
+.shell > .voice .hint {
+  font-size: var(--type-12);
+  color: var(--muted-foreground);
+  text-align: center;
+  max-width: 100%;
+}
+.shell > .voice .hint[data-tone='error'] {
+  color: var(--warning);
+}
+.shell > .voice .transcript {
+  margin: 0;
+  max-width: 100%;
+  font-size: var(--type-13);
+  color: var(--foreground);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+}
+
+/* The index: the destinations without a sidebar. */
+.shell .index-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-index);
+  display: grid;
+  justify-items: center;
+  padding-top: var(--mark-height);
+  overflow: auto;
+  background: var(--overlay);
+}
+.shell .index-layer > .page-body {
+  width: 100%;
+  max-width: var(--chat-width);
+  padding: var(--space-6) var(--page-inline);
+  background: var(--surface);
+  border-bottom-left-radius: var(--card-radius);
+  border-bottom-right-radius: var(--card-radius);
+}
+.shell .index .kicker {
+  font-size: var(--type-12);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.shell .index ul {
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.shell .index li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--row-height);
+  border-top: var(--hairline-w) solid var(--border);
+  cursor: pointer;
+}
+.shell .index li .name {
+  flex: 1;
+  font-size: var(--type-17);
+}
+.shell .index li .what,
+.shell .index li .key {
+  font-size: var(--type-12);
+  color: var(--muted-foreground);
+}
+.shell .index .note {
+  margin: var(--space-4) 0 0;
+  font-size: var(--type-13);
+  color: var(--muted-foreground);
+}
+
+/* Unsaved changes: stated in place, answered by voice or Escape. */
+.shell .unsaved {
+  position: fixed;
+  inset: auto 0 var(--voice-height) 0;
+  z-index: var(--layer-ask);
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--page-inline);
+  background: var(--surface-overlay);
+  border-top: var(--hairline-w) solid var(--border);
+  box-shadow: var(--shadow-panel);
+}
+.shell .unsaved p {
+  margin: 0;
+  font-size: var(--type-13);
+}
+
+/* Below 720px the live region stacks under the page and the voice stays at the
+   bottom, which is the frame's own rule. */
+@media (max-width: 720px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'mark'
+      'page'
+      'live'
+      'voice';
+  }
+  .shell > .live {
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    border-left: 0;
+    border-top: var(--hairline-w) solid var(--border);
+  }
+}
+
+/* The numbered panels: one per live session, side by side while they fit, stacked when they do
+   not. A single session takes the whole region, which is the same shape the region had before
+   there could be more than one. */
+.live-sessions {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  height: 100%;
+  min-height: 0;
+  padding: var(--space-4);
+  overflow-y: auto;
+}
+.live-sessions:not([data-alone='true']) {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+.live-session {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  min-width: 0;
+  min-height: 0;
+}
+.live-session-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--type-13);
+}
+.live-session-number {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-full);
+  background: var(--surface-subtle);
+  font-size: var(--type-12);
+  font-weight: 600;
+}
+.live-session-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-session-pointer {
+  margin: 0;
+  font-size: var(--type-12);
+  color: var(--muted-foreground);
+}

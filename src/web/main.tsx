@@ -1,10 +1,10 @@
-import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
 import { App } from './app';
 import { AppRoot } from './components/app-boundary';
+import { OwnChromeContext } from './components/screen-chrome';
 import { initializeTheme } from './lib/theme';
 import { initializeFocusVisibility } from './lib/focus';
 import { claimAccess, sessionStore } from './lib/session';
+import { subscribeAppEvents } from './lib/app-events';
 import { recordFeedbackError } from './lib/feedback-errors';
 import './components/dialog.css';
 import './components/workspace-command.css';
@@ -92,10 +92,37 @@ if (window.location.pathname === '/trust')
 window.addEventListener('hashchange', async () => {
   if (await claimAccess()) await sessionStore.refresh();
 });
-void claimAccess().finally(() =>
-  createRoot(document.getElementById('root')!).render(
-    <StrictMode>
-      <AppRoot>{(sessionState) => <App sessionState={sessionState} />}</AppRoot>
-    </StrictMode>,
-  ),
-);
+/* The app's event stream, for a composition root that needs one stream rather than a second
+   socket beside this one. Structural on purpose: nothing here knows who is listening. */
+export function subscribeAppEventsForHost(handlers: {
+  open(): void;
+  error(): void;
+  message(event: MessageEvent<string>): void;
+}) {
+  return subscribeAppEvents(undefined, handlers);
+}
+
+/* `ownChrome` says whether the caller draws chrome around this app. The default keeps the
+   app's own headers, which is what it drew as the whole surface. A composition root that
+   draws its own says so, and the screens inside stop drawing the second copy. */
+export function WebApp({ ownChrome = true }: { ownChrome?: boolean } = {}) {
+  return (
+    <AppRoot>
+      {(sessionState) => (
+        <OwnChromeContext.Provider value={ownChrome}>
+          <App sessionState={sessionState} />
+        </OwnChromeContext.Provider>
+      )}
+    </AppRoot>
+  );
+}
+
+/* What the layer starts, and the one thing a caller may wait for: the access claim. It is a
+   promise because the app used to draw nothing until the claim had answered, and a composition
+   root that mounts this has to keep that order or its first requests race the session cookie. */
+export function startWeb(): Promise<void> {
+  return claimAccess().then(
+    () => undefined,
+    () => undefined,
+  );
+}

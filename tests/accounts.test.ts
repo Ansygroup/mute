@@ -2208,7 +2208,7 @@ describe('account routes', () => {
 
   test('conversation trace IDs survive idle gaps and runtime restarts without an analytics ID', async (t) => {
     const { traceKey } = await import('../src/server/access.ts');
-    const root = await mkdtemp(join(tmpdir(), 'nod-stable-traces-'));
+    const root = await mkdtemp(join(tmpdir(), 'mute-stable-traces-'));
     t.after(() => rm(root, { recursive: true, force: true }));
     const delivered: ModelTrace[] = [];
     const open = async () => {
@@ -2980,7 +2980,7 @@ describe('keychain', () => {
 
 describe('filesystem Vault key', { skip: process.platform === 'win32' }, () => {
   test('concurrent instances publish one private key and decrypt after restart', async (t) => {
-    const root = await mkdtemp(join(tmpdir(), 'nod-vault-key-'));
+    const root = await mkdtemp(join(tmpdir(), 'mute-vault-key-'));
     t.after(() => rm(root, { recursive: true, force: true }));
     await chmod(root, 0o755);
     const stores = Array.from({ length: 12 }, () =>
@@ -6779,7 +6779,7 @@ test('unread chat boundary crosses the badge cap and keeps equal-time visual rep
   assert.equal(read.messageId, null);
   assert.equal(calls.length, 4);
   const { JSDOM } = await import('jsdom');
-  const dom = new JSDOM('', { url: 'https://nod.fixture.invalid' });
+  const dom = new JSDOM('', { url: 'https://mute.fixture.invalid' });
   const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
   Object.defineProperty(globalThis, 'window', { configurable: true, value: dom.window });
   t.after(() => {
@@ -6825,7 +6825,7 @@ async function notificationPage(t: import('node:test').TestContext) {
   const { JSDOM } = await import('jsdom');
   const { act, createElement } = await import('react');
   const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-    url: 'https://nod.example.test/',
+    url: 'https://mute.example.test/',
     pretendToBeVisual: true,
   });
   let owner = 'notification-owner-one';
@@ -8413,7 +8413,7 @@ function withOwnerIds<
 test('startup reports require review and keep exact redacted content through send and restart', async (t) => {
   const { createStartupFeedback } = await import('../src/server/startup-feedback.ts');
   const { mkdir, writeFile } = await import('node:fs/promises');
-  const root = await mkdtemp(join(tmpdir(), 'nod-startup-feedback-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-startup-feedback-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(join(root, 'logs'));
   const secret = 'synthetic-startup-private-key';
@@ -8562,7 +8562,7 @@ test('startup status keeps its original submission while a newer send runs or fi
   const { createStartupFeedback } = await import('../src/server/startup-feedback.ts');
   for (const finishNewSend of [false, true]) {
     await t.test(finishNewSend ? 'new send finished' : 'new send in flight', async (t) => {
-      const root = await mkdtemp(join(tmpdir(), 'nod-startup-status-race-'));
+      const root = await mkdtemp(join(tmpdir(), 'mute-startup-status-race-'));
       t.after(() => rm(root, { recursive: true, force: true }));
       let releaseStatus!: (value: import('../src/shared/feedback.ts').FeedbackReceipt) => void;
       let statusStarted!: () => void;
@@ -8641,7 +8641,7 @@ test('startup status keeps its original submission while a newer send runs or fi
 test('startup reports omit unavailable event snapshots and refuse invalid input or failed durable saves', async (t) => {
   const { createStartupFeedback } = await import('../src/server/startup-feedback.ts');
   const { mkdir, writeFile, unlink } = await import('node:fs/promises');
-  const root = await mkdtemp(join(tmpdir(), 'nod-startup-feedback-unsafe-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-startup-feedback-unsafe-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const dataRoot = join(root, 'profile');
   await mkdir(join(dataRoot, 'logs'), { recursive: true });
@@ -8723,7 +8723,7 @@ test('the startup feedback factory ignores unrelated engine configuration and do
   const { writeFile } = await import('node:fs/promises');
   const { execFile } = await import('node:child_process');
   const { promisify } = await import('node:util');
-  const root = await mkdtemp(join(tmpdir(), 'nod-startup-factory-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-startup-factory-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   await writeFile(
     join(root, '.env'),
@@ -8758,7 +8758,7 @@ test(
     const { open } = await import('node:fs/promises');
     for (const previous of [false, true]) {
       await t.test(previous ? 'prior resolved receipt' : 'no previous report', async (t) => {
-        const root = await mkdtemp(join(tmpdir(), 'nod-startup-save-restart-'));
+        const root = await mkdtemp(join(tmpdir(), 'mute-startup-save-restart-'));
         t.after(() => rm(root, { recursive: true, force: true }));
         let sends = 0;
         const options = {
@@ -8839,7 +8839,7 @@ test('startup reports never open log paths and use only current desktop events',
   const directFilesystem = (await import('node:fs')).default;
   const { syncBuiltinESMExports } = await import('node:module');
   const { mkdir, writeFile } = filesystem;
-  const root = await mkdtemp(join(tmpdir(), 'nod-startup-no-log-read-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-startup-no-log-read-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const dataRoot = join(root, 'profile');
   const outside = join(root, 'outside');
@@ -9004,7 +9004,7 @@ test('startup status recovery preserves corrupt bytes before a fresh reviewed su
   const { createStartupFeedback } = await import('../src/server/startup-feedback.ts');
   const { writeFile, readFile, readdir, stat } = await import('node:fs/promises');
   const { randomUUID } = await import('node:crypto');
-  const root = await mkdtemp(join(tmpdir(), 'nod-status-recovery-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-status-recovery-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const path = join(root, 'startup-feedback.json');
   const untrustedId = randomUUID();
@@ -9081,7 +9081,7 @@ test('startup recovery refuses a failed durable backup and retries a recovered s
   const filesystem = (await import('node:fs/promises')).default;
   const { syncBuiltinESMExports } = await import('node:module');
   const { randomUUID } = await import('node:crypto');
-  const root = await mkdtemp(join(tmpdir(), 'nod-status-preserve-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-status-preserve-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const path = join(root, 'startup-feedback.json');
   const bytes = Buffer.from('Synthetic corrupt state\u0000private');
@@ -9197,7 +9197,7 @@ test(
     const { createStartupFeedback } = await import('../src/server/startup-feedback.ts');
     const filesystem = (await import('node:fs/promises')).default;
     const { syncBuiltinESMExports } = await import('node:module');
-    const root = await mkdtemp(join(tmpdir(), 'nod-report-rollback-'));
+    const root = await mkdtemp(join(tmpdir(), 'mute-report-rollback-'));
     t.after(() => rm(root, { recursive: true, force: true }));
     const path = join(root, 'startup-feedback.json');
     let submits = 0;
@@ -9277,7 +9277,7 @@ test(
 
 test('startup exports and receipts hide original overlapping private spans before text changes', async (t) => {
   const { createStartupFeedback } = await import('../src/server/startup-feedback.ts');
-  const root = await mkdtemp(join(tmpdir(), 'nod-report-overlap-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-report-overlap-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const cases = [
     {
@@ -9380,7 +9380,7 @@ test('startup exports and receipts hide original overlapping private spans befor
 
 test('startup attachment repair keeps the original ID and bytes and never repeats the description', async (t) => {
   const { createStartupFeedback } = await import('../src/server/startup-feedback.ts');
-  const root = await mkdtemp(join(tmpdir(), 'nod-report-repair-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-report-repair-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const calls: import('../src/ports/feedback.ts').FeedbackEnvelope[] = [];
   let release!: (value: import('../src/shared/feedback.ts').FeedbackReceipt) => void;
@@ -9480,7 +9480,7 @@ test('startup attachment repair keeps the original ID and bytes and never repeat
 test('startup not-sent evidence binds an expired review and survives a clock change', async (t) => {
   const { createStartupFeedback } = await import('../src/server/startup-feedback.ts');
   const { writeFile } = await import('node:fs/promises');
-  const root = await mkdtemp(join(tmpdir(), 'nod-report-expiry-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-report-expiry-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const olderId = randomUUID();
   await writeFile(
@@ -9761,7 +9761,7 @@ test('the models section carries the picker, labelled with what it does', async 
   const { JSDOM } = await import('jsdom');
   const { act, createElement } = await import('react');
   const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-    url: 'https://nod.example.test/settings/models',
+    url: 'https://mute.example.test/settings/models',
   });
   dom.window.HTMLElement.prototype.scrollIntoView = () => {};
   Object.defineProperty(dom.window, 'matchMedia', {
@@ -9862,7 +9862,7 @@ test('the free-tier question says what happens and what saying no does', async (
   const { JSDOM } = await import('jsdom');
   const { act, createElement } = await import('react');
   const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-    url: 'https://nod.example.test/settings/models',
+    url: 'https://mute.example.test/settings/models',
   });
   dom.window.HTMLElement.prototype.scrollIntoView = () => {};
   Object.defineProperty(dom.window, 'matchMedia', {

@@ -3,7 +3,7 @@
 // Usage: web-budget.mjs [--root DIR] [--dist DIR] [--budget-mb M]
 // Default budget: MUTE_WEB_BUDGET_MB env or perf-budgets.json webDistMB or 15.
 import { readdirSync, statSync, existsSync, readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { join, relative, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -32,9 +32,17 @@ const sizeOf = (p) => {
   for (const e of readdirSync(p, { withFileTypes: true })) s += sizeOf(join(p, e.name));
   return s;
 };
+// The build writes into dist/web, so listing dist/assets named nothing and the report's most useful
+// line, the biggest files, came out empty on every real build. Walk whatever the build produced.
 const rows = [];
-if (existsSync(join(dir, 'assets')))
-  for (const f of readdirSync(join(dir, 'assets'))) rows.push([f, sizeOf(join(dir, 'assets', f))]);
+const walk = (path) => {
+  for (const entry of readdirSync(path, { withFileTypes: true })) {
+    const child = join(path, entry.name);
+    if (entry.isDirectory()) walk(child);
+    else rows.push([relative(dir, child), statSync(child).size]);
+  }
+};
+walk(dir);
 rows.sort((a, b) => b[1] - a[1]);
 const total = sizeOf(dir);
 console.log(

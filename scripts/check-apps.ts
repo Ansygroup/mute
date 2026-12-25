@@ -182,7 +182,7 @@ async function checkHttpContract(app: Extract<BundledApp, { kind: 'http' }>) {
 
 async function checkCliContract(app: Extract<BundledApp, { kind: 'cli' }>) {
   const { contract } = app;
-  const directory = await mkdtemp(join(tmpdir(), 'nod-app-cli-check-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-app-cli-check-'));
   try {
     const launches = join(directory, 'launches');
     const environment = Object.fromEntries(

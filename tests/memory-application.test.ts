@@ -59,7 +59,7 @@ test(
     url.searchParams.set('options', `-c search_path=${schema}`);
     process.env.DATABASE_URL = url.href;
     process.env.PGBOSS_SCHEMA = bossSchema;
-    const runtimeRoot = await mkdtemp(join(tmpdir(), 'nod-test-runtime-'));
+    const runtimeRoot = await mkdtemp(join(tmpdir(), 'mute-test-runtime-'));
     t.after(() => rm(runtimeRoot, { recursive: true, force: true }));
     process.env.MUTE_DATA_ROOT = runtimeRoot;
     const { createApplication } = await import('../src/server/composition.ts');
@@ -106,6 +106,13 @@ test(
       );
     };
     const model = { provider: 'fixture', name: 'fixture', configured: true };
+    /*
+     * A refused step is proved once per scripted call, not once per model request. The runtime can
+     * ask again inside one turn, and this fixture replays the whole plan on every request, so an
+     * unreplayed refusal would be a second and third refusal of the same call - which the product
+     * stops a turn for, rightly: three failures in a row of one call is the loop it exists to end.
+     */
+    const refusedOnce = new WeakSet<object>();
     let onboardingInboxReads = 0;
     const application = await createApplication(
       {
@@ -120,8 +127,11 @@ test(
                 const input = text.split('Request data (JSON):\n')[1]?.split('\n')[0];
                 const plan = input ? plans.get(JSON.parse(input).currentInstruction) : undefined;
                 for (const step of plan?.steps ?? []) {
-                  if (step.rejected) await assert.rejects(run(options, step));
-                  else await run(options, step);
+                  if (step.rejected) {
+                    if (refusedOnce.has(step)) continue;
+                    refusedOnce.add(step);
+                    await assert.rejects(run(options, step));
+                  } else await run(options, step);
                 }
                 // Declared text goes out through the real reply tool, exactly as the product posts
                 // A reply. A plan with no text says nothing at all: that is the one shape allowed

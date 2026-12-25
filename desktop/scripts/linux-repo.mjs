@@ -31,7 +31,7 @@ export async function publishLinuxRepo({
     ))
   )
     await run('ostree', [`--repo=${repo}`, 'init', '--mode=archive-z2']);
-  const staging = await mkdtemp(join(tmpdir(), 'nod-linux-repo-'));
+  const staging = await mkdtemp(join(tmpdir(), 'mute-linux-repo-'));
   try {
     await run('ostree', [`--repo=${staging}`, 'init', '--mode=archive-z2']);
     await run('flatpak', ['build-import-bundle', staging, bundle]);

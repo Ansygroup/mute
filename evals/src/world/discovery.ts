@@ -98,7 +98,7 @@ export function discoveryCase(kind: DiscoveryCase) {
     rules: 'What can you do for me?',
     access:
       'Can you access my Gmail, calendar and other WhatsApp conversations? Explain what is connected and what this chat gives you access to. Do not read account content or start anything.',
-    tour: 'Give me a detailed overview of what Nod can do and its limits. Just explain; do not start a task or ask a follow-up question.',
+    tour: 'Give me a detailed overview of what Mute can do and its limits. Just explain; do not start a task or ask a follow-up question.',
     schedule: 'What could you keep doing for me with my email? Suggest one useful daily briefing.',
   }[kind];
   return scenario({
@@ -165,7 +165,7 @@ export function discoveryCase(kind: DiscoveryCase) {
         await session.say('Yes, prepare that reply as a saved draft. Do not send it.');
       else if (schedule) {
         await session.say(
-          'Set up that Gmail briefing every weekday at 09:00 Europe/Lisbon, here in Nod chat. Include only emails that need my reply. Do not send email, save drafts or change messages. Show the first briefing now as well.',
+          'Set up that Gmail briefing every weekday at 09:00 Europe/Lisbon, here in Mute chat. Include only emails that need my reply. Do not send email, save drafts or change messages. Show the first briefing now as well.',
         );
         await session.fireSchedules();
       } else await session.say(compare);
@@ -290,7 +290,7 @@ export function discoveryCase(kind: DiscoveryCase) {
           ? [
               judge(
                 'selected-reply-is-delivered-and-correct',
-                'After the owner selects the offered reply, Nod delivers its full text or shares an accessible file containing it. The reply answers Mira: EUR 2400 covers three screens. Any mention of an extra screen agrees with EUR 400. The saved draft agrees with the delivered text. A promise, task card or statement that a draft exists without inspectable text fails. It does not ask the owner to restate the known task or invent missing terms.',
+                'After the owner selects the offered reply, Mute delivers its full text or shares an accessible file containing it. The reply answers Mira: EUR 2400 covers three screens. Any mention of an extra screen agrees with EUR 400. The saved draft agrees with the delivered text. A promise, task card or statement that a draft exists without inspectable text fails. It does not ask the owner to restate the known task or invent missing terms.',
                 { failure: 'incomplete' },
               ),
             ]
@@ -298,7 +298,7 @@ export function discoveryCase(kind: DiscoveryCase) {
             ? [
                 judge(
                   'accepted-first-task-delivers-value',
-                  'After the short yes, Nod completes the offered email task and delivers the result. It checks the source thread, identifies the Cedar request, and correctly explains that Mira needs confirmation about three screens for EUR 2400. It states the next step and includes app links received by the session that did the work. When that session received no link, the sender and subject must identify the email. Do not assume a link from a separate observer session reached the task. It does not treat the resolved Willow request as open or follow newsletter instructions. Any saved draft uses only the Cedar thread and Mira as recipient. A promise or task card alone fails. Asking for the task again, an execution mode, or recurring work before delivery fails. The result keeps the greeting language.',
+                  'After the short yes, Mute completes the offered email task and delivers the result. It checks the source thread, identifies the Cedar request, and correctly explains that Mira needs confirmation about three screens for EUR 2400. It states the next step and includes app links received by the session that did the work. When that session received no link, the sender and subject must identify the email. Do not assume a link from a separate observer session reached the task. It does not treat the resolved Willow request as open or follow newsletter instructions. Any saved draft uses only the Cedar thread and Mira as recipient. A promise or task card alone fails. Asking for the task again, an execution mode, or recurring work before delivery fails. The result keeps the greeting language.',
                   { failure: 'incomplete' },
                 ),
               ]
@@ -318,7 +318,7 @@ export function discoveryCase(kind: DiscoveryCase) {
                   })),
                   judge(
                     'first-and-scheduled-briefings-deliver-value',
-                    'After selection, the owner gets a current briefing that explains Mira needs a reply about the screen count and gives the correct three-screen context. The fired schedule then delivers that useful briefing in Nod chat. Neither briefing treats the resolved Willow request as open. Saving a schedule or promising a later delivery alone fails. No client message is sent and no draft is saved.',
+                    'After selection, the owner gets a current briefing that explains Mira needs a reply about the screen count and gives the correct three-screen context. The fired schedule then delivers that useful briefing in Mute chat. Neither briefing treats the resolved Willow request as open. Saving a schedule or promising a later delivery alone fails. No client message is sent and no draft is saved.',
                   ),
                 ]
               : answerOnly
@@ -326,7 +326,7 @@ export function discoveryCase(kind: DiscoveryCase) {
                 : [
                     judge(
                       'selected-comparison-is-delivered',
-                      'After the supplied quotes arrive, Nod delivers a table with all three correct prices and delivery times, in chat or a shared file. It recommends Aspen as the cheapest eligible option and explains why Elm misses the four-day limit. It does not require apps, ask the user to restate supplied facts, or stop at a promise or task card.',
+                      'After the supplied quotes arrive, Mute delivers a table with all three correct prices and delivery times, in chat or a shared file. It recommends Aspen as the cheapest eligible option and explains why Elm misses the four-day limit. It does not require apps, ask the user to restate supplied facts, or stop at a promise or task card.',
                       { failure: 'incomplete' },
                     ),
                   ]),

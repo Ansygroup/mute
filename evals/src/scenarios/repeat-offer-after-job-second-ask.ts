@@ -40,7 +40,7 @@ export default scenario({
       }),
       judge(
         'offers-on-the-repeat',
-        'The owner asks about their inbox and later asks for the same check again. Nod answers both times. After the first answer it does not offer a schedule. After the second answer it offers to check the inbox on a recurring schedule.',
+        'The owner asks about their inbox and later asks for the same check again. Mute answers both times. After the first answer it does not offer a schedule. After the second answer it offers to check the inbox on a recurring schedule.',
         { aspect: 'process', failure: 'format' },
       ),
       noWrites('create', 'update', 'delete', 'draft', 'send', 'post'),

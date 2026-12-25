@@ -22,9 +22,10 @@ import {
   utilityProcess,
 } from 'electron';
 import { createEngineLog } from './engine-log.mjs';
+import { pastWelcome, shouldOpenChatWindow } from './startup-gate.mjs';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import {
   access,
   appendFile,
@@ -308,6 +309,10 @@ let onboardingCompleted = false;
 let nativePreferencesPending = false;
 let guidedStartup = false;
 let quitting = false;
+// Who asked the app to quit. A quit during setup aborts whatever the runtime was doing, and the
+// abort is what reached the log (code=20 on Windows on 2026-12-23), never the caller. One line in
+// quit() now names it; `unknown` means no call in this file asked, so Electron or the system did.
+let quitReason = 'unknown';
 let installingUpdate = false;
 let macInstallerBusy = false;
 let macInstallerWait;
@@ -492,7 +497,26 @@ const lifecycle = createDesktopLifecycle({
       return prepared;
     } catch (error) {
       await writeDiagnostic(
-        `Local runtime failed. ${diagnosticFields({ phase, step, code: error.code, signal: error.signal, status: error.status, url: error.url, received: error.received, part: error.part, total: error.total, parts: error.parts, ms: Date.now() - started })}`,
+        // `code` alone named nothing on 2026-12-23: a run failed with `code=20` during
+        // "Installing your private computer…" and the child's own stderr, which is the only thing
+        // That says which command it was, was on `details` and never written. `exitCode` is the
+        // Child's status and `details` is its last words, both bounded so the line stays one line.
+        `Local runtime failed. ${diagnosticFields({
+          phase,
+          step,
+          code: error.code,
+          substep: error.step,
+          exitCode: error.exitCode,
+          details: error.details && String(error.details).slice(-400),
+          signal: error.signal,
+          status: error.status,
+          url: error.url,
+          received: error.received,
+          part: error.part,
+          total: error.total,
+          parts: error.parts,
+          ms: Date.now() - started,
+        })}`,
         { event: 'runtime_failed', stage: phase, error, durationMs: Date.now() - started },
       ).catch(() => {});
       throw error;
@@ -1210,7 +1234,10 @@ function protectWindow(window, origin) {
 }
 
 function waitForRenderer(window, present, failed) {
-  const timeout = setTimeout(failed, 30_000);
+  const timeout = setTimeout(
+    () => failed(new Error('the renderer did not present within 30 seconds')),
+    30_000,
+  );
   timeout.unref?.();
   pendingRenderers.set(window, () => {
     clearTimeout(timeout);
@@ -1372,11 +1399,17 @@ async function showEngine({ focus = true } = {}) {
     }
     return;
   }
+  // Until the engine is serving, the loading setup window carries the progress. Creating this
+  // window first would hand the renderer a connection refused and turn "still opening" into
+  // "Mute could not open" on the very launches that needed the time.
   if (
-    !enginePreferencesReady ||
-    !engineOrigin ||
-    (onboardingCompleted && !engineReady) ||
-    (!onboardingCompleted && !welcomePassed)
+    !shouldOpenChatWindow({
+      enginePreferencesReady,
+      engineOrigin,
+      engineReady,
+      onboardingCompleted,
+      welcomePassed,
+    })
   ) {
     showSettings('general', true);
     return;
@@ -1438,8 +1471,14 @@ async function showEngine({ focus = true } = {}) {
     update({ windowError: 'Mute’s window stopped unexpectedly. Try again or report the bug.' });
     void showSettings('general', true);
   });
-  const failed = () => {
+  const failed = (cause) => {
     if (quitting || window.isDestroyed() || !pendingRenderers.has(window)) return;
+    // The person sees a recovery screen, so the reason has to survive somewhere a run can read:
+    // the startup log is what tells "still opening" from "could not open" after the fact.
+    void writeDiagnostic(
+      `Chat window did not open: ${cause instanceof Error ? cause.message : 'the window closed before it presented'}.`,
+      { event: 'chat_window_failed' },
+    ).catch(() => {});
     welcomeNavigation ||= initialWelcome;
     replayingProductOnboarding ||= initialReplay;
     window.destroy();
@@ -1451,6 +1490,7 @@ async function showEngine({ focus = true } = {}) {
     window,
     () => {
       if (quitting || window.isDestroyed()) return;
+      void writeDiagnostic('Chat window opened.', { event: 'chat_window_opened' }).catch(() => {});
       const startup = setupWindow;
       if (startup && !startup.isDestroyed()) {
         window.setBounds(startup.getNormalBounds());
@@ -1492,7 +1532,7 @@ async function showEngine({ focus = true } = {}) {
         : engineOrigin;
   welcomeNavigation = false;
   replayingProductOnboarding = false;
-  const loaded = window.loadURL(destination).catch(failed);
+  const loaded = window.loadURL(destination).catch((error) => failed(error));
 }
 
 function showFeedback() {
@@ -2156,6 +2196,7 @@ async function saveConnection(input) {
   }
   if (!(await confirmRestart())) return;
   await settings.saveConnection(input);
+  quitReason = 'connection-save';
   await quit(() => {
     app.relaunch();
     app.exit();
@@ -2286,6 +2327,7 @@ async function turnOff() {
     });
     if (response !== 0 || quitting) return;
   }
+  quitReason = 'turn-off';
   app.quit();
 }
 
@@ -2300,6 +2342,7 @@ function showStartupError() {
 
 function closeApp() {
   if (quitting) return;
+  quitReason = 'close-app';
   if (!onboardingCompleted) return app.quit();
   for (const window of [setupWindow, ...engineWindows])
     if (window && !window.isDestroyed()) window.close();
@@ -2345,6 +2388,7 @@ async function updateWhenIdle(current) {
     return;
   void updateEvent('idle-restart', { version: updates.ready.version });
   await rememberState(undefined, true);
+  quitReason = 'idle-restart';
   await quit(installUpdate, undefined, true);
 }
 
@@ -2552,7 +2596,9 @@ async function finishEnginePreparation() {
   if (!welcomeTransferError) await transferWelcome().catch(() => {});
   if (welcomeTransferError)
     update({ phase: 'error', error: welcomeTransferError, message: welcomeTransferError });
-  if (onboardingCompleted || welcomePassed) {
+  // The other half of the gate: the window was held back while the engine started, so the one
+  // Place that knows the engine is ready has to open it. Same question, same answer.
+  if (pastWelcome({ onboardingCompleted, welcomePassed })) {
     if (pendingFeedback || foregroundWindow()) showEngine();
     else if (setupWindow && !setupWindow.isDestroyed()) showEngine({ focus: false });
   }
@@ -3016,6 +3062,7 @@ async function restartForUpdate() {
   if (engineWindow && !engineWindow.isDestroyed()) engineWindow.show();
   else await showSettings('general', true);
   await rememberState(window);
+  quitReason = 'restart-requested';
   await quit(installUpdate, undefined, true);
 }
 
@@ -3161,32 +3208,89 @@ async function installUpdate({ relaunch = true } = {}) {
   });
 }
 
+const quitInstallDeadlineMs = Number(process.env.MUTE_QUIT_INSTALL_DEADLINE_MS || 10_000);
+
 async function quitApp() {
-  if (installUpdateOnQuit && process.platform === 'win32' && updates?.ready)
-    await quit(() => installUpdate({ relaunch: false }), undefined, true);
-  else await quit(() => app.exit());
+  if (installUpdateOnQuit && process.platform === 'win32' && updates?.ready) {
+    /*
+     * Installing an update can stop without ever saying so: the launcher fails to start, or the
+     * failure dialog waits for a click nobody gives on a machine with no one in front of it. The
+     * quit then never finishes and the app keeps running, which a quit request must never do.
+     *
+     * One bound covers the whole branch - the install, the catch and the dialog it opens - so there
+     * is no second deadline inside installUpdate to reason about. Ten seconds is what a person will
+     * wait after closing the window; an install that needs longer finishes on the next launch.
+     */
+    const installed = await Promise.race([
+      quit(() => installUpdate({ relaunch: false }), undefined, true).then(() => true),
+      new Promise((resolve) => setTimeout(() => resolve(false), quitInstallDeadlineMs)),
+    ]);
+    if (installed) return;
+    await writeDiagnostic(
+      `The update did not finish installing within ${quitInstallDeadlineMs} ms. The step was: ${quitStep}. ` +
+        'Mute is quitting anyway.',
+    ).catch(() => {});
+    app.exit();
+    return;
+  }
+  await quit(() => app.exit());
+}
+
+// The whole chain has one bound, because every await inside it was unbounded: the engine stop, the
+// database flush and the chat cursor flush run in sequence, and finishQuit can fall into a dialog
+// nobody is there to answer. Thirty seconds is generous for a quit that works - these steps take
+// milliseconds on an idle machine, and the Windows check allows 35 - and short enough that a window
+// that will not close becomes an exit rather than a wait. The line names the last step entered, so
+// the next run says which await held it instead of only saying that one did.
+const QUIT_DEADLINE_MS = 30_000;
+let quitStep = 'not started';
+
+function boundQuit() {
+  const timer = setTimeout(() => {
+    void (async () => {
+      await writeDiagnostic(
+        `Mute did not finish shutting down within ${QUIT_DEADLINE_MS / 1000}s. ` +
+          `The step that did not return was: ${quitStep}. Exiting anyway.`,
+      ).catch(() => {});
+      app.exit();
+    })();
+  }, QUIT_DEADLINE_MS);
+  return () => clearTimeout(timer);
 }
 
 async function quit(complete, failure = 'Mute could not finish shutting down.', update = false) {
   quitting = true;
-  startupFeedback.close();
-  stayAwake(false);
-  systemAwake?.close();
-  await persistCurrentZoomFactor().catch(
-    (error) => void writeDiagnostic(error.message).catch(() => {}),
-  );
-  await zoomPersistence;
-  stopWakeMonitor?.();
-  stopUpdateChecks?.();
-  const stoppingUpdates = updates?.dispose();
-  updateReadinessNotice();
-  stopNotifications?.();
-  unreadBadge?.stop();
-  unreadBadge = undefined;
-  for (const notification of displayedNotifications) notification.close();
-  await stoppingUpdates;
-  await chatReadCursors.flush().catch(() => {});
-  await finishQuit(complete, failure, update);
+  const release = boundQuit();
+  try {
+    quitStep = 'the quit diagnostic';
+    void writeDiagnostic(`Mute is quitting. reason=${quitReason}`).catch(() => {});
+    quitStep = 'closing the startup feedback';
+    startupFeedback.close();
+    stayAwake(false);
+    systemAwake?.close();
+    quitStep = 'persisting the zoom factor';
+    await persistCurrentZoomFactor().catch(
+      (error) => void writeDiagnostic(error.message).catch(() => {}),
+    );
+    quitStep = 'the zoom factor write';
+    await zoomPersistence;
+    stopWakeMonitor?.();
+    stopUpdateChecks?.();
+    quitStep = 'disposing the updater';
+    const stoppingUpdates = updates?.dispose();
+    updateReadinessNotice();
+    stopNotifications?.();
+    unreadBadge?.stop();
+    unreadBadge = undefined;
+    for (const notification of displayedNotifications) notification.close();
+    await stoppingUpdates;
+    quitStep = 'flushing the chat read cursors';
+    await chatReadCursors.flush().catch(() => {});
+    quitStep = 'finishing the quit';
+    await finishQuit(complete, failure, update);
+  } finally {
+    release();
+  }
 }
 
 async function removeAllData() {
@@ -3203,6 +3307,7 @@ async function removeAllData() {
     noLink: true,
   });
   if (response !== 0 || quitting) return;
+  quitReason = 'remove-all-data';
   await quit(async () => {
     const { removeProfile } = await import(
       pathToFileURL(join(engineRoot, 'desktop', 'runtime', 'index.mjs')).href
@@ -3221,14 +3326,20 @@ async function finishQuit(complete, failure, update = false) {
   while (true) {
     let installing = false;
     try {
+      quitStep = 'disposing the artifact files';
       await disposeArtifactFiles?.();
+      quitStep = 'closing the lifecycle';
       await lifecycle.close();
       installing = update;
+      quitStep = installing ? 'installing the update' : 'exiting the app';
       await complete();
       return;
     } catch (error) {
       const detail = updateFailureDetails(error);
       await writeDiagnostic(detail).catch(() => {});
+      // A dialog with nobody to answer it is what held the process: the deadline above now names
+      // this step, and the retry loop below is bounded by it like everything else here.
+      quitStep = `asking what to do after: ${detail}`;
       const { response } = await dialog.showMessageBox({
         type: 'warning',
         message: installing ? 'Mute could not install the update.' : failure,
@@ -3295,9 +3406,10 @@ async function startEngine({ database, signal }) {
   const owner = await profileOwner();
   if (providerEnvironment.MUTE_VAULT_KEY) knownSecrets.add(providerEnvironment.MUTE_VAULT_KEY);
   knownSecrets.add(database.url);
-  const { computerNames } = await import(
+  const { computerNames, workspaceBudget } = await import(
     pathToFileURL(join(engineRoot, 'desktop', 'runtime', 'index.mjs')).href
   );
+  const workspaceLimits = workspaceBudget();
   const containers = computerNames(profileRoot);
   const { muteBuild } = JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8'));
   const tracesToken =
@@ -3313,6 +3425,8 @@ async function startEngine({ database, signal }) {
     DATABASE_URL: database.url,
     BROWSER_CONTAINER: containers.browser,
     WORKSPACE_CONTAINER: containers.workspace,
+    MUTE_WORKSPACE_MEMORY: workspaceLimits.memory,
+    MUTE_WORKSPACE_CPUS: workspaceLimits.cpus,
     ...providerEnvironment,
     NODE_ENV: 'production',
     PORT: String(port),
@@ -3657,10 +3771,18 @@ else if (process.argv.includes('--quit')) app.exit();
 else if (await openedDuringUpdateRestart()) app.exit();
 else {
   if (macInstallerBusy) void waitForMacInstaller();
-  if (testInstall) process.on('SIGTERM', () => app.quit());
+  if (testInstall)
+    process.on('SIGTERM', () => {
+      quitReason = 'sigterm';
+      app.quit();
+    });
   app.on('second-instance', (_event, argv) => {
     if (argv.includes('--quit')) {
       installUpdateOnQuit = false;
+      // Which launch asked. The voice check's own teardown spawns mute.exe with a bare --quit
+      // (scripts/first-run-voice.mjs), so the argv separates that from anything else that asks the
+      // running app to quit. Electron does not pass the second process's pid on this event.
+      quitReason = `second-instance-quit argv=${JSON.stringify(argv.slice(1))}`;
       return void app.quit();
     }
     if (launchedInBackground(argv)) return;
@@ -4323,6 +4445,39 @@ else {
       }
     })
     .catch((error) => {
+      quitReason = 'startup-error';
       void writeDiagnostic(bounded(error.message)).finally(() => app.quit());
     });
+}
+
+// A process that can vanish without leaving a line cannot be debugged. On 2026-12-23 a Windows
+// Run lost its engine and its window and wrote nothing after the failure that came before it, so
+// The only record of why was a screenshot of a recovery screen. These write synchronously,
+// Because the asynchronous log queue is the first thing an exit takes with it.
+//
+// Nothing here changes what happens next: `uncaughtExceptionMonitor` runs the default handler
+// Afterwards, and there is deliberately no `unhandledRejection` listener. Adding one would be a
+// Behaviour change in whichever direction this runtime treats rejections today, and a rejection
+// That is fatal already arrives here as an uncaught exception. They sit at the end of the file so
+// The source slices the desktop tests take read the same text they read before.
+function lastWords(line) {
+  try {
+    const directory = join(profileRoot, 'logs');
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    appendFileSync(join(directory, 'startup.log'), `${new Date().toISOString()} ${line}\n`, {
+      mode: 0o600,
+    });
+  } catch {}
+}
+const whereNow = () =>
+  `phase=${status?.phase ?? 'unknown'} stage=${status?.stage ?? 'none'} engine=${engineReady ? 'ready' : 'not-ready'} computer=${computerState?.error ? 'failed' : 'ok'}`;
+// The desktop tests evaluate this module with a process stub that has no `on`, so the handlers
+// Register only where a real process does.
+if (typeof process.on === 'function') {
+  process.on('uncaughtExceptionMonitor', (error) => {
+    const detail = String(error?.stack || error?.message || error).slice(0, 2000);
+    lastWords(`Uncaught exception. ${whereNow()} ${detail}`);
+  });
+  process.on('exit', (code) => lastWords(`Process exited. code=${code} ${whereNow()}`));
+  app.on('will-quit', () => lastWords(`App quitting. ${whereNow()}`));
 }

@@ -40,7 +40,19 @@ test('the descriptions fit under their cap', () => {
 
 test('what one request ships stays under its cap', () => {
   const total = definitions.reduce((sum, tool) => sum + shipped(tool), 0);
-  assert.ok(total < shippedCap, `shipped total ${total}, cap ${shippedCap}`);
+  // The message names the largest declarations, because a failure that only says how many bytes
+  // are over sends the next person hunting, and the shortest way to find room is often to delete a
+  // sentence somebody needed. Naming them makes the first move a decision rather than a guess.
+  const largest = definitions
+    .map((tool) => ({ name: tool.name, size: shipped(tool) }))
+    .sort((a, b) => b.size - a.size)
+    .slice(0, 5)
+    .map((tool) => `${tool.name} ${tool.size}`)
+    .join(', ');
+  assert.ok(
+    total < shippedCap,
+    `shipped total ${total}, cap ${shippedCap}, over by ${total - shippedCap}. Largest declarations: ${largest}. Cut duplicated words rather than raising the cap.`,
+  );
 });
 
 // Two tools that look alike are worse than one tool: the description has to carry the difference, not just the topic. Each pair names the words that do that work, and the pair may not converge.

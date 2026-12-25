@@ -1,5 +1,10 @@
 import { useId, useState } from 'react';
-import type { PermissionRule, PermissionRuleEffect } from '../../shared/permission-rules';
+import {
+  namesCommand,
+  qualifierProblem,
+  type PermissionRule,
+  type PermissionRuleEffect,
+} from '../../shared/permission-rules';
 import { api } from '../lib/api';
 import { usePageData } from '../hooks/use-page-data';
 import { Button, Field, Input, Loading, Notice } from './ui';
@@ -35,6 +40,12 @@ export function RulesSettings() {
   const id = useId();
 
   async function addRule() {
+    // A blank command on an Allow rule is the one shape this page must not save: it reads like a
+    // narrow permission and covers every command of the action.
+    if (problem) {
+      setError(problem);
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -74,6 +85,8 @@ export function RulesSettings() {
   }
 
   const rules = data?.rules ?? [];
+  const needsCommand = namesCommand(action);
+  const problem = qualifierProblem({ effect, action, qualifier });
   return (
     <div className="rules-settings">
       <p className="field-hint">
@@ -150,11 +163,20 @@ export function RulesSettings() {
             ))}
           </datalist>
         </Field>
-        <Field label="Only for this exact command (optional)">
+        <Field
+          label={`Only for this exact command (${needsCommand ? 'required' : 'optional'})`}
+          hint={
+            needsCommand
+              ? 'An Allow rule here has to name the one command it covers. Without it the rule would allow every command the action runs, including a delete, which turns the ask off.'
+              : undefined
+          }
+        >
           <Input
             id={`${id}-qualifier`}
             value={qualifier}
             disabled={busy}
+            required={needsCommand}
+            aria-invalid={needsCommand && !qualifier.trim() ? true : undefined}
             maxLength={500}
             placeholder="e.g. git status"
             onChange={(event) => setQualifier(event.target.value)}
@@ -178,7 +200,7 @@ export function RulesSettings() {
             onChange={(event) => setExpiresAt(event.target.value)}
           />
         </Field>
-        <Button type="submit" disabled={busy || !action.trim()}>
+        <Button type="submit" disabled={busy || !action.trim() || Boolean(problem)}>
           Add rule
         </Button>
       </form>

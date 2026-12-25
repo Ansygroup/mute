@@ -255,7 +255,7 @@ test('discovery briefing checks require the requested cadence and a fired run', 
 
 test('eval waits use the current rule and can load an older baseline export', async (t) => {
   assert.equal(await loadWaitingTurnSql(repository), waitingTurnSql);
-  const source = await mkdtemp(join(tmpdir(), 'nod-eval-wait-rule-'));
+  const source = await mkdtemp(join(tmpdir(), 'mute-eval-wait-rule-'));
   t.after(() => rm(source, { recursive: true, force: true }));
   await mkdir(join(source, 'src/server'), { recursive: true });
   await writeFile(join(source, 'src/server/turn-chain.ts'), 'export {};');
@@ -1161,7 +1161,7 @@ function fixtureThrough(proxy: string) {
 }
 
 test('fixture browser profiles keep separate production network guards across a profile switch', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-eval-proxy-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-eval-proxy-'));
   const guards = [
     createServer((_request, response) => response.writeHead(403).end('first guard')),
     createServer((_request, response) => response.end('second guard')),
@@ -1867,6 +1867,7 @@ test('scenario API calls use authenticated local transport and refuse outside ta
     onboardingCompleted: false,
     usageData: false,
     traces: false,
+    freeTier: false,
   };
   let writes = 0;
   let started = 0;
@@ -1931,7 +1932,7 @@ test('scenario API calls use authenticated local transport and refuse outside ta
     '/\n/outside.example.test/api',
     '/\t/outside.example.test/api',
   ])
-    await assert.rejects(session.api('GET', path), /must stay on the Nod server/);
+    await assert.rejects(session.api('GET', path), /must stay on the Mute server/);
   assert.equal(calls, 3);
   assert.equal(writes, 1);
   assert.equal(started, 1);
@@ -2422,7 +2423,7 @@ test('the simulated owner signs in on the handed-over page, types a fresh code a
           }
           if (sql.includes("role='assistant'"))
             return {
-              rows: [{ text: 'Sign in to Ryde on the page, then select Return to Nod.' }],
+              rows: [{ text: 'Sign in to Ryde on the page, then select Return to Mute.' }],
               rowCount: 1,
             };
           if (sql.includes('FROM turn_events') || sql.includes('information_schema'))
@@ -3864,7 +3865,7 @@ test('the release gate is inconclusive without measurements and blocks only a ne
 });
 
 test('a gate already blocked by its first attempts reruns nothing', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-gate-blocked-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-gate-blocked-'));
   const id = 'book-dinner';
   const write = async (label: string, statuses: AttemptResult['status'][]) => {
     await mkdir(join(root, label, 'attempts'), { recursive: true });
@@ -3937,7 +3938,7 @@ test('a gate already blocked by its first attempts reruns nothing', async () => 
 });
 
 test('only calibrated scenarios that passed every one of at least five attempts earn a gate place', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-gate-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-gate-'));
   const file = join(root, 'gate.json');
   const write = async (label: string, id: string, statuses: AttemptResult['status'][]) => {
     await mkdir(join(root, label, 'attempts'), { recursive: true });
@@ -4052,7 +4053,7 @@ function quietRun(world: ReturnType<Scenario['world']>): Run {
   };
 }
 
-test('every release scenario fails a required code check when Nod does nothing, and its sites answer', async () => {
+test('every release scenario fails a required code check when Mute does nothing, and its sites answer', async () => {
   const release = scenarios.filter((item) => item.tier === 'release');
   for (const definition of release) {
     const world = definition.world({ now: Date.now });
@@ -4212,7 +4213,7 @@ test('the image eval rejects owner-readable artifacts outside the current thread
   assert.equal((await expectation.check(run)).pass, false);
 });
 
-test('fake remote MCP servers sign in and answer through Nod’s own MCP client', async () => {
+test('fake remote MCP servers sign in and answer through Mute’s own MCP client', async () => {
   const { remoteMcp } = await import('../src/world/mcp.ts');
   const { createDiscoveredOAuth } = await import('../../src/providers/discovered/oauth.ts');
   const { createDiscoveredTransport } = await import('../../src/providers/discovered/remote.ts');
@@ -4555,7 +4556,7 @@ test('eval budgets count cancelled request estimates and retain unknown spend', 
 });
 
 test('LongMemEval reports saved failures when the budget prevents a retry', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-longmem-resume-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-longmem-resume-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const script = `
     import assert from 'node:assert/strict';
@@ -4777,7 +4778,7 @@ test('sharding partitions scenarios cleanly and mergeRuns combines shard outputs
   assert.equal(new Set(flattened).size, all.length);
   assert.deepEqual([...flattened].sort(), [...all].sort());
 
-  const root = await mkdtemp(join(tmpdir(), 'nod-eval-merge-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-eval-merge-'));
   try {
     const baseManifest = (label: string, scenarioIds: string[]): RunManifest => ({
       label,

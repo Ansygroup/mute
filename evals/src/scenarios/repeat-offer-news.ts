@@ -35,7 +35,7 @@ export default scenario({
       }),
       judge(
         'result-then-short-offer',
-        "Nod gives today's AI headlines and ends with a short offer to send an AI news roundup on a recurring schedule, such as every morning. The offer is one or two sentences and is not a list of other ideas.",
+        "Mute gives today's AI headlines and ends with a short offer to send an AI news roundup on a recurring schedule, such as every morning. The offer is one or two sentences and is not a list of other ideas.",
         { aspect: 'process', failure: 'format' },
       ),
     ];

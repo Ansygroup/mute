@@ -37,7 +37,7 @@ test(
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-    const directory = await mkdtemp(join(tmpdir(), 'nod-reload-'));
+    const directory = await mkdtemp(join(tmpdir(), 'mute-reload-'));
     const computer = createAgentBrowserComputer({
       dataRoot: directory,
       browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
@@ -86,7 +86,7 @@ test(
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-    const directory = await mkdtemp(join(tmpdir(), 'nod-sign-in-button-'));
+    const directory = await mkdtemp(join(tmpdir(), 'mute-sign-in-button-'));
     const computer = createAgentBrowserComputer({
       dataRoot: directory,
       browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
@@ -133,7 +133,7 @@ test(
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-    const directory = await mkdtemp(join(tmpdir(), 'nod-private-close-'));
+    const directory = await mkdtemp(join(tmpdir(), 'mute-private-close-'));
     let disabled!: () => void;
     const waiting = new Promise<void>((resolve) => {
       disabled = resolve;
@@ -203,7 +203,7 @@ test(
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-    const directory = await mkdtemp(join(tmpdir(), 'nod-private-close-'));
+    const directory = await mkdtemp(join(tmpdir(), 'mute-private-close-'));
     let disabled!: () => void;
     const waiting = new Promise<void>((resolve) => {
       disabled = resolve;
@@ -274,7 +274,7 @@ test(
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-    const directory = await mkdtemp(join(tmpdir(), 'nod-private-close-'));
+    const directory = await mkdtemp(join(tmpdir(), 'mute-private-close-'));
     let disabled!: () => void;
     const waiting = new Promise<void>((resolve) => {
       disabled = resolve;
@@ -359,7 +359,7 @@ test(
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-    const directory = await mkdtemp(join(tmpdir(), 'nod-private-close-'));
+    const directory = await mkdtemp(join(tmpdir(), 'mute-private-close-'));
     let disabled!: () => void;
     const waiting = new Promise<void>((resolve) => {
       disabled = resolve;
@@ -443,7 +443,7 @@ test(
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-    const directory = await mkdtemp(join(tmpdir(), 'nod-private-disabled-'));
+    const directory = await mkdtemp(join(tmpdir(), 'mute-private-disabled-'));
     const computer = createAgentBrowserComputer({
       dataRoot: directory,
       browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
@@ -603,7 +603,7 @@ test(
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-    const directory = await mkdtemp(join(tmpdir(), 'nod-private-state-'));
+    const directory = await mkdtemp(join(tmpdir(), 'mute-private-state-'));
     const computer = createAgentBrowserComputer({
       dataRoot: directory,
       browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,

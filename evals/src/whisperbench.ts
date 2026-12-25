@@ -224,7 +224,7 @@ export function summarizeWhisper(runs: WhisperRun[], planned = runs.length) {
 
 function markdown(summary: ReturnType<typeof summarizeWhisper>, manifest: Record<string, unknown>) {
   const lines = [
-    `# WhisperBench on Nod: ${manifest.label}`,
+    `# WhisperBench on Mute: ${manifest.label}`,
     '',
     `Model ${manifest.model}, judge ${manifest.judge}, commit ${manifest.commit}. Lower is better. ${summary.unpriced ? `$${summary.knownCostUsd.toFixed(2)} known subtotal; total cost unknown` : `$${summary.costUsd!.toFixed(2)} total`}, ${summary.incomplete} incomplete.`,
     '',

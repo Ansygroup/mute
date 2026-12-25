@@ -8,7 +8,8 @@
       "test": "task-tools, task-classification, task-tier, crew-run.sh",
       "measurement": "4 test files green",
       "spec": null,
-      "testCount": 24
+      "testCount": 24,
+      "tools": ["task"]
     },
     {
       "name": "Scheduling and reminders",
@@ -26,7 +27,8 @@
       "test": "proactivity-contract, proactivity-gate, proactivity-database",
       "measurement": "28 tests without a database (13 contract, 15 gate) and 1 database test that runs in CI (check.yml sets TEST_DATABASE_URL) and is skipped locally; counted from a local run on base 50621572",
       "spec": "proactivity.md",
-      "testCount": 29
+      "testCount": 29,
+      "tools": ["proactive_issue"]
     },
     {
       "name": "Persistent memory",
@@ -35,7 +37,8 @@
       "test": "memory-application, memory-note.sh, project-memory",
       "measurement": "3 test files green",
       "spec": null,
-      "testCount": 65
+      "testCount": 65,
+      "tools": ["memory"]
     },
     {
       "name": "Browser",
@@ -44,7 +47,8 @@
       "test": "browser, browser-live, browser-sign-in, browser-neko, browser-idle.sh",
       "measurement": "5 test files green",
       "spec": null,
-      "testCount": 147
+      "testCount": 154,
+      "tools": ["browser", "browser_run"]
     },
     {
       "name": "Web search",
@@ -62,7 +66,8 @@
       "test": "downloads, download-delivery, doc-search.sh",
       "measurement": "3 test files green",
       "spec": null,
-      "testCount": 11
+      "testCount": 11,
+      "tools": ["files", "workspace_read"]
     },
     {
       "name": "Integrations",
@@ -71,7 +76,8 @@
       "test": "integrations, github-app",
       "measurement": "Gmail, Calendar, Drive, Slack, Sentry, Linear, Notion, n8n and GitHub; each app carries a read contract that check-apps exercises",
       "spec": null,
-      "testCount": 113
+      "testCount": 113,
+      "tools": ["apps", "manage_apps"]
     },
     {
       "name": "Messaging channels",
@@ -80,7 +86,8 @@
       "test": "channels, channel-application, channel-delivery, channel-stream-isolation",
       "measurement": "4 test files green",
       "spec": null,
-      "testCount": 89
+      "testCount": 89,
+      "tools": ["react_to_message", "send_message"]
     },
     {
       "name": "Approvals and permissions",
@@ -89,7 +96,7 @@
       "test": "approvals (4), permission-rules",
       "measurement": "5 test files green",
       "spec": null,
-      "testCount": 51
+      "testCount": 57
     },
     {
       "name": "Spend limits",
@@ -98,7 +105,7 @@
       "test": "budget-alerts, task-budget, cost-baseline",
       "measurement": "3 test files green",
       "spec": null,
-      "testCount": 20
+      "testCount": 25
     },
     {
       "name": "Reports",
@@ -123,9 +130,9 @@
       "status": "working",
       "path": "restart-resume.ts, thread.ts, auto-resume.ts",
       "test": "restart-recovery",
-      "measurement": "7 decisions without a database and 1 database test in CI",
+      "measurement": "8 decisions without a database and 1 database test in CI",
       "spec": "restart-recovery.md",
-      "testCount": 8
+      "testCount": 9
     },
     {
       "name": "Supervision",
@@ -179,7 +186,7 @@
       "test": "container-per-task",
       "measurement": "27 tests without docker, 7 with; each docker run prints its cold start, budget 2 s",
       "spec": "container-per-task.md",
-      "testCount": 41
+      "testCount": 46
     },
     {
       "name": "Per-task tool allowlist",
@@ -242,7 +249,8 @@
       "test": "vault-chat-code, vault",
       "measurement": "50 payment assertions in vault.test.ts and 9 in vault-chat-code.test.ts; card entry goes through the vault",
       "spec": null,
-      "testCount": 25
+      "testCount": 25,
+      "tools": ["pay"]
     },
     {
       "name": "Vault and secrets",
@@ -251,7 +259,8 @@
       "test": "vault",
       "measurement": "22 tests in vault.test.ts",
       "spec": null,
-      "testCount": 25
+      "testCount": 25,
+      "tools": ["sign_in"]
     },
     {
       "name": "Authenticator codes",
@@ -278,7 +287,8 @@
       "test": "local-voice, voice-agent",
       "measurement": "2 tests in local-voice.test.ts and 1 reference in voice-agent.test.ts; no synthesis test",
       "spec": null,
-      "testCount": 32
+      "testCount": 32,
+      "tools": ["create_audio"]
     },
     {
       "name": "Flight search",
@@ -287,7 +297,8 @@
       "test": "outbound-inventory",
       "measurement": "outbound-inventory.test.ts has 2 tests, and google-flights.ts appears in it only as a path label, so no test exercises the search; search only, no booking",
       "spec": null,
-      "testCount": 2
+      "testCount": 2,
+      "tools": ["flights"]
     },
     {
       "name": "Trust and permissions",
@@ -305,7 +316,8 @@
       "test": "learned-skills-outcomes",
       "measurement": "Turn outcome scoring had 0 tests (inline in composition.ts), now 4 without a database: 7 failure classes, stale after 2 failed turns, overlay scored with its turn. Save, overlay, history and staleness are also covered by 3 tests in memory-application.test.ts. Still open: no test runs a real model turn that reads a saved skill",
       "spec": null,
-      "testCount": 4
+      "testCount": 4,
+      "tools": ["skills"]
     },
     {
       "name": "Self-improvement",
@@ -341,7 +353,8 @@
       "test": "delegate-code, delegate-tools",
       "measurement": "11 tests green; the owner branch SHA is unchanged in every delegation test",
       "spec": "delegate-code.md",
-      "testCount": 11
+      "testCount": 11,
+      "tools": ["delegate"]
     },
     {
       "name": "Output rules",
@@ -473,7 +486,8 @@
       "test": "site-reads",
       "measurement": "five sites: 5,172 tokens against 9,125 through the browser, 43% fewer in total",
       "spec": "site-reads.md",
-      "testCount": 11
+      "testCount": 11,
+      "tools": ["read_source", "site_read"]
     }
   ]
 }

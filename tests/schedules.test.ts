@@ -1900,6 +1900,43 @@ test(
           clock = before;
         },
       );
+      await t.test(
+        'a recurring fire that comes due while the last run is still going is recorded, not lost',
+        async () => {
+          const before = clock;
+          const schedule = await create({ cron: '*/15 * * * *' });
+          const first = await jobFor(schedule.id);
+          clock = new Date(first.data.scheduledFor);
+          await deliver([first]);
+          const [started] = await runs(schedule.id);
+          assert.equal(started!.scheduleId, schedule.id);
+          // The first run's turn is still queued, so the next fire has nowhere to run.
+          const second = await jobFor(schedule.id);
+          clock = new Date(second.data.scheduledFor);
+          await deliver([second]);
+          assert.equal((await runs(schedule.id)).length, 1);
+          await db.pool.query("UPDATE turns SET status='succeeded' WHERE id=$1", [started!.turnId]);
+          const third = await jobFor(schedule.id);
+          clock = new Date(third.data.scheduledFor);
+          await deliver([third]);
+          const [next] = await runs(schedule.id);
+          const { skipped } = (
+            await db.pool.query('SELECT skipped FROM schedule_runs WHERE turn_id=$1', [
+              next!.turnId,
+            ])
+          ).rows[0];
+          assert.deepEqual(
+            skipped.map((skip: { at: string; reason: string }) => skip.reason),
+            ['running'],
+          );
+          assert.deepEqual(
+            skipped.map((skip: { at: string }) => skip.at),
+            [second.data.scheduledFor],
+          );
+          await request('DELETE', `/api/schedules/${schedule.id}`);
+          clock = before;
+        },
+      );
       await t.test('renaming a schedule keeps the skips recorded for its next run', async () => {
         const before = clock;
         const schedule = await create({ cron: '*/15 * * * *' });
@@ -2610,7 +2647,7 @@ test(
 test('scheduled controls reconcile pause and delete after a client timeout', async (t) => {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-    url: 'https://nod.example.test/',
+    url: 'https://mute.example.test/',
     pretendToBeVisual: true,
   });
   const globals = {
@@ -2982,7 +3019,7 @@ test('scheduled controls reconcile pause and delete after a client timeout', asy
 test('waiting scheduled runs open their pending question without starting another run (LAB-1215)', async (t) => {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-    url: 'https://nod.example.test/tasks',
+    url: 'https://mute.example.test/tasks',
     pretendToBeVisual: true,
   });
   const globals = {

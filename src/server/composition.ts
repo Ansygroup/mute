@@ -27,6 +27,7 @@ import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { isEnterKey } from '../shared/browser-keys.ts';
+import { cardPayload } from '../shared/autonomy.ts';
 import { z } from 'zod';
 import {
   appConfirmation,
@@ -35,6 +36,7 @@ import {
   type RuntimeObservation,
 } from '../ports/agent.ts';
 import {
+  answersText,
   apiKeyConnectionProviders,
   checkEffort,
   modelProviderInfo,
@@ -89,6 +91,11 @@ import { createDecisionModel, createOpenRouterDecisionCatalog } from '../provide
 import type { SpeechProvider, LocalSpeechControls } from '../ports/speech.ts';
 import { createLocalVoiceProvider } from '../providers/local-voice/index.ts';
 import { createLocalVoice } from '../providers/local-tts/index.ts';
+import {
+  createLocalModel,
+  localModelReport,
+  type LocalModelControls,
+} from '../providers/local-model/index.ts';
 import type { MessagingTransport } from '../ports/messaging.ts';
 import type { ChannelSetupVerifier } from '../ports/channel-settings.ts';
 import type { LinkPreviewProvider } from '../ports/link-preview.ts';
@@ -118,11 +125,19 @@ import { createDiscoveredConnections } from './discovered-connections.ts';
 import { bundledApps } from './app-catalog.ts';
 import { createLocalFiles, isLocalFilesAction } from './local-files.ts';
 import { createComputerUse, isComputerAction } from './computer-use.ts';
+import { createWidenRequests } from './widen-requests.ts';
+import {
+  widenAnswerForMute,
+  widenConsequence,
+  widenSectionLabels,
+  widenStatusAt,
+} from '../shared/widen-requests.ts';
 import { createTranslatorMode } from './translator-mode.ts';
 import { createLocalTranslation } from '../providers/local-translate/index.ts';
 import { createAppGrantVault } from './vault-app-grants.ts';
 import { containerWorkspace, dockerRun, dockerSpawn } from '../providers/docker/adapters.ts';
 import { createLocalWorkspace } from '../providers/local-workspace/index.ts';
+import { localWorkspaceRefusal } from '../shared/local-workspace.ts';
 import { createEnvironmentKeyStore } from '../providers/environment/key-store.ts';
 import { createKeychainKeyStore } from '../providers/keychain/key-store.ts';
 import { createFilesystemKeyStore } from '../providers/filesystem/key-store.ts';
@@ -321,6 +336,8 @@ export interface ApplicationAdapters {
   speech: SpeechProvider;
   localSpeech?: SpeechProvider & LocalSpeechControls;
   localVoice?: LocalSpeechControls;
+  /** The model Mute runs on this computer, for an install with no model of its own. */
+  localModel?: LocalModelControls;
   speechInputFormat?: (voice: string | null) => 'wav' | undefined;
   receptionistDemo?: boolean;
   telephony?: TelephonyProvider;
@@ -439,6 +456,7 @@ export function createModels(
     ownerId?: string;
     dataRoot?: string;
     origin?: string;
+    localModel?: () => ReturnType<typeof localModelReport> | undefined;
     changed?: () => void;
     freeTier?: () => Promise<boolean>;
   } = {},
@@ -470,6 +488,7 @@ export function createModels(
     bootstrap: modelEnvironment(env),
     changed: options.changed ?? (() => {}),
     freeTier: options.freeTier ?? storedFreeTier(database, owner),
+    localModel: options.localModel,
   });
   return { keyStore, models };
 }
@@ -478,8 +497,18 @@ export function createDefaultAdapters(
   env: Record<string, string | undefined> = process.env,
   computer?: { ready(signal?: AbortSignal): Promise<void>; available(): boolean },
 ): ApplicationAdapters {
+  /*
+   * Refused before anything is built: a path that runs commands on the host is not a fallback, and a
+   * build that asked for it should stop rather than quietly get the container instead.
+   */
+  const localRefusal = localWorkspaceRefusal(env);
+  if (localRefusal) throw new Error(localRefusal);
   const browserProjects = new Map<string, string>();
-  const { keyStore, models } = createModels(env, { changed: refresh });
+  const localModel = createLocalModel();
+  const { keyStore, models } = createModels(env, {
+    changed: refresh,
+    localModel: () => localModelReport(localModel.status()),
+  });
   const bootstrap = modelEnvironment(env);
   const { provider } = bootstrap;
   const model = bootstrap.model || agentModels[provider];
@@ -696,6 +725,7 @@ export function createDefaultAdapters(
           }),
     localSpeech,
     localVoice: localTts,
+    localModel,
     receptionistDemo: env.MUTE_RECEPTIONIST_DEMO === 'on',
     telephony: voiceCallsEnabled(env) ? createLoopbackTelephony() : undefined,
     speechInputFormat: (voice) => {
@@ -900,7 +930,7 @@ export function alternativeModel(models: ApplicationAdapters['models']) {
     const connection = view?.connections.find((item) => item.id === backup.connectionId);
     if (!connection || connection.status !== 'connected') continue;
     const choice = connection.models.find((item) => item.id === backup.modelId);
-    if (!choice) continue;
+    if (!choice || !answersText(connection.provider, choice)) continue;
     if (models?.issue({ connectionId: connection.id, modelId: choice.id })) continue;
     return {
       connectionId: connection.id,
@@ -909,22 +939,21 @@ export function alternativeModel(models: ApplicationAdapters['models']) {
       label: `${modelProviderNames[connection.provider]} · ${choice.name}`,
     };
   }
-  const other = view?.connections.find(
-    (item) =>
-      item.id !== view.selection?.connectionId &&
-      item.status === 'connected' &&
-      item.models.length > 0,
-  );
-  const choice =
-    other && (defaultModel(other.provider, other.models, other.method) ?? other.models[0]);
-  return other && choice && !models?.issue({ connectionId: other.id, modelId: choice.id })
-    ? {
-        connectionId: other.id,
-        modelId: choice.id,
-        effort: defaultEffort(choice),
-        label: `${modelProviderNames[other.provider]} · ${choice.name}`,
-      }
-    : undefined;
+  // A connection that only speaks audio cannot stand in for a model that answers text, and neither
+  // Can a model the chain itself would skip, so the first connection that can answer wins.
+  for (const other of view?.connections ?? []) {
+    if (other.id === view?.selection?.connectionId || other.status !== 'connected') continue;
+    const choice = defaultModel(other.provider, other.models, other.method) ?? other.models[0];
+    if (!choice || !answersText(other.provider, choice)) continue;
+    if (models?.issue({ connectionId: other.id, modelId: choice.id })) continue;
+    return {
+      connectionId: other.id,
+      modelId: choice.id,
+      effort: defaultEffort(choice),
+      label: `${modelProviderNames[other.provider]} · ${choice.name}`,
+    };
+  }
+  return undefined;
 }
 
 export async function createApplication(
@@ -1208,6 +1237,9 @@ async function initializeApplication(
   );
   const analyzeImages =
     adapters.imageCurator && createImageAnalysis(ledger.curator(adapters.imageCurator));
+  // A card that names what a call would carry goes through the same redaction as the command log,
+  // so the approval question is not the one place a key reaches the chat.
+  const redactCommand = createCommandRedactor(secrets);
   const runtime = createAgentRuntime({
     replyGate: () => createReplyGate(),
     pageReader: createPublicPageReader(),
@@ -1219,13 +1251,13 @@ async function initializeApplication(
      * still recorded, so a missing thread never turns into a wrong-thread card.
      */
     approvals: {
-      grant: async ({ action, target }) => {
-        const granted = await grantToolApproval({ pool, ownerId, action, target });
+      grant: async ({ action, target, args }) => {
+        const granted = await grantToolApproval({ pool, ownerId, action, target, args });
         if (!granted) return null;
         // The statement above already spent it; this flag only stops a second use in the same turn.
-        return { action, target, expiresAt: granted.expiresAt, used: false };
+        return { id: granted.id, action, target, expiresAt: granted.expiresAt, used: false };
       },
-      raise: async ({ action, target, reason, turnId }) => {
+      raise: async ({ action, target, args, reason, turnId }) => {
         const thread = await pool.query<{ id: string }>(
           'SELECT id FROM threads WHERE owner_id=$1 AND archived_at IS NULL ORDER BY updated_at DESC LIMIT 1',
           [ownerId],
@@ -1237,6 +1269,8 @@ async function initializeApplication(
         const quote = turnId
           ? await originSentence(pool, ownerId, turnId).catch(() => undefined)
           : undefined;
+        // What the call would carry, so the card is a question about the payload and not the name.
+        const payload = cardPayload(args);
         await raiseToolApproval({
           pool,
           ownerId,
@@ -1245,10 +1279,12 @@ async function initializeApplication(
           initiativeId: null,
           action,
           target,
+          args,
           timeZone: 'UTC',
           ttlMinutes: 30,
           reason,
           ...(quote ? { quote } : {}),
+          ...(payload ? { payload: redactCommand(payload) } : {}),
         });
         return true;
       },
@@ -1271,7 +1307,7 @@ async function initializeApplication(
     computer,
     workspace,
     redactError: createErrorRedactor(secrets),
-    redactCommand: createCommandRedactor(secrets),
+    redactCommand,
     keepWarm: async (threadId) =>
       !(await ledger.reachedLimit()) && (await activeThread(pool, ownerId)).id === threadId,
     observe: (turnId, event) => {
@@ -1456,7 +1492,6 @@ async function initializeApplication(
     episodes: episodic,
     learnedSkills,
     models: adapters.models,
-    localFilesAvailable: Boolean(adapters.trash),
     consumers,
     stopConsumer: (id) => boss.offWork('scheduled-task', { id, wait: true }),
     clearBrowser: (id) => adapters.computer.clear(id),
@@ -1831,7 +1866,19 @@ async function initializeApplication(
   const previews = adapters.linkPreviews;
   const icon = previews ? cachedIcons((origin) => previews.icon(origin)) : undefined;
   const unrestricted = adapters.unrestricted?.enabled === true;
-  const computerUse = createComputerUse(pool, ownerId, { desktop: adapters.desktop });
+  /*
+   * A widening the owner approved for a while. The two services point at each other: computer use
+   * asks whether a refused surface has been widened on the way into every driven step, and the
+   * widening store asks whether the driver is in the window before it accepts a decision. Both are
+   * closed over, so neither has to exist before the other is built.
+   */
+  let driverInWindow = () => false;
+  const widenRequests = createWidenRequests(pool, ownerId, { driving: () => driverInWindow() });
+  const computerUse = createComputerUse(pool, ownerId, {
+    desktop: adapters.desktop,
+    widened: (section) => widenRequests.granted(section ?? ''),
+  });
+  driverInWindow = () => computerUse.selfDrivenRecently();
   /*
    * The desktop hand is off unless the owner turns it on with MUTE_DESKTOP_HAND=1. Turning it on is
    * his decision, so it is read here, once, and never defaulted on. DESKDIVE_BINARY names the
@@ -3412,6 +3459,29 @@ async function initializeApplication(
               Object.keys(args).length ? await activityLog.read(args, 200) : await ledger.read(),
             ),
           );
+        /*
+         * Asking the owner to widen one of the three surfaces Mute may not change itself. The ask is
+         * recorded here, and the answer is the owner's one tap in Settings; nothing in this branch
+         * can approve anything.
+         */
+        if (action === 'widen_request') {
+          const request = await widenRequests.ask({
+            section: String(args.section ?? ''),
+            reason: String(args.reason ?? ''),
+            askedBy: turn.turnId,
+          });
+          return {
+            request,
+            whatThisOpens: widenConsequence(request.section),
+            tell: `Tell the owner in one line that you asked, and that the answer is in Settings, ${widenSectionLabels[request.section]}. Do not repeat the ask and do not look for a way around it.`,
+          };
+        }
+        if (action === 'widen_status')
+          return (await widenRequests.current()).map((request) => ({
+            section: request.section,
+            status: widenStatusAt(request),
+            answer: widenAnswerForMute(request),
+          }));
         const source = { ...provenance, turnId: turn.turnId };
         if (action === 'schedule_record_observation')
           return withTurnLock({ turnId: turn.turnId, signal }, (client) =>
@@ -3821,6 +3891,7 @@ async function initializeApplication(
   integrations.registerRoutes(app);
   localFiles.registerRoutes(app);
   computerUse.registerRoutes(app);
+  widenRequests.registerRoutes(app);
   translatorMode.registerRoutes(app);
   personal.registerRoutes(app);
   scheduleIdeas.registerRoutes(app);
@@ -3829,16 +3900,26 @@ async function initializeApplication(
   onboardingProfile.registerRoutes(app);
   tasks.registerRoutes(app);
   triage.registerRoutes(app);
+  // The model Mute runs itself: the road a keyless install answers on, on by default, with
+  // `MUTE_LOCAL_MODEL=0` as the way off. Turned off, the road is not in the chain at all and a
+  // keyless turn behaves exactly as it did before this existed. The instance is the adapters', so
+  // the model service reports the same state the chain uses.
+  const localModel = adapters.localModel;
+  const baseChain =
+    process.env.FREE_TIER_ALLOW_OPT_IN === '1'
+      ? freeTierChain
+      : freeTierChain.filter((provider) => provider.name !== 'flm');
   registerFreeTierGateway(app, {
     store: createPostgresStore(pool),
+    ...(localModel ? { localModel: () => localModel.status() } : {}),
     // Flm publishes no terms and no privacy policy and says nothing about whether requests are
     // Kept, so it is left out unless the process declares its inputs synthetic. The first-run
     // Acceptance job sets FREE_TIER_ALLOW_OPT_IN=1 for itself and nothing else does, which is why
     // The gate is here rather than on the provider entry.
     chain:
-      process.env.FREE_TIER_ALLOW_OPT_IN === '1'
-        ? freeTierChain
-        : freeTierChain.filter((provider) => provider.name !== 'flm'),
+      localModel?.enabled === false
+        ? baseChain.filter((provider) => provider.name !== 'local-model')
+        : baseChain,
   });
   registerPermissionRuleRoutes(app);
   let channelSettings: Awaited<ReturnType<typeof createChannelSettings>> | undefined;
@@ -4051,6 +4132,20 @@ async function initializeApplication(
   }
   app.addHook('onReady', async () => {
     void discovered.servers().catch((error) => logFailure('mcp_tool_list_preload', error));
+    // Started after the app answers, and never awaited: a first run that has to download 2.5 GB
+    // must not hold the window, and the keyless road it improves is only needed at the next turn.
+    // Only an install with no model of its own starts it: with a key the chain this road joins is
+    // not the one answering, so the download would be spent on nothing.
+    if (localModel && !adapters.model.configured)
+      void localModel
+        .prepare()
+        // The row that makes the install answerable is built from this status, so the read is
+        // refreshed the moment the model is up: otherwise the first screen keeps its banner until
+        // the app is restarted, which is the failure this road exists to remove.
+        .then((status) => {
+          if (status.ready) void adapters.models?.reload();
+        })
+        .catch((error) => logFailure('local_model_prepare', error));
     return activity.start();
   });
   app.addHook('onClose', async () => {
@@ -4058,6 +4153,7 @@ async function initializeApplication(
     const failures: unknown[] = [];
     for (const close of [
       () => adapters.integrationBrowser?.close(),
+      () => localModel?.close() ?? Promise.resolve(),
       () => adapters.localVoice?.close(),
       () => adapters.localSpeech?.close(),
       () => channels?.close(),

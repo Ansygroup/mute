@@ -24,7 +24,9 @@ contract between them.
    The test: for every value the frame renders, name the endpoint or module it came from. If the
    answer is "the page worked it out", it is wrong.
 4. **One composer.** The circle is supplied by the shell, on every page, and no page may render its
-   own. Two composers is how a product starts feeling like two products.
+   own. Two composers is how a product starts feeling like two products. It hears through the app's
+   own push-to-talk session, and it tells the truth about itself: a build whose transcription is off
+   says so in the one line under the circle and stops inviting a hold that could send nothing.
 5. **One seam.** One read (`GET /api/state`), one stream (`GET /api/events`), and the five writes
    listed below. A page never opens its own EventSource, never polls, and never invents an endpoint.
 6. **The route table and the server's page set are one list, and access.ts decides.** Every route in
@@ -74,20 +76,26 @@ is not treated as a page navigation and both the deep link and the chat link bre
 
 ## The primitives
 
-| Primitive                | What it is                                           | What it replaces                                         |
-| ------------------------ | ---------------------------------------------------- | -------------------------------------------------------- |
-| `Voice` (in `shell.tsx`) | The circle, the transcript, and the one composer     | The composer, the send button, the mic button            |
-| `Say`                    | A message, yours or Mute's                           | The message bubble with avatar, name and timestamp       |
-| `Steps`                  | The work, as lines that appear as they start         | The progress bar, the task card, the plan list           |
-| `Line` / `Lines`         | One row in any list                                  | Table rows, cards, tiles, chips                          |
-| `Live`                   | One machine: a screen, a pointer, one line above     | The browser panel, the screenshot card, the handoff pill |
-| `Ask`                    | The gate: question, what it touches, hold to say yes | The approval card with Allow and Deny                    |
-| `Empty`                  | A page with nothing in it yet                        | The empty-state illustration, the tour, the arrows       |
-| `Quiet`                  | Loading, reconnecting, failed                        | The spinner, the error dialog, the toast                 |
+| Primitive                | What it is                                                                                                  | What it replaces                                         |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `Voice` (in `shell.tsx`) | The circle, the transcript, and the one composer                                                            | The composer, the send button, the mic button            |
+| `Say`                    | A message, yours or Mute's                                                                                  | The message bubble with avatar, name and timestamp       |
+| `Steps`                  | The work, as lines that appear as they start                                                                | The progress bar, the task card, the plan list           |
+| `Line` / `Lines`         | One row in any list                                                                                         | Table rows, cards, tiles, chips                          |
+| `Live`                   | One machine: a screen, a pointer, one line above                                                            | The browser panel, the screenshot card, the handoff pill |
+| `Ask`                    | The gate: question, what it touches, hold to say yes; answered, it stays as one line saying where it got to | The approval card with Allow and Deny                    |
+| `Empty`                  | A page with nothing in it yet                                                                               | The empty-state illustration, the tour, the arrows       |
+| `Quiet`                  | Loading, reconnecting, failed                                                                               | The spinner, the error dialog, the toast                 |
 
 Seven plus the voice. The list is short on purpose: every primitive is a thing a page cannot change,
 so the list is the frame's whole surface area. A panel is deliberately absent: there is no panel, and
 a page that wants one uses `Lines` under a group heading.
+
+A choice card is `Lines` of `Line`s, not a shape of its own: a row is the only shape a list has, and a
+row that acts is a row with a link role. A card is drawn in every state it can be in, including the one
+it was answered in, because the question and what it touched are the record of the turn. A message whose
+whole content is a card is still a row on the page: a card that draws nothing is a bug in the page, not
+something for a test to bless.
 
 ## A button was here
 
@@ -95,7 +103,7 @@ a page that wants one uses `Lines` under a group heading.
 | ------------------------------- | ---------------------------------------------------------------------------- |
 | Sidebar with eight destinations | The mark opens the index; ⌘K does the same; saying a page name works too     |
 | Send                            | Releasing the circle                                                         |
-| Stop                            | Press and hold anywhere on the page; one word, "stop"                        |
+| Stop                            | Hold the circle while the bar says Working; the same hold that talks stops   |
 | Suggestion chips under a reply  | The `Empty` state's three sentences, said aloud                              |
 | Allow / Deny on an approval     | `Ask`: hold the circle and say yes; letting go is no                         |
 | Take over the browser           | Saying "let me drive"                                                        |
@@ -124,6 +132,18 @@ screen reader the thing can be pressed. It is not a button on the page, and it d
 Rules the frame enforces: one `EventSource`, owned by the shell; `refresh` triggers one coalesced
 re-read (a read in flight absorbs the next); `delta` appends by `streamId` and closes on `done`;
 `trimmed` re-reads; every failure surfaces through `Quiet`, never a dialog.
+
+One stream, not two. A browser allows six connections per host on HTTP/1.1 and a long-lived stream
+holds one for the life of the page, so a second stream is not free. `Shell` therefore takes an
+optional `transport`: a function that hands the shell a subscription and returns its release. The
+frame opens its own `EventSource` when it is given nothing, which keeps it standalone; a
+composition root that already reads this endpoint - the app does, for the same events - passes its
+own subscription instead, and the page holds one connection.
+
+Two things that do not change. The read stays the frame's: `GET /api/state` is a plain request
+that holds no connection, and the shell still makes it on mount. And the seam sees no events
+before sign-in, because a stream that belongs to an account only exists while there is one; the
+shell's first read is what the surface draws from until then.
 
 ## What the frame does not decide
 

@@ -6,6 +6,14 @@ const hash = /^[a-f0-9]{64}$/;
 const sourceHash = /^[a-f0-9]{40}$/;
 const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
+// How a Windows installer proves it is the file the release published. `artifact-signing` means a
+// publisher certificate the updater checks; `unsigned` means there is none to check, and integrity
+// rests on the sha256 and size in the manifest, which arrived over TLS from the release in the
+// pinned repository. Both are named, so a manifest that says neither is refused instead of
+// falling through to a check that can never pass.
+const signingModes = ['unsigned', 'artifact-signing'];
+const signingMode = (value) => signingModes.includes(value);
+
 function versionParts(value) {
   // The value itself goes in the message: a check that fails without saying what it rejected
   // Costs a run to find out, which is what "The desktop update version is invalid" did.
@@ -231,6 +239,7 @@ export function createUpdateSource({
             manifest.version !== version ||
             manifest.platform !== platform ||
             !sourceHash.test(manifest.source) ||
+            !signingMode(manifest.signing?.mode) ||
             manifest.installer?.file !== 'mute-Setup-x64.exe' ||
             manifest.runtime?.file !== 'mute-Runtime-win32-x64.tar.gz'
           )
@@ -242,7 +251,7 @@ export function createUpdateSource({
               throw new Error('The desktop update files do not match their metadata.');
             files[key] = { ...entry, url: direct(tag, entry.file) };
           }
-          return { version, source: manifest.source, ...files };
+          return { version, source: manifest.source, signing: manifest.signing.mode, ...files };
         },
       };
     const runtimeDownloadUrl = async (runtime) => {
@@ -403,6 +412,7 @@ export function createUpdateSource({
             manifest.version !== version ||
             manifest.platform !== platform ||
             !sourceHash.test(manifest.source) ||
+            !signingMode(manifest.signing?.mode) ||
             manifest.installer?.file !== 'mute-Setup-x64.exe' ||
             manifest.runtime?.file !== 'mute-Runtime-win32-x64.tar.gz'
           )
@@ -424,7 +434,7 @@ export function createUpdateSource({
               url: assetUrl(release, item),
             };
           }
-          return { version, source: manifest.source, ...files };
+          return { version, source: manifest.source, signing: manifest.signing.mode, ...files };
         }),
     };
   return {

@@ -2,7 +2,7 @@
   "production": {
     "fs_event_max": 0,
     "libuv_handles_max": 60,
-    "ready_ms_max": 10600,
+    "ready_ms_max": 9000,
     "idle_rss_kb_max": 382000,
     "peak_rss_kb_max": 507000
   },
@@ -10,8 +10,8 @@
     "fs_event_max": 1300,
     "libuv_handles_max": 1400,
     "ready_ms_max": 6100,
-    "idle_rss_kb_max": 1397000,
-    "peak_rss_kb_max": 1530000,
-    "peak_rss_kb_max_note": "provisional ceiling, first measured 2026-12-15 at 1,229,580 KB on run 49573707925, 24.4% headroom; rebase from the next real development row"
+    "idle_rss_kb_max": 617000,
+    "peak_rss_kb_max": 791000,
+    "peak_rss_kb_max_note": "re-derived 2026-12-23 from the last three development rows (peak 625,932, 632,588 and 621,448 KB), 1.25x the highest; the 2026-12-15 ceiling of 1,530,000 KB sat 2.4x above every row after the development server settled at about 490,000 KB idle"
   }
 }

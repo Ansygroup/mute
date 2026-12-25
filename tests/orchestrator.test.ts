@@ -43,7 +43,13 @@ test('no more workers run at once than the slots allow', async () => {
       slots,
       run: async (task) => {
         await wait(10);
-        return { wallMs: 10, promptTokens: 1, completionTokens: 1, summary: task.id };
+        return {
+          wallMs: 10,
+          status: 'succeeded',
+          promptTokens: 1,
+          completionTokens: 1,
+          summary: task.id,
+        };
       },
     },
   );
@@ -125,6 +131,17 @@ test('the run totals are the sum of what each worker reported', () => {
     {
       workerId: 'w2',
       taskId: 't2',
+      attempts: 1,
+      status: 'failed',
+      wallMs: 400,
+      promptTokens: 0,
+      completionTokens: 0,
+      summary: 'it could not open the page',
+      reason: "The worker's turn ended failed.",
+    },
+    {
+      workerId: 'w3',
+      taskId: 't3',
       attempts: 2,
       status: 'dropped',
       wallMs: 400,
@@ -135,10 +152,11 @@ test('the run totals are the sum of what each worker reported', () => {
     },
   ];
   const totals = runTotals(reports);
-  assert.equal(totals.workers, 2);
+  assert.equal(totals.workers, 3);
   assert.equal(totals.done, 1);
+  assert.equal(totals.failed, 1);
   assert.equal(totals.dropped, 1);
-  assert.equal(totals.wallMs, 1300);
+  assert.equal(totals.wallMs, 1700);
   assert.equal(totals.longestWorkerMs, 900);
   assert.equal(totals.tokens, 150);
 });
@@ -153,6 +171,7 @@ test('two workers each report and the run adds them up', async () => {
     slots: gate(2),
     run: async (task) => ({
       wallMs: 120,
+      status: 'succeeded',
       promptTokens: 10,
       completionTokens: 5,
       summary: `${task.id} done`,
@@ -166,6 +185,23 @@ test('two workers each report and the run adds them up', async () => {
   assert.equal(result.totals.tokens, 30);
 });
 
+test('a worker whose turn was stopped is reported failed, not done', async () => {
+  const result = await dispatch([tasks[0]!], {
+    slots: gate(1),
+    run: async () => ({
+      wallMs: 40,
+      status: 'cancelled',
+      promptTokens: 3,
+      completionTokens: 1,
+      summary: 'I was stopped partway.',
+    }),
+  });
+  assert.equal(result.reports[0]!.status, 'failed');
+  assert.match(result.reports[0]!.reason ?? '', /ended cancelled/);
+  assert.equal(result.totals.done, 0);
+  assert.equal(result.totals.failed, 1);
+});
+
 test('a failed worker is tried again with a different approach', async () => {
   const seen: string[] = [];
   const result = await dispatch([tasks[0]!], {
@@ -175,6 +211,7 @@ test('a failed worker is tried again with a different approach', async () => {
       if (attempt === 1) throw new Error('the page would not open');
       return {
         wallMs: 50,
+        status: 'succeeded',
         promptTokens: 1,
         completionTokens: 1,
         summary: 'worked the second time',
@@ -192,7 +229,13 @@ test('one worker dying does not kill the run', async () => {
     slots: gate(2),
     run: async (task) => {
       if (task.id === 't1') throw new Error('the file was not there');
-      return { wallMs: 30, promptTokens: 2, completionTokens: 2, summary: 'done' };
+      return {
+        wallMs: 30,
+        status: 'succeeded',
+        promptTokens: 2,
+        completionTokens: 2,
+        summary: 'done',
+      };
     },
   });
   assert.equal(result.reports[0]!.status, 'dropped');
@@ -207,7 +250,13 @@ test('a worker that hangs is stopped and dropped with a reason', async () => {
     timeoutMs: 40,
     run: async () => {
       await wait(5_000);
-      return { wallMs: 5_000, promptTokens: 0, completionTokens: 0, summary: 'never' };
+      return {
+        wallMs: 5_000,
+        status: 'succeeded',
+        promptTokens: 0,
+        completionTokens: 0,
+        summary: 'never',
+      };
     },
   });
   assert.equal(result.reports[0]!.status, 'dropped');
@@ -219,7 +268,13 @@ test('every task is reported once, in the order it was given', async () => {
   const result = await dispatch(tasks, {
     slots: gate(1),
     onReport: (report) => seen.push(report.taskId),
-    run: async (task) => ({ wallMs: 10, promptTokens: 0, completionTokens: 0, summary: task.id }),
+    run: async (task) => ({
+      wallMs: 10,
+      status: 'succeeded',
+      promptTokens: 0,
+      completionTokens: 0,
+      summary: task.id,
+    }),
   });
   assert.deepEqual(seen, ['t1', 't2']);
   assert.deepEqual(

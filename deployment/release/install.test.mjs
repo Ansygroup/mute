@@ -28,7 +28,7 @@ async function fixture(options = {}) {
     2,
     'The installer destination must be isolated before running fixtures.',
   );
-  const directory = await mkdtemp(join(tmpdir(), 'nod-install-fixture-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-install-fixture-'));
   const home = join(directory, 'home');
   const target = join(directory, 'Applications', options.legacyInstall ? 'mute.app' : 'Mute.app');
   const bin = join(directory, 'bin');
@@ -194,7 +194,8 @@ test('CLI-INSTALL: GitHub script installs verified bytes and preserves the exist
     const state = await fixture(options);
     try {
       const result = state.run();
-      assert.equal(result.status, 0, result.stderr);
+      // Name the option: a bare "1 !== 0" left the reader guessing which of the four runs failed.
+      assert.equal(result.status, 0, `${JSON.stringify(options)}: ${result.stderr}`);
       assert.equal(
         JSON.parse(
           await readFile(join(state.target, 'Contents/Resources/app/package.json'), 'utf8'),
@@ -403,7 +404,7 @@ if (process.platform === 'win32' && !powershell) {
 }
 
 async function windowsInstall(options = {}) {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-windows-install-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-windows-install-'));
   const temporary = join(directory, 'tmp');
   const localAppData = join(directory, 'Local App Data');
   const target = join(localAppData, options.existing ? 'Custom Nod' : 'Programs/nod');

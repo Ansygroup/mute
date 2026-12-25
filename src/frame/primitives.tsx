@@ -3,6 +3,9 @@
    callbacks. If a page needs a new shape, the shape is added here and named in
    the frame's README, not drawn privately in the page. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { approvedBy, askCopy, releaseHold } from './ask-consent';
+import { hearError, type Hear } from './hear';
+import './primitives.css';
 
 /* 1. Say: a message, yours or Mute's. Yours is a quiet bubble; Mute's words are
    plain on the page with the two-bar mark, because a machine's words are not a
@@ -64,8 +67,8 @@ export function Steps({
         <b>{title}</b>
         {count && <span className="count">{count}</span>}
       </li>
-      {steps.map((step) => (
-        <li className="step" key={step.text} data-now={step.state === 'now'}>
+      {steps.map((step, index) => (
+        <li className="step" key={`${index}:${step.text}`} data-now={step.state === 'now'}>
           {step.state === 'now' ? (
             <span className="ring" />
           ) : (
@@ -114,16 +117,26 @@ export function Line({
 }
 
 /* 3. Live: one machine. A screen, a pointer, and one line above it saying whose
-   it is and what it is doing. Never a card with controls under it. */
+   it is and what it is doing. Never a card with controls under it: the one control
+   it may carry sits in that line, not under the screen. */
 export function Live({
   title,
   note,
   address,
+  action,
+  pointer = true,
+  said,
   children,
 }: {
   title: string;
   note: string;
   address?: string;
+  /** The one control, in the status line. A real screen brings its own pointer. */
+  action?: ReactNode;
+  /** The frame's own pointer, for a shape drawn before there was a screen to draw. */
+  pointer?: boolean;
+  /** One line under the screen, for the promise the panel makes. */
+  said?: string;
   children?: ReactNode;
 }) {
   return (
@@ -134,6 +147,7 @@ export function Live({
           <i />
           {note}
         </span>
+        {action && <span className="live-action">{action}</span>}
       </div>
       <div className="screen">
         <div className="win">
@@ -149,39 +163,85 @@ export function Live({
           )}
           <div className="win-body">{children}</div>
         </div>
-        <span className="cursor" style={{ left: '58%', top: '64%' }}>
-          <svg width="16" height="20" viewBox="0 0 16 20" aria-hidden>
-            <path
-              d="M1 1l12 9-5.5.8L11 18l-2.6 1-3.3-7L1 15z"
-              fill="currentColor"
-              stroke="#fff"
-              strokeWidth="1"
-            />
-          </svg>
-          <span className="tag">Mute</span>
-        </span>
+        {pointer && (
+          <span className="cursor" style={{ left: '58%', top: '64%' }}>
+            <svg width="16" height="20" viewBox="0 0 16 20" aria-hidden>
+              <path
+                d="M1 1l12 9-5.5.8L11 18l-2.6 1-3.3-7L1 15z"
+                fill="currentColor"
+                stroke="#fff"
+                strokeWidth="1"
+              />
+            </svg>
+            <span className="tag">Mute</span>
+          </span>
+        )}
       </div>
+      {said && <p className="live-said">{said}</p>}
     </div>
   );
 }
 
 /* 4. Ask: the gate. The question, what it touches, and the circle held to say
-   yes. Letting go or saying nothing is no, and no is never a loss. */
+   yes. Letting go or saying nothing is no, and no is never a loss.
+   Once it is answered the card stays, because what was asked is the record of the
+   turn: one line says where it got to, and the hold is gone. */
+export type AskState = 'pending' | 'working' | 'done' | 'declined' | 'expired' | 'uncertain';
+
+const settled: Record<Exclude<AskState, 'pending'>, string> = {
+  working: 'Working on it.',
+  done: 'Done.',
+  declined: 'Cancelled.',
+  expired: 'Expired.',
+  uncertain: 'May have run.',
+};
+
 export function Ask({
   label,
   question,
   touches,
+  state = 'pending',
+  failure,
+  hear,
   onAnswer,
 }: {
   label: string;
   question: string;
   touches: string[];
+  state?: AskState;
+  failure?: string;
+  /** The frame's microphone, when this page has one. Without it the hold is the whole gesture. */
+  hear?: Hear;
   onAnswer: (approved: boolean) => void;
 }) {
   const [progress, setProgress] = useState(0);
   const timer = useRef<number | null>(null);
+  const heard = useRef<string[]>([]);
+  // Unknown counts as hearing, so a hold that says nothing sends nothing until the build has said
+  // it cannot hear. The other default would approve on a press before the status was known.
+  const [listening, setListening] = useState<boolean | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const copy = askCopy(listening !== false);
+
+  useEffect(() => {
+    if (!hear) return setListening(false);
+    let live = true;
+    void hear
+      .status()
+      // A read that did not arrive is unknown, not a build that cannot hear: the card keeps
+      // the press as the whole gesture and says nothing about a microphone it never asked.
+      .then(
+        (answer) => live && setListening(answer === 'yes' ? true : answer === 'no' ? false : null),
+      )
+      .catch(() => live && setListening(null));
+    return () => {
+      live = false;
+    };
+  }, [hear]);
 
   const start = () => {
+    setNote(null);
+    heard.current = [];
     const began = Date.now();
     timer.current = window.setInterval(() => {
       const share = Math.min(1, (Date.now() - began) / 900);
@@ -189,14 +249,39 @@ export function Ask({
       if (share >= 1 && timer.current) {
         window.clearInterval(timer.current);
         timer.current = null;
-        onAnswer(true);
       }
     }, 40);
+    void hear?.start((line) => heard.current.push(line)).catch(() => undefined);
   };
   const cancel = () => {
     if (timer.current) window.clearInterval(timer.current);
     timer.current = null;
+    heard.current = [];
     setProgress(0);
+    void hear?.stop().catch(() => undefined);
+  };
+  /*
+   * The decision is what the microphone heard, not how long the finger was down. The hold used to
+   * approve on a timer while the card said "say yes", which took consent from an owner who had been
+   * told his silence withheld it.
+   */
+  const finish = () => {
+    if (timer.current) window.clearInterval(timer.current);
+    timer.current = null;
+    const settle = async () => {
+      // The decision is made inside releaseHold, after stop() has landed the last window. Reading
+      // the lines here first loses the spoken yes of every hold shorter than one window.
+      const { consent, failure } = await releaseHold({
+        hear,
+        listening: listening !== false,
+        heard: heard.current,
+      });
+      heard.current = [];
+      setProgress(0);
+      if (approvedBy(consent)) return onAnswer(true);
+      setNote(failure ? hearError(failure) : 'Nothing was sent.');
+    };
+    void settle();
   };
   useEffect(() => cancel, []);
 
@@ -206,40 +291,53 @@ export function Ask({
       <h1>{question}</h1>
       <ul className="touches">
         {touches.map((touch, index) => (
-          <li key={touch}>
+          <li key={`${index}:${touch}`}>
             <em>{index + 1}</em>
             {touch}
           </li>
         ))}
       </ul>
-      <div className="hold-wrap">
-        <div
-          className="hold-stack"
-          onPointerDown={start}
-          onPointerUp={cancel}
-          onPointerCancel={cancel}
-          role="button"
-          aria-label="Hold to say yes"
-        >
-          <span className="hold" style={{ ['--hold' as string]: `${progress * 128}deg` }} />
-          <span className="hold-core">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.9}
-              aria-hidden
-            >
-              <rect x="9" y="3" width="6" height="11" rx="3" />
-              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-            </svg>
+      {state !== 'pending' ? (
+        <>
+          <p className="ask-outcome" data-state={state} role="status">
+            {settled[state]}
+          </p>
+          {failure && (
+            <p className="ask-note" data-kind="failure">
+              {failure}
+            </p>
+          )}
+        </>
+      ) : (
+        <div className="hold-wrap">
+          <div
+            className="hold-stack"
+            onPointerDown={start}
+            onPointerUp={finish}
+            onPointerCancel={cancel}
+            role="button"
+            aria-label={copy.hold}
+          >
+            <span className="hold" style={{ ['--hold' as string]: `${progress * 128}deg` }} />
+            <span className="hold-core">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.9}
+                aria-hidden
+              >
+                <rect x="9" y="3" width="6" height="11" rx="3" />
+                <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+              </svg>
+            </span>
+          </div>
+          <span className="hold-label">
+            <b>{copy.hold}</b>
           </span>
+          <span className="hold-safe">{note ?? copy.safe}</span>
         </div>
-        <span className="hold-label">
-          <b>Hold the circle and say yes</b>
-        </span>
-        <span className="hold-safe">Let go, or say nothing, and nothing sends.</span>
-      </div>
+      )}
     </section>
   );
 }
