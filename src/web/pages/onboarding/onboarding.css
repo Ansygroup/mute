@@ -2,7 +2,10 @@
   --ob-navigation-height: 88px;
   display: flex;
   flex-direction: column;
-  height: 100dvh;
+  /* Fill the region the shell gives us (mark + page + voice rows), never the
+     whole viewport: 100dvh here pushed the primary action under the voice bar. */
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
   background: var(--canvas);
   color: var(--foreground);
@@ -10,7 +13,7 @@
   line-height: 1.5;
 }
 :root[data-desktop='true'] .ob {
-  height: calc(100dvh - var(--desktop-titlebar-height));
+  height: 100%;
 }
 .ob p {
   margin: 0;
@@ -97,6 +100,7 @@
   overflow-y: auto;
   scrollbar-gutter: stable both-edges;
   scroll-padding-bottom: calc(var(--ob-navigation-height) + 24px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 .ob-frame-footer {
   flex-shrink: 0;
@@ -128,10 +132,11 @@
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
-  padding: 24px 24px 0;
+  padding: 24px;
 }
 .ob-step:has(> .ob-footer) {
-  padding-bottom: calc(var(--ob-navigation-height) + 24px);
+  /* The sticky footer reserves its own height in flow; no extra reserve. */
+  padding-bottom: 0;
 }
 .ob-choices {
   display: flex;
@@ -280,17 +285,18 @@
   pointer-events: none;
 }
 .ob-footer {
-  position: fixed;
+  /* Sticky inside the scroll region, not fixed to the viewport: fixed put this
+     footer on top of the shell voice bar and clipped the primary action. */
+  position: sticky;
   bottom: 0;
-  left: 50%;
   z-index: 1;
   display: flex;
   align-items: center;
   gap: 8px;
-  width: min(100%, 1200px);
+  width: 100%;
   min-height: var(--ob-navigation-height);
-  padding: 24px 32px;
-  transform: translateX(-50%);
+  margin-top: auto;
+  padding: 24px 0 calc(24px + env(safe-area-inset-bottom, 0px));
   background: linear-gradient(transparent, var(--canvas) 24px);
 }
 .ob-footer-end {
@@ -344,7 +350,7 @@
   }
   .ob-footer {
     gap: 6px;
-    padding: 16px;
+    padding: 16px 0 calc(16px + env(safe-area-inset-bottom, 0px));
   }
   .ob-footer-end {
     gap: 6px;

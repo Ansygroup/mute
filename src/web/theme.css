@@ -24,6 +24,14 @@
   --brand-pink: #0071e3;
   --pink-70: #0071e3;
   --pink-80: #0059b3;
+  /* Semantic aliases for the blue scale above (the --pink-* names hold blue values);
+     new code uses these, old names stay until a mechanical rename batch. */
+  --accent-10: var(--pink-10);
+  --accent-20: var(--pink-20);
+  --accent-30: var(--pink-30);
+  --accent-70: var(--pink-70);
+  --accent-80: var(--pink-80);
+  --brand-accent: var(--brand-pink);
   --background: var(--white);
   --canvas: var(--background);
   --sidebar: #f2f2f7;
@@ -35,12 +43,16 @@
   --nav-hover: rgba(120, 120, 128, 0.1);
   --foreground: var(--black);
   --text-secondary: var(--gray-70);
-  --muted-foreground: var(--gray-60);
-  --placeholder: var(--gray-50);
+  /* Sentence-text roles: AA (>=4.5:1) on --background and --surface, checked by
+     tests/design-first-run.test.ts. --gray-60/--gray-50 stay for non-text marks. */
+  --muted-foreground: #636368;
+  --placeholder: #6b6b70;
+  --disabled-surface: #ececf0;
+  --disabled-foreground: #636368;
   --accent: #0071e3;
   --accent-soft: rgba(0, 113, 227, 0.1);
   --accent-border: rgba(0, 113, 227, 0.28);
-  --link: var(--accent);
+  --link: #0066cc;
   --link-hover: #0059b3;
   --primary: #0071e3;
   --primary-hover: #0077ed;
@@ -74,11 +86,11 @@
   --on-solid: #fff;
   --error: #d70015;
   --error-soft: #fff1f2;
-  --success: #2e9e52;
+  --success: #1e7a3c;
   --success-soft: #ecf7ef;
   --warning: #c2410c;
   --warning-soft: #fdf2e9;
-  --info: #5e5ce6;
+  --info: #5553e0;
   --info-soft: #f0f0fd;
   --chart-1: #0071e3;
   --chart-2: #5e5ce6;
@@ -152,15 +164,19 @@
   --foreground: #f5f5f7;
   --text-secondary: #a1a1a6;
   --muted-foreground: #8e8e93;
-  --placeholder: #6e6e73;
+  --placeholder: #98989f;
+  --disabled-surface: #2c2c2e;
+  --disabled-foreground: #a1a1a6;
   --accent: #0a84ff;
   --accent-soft: rgba(10, 132, 255, 0.18);
   --accent-border: rgba(10, 132, 255, 0.4);
   --link: #0a84ff;
-  --primary: #0a84ff;
-  --primary-hover: #2f97ff;
-  --primary-pressed: #0070e0;
-  --chat-sent: #0a84ff;
+  /* Button/chat surfaces: white text on these passes AA; --accent/--link above
+     stay bright because they are text on black, the opposite pairing. */
+  --primary: #0066cc;
+  --primary-hover: #0071e3;
+  --primary-pressed: #005ec2;
+  --chat-sent: #0066cc;
   --chat-sent-foreground: #fff;
   --control: rgba(255, 255, 255, 0.12);
   --control-hover: rgba(255, 255, 255, 0.18);
