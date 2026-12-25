@@ -51,12 +51,24 @@ await copyBundleSource(join(assets, 'images'), join(context, 'images'));
 await copyFile(join(root, 'desktop/runtime/Dockerfile.windows'), join(context, 'Dockerfile'));
 await copyFile(join(root, 'desktop/runtime/windows-guest.py'), join(context, 'windows-guest.py'));
 async function download(url, checksum, target) {
-  const response = await fetch(url);
+  // The failure names the URL and what answered, because a bare "a download failed" made a
+  // reproducible failure look like a one-off for two days: two runs on the same head threw this
+  // same line and neither said which of the five downloads it was.
+  let response;
+  try {
+    response = await fetch(url);
+  } catch (error) {
+    throw new Error(
+      `A Windows runtime download failed: ${url} could not be reached (${error instanceof Error ? error.message : String(error)}).`,
+    );
+  }
   if (!response.ok || response.url.startsWith('https:') === false)
-    throw new Error('A Windows runtime download failed.');
+    throw new Error(
+      `A Windows runtime download failed: ${url} answered ${response.status}${response.statusText ? ` ${response.statusText}` : ''}${response.url && response.url !== url ? `, redirected to ${response.url}` : ''}.`,
+    );
   await pipeline(Readable.fromWeb(response.body), createWriteStream(`${target}.tmp`));
   if ((await assetHash(`${target}.tmp`)) !== checksum)
-    throw new Error('A Windows runtime download failed its integrity check.');
+    throw new Error(`A Windows runtime download failed its integrity check: ${url} (${target}).`);
   await rename(`${target}.tmp`, target);
 }
 await download(
