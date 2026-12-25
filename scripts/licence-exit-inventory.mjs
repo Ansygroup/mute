@@ -121,10 +121,7 @@ export function classifyPath(path, manifest) {
     let specificity = -1;
     if (typeof rule.path === 'string' && normalisePath(rule.path) === target) {
       specificity = Number.MAX_SAFE_INTEGER;
-    } else if (
-      typeof rule.prefix === 'string' &&
-      target.startsWith(normalisePath(rule.prefix))
-    ) {
+    } else if (typeof rule.prefix === 'string' && target.startsWith(normalisePath(rule.prefix))) {
       specificity = normalisePath(rule.prefix).length;
     }
     if (specificity < 0) continue;
@@ -264,8 +261,7 @@ export function inventory({ files, manifest, packageManifests = [] }) {
   );
 
   const unknownFiles = classified.filter((entry) => entry.class === 'unknown');
-  const ok =
-    problems.length === 0 && unknownFiles.length === 0 && unknownDependencies.length === 0;
+  const ok = problems.length === 0 && unknownFiles.length === 0 && unknownDependencies.length === 0;
   return {
     ok,
     problems,
