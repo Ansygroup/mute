@@ -25,6 +25,7 @@ import type {
   ModelIssue,
   ModelSelection,
   ModelsResponse,
+  LocalModelState,
   WorkKind,
   WorkModel,
 } from '../shared/models.ts';
@@ -363,18 +364,24 @@ export function freeTierEndpoint(origin: string): string {
   return new URL('/v1/free-tier', origin).toString();
 }
 
-export function freeTierDefinition(baseUrl: string = freeTierUrl): ModelDefinition {
+export function freeTierDefinition(
+  baseUrl: string = freeTierUrl,
+  local?: LocalModelState['model'],
+): ModelDefinition {
+  // The same row carries either road: the shared endpoint when that is all there is, and the model
+  // on this computer when one is installed. The id and the context window follow the road, because
+  // a 4,000-token window would cut a real turn off before the model on the machine answered it.
   return {
     choice: {
-      id: 'openai-fast',
-      name: 'openai-fast',
+      id: local?.id ?? 'openai-fast',
+      name: local?.name ?? 'openai-fast',
       efforts: ['off'],
       images: false,
-      contextWindow: 4000,
+      contextWindow: local?.contextTokens ?? 4000,
     },
     spec: {
-      id: 'openai-fast',
-      name: 'openai-fast',
+      id: local?.id ?? 'openai-fast',
+      name: local?.name ?? 'openai-fast',
       provider: 'compatible',
       api: 'openai-completions',
       baseUrl,
@@ -414,6 +421,11 @@ export function createModelService(options: {
    * connections and no choice behaves exactly as before.
    */
   freeTier?: () => Promise<boolean>;
+  /**
+   * The model Mute runs on this computer, as the client reads it. Present while it is being
+   * installed as well as when it is ready: the first screen needs to say what is happening.
+   */
+  localModel?: () => LocalModelState | undefined;
   changed?(): void;
 }) {
   const { backend } = options;
@@ -458,14 +470,17 @@ export function createModelService(options: {
    * database and never shown. It exists only while the owner has chosen the free tier and has no
    * connection of his own, which is why it is built here rather than written to a row.
    */
-  const freeTierRow = (baseUrl: string = freeTierUrl): ModelRecord & { keyless?: boolean } => ({
+  const freeTierRow = (
+    baseUrl: string = freeTierUrl,
+    local?: LocalModelState['model'],
+  ): ModelRecord & { keyless?: boolean } => ({
     id: 'free-tier',
     provider: 'compatible',
     method: 'api_key',
     label: 'Free tier',
     status: 'connected',
     managed: false,
-    models: [freeTierDefinition(baseUrl)],
+    models: [freeTierDefinition(baseUrl, local)],
     credential: {
       type: 'endpoint',
       url: baseUrl,
@@ -556,6 +571,9 @@ export function createModelService(options: {
   }
   // The stored choice, read on every reload so the models page can show it and offer the way off.
   let freeTierChosen = false;
+  // What the model on this computer is doing, as of the last reload: the state read reports it, and
+  // `reload` is where it is asked for, so it lives here rather than inside either function.
+  let localState: LocalModelState | undefined;
   async function reload() {
     const state = await store.read();
     rows = state.connections.map(({ credential: saved, ...row }) => {
@@ -582,11 +600,18 @@ export function createModelService(options: {
       };
     });
     freeTierChosen = (await options.freeTier?.()) === true;
+    // The local road is a keyless road like the shared endpoint, and it is the one that can carry a
+    // turn: a 4,000-token window is not enough for Mute's prompt. So an install with no connection of
+    // its own chooses it as soon as it is ready, without the owner visiting a settings page.
+    const local = options.localModel?.();
+    localState = local;
+    const localModel = local?.phase === 'ready' ? local.model : undefined;
+    const keyless = freeTierChosen || (localModel !== undefined && rows.length === 0);
     // The free row is a connection like any other, not a replacement for the owner's own. It was
     // Built only when the owner had no connection at all, and a provider key in the environment
     // Creates one, so the owner who set a key and chose the free tier had neither: no selection,
     // No free row, and every message refused before a turn began.
-    const freeRow = freeTierChosen ? freeTierRow(freeTierEndpoint(options.origin)) : undefined;
+    const freeRow = keyless ? freeTierRow(freeTierEndpoint(options.origin), localModel) : undefined;
     if (freeRow && !freeRow.models.every(usableDefinition)) {
       // Nothing else checks this row before a turn does.
       // A row the provider composer would refuse is worse than none: the page would offer it
@@ -602,7 +627,7 @@ export function createModelService(options: {
       const stored = rows.some((row) => row.id === state.selection?.connectionId);
       selection = stored
         ? state.selection
-        : { connectionId: freeRow.id, modelId: 'openai-fast', effort: 'off' };
+        : { connectionId: freeRow.id, modelId: localModel?.id ?? 'openai-fast', effort: 'off' };
     } else selection = state.selection;
     routes = state.routes;
     backups = state.backups;
@@ -1737,6 +1762,7 @@ export function createModelService(options: {
         light: lightModel(),
         ...(unpriced ? { unpricedPreparationModel: unpriced } : {}),
         ...(freeTierChosen ? { freeTier: true } : {}),
+        ...(localState ? { localModel: localState } : {}),
       };
     },
     /**
