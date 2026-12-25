@@ -77,6 +77,70 @@ export const updatesEmailConsent = {
   text: 'I agree that my email is sent to the analytics service and updates endpoint this deployment is configured with, so its operator can email me updates.',
   privacyUrl: '',
 } as const;
+// Transitional dual-write/dual-read for the stored updates-email consent keys.
+// Person profiles written before the rename carry only the legacy prefix, and
+// downstream readers (analytics segments, the Customer.io workflow) may still
+// key on it, so every new write sets both spellings with identical values and
+// every read accepts either. Drop the legacy prefix only after those readers
+// are confirmed on the new keys; until then an opt-out recorded under either
+// spelling must read as an opt-out, never as unset.
+const updatesEmailConsentBases = [
+  'mute_updates_email_consent',
+  'nod_updates_email_consent',
+] as const;
+const updatesEmailConsentSuffixes = ['', '_at', '_version', '_text', '_privacy_url'] as const;
+export function updatesEmailConsentProperties(
+  consentAt: string,
+): Record<string, string | number | boolean> {
+  const values: Record<(typeof updatesEmailConsentSuffixes)[number], string | number | boolean> = {
+    '': true,
+    _at: consentAt,
+    _version: updatesEmailConsent.version,
+    _text: updatesEmailConsent.text,
+    _privacy_url: updatesEmailConsent.privacyUrl,
+  };
+  return Object.fromEntries(
+    updatesEmailConsentBases.flatMap((base) =>
+      updatesEmailConsentSuffixes.map((suffix) => [`${base}${suffix}`, values[suffix]]),
+    ),
+  );
+}
+export type UpdatesEmailConsentRecord =
+  | {
+      consented: true;
+      at?: string;
+      version?: string | number;
+      text?: string;
+      privacyUrl?: string;
+    }
+  | { consented: false };
+export function readUpdatesEmailConsent(
+  properties: Record<string, unknown> | undefined,
+): UpdatesEmailConsentRecord | undefined {
+  if (!properties) return undefined;
+  const flags = updatesEmailConsentBases.map((base) => properties[base]);
+  // An explicit opt-out under either spelling wins over a stale consent twin:
+  // someone who opted out is never read as consented or asked again.
+  if (flags.some((flag) => flag === false || flag === 'false')) return { consented: false };
+  if (!flags.some((flag) => flag === true || flag === 'true')) return undefined;
+  const pick = (suffix: (typeof updatesEmailConsentSuffixes)[number]) => {
+    for (const base of updatesEmailConsentBases) {
+      const value = properties[`${base}${suffix}`];
+      if (typeof value === 'string' || typeof value === 'number') return value;
+    }
+    return undefined;
+  };
+  const at = pick('_at');
+  const text = pick('_text');
+  const privacyUrl = pick('_privacy_url');
+  return {
+    consented: true,
+    ...(typeof at === 'string' ? { at } : {}),
+    ...(pick('_version') !== undefined ? { version: pick('_version') } : {}),
+    ...(typeof text === 'string' ? { text } : {}),
+    ...(typeof privacyUrl === 'string' ? { privacyUrl } : {}),
+  };
+}
 export function connectedGmail(connection: Connection) {
   return (
     connection.slug === 'gmail' &&

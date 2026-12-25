@@ -2571,7 +2571,7 @@ describe('analytics privacy', () => {
     const count = captured.length;
     for (const event of [
       {
-        event: 'nod_website_visited',
+        event: 'mute_website_visited',
         properties: { domain: 'example.com', via: 'browser', subagent: false },
       },
       {
@@ -8977,7 +8977,7 @@ test('environment secret collection covers every model key and token segment bef
     SYNTHETIC_SECRET: 'synthetic-secret-value',
     SYNTHETIC_PASSWORD: 'synthetic-password-value',
     MUTE_VAULT_KEY: 'synthetic-vault-key',
-    DATABASE_URL: 'postgresql://synthetic:synthetic%2Bdatabase%2Fpassword@127.0.0.1/nod_synthetic',
+    DATABASE_URL: 'postgresql://synthetic:synthetic%2Bdatabase%2Fpassword@127.0.0.1/mute_synthetic',
     PORT: '1234',
   };
   const secrets = environmentSecrets(environment);
@@ -8987,7 +8987,7 @@ test('environment secret collection covers every model key and token segment bef
   const malformed = 'synthetic%2Gprivate-password';
   assert.ok(
     environmentSecrets({
-      DATABASE_URL: `postgresql://synthetic:${malformed}@127.0.0.1/nod_synthetic`,
+      DATABASE_URL: `postgresql://synthetic:${malformed}@127.0.0.1/mute_synthetic`,
     }).includes(malformed),
   );
   assert.deepEqual(
