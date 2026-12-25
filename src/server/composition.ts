@@ -91,6 +91,11 @@ import { createDecisionModel, createOpenRouterDecisionCatalog } from '../provide
 import type { SpeechProvider, LocalSpeechControls } from '../ports/speech.ts';
 import { createLocalVoiceProvider } from '../providers/local-voice/index.ts';
 import { createLocalVoice } from '../providers/local-tts/index.ts';
+import {
+  createLocalModel,
+  localModelReport,
+  type LocalModelControls,
+} from '../providers/local-model/index.ts';
 import type { MessagingTransport } from '../ports/messaging.ts';
 import type { ChannelSetupVerifier } from '../ports/channel-settings.ts';
 import type { LinkPreviewProvider } from '../ports/link-preview.ts';
@@ -331,6 +336,8 @@ export interface ApplicationAdapters {
   speech: SpeechProvider;
   localSpeech?: SpeechProvider & LocalSpeechControls;
   localVoice?: LocalSpeechControls;
+  /** The model Mute runs on this computer, for an install with no model of its own. */
+  localModel?: LocalModelControls;
   speechInputFormat?: (voice: string | null) => 'wav' | undefined;
   receptionistDemo?: boolean;
   telephony?: TelephonyProvider;
@@ -449,6 +456,7 @@ export function createModels(
     ownerId?: string;
     dataRoot?: string;
     origin?: string;
+    localModel?: () => ReturnType<typeof localModelReport> | undefined;
     changed?: () => void;
     freeTier?: () => Promise<boolean>;
   } = {},
@@ -480,6 +488,7 @@ export function createModels(
     bootstrap: modelEnvironment(env),
     changed: options.changed ?? (() => {}),
     freeTier: options.freeTier ?? storedFreeTier(database, owner),
+    localModel: options.localModel,
   });
   return { keyStore, models };
 }
@@ -495,7 +504,11 @@ export function createDefaultAdapters(
   const localRefusal = localWorkspaceRefusal(env);
   if (localRefusal) throw new Error(localRefusal);
   const browserProjects = new Map<string, string>();
-  const { keyStore, models } = createModels(env, { changed: refresh });
+  const localModel = createLocalModel();
+  const { keyStore, models } = createModels(env, {
+    changed: refresh,
+    localModel: () => localModelReport(localModel.status()),
+  });
   const bootstrap = modelEnvironment(env);
   const { provider } = bootstrap;
   const model = bootstrap.model || agentModels[provider];
@@ -712,6 +725,7 @@ export function createDefaultAdapters(
           }),
     localSpeech,
     localVoice: localTts,
+    localModel,
     receptionistDemo: env.MUTE_RECEPTIONIST_DEMO === 'on',
     telephony: voiceCallsEnabled(env) ? createLoopbackTelephony() : undefined,
     speechInputFormat: (voice) => {
@@ -3886,16 +3900,26 @@ async function initializeApplication(
   onboardingProfile.registerRoutes(app);
   tasks.registerRoutes(app);
   triage.registerRoutes(app);
+  // The model Mute runs itself: the road a keyless install answers on, on by default, with
+  // `MUTE_LOCAL_MODEL=0` as the way off. Turned off, the road is not in the chain at all and a
+  // keyless turn behaves exactly as it did before this existed. The instance is the adapters', so
+  // the model service reports the same state the chain uses.
+  const localModel = adapters.localModel;
+  const baseChain =
+    process.env.FREE_TIER_ALLOW_OPT_IN === '1'
+      ? freeTierChain
+      : freeTierChain.filter((provider) => provider.name !== 'flm');
   registerFreeTierGateway(app, {
     store: createPostgresStore(pool),
+    ...(localModel ? { localModel: () => localModel.status() } : {}),
     // Flm publishes no terms and no privacy policy and says nothing about whether requests are
     // Kept, so it is left out unless the process declares its inputs synthetic. The first-run
     // Acceptance job sets FREE_TIER_ALLOW_OPT_IN=1 for itself and nothing else does, which is why
     // The gate is here rather than on the provider entry.
     chain:
-      process.env.FREE_TIER_ALLOW_OPT_IN === '1'
-        ? freeTierChain
-        : freeTierChain.filter((provider) => provider.name !== 'flm'),
+      localModel?.enabled === false
+        ? baseChain.filter((provider) => provider.name !== 'local-model')
+        : baseChain,
   });
   registerPermissionRuleRoutes(app);
   let channelSettings: Awaited<ReturnType<typeof createChannelSettings>> | undefined;
@@ -4108,6 +4132,20 @@ async function initializeApplication(
   }
   app.addHook('onReady', async () => {
     void discovered.servers().catch((error) => logFailure('mcp_tool_list_preload', error));
+    // Started after the app answers, and never awaited: a first run that has to download 2.5 GB
+    // must not hold the window, and the keyless road it improves is only needed at the next turn.
+    // Only an install with no model of its own starts it: with a key the chain this road joins is
+    // not the one answering, so the download would be spent on nothing.
+    if (localModel && !adapters.model.configured)
+      void localModel
+        .prepare()
+        // The row that makes the install answerable is built from this status, so the read is
+        // refreshed the moment the model is up: otherwise the first screen keeps its banner until
+        // the app is restarted, which is the failure this road exists to remove.
+        .then((status) => {
+          if (status.ready) void adapters.models?.reload();
+        })
+        .catch((error) => logFailure('local_model_prepare', error));
     return activity.start();
   });
   app.addHook('onClose', async () => {
@@ -4115,6 +4153,7 @@ async function initializeApplication(
     const failures: unknown[] = [];
     for (const close of [
       () => adapters.integrationBrowser?.close(),
+      () => localModel?.close() ?? Promise.resolve(),
       () => adapters.localVoice?.close(),
       () => adapters.localSpeech?.close(),
       () => channels?.close(),

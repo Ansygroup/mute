@@ -278,6 +278,26 @@ export interface ModelIssue {
   reason: string;
 }
 
+/**
+ * Where the model Mute runs on this computer is.
+ *
+ * An install with no key has nothing else to answer with, so the first screen reads this: `waiting`
+ * and `downloading` are a first run that is setting itself up, `ready` is a chat that can answer,
+ * and `cannot-run` is a machine that has been told why in `message`.
+ */
+export type LocalModelPhase =
+  'off' | 'waiting' | 'downloading' | 'starting' | 'ready' | 'cannot-run' | 'failed';
+
+export interface LocalModelState {
+  phase: LocalModelPhase;
+  /** What the owner reads. Present for every phase except `ready`. */
+  message?: string;
+  /** The model, once one is installed. */
+  model?: { id: string; name: string; license: string; bytes: number; contextTokens: number };
+  /** Bytes the install downloads in total, model and server. */
+  downloadBytes?: number;
+}
+
 export interface ModelsResponse {
   connections: ModelConnection[];
   selection: ModelSelection | null;
@@ -290,6 +310,8 @@ export interface ModelsResponse {
   unpricedPreparationModel?: string;
   /** True when the owner stored the free-tier choice, so the models page can show it. */
   freeTier?: boolean;
+  /** The model Mute runs on this computer, when there is one to report. */
+  localModel?: LocalModelState;
 }
 
 export interface ModelWorkspace {
