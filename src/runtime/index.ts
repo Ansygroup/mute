@@ -109,6 +109,7 @@ import { parallelTools as parallelReadTools } from './parallel-tools.ts';
 import { cappedTimeout, taskLimits, taskSandbox, type TaskSandbox } from '../shared/task-limits.ts';
 import { delimit } from './untrusted.ts';
 import { repeatedFailure } from './repeated-failure.ts';
+import { deferrablePause } from './pause-deferral.ts';
 import { browserTools, delimitedTools, parallelTools } from '../shared/tool-classification.ts';
 
 const imageBytes = (5 * 1024 * 1024 * 3) / 4;
@@ -738,7 +739,7 @@ export function createAgentRuntime(dependencies: {
         if (options?.answered && options.deferred && (await unread())) return false;
         await readFirst();
       }
-      if (options?.deferred) {
+      if (options?.deferred && deferrablePause(reason)) {
         deferredPause = {
           reason,
           message,
