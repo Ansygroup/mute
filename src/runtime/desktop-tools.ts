@@ -3,6 +3,7 @@ import type { RuntimeContext } from '../ports/agent.ts';
 import type { ToolCallDecision } from '../shared/autonomy.ts';
 import type { MuteTool } from './tools.ts';
 import { describeDesktopAct, type DesktopAsk, type DesktopSeen } from './desktop-gate.ts';
+import { desktopPayload } from './desktop-payload.ts';
 import { actReceipt } from './desktop-receipt.ts';
 
 /*
@@ -682,7 +683,10 @@ const actingTools = new Set(['desktop_act', 'overlay_annotate', 'session_resume'
  * card says plainly when they are not.
  */
 function readObservation(result: unknown, at: number): DesktopSeen {
-  const record = result && typeof result === 'object' ? (result as Record<string, unknown>) : {};
+  // The observation comes back in the MCP envelope like every other hand reply, so the payload is
+  // Read out of it first: read at the top level, this returned only the time and the approval card
+  // Could not name the application or the window it was asking about.
+  const record = desktopPayload(result);
   const text = (value: unknown) =>
     typeof value === 'string' && value.trim() ? value.trim() : undefined;
   const app = text(record.app) ?? text(record.application);

@@ -30,6 +30,8 @@
    that sends the model back to look. Unknown and unchanged are different answers: only unknown is
    worth another look. */
 
+import { desktopPayload } from './desktop-payload.ts';
+
 export type ActOutcome = 'changed' | 'unchanged' | 'unknown';
 
 export type ActReceipt = {
@@ -86,7 +88,10 @@ const lookAgain = 'Look at the screen before doing anything else.';
  */
 export function actReceipt(name: string, input: unknown, result: unknown): ActReceipt | undefined {
   if (name !== 'desktop_act') return undefined;
-  const reply = object(result) ?? {};
+  // The hand answers in the MCP envelope, so the payload is read out of it before anything else.
+  // Read at the top level, every real act took the unknown branch while the verdict sat in the
+  // Same result, and the model went back to look at a screen it had already been told about.
+  const reply = desktopPayload(result);
   const status = said(reply.status);
   const verdict = verdictOf(reply.verdict);
   const action = actionOf(input);

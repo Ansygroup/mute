@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { actReceipt } from '../src/runtime/desktop-receipt.ts';
 import { desktopTools } from '../src/runtime/desktop-tools.ts';
+import type { DesktopAsk } from '../src/runtime/desktop-gate.ts';
 
 // The receipt on a desktop act. The hand checks a click itself: it takes a fresh frame, compares it
 // against the target region and the action's expected effect, and asks a verifier. These cases hold
@@ -151,4 +152,60 @@ test('an observation keeps its own result and is given no receipt', async () => 
   assert.ok(observe);
   const result = await observe.execute({});
   assert.deepEqual(result, { app: 'Finder', window: 'Desktop' });
+});
+
+/*
+ * The hand answers in the MCP envelope, and this repo's own fixture says so:
+ * tests/deskdive-session.test.ts asserts a real call resolves with
+ * {content:[{type:'text',text:'screen'}]}. Every case above hands the payload straight to the
+ * Receipt, so the envelope never appeared in a fixture and both readers were passing tests while
+ * Finding nothing in production: the receipt said the reply never said whether the action landed,
+ * While the hand's verdict sat in the text beside it, and the approval card lost the application
+ * And window it was asking about.
+ */
+const envelope = (payload: unknown) => ({
+  content: [{ type: 'text', text: JSON.stringify(payload) }],
+});
+
+test('a verdict inside the envelope is read, not missed', () => {
+  assert.equal(
+    actReceipt('desktop_act', click, envelope(verified('confirmed', 'the dialog is gone')))
+      ?.outcome,
+    'changed',
+  );
+  assert.equal(
+    actReceipt('desktop_act', click, envelope(verified('contradicted', 'still there')))?.outcome,
+    'unchanged',
+  );
+  assert.equal(
+    actReceipt('desktop_act', click, { structuredContent: verified('uncertain', 'too dim') })
+      ?.outcome,
+    'unknown',
+  );
+});
+
+test('an observation in the envelope names the app and window the approval asks about', async () => {
+  let asked: DesktopAsk | undefined;
+  const tools = desktopTools(
+    {
+      call: async (name: string) =>
+        name === 'desktop_observe'
+          ? envelope({ app: 'Finder', window: 'Desktop' })
+          : envelope(verified('confirmed', 'the dialog is gone')),
+    },
+    {
+      ask: async (ask) => {
+        asked = ask;
+        return { allow: true } as const;
+      },
+      now: () => 2_000,
+    },
+  );
+  await tools.find((tool) => tool.name === 'desktop_observe')!.execute({});
+  const result = (await tools.find((tool) => tool.name === 'desktop_act')!.execute(click)) as {
+    receipt: { outcome: string };
+  };
+  assert.equal(result.receipt.outcome, 'changed', 'the act read its verdict from the envelope');
+  assert.equal(asked?.seen?.app, 'Finder');
+  assert.equal(asked?.seen?.window, 'Desktop');
 });
