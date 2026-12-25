@@ -102,6 +102,13 @@ import {
   startDesktopUpdateChecks,
 } from './updates.mjs';
 import {
+  executePayloadRollback,
+  executePayloadUpdate,
+  pickOfflineUpdatePackage,
+  recoverInterruptedUpdate,
+  updatePayloadState,
+} from './update-install.mjs';
+import {
   connectFlatpakPortal,
   createFlatpakUpdater,
   flatpakUpdatesEnabled,
@@ -2926,6 +2933,90 @@ function refreshUpdateMenu() {
   publishUpdateStatus();
 }
 
+const offlineUpdateRoot = () => join(profileRoot, 'updates', 'offline');
+const offlineUpdatePlatform = () =>
+  process.platform === 'win32'
+    ? 'win32-x64'
+    : process.platform === 'linux'
+      ? process.env.MUTE_PACKAGE === 'rpm'
+        ? 'linux-x64-rpm'
+        : 'linux-x64'
+      : `darwin-${process.arch}`;
+
+// Offline install: the user picks a release manifest on disk, the package
+// beside it is verified by size and SHA-256, and only then -- after an
+// explicit confirmation naming what's new and the rollback target -- is it
+// installed into the payload root with backup, health check and restore on
+// failure (update-install.mjs). Nothing is fetched from the network here.
+async function installOfflineUpdate() {
+  if (quitting || checkingUpdates || installingUpdate)
+    throw new Error('Wait for the current update step to finish.');
+  await recoverInterruptedUpdate(offlineUpdateRoot()).catch(() => {});
+  const candidate = await pickOfflineUpdatePackage({
+    dialog,
+    parent: engineWindow && !engineWindow.isDestroyed() ? engineWindow : undefined,
+    currentVersion: app.getVersion(),
+    platform: offlineUpdatePlatform(),
+  });
+  if (!candidate) return { cancelled: true };
+  const { response } = await dialog.showMessageBox({
+    message: `Install Mute ${candidate.version} from this computer?`,
+    detail: [
+      candidate.whatsNew?.notes,
+      `Package ${candidate.package.file} verified by size and SHA-256.`,
+      `You can return to Mute ${candidate.rollback.version} afterwards.`,
+    ]
+      .filter(Boolean)
+      .join('\n\n'),
+    buttons: ['Install', 'Cancel'],
+    defaultId: 1,
+    cancelId: 1,
+    noLink: true,
+  });
+  if (response !== 0 || quitting) return { cancelled: true };
+  installingUpdate = true;
+  try {
+    const result = await executePayloadUpdate({
+      root: offlineUpdateRoot(),
+      candidate,
+      packagePath: candidate.packagePath,
+      currentVersion: app.getVersion(),
+    });
+    return { ...result, state: await updatePayloadState(offlineUpdateRoot()) };
+  } finally {
+    installingUpdate = false;
+  }
+}
+
+// Rollback is a user press, never automatic: confirm, swap current with the
+// recorded backup, health-check, and swap back if the backup is unhealthy.
+async function rollbackOfflineUpdate() {
+  if (quitting || checkingUpdates || installingUpdate)
+    throw new Error('Wait for the current update step to finish.');
+  const state = await updatePayloadState(offlineUpdateRoot());
+  if (!state?.rollbackAvailable)
+    throw new Error('There is no previous Mute payload to roll back to.');
+  const { response } = await dialog.showMessageBox({
+    message: `Return to Mute ${state.previousVersion}?`,
+    detail: `Mute ${state.currentVersion} is kept, so this can be undone.`,
+    buttons: ['Roll back', 'Cancel'],
+    defaultId: 1,
+    cancelId: 1,
+    noLink: true,
+  });
+  if (response !== 0 || quitting) return { cancelled: true };
+  installingUpdate = true;
+  try {
+    const result = await executePayloadRollback({
+      root: offlineUpdateRoot(),
+      confirmed: true,
+    });
+    return { ...result, state: await updatePayloadState(offlineUpdateRoot()) };
+  } finally {
+    installingUpdate = false;
+  }
+}
+
 async function checkForUpdates(manual = true, restartReady = false, confirmed = false) {
   if (!updates || quitting) return;
   if (checkingUpdates) {
@@ -4204,6 +4295,14 @@ else {
         if (!updates || quitting) throw new Error('Desktop updates are unavailable.');
         await checkForUpdates(true);
         return publicUpdateStatus();
+      });
+      ipcMain.handle('mute:updates:offline', async (event) => {
+        if (!isEngine(event)) throw new Error('This action is unavailable.');
+        return installOfflineUpdate();
+      });
+      ipcMain.handle('mute:updates:rollback', async (event) => {
+        if (!isEngine(event)) throw new Error('This action is unavailable.');
+        return rollbackOfflineUpdate();
       });
       ipcMain.handle('mute:updates:download', (event) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
