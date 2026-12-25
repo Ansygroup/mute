@@ -374,11 +374,13 @@ export function createLedger({
     END $$;`);
   }
 
+  /*
+   * A ledger row that cannot be written is a cost nobody recorded, and the cap sums this table:
+   * swallowing the failure lets a turn spend past a limit the owner set and leaves Usage short by
+   * exactly what was lost. It throws, so the work that could not be billed fails instead.
+   */
   function save(sql: string, values: unknown[]) {
-    return pool.query(sql, values).then(
-      () => undefined,
-      (error) => logFailure('ledger_record_failed', error),
-    );
+    return pool.query(sql, values).then(() => undefined);
   }
 
   // First token in milliseconds, measured from when the turn started working
@@ -401,20 +403,58 @@ export function createLedger({
       saved(): Promise<void>;
     }
   >();
+  /*
+   * Writes every usage row that has not landed, retries the ones that failed once, and then throws
+   * The first failure. A row that still cannot be written is a cost nobody recorded, so the work
+   * That spent it fails rather than continuing with a ledger the owner's cap cannot see.
+   */
   async function flushUsage() {
-    await Promise.all([...pendingUsage.values()].map(({ pending }) => pending));
-    for (const { values, saved } of pendingUsage.values()) {
-      await pool.query(usageSql, values);
-      await saved();
+    let failure: unknown;
+    const failed = new Set<string>();
+    await Promise.all(
+      [...pendingUsage.entries()].map(([id, { pending }]) =>
+        pending.catch((error: unknown) => {
+          failure ??= error;
+          failed.add(id);
+        }),
+      ),
+    );
+    for (const [id, { values, saved }] of [...pendingUsage.entries()]) {
+      try {
+        await pool.query(usageSql, values);
+        await saved();
+      } catch (error) {
+        failure ??= error;
+        failed.add(id);
+      }
     }
-  }
-
-  async function finishUsage() {
-    try {
-      await flushUsage();
-    } catch (error) {
-      logFailure('ledger_usage_failed', error);
-    }
+    /*
+     * What decides is the row that is still pending when the flush ends, not whether anything ever
+     * failed: the retry above may have saved the row that failed first, and a database blip that
+     * recovers inside the same flush must not fail a turn that was billed correctly. Acting on the
+     * first rejection turns a completed turn into a failed one and teaches the owner the wrong
+     * lesson about the turn instead of the right one about the database.
+     */
+    if (!failure || ![...failed].some((id) => pendingUsage.has(id))) return;
+    /*
+     * A turn that has already written its reply must not be failed for a cost that could not be
+     * Recorded: the owner has the answer, and a failed record beside it teaches him not to trust
+     * A turn that worked. The gap is logged and the rows stay pending for the next flush, which
+     * Retries them; before the reply exists the failure stops the work instead, because a turn
+     * That ran on a cost nobody recorded is the defect this closes.
+     */
+    const turnId = activeTurn.getStore()?.id;
+    const answered = turnId
+      ? await pool
+          .query(
+            "SELECT 1 FROM messages WHERE turn_id=$1 AND owner_id=$2 AND role='assistant' LIMIT 1",
+            [turnId, ownerId],
+          )
+          .then((result) => Boolean(result.rowCount))
+          .catch(() => false)
+      : false;
+    if (!answered) throw failure;
+    logFailure('ledger_usage_unrecorded', failure, { turnId });
   }
 
   function record(
@@ -444,9 +484,10 @@ export function createLedger({
       pendingUsage.delete(id);
       if (scope?.closed) await releasePreparation(scope.id);
     };
-    const pending = pool
-      .query(usageSql, values)
-      .then(saved, (error) => logFailure('ledger_usage_failed', error, { turnId: attributedTurn }));
+    const pending = pool.query(usageSql, values).then(saved);
+    // The rejection is kept for flushUsage, which throws it to the work that spent the money; this
+    // handler only keeps it from being reported as unhandled before that flush runs.
+    void pending.catch(() => {});
     pendingUsage.set(id, { values, pending, scope, saved });
     analytics?.(modelUsed(usage, execution));
     telemetry?.record({ ...usage, turnId: attributedTurn ?? undefined });
@@ -563,8 +604,11 @@ export function createLedger({
         return await run();
       } finally {
         scope.closed = true;
-        await finishUsage();
-        await releasePreparation(id);
+        try {
+          await flushUsage();
+        } finally {
+          await releasePreparation(id);
+        }
       }
     });
   }
@@ -621,7 +665,7 @@ export function createLedger({
             try {
               await activeExecution.run(session, () => opened.prompt(...args));
             } finally {
-              await finishUsage();
+              await flushUsage();
             }
           },
         };
@@ -670,7 +714,7 @@ export function createLedger({
             report?.(value);
           });
         } finally {
-          await finishUsage();
+          await flushUsage();
         }
       },
     };
@@ -691,7 +735,7 @@ export function createLedger({
           report?.(usage);
         });
       } finally {
-        await finishUsage();
+        await flushUsage();
       }
     }
     return {
@@ -784,7 +828,7 @@ export function createLedger({
             options,
           );
         } finally {
-          await finishUsage();
+          await flushUsage();
         }
       },
       ...(base.transcribe
@@ -797,7 +841,7 @@ export function createLedger({
                   onUsage?.(usage);
                 });
               } finally {
-                await finishUsage();
+                await flushUsage();
               }
             },
           } satisfies Pick<SpeechProvider, 'transcribe'>)

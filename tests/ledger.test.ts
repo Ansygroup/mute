@@ -22,6 +22,9 @@ test(
     });
     let failUsage = false;
     const failedIds = new Set<string>();
+    // An id in here fails its first write and succeeds on the flush's retry, which is the case a
+    // database blip that recovers inside one flush looks like.
+    const failOnce = new Set<string>();
     let usageWait: Promise<void> | undefined;
     let usageWaiting = () => {};
     const query = pool.query.bind(pool);
@@ -35,6 +38,11 @@ test(
       }
       if (
         (failUsage || failedIds.has(String(values?.[0]))) &&
+        (typeof sql === 'string' ? sql : sql.text).startsWith('INSERT INTO model_usage')
+      )
+        throw new Error('Synthetic usage write timeout.');
+      if (
+        failOnce.delete(String(values?.[0])) &&
         (typeof sql === 'string' ? sql : sql.text).startsWith('INSERT INTO model_usage')
       )
         throw new Error('Synthetic usage write timeout.');
@@ -517,6 +525,51 @@ test(
             assert.equal(calls, 1);
           } finally {
             await ledger.setLimits({ monthlyUsd: null });
+          }
+        },
+      );
+      await t.test(
+        'a write that fails once and lands on the retry leaves the turn succeeded',
+        async () => {
+          const ledger = createLedger({ pool, ownerId: 'synthetic-owner' });
+          const turnId = randomUUID();
+          await pool.query('ALTER TABLE turns ADD COLUMN IF NOT EXISTS answered_at timestamptz');
+          await pool.query(
+            "INSERT INTO turns(id,owner_id,started_at,answered_at) VALUES($1,'synthetic-owner',now(),NULL)",
+            [turnId],
+          );
+          const id = randomUUID();
+          const wrapped = ledger.curator({
+            id: 'fixture',
+            configured: true,
+            async curate(_request, _signal, report) {
+              report?.({ id, model: 'synthetic', costUsd: 0.2 });
+              return 'Synthetic answer';
+            },
+          });
+          try {
+            failOnce.add(id);
+            const value = await ledger.withTurn(
+              turnId,
+              () =>
+                wrapped.curate({
+                  task: 'review',
+                  instructions: 'Synthetic review',
+                  input: {},
+                }),
+              true,
+              false,
+            );
+            assert.equal(value, 'Synthetic answer', 'the turn is not failed by a recovered write');
+            assert.equal(
+              (await query('SELECT count(*)::int AS count FROM model_usage WHERE id=$1', [id]))
+                .rows[0].count,
+              1,
+              'the retry recorded the row',
+            );
+          } finally {
+            failOnce.clear();
+            await ledger.flush();
           }
         },
       );
