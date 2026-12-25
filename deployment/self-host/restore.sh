@@ -76,4 +76,4 @@ for volume in server-data workspace-data workspace-tools browser-data; do
     --entrypoint tar "$helper_image" -C /data --same-owner -xzf - < "$backup/$volume.tar.gz"
 done
 docker compose --file compose.yaml --env-file .env up -d --wait postgres
-docker compose --file compose.yaml --env-file .env exec -T postgres pg_restore --exit-on-error --no-owner --no-privileges -U nod -d nod < "$backup/postgres.dump"
+docker compose --file compose.yaml --env-file .env exec -T postgres sh -c 'pg_restore --exit-on-error --no-owner --no-privileges -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$backup/postgres.dump"

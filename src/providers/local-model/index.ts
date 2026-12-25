@@ -6,6 +6,7 @@
 
 export {
   createLocalModel,
+  legacyLocalModelDirectory,
   localModelDirectory,
   localModelReport,
   localModelEnabled,

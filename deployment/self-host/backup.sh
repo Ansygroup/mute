@@ -64,7 +64,7 @@ stopped=true
 docker compose --file compose.yaml --env-file .env stop server browser workspace >/dev/null
 cp .env "$backup/.env"
 printf '%s\n' "$revision" > "$backup/source-commit"
-docker compose --file compose.yaml --env-file .env exec -T postgres pg_dump -U nod -d nod --format=custom > "$backup/postgres.dump"
+docker compose --file compose.yaml --env-file .env exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' > "$backup/postgres.dump"
 archive_volume() {
   docker run --rm --network none --read-only --cap-drop ALL --cap-add DAC_OVERRIDE \
     --security-opt no-new-privileges:true --mount "type=volume,src=$1,dst=/data,readonly" \

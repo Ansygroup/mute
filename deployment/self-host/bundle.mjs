@@ -22,7 +22,7 @@ const services = ['server', 'browser', 'workspace'];
 const images = await Promise.all(
   services.map(async (service) => {
     const image = JSON.parse(
-      (await run('docker', ['image', 'inspect', `nod-${service}:${tag}`])).stdout,
+      (await run('docker', ['image', 'inspect', `mute-${service}:${tag}`])).stdout,
     )[0];
     if (image.Config.Labels?.['org.opencontainers.image.revision'] !== revision)
       throw new Error(`${service} was not built from the current source revision.`);
@@ -33,7 +33,7 @@ const images = await Promise.all(
       service,
       id: image.Id,
       architecture: image.Architecture,
-      reference: `nod-${service}:bundle-${image.Id.slice(7)}`,
+      reference: `mute-${service}:bundle-${image.Id.slice(7)}`,
     };
   }),
 );

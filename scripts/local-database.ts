@@ -16,7 +16,17 @@ import {
 import { join } from 'node:path';
 import { parseEnv } from 'node:util';
 
+/**
+ * The role and database name inside the local PostgreSQL volume. They are one value because
+ * the container creates both from the same identity on first initialisation, and changing
+ * either on an existing volume does not rename what is inside it: it only breaks the
+ * connection. A fresh install is `mute`; an install whose volume already holds the legacy
+ * identity keeps it until a migration creates the new role and database inside that volume.
+ */
+export type LocalDatabaseIdentity = 'mute' | 'nod';
+
 export type LocalDatabase = {
+  identity: LocalDatabaseIdentity;
   password: string;
   databaseUrl: string;
   serverDatabaseUrl: string;
@@ -34,27 +44,51 @@ export async function prepareLocalDirectories(dataRoot: string) {
   }
 }
 
-function localDatabaseUrl(value: string) {
+/** The identity a local database URL names, when it is one of ours on the local port. */
+function localDatabaseIdentity(value: string): LocalDatabaseIdentity | undefined {
   try {
     const url = new URL(value);
-    return (
+    const identity = url.username;
+    if (identity !== 'mute' && identity !== 'nod') return undefined;
+    const local =
       ['postgres:', 'postgresql:'].includes(url.protocol) &&
       ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) &&
       url.port === '54329' &&
-      url.username === 'nod' &&
-      url.pathname === '/nod' &&
+      url.pathname === `/${identity}` &&
       url.searchParams
         .getAll('host')
         .every((host) => ['127.0.0.1', 'localhost', '::1'].includes(host)) &&
       url.searchParams.getAll('port').every((port) => port === '54329') &&
-      url.searchParams.getAll('user').every((user) => user === 'nod') &&
-      url.searchParams.getAll('dbname').every((database) => database === 'nod') &&
-      url.searchParams.getAll('database').every((database) => database === 'nod') &&
-      !url.hash
-    );
+      url.searchParams.getAll('user').every((user) => user === identity) &&
+      url.searchParams.getAll('dbname').every((database) => database === identity) &&
+      url.searchParams.getAll('database').every((database) => database === identity) &&
+      !url.hash;
+    return local ? identity : undefined;
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+function localDatabaseUrl(value: string) {
+  return localDatabaseIdentity(value) !== undefined;
+}
+
+/**
+ * The identity `.env` or the environment names explicitly, when both halves agree. Half an
+ * identity, or two different names, is a half-finished rename: refusing it here keeps the
+ * existing volume reachable instead of pointing the app at a role that does not exist.
+ */
+function explicitIdentity(
+  environment: NodeJS.ProcessEnv,
+  saved: NodeJS.ProcessEnv,
+): LocalDatabaseIdentity | undefined {
+  const user = environment.MUTE_POSTGRES_USER || saved.MUTE_POSTGRES_USER;
+  const database = environment.MUTE_POSTGRES_DB || saved.MUTE_POSTGRES_DB;
+  if (!user && !database) return undefined;
+  if ((user === 'mute' || user === 'nod') && database === user) return user;
+  throw new Error(
+    'MUTE_POSTGRES_USER and MUTE_POSTGRES_DB must both name the same local database identity: mute for a new install, or the legacy name an existing volume already holds. Changing them does not rename an existing database.',
+  );
 }
 
 function replaceSetting(source: string, name: string, value: string) {
@@ -99,9 +133,20 @@ async function prepareDatabase(
       'The local PostgreSQL password must contain at least 43 safe random characters.',
     );
   const password = configured || randomBytes(32).toString('base64url');
-  const databaseUrl = `postgresql://nod:${password}@127.0.0.1:54329/nod`;
   const currentUrl = environment.DATABASE_URL || saved.DATABASE_URL;
-  const local = !currentUrl || localDatabaseUrl(currentUrl);
+  const urlIdentity = currentUrl ? localDatabaseIdentity(currentUrl) : undefined;
+  const local = !currentUrl || urlIdentity !== undefined;
+  const explicit = explicitIdentity(environment, saved);
+  if (explicit && urlIdentity && explicit !== urlIdentity)
+    throw new Error(
+      'The local database identity in MUTE_POSTGRES_USER and MUTE_POSTGRES_DB does not match DATABASE_URL. An existing volume keeps the identity it was created with; changing these values does not rename it.',
+    );
+  // An explicit identity wins, then the identity the saved connection already uses. A saved
+  // password with no identity recorded is an install from before the rename, whose volume
+  // holds the legacy role and database, so it keeps them. Anything else is a fresh install.
+  const identity: LocalDatabaseIdentity =
+    explicit ?? urlIdentity ?? (saved.MUTE_POSTGRES_PASSWORD ? 'nod' : 'mute');
+  const databaseUrl = `postgresql://${identity}:${password}@127.0.0.1:54329/${identity}`;
   const serverUrl = new URL(databaseUrl);
   if (currentUrl && local) {
     serverUrl.search = new URL(currentUrl).search;
@@ -109,6 +154,8 @@ async function prepareDatabase(
   }
   const serverDatabaseUrl = local ? serverUrl.href : currentUrl!;
   let next = replaceSetting(source, 'MUTE_POSTGRES_PASSWORD', password);
+  next = replaceSetting(next, 'MUTE_POSTGRES_USER', identity);
+  next = replaceSetting(next, 'MUTE_POSTGRES_DB', identity);
   if (local) next = replaceSetting(next, 'DATABASE_URL', serverDatabaseUrl);
   if (next !== source) {
     const temporary = join(directory, `.env.${randomUUID()}.tmp`);
@@ -119,7 +166,7 @@ async function prepareDatabase(
       await unlink(temporary).catch(() => {});
     }
   }
-  return { password, databaseUrl, serverDatabaseUrl };
+  return { identity, password, databaseUrl, serverDatabaseUrl };
 }
 
 async function withSetupLock<T>(directory: string, action: () => Promise<T>): Promise<T> {
@@ -211,6 +258,8 @@ export function localDatabaseEnvironment(
 ): NodeJS.ProcessEnv {
   return {
     ...environment,
+    MUTE_POSTGRES_USER: database.identity,
+    MUTE_POSTGRES_DB: database.identity,
     MUTE_POSTGRES_PASSWORD: database.password,
     DATABASE_URL: database.serverDatabaseUrl,
   };
@@ -258,7 +307,7 @@ export async function rotateLocalDatabase(
     'SET log_min_duration_sample = -1;',
     'SET log_duration = off;',
     "SET log_min_error_statement = 'panic';",
-    `ALTER ROLE nod WITH PASSWORD '${verifier}';`,
+    `ALTER ROLE ${database.identity} WITH PASSWORD '${verifier}';`,
     '',
   ].join('\n');
   try {
@@ -273,7 +322,7 @@ export async function rotateLocalDatabase(
         'postgres',
         'psql',
         '--no-psqlrc',
-        '--username=nod',
+        `--username=${database.identity}`,
         '--dbname=postgres',
         '--set=ON_ERROR_STOP=1',
         '--quiet',

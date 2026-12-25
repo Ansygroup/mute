@@ -22,7 +22,7 @@ test('a result this turn already sent answers with a reference, not the body aga
   assert.ok(again, 'a repeat of the same content must be recognised');
   const answer = JSON.parse(again!) as { unchanged?: boolean; workspaceFile?: string };
   assert.equal(answer.unchanged, true);
-  assert.match(answer.workspaceFile ?? '', /^\.nod\/outputs\//);
+  assert.match(answer.workspaceFile ?? '', /^\.mute\/outputs\//);
   assert.ok(again!.length < 500, 'the reference must be a line, not the body');
 });
 

@@ -15,7 +15,7 @@ let directory = bundle
   ? join(scratch, 'installation')
   : fileURLToPath(new URL('.', import.meta.url));
 if (bundle) await cp(bundle, directory, { recursive: true, mode: constants.COPYFILE_FICLONE });
-let project = `nod-check-${randomUUID()}`;
+let project = `mute-check-${randomUUID()}`;
 let envFile = join(bundle ? directory : scratch, '.env');
 const installations = [{ directory, envFile, project }];
 const environment = Object.fromEntries(
@@ -75,6 +75,8 @@ const writeEnvironment = (token) =>
       `MUTE_POSTGRES_PASSWORD=${password}`,
       `MUTE_VAULT_KEY=${vault}`,
       `MUTE_IMAGE_TAG=${process.env.MUTE_IMAGE_TAG || 'local'}`,
+      'MUTE_POSTGRES_USER=mute',
+      'MUTE_POSTGRES_DB=mute',
       'MUTE_ANALYTICS_ENABLED=false',
       'MUTE_FEEDBACK_ENABLED=false',
       'MUTE_COMPOSIO_PROXY_URL=',
@@ -335,9 +337,9 @@ try {
           'postgres',
           'psql',
           '-U',
-          'nod',
+          'mute',
           '-d',
-          'nod',
+          'mute',
           '-Atc',
           "SELECT to_regclass('public.nod_hosting_probe');",
         )
