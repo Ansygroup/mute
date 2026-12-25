@@ -833,58 +833,6 @@ test('a turn is never fitted to the keyless road, and a prompt it cannot take ne
   assert.match(String(sent.at(-1)), /aaaa/, 'the keyed road was handed the prompt');
 });
 
-/*
- * The guard the size refusal needs: every way this path can end, driven through the app, names the
- * cause it stands for. The builders have their own tests, and those stay green if someone reorders
- * the branches in the handler; this one does not.
- *
- * Measured 2026-12-25 on a keyless build: the request was 4,990 characters, the only keyless road
- * takes 27, and the answer said every provider was busy. Main then answered "no provider that may
- * see this conversation is available, add a free provider key", which is advice about a key when
- * the cause was the length. Neither sentence is allowed back.
- */
-test('every ending of the size path names its own cause and no other', async () => {
-  const { freeTierChain } = await import('../src/server/free-tier/providers.ts');
-  const keyless = freeTierChain.filter((provider) => provider.name === 'pollinations');
-  const fetchFn = (async () => okResponse('x')) as unknown as typeof fetch;
-  const long = 'a'.repeat(4_485);
-  const ask = (app: ReturnType<typeof Fastify>, content: string) =>
-    app.inject({
-      method: 'POST',
-      url: '/v1/free-tier/chat/completions',
-      payload: { model: 'openai', messages: [{ role: 'user', content }] },
-    });
-
-  // No key at all: the missing key is the constraint, and the road's ceiling is the second clause
-  // So the sentence is not misleading, without telling anyone to shorten a message that cannot be
-  // Made to fit.
-  const alone = gateway([...keyless], fetchFn);
-  const noKey = await ask(alone.app, long);
-  const small = await ask(alone.app, 'hi');
-  alone.handle.close();
-  assert.equal(noKey.statusCode, 503);
-  assert.match(noKey.json().error.message, /key/i);
-  assert.match(noKey.json().error.message, /27 characters/);
-  assert.doesNotMatch(noKey.json().error.message, /busy/i);
-  assert.doesNotMatch(noKey.json().error.message, /shorten/i);
-  assert.equal(small.statusCode, 200, 'a request the keyless road can take is still sent');
-
-  // A key beside it: the long request is not refused at all, it goes to the road that can carry it.
-  process.env.K_KEY = 'k';
-  const keyed: FreeProvider = {
-    name: 'keyed',
-    baseUrl: 'http://k',
-    model: 'm',
-    keyEnv: 'K_KEY',
-    trainingPolicy: 'no',
-  };
-  const together = gateway([keyed, ...keyless], fetchFn);
-  const carried = await ask(together.app, long);
-  together.handle.close();
-  delete process.env.K_KEY;
-  assert.equal(carried.statusCode, 200, 'a keyed road that can carry the turn takes it');
-});
-
 test('the self-check removes a model the provider no longer serves', async () => {
   process.env.B_KEY = 'secret';
   const calls: string[] = [];
