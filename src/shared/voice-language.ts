@@ -10,10 +10,31 @@ const latin = /[A-Za-z\u00C0-\u024F]/;
 const letters = /[\p{L}]/u;
 
 export function transcriptScript(text: string): TranscriptScript {
-  if (arabic.test(text)) return 'arabic';
-  if (latin.test(text)) return 'latin';
-  if (letters.test(text)) return 'other';
-  return 'none';
+  // The dominant script wins, not the first one present: one Arabic word inside
+  // a Hindi transcript is still a Hindi transcript, and one Latin product name
+  // inside an Arabic note is still Arabic.
+  let counts = { arabic: 0, latin: 0, other: 0 };
+  for (const char of text) {
+    if (arabic.test(char)) counts.arabic++;
+    else if (latin.test(char)) counts.latin++;
+    else if (letters.test(char)) counts.other++;
+  }
+  if (!counts.arabic && !counts.latin && !counts.other) return 'none';
+  if (counts.arabic >= counts.latin && counts.arabic >= counts.other) return 'arabic';
+  if (counts.latin >= counts.other) return 'latin';
+  return 'other';
+}
+
+/**
+ * True when a transcript came back in a script other than the one the speaker
+ * uses, so the caller retries with that language pinned. Without a known
+ * expected script only the Arabic case is judged, as before: a Latin
+ * transcript may be a Latin speaker, and pinning it to Arabic would corrupt it.
+ */
+export function needsScriptRetry(text: string, expected?: TranscriptScript): boolean {
+  const script = transcriptScript(text);
+  if (script === 'none') return false;
+  return expected ? script !== expected : script === 'other';
 }
 
 /**
