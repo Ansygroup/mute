@@ -22,7 +22,7 @@ import {
   utilityProcess,
 } from 'electron';
 import { createEngineLog } from './engine-log.mjs';
-import { pastWelcome, shouldOpenChatWindow } from './startup-gate.mjs';
+import { pastWelcome, shouldOpenChatWindow, welcomeTransferStep } from './startup-gate.mjs';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
@@ -108,6 +108,7 @@ import {
 } from './flatpak-update.mjs';
 import { clearInstalledWindowsUpdates, startWindowsInstall } from './windows-update.mjs';
 import { appOpenPath } from './app-links.mjs';
+import { renderFailureMessage, renderVerdict } from './render-deadline.mjs';
 import { trustSystemCertificates } from './system-certificates.mjs';
 import {
   launchedInBackground,
@@ -302,6 +303,8 @@ let welcomeNavigation = false;
 let transferringWelcome;
 let welcomeTransferError;
 let engineReady = false;
+// The app's own record that the background service answered: what the render deadline follows.
+let engineListening = false;
 let computerState;
 let enginePreferencesReady = false;
 let preparing;
@@ -1234,17 +1237,30 @@ function protectWindow(window, origin) {
 }
 
 function waitForRenderer(window, present, failed) {
-  const timeout = setTimeout(
-    () => failed(new Error('the renderer did not present within 30 seconds')),
-    30_000,
-  );
-  timeout.unref?.();
+  // The deadline follows the app's own startup record rather than the clock on the wall: see
+  // render-deadline.mjs for the run that made a flat 30 seconds take the first screen away from a
+  // machine that was slow rather than broken.
+  const openedAt = Date.now();
+  let listeningAt;
+  const timer = setInterval(() => {
+    if (engineListening && listeningAt === undefined) listeningAt = Date.now();
+    const verdict = renderVerdict({
+      listened: engineListening,
+      listeningAt,
+      openedAt,
+      now: Date.now(),
+    });
+    if (verdict.verdict !== 'fail') return;
+    clearInterval(timer);
+    failed(new Error(renderFailureMessage(verdict)), { listened: verdict.listened });
+  }, 1_000);
+  timer.unref?.();
   pendingRenderers.set(window, () => {
-    clearTimeout(timeout);
+    clearInterval(timer);
     present();
   });
   window.once('closed', () => {
-    clearTimeout(timeout);
+    clearInterval(timer);
     pendingRenderers.delete(window);
   });
 }
@@ -1462,6 +1478,25 @@ async function showEngine({ focus = true } = {}) {
   if (process.platform === 'win32') overlayWindows.add(engineWindow);
   protectWindow(engineWindow, engineOrigin);
   const window = engineWindow;
+  /*
+   * The gate above is supposed to make this window impossible before the engine is ready, and a
+   * release run on 2026-12-24 opened one thirty-five seconds before `Local runtime prepared.`, so
+   * either the gate's inputs were not what the gate assumes or a path reached here without it. The
+   * four inputs and the caller are written here because they are the only facts that tell those two
+   * apart, and neither is visible after the fact: `engineReady` is a mutable flag, and every caller
+   * of showEngine() looks the same in a stack once it is gone.
+   */
+  void writeDiagnostic(
+    `Chat window created. ${diagnosticFields({
+      ms: Math.round(performance.now()),
+      enginePreferencesReady,
+      hasOrigin: Boolean(engineOrigin),
+      engineReady,
+      pastWelcome: pastWelcome({ onboardingCompleted, welcomePassed }),
+      from: new Error().stack?.split('\n')[2]?.trim().slice(0, 160),
+    })}`,
+    { event: 'chat_window_created' },
+  ).catch(() => {});
   window.webContents.on('render-process-gone', (_event, details) => {
     if (quitting || window.isDestroyed() || details.reason === 'clean-exit') return;
     void writeDiagnostic(
@@ -1471,18 +1506,26 @@ async function showEngine({ focus = true } = {}) {
     update({ windowError: 'Mute’s window stopped unexpectedly. Try again or report the bug.' });
     void showSettings('general', true);
   });
-  const failed = (cause) => {
+  const failed = (cause, detail) => {
     if (quitting || window.isDestroyed() || !pendingRenderers.has(window)) return;
     // The person sees a recovery screen, so the reason has to survive somewhere a run can read:
     // the startup log is what tells "still opening" from "could not open" after the fact.
-    void writeDiagnostic(
-      `Chat window did not open: ${cause instanceof Error ? cause.message : 'the window closed before it presented'}.`,
-      { event: 'chat_window_failed' },
-    ).catch(() => {});
+    const reason = cause instanceof Error ? cause.message : 'the window closed before it presented';
+    void writeDiagnostic(`Chat window did not open: ${reason}.`, {
+      event: 'chat_window_failed',
+      listened: detail?.listened === true,
+    }).catch(() => {});
     welcomeNavigation ||= initialWelcome;
     replayingProductOnboarding ||= initialReplay;
     window.destroy();
-    update({ windowError: 'Mute could not open. Try again.' });
+    // Try again is the only control on the overlay, and when the service has not answered it is the
+    // one thing that cannot help. Say which of the two happened and what does help.
+    update({
+      windowError:
+        detail?.listened === true
+          ? "Mute's window did not finish loading. Quit Mute and open it again; Try again reloads the same window."
+          : "Mute's background service is still starting, so the window has nothing to show yet. It opens when the service answers; if this message stays, quit Mute and open it again.",
+    });
     if (!setupWindow && (!previousSetup || engineFocusRequested))
       void showSettings('general', true);
   };
@@ -2398,6 +2441,7 @@ async function stopEngine() {
   stayAwake(false);
   enginePreferencesReady = false;
   engineReady = false;
+  engineListening = false;
   stopNotifications?.();
   stopNotifications = undefined;
   unreadBadge?.stop();
@@ -2432,11 +2476,25 @@ async function stopEngine() {
 
 async function transferWelcome() {
   if (transferringWelcome) return transferringWelcome;
-  if (!enginePreferencesReady || quitting) return;
+  if (quitting) return;
   transferringWelcome = (async () => {
-    if (onboardingCompleted || welcomePassed) return;
-    const saved = await settings.get();
-    if (!saved.welcome?.continued) return;
+    const saved = await settings.get().catch(() => undefined);
+    const step = welcomeTransferStep({
+      enginePreferencesReady,
+      onboardingCompleted,
+      welcomePassed,
+      welcomeContinued: Boolean(saved?.welcome?.continued),
+    });
+    // Behind the request log, not in the person's face: a first install that dead-ends has to say
+    // which of the three answers it gave, or the next run can only report the screen it ended on.
+    if (process.env.MUTE_REQUEST_LOG === 'on')
+      console.log(
+        `[welcome] transfer step=${step} enginePreferencesReady=${enginePreferencesReady} ` +
+          `onboardingCompleted=${onboardingCompleted} welcomePassed=${welcomePassed} ` +
+          `continued=${Boolean(saved?.welcome?.continued)}`,
+      );
+    if (step !== 'transfer') return;
+    if (!saved) return;
     if (!saved.welcome.acknowledged) {
       const response = await engineRequest('/api/account', {
         method: 'PATCH',
@@ -2535,6 +2593,11 @@ async function saveRendererSettings(event, value) {
   }
   if (value.welcome?.usageData === false) deferAppOpening();
   if (value.welcome?.continued === false) captureStartupPath('local');
+  // The other half of the same race: if the engine finished preparing before this choice reached
+  // disk, the engine's own path already asked and got `wait`. The save asks again, so both orders
+  // end in the chat instead of only the one where the save happens to arrive first.
+  if (value.welcome?.continued === true && !onboardingCompleted && !welcomePassed)
+    void transferWelcome().catch(() => {});
   if (onboardingCompleted) nativePreferencesPending = false;
   const confirmNotifications = value.notifications === true && !preferences.notifications;
   applyPreferences(saved);
@@ -3541,6 +3604,7 @@ async function startEngine({ database, signal }) {
     engineBound = false;
     authToken = '';
     engineReady = false;
+    engineListening = false;
     update({ engineReady: false });
     if (status.phase !== 'updating') {
       void persistCurrentZoomFactor().catch(
@@ -3575,6 +3639,7 @@ async function startEngine({ database, signal }) {
       lastHealthStatus = response.status;
       if (response.ok && (await response.json()).ok === true) {
         ready = true;
+        engineListening = true;
         break;
       }
       lastFailure = response.ok ? 'unexpected response' : `HTTP ${response.status}`;

@@ -8,7 +8,11 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { releaseNotes } from '../.github/scripts/prepare-desktop-release.mjs';
+import {
+  assertFullHistory,
+  previousRelease,
+  releaseNotes,
+} from '../.github/scripts/prepare-desktop-release.mjs';
 
 const changelog = 'desktop/CHANGELOG.md';
 
@@ -28,24 +32,57 @@ if (!version || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) {
 }
 
 const source = option('source') || git(['rev-parse', 'HEAD']);
+
+// The shape of the history is checked before anything is read from it: a shallow clone answers every
+// question with a smaller number and no error, and that is how a range of 54 commits became a
+// confident one-item entry on 2026-12-25.
+try {
+  assertFullHistory(resolve(git(['rev-parse', '--show-toplevel'])));
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
+
+// The previous release is the highest released version below this one, not the nearest tag in this
+// tree's history. `git describe` answers the second question and it was wrong in both directions: in
+// a shallow clone it found nothing and the entry was written from one commit, and on a release branch
+// cut from main it would have named 0.10.27 for a 0.10.29 release, because 0.10.28's commit was never
+// merged to main. The rule lives in the module so the generator and the check cannot disagree, and the
+// answer is printed so the next person can disagree with it.
 const previous =
-  option('previous') ||
+  option('previous') ??
   (() => {
-    try {
-      return git(['describe', '--tags', '--abbrev=0', '--match', 'mute-v*', `${source}^`]);
-    } catch {
+    const root = resolve(git(['rev-parse', '--show-toplevel']));
+    const chosen = previousRelease(root, version);
+    if (!chosen) {
+      console.error(
+        `No released version is below ${version}, so this entry covers the whole history.`,
+      );
       return null;
     }
+    console.error(
+      `release-notes: previous tag ${chosen}, the highest released version below ${version}.`,
+    );
+    return chosen;
   })();
+
 const date = option('date') || new Date().toISOString().slice(0, 10);
-const notes = releaseNotes(
-  resolve(git(['rev-parse', '--show-toplevel'])),
-  version,
-  previous,
-  source,
-  date,
-  process.argv.includes('--allow-empty'),
-);
+let notes;
+try {
+  notes = releaseNotes(
+    resolve(git(['rev-parse', '--show-toplevel'])),
+    version,
+    previous,
+    source,
+    date,
+    process.argv.includes('--allow-empty'),
+  );
+} catch (error) {
+  // A refusal is one sentence, not a stack: this is run by a person and by the release workflow, and
+  // both read the sentence.
+  console.error(error.message);
+  process.exit(1);
+}
 
 if (!process.argv.includes('--write')) {
   process.stdout.write(notes);
