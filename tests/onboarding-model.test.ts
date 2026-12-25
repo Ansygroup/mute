@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  brainOpeningLine,
   freeEndpointAction,
   freeEndpointNote,
   freeEndpointStepNote,
@@ -51,4 +52,28 @@ test('the chat tells the same story as the step, once', () => {
   assert.match(freeEndpointNote, /console\.groq\.com\/keys/);
   assert.match(freeEndpointNote, /cannot carry a conversation/);
   assert.equal(freeEndpointAction, 'Add a key');
+});
+
+test('the model step stops asking for a key while Mute sets up its own model', () => {
+  for (const phase of ['waiting', 'downloading', 'starting'] as const) {
+    const line = brainOpeningLine({ phase });
+    assert.ok(line, phase);
+    assert.match(line!, /setting up a model on this computer/, phase);
+    // It is not the key line in disguise: the sentence that asks for a key is gone.
+    assert.doesNotMatch(line!, /I need a key|free key from Groq|Settings/i, phase);
+  }
+});
+
+test('the server’s own sentence is used when it sends one', () => {
+  assert.equal(
+    brainOpeningLine({ phase: 'downloading', message: 'Downloading 3 of 8 GB.' }),
+    'Downloading 3 of 8 GB.',
+  );
+});
+
+test('every other state keeps the key line', () => {
+  for (const phase of ['off', 'ready', 'cannot-run', 'failed'] as const)
+    assert.equal(brainOpeningLine({ phase }), null, phase);
+  assert.equal(brainOpeningLine({}), null);
+  assert.equal(brainOpeningLine(), null);
 });

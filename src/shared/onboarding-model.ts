@@ -1,3 +1,5 @@
+import type { LocalModelPhase } from './models';
+
 /**
  * The model step of first run. A key is the way in.
  *
@@ -40,3 +42,25 @@ export const freeEndpointNote =
   'Mute needs a key before it can answer. A free one from Groq takes a minute: open console.groq.com/keys, create it, and paste it in Settings under Models. The keyless free endpoint answers only very short messages and cannot carry a conversation.';
 
 export const freeEndpointAction = 'Add a key';
+
+/**
+ * The model step's opening line, when the local road is already being built.
+ *
+ * The step exists to get a key, and every other state keeps it: absent, off, ready, cannot-run and
+ * failed all leave the key as the way forward. While Mute is setting up its own model it is not: the
+ * download is the thing that makes the key unnecessary, and telling a stranger to go and get one at
+ * that moment is the road looking accidental at the only moment it has to look deliberate.
+ *
+ * Returns null when the key line stands.
+ */
+export function brainOpeningLine(
+  localModel: { phase?: LocalModelPhase | undefined; message?: string | undefined } = {},
+): string | null {
+  const { phase, message } = localModel;
+  const settingUp = phase === 'waiting' || phase === 'downloading' || phase === 'starting';
+  if (!settingUp) return null;
+  return (
+    message ||
+    'Mute is setting up a model on this computer. It runs here, so there is no key to add, and nothing leaves this machine.'
+  );
+}
