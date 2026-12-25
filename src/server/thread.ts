@@ -2866,9 +2866,30 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
   const leaseTimer = setInterval(renewLease, turnHeartbeatMs);
   leaseTimer.unref();
   let timedOut = false;
+  /*
+   * The clock settles the row itself. abortTurns only signals the turn's controller, and work that
+   * ignores a signal never comes back, so waiting for the turn to notice leaves a row saying running
+   * until the lease expires. finishTurn only updates a running row (`WHERE id=$1 AND status='running'`),
+   * so this settle and the turn's own later one cannot both write: the second finds no running row
+   * and does nothing. There is no lock here and none is needed.
+   */
   const wallClockTimer = setTimeout(() => {
     timedOut = true;
     abortTurns([turnId]);
+    // Not awaited: the row write must not depend on the work the turn is parked on. A rejection here
+    // would be an unhandled rejection, which can take the process down, so it is caught, logged with
+    // the turn, and said in the conversation rather than swallowed.
+    void failTurn(
+      turnId,
+      dependencies.present,
+      'This turn reached its 30-minute runtime limit and was stopped.',
+      { expected: true, failure: 'unknown', stopCause: 'limit' },
+    ).catch((error) => {
+      // The row write and the line the owner reads share one transaction, so if the settle failed the
+      // conversation line failed with it. The process log is the record that survives, and it names
+      // the turn so the row can be found and settled by hand.
+      console.error(`the turn clock could not record its stop for ${turnId}:`, error);
+    });
   }, turnMaxWallClockMs);
   wallClockTimer.unref();
   const current = async <T>(operation: (client: PoolClient) => Promise<T>) => {
@@ -4096,18 +4117,23 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       outcome = 'interrupted';
       return;
     }
+    /*
+     * The clock's own stop is settled first, and before any check on signal.aborted: a turn the clock
+     * stopped is not a turn the owner cancelled, and the shared post below can throw, which would have
+     * escaped this function with no row written at all.
+     */
+    if (timedOut) {
+      outcome = 'failed';
+      await failTurn(
+        turnId,
+        dependencies.present,
+        'This turn reached its 30-minute runtime limit and was stopped.',
+        { expected: true, failure: 'unknown', stopCause: 'limit' },
+      ).catch(() => undefined);
+      return;
+    }
     if (shared.length) await post('', shared.splice(0)).catch(() => {});
     if (signal.aborted) {
-      if (timedOut) {
-        outcome = 'failed';
-        await failTurn(
-          turnId,
-          dependencies.present,
-          'This turn reached its 30-minute runtime limit and was stopped.',
-          { expected: true, failure: 'unknown' },
-        );
-        return;
-      }
       if (leaseLost) {
         outcome = 'interrupted';
         await failTurn(turnId, dependencies.present, interrupted, {
