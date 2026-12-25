@@ -28,6 +28,10 @@ A fresh install no longer stops on 'Mute is running on your computer' with nothi
 
 ### Other changes
 
+- Pin the radix packages back, and take my own script out of the repository root. [commit](https://github.com/Ansygroup/mute/commit/18ed12f676111000c0a86dfcb07abc669be1ef97) (18ed12f)
+- Tar is a direct dependency, so its floor moves with the pin. [commit](https://github.com/Ansygroup/mute/commit/87f6e847cc3ce344b158669805369818e6db4bf2) (87f6e84)
+- The two majors are pinned, and the trees have no known advisories left. [commit](https://github.com/Ansygroup/mute/commit/20838b0d81329b1819ef5f0b07a379d50e6af892) (20838b0)
+- The lockfiles are refreshed and the desktop tree has no known advisories. [commit](https://github.com/Ansygroup/mute/commit/f59ea8726f8a2bf3586f96184c9b0b5d78d57e02) (f59ea87)
 - Main reports a version ahead of the published release, not behind it. [commit](https://github.com/Ansygroup/mute/commit/2fdcf34c91aaa7824f700a8b7d438ebe9aaf4866) (2fdcf34)
 - A deadline must never cover the only way back to a working app. [commit](https://github.com/Ansygroup/mute/commit/37dff2bd4fff6aaa1eb857a10350aede1c21f262) (37dff2b)
 - Say what a red launch step means, with the three causes and their runs. [commit](https://github.com/Ansygroup/mute/commit/9f3df2f06bdfd36e1298bcbb8f185eea01ce7db3) (9f3df2f)
