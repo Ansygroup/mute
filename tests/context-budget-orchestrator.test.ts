@@ -136,3 +136,39 @@ test('worker ceiling is parameterized and clamped', () => {
   assert.equal(parallelWorkers({ MUTE_ORCHESTRATOR_WORKERS: '99' }), 8);
   assert.equal(parallelWorkers({ MUTE_ORCHESTRATOR_WORKERS: '0' }), 3);
 });
+
+test('a ceiling that is not a finite number of zero or more is refused, not ignored', () => {
+  // A NaN ceiling never refuses a reserve (`next > NaN` is false), so a direct
+  // caller passing one would run unbounded while believing it was capped.
+  assert.throws(() => new CostGate({ dollars: NaN, calls: 1, tokens: 1 }), /dollars ceiling/);
+  assert.throws(() => new CostGate({ dollars: 0, calls: -1, tokens: 1 }), /calls ceiling/);
+  assert.throws(
+    () => new CostGate({ dollars: 0, calls: 1, tokens: Infinity }),
+    /tokens ceiling/,
+  );
+});
+
+test('a settle past a ceiling is recorded and stops the gate instead of starting more work', () => {
+  const gate = new CostGate({ dollars: 0, calls: 3, tokens: 9_000 });
+  const estimate = { dollars: 0, calls: 1, tokens: 3_000 };
+  gate.reserve('a:1', estimate);
+  // The finished worker is not rewritten as a failure: settle returns, the spend
+  // is on the record, and the next reserve is refused as stopped with the reason.
+  gate.settle({ id: 'a:1', estimate }, { dollars: 0, calls: 1, tokens: 99_999 });
+  assert.deepEqual(gate.spent(), { dollars: 0, calls: 1, tokens: 99_999 });
+  assert.match(gate.stopped ?? '', /over its ceiling of 9000/);
+  assert.throws(() => gate.reserve('b:1', estimate), /was stopped/);
+});
+
+test('a released reservation lets the retry reserve under the same ceiling', () => {
+  // The leak shape: ceilings.calls counts one attempt per task, so a reservation
+  // held by a failed attempt blocks attempt 2 until it is released.
+  const gate = new CostGate({ dollars: 0, calls: 1, tokens: 9_000 });
+  const estimate = { dollars: 0, calls: 1, tokens: 9_000 };
+  const first = gate.reserve('a:1', estimate);
+  assert.throws(() => gate.reserve('a:2', estimate), /over its ceiling of 1/);
+  gate.release(first);
+  gate.reserve('a:2', estimate);
+  gate.settle({ id: 'a:2', estimate }, { dollars: 0, calls: 1, tokens: 150 });
+  assert.deepEqual(gate.spent(), { dollars: 0, calls: 1, tokens: 150 });
+});

@@ -6,8 +6,12 @@
  * estimated dollars, calls and tokens before it starts, settles against what it actually
  * spent, and a reservation that would pass any ceiling is refused before a turn exists.
  * Unknown cost is not zero cost: a worker that cannot be priced fails the gate closed.
- * A result counts as done only with evidence attached; "done" without evidence is a
- * claim, and the gate reports it as unverified instead of believing it.
+ * The ceilings bound what may start, not what a running worker finally spends: a settle
+ * that lands past a ceiling is recorded as spent and stops the gate, so no further
+ * worker starts, but the finished worker's result is not rewritten. Evidence is
+ * reported, not enforced here: `evidenceGate` calls a result without evidence
+ * unverified, and the caller lists it in `unverified`; the dispatcher's own report
+ * status is unchanged, so consumers must check that list.
  */
 
 export interface CostCeilings {
@@ -45,7 +49,17 @@ export class CostGate {
   #stopped: string | undefined;
 
   constructor(ceilings: CostCeilings) {
-    this.#ceilings = ceilings;
+    // A NaN ceiling never refuses (`next > NaN` is false) and a negative one refuses
+    // everything for the wrong reason; neither is a ceiling a caller may mean. The
+    // route validates its request, but direct caller use must fail closed too.
+    for (const key of ['dollars', 'calls', 'tokens'] as const) {
+      if (!valid(ceilings[key]))
+        throw new Error(
+          `The ${key} ceiling is ${ceilings[key]}, not a finite number of zero or more, so the run was not started.`,
+        );
+    }
+    // Copy: a caller mutating its object afterwards must not move the ceilings.
+    this.#ceilings = { ...ceilings };
   }
 
   /** Stops the run: no new reservation is granted after this, whatever the budget says. */
@@ -78,13 +92,16 @@ export class CostGate {
           `Worker ${id} would take the run to ${next[key]} ${key}, over its ceiling of ${this.#ceilings[key]}, so it was not started.`,
         );
     }
-    this.#open.set(id, estimate);
+    // Copy: the held estimate is the accounting record; mutating the caller's
+    // object (or the returned reservation) must not change what settle releases.
+    const held = { ...estimate };
+    this.#open.set(id, held);
     this.#reserved = {
-      dollars: this.#reserved.dollars + estimate.dollars,
-      calls: this.#reserved.calls + estimate.calls,
-      tokens: this.#reserved.tokens + estimate.tokens,
+      dollars: this.#reserved.dollars + held.dollars,
+      calls: this.#reserved.calls + held.calls,
+      tokens: this.#reserved.tokens + held.tokens,
     };
-    return { id, estimate };
+    return { id, estimate: { ...held } };
   }
 
   /** Settles a reservation against actual spend; unmeasurable spend stops the run. */
@@ -113,6 +130,18 @@ export class CostGate {
       calls: this.#spent.calls + actual.calls,
       tokens: this.#spent.tokens + actual.tokens,
     };
+    // Actuals may pass a ceiling: the ceiling bounded the estimate that let the
+    // worker start, not the spend it finally reported. Record the spend honestly
+    // and stop the gate with the reason named, so the next reserve is refused as
+    // stopped instead of starting more work past the ceiling. Settling does not
+    // throw here: the worker finished, and throwing would turn its result into a
+    // failed attempt and invite a retry the stopped gate would refuse anyway.
+    for (const key of ['dollars', 'calls', 'tokens'] as const) {
+      if (this.#spent[key] > this.#ceilings[key])
+        this.stop(
+          `worker ${reservation.id} settled at ${this.#spent[key]} ${key}, over its ceiling of ${this.#ceilings[key]}`,
+        );
+    }
   }
 
   /** Releases a reservation whose worker never ran, spending nothing. */
@@ -129,8 +158,10 @@ export class CostGate {
 }
 
 /**
- * Done means evidenced: at least one evidence reference (a file, a test run, a diff)
- * and no verifier objection. Anything else is reported unverified, never upgraded.
+ * Evidenced means at least one evidence reference (a file, a test run, a diff) and
+ * no verifier objection. Anything else is reported unverified, never upgraded; this
+ * verdict does not change the dispatcher's report status, so a consumer that only
+ * reads that status has not checked evidence.
  */
 export function evidenceGate(result: {
   summary: string;
