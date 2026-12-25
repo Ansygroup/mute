@@ -128,24 +128,15 @@ test(
     );
     noticing.get(noticingTurn)!(new Error('The turn was aborted.'));
     /*
-     * The body is meant to settle this row itself once its work rejects. In run 51858803780 it did
-     * not within fifteen seconds and the row was still running, which is why the settle below does
-     * not depend on the body doing it. If the body settles first this changes nothing; if it does
-     * not, the sweep settles the row with the reason the clock wrote, which is the property this
-     * test is for. What the body did is not asserted here, and the finding is in the PR rather than
-     * hidden in a passing line.
+     * No lease expiry and no sweep here, on purpose. This case is named for the work noticing the
+     * abort, and it is the only thing that can tell a body which settles its own row from one that
+     * does not: if the test swept when the body did not, both would end the same way and the case
+     * would pass without testing what its name claims.
      */
-    for (let attempt = 0; attempt < 500; attempt++) {
-      if ((await row(noticingTurn)).status !== 'running') break;
-      await delay(10);
-    }
-    if ((await row(noticingTurn)).status === 'running') {
-      await db.pool.query(
-        `UPDATE turns SET lease_expires_at=now()-interval '1 second' WHERE id=$1`,
-        [noticingTurn],
-      );
-      await thread.sweepExpiredTurns({});
-    }
+    await waitFor(
+      async () => (await row(noticingTurn)).status !== 'running',
+      'the body did not settle its own row after the clock fired and the work rejected.',
+    );
     const noticed = await row(noticingTurn);
     assert.equal(noticed.status, 'failed');
     assert.ok(
