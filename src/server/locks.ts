@@ -14,8 +14,7 @@ const legacyTable = 'nod_locks';
 const muteTable = 'mute_locks';
 const tables = [legacyTable, muteTable] as const;
 
-export const legacyLocksTable =
-  `CREATE TABLE IF NOT EXISTS ${legacyTable} (key text PRIMARY KEY)`;
+export const legacyLocksTable = `CREATE TABLE IF NOT EXISTS ${legacyTable} (key text PRIMARY KEY)`;
 export const muteLocksTable = `CREATE TABLE IF NOT EXISTS ${muteTable} (key text PRIMARY KEY)`;
 export const locksTable = `${legacyLocksTable}; ${muteLocksTable}`;
 
