@@ -35,7 +35,7 @@ export interface WorkerFact {
 
 export interface FarmRunFact {
   id: string;
-  state: 'running' | 'stopping' | 'stopped' | 'done';
+  state: 'running' | 'stopping' | 'stopped' | 'done' | 'failed';
   startedAt: number;
   finishedAt: number | null;
   /** Why the run stopped taking work before its items were done, in words. */
@@ -86,8 +86,11 @@ export function workerState(fact: WorkerFact, run: FarmRunFact, now: number): Wo
   if (turn?.status === 'waiting') return 'needs-owner';
   if (turn?.status === 'failed') return 'failed';
   if (turn?.status === 'cancelled') return 'needs-owner';
-  if (turn?.status === 'succeeded' && fact.taskState === 'done') return 'finished';
-  if (turn?.status === 'succeeded' && fact.taskState === 'cancelled') return 'finished';
+  // Finished needs the recorded result as its evidence: a closed task with nothing
+  // recorded, and a cancelled task however its turn ended, are questions for the owner,
+  // never results. Counting either as finished is how a fallen worker gets crowned.
+  if (turn?.status === 'succeeded' && fact.taskState === 'done' && fact.result?.trim())
+    return 'finished';
   // A worker whose turn ended but whose task is still open stopped without closing it, which is a
   // question for the owner: nothing is running on it, and nothing says it is finished.
   if (turn?.status === 'succeeded') return 'needs-owner';
@@ -95,6 +98,26 @@ export function workerState(fact: WorkerFact, run: FarmRunFact, now: number): Wo
   // for the owner, not something still running.
   if (run.state !== 'running') return 'needs-owner';
   return 'running';
+}
+
+/**
+ * The state a run closes in, computed from its workers rather than assumed.
+ *
+ * Done only when every worker finished with a recorded result. A stopped run stays
+ * stopped whatever its workers did, because the stop is the owner's word and outranks
+ * the outcome. Anything else at quiescence - a failed worker, one needing the owner,
+ * one that never started - closes failed, so the run's own state can never say done
+ * over a worker that fell.
+ */
+export function runTerminalState(
+  run: FarmRunFact,
+  facts: readonly WorkerFact[],
+  now: number,
+): 'done' | 'failed' | 'stopped' {
+  if (run.state === 'stopping' || run.state === 'stopped') return 'stopped';
+  if (facts.length > 0 && facts.every((fact) => workerState(fact, run, now) === 'finished'))
+    return 'done';
+  return 'failed';
 }
 
 export function farmReport(
@@ -142,9 +165,13 @@ export function farmReport(
             ? 'Stopped before it finished; whatever it wrote is in its own folder.'
             : turn?.status === 'waiting'
               ? 'It stopped to ask a question.'
-              : turn?.status === 'succeeded'
-                ? 'It stopped without closing its task, so its result is unchecked.'
-                : 'It never started.'),
+              : turn?.status === 'succeeded' && fact.taskState === 'cancelled'
+                ? 'Its task was cancelled, so whatever it wrote is unchecked.'
+                : turn?.status === 'succeeded' && fact.taskState === 'done'
+                  ? 'It closed its task without recording a result, so there is nothing to check.'
+                  : turn?.status === 'succeeded'
+                    ? 'It stopped without closing its task, so its result is unchecked.'
+                    : 'It never started.'),
       });
     else running.push(answered);
   }

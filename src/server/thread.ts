@@ -23,7 +23,7 @@ import { logFailure } from './failure-log.ts';
 import { cancelTurnOperations } from './turn-cancellation.ts';
 import { planRestarts, requeueRestartedTurn, type PendingCallReader } from './restart-resume.ts';
 import { capHistory, historyWindowChars } from '../shared/history-cap.ts';
-import { detectReplyLanguage, type ReplyLanguage } from '../shared/language.ts';
+import { detectReplyLanguage } from '../shared/language.ts';
 import {
   modelFailureAdvice,
   modelFailureReason,
@@ -2683,12 +2683,10 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
           .catch(() => [])
       : [];
   const timeZone: string | undefined = preference?.time_zone || undefined;
-  // A row that holds a language this build no longer offers is treated as Automatic: the column
-  // Keeps its old value until the next save, and nothing in the prompt path assumes one is set.
-  const pinned: ReplyLanguage | undefined =
-    preference?.reply_language === 'English' ? 'English' : undefined;
+  // No language setting: the interface is English and replies follow the owner's message,
+  // in whatever language it is written.
   const replyLanguage =
-    pinned ?? (turn.source === 'user' ? detectReplyLanguage(String(turn.prompt ?? '')) : undefined);
+    turn.source === 'user' ? detectReplyLanguage(String(turn.prompt ?? '')) : undefined;
   return {
     sourceMessageId,
     ...source,

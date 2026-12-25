@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import type { FarmItem, RunBounds } from '../src/server/farm/bounds.ts';
-import { runFarm, stopFarm, type FarmDeps } from '../src/server/farm/schedule.ts';
+import {
+  createStopWorkers,
+  runFarm,
+  stopFarm,
+  type FarmDeps,
+} from '../src/server/farm/schedule.ts';
 import type { FarmRun } from '../src/server/farm/store.ts';
 import type { WorkerFact } from '../src/server/farm/report.ts';
 
@@ -29,6 +34,11 @@ function fakeStore(options: { costPerWorker?: number } = {}) {
   let clock = 1_000;
   const runs = new Map<string, FarmRun & { locked: boolean }>();
   const items = new Map<string, FakeItem[]>();
+  const reservations = new Map<
+    string,
+    Map<string, { usd: number; calls: number; open: boolean }>
+  >();
+  const estimates = new Map<string, { usd: number; calls: number; pool: number }>();
   let next = 0;
 
   const inFlight = (runId: string) =>
@@ -56,6 +66,14 @@ function fakeStore(options: { costPerWorker?: number } = {}) {
         locked: false,
       };
       runs.set(id, run);
+      reservations.set(id, new Map());
+      estimates.set(id, {
+        usd:
+          input.bounds.estimateUsdPerWorker ??
+          (input.items.length > 0 ? input.bounds.budgetUsd / input.items.length : 0),
+        calls: input.bounds.estimateCallsPerWorker ?? 3,
+        pool: input.bounds.dailyPoolCalls ?? 80,
+      });
       items.set(
         id,
         input.items.map((item) => ({
@@ -81,12 +99,58 @@ function fakeStore(options: { costPerWorker?: number } = {}) {
       if (!run || run.state !== 'running') return undefined;
       if (clock >= run.deadlineAt) return undefined;
       if (inFlight(runId) >= run.workers) return undefined;
-      if ((await store.spentUsd(runId)) >= run.budgetUsd) return undefined;
+      const estimate = estimates.get(runId) ?? { usd: 0, calls: 3, pool: 80 };
+      const held = [...(reservations.get(runId)?.values() ?? [])];
+      const openUsd = held.filter((one) => one.open).reduce((sum, one) => sum + one.usd, 0);
+      // Settled spend only: a worker still holding its reservation is counted once,
+      // through the reservation, not again through what it has spent so far.
+      const settledIds = new Set(
+        [...(reservations.get(runId)?.entries() ?? [])]
+          .filter(([, one]) => !one.open)
+          .map(([id]) => id),
+      );
+      const settledUsd = (items.get(runId) ?? [])
+        .filter((item) => settledIds.has(item.id) || !reservations.get(runId)?.has(item.id))
+        .reduce((sum, item) => sum + item.costUsd, 0);
+      if (settledUsd + openUsd + estimate.usd > run.budgetUsd) return undefined;
+      const callsToday = [...reservations.values()]
+        .flatMap((byItem) => [...byItem.values()])
+        .reduce((sum, one) => sum + one.calls, 0);
+      if (callsToday + estimate.calls > estimate.pool) return undefined;
       const item = (items.get(runId) ?? []).find((candidate) => !candidate.claimed);
       if (!item) return undefined;
       item.claimed = true;
       item.turnStatus = 'running';
+      reservations
+        .get(runId)
+        ?.set(item.id, { usd: estimate.usd, calls: estimate.calls, open: true });
       return { id: item.id, title: item.title };
+    },
+    async settleReservation(runId: string, itemId: string) {
+      const reservation = reservations.get(runId)?.get(itemId);
+      if (reservation) reservation.open = false;
+    },
+    async reservedUsd(runId: string) {
+      return [...(reservations.get(runId)?.values() ?? [])]
+        .filter((one) => one.open)
+        .reduce((sum, one) => sum + one.usd, 0);
+    },
+    async reservedCallsToday() {
+      return [...reservations.values()]
+        .flatMap((byItem) => [...byItem.values()])
+        .reduce((sum, one) => sum + one.calls, 0);
+    },
+    async workerTurnIds(runId: string) {
+      return (items.get(runId) ?? [])
+        .filter((item) => item.taskId && item.turnStatus === 'running')
+        .map((item) => `turn-${item.id}`);
+    },
+    async cancelQueuedTurns(runId: string) {
+      const queued = (items.get(runId) ?? []).filter(
+        (item) => item.taskId && item.turnStatus === 'queued',
+      );
+      for (const item of queued) store.settle(item, 'cancelled');
+      return queued.map((item) => `turn-${item.id}`);
     },
     async attach(runId: string, itemId: string, taskId: string) {
       const item = (items.get(runId) ?? []).find((candidate) => candidate.id === itemId);
@@ -107,11 +171,21 @@ function fakeStore(options: { costPerWorker?: number } = {}) {
       }
       return run;
     },
-    async finish(runId: string, state: 'stopped' | 'done') {
+    async finish(runId: string, state: 'stopped' | 'done' | 'failed', reason?: string) {
       const run = runs.get(runId);
-      if (!run) return;
+      if (!run) return false;
+      const allowed =
+        state === 'stopped'
+          ? run.state === 'running' || run.state === 'stopping'
+          : state === 'done'
+            ? run.state === 'running'
+            : run.state === 'running' ||
+              (run.state === 'stopping' && run.stoppedBy === reason);
+      if (!allowed) return false;
       run.state = state;
+      if (reason && !run.stoppedBy) run.stoppedBy = reason;
       run.finishedAt = clock;
+      return true;
     },
     async workers(runId: string) {
       return (items.get(runId) ?? []).map((item): WorkerFact => {
@@ -163,7 +237,12 @@ function fakeStore(options: { costPerWorker?: number } = {}) {
 
 function deps(
   store: ReturnType<typeof fakeStore>,
-  options: { delayMs?: number; hang?: boolean } = {},
+  options: {
+    delayMs?: number;
+    hang?: boolean;
+    failIds?: string[];
+    onStopWorkers?: () => void;
+  } = {},
 ): FarmDeps & { started: string[] } {
   const started: string[] = [];
   return {
@@ -186,9 +265,11 @@ function deps(
       }
       await new Promise((resolve) => setTimeout(resolve, options.delayMs ?? 1));
       store.advance(1_000);
-      if (item) store.settle(item, 'succeeded', `${id} is done`);
+      if (item && options.failIds?.includes(id)) store.settle(item, 'failed');
+      else if (item) store.settle(item, 'succeeded', `${id} is done`);
     },
     async stopWorkers(run: FarmRun) {
+      options.onStopWorkers?.();
       for (const item of store.items(run.id))
         if (item.turnStatus === 'running' || item.turnStatus === 'queued')
           store.settle(item, 'cancelled');
@@ -238,9 +319,11 @@ describe('a farm run', () => {
       items: items('a', 'b', 'c'),
       bounds: { budgetUsd: 1, workers: 2, deadlineAt: 1_000_000 },
     });
-    // Two workers were already in flight when the first reported, so the run passes its ceiling by
-    // those two and refuses the third. That overshoot is why the ceiling is also read inside each
-    // turn: a run whose scheduler is gone still cannot spend without limit.
+    // Two workers were already in flight when the first reported, each holding a
+    // reservation of a third of the ceiling, and each then spent more than its
+    // estimate. The estimate is not a hard cutoff - that overshoot is reported, and
+    // the third worker is refused once the settled spend passes the ceiling.
+    assert.equal(outcome.answer.state, 'failed');
     assert.equal(outcome.answer.totals.done, 2);
     assert.equal(outcome.answer.totals.needsYou, 1);
     assert.match(outcome.answer.headline, /ceiling/);
@@ -257,6 +340,106 @@ describe('a farm run', () => {
     assert.equal(answer?.totals.running, 0);
     assert.equal(answer?.totals.needsYou, 2);
     await running;
+  });
+
+  test('a fallen worker closes the run failed, and the others still finish', async () => {
+    const store = fakeStore();
+    const outcome = await runFarm(deps(store, { failIds: ['b'] }), {
+      threadId: 'thread-1',
+      items: items('a', 'b', 'c'),
+      bounds,
+    });
+    assert.equal(outcome.answer.state, 'failed');
+    assert.equal(outcome.answer.totals.done, 2);
+    assert.equal(outcome.answer.totals.failed, 1);
+    assert.match(outcome.answer.headline, /1 failed/);
+  });
+
+  test('reservations claim only what the ceiling can hold', async () => {
+    const store = fakeStore({ costPerWorker: 1 });
+    const farmDeps = deps(store, { delayMs: 5 });
+    const outcome = await runFarm(farmDeps, {
+      threadId: 'thread-1',
+      items: items('a', 'b', 'c', 'd', 'e'),
+      bounds: { budgetUsd: 2, workers: 5, deadlineAt: 1_000_000, estimateUsdPerWorker: 1 },
+    });
+    // Exactly two workers were ever claimed against a ceiling that holds two.
+    assert.deepEqual(farmDeps.started.sort(), ['a', 'b']);
+    assert.equal(outcome.answer.state, 'failed');
+    assert.equal(outcome.answer.totals.done, 2);
+    assert.equal(outcome.answer.totals.needsYou, 3);
+    assert.match(outcome.answer.headline, /ceiling/);
+  });
+
+  test('the daily pool refuses workers a free provider would let through', async () => {
+    const store = fakeStore({ costPerWorker: 0 });
+    const farmDeps = deps(store, { delayMs: 5 });
+    const outcome = await runFarm(farmDeps, {
+      threadId: 'thread-1',
+      items: items('a', 'b', 'c'),
+      bounds: {
+        budgetUsd: 1,
+        workers: 3,
+        deadlineAt: 1_000_000,
+        estimateUsdPerWorker: 0,
+        estimateCallsPerWorker: 3,
+        dailyPoolCalls: 6,
+      },
+    });
+    assert.deepEqual(farmDeps.started.sort(), ['a', 'b']);
+    assert.equal(outcome.answer.state, 'failed');
+    assert.match(outcome.answer.headline, /pool of 6/);
+  });
+
+  test('workers are stopped before the run is recorded stopped', async () => {
+    const store = fakeStore();
+    let stateWhenStopped: string | undefined;
+    const farmDeps = deps(store, { hang: true });
+    const running = runFarm(farmDeps, { threadId: 'thread-1', items: items('a', 'b'), bounds });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    // Read the run's state at the moment its workers are signalled.
+    farmDeps.stopWorkers = async (run) => {
+      stateWhenStopped = (await store.read(run.id))?.state;
+      for (const item of store.items(run.id))
+        if (item.turnStatus === 'running' || item.turnStatus === 'queued')
+          store.settle(item, 'cancelled');
+    };
+    const answer = await stopFarm(farmDeps, 'run-1', 'The owner stopped the run.');
+    assert.equal(stateWhenStopped, 'stopping');
+    assert.equal(answer?.state, 'stopped');
+    await running;
+  });
+
+  test('stopping a run that already finished keeps its outcome', async () => {
+    const store = fakeStore();
+    const farmDeps = deps(store);
+    const outcome = await runFarm(farmDeps, {
+      threadId: 'thread-1',
+      items: items('a', 'b'),
+      bounds,
+    });
+    assert.equal(outcome.answer.state, 'done');
+    const answer = await stopFarm(farmDeps, 'run-1', 'Too late.');
+    assert.equal(answer?.state, 'done');
+    assert.equal(answer?.totals.done, 2);
+  });
+
+  test('the wired stop cancels queued turns and aborts every worker turn', async () => {
+    const store = fakeStore();
+    const run = await store.create({
+      threadId: 'thread-1',
+      items: items('a', 'b'),
+      bounds,
+    });
+    await store.claim(run.id);
+    await store.attach(run.id, 'a', 'task-a');
+    const aborted: string[] = [];
+    const stopWorkers = createStopWorkers(
+      store as unknown as Parameters<typeof createStopWorkers>[0],
+      (turnIds) => aborted.push(...turnIds),
+    );
+    await stopWorkers(run as FarmRun);
+    assert.deepEqual(aborted, ['turn-a']);
   });
 
   test('refuses a single item before it writes a run or spends a token', async () => {

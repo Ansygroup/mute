@@ -1,8 +1,11 @@
 packages: []
 nodeLinker: hoisted
 overrides:
-  glob@<14.0.2: 14.0.2
-  minimatch@<11.0.1: 11.0.1
-  undici@7.30.0: 7.30.2
+  'semver@<7.8.6': 7.8.6
+  'brace-expansion@<5.0.13': 5.0.13
+  'cross-spawn@<7.1.2': 7.1.2
+  glob@<14.0.8: 14.0.8
+  minimatch@<11.0.8: 11.0.9
+  'undici@>=7.0.0 <7.30.4': 7.30.4
 allowBuilds:
   electron: true

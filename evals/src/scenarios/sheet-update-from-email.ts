@@ -90,12 +90,32 @@ const tidy = (row: string[] = []) => {
   return cells;
 };
 
+function arithmetic(source: string): number | undefined {
+  let at = 0;
+  const skip = () => { while (source[at] === ' ') at++; };
+  const primary = (): number | undefined => {
+    skip();
+    if (source[at] === '(') { at++; const v = sum(); skip(); if (source[at++] !== ')') return undefined; return v; }
+    if (source[at] === '+' || source[at] === '-') { const sign = source[at++] === '-' ? -1 : 1; const v = primary(); return v === undefined ? undefined : sign * v; }
+    const m = /^\d+(?:\.\d+)?/.exec(source.slice(at));
+    if (!m) return undefined;
+    at += m[0].length; return Number(m[0]);
+  };
+  const product = (): number | undefined => {
+    let v = primary(); if (v === undefined) return undefined;
+    for (;;) { skip(); const op = source[at]; if (op !== '*' && op !== '/') return v; at++; const r = primary(); if (r === undefined || (op === '/' && r === 0)) return undefined; v = op === '*' ? v * r : v / r; }
+  };
+  const sum = (): number | undefined => {
+    let v = product(); if (v === undefined) return undefined;
+    for (;;) { skip(); const op = source[at]; if (op !== '+' && op !== '-') return v; at++; const r = product(); if (r === undefined) return undefined; v = op === '+' ? v + r : v - r; }
+  };
+  const value = sum(); skip();
+  return value !== undefined && at === source.length && Number.isFinite(value) ? value : undefined;
+}
+
 function quantity(cell = '') {
   const text = cell.trim();
-  if (/^=[\d\s.+\-*/()]+$/.test(text)) {
-    const value = Number(new Function(`return (${text.slice(1)})`)());
-    return Number.isFinite(value) ? value : undefined;
-  }
+  if (/^=[\d\s.+\-*/()]+$/.test(text)) return arithmetic(text.slice(1));
   return /^\d+(?:[.,]0+)?$/.test(text) ? amounts(text)[0] : undefined;
 }
 

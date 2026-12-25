@@ -4,6 +4,7 @@ import { describe, test } from 'node:test';
 import {
   farmAnswerLines,
   farmReport,
+  runTerminalState,
   type FarmRunFact,
   type WorkerFact,
 } from '../src/server/farm/report.ts';
@@ -105,6 +106,63 @@ describe('the one answer a farm gives', () => {
     assert.equal(answer.finished.length, 0);
     assert.equal(answer.totals.needsYou, 1);
     assert.match(answer.needsYou[0]?.why ?? '', /without closing its task/);
+  });
+
+  test('a cancelled task is never finished, however its turn ended', () => {
+    const answer = farmReport(
+      { ...run, state: 'running' },
+      [worker('a'), worker('gone', { taskState: 'cancelled' })],
+      7_000,
+    );
+    assert.equal(answer.totals.done, 1);
+    assert.equal(answer.totals.needsYou, 1);
+    assert.match(answer.needsYou[0]?.why ?? '', /task was cancelled/);
+  });
+
+  test('a closed task with no recorded result is not evidence of finishing', () => {
+    const answer = farmReport(
+      { ...run, state: 'running' },
+      [worker('empty', { result: undefined })],
+      7_000,
+    );
+    assert.equal(answer.totals.done, 0);
+    assert.equal(answer.totals.needsYou, 1);
+    assert.match(answer.needsYou[0]?.why ?? '', /without recording a result/);
+  });
+
+  test('a fallen worker closes the run failed, never done', () => {
+    const fallen = worker('fallen', {
+      taskState: 'cancelled',
+      turn: {
+        status: 'failed',
+        startedAt: 1_000,
+        finishedAt: 2_000,
+        promptTokens: 50,
+        completionTokens: 0,
+        error: 'The site was down.',
+      },
+    });
+    assert.equal(
+      runTerminalState({ ...run, state: 'running' }, [worker('a'), fallen], 7_000),
+      'failed',
+    );
+    assert.equal(
+      runTerminalState({ ...run, state: 'running' }, [worker('a'), worker('b')], 7_000),
+      'done',
+    );
+    // The owner's stop outranks the outcome, and an item nobody started is not done.
+    assert.equal(
+      runTerminalState({ ...run, state: 'stopping' }, [worker('a'), fallen], 7_000),
+      'stopped',
+    );
+    assert.equal(
+      runTerminalState(
+        { ...run, state: 'running' },
+        [worker('a'), { taskId: 'b', title: 'Work b', taskState: 'open', costUsd: 0 }],
+        7_000,
+      ),
+      'failed',
+    );
   });
 
   test('a run that has stopped leaves no worker marked as still running', () => {
