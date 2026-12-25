@@ -116,3 +116,11 @@ export function isSpeechVoiceId(id: string) {
     /^elevenlabs-direct:[A-Za-z0-9_-]{1,64}$/.test(id)
   );
 }
+
+/**
+ * The line beside the switch for listening without a button. It says the two things the
+ * switch cannot show: that the audio stays on this machine, and that a detector cannot tell
+ * the owner from a television in the same room.
+ */
+export const listenSwitchLine =
+  'Mute listens for a voice while this is on. The sound is read on this machine and never sent anywhere; only a finished sentence is sent to be written down. A television or another voice in the room will be heard too.';

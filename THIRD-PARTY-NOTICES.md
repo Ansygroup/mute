@@ -41,4 +41,6 @@ MIT License, Copyright (c) 2026 Tianjun Zheng. See src/apps/reach/THIRD_PARTY.md
 
 [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx) 2.0.4 and its Node bindings are distributed under [Apache-2.0](LICENSES/Apache-2.0.txt). Its platform package includes Microsoft ONNX Runtime under the [MIT License](LICENSES/ONNXRuntime-MIT.txt).
 
+The speech detector that decides when a turn starts and ends is [Silero VAD](https://github.com/snakers4/silero-vad), MIT License, Copyright (c) 2024 Silero Team. Its graph is shipped inside this app at public/models/silero_vad.onnx, 643 854 bytes, and src/frame/listen.ts pins that size and its SHA-256 before the file is used.
+
 The optional first-use download is [OpenAI Whisper Base](https://github.com/openai/whisper), [converted and quantized to ONNX for Sherpa-ONNX](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base). The original model and tokenizer are under the [MIT License](LICENSES/Whisper-MIT.txt). Mute pins the files and verifies them before use.

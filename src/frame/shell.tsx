@@ -23,6 +23,7 @@ import {
   voiceUnsentLine,
 } from './voice';
 import { turnInFlight } from './turn';
+import { createListen, listenHint, sendListenTurn, type ListenState } from './listen';
 import {
   createHear,
   hearError,
@@ -266,8 +267,24 @@ function Index({ onGo, onClose }: { onGo: (path: string) => void; onClose: () =>
    the bar says is worked out in ./voice.ts, so the states can be read without a browser
    and without a microphone: a build that cannot hear says so, rather than inviting a
    hold that would send nothing. */
+/* Whether this machine listens without a button. A microphone is a fact about the machine
+   rather than about the account, so the switch is kept in the page's own storage instead of
+   with the server's preferences, and the settings page writes the same key. */
+const listenKey = 'mute.listen';
+
+function listenWanted() {
+  try {
+    return localStorage.getItem(listenKey) === 'on';
+  } catch {
+    return false;
+  }
+}
+
 export function Voice() {
   const seam = useContext(SeamContext);
+  const seamRef = useRef(seam);
+  seamRef.current = seam;
+  const [listening, setListening] = useState<ListenState>('off');
   const hear = useRef<Hear | null>(null);
   const heard = useRef('');
   const statusRef = useRef<'unknown' | 'yes' | 'no' | 'unreachable'>('unknown');
@@ -393,7 +410,9 @@ export function Voice() {
 
   const hold = () => {
     const client = hear.current;
-    if (!seam || action === 'none') return;
+    // While the microphone is already open, the circle is a state rather than a button:
+    // holding it would open a second recording of the same room.
+    if (!seam || action === 'none' || open) return;
     if (action === 'stop') {
       void seam.stop().catch((cause: Error) => setError(cause.message));
       return;
@@ -432,8 +451,56 @@ export function Voice() {
     }
   };
 
+  /* The microphone that is already open. A turn it hears is sent the way a held one is,
+     through the same seam and to the same thread, because the person switched this on to
+     talk without pressing. The switch's line says what else a microphone in a room hears. */
+  useEffect(() => {
+    if (!available || !listenWanted()) return;
+    let live = true;
+    const client = createListen({
+      state: (state, line) => {
+        if (!live) return;
+        setListening(state);
+        if (line) setError(line);
+      },
+      turn: (bytes) => {
+        void sendListenTurn(bytes)
+          .then((spoken) => {
+            const line = spoken.trim();
+            const current = seamRef.current;
+            if (!live || !current || !voiceSends(line)) return;
+            return current.send(line);
+          })
+          .catch((cause: Error) => {
+            if (live) setError(cause.message || voiceUnsentLine);
+          });
+      },
+    });
+    void client.start();
+    return () => {
+      live = false;
+      setListening('off');
+      void client.stop();
+    };
+  }, [available]);
+
+  const open = listening === 'listening';
   const shape =
-    working || sending ? 'working' : recording ? 'held' : action !== 'none' ? 'idle' : 'off';
+    working || sending
+      ? 'working'
+      : recording
+        ? 'held'
+        : open && action !== 'none'
+          ? 'listening'
+          : action !== 'none'
+            ? 'idle'
+            : 'off';
+  /* The hint under the circle: the bar's own words for a hold, and its own for an open
+     microphone, which is not waiting to be pressed and says so. */
+  const shownHint =
+    open && !recording && !sending && !working && !error && !text
+      ? { tone: 'quiet' as const, text: listenHint }
+      : hint;
 
   return (
     <div className="voice">
@@ -442,21 +509,23 @@ export function Voice() {
         className="circle"
         data-state={shape}
         role="button"
-        tabIndex={action !== 'none' ? 0 : -1}
+        tabIndex={action !== 'none' && !open ? 0 : -1}
         aria-label={
-          action === 'stop'
-            ? 'Hold to stop'
-            : action === 'hear'
-              ? 'Hold to talk'
-              : statusFailed
-                ? 'Mute did not answer, so this build cannot be asked whether it can hear'
-                : preparing
-                  ? 'Getting the voice ready'
-                  : thread
-                    ? 'This build cannot hear'
-                    : 'Nothing to talk to at this address'
+          open
+            ? 'Listening for a voice'
+            : action === 'stop'
+              ? 'Hold to stop'
+              : action === 'hear'
+                ? 'Hold to talk'
+                : statusFailed
+                  ? 'Mute did not answer, so this build cannot be asked whether it can hear'
+                  : preparing
+                    ? 'Getting the voice ready'
+                    : thread
+                      ? 'This build cannot hear'
+                      : 'Nothing to talk to at this address'
         }
-        aria-disabled={action === 'none'}
+        aria-disabled={action === 'none' || open}
         onPointerDown={hold}
         onPointerUp={() => void release()}
         onPointerCancel={() => void release()}
@@ -476,8 +545,8 @@ export function Voice() {
           <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
         </svg>
       </span>
-      <span className="hint" data-tone={hint.tone}>
-        {hint.text}
+      <span className="hint" data-tone={shownHint.tone}>
+        {shownHint.text}
       </span>
     </div>
   );
