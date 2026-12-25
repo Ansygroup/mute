@@ -22,7 +22,7 @@ import {
 import { pathsFromArguments } from '../shared/tool-paths.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { appPages } from '../shared/app-links.ts';
-import { judgeReply, writtenPaths } from '../shared/action-claims.ts';
+import { admittedFailures, judgeReply, writtenPaths } from '../shared/action-claims.ts';
 import { splitQuestion } from '../shared/answer-choices.ts';
 import type { OutputEvidence } from '../shared/output-rules.ts';
 import { claimsCompletion } from '../shared/output-rules.ts';
@@ -346,6 +346,17 @@ export interface ReplyGate {
 }
 
 const MEMORY_SELECT_BOX_MS = 2_000;
+
+/**
+ * Thrown when a batch stops because the owner is being asked something. It is not a failure: the turn
+ * is waiting for his answer, and the run reports the wait instead of dying.
+ */
+class TurnAsked extends Error {
+  constructor() {
+    super('This turn is waiting for the owner.');
+    this.name = 'TurnAsked';
+  }
+}
 
 export function createAgentRuntime(dependencies: {
   /** How long one subagent may work before it is stopped and its part reported unfinished. */
@@ -788,6 +799,7 @@ export function createAgentRuntime(dependencies: {
     };
     const assertActive = () => {
       signal.throwIfAborted();
+      if (waitingFor) throw new TurnAsked();
       if (stopped || status !== 'succeeded') throw new Error('This execution segment has stopped.');
       if (finalDelivered) throw new Error('The final answer is already delivered.');
     };
@@ -2387,17 +2399,31 @@ export function createAgentRuntime(dependencies: {
             audio ? undefined : (observer?.stable ?? scheduled?.stable),
           ),
         );
-      await ask();
-      if (modelError) {
-        // A provider can refuse a turn when the model calls a tool the request did not offer.
-        // Declare it and ask once more instead of failing the turn.
-        const named = rejectedToolName(String(modelError));
-        if (named && session!.activateTool?.(named)) {
-          modelError = undefined;
-          await ask();
+      try {
+        await ask();
+        if (modelError) {
+          // A provider can refuse a turn when the model calls a tool the request did not offer.
+          // Declare it and ask once more instead of failing the turn.
+          const named = rejectedToolName(String(modelError));
+          if (named && session!.activateTool?.(named)) {
+            modelError = undefined;
+            await ask();
+          }
         }
+        await pendingReplies;
+      } catch (error) {
+        /*
+         * A call in the batch raised a question, so the rest of the batch stopped (assertActive).
+         * That is not a failure: the owner is being asked, and the run goes on to the waiting
+         * result below with the question and its choices, exactly as a single pause does. Without
+         * this the throw left the turn recorded as failed while a card waited for him.
+         *
+         * Only that stop is dropped. The waiting flag alone was too wide: any error that arrived
+         * while a question was pending was swallowed, so a real failure during a pause was recorded
+         * as waiting for an answer the owner had already given.
+         */
+        if (!(error instanceof TurnAsked)) throw error;
       }
-      await pendingReplies;
       await pausePromise;
       if (deferredPause && !stopped) {
         const pending = deferredPause;
@@ -2531,14 +2557,29 @@ export function createAgentRuntime(dependencies: {
               )
             ).filter((file): file is string => Boolean(file))
           : [];
+      /*
+       * A turn that admits it did not do the thing is not a turn that did it. The admission is the
+       * reply's own, and with no successful tool call behind it there is nothing the work could have
+       * happened through. Without this a gave-up turn and a finished one wrote the same record.
+       */
+      const admitted =
+        status === 'succeeded' && !stopped && toolsOk === 0 ? admittedFailures(claimText) : [];
       const unverifiedClaim =
         status === 'succeeded' && !stopped && (judged.unverified || missingFiles.length > 0)
           ? {
+              kind: 'claim' as const,
               claims: judged.claims.length > 0 ? judged.claims : missingFiles,
               toolCalls: toolsOk + toolsFailed,
             }
-          : undefined;
-      if (unverifiedClaim && speaks)
+          : admitted.length
+            ? { kind: 'gave-up' as const, claims: admitted, toolCalls: toolsOk + toolsFailed }
+            : undefined;
+      /*
+       * A claim of work needs the correction line. An admission does not: the reply already says
+       * what did not happen, so a second line saying it again is one turn speaking twice. The
+       * admission still rides on the record as kind 'gave-up', which is where it is read from.
+       */
+      if (unverifiedClaim?.kind === 'claim' && speaks)
         await deliverReply(noToolNotice(), undefined, undefined, undefined, undefined, true).catch(
           () => {},
         );

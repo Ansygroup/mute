@@ -2963,10 +2963,10 @@ test('browser handoff requires a live page, binds its session and stops further 
         action: 'handoff',
         text: 'Complete sign-in on this page, then return control.',
       });
-      await assert.rejects(call(tools, 'browser', { action: 'snapshot' }), /stopped/);
+      await assert.rejects(call(tools, 'browser', { action: 'snapshot' }), /waiting for the owner/);
       await assert.rejects(
         call(tools, 'apps', { action: 'SEARCH_TOOLS', args: { query: 'email' } }),
-        /stopped/,
+        /waiting for the owner/,
       );
     },
     { sessionId },

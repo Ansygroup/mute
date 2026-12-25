@@ -394,10 +394,11 @@ export interface RuntimeResult {
    */
   silent?: boolean;
   /**
-   * The reply claimed a completed action and no tool call in the turn succeeded, so nothing
-   * behind that claim is confirmed. The reply is still delivered, with a marker after it.
+   * The turn finished without doing the thing: either the reply claimed a completed action with no
+   * tool call behind it, or it said the action did not happen. Nothing behind either is confirmed.
+   * The reply is still delivered, with a marker after it.
    */
-  unverifiedClaim?: { claims: string[]; toolCalls: number };
+  unverifiedClaim?: { kind?: 'claim' | 'gave-up'; claims: string[]; toolCalls: number };
   /**
    * The turn stopped before the work was done, with the cause. The runtime knows it stopped (a
    * Ceiling that refused a tool, a model-call cap), so a reply that reads like a result cannot
