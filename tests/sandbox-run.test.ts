@@ -74,10 +74,14 @@ test('sandbox-run: a symlinked writable path is refused, outside untouched', () 
   mkdirSync(join(workspace, 'real'));
   symlinkSync(outside, join(workspace, 'real', 'link'), 'dir');
   for (const paths of ['link', 'real/link']) {
-    const result = spawnSync(script, [workspace, '--', 'sh', '-c', 'echo escaped > /workspace/link/pwned.txt'], {
-      encoding: 'utf8',
-      env: { PATH: process.env.PATH, MUTE_SANDBOX_PATHS: paths },
-    });
+    const result = spawnSync(
+      script,
+      [workspace, '--', 'sh', '-c', 'echo escaped > /workspace/link/pwned.txt'],
+      {
+        encoding: 'utf8',
+        env: { PATH: process.env.PATH, MUTE_SANDBOX_PATHS: paths },
+      },
+    );
     assert.equal(result.status, 2, paths);
     assert.match(result.stderr, /must not cross a symlink/, paths);
   }
