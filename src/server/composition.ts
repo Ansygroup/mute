@@ -63,7 +63,12 @@ import {
 import { clearConversationAnalytics } from './conversation-analytics.ts';
 import { createTaskClassification } from './task-classification.ts';
 import { createPendingCalls } from './pending-calls.ts';
-import { grantToolApproval, raiseToolApproval } from './approvals.ts';
+import {
+  askCommandApproval,
+  consumeCommandApproval,
+  grantToolApproval,
+  raiseToolApproval,
+} from './approvals.ts';
 import { captureConnectionInventory } from './analytics-connections.ts';
 import {
   BrowserActionError,
@@ -306,7 +311,9 @@ import { createTriage, getPreferences } from './triage.ts';
 import { registerFreeTierGateway } from './free-tier/gateway.ts';
 import { freeTierChain } from './free-tier/providers.ts';
 import { createPostgresStore } from './free-tier/state-store.ts';
-import { registerPermissionRuleRoutes } from './permission-rules.ts';
+import { activePermissionRules, registerPermissionRuleRoutes } from './permission-rules.ts';
+import { askRuleForCommand, commandAskedRefusal } from '../shared/permission-rules.ts';
+import { commandTooLongRefusal, fitsOnCard } from '../shared/command-approval.ts';
 import { createTasks } from './tasks.ts';
 import { originSentence } from './owner-started.ts';
 import { createActivity, createActivityLine } from './activity.ts';
@@ -1308,6 +1315,26 @@ async function initializeApplication(
     workspace,
     redactError: createErrorRedactor(secrets),
     redactCommand,
+    /*
+     * An owner rule that asks before a command, decided here because this is where the rules and the
+     * approvals live. The order is the rule's: a command too long for a card is refused and never
+     * approved; an approved yes that is unspent covers this call and is spent by the read; anything
+     * else raises the card and stops the command with the reason.
+     */
+    commandAsk: async ({ command, directory, turnId }) => {
+      const rule = askRuleForCommand(await activePermissionRules(), command);
+      if (!rule) return undefined;
+      if (!fitsOnCard(command)) return { refusal: commandTooLongRefusal(command) };
+      if (await consumeCommandApproval({ pool, ownerId, turnId, command })) return undefined;
+      const asked = await askCommandApproval({
+        pool,
+        ownerId,
+        turnId,
+        command,
+        directory,
+      }).catch(() => false);
+      return { refusal: commandAskedRefusal(command, { rule, asked }) };
+    },
     keepWarm: async (threadId) =>
       !(await ledger.reachedLimit()) && (await activeThread(pool, ownerId)).id === threadId,
     observe: (turnId, event) => {
@@ -2195,6 +2222,57 @@ async function initializeApplication(
     ledger,
     safeIntegrationFailure,
   });
+  /*
+   * The re-run of a command the owner approved.
+   *
+   * It runs in the workspace session the turn's own shell uses, with the directory and the command
+   * line the card showed, and never through the integrations path: that executor reads the action
+   * name and would run something else. It also does not pass through the model-facing shell's
+   * rewriting or its log file, because the owner approved a command line and that line is what runs.
+   */
+  async function runApprovedCommand(
+    args: Record<string, unknown>,
+    provenance: { threadId: string; turnId: string; signal?: AbortSignal },
+  ) {
+    const command = typeof args.command === 'string' ? args.command : '';
+    if (!command.trim())
+      throw Object.assign(new Error('This approval carries no command, so nothing ran.'), {
+        notRun: true,
+      });
+    const directory =
+      typeof args.directory === 'string' && args.directory.trim()
+        ? args.directory
+        : join(dataRoot, 'workspaces', provenance.threadId);
+    const signal = provenance.signal ?? new AbortController().signal;
+    const session = workspace.open({
+      threadId: provenance.threadId,
+      workspacePath: directory,
+      signal,
+    });
+    const chunks: Buffer[] = [];
+    let bytes = 0;
+    const { exitCode } = await session.exec(command, {
+      signal,
+      timeoutMs: 130_000,
+      sandboxSeconds: 120,
+      onData: (chunk) => {
+        if (bytes > 200_000) return;
+        bytes += chunk.length;
+        chunks.push(chunk);
+      },
+    });
+    const output = Buffer.concat(chunks).toString('utf8');
+    return {
+      command,
+      directory,
+      exitCode,
+      output:
+        output.length > 4_000
+          ? `${output.slice(0, 2_000)}\n\n[... ${output.length - 4_000} characters omitted ...]\n\n${output.slice(-2_000)}`
+          : output,
+    };
+  }
+
   const approvals = await createApprovals(
     async (action, args, provenance) => {
       if (
@@ -2212,6 +2290,20 @@ async function initializeApplication(
           ),
           { notRun: true },
         );
+      /*
+       * A command the owner approved: beside the app branch, never through it. The row already
+       * holds the command line and the directory the card showed.
+       */
+      if (action === 'NOD_workspace_command') {
+        const ran = await runApprovedCommand(args, provenance);
+        await ledger.action(
+          provenance.turnId,
+          action,
+          provenance.basis ?? { kind: 'approved' },
+          actionTarget(action, args, provenance.details),
+        );
+        return withReceiptNote(ran, recordReceipt(action, args, provenance, ran));
+      }
       if (action === 'NOD_voice_call') {
         const call = await voiceCalls.execute(args, provenance);
         await ledger.action(provenance.turnId, action, provenance.basis ?? { kind: 'approved' });

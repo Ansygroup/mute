@@ -377,6 +377,16 @@ export function createAgentRuntime(dependencies: {
   pageReader?: PageReader;
   redactError?(text: string): string;
   redactCommand?(text: string): string;
+  /*
+   * What an owner rule that asks before a command needs from the server: the rule's verdict, the card
+   * that lets the owner say yes, and the yes itself, spent once. The runtime asks and obeys; it never
+   * reads the rules or the approvals table itself.
+   */
+  commandAsk?(input: {
+    command: string;
+    directory: string;
+    turnId: string;
+  }): Promise<{ refusal?: string } | undefined>;
   observe?(turnId: string, event: RuntimeObservation): void;
   /*
    * The reply gate, built by the caller: the runtime may not import from the server layer. One gate
@@ -1396,6 +1406,17 @@ export function createAgentRuntime(dependencies: {
                   (typeof input.timeout !== 'number' || !Number.isFinite(input.timeout)))
               )
                 throw new Error('The workspace command or timeout is invalid.');
+              /*
+               * An owner rule that asks before a command is decided before the command runs. With no
+               * such rule this returns nothing and the call runs exactly as it did before the rule
+               * could reach a command at all.
+               */
+              const asked = await dependencies.commandAsk?.({
+                command: input.command,
+                directory: cwd,
+                turnId: context.turnId,
+              });
+              if (asked?.refusal) throw new Error(asked.refusal);
               return untilAborted(run(signal), signal);
             },
             { ...options, execution: source },
