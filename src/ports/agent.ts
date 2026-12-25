@@ -277,7 +277,7 @@ export interface RuntimeContext {
     handoff?: boolean,
     options?: { retryable?: boolean },
   ): Promise<void>;
-  recordToolResult?(tool: string, output: string): void;
+  recordToolResult?(tool: string, output: string, command?: string): void;
   reactToMessage?(
     messageId: string,
     reaction: MessageReaction | null,

@@ -1,4 +1,5 @@
 import { createReplyGate } from './reply-gate.ts';
+import { createHttpAnswerVerifier } from './answer-verifier.ts';
 import { createReceipts, receiptEvidence, receiptTerms } from './receipt.ts';
 import { spawn } from 'node:child_process';
 import { transaction } from './transaction.ts';
@@ -1240,8 +1241,17 @@ async function initializeApplication(
   // A card that names what a call would carry goes through the same redaction as the command log,
   // so the approval question is not the one place a key reaches the chat.
   const redactCommand = createCommandRedactor(secrets);
+  /*
+   * The answer verifier is a sidecar on the loopback address, not a dependency of the core: with no
+   * address configured the reply gate keeps its row rule and asks nothing, and nothing imports a
+   * model or Python.
+   */
+  const answerVerifierUrl = process.env.MUTE_ANSWER_VERIFIER_URL;
+  const answerVerifier = answerVerifierUrl
+    ? createHttpAnswerVerifier({ url: answerVerifierUrl })
+    : undefined;
   const runtime = createAgentRuntime({
-    replyGate: () => createReplyGate(),
+    replyGate: () => createReplyGate(undefined, answerVerifier),
     pageReader: createPublicPageReader(),
     agent: lanes ? laneAgent(ledger.agent(adapters.agent), lanes) : ledger.agent(adapters.agent),
     pendingCalls,

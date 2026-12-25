@@ -23,6 +23,7 @@ import { pathsFromArguments } from '../shared/tool-paths.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { appPages } from '../shared/app-links.ts';
 import { admittedFailures, judgeReply, writtenPaths } from '../shared/action-claims.ts';
+import { askDontGuess } from '../shared/turn-gates.ts';
 import { splitQuestion } from '../shared/answer-choices.ts';
 import type { OutputEvidence } from '../shared/output-rules.ts';
 import { claimsCompletion } from '../shared/output-rules.ts';
@@ -343,8 +344,13 @@ function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
 }
 
 export interface ReplyGate {
-  record(tool: string, output: unknown): void;
-  check(text: string, plain: boolean, retryable?: boolean): string;
+  record(tool: string, output: unknown, command?: string): void;
+  check(
+    text: string,
+    plain: boolean,
+    retryable?: boolean,
+    question?: string,
+  ): string | Promise<string>;
 }
 
 const MEMORY_SELECT_BOX_MS = 2_000;
@@ -1050,6 +1056,9 @@ export function createAgentRuntime(dependencies: {
         let result: AgentToolResult;
         try {
           assertActive();
+          // A call filled with a placeholder is a guessed value, not a value the turn has.
+          const guessed = askDontGuess(params);
+          if (guessed) throw new Error(guessed);
           await untilAborted(pendingReplies, signal);
           assertActive();
           await context.emit('tool_start', label, event({ command }));
@@ -1092,6 +1101,7 @@ export function createAgentRuntime(dependencies: {
                 result.content
                   .flatMap((part) => (part.type === 'text' ? [part.text] : []))
                   .join('\n'),
+              command,
             );
           if (!stopped)
             await context.emit(
@@ -1645,7 +1655,7 @@ export function createAgentRuntime(dependencies: {
             : undefined,
         confirm,
         evidence: () => produced,
-        checkReply: (text: string) => {
+        checkReply: async (text: string) => {
           let counter = memorySaveByTurn.get(context.turnId);
           if (!counter) {
             counter = memorySaveCounter();
@@ -1662,7 +1672,7 @@ export function createAgentRuntime(dependencies: {
           const gate = gateFor(context.threadId);
           if (!gate) return text;
           try {
-            return gate.check(text, true, true);
+            return await gate.check(text, true, true, context.prompt);
           } catch (error) {
             /*
              * The gate refuses by throwing its own error type, which lives in the server layer. The

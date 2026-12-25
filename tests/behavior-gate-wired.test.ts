@@ -25,9 +25,9 @@ function turnWithGate(sent: string[]) {
     confirm: async (result: unknown) => result,
     evidence: () => [{ source: 'github', id: '1', version: 'done' }],
     claims: () => [],
-    checkReply: (text: string) => {
+    checkReply: async (text: string) => {
       try {
-        return gate.check(text, true, true);
+        return await gate.check(text, true, true);
       } catch (error) {
         if (error instanceof ReplyNotVerified) throw new Error(error.feedback);
         throw error;
@@ -45,7 +45,7 @@ async function send(turn: Turn, text: string) {
 }
 
 const report = [
-  '- main is green',
+  '- main is level with the branch',
   '- #242 landed',
   '- #243 landed',
   '- #244 landed',
@@ -81,6 +81,6 @@ test('the same claim goes out once a result was recorded with the gate', async (
   const sent: string[] = [];
   const { turn, gate } = turnWithGate(sent);
   gate.record('github', { merged: true, sha: 'd00a9984' });
-  await send(turn, 'The three pull requests are merged and main is green.');
-  assert.deepEqual(sent, ['The three pull requests are merged and main is green.']);
+  await send(turn, 'The three pull requests are merged.');
+  assert.deepEqual(sent, ['The three pull requests are merged.']);
 });
