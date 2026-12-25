@@ -9138,7 +9138,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         const beforeTimeout = reads.length;
         await act(async () => deadline.abort(new DOMException('Synthetic deadline', 'TimeoutError')));
         assert.equal(timedOut.signal.aborted, true);
-        assert.match(app.error, /did not finish within 15 seconds/);
+        assert.match(app.error, /did not answer within 15 seconds/);
         assert.equal(reads.length, beforeTimeout + 1);
         assert.equal(reads.at(-1).signal.aborted, false);
         await complete(reads.at(-1), state([message('after-timeout', 'Synthetic reply after timeout')]));
