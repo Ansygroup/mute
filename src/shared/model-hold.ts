@@ -87,3 +87,38 @@ export function turnCanStart(input: {
   const phase = input.local?.phase;
   return phase !== undefined && carrying.has(phase);
 }
+
+/**
+ * The turn the held line belongs to: the newest turn, and only when it is the one waiting on the
+ * model.
+ *
+ * This is the same decision `turnCanStart` makes, asked of a turn instead of the phase. `turnCanStart`
+ * says a turn may begin while the road is `carrying` (not-installed, waiting, downloading, starting,
+ * ready); the turn path then writes the one turn it cannot answer yet as `waiting` with
+ * `waitingReason: 'model'`. So a held line exists exactly where those two agree: the newest turn is
+ * waiting, and it is waiting because of the model. A question or an approval that happens to be
+ * waiting carries its own reason and never draws this line, and neither does an older waiting turn -
+ * only the newest turn can be the one a person is looking at.
+ *
+ * The array is newest-first, which is the order the server builds it in (`turns.rows` is
+ * `ORDER BY u.created_at DESC`) and nothing on the client reorders it. The page used to reverse the
+ * list and take the newest waiting turn anywhere in it, which drew a hold over a question that
+ * happened to be waiting while the model was still downloading.
+ */
+export function heldTurnOf<T extends { status?: string; waitingReason?: string | null }>(
+  turns: readonly T[],
+): T | undefined {
+  const newest = turns[0];
+  return newest?.status === 'waiting' && newest.waitingReason === 'model' ? newest : undefined;
+}
+
+/**
+ * Whether a turn can be waiting on the model at all, so the page and the turn path cannot drift:
+ * a phase that cannot carry a turn cannot be holding one either, and of the phases that can carry
+ * one, only the ones the hold names (`waiting`, `downloading`, `starting` - not `ready`) hold it.
+ * Written in terms of `turnCanStart` rather than beside it, so widening or narrowing that set moves
+ * this with it instead of leaving two lists to disagree.
+ */
+export function holdsATurn(input: { configured: boolean; local?: { phase?: string } | undefined }) {
+  return turnCanStart(input) && holdForModel(input) !== undefined;
+}
