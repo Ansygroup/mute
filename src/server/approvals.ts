@@ -591,7 +591,14 @@ export async function createApprovals(
         (background
           ? await client.query(
               "SELECT * FROM approvals WHERE turn_id=ANY($1::uuid[]) AND owner_id=$2 AND action=ANY($3::text[]) AND (args=$4::jsonb OR ($5::boolean AND status<>'completed' AND args-$6::text[]=$4::jsonb-$6::text[])) AND status<>'expired' ORDER BY ($5::boolean AND status='completed'),id LIMIT 1",
-              [chain.map((item) => item.id), ownerId, actionNameVariants(action), snapshot, loose, ignored],
+              [
+                chain.map((item) => item.id),
+                ownerId,
+                actionNameVariants(action),
+                snapshot,
+                loose,
+                ignored,
+              ],
             )
           : await client.query(
               `SELECT * FROM approvals WHERE thread_id=$1 AND owner_id=$2 AND action=ANY($4::text[])
@@ -1458,12 +1465,7 @@ export async function grantToolApproval(options: {
        LIMIT 1
        FOR UPDATE SKIP LOCKED)
      RETURNING id, expires_at`,
-    [
-      options.ownerId,
-      actionNameVariants(options.action),
-      options.target,
-      argsDigest(options.args),
-    ],
+    [options.ownerId, actionNameVariants(options.action), options.target, argsDigest(options.args)],
   );
   const row = granted.rows[0];
   if (!row) return null;
