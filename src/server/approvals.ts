@@ -18,6 +18,7 @@ import { untrustedBlock } from '../shared/untrusted.ts';
 import { localTimestamp } from '../shared/date-locale.ts';
 import { lockKey, locksTable } from './locks.ts';
 import { approvalCardText, cardPayload } from '../shared/autonomy.ts';
+import { approvalAnswerTarget } from '../shared/approval-answer.ts';
 import { argsDigest } from '../shared/args-digest.ts';
 import { withdrawnSql } from './turn-chain.ts';
 import { afterCommit, transaction } from './transaction.ts';
@@ -105,16 +106,23 @@ async function channelsReady(connection: Pick<PoolClient, 'query'> = pool) {
 }
 
 function chatConfirmationSql(match: string, delivered = false) {
+  // A card raised by background work has no turn behind it (composition raises it with turnId
+  // Null), and an inner join here is why answering one did nothing at all: the row never matched,
+  // So the click was dropped. The turn columns are read when there is a turn and are null when
+  // There is not; everything that needs a turn says so where it uses it.
   return `SELECT a.*,u.source AS turn_source,u.status AS turn_status,u.background AS turn_background,u.session_id AS turn_session_id,u.prompt AS turn_prompt,to_jsonb(u)->>'task_id' AS turn_task_id
-  FROM approvals a JOIN turns u ON u.id=a.turn_id
+  FROM approvals a LEFT JOIN turns u ON u.id=a.turn_id
   WHERE ${match}
-    AND a.owner_id=$2 AND u.owner_id=$2 AND a.thread_id=$3 AND u.thread_id=$3
-    AND (u.channel=$4 OR a.confirmation_message_id=COALESCE((SELECT m.reply_to_message_id FROM messages m
-      WHERE m.id=$5::uuid AND m.owner_id=$2 AND m.thread_id=$3 AND m.role='assistant' AND m.turn_id IS NULL AND m.hidden_at IS NULL),$5::uuid)${
+    AND a.owner_id=$2 AND a.thread_id=$3
+    AND (a.turn_id IS NULL OR (u.owner_id=$2 AND u.thread_id=$3))
+    AND (
+      a.confirmation_message_id=COALESCE((SELECT m.reply_to_message_id FROM messages m
+        WHERE m.id=$5::uuid AND m.owner_id=$2 AND m.thread_id=$3 AND m.role='assistant' AND m.turn_id IS NULL AND m.hidden_at IS NULL),$5::uuid)
+      OR (a.turn_id IS NOT NULL AND u.channel=$4)${
         delivered ? ` OR ${deliveredSql('a.confirmation_message_id', '$2', '$4')}` : ''
       })
     AND EXISTS (SELECT 1 FROM messages c WHERE c.id=a.confirmation_message_id AND c.owner_id=a.owner_id AND c.hidden_at IS NULL)
-    AND (to_jsonb(u)->>'task_id' IS NULL OR NOT EXISTS (
+    AND (a.turn_id IS NULL OR to_jsonb(u)->>'task_id' IS NULL OR NOT EXISTS (
       SELECT 1 FROM turns n WHERE n.owner_id=u.owner_id AND n.session_id=u.session_id AND n.id<>u.id
         AND n.source IN ('user','task') AND n.message_id IS NOT NULL AND n.status IN ('queued','running')))`;
 }
@@ -942,7 +950,8 @@ export async function createApprovals(
     ).rows[0];
     if (approval?.status !== 'pending') return undefined;
     const { approved } = input.answer;
-    const active = ['running', 'waiting'].includes(approval.turn_status);
+    const active =
+      approval.turn_id === null || ['running', 'waiting'].includes(approval.turn_status);
     if (input.clicked && (approved === undefined || !active)) return undefined;
     if (approved === undefined)
       return active && approval.turn_background && input.replyToMessageId
@@ -987,17 +996,23 @@ export async function createApprovals(
       : input.clicked
         ? 'The user declined the saved action. Do not execute it or ask for it again. Continue only other already-authorized work, or finish quietly.'
         : `The user declined the saved action with the reply below. Do not execute it or ask for it again. Their reply decides the rest of this work: when it asks you to stop, stop now and finish your task as cancelled if you are running one. A reply that only declines lets you continue other already-authorized work, or finish quietly.\nReply: ${JSON.stringify(input.text)}`;
-    const background = Boolean(approval.turn_background);
+    const target = approvalAnswerTarget({
+      turnId: approval.turn_id,
+      turnBackground: approval.turn_background,
+      turnSessionId: approval.turn_session_id,
+    });
     const turnId = await enqueueTurn(
-      background ? `${prompt}\nThe request was: ${approval.turn_prompt}` : prompt,
+      target.background && approval.turn_prompt
+        ? `${prompt}\nThe request was: ${approval.turn_prompt}`
+        : prompt,
       {
-        source: 'resume',
+        source: target.source,
         sourceId:
           input.sourceId ?? `confirmation:${approval.id}:${approved ? 'accepted' : 'declined'}`,
         channel: input.channel,
-        background,
-        sessionId: approval.turn_session_id,
-        parentTurnId: approval.turn_id,
+        background: target.background,
+        sessionId: target.sessionId ?? randomUUID(),
+        parentTurnId: target.parentTurnId ?? undefined,
         client,
       },
     );
@@ -1037,7 +1052,7 @@ export async function createApprovals(
     const approval = await withTurnLock(turnId, async (client) => {
       const selected = (
         await client.query(
-          "SELECT a.*,u.source AS turn_source FROM approvals a JOIN turns u ON u.id=a.turn_id WHERE a.execution_turn_id=$1 AND a.owner_id=$2 AND a.status='confirmed' FOR UPDATE OF a",
+          "SELECT a.*,COALESCE(u.source,'resume') AS turn_source FROM approvals a LEFT JOIN turns u ON u.id=a.turn_id WHERE a.execution_turn_id=$1 AND a.owner_id=$2 AND a.status='confirmed' FOR UPDATE OF a",
           [turnId, ownerId],
         )
       ).rows[0];

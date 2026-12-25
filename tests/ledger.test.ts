@@ -22,6 +22,9 @@ test(
     });
     let failUsage = false;
     const failedIds = new Set<string>();
+    // An id in here fails its first write and succeeds on the flush's retry, which is the case a
+    // database blip that recovers inside one flush looks like.
+    const failOnce = new Set<string>();
     let usageWait: Promise<void> | undefined;
     let usageWaiting = () => {};
     const query = pool.query.bind(pool);
@@ -35,6 +38,11 @@ test(
       }
       if (
         (failUsage || failedIds.has(String(values?.[0]))) &&
+        (typeof sql === 'string' ? sql : sql.text).startsWith('INSERT INTO model_usage')
+      )
+        throw new Error('Synthetic usage write timeout.');
+      if (
+        failOnce.delete(String(values?.[0])) &&
         (typeof sql === 'string' ? sql : sql.text).startsWith('INSERT INTO model_usage')
       )
         throw new Error('Synthetic usage write timeout.');
@@ -517,6 +525,152 @@ test(
             assert.equal(calls, 1);
           } finally {
             await ledger.setLimits({ monthlyUsd: null });
+          }
+        },
+      );
+      await t.test(
+        'a turn that already answered is not failed by a usage write failure',
+        async () => {
+          const ledger = createLedger({ pool, ownerId: 'synthetic-owner' });
+          const turnId = randomUUID();
+          await pool.query('ALTER TABLE turns ADD COLUMN IF NOT EXISTS answered_at timestamptz');
+          await pool.query(
+            "INSERT INTO turns(id,owner_id,started_at,answered_at) VALUES($1,'synthetic-owner',now(),now())",
+            [turnId],
+          );
+          const wrapped = ledger.curator({
+            id: 'fixture',
+            configured: true,
+            async curate(_request, _signal, report) {
+              report?.({ id: randomUUID(), model: 'synthetic', costUsd: 0.2 });
+              return 'Synthetic later step';
+            },
+          });
+          try {
+            failUsage = true;
+            const value = await ledger.withTurn(
+              turnId,
+              () =>
+                wrapped.curate({
+                  task: 'review',
+                  instructions: 'Synthetic review',
+                  input: {},
+                }),
+              true,
+              false,
+            );
+            assert.equal(value, 'Synthetic later step');
+            await assert.rejects(ledger.reachedLimit(), /Synthetic usage write timeout/);
+          } finally {
+            failUsage = false;
+            await ledger.flush();
+          }
+        },
+      );
+      await t.test(
+        'speech and transcription settle a failed usage write without failing the work',
+        async () => {
+          const audio = {
+            bytes: Buffer.from('synthetic'),
+            mimeType: 'audio/wav',
+            fileName: 'synthetic.wav',
+          };
+          // The speech wrapper reports the whole event, so the literal carries every field the
+          // Provider usage event has rather than the short shape the curator accepts.
+          const usage = () =>
+            ({
+              id: randomUUID(),
+              provider: 'fixture',
+              model: 'synthetic',
+              category: 'agent',
+              operation: 'request',
+              status: 'succeeded',
+              durationMs: 1,
+              costUsd: 0.2,
+              pricing: 'sdk_estimate',
+            }) as const;
+          const speaking = createLedger({ pool, ownerId: 'synthetic-owner' });
+          const transcribing = createLedger({ pool, ownerId: 'synthetic-owner' });
+          const synthesize = speaking.speech({
+            id: 'fixture',
+            configured: true,
+            async synthesize(_text, _signal, report) {
+              report?.(usage());
+              return audio;
+            },
+          });
+          // synthesize is required on SpeechProvider, and this fixture is only asked to transcribe.
+          const transcribe = transcribing.speech({
+            id: 'fixture',
+            configured: true,
+            async synthesize() {
+              return audio;
+            },
+            async transcribe(_audio, _signal, report) {
+              report?.(usage());
+              return 'Synthetic transcript';
+            },
+          });
+          try {
+            failUsage = true;
+            assert.equal(await synthesize.synthesize('Synthetic text'), audio);
+            assert.equal(
+              await transcribe.transcribe!({
+                bytes: new Uint8Array(),
+                mimeType: 'audio/wav',
+                name: 'synthetic.wav',
+              }),
+              'Synthetic transcript',
+            );
+            await assert.rejects(speaking.reachedLimit(), /Synthetic usage write timeout/);
+          } finally {
+            failUsage = false;
+            await Promise.all([speaking.flush(), transcribing.flush()]);
+          }
+        },
+      );
+      await t.test(
+        'a write that fails once and lands on the retry leaves the turn succeeded',
+        async () => {
+          const ledger = createLedger({ pool, ownerId: 'synthetic-owner' });
+          const turnId = randomUUID();
+          await pool.query('ALTER TABLE turns ADD COLUMN IF NOT EXISTS answered_at timestamptz');
+          await pool.query(
+            "INSERT INTO turns(id,owner_id,started_at,answered_at) VALUES($1,'synthetic-owner',now(),NULL)",
+            [turnId],
+          );
+          const id = randomUUID();
+          const wrapped = ledger.curator({
+            id: 'fixture',
+            configured: true,
+            async curate(_request, _signal, report) {
+              report?.({ id, model: 'synthetic', costUsd: 0.2 });
+              return 'Synthetic answer';
+            },
+          });
+          try {
+            failOnce.add(id);
+            const value = await ledger.withTurn(
+              turnId,
+              () =>
+                wrapped.curate({
+                  task: 'review',
+                  instructions: 'Synthetic review',
+                  input: {},
+                }),
+              true,
+              false,
+            );
+            assert.equal(value, 'Synthetic answer', 'the turn is not failed by a recovered write');
+            assert.equal(
+              (await query('SELECT count(*)::int AS count FROM model_usage WHERE id=$1', [id]))
+                .rows[0].count,
+              1,
+              'the retry recorded the row',
+            );
+          } finally {
+            failOnce.clear();
+            await ledger.flush();
           }
         },
       );
