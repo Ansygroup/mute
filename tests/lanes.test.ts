@@ -9,6 +9,7 @@ import {
   laneAgent,
   laneComputer,
   liveCallLane,
+  type Lane,
   type LaneLease,
   type LaneName,
   type Lanes,
@@ -29,6 +30,7 @@ function gate() {
 function memoryLanes(caps: Record<LaneName, number>) {
   const held: Record<LaneName, number> = { browser: 0, live_call: 0, model: 0 };
   const waiting = new Set<() => void>();
+  const classes: Lane[] = [];
   async function tryAcquire(lane: LaneName): Promise<LaneLease | undefined> {
     if (held[lane] >= caps[lane]) return undefined;
     held[lane] += 1;
@@ -44,7 +46,13 @@ function memoryLanes(caps: Record<LaneName, number>) {
       },
     };
   }
-  async function acquire(lane: LaneName, _holder: string, signal?: AbortSignal) {
+  async function acquire(
+    lane: LaneName,
+    _holder: string,
+    signal?: AbortSignal,
+    waiterClass: Lane = 'owner',
+  ) {
+    classes.push(waiterClass);
     for (;;) {
       signal?.throwIfAborted();
       const lease = await tryAcquire(lane);
@@ -65,7 +73,7 @@ function memoryLanes(caps: Record<LaneName, number>) {
     }
   }
   const lanes: Lanes = { acquire, tryAcquire: (lane) => tryAcquire(lane) };
-  return { lanes, held, waiting };
+  return { lanes, held, waiting, classes };
 }
 
 function fakeAgent(prompt: (options: AgentSessionOptions) => Promise<void>): Agent {
@@ -217,6 +225,19 @@ describe('lanes at the call sites', () => {
     await wait(5);
     assert.equal(held.live_call, 0);
   });
+
+  test('a browser step whose class cannot be read waits as background, not owner', async () => {
+    const { lanes, classes } = memoryLanes({ browser: 1, live_call: 1, model: 1 });
+    let unreadable = true;
+    const computer = laneComputer(fakeComputer(), lanes, async () => {
+      if (unreadable) throw new Error('synthetic class lookup failure');
+      return 'scheduled';
+    });
+    await computer.act('thread-a', { action: 'snapshot' });
+    unreadable = false;
+    await computer.act('thread-b', { action: 'snapshot' });
+    assert.deepEqual(classes, ['background', 'scheduled']);
+  });
 });
 
 describe('capped lanes', { skip: !process.env.TEST_DATABASE_URL, timeout: 60_000 }, () => {
@@ -312,6 +333,41 @@ describe('capped lanes', { skip: !process.env.TEST_DATABASE_URL, timeout: 60_000
     await wait(900);
     assert.equal(await lanes.held('model'), 1);
     await lease.release();
+    assert.equal(await lanes.held('model'), 0);
+  });
+
+  test('a lease whose row is taken over reports the loss once and stops renewing', async (t) => {
+    const db = await fixture();
+    const lost: Array<[LaneName, number]> = [];
+    const lanes = createLanes(db.pool, 'owner-lanes', {
+      caps,
+      leaseMs: 300,
+      onLeaseLost: (lane, slot) => {
+        lost.push([lane, slot]);
+      },
+    });
+    t.after(async () => {
+      await lanes.dispose();
+      await db.close();
+    });
+    const lease = await lanes.tryAcquire('model', 'turn-lost');
+    assert.ok(lease);
+    await db.pool.query(
+      `UPDATE lane_slots
+       SET lease_id = NULL, holder = NULL, holder_class = NULL, expires_at = NULL
+       WHERE owner_id = 'owner-lanes' AND lane = 'model' AND slot = $1`,
+      [lease.slot],
+    );
+    for (let attempt = 0; attempt < 50 && lost.length === 0; attempt += 1) await wait(50);
+    assert.deepEqual(lost, [['model', lease.slot]]);
+    await wait(400);
+    assert.deepEqual(lost, [['model', lease.slot]]);
+    const next = await lanes.tryAcquire('model', 'turn-next');
+    assert.ok(next);
+    assert.equal(next.slot, lease.slot);
+    await lease.release();
+    assert.equal(await lanes.held('model'), 1);
+    await next.release();
     assert.equal(await lanes.held('model'), 0);
   });
 
