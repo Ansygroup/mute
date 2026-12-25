@@ -160,6 +160,13 @@ async function quit() {
     console.log(`Teardown: still running ${Date.now() - launchedAtMs}ms after launch, ${app.pid}.`);
     console.log(`Teardown: the app's last stderr: ${terminal || '(nothing)'}`);
     console.log(`Teardown: the --quit process said: ${requestStderr || '(nothing)'}`);
+    // The app writes nothing to a pipe, so its own account of the shutdown is in its startup log.
+    const shutdownLog = await readFile(join(profile, 'logs', 'startup.log'), 'utf8').catch(
+      () => '',
+    );
+    console.log(
+      `Teardown: the app's startup log, last 4000 characters:\n${shutdownLog.slice(-4000)}`,
+    );
     if (process.platform === 'win32') {
       try {
         const list = spawnSync(
