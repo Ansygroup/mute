@@ -314,17 +314,51 @@ try {
     record('turn-route', { turn, route: '/', url: browser.url?.() ?? null });
     // "/clear" is the app's own way to start a fresh conversation, so every repeat is a first turn
     // In a cleared thread rather than a continuation that is easy to answer.
+    //
+    // Two things have to be true before the count means anything, and counting alone cannot tell
+    // them apart. Measured 2026-12-25 on the booted app: /clear moves chatClearedAt and leaves
+    // exactly one assistant bubble ("Started a fresh chat..."), because every transcript read
+    // filters created_at >= chat_cleared_at (src/server/app.ts:867) - so `count <= 1` is the right
+    // assertion. But a send that never happened leaves the count exactly where it was, and ten
+    // seconds later that reads the same as a clear that did nothing. So: wait until the chat's own
+    // composer is the visible one (the chat route stays mounted behind other pages, and a composer
+    // on a hidden page swallows the text), submit, and require chatClearedAt to have moved before
+    // trusting the count.
+    let visible = false;
+    for (let attempt = 0; attempt < 50 && !visible; attempt += 1) {
+      visible = await browser.evaluate(`(() => {
+        const node = document.querySelector('[contenteditable="true"]');
+        if (!node) return false;
+        const box = node.getBoundingClientRect();
+        return box.width > 0 && box.height > 0;
+      })()`);
+      if (!visible) await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    record('clear-composer', { turn, visible });
+    if (!visible) throw new Error(`no visible chat composer to send /clear from on turn ${turn}`);
+    const clearedAtBefore = await browser.evaluate(
+      `(async () => (await (await fetch('/api/state')).json()).chatClearedAt ?? null)()`,
+    );
     await browser.typeMessage('/clear');
     await browser.submitMessage();
     let cleared = false;
+    let landed = false;
     for (let attempt = 0; attempt < 100 && !cleared; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 100));
-      const count = await browser.evaluate(
-        "document.querySelectorAll('.message-assistant').length",
-      );
-      cleared = count <= 1;
+      const seen = await browser.evaluate(`(async () => {
+        const state = await (await fetch('/api/state')).json().catch(() => null);
+        return JSON.stringify({
+          at: state?.chatClearedAt ?? null,
+          count: document.querySelectorAll('.message-assistant').length,
+        });
+      })()`);
+      const { at, count } = JSON.parse(seen);
+      if (at && at !== clearedAtBefore) landed = true;
+      cleared = landed && count <= 1;
     }
-    record('cleared', { turn, cleared });
+    record('cleared', { turn, cleared, landed, clearedAtBefore });
+    if (!cleared && !landed)
+      throw new Error(`the /clear never reached the server before turn ${turn} - nothing was sent`);
     if (!cleared) throw new Error(`the conversation did not clear before turn ${turn}`);
     const before = await browser.evaluate("document.querySelectorAll('.message-assistant').length");
     await browser.typeMessage(prompt);
