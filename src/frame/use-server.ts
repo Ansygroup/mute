@@ -32,6 +32,13 @@ export type AppState = {
 type Seam = {
   state: AppState | null;
   error: string | null;
+  /**
+   * The last read did not come back, so the state above may be out of date and the frame cannot
+   * say whether a turn is being worked on. A page that draws work in flight reads this before it
+   * claims any: a bar that keeps saying Working because a read failed is the same lie as a status
+   * that never came from a row.
+   */
+  stale: boolean;
   /** Screenshots the owner chose to attach, waiting for the next message he sends. */
   attached: string[];
   /** Take the screen the owner is looking at and keep it for the next message. */
@@ -77,6 +84,9 @@ async function post(url: string, body?: unknown) {
 export function useServer(transport?: EventsTransport): Seam {
   const [state, setState] = useState<AppState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Whether the last read came back. A read that fails leaves the state above as it was, so the
+  // frame keeps the last turn it saw; this is what tells a page not to draw work in flight from it.
+  const [stale, setStale] = useState(false);
   const [streams, setStreams] = useState<Record<string, string>>({});
   const [attached, setAttached] = useState<string[]>([]);
   const reading = useRef<Promise<void> | null>(null);
@@ -95,13 +105,30 @@ export function useServer(transport?: EventsTransport): Seam {
       .then((r) => r.json())
       .then((next: AppState) => {
         connected();
+        setStale(false);
         setState(next);
       })
-      .catch((cause: Error) => setError(cause.message))
+      .catch((cause: Error) => {
+        setStale(true);
+        setError(cause.message);
+      })
       .finally(() => {
         reading.current = null;
       });
     return reading.current;
+  };
+
+  /*
+   * The stream coming back is the one moment the frame knows it may have missed the end of a turn:
+   * the reply commits during the run and the end of the turn arrives as an event, so a turn that
+   * ended while the connection was down is never announced. Clearing the sentence alone left the
+   * bar saying "Working" over a turn that had finished, with the stop control up, until something
+   * else happened in the thread. The read asks again; a read's own success only clears the
+   * sentence, so this cannot loop.
+   */
+  const opened = () => {
+    connected();
+    void read();
   };
 
   const handed = useRef(transport);
@@ -127,10 +154,10 @@ export function useServer(transport?: EventsTransport): Seam {
     };
     const dropped = () => setError('The connection to Mute dropped. It reconnects on its own.');
     if (handed.current)
-      return handed.current({ open: connected, error: dropped, message: receive });
+      return handed.current({ open: opened, error: dropped, message: receive });
     const source = new EventSource('/api/events');
     source.onmessage = receive;
-    source.onopen = connected;
+    source.onopen = opened;
     source.onerror = dropped;
     return () => source.close();
   }, []);
@@ -138,6 +165,7 @@ export function useServer(transport?: EventsTransport): Seam {
   return {
     state,
     error,
+    stale,
     streams,
     attached,
     reload: () => void read(),
