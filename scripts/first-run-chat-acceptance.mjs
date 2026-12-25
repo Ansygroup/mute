@@ -325,7 +325,29 @@ try {
       cleared = count <= 1;
     }
     record('cleared', { turn, cleared });
-    if (!cleared) throw new Error(`the conversation did not clear before turn ${turn}`);
+    if (!cleared) {
+      /*
+       * A count is not a page. The first run of this check to reach here said only "did not clear",
+       * and the two explanations - /clear did nothing, or the count is measuring the wrong thing -
+       * are told apart by what is actually on the screen: which bubbles, with which roles and which
+       * words. Recorded before the throw, because the throw leaves the run with no report at all.
+       */
+      const page = await browser.evaluate(`(() => ({
+        bubbles: [...document.querySelectorAll('.message')].map((node) => ({
+          role: (node.className.match(/message-(assistant|user)/) || [])[1] ?? 'unknown',
+          text: (node.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60),
+        })),
+        notices: [...document.querySelectorAll('.notice, [role="alert"], .composer-blocked-note')].map(
+          (node) => (node.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 120),
+        ),
+        composer: (document.querySelector('[contenteditable="true"]')?.innerText || '').trim().slice(0, 60),
+      }))()`);
+      record('clear-failed', { turn, ...page });
+      await browser.shot('03b-not-cleared.png');
+      throw new Error(
+        `the conversation did not clear before turn ${turn}: ${JSON.stringify(page).slice(0, 600)}`,
+      );
+    }
     const before = await browser.evaluate("document.querySelectorAll('.message-assistant').length");
     await browser.typeMessage(prompt);
     const startedAt = Date.now();
