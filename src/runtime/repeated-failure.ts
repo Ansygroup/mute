@@ -24,7 +24,9 @@
 
 import { RepeatedFailureError } from '../ports/agent.ts';
 
-const limit = 3;
+/* Identical failures of one tool before the turn stops. Three, because a fourth attempt on the
+ * same coded failure has bought nothing the first three did not. */
+export const REPEATED_FAILURE_LIMIT = 3;
 
 /** A failure the world reported: the error carries a code of its own. */
 export function carriesCode(error: unknown): boolean {
@@ -40,7 +42,49 @@ export function failureClass(error: unknown): string {
   return name && name !== 'Error' ? name : 'error';
 }
 
-export function repeatedFailure(skip?: (failure: string) => boolean) {
+/**
+ * The counting half of the guard.
+ *
+ * It is an interface because the same table exists twice: here, and in Rust
+ * (`crates/repeated-failure`), where the addon answers from it. The two must answer identically, and
+ * `tests/fixtures/repeated-failure-cases.json` is what holds them to it.
+ */
+export interface FailureTable {
+  /** One failure under the key the caller built; returns how many in a row that key has now. */
+  failed(key: string, tool: string): { count: number };
+  /** A successful call of that tool ends whatever wall it was hitting. */
+  succeeded(tool: string): void;
+  /** The owner's own words start the attempt again. */
+  reset(): void;
+}
+
+/** The key a failure is counted under: the tool plus the failure's class, never the message. */
+export function failureKey(tool: string, error: unknown): string {
+  return `${tool}:${failureClass(error)}`;
+}
+
+/** The table this file keeps, used when this build has no addon. */
+export function localTable(): FailureTable {
+  const streaks = new Map<string, number>();
+  return {
+    failed(key: string) {
+      const count = (streaks.get(key) ?? 0) + 1;
+      streaks.set(key, count);
+      return { count };
+    },
+    succeeded(tool: string) {
+      for (const key of [...streaks.keys()]) if (key.startsWith(`${tool}:`)) streaks.delete(key);
+    },
+    reset() {
+      streaks.clear();
+    },
+  };
+}
+
+export function repeatedFailure(
+  skip?: (failure: string) => boolean,
+  table: FailureTable = localTable(),
+) {
   let streak: { tool: string; label: string; cls: string; count: number; last: string } | undefined;
   return {
     /* The label is the name the owner knows the tool by, and the tool is the key. */
@@ -48,20 +92,20 @@ export function repeatedFailure(skip?: (failure: string) => boolean) {
       const cls = failureClass(error);
       const last = error instanceof Error ? error.message : String(error);
       if (!carriesCode(error) || skip?.(last)) return;
-      streak =
-        streak && streak.tool === tool && streak.cls === cls
-          ? { ...streak, count: streak.count + 1, last, label }
-          : { tool, label, cls, count: 1, last };
+      const { count } = table.failed(failureKey(tool, error), tool);
+      streak = { tool, label, cls, count, last };
     },
     succeeded(tool: string) {
+      table.succeeded(tool);
       if (streak?.tool === tool) streak = undefined;
     },
     /* The owner's own words start the attempt again, so the count starts again with them. */
     reset() {
+      table.reset();
       streak = undefined;
     },
     reached() {
-      return Boolean(streak && streak.count >= limit);
+      return Boolean(streak && streak.count >= REPEATED_FAILURE_LIMIT);
     },
     /*
      * The line that ends the turn, or undefined while the streak is short of the limit. It says
@@ -69,9 +113,9 @@ export function repeatedFailure(skip?: (failure: string) => boolean) {
      * needs: one more try on his word, or his own look at the thing that kept failing.
      */
     stop(redact: (text: string) => string) {
-      if (!streak || streak.count < limit) return undefined;
+      if (!streak || streak.count < REPEATED_FAILURE_LIMIT) return undefined;
       return new RepeatedFailureError(
-        `I stopped because the same call kept failing: ${streak.label} failed ${limit} times in a row with the same error. Last failure: ${redact(streak.last)} Say go on and I will try it once more, or check that yourself first.`,
+        `I stopped because the same call kept failing: ${streak.label} failed ${REPEATED_FAILURE_LIMIT} times in a row with the same error. Last failure: ${redact(streak.last)} Say go on and I will try it once more, or check that yourself first.`,
       );
     },
   };

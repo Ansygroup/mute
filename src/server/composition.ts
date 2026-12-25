@@ -1241,6 +1241,14 @@ async function initializeApplication(
   // so the approval question is not the one place a key reaches the chat.
   const redactCommand = createCommandRedactor(secrets);
   const runtime = createAgentRuntime({
+    /*
+     * Where the repeated-failure addon is, when the environment names a path. A packaged app puts
+     * the file wherever its own layout says; the runtime takes the path as configuration rather
+     * than reading the environment itself.
+     */
+    ...(process.env.MUTE_REPEATED_FAILURE_ADDON
+      ? { repeatedFailureAddon: process.env.MUTE_REPEATED_FAILURE_ADDON }
+      : {}),
     replyGate: () => createReplyGate(),
     pageReader: createPublicPageReader(),
     agent: lanes ? laneAgent(ledger.agent(adapters.agent), lanes) : ledger.agent(adapters.agent),

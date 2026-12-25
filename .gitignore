@@ -27,3 +27,6 @@ src/server/index.bundle.mjs.map
 
 # The sandbox helper a person copies in to run the checks; never part of the tree.
 sandbox-check.sh
+
+# The addon the build stages here; it is produced per platform, never committed.
+native/
