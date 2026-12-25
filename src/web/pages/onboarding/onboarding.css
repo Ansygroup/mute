@@ -371,6 +371,21 @@
     max-width: none;
     text-align: right;
   }
+  /* The footer is 152px of an 844px screen now, so content passes under a long opaque edge. A
+     sentence sliced against that edge reads as broken rather than as continuing, and this is the
+     first screen a keyless person sees. The fade sits above the footer's own top edge, from the
+     canvas colour to nothing, so the cut reads as "more below". Mobile only: on a wide screen the
+     footer's own gradient over one row of content is enough edge. */
+  .ob-footer::before {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    height: 24px;
+    background: linear-gradient(transparent, var(--canvas));
+    pointer-events: none;
+  }
   .ob-footer .ob-next {
     min-width: 112px;
   }
