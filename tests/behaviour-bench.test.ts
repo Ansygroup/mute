@@ -356,6 +356,120 @@ test(
       );
     });
 
+    /*
+     * The other half of the same rule: a run stopped with an answer in hand drops the words, and
+     * that drop is recorded on the turn. The words are rightly dropped - the owner stopped it - but
+     * a drop carried only by a log line is a drop nobody can count, which is the whole point of
+     * recording it. This case stops a real run while the model is still writing and then lets it
+     * write, which is the shape that used to leave nothing behind but a warn line.
+     */
+    await t.test('a stopped run records the answer it dropped', async () => {
+      const { enqueueTurn } = await import('../src/server/thread.ts');
+      const { transaction } = await import('../src/server/transaction.ts');
+      const thread = await import('../src/server/thread.ts');
+      let release: () => void = () => {};
+      const writing = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const dropped = 'The three invoices this week came to 4,180 EGP; the largest was the host.';
+      script = async (emit) => {
+        await writing;
+        emit({ type: 'final', text: dropped });
+      };
+      const scheduleId = randomUUID();
+      const instruction =
+        'Report the weekly invoice total from the invoices that arrived this week.';
+      const authority = JSON.stringify({
+        messages: [{ text: instruction, canAuthorize: true }],
+        requiresReplacement: false,
+      });
+      await pool.query(
+        `INSERT INTO schedules(id,owner_id,title,prompt,time_zone,kind,revision,authority)
+         VALUES($1,$2,'The weekly invoice total',$3,'Africa/Cairo','once',1,$4::jsonb)`,
+        [scheduleId, ownerId, instruction, authority],
+      );
+      const turnId = await transaction(async (client) => {
+        const id = await enqueueTurn(
+          'Scheduled task: the weekly invoice total\nReport the total.',
+          {
+            source: 'schedule',
+            sourceId: `schedule:${scheduleId}:${randomUUID()}`,
+            channel: 'web',
+            background: true,
+            client,
+          },
+        );
+        await client.query(
+          `INSERT INTO schedule_runs(id,owner_id,schedule_id,schedule_revision,job_id,title,turn_id,scheduled_for,time_zone,authority)
+           VALUES($1,$2,$3,1,$4,'The weekly invoice total',$5,now(),'Africa/Cairo',$6::jsonb)`,
+          [randomUUID(), ownerId, scheduleId, randomUUID(), id, authority],
+        );
+        return id;
+      }, pool);
+      // Let it start, then stop it while the script is still waiting to write.
+      for (let attempt = 0; attempt < 600; attempt++) {
+        const status = (await pool.query('SELECT status FROM turns WHERE id=$1', [turnId])).rows[0]
+          ?.status;
+        if (status === 'running') break;
+        await delay(20);
+      }
+      const running = (
+        await pool.query('SELECT thread_id,session_id FROM turns WHERE id=$1', [turnId])
+      ).rows[0];
+      await transaction(async (client) => {
+        await thread.lockThread(client);
+        await thread.cancelTurns(client, running.thread_id, { sessionId: running.session_id });
+      }, pool);
+      release();
+      let status: string | undefined;
+      for (let attempt = 0; attempt < 600; attempt++) {
+        status = (await pool.query('SELECT status FROM turns WHERE id=$1', [turnId])).rows[0]
+          ?.status;
+        if (['succeeded', 'failed', 'cancelled', 'waiting'].includes(status ?? '')) break;
+        await delay(20);
+      }
+      // Give the drop a moment to be written in the transaction that finishes the turn.
+      for (let attempt = 0; attempt < 100; attempt++) {
+        const seen = (
+          await pool.query(
+            "SELECT count(*)::int AS n FROM turn_events WHERE turn_id=$1 AND type='dropped_final'",
+            [turnId],
+          )
+        ).rows[0]?.n as number;
+        if (seen) break;
+        await delay(20);
+      }
+      const events = (
+        await pool.query(
+          "SELECT summary FROM turn_events WHERE turn_id=$1 AND type='dropped_final'",
+          [turnId],
+        )
+      ).rows.map((row) => row.summary as string);
+      assert.equal(
+        events.length,
+        1,
+        `the stopped run left ${events.length} dropped_final events; the words it wrote were dropped and the record does not say so`,
+      );
+      assert.match(
+        events[0] ?? '',
+        /because the turn stopped/,
+        'the recorded drop does not say why the answer went',
+      );
+      assert.match(
+        events[0] ?? '',
+        /\d+ characters/,
+        'the recorded drop does not say how much was dropped, so it cannot be counted',
+      );
+      assert.ok(
+        !events[0]?.includes('4,180'),
+        "the recorded drop carries the dropped text, which is the owner's own content",
+      );
+      const messages = (
+        await pool.query('SELECT count(*)::int AS n FROM messages WHERE turn_id=$1', [turnId])
+      ).rows[0]?.n as number;
+      assert.equal(messages, 0, 'the stopped run delivered the words it should have dropped');
+    });
+
     await t.after(() => application.app.close().catch(() => {}));
   },
 );
