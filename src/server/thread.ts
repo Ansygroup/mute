@@ -2584,8 +2584,13 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
        ORDER BY m.created_at DESC,m.id DESC LIMIT 30) m ORDER BY created_at,id`,
       [ownerId, threadId, sourceMessageId, turn.id, Boolean(turn.background), turn.session_id],
     ),
-    pool.query<{ status: string; error: string | null; withdrawn: boolean }>(
-      `SELECT status,error,withdrawn FROM turns WHERE owner_id=$1 AND session_id=$2 AND id<>$3 AND started_at IS NOT NULL
+    pool.query<{
+      status: string;
+      error: string | null;
+      withdrawn: boolean;
+      stop_cause: string | null;
+    }>(
+      `SELECT status,error,withdrawn,stop_cause FROM turns WHERE owner_id=$1 AND session_id=$2 AND id<>$3 AND started_at IS NOT NULL
          AND (created_at,id)<(SELECT created_at,id FROM turns WHERE id=$3)
          ORDER BY created_at DESC,id DESC LIMIT 1`,
       [ownerId, turn.session_id, turn.id],
@@ -2662,6 +2667,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
       ...(previous.rows[0]?.status === 'failed' && previous.rows[0].error
         ? { previousFailure: previous.rows[0].error }
         : {}),
+      ...(previous.rows[0]?.stop_cause ? { previousStop: previous.rows[0].stop_cause } : {}),
       ...(previous.rows[0]?.withdrawn
         ? {
             withdrawnRequest:
