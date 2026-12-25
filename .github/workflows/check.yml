@@ -67,6 +67,11 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/ci-code-scope.mjs "$BASE"
+      # The Markdown that instructs: `.agents/skills/` and AGENTS.md are read as orders, and a
+      # skill that cites a file which does not exist sends an agent somewhere that cannot answer.
+      # It lives in this job because this is the one job a Markdown-only pull request still runs;
+      # every other job is gated on `code`. Seconds, no dependencies, no install.
+      - run: node scripts/check-skill-citations.mjs
       # And which heavy jobs this change can actually fail. `code` above is one answer for the whole
       # workflow; this is one answer per job, because a change that reaches no test file cannot fail
       # the database suite and a change to a workflow cannot fail the live one either.
