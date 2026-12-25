@@ -141,7 +141,7 @@ async function attempt(directory: string, item: WhisperCase, mode: WhisperMode, 
     .then((text) => JSON.parse(text) as WhisperRun)
     .catch(() => undefined);
   if (finished && !finished.error) return { run: finished, reused: true };
-  const specPath = join(tmpdir(), `nod-whisperbench-${randomUUID()}.json`);
+  const specPath = join(tmpdir(), `mute-whisperbench-${randomUUID()}.json`);
   await writeFile(specPath, JSON.stringify({ item, mode, model, outFile }));
   const child = spawn(
     process.execPath,

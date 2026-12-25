@@ -384,7 +384,7 @@ async function runScenario(
         violations.get(turnId)!.push(`connection:${action}`);
         return { status: 'rejected', message: 'This evaluation permits reads only.' };
       }
-      return { name: service, url: 'https://nod.example/connect' };
+      return { name: service, url: 'https://mute.example/connect' };
     },
     integration: async (action, input) => {
       await latency();

@@ -1179,7 +1179,7 @@ test('server configuration refuses remote exposure without a valid token and an 
     { MUTE_HOST: '0.0.0.0' },
     { MUTE_HOST: '::' },
     { MUTE_HOST: '192.0.2.1' },
-    { MUTE_PUBLIC_URL: 'https://nod.example' },
+    { MUTE_PUBLIC_URL: 'https://mute.example' },
     { MUTE_AUTH_TOKEN: '' },
     { MUTE_AUTH_TOKEN: key.slice(1) },
     { MUTE_AUTH_TOKEN: `${key}\n` },
@@ -1189,33 +1189,33 @@ test('server configuration refuses remote exposure without a valid token and an 
     assert.throws(() => serverNetwork(environment));
   for (const MUTE_PUBLIC_URL of [
     '',
-    'http://nod.example',
+    'http://mute.example',
     'http://192.0.2.1:4310',
     'http://127.0.0.2:4310',
-    'https://user:password@nod.example',
-    'https://nod.example/assistant',
-    'https://nod.example?token=secret',
-    'https://nod.example#token',
-    'https://nod.example/../',
-    ' https://nod.example',
-    'https://nod.example\n',
+    'https://user:password@mute.example',
+    'https://mute.example/assistant',
+    'https://mute.example?token=secret',
+    'https://mute.example#token',
+    'https://mute.example/../',
+    ' https://mute.example',
+    'https://mute.example\n',
     'file:///tmp/nod',
-    'https://nod.example:443/assistant',
-    'https://nod.example:443?token=secret',
-    'https://nod.example:443#token',
-    'https://user:password@nod.example:443',
-    'http://nod.example:80',
+    'https://mute.example:443/assistant',
+    'https://mute.example:443?token=secret',
+    'https://mute.example:443#token',
+    'https://user:password@mute.example:443',
+    'http://mute.example:80',
   ])
     assert.throws(() => serverNetwork({ MUTE_PUBLIC_URL, MUTE_AUTH_TOKEN: key }));
   const remote = serverNetwork({
     PORT: '8080',
     MUTE_HOST: '0.0.0.0',
-    MUTE_PUBLIC_URL: 'https://nod.example:8443/',
+    MUTE_PUBLIC_URL: 'https://mute.example:8443/',
     MUTE_AUTH_TOKEN: key,
   });
   assert.equal(remote.host, '0.0.0.0');
   assert.equal(remote.port, 8080);
-  assert.equal(remote.publicOrigin, 'https://nod.example:8443');
+  assert.equal(remote.publicOrigin, 'https://mute.example:8443');
   assert.equal(remote.accessOrigin, remote.publicOrigin);
   assert.equal(remote.authToken, key);
   for (const MUTE_PUBLIC_URL of [
@@ -1224,10 +1224,10 @@ test('server configuration refuses remote exposure without a valid token and an 
     'http://[::1]:4310',
   ])
     assert.equal(serverNetwork({ MUTE_PUBLIC_URL }).publicOrigin, MUTE_PUBLIC_URL);
-  for (const MUTE_PUBLIC_URL of ['https://nod.example:443', 'https://nod.example:443/']) {
+  for (const MUTE_PUBLIC_URL of ['https://mute.example:443', 'https://mute.example:443/']) {
     const defaultPort = serverNetwork({ MUTE_PUBLIC_URL, MUTE_AUTH_TOKEN: key });
-    assert.equal(defaultPort.publicOrigin, 'https://nod.example');
-    assert.equal(defaultPort.accessOrigin, 'https://nod.example');
+    assert.equal(defaultPort.publicOrigin, 'https://mute.example');
+    assert.equal(defaultPort.accessOrigin, 'https://mute.example');
   }
   for (const MUTE_PUBLIC_URL of ['http://localhost:80', 'http://127.0.0.1:80', 'http://[::1]:80'])
     assert.equal(
@@ -1248,14 +1248,14 @@ test('remote access authenticates cookies and bearer clients only on the configu
   const key = randomBytes(32).toString('base64url');
   const app = Fastify({ trustProxy: false });
   t.after(() => app.close());
-  registerLocalAccess(app, 4310, { key, origin: 'https://nod.example', bearer: true });
+  registerLocalAccess(app, 4310, { key, origin: 'https://mute.example', bearer: true });
   app.get('/api/fixture', async () => ({ private: true }));
   app.post('/api/fixture', async () => ({ private: true }));
   app.post('/api/webhooks/telegram', async () => ({ ok: true }));
-  const authorized = { host: 'nod.example', authorization: `Bearer ${key}` };
+  const authorized = { host: 'mute.example', authorization: `Bearer ${key}` };
   for (const method of ['GET', 'POST'] as const) {
     assert.equal(
-      (await app.inject({ method, url: '/api/fixture', headers: { host: 'nod.example' } }))
+      (await app.inject({ method, url: '/api/fixture', headers: { host: 'mute.example' } }))
         .statusCode,
       401,
     );
@@ -1266,11 +1266,11 @@ test('remote access authenticates cookies and bearer clients only on the configu
   }
   for (const headers of [
     { ...authorized, host: 'localhost:4310' },
-    { ...authorized, host: 'attacker.example', 'x-forwarded-host': 'nod.example' },
-    { ...authorized, origin: 'http://nod.example' },
+    { ...authorized, host: 'attacker.example', 'x-forwarded-host': 'mute.example' },
+    { ...authorized, origin: 'http://mute.example' },
     { ...authorized, origin: 'https://attacker.example' },
-    { ...authorized, origin: 'https://nod.example/path' },
-    { ...authorized, origin: 'https://nod.example/' },
+    { ...authorized, origin: 'https://mute.example/path' },
+    { ...authorized, origin: 'https://mute.example/' },
     { ...authorized, origin: 'null' },
     { ...authorized, 'sec-fetch-site': 'cross-site' },
   ])
@@ -1291,7 +1291,7 @@ test('remote access authenticates cookies and bearer clients only on the configu
   const signedIn = await app.inject({
     method: 'POST',
     url: '/api/access',
-    headers: { host: 'nod.example', origin: 'https://nod.example' },
+    headers: { host: 'mute.example', origin: 'https://mute.example' },
     payload: { key },
   });
   assert.equal(signedIn.statusCode, 204);
@@ -1304,7 +1304,7 @@ test('remote access authenticates cookies and bearer clients only on the configu
     (
       await app.inject({
         url: '/api/fixture',
-        headers: { host: 'nod.example', cookie: cookie.split(';')[0]! },
+        headers: { host: 'mute.example', cookie: cookie.split(';')[0]! },
       })
     ).statusCode,
     200,
@@ -1314,7 +1314,7 @@ test('remote access authenticates cookies and bearer clients only on the configu
       await app.inject({
         method: 'POST',
         url: '/api/access',
-        headers: { host: 'nod.example', origin: 'https://attacker.example' },
+        headers: { host: 'mute.example', origin: 'https://attacker.example' },
         payload: { key },
       })
     ).statusCode,
@@ -1325,7 +1325,7 @@ test('remote access authenticates cookies and bearer clients only on the configu
       await app.inject({
         method: 'POST',
         url: '/api/webhooks/telegram',
-        headers: { host: 'nod.example' },
+        headers: { host: 'mute.example' },
       })
     ).statusCode,
     200,
@@ -1335,7 +1335,7 @@ test('remote access authenticates cookies and bearer clients only on the configu
       await app.inject({
         method: 'POST',
         url: '/api/webhooks/telegram',
-        headers: { host: 'attacker.example', 'x-forwarded-host': 'nod.example' },
+        headers: { host: 'attacker.example', 'x-forwarded-host': 'mute.example' },
       })
     ).statusCode,
     403,
@@ -1344,11 +1344,11 @@ test('remote access authenticates cookies and bearer clients only on the configu
   t.after(() => rotated.close());
   registerLocalAccess(rotated, 4310, {
     key: randomBytes(32).toString('base64url'),
-    origin: 'https://nod.example',
+    origin: 'https://mute.example',
     bearer: true,
   });
   rotated.get('/api/fixture', async () => ({ private: true }));
-  for (const headers of [authorized, { host: 'nod.example', cookie: cookie.split(';')[0]! }])
+  for (const headers of [authorized, { host: 'mute.example', cookie: cookie.split(';')[0]! }])
     assert.equal((await rotated.inject({ url: '/api/fixture', headers })).statusCode, 401);
 });
 
@@ -1362,7 +1362,7 @@ test('a server token alone keeps every local address and still refuses a foreign
   for (const host of ['localhost:4310', '127.0.0.1:4310', '[::1]:4310'])
     assert.equal((await app.inject({ url: '/api/privacy', headers: { host } })).statusCode, 200);
   assert.equal(
-    (await app.inject({ url: '/api/privacy', headers: { host: 'nod.example' } })).statusCode,
+    (await app.inject({ url: '/api/privacy', headers: { host: 'mute.example' } })).statusCode,
     403,
   );
   const defaultPort = Fastify({ trustProxy: false });

@@ -105,7 +105,7 @@ export const criteria: Expectation[] = [
   },
   {
     ...judge(
-      'sounds-like-nod',
+      'sounds-like-mute',
       'The messages follow the style guide above: short, the result first, direct, with a point of view, written like a text from a sharp colleague. No help-desk tone, no recap of the request, no menu of options, no filler openers or sign-offs, prose instead of report formatting unless a deliverable was asked for, no routine tool activity or read counts narrated. A requested deliverable stays whole. Length is proportional to what the user asked.',
       { required: false, ...product, failure: 'format' },
     ),

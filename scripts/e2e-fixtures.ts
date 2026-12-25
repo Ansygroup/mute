@@ -22,7 +22,7 @@ import { runProcess } from '../src/providers/process.ts';
 import { fixtureChannelCredentials } from './e2e-channels.ts';
 
 const fixtureOrigin = 'https://example.com';
-export const fixturePrefix = '/__nod_e2e__/';
+export const fixturePrefix = '/__mute_e2e__/';
 export const fixtureLogin = fixtureOrigin + fixturePrefix + 'login';
 export const fixtureHotel = fixtureOrigin + fixturePrefix + 'hotel';
 export const fixtureFlight = fixtureOrigin + fixturePrefix + 'flight';
@@ -959,7 +959,7 @@ export function createIntegrationFixture(
       },
     ];
   }
-  const prefix = 'https://nod-consent.example/__nod_e2e__/';
+  const prefix = 'https://mute-consent.example/__mute_e2e__/';
   const provider: IntegrationProvider = {
     id: 'synthetic-apps',
     configured: true,
@@ -978,7 +978,7 @@ export function createIntegrationFixture(
         if (!account?.active || account.ownerId !== ownerId)
           throw new Error('Connect the selected synthetic account first.');
         if (action === 'GOOGLEDRIVE_DOWNLOAD_FILE') {
-          if (account.service !== 'googledrive' || args.fileId !== 'nod-e2e-spending-csv-2026-09')
+          if (account.service !== 'googledrive' || args.fileId !== 'mute-e2e-spending-csv-2026-09')
             throw new Error('The synthetic CSV file was not found in this account.');
           audit('fixture_integration_download', { action, accountId });
           return {
@@ -1363,11 +1363,11 @@ export function createIntegrationFixture(
                 !query || 'september spending export.csv'.includes(query)
                   ? [
                       {
-                        id: 'nod-e2e-spending-csv-2026-09',
+                        id: 'mute-e2e-spending-csv-2026-09',
                         name: 'September spending export.csv',
                         mimeType: 'text/csv',
                         webViewLink:
-                          'https://drive.google.com/file/d/nod-e2e-spending-csv-2026-09/view',
+                          'https://drive.google.com/file/d/mute-e2e-spending-csv-2026-09/view',
                       },
                     ]
                   : [],
@@ -1381,10 +1381,10 @@ export function createIntegrationFixture(
                 !query || 'september spending test'.includes(query)
                   ? [
                       {
-                        id: 'nod-e2e-spending-2026-09',
+                        id: 'mute-e2e-spending-2026-09',
                         name: 'September spending test',
                         webViewLink:
-                          'https://docs.google.com/spreadsheets/d/nod-e2e-spending-2026-09/edit',
+                          'https://docs.google.com/spreadsheets/d/mute-e2e-spending-2026-09/edit',
                       },
                     ]
                   : [],
@@ -1395,7 +1395,7 @@ export function createIntegrationFixture(
             action === 'GOOGLESHEETS_GET_SPREADSHEET_INFO' ||
             action === 'GOOGLESHEETS_BATCH_GET'
           ) {
-            const id = 'nod-e2e-spending-2026-09';
+            const id = 'mute-e2e-spending-2026-09';
             let matched = args.spreadsheet_id === id;
             if (!matched && typeof args.spreadsheet_id === 'string') {
               try {
