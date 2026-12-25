@@ -191,6 +191,14 @@ export function drivablePage(targetInfos = []) {
   );
 }
 
+/** The name a page carries in the walk: the onboarding step it marks itself with, `chat` once the
+ * onboarding root is gone and the composer is on screen, and nothing when it is neither. Kept pure
+ * and exported so the rule can be read and tested without a browser. */
+export function pageStepName({ hasRoot, step, hasComposer }) {
+  if (hasRoot) return String(step ?? '');
+  return hasComposer ? 'chat' : '';
+}
+
 /** The name a step's frame is written under: its order, then the step the page named. The page
  * names no step once it is the chat window, which is the only unnamed step a walk ends on, so that
  * one is written as `chat`. Names are for a person reading them in a chat window, not for a
@@ -479,9 +487,23 @@ export async function openBrowser({
   }
 
   // Which onboarding step is on screen, from the step the page marks itself with rather than from
-  // Its words. Empty once onboarding is over.
+  // Its words. Once onboarding is over the page names itself by what it carries instead: the chat
+  // window is the only page a walk ends on, and it has no onboarding root at all, so reading only
+  // the root answered empty for every read of it. That empty string was then used as a step name in
+  // the log and in the frame name, which is how a walk could say `no onward control on step ""` and
+  // leave every assertion keyed on a step name keyed on nothing. A page that is neither the
+  // onboarding flow nor the chat window still answers empty, and the walk reports it with
+  // describePage rather than pressing at random.
   async function onboardingStep() {
-    return (await evaluate("document.querySelector('.ob')?.dataset.step ?? ''")) || '';
+    const page = await evaluate(`(() => {
+      const root = document.querySelector('.ob');
+      if (root) return { hasRoot: true, step: root.dataset.step ?? '', hasComposer: false };
+      const composer = Boolean(
+        document.querySelector('[contenteditable="true"], .composer-circle, textarea'),
+      );
+      return { hasRoot: false, step: '', hasComposer: composer };
+    })()`);
+    return pageStepName(page ?? { hasRoot: false, step: '', hasComposer: false });
   }
 
   // An empty step name is not a slow screen, it is a page this reader cannot name: the onboarding
