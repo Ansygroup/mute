@@ -2648,15 +2648,13 @@ export function createAgentRuntime(dependencies: {
       signal.removeEventListener('abort', abort);
       const turnUsage = session?.turnUsage?.();
       if (turnUsage?.models.length && !screened)
-        await context
-          .emit('turn_usage', 'Turn usage', {
-            execution,
-            detail: JSON.stringify({
-              turnUsage,
-              ...(session?.contextBudget ? { contextBudget: session.contextBudget } : {}),
-            }),
-          })
-          .catch(() => {});
+        await context.emit('turn_usage', 'Turn usage', {
+          execution,
+          detail: JSON.stringify({
+            turnUsage,
+            ...(session?.contextBudget ? { contextBudget: session.contextBudget } : {}),
+          }),
+        });
       try {
         await Promise.resolve()
           .then(() => session?.dispose())
