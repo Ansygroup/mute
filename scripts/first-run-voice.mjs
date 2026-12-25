@@ -127,23 +127,77 @@ async function waitForRuntimeToSettle(limitMs = 300_000) {
 
 async function quit() {
   if (!app || app.exitCode !== null || app.signalCode !== null) return;
+  const settlingAt = Date.now();
   const settled = await waitForRuntimeToSettle();
+  console.log(
+    `Teardown: the runtime install was ${settled} after ${((Date.now() - settlingAt) / 1000).toFixed(1)} s.`,
+  );
   if (settled === 'timed out')
     console.log(
       'Teardown: the runtime install did not settle in 5 minutes; asking the app to quit anyway.',
     );
-  else if (settled === 'settled') console.log('Teardown: the runtime install settled.');
-  const closed = once(app, 'exit');
-  const request = spawn(application, ['--quit'], { env: testEnvironment, stdio: 'ignore' });
+  // An app that exited during the settle wait has already done what this function asks for. The old
+  // shape went on to spawn --quit and wait on an exit event that had already fired, so a healthy app
+  // that quit on its own was reported as one that would not quit.
+  if (settled === 'gone' || app.exitCode !== null || app.signalCode !== null) {
+    console.log(
+      `Teardown: the app had already exited (code=${app.exitCode} signal=${app.signalCode}); nothing to ask.`,
+    );
+    return;
+  }
+
+  // Evidence, printed before anything is killed, because this is the check that decides whether the
+  // app failed to quit or the check failed to watch it. Both processes are spawned with no profile
+  // flag and the same environment, so they take the same default directory; the line below makes
+  // that a fact in the log instead of an assumption, and names the variable that would change it.
+  const request = spawn(application, ['--quit'], {
+    env: testEnvironment,
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
+  const quitPid = () => `quit pid=${request.pid}`;
+  let requestStderr = '';
+  let requestEnded = 'still running';
+  request.stderr.on('data', (chunk) => (requestStderr = `${requestStderr}${chunk}`.slice(-1500)));
   request.on('error', console.error);
+  const askedAt = Date.now();
+  const closed = once(app, 'exit');
+  void once(request, 'exit').then(([code, signal]) => {
+    requestEnded =
+      `exit=${code}${signal ? ` signal=${signal}` : ''} ` +
+      `after ${((Date.now() - askedAt) / 1000).toFixed(1)} s`;
+    console.log(`Teardown: the --quit process ${quitPid()} ${requestEnded}`);
+  });
+  console.log(
+    `Teardown: app pid=${app.pid} application=${application} profile=${profile} ` +
+      `MUTE_DESKTOP_USER_DATA=${testEnvironment.MUTE_DESKTOP_USER_DATA ?? 'unset'} ` +
+      `| ${quitPid()} argv=["--quit"] same profile, same environment`,
+  );
   const stopped = await Promise.race([
     closed.then(() => true),
     delay(35_000, false, { ref: false }),
   ]);
+  const waited = ((Date.now() - askedAt) / 1000).toFixed(1);
   if (!stopped) {
+    const alive = (() => {
+      try {
+        process.kill(app.pid, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    })();
+    console.log(
+      `Teardown: the app did not exit within ${waited} s of the handoff. app pid=${app.pid} ` +
+        `alive=${alive} profile=${profile} ${quitPid()} ${requestEnded}` +
+        (requestStderr ? ` quit stderr=${requestStderr}` : '') +
+        ` app stderr=${terminal || '(none)'}`,
+    );
     app.kill('SIGKILL');
     throw new Error('The installed app did not quit before relaunch.');
   }
+  console.log(
+    `Teardown: the app exited ${waited} s after the handoff; ${quitPid()} ${requestEnded}.`,
+  );
 }
 
 try {
