@@ -4,7 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 import pg from 'pg';
 import type { RuntimeContext, RuntimeResult } from '../src/ports/agent.ts';
-import { runtimeLimitText } from '../src/shared/failure-text.ts';
+import { runtimeLimitNotice, runtimeLimitText } from '../src/shared/failure-text.ts';
 
 /*
  * The clock seam, driven through a real turn.
@@ -163,6 +163,62 @@ test(
     assert.ok(
       swept.error?.startsWith(runtimeLimitText(wallClockLimitMs)),
       `the sweep did not use the reason the clock wrote: ${swept.error}`,
+    );
+
+    /*
+     * Case three: a scheduled run. The notice is the one place a scheduled run talks to the person,
+     * so it is checked rather than assumed: a run the clock stopped must not be described there as
+     * one that stopped partway because Mute was closed, one column over from the row.
+     */
+    const { ownerId } = await import('../src/server/config.ts');
+    const { createSchedules } = await import('../src/server/schedules.ts');
+    const schedules = createSchedules({
+      pool: db.pool,
+      ownerId,
+      scheduler: thread.boss,
+      enqueueTurn: thread.enqueueTurn,
+      refresh() {},
+    });
+    await schedules.initialize({ workers: false });
+    const scheduleId = randomUUID();
+    await db.pool.query(
+      `INSERT INTO schedules(id,owner_id,title,prompt,time_zone,enabled,next_run_at)
+       VALUES($1,$2,'Probe','probe','UTC',true,now()+interval '1 day')`,
+      [scheduleId, ownerId],
+    );
+    armed.length = 0;
+    const scheduledTurn = await thread.enqueueTurn('probe: a scheduled run that never settles', {
+      source: 'schedule',
+      sessionId: threadId,
+    });
+    // A schedule run's turn is its own session, which is how the notice finds it.
+    await db.pool.query('UPDATE turns SET session_id=id WHERE id=$1', [scheduledTurn]);
+    await db.pool.query(
+      `INSERT INTO schedule_runs(id,owner_id,schedule_id,schedule_revision,job_id,title,turn_id,scheduled_for,time_zone,notice_shown)
+       VALUES($1,$2,$3,0,$4,'Probe',$5,now(),'UTC',false)`,
+      [randomUUID(), ownerId, scheduleId, randomUUID(), scheduledTurn],
+    );
+    await waitFor(() => stuck.has(scheduledTurn), 'the scheduled turn never started.');
+    const scheduledTimer = armed.find((timer) => timer.afterMs === wallClockLimitMs);
+    assert.ok(scheduledTimer, `the scheduled turn armed no ${wallClockLimitMs}ms wall clock.`);
+    scheduledTimer.fire();
+    await waitFor(
+      async () => (await row(scheduledTurn)).stop_reason === 'runtime_limit',
+      'the clock fired and nothing wrote its reason on the scheduled row.',
+    );
+    await db.pool.query(`UPDATE turns SET lease_expires_at=now()-interval '1 second' WHERE id=$1`, [
+      scheduledTurn,
+    ]);
+    await thread.sweepExpiredTurns({});
+    const notice = await db.pool.query<{ presentation: { reason?: string } | null }>(
+      `SELECT presentation FROM messages
+       WHERE turn_id=$1 AND presentation IS NOT NULL ORDER BY created_at DESC LIMIT 1`,
+      [scheduledTurn],
+    );
+    assert.equal(
+      notice.rows[0]?.presentation?.reason,
+      runtimeLimitNotice(wallClockLimitMs),
+      'the notice told the person the wrong reason for a run the clock stopped.',
     );
   },
 );
