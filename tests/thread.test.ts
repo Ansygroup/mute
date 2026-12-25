@@ -554,7 +554,7 @@ test(
     await t.test('a timed-out turn records the limit even when no line is owed', async () => {
       const previousLimit = process.env.MUTE_TURN_MAX_WALL_CLOCK_MS;
       const previousObserver = inspectObserver;
-      process.env.MUTE_TURN_MAX_WALL_CLOCK_MS = '150';
+      process.env.MUTE_TURN_MAX_WALL_CLOCK_MS = '5000';
       t.after(() => {
         if (previousLimit === undefined) delete process.env.MUTE_TURN_MAX_WALL_CLOCK_MS;
         else process.env.MUTE_TURN_MAX_WALL_CLOCK_MS = previousLimit;
