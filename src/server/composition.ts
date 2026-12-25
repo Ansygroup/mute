@@ -3808,12 +3808,17 @@ async function initializeApplication(
     computer,
     saveLogin: (login) => vault.saveLogin(login),
     localModel: () => adapters.localModel?.status(),
+    providerConfigured: () => adapters.model.configured,
     configuration: () => {
       const alternative = alternativeModel(adapters.models);
       return configuration({
         provider: adapters.model.provider,
         model: adapters.model.name,
-        llmReady: adapters.model.configured,
+        // A turn may start when the owner has a provider, or when the model on this computer is
+        // running: the keyless row points at it, so the composer and every reader of this flag have
+        // to agree that a conversation is possible. The narrower question, whether the owner has a
+        // provider of their own, is `providerConfigured` below.
+        llmReady: adapters.model.configured || adapters.localModel?.status().state === 'ready',
         modelReconnect: adapters.model.reconnect === true,
         ...(adapters.models?.current.checking ? { modelChecking: true } : {}),
         ...(adapters.model.issue ? { modelIssue: adapters.model.issue } : {}),
