@@ -120,7 +120,7 @@ export function useAppState(accountId?: string) {
         if (active.current && !controller.signal.aborted && version === requestVersion.current)
           setError(
             (cause as { name?: string })?.name === 'TimeoutError'
-              ? 'The chat did not answer within 15 seconds.'
+              ? 'The chat did not answer. Try again.'
               : errorMessage(cause),
           );
       } finally {

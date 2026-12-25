@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { busyMessage, busyPhase, readStateWhileBusy } from '../src/web/lib/state-read.ts';
+import {
+  busyDeadline,
+  busyMessage,
+  busyPhase,
+  readStateWhileBusy,
+} from '../src/web/lib/state-read.ts';
 
 // A fresh Windows install answered /api/state late while an update was preparing, the renderer's
 // single 15-second deadline fired, and the person was left with "did not finish within 15 seconds.
@@ -166,5 +171,43 @@ test('the phase names only the two states the desktop reports as busy', () => {
   assert.equal(
     busyMessage('downloading'),
     'Mute is downloading the update. The chat opens when it is done.',
+  );
+});
+
+test('an update that never finishes is a dead end, and it says how long it waited', async () => {
+  // The loop used to have no bound while the desktop reported a phase, so a wedged updater left
+  // "The chat opens when it is done" on screen with nothing that ever changed it.
+  let clock = 0;
+  let calls = 0;
+  await assert.rejects(
+    readStateWhileBusy({
+      signal: never,
+      read: async () => {
+        calls += 1;
+        // A loop with no bound would run forever here; this makes that a failure rather than a hang.
+        if (calls > 6) throw new Error('the loop never stopped');
+        throw timeout();
+      },
+      phase: async () => 'preparing',
+      onPhase: () => {},
+      wait: async () => {
+        clock += 40_000;
+      },
+      now: () => clock,
+      busyDeadlineMs: 120_000,
+    }),
+    /preparing the update for 2 minutes, so the chat cannot open\. Reopen Mute once the update has finished\./,
+  );
+  assert.ok(calls <= 4, `expected the bound to stop the loop, it called ${calls} times`);
+});
+
+test('the wait the message states is the wait that happened, not a constant', () => {
+  assert.match(
+    busyDeadline('downloading', 60_000).message,
+    /downloading the update for 1 minute, so the chat cannot open/,
+  );
+  assert.match(
+    busyDeadline('preparing', 300_000).message,
+    /preparing the update for 5 minutes, so the chat cannot open/,
   );
 });

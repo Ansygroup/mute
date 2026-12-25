@@ -15,11 +15,25 @@ import type { AppState } from '../../shared/contracts';
 
 export const STATE_ATTEMPT_TIMEOUT_MS = 15_000;
 export const STATE_RETRY_MS = 3_000;
+// A reported update may keep the read waiting, but not forever: a wedged updater would otherwise
+// leave "The chat opens when it is done" on screen with nothing that ever changes. Two minutes is
+// long enough for a real update to make progress and short enough to be a dead end the person can
+// act on.
+export const STATE_BUSY_DEADLINE_MS = 120_000;
 
 export type BusyPhase = 'preparing' | 'downloading';
 
 export function busyPhase(phase: string | undefined): BusyPhase | undefined {
   return phase === 'preparing' || phase === 'downloading' ? phase : undefined;
+}
+
+// What the person is told when the update never finishes: the wait, and the one thing to do about
+// it. Stating the real elapsed time matters - a number the person did not wait is a false sentence.
+export function busyDeadline(phase: BusyPhase, waitedMs: number) {
+  const minutes = Math.max(1, Math.round(waitedMs / 60_000));
+  return new Error(
+    `Mute has been ${phase === 'preparing' ? 'preparing' : 'downloading'} the update for ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}, so the chat cannot open. Reopen Mute once the update has finished.`,
+  );
 }
 
 export function busyMessage(phase: BusyPhase) {
@@ -36,6 +50,8 @@ type ReadOptions = {
   wait?: (ms: number, signal: AbortSignal) => Promise<void>;
   attemptTimeoutMs?: number;
   retryMs?: number;
+  busyDeadlineMs?: number;
+  now?: () => number;
 };
 
 function waitFor(ms: number, signal: AbortSignal) {
@@ -67,8 +83,11 @@ export async function readStateWhileBusy({
   wait = waitFor,
   attemptTimeoutMs = STATE_ATTEMPT_TIMEOUT_MS,
   retryMs = STATE_RETRY_MS,
+  busyDeadlineMs = STATE_BUSY_DEADLINE_MS,
+  now = Date.now,
 }: ReadOptions): Promise<AppState> {
   let retried = false;
+  const startedAt = now();
   for (;;) {
     try {
       return await read(AbortSignal.any([signal, AbortSignal.timeout(attemptTimeoutMs)]));
@@ -80,7 +99,11 @@ export async function readStateWhileBusy({
       // name is reported, because there is nothing true to say about it.
       if (!busy && retried) throw cause;
       retried = true;
-      if (busy) onPhase(busyMessage(busy));
+      if (busy) {
+        // The bound is checked before the wait, so the last attempt the deadline allows still runs.
+        if (now() - startedAt >= busyDeadlineMs) throw busyDeadline(busy, busyDeadlineMs);
+        onPhase(busyMessage(busy));
+      }
       await wait(busy ? retryMs : 1_000, signal);
     }
   }

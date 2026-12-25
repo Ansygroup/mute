@@ -9153,7 +9153,10 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await act(async () =>
           retryDeadline.abort(new DOMException('Synthetic deadline', 'TimeoutError')),
         );
-        assert.match(app.error, /did not answer within 15 seconds/);
+        assert.match(app.error, /did not answer/);
+        // The read retries once before it gives up, so the person waited 31 seconds, not 15. A
+        // sentence that states a number has to state the one that happened.
+        assert.doesNotMatch(app.error, /within \d+ seconds/);
         await act(async () => event({ type: 'refresh' }));
         await complete(reads.at(-1), state([message('after-timeout', 'Synthetic reply after timeout')]));
         assert.equal(app.error, '');
