@@ -107,6 +107,11 @@ export async function initializeDatabase() {
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS provider_first_byte_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS first_send_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS complete_at timestamptz;
+    -- When this turn's reply was committed to the thread, in the same transaction as the message.
+    -- The status is written after the reply, so a process that went away in between leaves a row
+    -- saying running over a turn the owner already has the answer to. This is what tells the two
+    -- apart: a turn that answered is never run again and never called interrupted.
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS answered_at timestamptz;
     -- What the turn spent, as the provider reported it. Null means the provider did not say,
     -- Which is not the same as zero: a turn with no usage recorded cannot be priced.
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS prompt_tokens integer;

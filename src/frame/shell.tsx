@@ -358,9 +358,12 @@ export function Voice() {
   }, []);
 
   // A turn being worked on makes the circle a stop, and the seam's own read says when
-  // one is: the same turns the page draws, not a second idea of what Mute is doing.
+  // one is: the same turns the page draws, not a second idea of what Mute is doing. A read that
+  // did not come back is not evidence of a turn: the bar says it cannot tell rather than drawing
+  // work in flight from a snapshot it could not refresh.
   const thread = seam !== null;
-  const working = turnInFlight(seam?.state?.turns) !== null;
+  const unknown = seam?.stale === true;
+  const working = !unknown && turnInFlight(seam?.state?.turns) !== null;
   const checked = status !== 'unknown';
   const available = status === 'yes';
   const statusFailed = status === 'unreachable';
@@ -372,6 +375,7 @@ export function Voice() {
     preparing: preparing ?? undefined,
     sending,
     working,
+    unknown,
   });
   const hint = voiceHint({
     thread,
@@ -382,6 +386,7 @@ export function Voice() {
     recording,
     sending,
     working,
+    unknown,
     error,
     text,
   });
