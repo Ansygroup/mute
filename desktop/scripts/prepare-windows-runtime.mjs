@@ -4,12 +4,12 @@ import { copyFile, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pipeline } from 'node:stream/promises';
-import { Readable } from 'node:stream';
 import { createGzip } from 'node:zlib';
 import { assetHash } from '../runtime/assets.mjs';
 import { copyBundleSource } from './engine-dependencies.mjs';
 import { run, runWithRegistryRetry } from './release-tools.mjs';
 import { runtimeInputs } from './runtime-inputs.mjs';
+import { download } from './download-verified.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const assets = resolve(
@@ -50,15 +50,6 @@ await writeFile(join(context, 'manifest.json'), JSON.stringify(manifest));
 await copyBundleSource(join(assets, 'images'), join(context, 'images'));
 await copyFile(join(root, 'desktop/runtime/Dockerfile.windows'), join(context, 'Dockerfile'));
 await copyFile(join(root, 'desktop/runtime/windows-guest.py'), join(context, 'windows-guest.py'));
-async function download(url, checksum, target) {
-  const response = await fetch(url);
-  if (!response.ok || response.url.startsWith('https:') === false)
-    throw new Error('A Windows runtime download failed.');
-  await pipeline(Readable.fromWeb(response.body), createWriteStream(`${target}.tmp`));
-  if ((await assetHash(`${target}.tmp`)) !== checksum)
-    throw new Error('A Windows runtime download failed its integrity check.');
-  await rename(`${target}.tmp`, target);
-}
 await download(
   'https://download.docker.com/linux/static/stable/x86_64/docker-28.5.1.tgz',
   '5c0d19f31fece1accd0358bb8cff591fe25d7b6cba19f0fd412cbfdc07f75ff6',
