@@ -30,6 +30,22 @@ export const reactionReplySql = (message: string) =>
     WHERE reaction_turn.owner_id=${message}.owner_id AND reaction_turn.message_id=${message}.id
       AND starts_with(reaction_turn.source_id,'reaction-reply:'))`;
 
+/*
+ * Whether a failed turn's line is owed to the owner whatever else the conversation has done since.
+ * A chat turn answers one message, so a newer owner message means they have moved on and the line
+ * would land under a conversation that has left it behind. Work is owed its outcome, and so is a
+ * continuation: a resumed turn carries no work of its own, so it was judged as a chat reply and
+ * its line was dropped as soon as the owner had said anything since. The turn then failed with
+ * nothing said at all.
+ */
+export function failureLineOwed(turn: {
+  task_id?: string | null;
+  work?: string | null;
+  source?: string | null;
+}) {
+  return Boolean(turn.task_id || turn.work) || turn.source === 'resume';
+}
+
 export function turnChainSql() {
   return `WITH RECURSIVE chain(id,next,thread_id) AS (
     SELECT u.id,u.parent_turn_id,u.thread_id FROM turns u WHERE u.id=$1 AND u.owner_id=$2 AND u.thread_id=$3

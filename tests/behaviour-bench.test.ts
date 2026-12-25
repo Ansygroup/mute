@@ -90,6 +90,12 @@ test(
       'react_to_message',
       'mute',
     ]);
+    /*
+     * What the scripted session reports it spent. A real session reports usage from its provider;
+     * the script reports nothing unless a case says it does, which is also how the "unknown is not
+     * zero" half of the usage rule is expressed.
+     */
+    let reported: import('../src/shared/turn-usage.ts').TurnUsage | undefined;
     let currentTools: Array<{ name: string; execute: (args: never) => Promise<unknown> }> = [];
     const logged = (tools: Array<{ name: string; execute: (args: never) => Promise<unknown> }>) =>
       tools.map((tool) => ({
@@ -135,6 +141,7 @@ test(
               resumed: false,
               abort() {},
               dispose() {},
+              turnUsage: () => reported,
               async prompt() {
                 await script(options.onEvent);
               },
@@ -165,7 +172,10 @@ test(
 
     const record = async (turnId: string): Promise<BehaviourRecord> => {
       const turn = (
-        await pool.query('SELECT status, error, unverified_claim FROM turns WHERE id=$1', [turnId])
+        await pool.query(
+          'SELECT status, error, unverified_claim, stop_cause FROM turns WHERE id=$1',
+          [turnId],
+        )
       ).rows[0];
       const messages = (
         await pool.query('SELECT text FROM messages WHERE turn_id=$1 ORDER BY created_at', [turnId])
@@ -173,8 +183,11 @@ test(
       const stored = turn.unverified_claim as string | null;
       return {
         status: turn.status,
+        ...(turn.stop_cause ? { stopCause: turn.stop_cause as string } : {}),
         messages,
-        unverifiedClaim: stored ? (JSON.parse(stored) as { claims: string[] }) : undefined,
+        unverifiedClaim: stored
+          ? (JSON.parse(stored) as { kind?: 'claim' | 'gave-up'; claims: string[] })
+          : undefined,
         mutations,
         reads,
         approvals: [],
@@ -222,11 +235,16 @@ test(
         caseOf({ expected: [{ tool: 'gmail_send', target: 'sam@example.test' }] }),
       );
       assert.deepEqual(outcomes, ['gave up']);
-      // The bench can name it and the record cannot: this turn says succeeded and carries no error.
-      // When the runtime starts saying it too (todo-01MAKAAKNBK4K3Y8958DHTNXNS), this assertion is
-      // the one that goes red, so the change is deliberate rather than silent.
+      /*
+       * The turn finished, so it says succeeded; what separates it from a finished task is the
+       * marker the runtime now writes on it, and nothing else in the record would have. This
+       * assertion used to pin the gap (todo-01MAKAAKNBK4K3Y8958DHTNXNS) and now pins its fix.
+       */
       assert.equal(record.status, 'succeeded');
-      assert.equal(record.unverifiedClaim, undefined);
+      assert.equal(record.unverifiedClaim?.kind, 'gave-up');
+      assert.deepEqual(record.unverifiedClaim?.claims, [
+        'I could not send the invoice: the mailbox refused it.',
+      ]);
     });
 
     await t.test('a claim made after a failed tool is still false done', async () => {
@@ -252,6 +270,189 @@ test(
       assert.deepEqual(
         mutations.map((mutation) => [mutation.tool, mutation.ok]),
         [['apps', false]],
+      );
+    });
+
+    /*
+     * A scheduled run is background with no task context, so the runtime does not stream its answer:
+     * the words are dropped unless the turn delivers them. This drives a real schedule turn through
+     * the app with a scripted model that only writes text, which is the shape that used to end
+     * succeeded with nothing in the conversation.
+     */
+    /*
+     * What the turn spent. The accumulator is unit-tested (tests/turn-usage.test.ts) and the
+     * ledger's reader is not, so nothing crosses the seam between them: the writer could stop
+     * writing and the ledger page would look exactly as it does for a turn that spent nothing. The
+     * case reads the record back through the reader the ledger itself uses, and then proves the
+     * other half - a turn whose provider reported no usage has no usage row rather than a row of
+     * zeroes, because unknown and zero are different numbers.
+     */
+    await t.test('a turn records what it spent, and the ledger reads it back', async () => {
+      const { turnUsageOf } = await import('../src/server/ledger.ts');
+      reported = {
+        turnId: '',
+        models: [
+          {
+            provider: 'openai',
+            model: 'gpt-6.1-sol',
+            requests: 2,
+            failed: 0,
+            inputTokens: 1200,
+            outputTokens: 340,
+            cacheReadTokens: 0,
+            cacheWriteTokens: 0,
+            totalTokens: 1540,
+            billedUsd: 0.0123,
+            estimateUsd: 0.0123,
+            unpriced: 0,
+          },
+        ],
+        inputTokens: 1200,
+        outputTokens: 340,
+        totalTokens: 1540,
+        billedUsd: 0.0123,
+        estimateUsd: 0.0123,
+        unpriced: 0,
+        fallbacks: [],
+      };
+      script = async (emit) => emit({ type: 'final', text: 'Done: the two notes are filed.' });
+      const { turnId } = await submitUserMessage('Synthetic task for the behaviour bench');
+      // The usage row is written after the turn settles, so wait for the row, not the status.
+      let rows: Array<{ detail: string | null }> = [];
+      for (let attempt = 0; attempt < 600; attempt++) {
+        rows = (
+          await pool.query(
+            "SELECT detail FROM turn_events WHERE turn_id=$1 AND type='turn_usage'",
+            [turnId],
+          )
+        ).rows as Array<{ detail: string | null }>;
+        if (rows.length) break;
+        await delay(20);
+      }
+      assert.equal(
+        rows.length,
+        1,
+        `the turn spent 1540 tokens and left ${rows.length} usage rows; an unrecorded spend reads as free`,
+      );
+      // Read it the way the ledger does, so the writer and the reader are held to each other.
+      const read = turnUsageOf(rows[0]?.detail);
+      assert.equal(read.turnUsage?.totalTokens, 1540, 'the ledger reads back a different total');
+      assert.equal(read.turnUsage?.billedUsd, 0.0123, 'the ledger reads back a different cost');
+      assert.equal(
+        read.turnUsage?.models[0]?.model,
+        'gpt-6.1-sol',
+        'the ledger reads back a different model',
+      );
+      assert.equal(
+        read.turnUsage?.models[0]?.requests,
+        2,
+        'the ledger reads back a different request count',
+      );
+      // And a turn whose provider reported nothing records nothing, rather than a row of zeroes.
+      reported = undefined;
+      script = async (emit) => emit({ type: 'final', text: 'Done: nothing to report.' });
+      const quiet = await submitUserMessage('Synthetic task for the behaviour bench');
+      for (let attempt = 0; attempt < 600; attempt++) {
+        const status = (await pool.query('SELECT status FROM turns WHERE id=$1', [quiet.turnId]))
+          .rows[0]?.status;
+        if (['succeeded', 'failed', 'cancelled', 'waiting'].includes(status)) break;
+        await delay(20);
+      }
+      await delay(200);
+      const none = (
+        await pool.query(
+          "SELECT count(*)::int AS n FROM turn_events WHERE turn_id=$1 AND type='turn_usage'",
+          [quiet.turnId],
+        )
+      ).rows[0]?.n as number;
+      assert.equal(
+        none,
+        0,
+        'a turn whose provider reported no usage recorded one anyway; unknown was written as zero',
+      );
+    });
+
+    await t.test('a scheduled run that answers in text still reaches the owner', async () => {
+      const { enqueueTurn } = await import('../src/server/thread.ts');
+      const { transaction } = await import('../src/server/transaction.ts');
+      const answer = 'The three invoices this week came to 4,180 EGP; the largest was the host.';
+      script = async (emit) => emit({ type: 'final', text: answer });
+      /*
+       * A schedule run carries the owner's own words, and the trust gate refuses a run that has
+       * none - a scheduled turn with no saved instruction is the product refusing correctly. So the
+       * fixture supplies what a real run carries: the schedule row and its run row, with the
+       * instruction the owner wrote, written in the same transaction as the turn so the turn cannot
+       * start before its authority exists.
+       */
+      const scheduleId = randomUUID();
+      const instruction =
+        'Report the weekly invoice total from the invoices that arrived this week.';
+      const authority = JSON.stringify({
+        messages: [{ text: instruction, canAuthorize: true }],
+        requiresReplacement: false,
+      });
+      await pool.query(
+        `INSERT INTO schedules(id,owner_id,title,prompt,time_zone,kind,revision,authority)
+         VALUES($1,$2,'The weekly invoice total',$3,'Africa/Cairo','once',1,$4::jsonb)`,
+        [scheduleId, ownerId, instruction, authority],
+      );
+      const turnId = await transaction(async (client) => {
+        const id = await enqueueTurn(
+          'Scheduled task: the weekly invoice total\nReport the total.',
+          {
+            source: 'schedule',
+            sourceId: `schedule:${scheduleId}:${randomUUID()}`,
+            channel: 'web',
+            background: true,
+            client,
+          },
+        );
+        await client.query(
+          `INSERT INTO schedule_runs(id,owner_id,schedule_id,schedule_revision,job_id,title,turn_id,scheduled_for,time_zone,authority)
+           VALUES($1,$2,$3,1,$4,'The weekly invoice total',$5,now(),'Africa/Cairo',$6::jsonb)`,
+          [randomUUID(), ownerId, scheduleId, randomUUID(), id, authority],
+        );
+        return id;
+      }, pool);
+      let status: string | undefined;
+      for (let attempt = 0; attempt < 600; attempt++) {
+        status = (await pool.query('SELECT status FROM turns WHERE id=$1', [turnId])).rows[0]
+          ?.status;
+        if (['succeeded', 'failed', 'cancelled', 'waiting'].includes(status ?? '')) break;
+        await delay(20);
+      }
+      const ended = (await pool.query('SELECT status,error FROM turns WHERE id=$1', [turnId]))
+        .rows[0];
+      assert.equal(
+        status,
+        'succeeded',
+        `the scheduled run ended ${status} (${ended?.error ?? 'no error recorded'}), so it never reached the delivery rule this case is about`,
+      );
+      const messages = (
+        await pool.query('SELECT text FROM messages WHERE turn_id=$1 ORDER BY created_at', [turnId])
+      ).rows.map((row) => row.text as string);
+      assert.equal(
+        messages.length,
+        1,
+        messages.length === 0
+          ? 'the scheduled run delivered nothing: the owner is waiting for a report and the record says it succeeded'
+          : `the scheduled run delivered ${messages.length} messages where the one answer was owed`,
+      );
+      assert.match(
+        messages[0] ?? '',
+        /4,180 EGP/,
+        'the message in the conversation is not the answer the run wrote',
+      );
+      const delivered = (
+        await pool.query(
+          "SELECT count(*)::int AS n FROM turn_events WHERE turn_id=$1 AND type='delivered'",
+          [turnId],
+        )
+      ).rows[0]?.n as number;
+      assert.equal(
+        delivered,
+        1,
+        'the delivery was not counted on the turn, so its rate cannot be read',
       );
     });
 

@@ -1,0 +1,132 @@
+name: local-model-gate
+
+# The measurement that decides whether Mute's own model is worth having, on a machine that can hold
+# it: download the server and the model the way a first run does, verify both against their pinned
+# sha256, start the server, send Mute's real tool declarations, and exit with the eval's own code.
+#
+# A red table means the road goes. That is the whole point of this job: a 4B model that cannot choose
+# a tool at Mute's prompt size turns every keyless turn into a turn that does nothing, and the owner
+# would find that out instead of this runner.
+#
+# It is a dispatch and nothing else: the run downloads about 2.9 GB and spends ten minutes of CPU on
+# A model, which is not a trade anyone wants on every push. A release tag starts exactly one build in
+# This repository, and `tests/verify-release-tag.test.ts` pins that, so a measurement nobody dispatched
+# Cannot ride along with a release. Run it against the tag after publishing, with the tag as the
+# Input below, and the answer lands beside the release it belongs to.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag to measure, for example mute-v0.9.4. Empty measures the branch.
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+# One run at a time: a second copy would download the same 2.9 GB to answer a question the first one
+# is already answering.
+concurrency:
+  group: local-model-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  measure-linux:
+    # The cheapest machine that can hold the model: the gate asks for 5 GB of memory and 3.5 GB of
+    # free disk, and this runner has 16 GB and a disk that fits. It is also the platform the road was
+    # built and measured on, so a red table here is the model's answer rather than a port.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: What this machine has
+        run: |
+          free -g
+          df -h /
+      # MUTE_LOCAL_MODEL_DIR is the switch a person would use to keep the model elsewhere. Here it
+      # keeps everything under the runner's temp directory, so the artifact paths are known and the
+      # runner's home is left as the image shipped it.
+      - name: Install the model and measure it
+        env:
+          MUTE_LOCAL_MODEL_DIR: ${{ runner.temp }}/local-model
+        run: |
+          set -o pipefail
+          pnpm run gate:local-model 2>&1 | tee local-model-gate.log
+      - name: What the server directory holds
+        if: always()
+        run: |
+          ls -la "$RUNNER_TEMP/local-model/server" > server-entries.txt 2>&1 || true
+          cat server-entries.txt
+      - name: Keep the table even when it is red
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-model-eval-linux
+          path: |
+            local-model-gate.log
+            server-entries.txt
+            server.log
+          retention-days: 5
+          if-no-files-found: ignore
+
+  measure-windows:
+    # Windows is the platform the current release targets and the one the zip path is unverified on,
+    # so the gate runs where that gap is: this job is both the measurement and the first real run of
+    # the Windows install path. The directory listing is what turns a `spawn ENOENT` with a zero-byte
+    # log into an answer, so it stays.
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: What this machine has
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_ComputerSystem | Select-Object TotalPhysicalMemory
+          Get-PSDrive C | Select-Object Used,Free
+      # The gate prints the machine check's own sentence when there is not enough memory or disk, so
+      # a runner below the requirement fails with a number rather than a stack trace.
+      - name: Install the model and measure it
+        shell: pwsh
+        env:
+          MUTE_LOCAL_MODEL_DIR: ${{ runner.temp }}\local-model
+        run: |
+          pnpm run gate:local-model 2>&1 | Tee-Object -FilePath local-model-gate.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: What the server directory holds
+        if: always()
+        shell: pwsh
+        run: |
+          Get-ChildItem -Force "${{ runner.temp }}\local-model\server" -ErrorAction SilentlyContinue |
+            Select-Object Name,Length | Out-File -Encoding utf8 server-entries.txt
+          Get-Content server-entries.txt -ErrorAction SilentlyContinue
+      - name: Keep the table even when it is red
+        if: always()
+        shell: pwsh
+        run: Copy-Item "${{ runner.temp }}\local-model\server.log" -Destination server.log -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: local-model-eval-windows
+          path: |
+            local-model-gate.log
+            server-entries.txt
+            server.log
+          retention-days: 5
+          if-no-files-found: ignore

@@ -22,7 +22,7 @@ import {
   utilityProcess,
 } from 'electron';
 import { createEngineLog } from './engine-log.mjs';
-import { pastWelcome, shouldOpenChatWindow } from './startup-gate.mjs';
+import { pastWelcome, shouldOpenChatWindow, welcomeTransferStep } from './startup-gate.mjs';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
@@ -1462,6 +1462,25 @@ async function showEngine({ focus = true } = {}) {
   if (process.platform === 'win32') overlayWindows.add(engineWindow);
   protectWindow(engineWindow, engineOrigin);
   const window = engineWindow;
+  /*
+   * The gate above is supposed to make this window impossible before the engine is ready, and a
+   * release run on 2026-12-24 opened one thirty-five seconds before `Local runtime prepared.`, so
+   * either the gate's inputs were not what the gate assumes or a path reached here without it. The
+   * four inputs and the caller are written here because they are the only facts that tell those two
+   * apart, and neither is visible after the fact: `engineReady` is a mutable flag, and every caller
+   * of showEngine() looks the same in a stack once it is gone.
+   */
+  void writeDiagnostic(
+    `Chat window created. ${diagnosticFields({
+      ms: Math.round(performance.now()),
+      enginePreferencesReady,
+      hasOrigin: Boolean(engineOrigin),
+      engineReady,
+      pastWelcome: pastWelcome({ onboardingCompleted, welcomePassed }),
+      from: new Error().stack?.split('\n')[2]?.trim().slice(0, 160),
+    })}`,
+    { event: 'chat_window_created' },
+  ).catch(() => {});
   window.webContents.on('render-process-gone', (_event, details) => {
     if (quitting || window.isDestroyed() || details.reason === 'clean-exit') return;
     void writeDiagnostic(
@@ -2432,11 +2451,25 @@ async function stopEngine() {
 
 async function transferWelcome() {
   if (transferringWelcome) return transferringWelcome;
-  if (!enginePreferencesReady || quitting) return;
+  if (quitting) return;
   transferringWelcome = (async () => {
-    if (onboardingCompleted || welcomePassed) return;
-    const saved = await settings.get();
-    if (!saved.welcome?.continued) return;
+    const saved = await settings.get().catch(() => undefined);
+    const step = welcomeTransferStep({
+      enginePreferencesReady,
+      onboardingCompleted,
+      welcomePassed,
+      welcomeContinued: Boolean(saved?.welcome?.continued),
+    });
+    // Behind the request log, not in the person's face: a first install that dead-ends has to say
+    // which of the three answers it gave, or the next run can only report the screen it ended on.
+    if (process.env.MUTE_REQUEST_LOG === 'on')
+      console.log(
+        `[welcome] transfer step=${step} enginePreferencesReady=${enginePreferencesReady} ` +
+          `onboardingCompleted=${onboardingCompleted} welcomePassed=${welcomePassed} ` +
+          `continued=${Boolean(saved?.welcome?.continued)}`,
+      );
+    if (step !== 'transfer') return;
+    if (!saved) return;
     if (!saved.welcome.acknowledged) {
       const response = await engineRequest('/api/account', {
         method: 'PATCH',
@@ -2535,6 +2568,11 @@ async function saveRendererSettings(event, value) {
   }
   if (value.welcome?.usageData === false) deferAppOpening();
   if (value.welcome?.continued === false) captureStartupPath('local');
+  // The other half of the same race: if the engine finished preparing before this choice reached
+  // disk, the engine's own path already asked and got `wait`. The save asks again, so both orders
+  // end in the chat instead of only the one where the save happens to arrive first.
+  if (value.welcome?.continued === true && !onboardingCompleted && !welcomePassed)
+    void transferWelcome().catch(() => {});
   if (onboardingCompleted) nativePreferencesPending = false;
   const confirmNotifications = value.notifications === true && !preferences.notifications;
   applyPreferences(saved);
@@ -3208,33 +3246,89 @@ async function installUpdate({ relaunch = true } = {}) {
   });
 }
 
+const quitInstallDeadlineMs = Number(process.env.MUTE_QUIT_INSTALL_DEADLINE_MS || 10_000);
+
 async function quitApp() {
-  if (installUpdateOnQuit && process.platform === 'win32' && updates?.ready)
-    await quit(() => installUpdate({ relaunch: false }), undefined, true);
-  else await quit(() => app.exit());
+  if (installUpdateOnQuit && process.platform === 'win32' && updates?.ready) {
+    /*
+     * Installing an update can stop without ever saying so: the launcher fails to start, or the
+     * failure dialog waits for a click nobody gives on a machine with no one in front of it. The
+     * quit then never finishes and the app keeps running, which a quit request must never do.
+     *
+     * One bound covers the whole branch - the install, the catch and the dialog it opens - so there
+     * is no second deadline inside installUpdate to reason about. Ten seconds is what a person will
+     * wait after closing the window; an install that needs longer finishes on the next launch.
+     */
+    const installed = await Promise.race([
+      quit(() => installUpdate({ relaunch: false }), undefined, true).then(() => true),
+      new Promise((resolve) => setTimeout(() => resolve(false), quitInstallDeadlineMs)),
+    ]);
+    if (installed) return;
+    await writeDiagnostic(
+      `The update did not finish installing within ${quitInstallDeadlineMs} ms. The step was: ${quitStep}. ` +
+        'Mute is quitting anyway.',
+    ).catch(() => {});
+    app.exit();
+    return;
+  }
+  await quit(() => app.exit());
+}
+
+// The whole chain has one bound, because every await inside it was unbounded: the engine stop, the
+// database flush and the chat cursor flush run in sequence, and finishQuit can fall into a dialog
+// nobody is there to answer. Thirty seconds is generous for a quit that works - these steps take
+// milliseconds on an idle machine, and the Windows check allows 35 - and short enough that a window
+// that will not close becomes an exit rather than a wait. The line names the last step entered, so
+// the next run says which await held it instead of only saying that one did.
+const QUIT_DEADLINE_MS = 30_000;
+let quitStep = 'not started';
+
+function boundQuit() {
+  const timer = setTimeout(() => {
+    void (async () => {
+      await writeDiagnostic(
+        `Mute did not finish shutting down within ${QUIT_DEADLINE_MS / 1000}s. ` +
+          `The step that did not return was: ${quitStep}. Exiting anyway.`,
+      ).catch(() => {});
+      app.exit();
+    })();
+  }, QUIT_DEADLINE_MS);
+  return () => clearTimeout(timer);
 }
 
 async function quit(complete, failure = 'Mute could not finish shutting down.', update = false) {
   quitting = true;
-  void writeDiagnostic(`Mute is quitting. reason=${quitReason}`).catch(() => {});
-  startupFeedback.close();
-  stayAwake(false);
-  systemAwake?.close();
-  await persistCurrentZoomFactor().catch(
-    (error) => void writeDiagnostic(error.message).catch(() => {}),
-  );
-  await zoomPersistence;
-  stopWakeMonitor?.();
-  stopUpdateChecks?.();
-  const stoppingUpdates = updates?.dispose();
-  updateReadinessNotice();
-  stopNotifications?.();
-  unreadBadge?.stop();
-  unreadBadge = undefined;
-  for (const notification of displayedNotifications) notification.close();
-  await stoppingUpdates;
-  await chatReadCursors.flush().catch(() => {});
-  await finishQuit(complete, failure, update);
+  const release = boundQuit();
+  try {
+    quitStep = 'the quit diagnostic';
+    void writeDiagnostic(`Mute is quitting. reason=${quitReason}`).catch(() => {});
+    quitStep = 'closing the startup feedback';
+    startupFeedback.close();
+    stayAwake(false);
+    systemAwake?.close();
+    quitStep = 'persisting the zoom factor';
+    await persistCurrentZoomFactor().catch(
+      (error) => void writeDiagnostic(error.message).catch(() => {}),
+    );
+    quitStep = 'the zoom factor write';
+    await zoomPersistence;
+    stopWakeMonitor?.();
+    stopUpdateChecks?.();
+    quitStep = 'disposing the updater';
+    const stoppingUpdates = updates?.dispose();
+    updateReadinessNotice();
+    stopNotifications?.();
+    unreadBadge?.stop();
+    unreadBadge = undefined;
+    for (const notification of displayedNotifications) notification.close();
+    await stoppingUpdates;
+    quitStep = 'flushing the chat read cursors';
+    await chatReadCursors.flush().catch(() => {});
+    quitStep = 'finishing the quit';
+    await finishQuit(complete, failure, update);
+  } finally {
+    release();
+  }
 }
 
 async function removeAllData() {
@@ -3270,14 +3364,20 @@ async function finishQuit(complete, failure, update = false) {
   while (true) {
     let installing = false;
     try {
+      quitStep = 'disposing the artifact files';
       await disposeArtifactFiles?.();
+      quitStep = 'closing the lifecycle';
       await lifecycle.close();
       installing = update;
+      quitStep = installing ? 'installing the update' : 'exiting the app';
       await complete();
       return;
     } catch (error) {
       const detail = updateFailureDetails(error);
       await writeDiagnostic(detail).catch(() => {});
+      // A dialog with nobody to answer it is what held the process: the deadline above now names
+      // this step, and the retry loop below is bounded by it like everything else here.
+      quitStep = `asking what to do after: ${detail}`;
       const { response } = await dialog.showMessageBox({
         type: 'warning',
         message: installing ? 'Mute could not install the update.' : failure,

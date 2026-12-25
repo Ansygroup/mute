@@ -21,6 +21,7 @@ The rest of this file is the rules every change follows, in every area.
 ## Rules
 
 - Do not push, deploy or publish without explicit authorization.
+- Work does not stop for the hour. A lane that finishes takes the next open outcome instead of waiting to be woken, and no lane idles until morning. Being blocked is not idling: a lane waiting on a run, a review or the owner's decision says which one in a line, then takes work that is not blocked behind it.
 - Never edit this repository through the GitHub web editor; changes land through git and a reviewed commit.
 - Project notes live in the private vault repository `Ansygroup/mute-vault`; keep them there, never in this public repository.
 - Before a pull request merges, list the files it changes and compare them with its title. A change that touches files its title does not name is split into separate pull requests, not merged.
@@ -29,6 +30,7 @@ The rest of this file is the rules every change follows, in every area.
 - Errors state what failed and keep the service's specific reason, status and useful details. Never replace a specific cause with a generic warning or infer a billing problem from a quota or rate limit. Remove secrets before an error is shown or stored.
 - A name that travels between two processes - a request header, an environment variable, a URL scheme - is one name in two places. Rename both sides in the same change: `tests/wire-names.test.ts` fails when the old spelling and the new one are both live in the product's code, which is what a half-finished rename looks like.
 - Redact diagnostic reports and the logs behind them before they leave the owner's runtime. Send bounded technical values (fixed choices, counts, versions, error classes, status codes) in place of names, identifiers, paths, URLs and message content, and test that a private value stays out. Redaction is best effort, so the owner reviews a report before it is sent.
+- A deadline that exists to stop a hang must never cover a step that is the only way back to a working app: an update install, a repair or a migration runs unbounded, and a stall there is reported rather than killed. A quit that exits mid-install leaves a person with an app that does not open again and no way back.
 - Prefer deleting to patching ceremony. Fix a class of problem once where it is shared, not one case at a time. Breaking changes are fine; keep the code small.
 - Keep prototypes, internal research, plans, review notes and validation artifacts outside the repository.
 - Use synthetic data and disposable database schemas. Never reset the normal local database, and never call a live model, connected account or real recipient from a test.

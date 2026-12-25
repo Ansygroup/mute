@@ -814,6 +814,16 @@ test(
           await context.reply('Fresh answer.');
           return { status: 'succeeded' };
         }
+        if (context.prompt.endsWith('-swallow-abort')) {
+          // A tool that swallows the abort and carries on: the gate resolves only when the test
+          // releases it, so this work neither returns nor throws when the turn is aborted. A tool
+          // that catches an abort is a bug that can exist in any tool, and this is the shape the
+          // turn clock's own settle exists for - the row has to be written without the work
+          // coming back.
+          const swallowed = waiting.get(context.prompt);
+          if (swallowed) await swallowed;
+          return { status: 'succeeded' };
+        }
         const gate = waiting.get(context.prompt);
         if (gate) {
           await Promise.race([
@@ -4426,6 +4436,46 @@ test(
         assert.equal(restarted.link, undefined);
         assert.notEqual(paused.reason, restarted.reason);
       });
+
+      await t.test(
+        'a turn that answered before its process went away is finished, not interrupted',
+        async () => {
+          // The reply commits during the run and the status is written after it, so a process that
+          // went away in between leaves a running row over a turn whose answer is in the thread. The
+          // sweep used to fail it with the interruption line, which told him a finished answer had
+          // stopped partway.
+          const answered = randomUUID();
+          await db.pool.query(
+            `INSERT INTO turns(id,owner_id,thread_id,source,prompt,status,background,started_at,answered_at,lease_expires_at)
+             VALUES($1,$2,$3,'schedule','answered stranded fixture','running',true,now(),now(),now()-interval '1 second')`,
+            [answered, ownerId, threadId],
+          );
+          await thread.sweepExpiredTurns({ desktop: true });
+          const row = (
+            await db.pool.query(
+              'SELECT status,finished_at,complete_at,error FROM turns WHERE id=$1',
+              [answered],
+            )
+          ).rows[0];
+          assert.equal(row.status, 'succeeded', 'the turn answered, so it did not fail');
+          assert.ok(row.finished_at, 'it is settled, so nothing reads it as work in flight');
+          assert.equal(
+            row.complete_at,
+            null,
+            'the run never recorded that it completed, and the record does not invent one',
+          );
+          assert.equal(row.error, null, 'no interruption line is written on a turn that answered');
+          const said = await db.pool.query(
+            "SELECT 1 FROM messages WHERE turn_id=$1 AND role='assistant'",
+            [answered],
+          );
+          assert.equal(
+            said.rowCount,
+            0,
+            'nothing is said to him about a turn that already answered',
+          );
+        },
+      );
 
       await t.test(
         'an uploaded attachment stays in the thread workspace for later turns',
