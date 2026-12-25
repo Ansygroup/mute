@@ -3,8 +3,7 @@ import { promisify } from 'node:util';
 
 export const MUTE_UPDATE_REPOSITORY = 'Ansygroup/mute';
 const defaultRepository = MUTE_UPDATE_REPOSITORY;
-export const MUTE_UPDATE_DOWNLOAD_URL =
-  'https://github.com/Ansygroup/mute/releases/latest';
+export const MUTE_UPDATE_DOWNLOAD_URL = 'https://github.com/Ansygroup/mute/releases/latest';
 const muteTagPattern = /^mute-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 // The only update channel is Ansygroup/mute with mute-vX.Y.Z tags. Anything naming the old
@@ -444,10 +443,7 @@ export function createUpdateSource({
           signal,
           'application/octet-stream',
         );
-        if (
-          feed.url !== direct(tag, manifest.update.file) ||
-          feed.name !== `Mute ${version}`
-        )
+        if (feed.url !== direct(tag, manifest.update.file) || feed.name !== `Mute ${version}`)
           throw new Error('The desktop update feed does not match.');
         return {
           version,
