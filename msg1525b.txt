@@ -1,0 +1,8 @@
+The two majors are pinned, and the trees have no known advisories left
+
+Ahmed approved forcing the two packages a range bump cannot reach. domutils 4.1.0 and tar 8.0.2
+are pinned in pnpm.overrides for the root and for docs; 8.0.2 rather than 8.0.0 because one of the
+tar advisories is only cleared from 8.0.2, so 8.0.0 would have left it open.
+
+pnpm audit after the pins: root 0 high, 0 critical, 4 moderate, 1 low (was 24 high, 9 moderate);
+docs 0 high, 3 moderate, 1 low (was 2 high, 7 moderate); desktop unchanged at none.
