@@ -1,6 +1,6 @@
 import type { TaskSpec } from './dispatch.ts';
 import { orchestratorEnabled } from './flag.ts';
-import { tokenCeiling, withTokenCeiling } from './limits.ts';
+import { countingSlots, tokenCeiling, withTokenCeiling } from './limits.ts';
 import { laneSlots } from './slots.ts';
 import type { Lanes } from '../lanes.ts';
 import { orchestrate, type OrchestratedRun } from './run.ts';
@@ -40,6 +40,12 @@ export interface WireOptions {
    */
   lanes: Lanes;
   env?: NodeJS.ProcessEnv;
+  /** Workers at once for this run; composes with the lane caps, never raises them. */
+  maxWorkers?: number;
+  /** The caller's stop signal, propagated into every worker's turn. */
+  signal?: AbortSignal;
+  /** Called with each worker's outcome before it is reported, for cost settlement. */
+  onOutcome?: (task: TaskSpec, attempt: number, outcome: TurnOutcome) => void;
 }
 
 /**
@@ -56,8 +62,13 @@ export async function runOrchestrated(options: WireOptions): Promise<Orchestrate
   const budgeted = withTokenCeiling(async (task, attempt, signal) => {
     const sourceId = `orchestrator:${options.runId}:${task.id}:${attempt}`;
     const started = Date.now();
+    if (options.signal?.aborted) throw new Error('The run was stopped by its caller.');
     const turnId = await options.enqueue(task, attempt, sourceId);
-    const outcome = await options.awaitTurn(turnId, signal);
+    const combined = options.signal
+      ? AbortSignal.any([signal, options.signal])
+      : signal;
+    const outcome = await options.awaitTurn(turnId, combined);
+    options.onOutcome?.(task, attempt, outcome);
     return {
       wallMs: Date.now() - started,
       status: outcome.status,
@@ -69,8 +80,35 @@ export async function runOrchestrated(options: WireOptions): Promise<Orchestrate
   return orchestrate({
     tasks: options.tasks,
     runRoot: options.runRoot,
-    slots: laneSlots({ lanes: options.lanes, holder: `orchestrator:${options.runId}` }),
+    slots: cappedSlots(
+      laneSlots({ lanes: options.lanes, holder: `orchestrator:${options.runId}` }),
+      options.maxWorkers,
+    ),
     run: budgeted.run,
     env: options.env,
   });
+}
+
+/** Both gates must admit a worker: the run's own ceiling and the deployment's lanes. */
+function cappedSlots(
+  lanes: ReturnType<typeof laneSlots>,
+  maxWorkers: number | undefined,
+): ReturnType<typeof laneSlots> {
+  if (maxWorkers === undefined) return lanes;
+  const cap = countingSlots(maxWorkers);
+  return {
+    acquire: async () => {
+      const releaseCap = await cap.acquire();
+      try {
+        const releaseLane = await lanes.acquire();
+        return () => {
+          releaseLane();
+          releaseCap();
+        };
+      } catch (error) {
+        releaseCap();
+        throw error;
+      }
+    },
+  };
 }
