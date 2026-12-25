@@ -3,8 +3,9 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { accountLine, accountSubjectFor } from '../src/shared/account-label.ts';
 
-// The four states of the account line, all four of them, because a field with four states and tests
-// for two is how a card ends up saying Unknown on every shell command.
+// The three states of the account line, each one driven from an action a request site really
+// raises. An action name no site passes ("bash") proves nothing about what the card says, which is
+// how a state that cannot occur looked alive.
 
 test('an action bound to one account names that account', () => {
   assert.equal(
@@ -18,20 +19,36 @@ test('an action bound to one account names that account', () => {
   assert.equal(accountLine({ kind: 'bound', service: 'Gmail' }), 'Gmail');
 });
 
-test('several accounts of one kind and none pinned says so, with the count', () => {
-  assert.equal(
-    accountLine({ kind: 'several', service: 'Gmail', count: 3 }),
-    'Not chosen yet, 3 Gmail accounts connected',
-  );
-});
-
-test('a shell command or a local file says None, not Unknown', () => {
-  for (const action of ['bash', 'write', 'edit', 'ls'])
+// The families that carry no account: Mute's own settings and records, local files, the computer
+// hand. These are the names the request sites pass, not tool names.
+test('Mute’s own settings and local work say None, not Unknown', () => {
+  for (const action of [
+    'NOD_schedule_create',
+    'NOD_schedule_update',
+    'NOD_memory_forget',
+    'NOD_memory_control',
+    'NOD_limits_update',
+    'NOD_notification_preferences_update',
+    'NOD_bug_report_send',
+    'NOD_read_source',
+    'LOCAL_FILES_WRITE',
+    'LOCAL_FILES_READ',
+    'COMPUTER_ACT',
+  ])
     assert.equal(accountLine(accountSubjectFor(action)), 'None', action);
 });
 
+// A surface that could involve an account, and any family nobody classified, say they do not know
+// rather than claiming there is none.
 test('a surface that could involve an account says Unknown rather than None', () => {
-  for (const action of ['browser', 'computer', 'mcp__notes__search', 'CONNECTED_gmail_search'])
+  for (const action of [
+    'NOD_browser',
+    'NOD_vault_allow',
+    'CONNECTED_gmail_search',
+    'CONNECTED_MCP_CALL',
+    'mcp__notes__search',
+    'an_action_added_tomorrow',
+  ])
     assert.equal(accountLine(accountSubjectFor(action)), 'Unknown', action);
 });
 
@@ -44,9 +61,12 @@ test('a recorded account wins over the family default', () => {
     ),
     'Gmail, ahmed@example.com',
   );
+  // The browser's card can be bound too: a recorded account beats the family that says Unknown.
   assert.equal(
-    accountLine(accountSubjectFor('bash', { account: { name: 'Gmail', count: 2 } })),
-    'Not chosen yet, 2 Gmail accounts connected',
+    accountLine(
+      accountSubjectFor('NOD_browser', { account: { name: 'Gmail', identity: 'a@b.c' } }),
+    ),
+    'Gmail, a@b.c',
   );
 });
 

@@ -2,21 +2,18 @@
  * The account line on an approval card.
  *
  * Which account an action runs against is the kind of detail that makes a yes wrong, so the card
- * says it in every case. Four states, and each one is a different fact:
+ * says it in every case. Three states, and each one is a different fact:
  *
  * - bound: the action runs against this account, named the way the model was told about it.
- * - several: more than one account of that kind is connected and none is pinned to this action, so
- *   the card says so with the count. That is a warning as much as a label.
- * - none: the action has no account at all - a shell command, a local file. Saying "Unknown" here
- *   would be a false alarm on every command, and a false alarm on every command teaches the owner to
- *   ignore the line.
- * - unknown: the surface could involve an account and this build cannot tell which - MCP servers and
- *   the browser. The line stays and says it does not know, because a missing line reads as "no
- *   account involved".
+ * - none: the action has no account at all - Mute's own settings and records, a local file, the
+ *   computer hand. Saying "Unknown" here would be a false alarm on every one of them, and a false
+ *   alarm on every command teaches the owner to ignore the line.
+ * - unknown: the surface could involve an account and this build cannot tell which - MCP servers,
+ *   the private browser, the saved logins, and any family nobody has classified. The line stays and
+ *   says it does not know, because a missing line reads as "no account involved".
  */
 export type AccountSubject =
   | { kind: 'bound'; service: string; name?: string; email?: string }
-  | { kind: 'several'; service: string; count: number }
   | { kind: 'none' }
   | { kind: 'unknown' };
 
@@ -26,8 +23,6 @@ export function accountLine(subject: AccountSubject): string {
       const who = subject.name?.trim() || subject.email?.trim();
       return who ? `${subject.service}, ${who}` : subject.service;
     }
-    case 'several':
-      return `Not chosen yet, ${subject.count} ${subject.service} accounts connected`;
     case 'none':
       return 'None';
     case 'unknown':
@@ -35,8 +30,14 @@ export function accountLine(subject: AccountSubject): string {
   }
 }
 
-/* The tools that act on this machine and touch no account at all. */
-const localActions = new Set(['bash', 'read', 'write', 'edit', 'find', 'ls', 'codemode', 'files']);
+/*
+ * The families that carry no account at all, named as the request sites name them: Mute's own
+ * settings and records (NOD_schedule_create, NOD_memory_forget, NOD_limits_update,
+ * NOD_notification_preferences_update, NOD_bug_report_send), the files on this machine
+ * (LOCAL_FILES_*), and the computer hand (COMPUTER_*). The two NOD actions that do reach an account
+ * - the private browser's signed-in sessions and the saved logins - are carved out by name.
+ */
+const accountless = /^(?:NOD_(?!browser$|vault_allow$)|LOCAL_FILES_|COMPUTER_)/;
 
 const text = (value: unknown) =>
   typeof value === 'string' && value.trim() ? value.trim() : undefined;
@@ -45,7 +46,7 @@ const text = (value: unknown) =>
  * What the card can say about the account, from what the approval recorded.
  *
  * A recorded account wins: it is the connection the action will actually run against. Without one
- * the answer is the family's, and a family that might involve an account says so rather than
+ * the answer is the family's, and a family nobody classified says it does not know rather than
  * claiming none.
  */
 export function accountSubjectFor(
@@ -62,10 +63,8 @@ export function accountSubjectFor(
     const account = recorded as Record<string, unknown>;
     const service = text(account.name) ?? text(account.service);
     const identity = text(account.identity) ?? text(account.email);
-    const count = Number(account.count);
-    if (service && Number.isInteger(count) && count > 1) return { kind: 'several', service, count };
     if (service) return { kind: 'bound', service, ...(identity ? { name: identity } : {}) };
   }
-  if (localActions.has(action)) return { kind: 'none' };
+  if (accountless.test(action)) return { kind: 'none' };
   return { kind: 'unknown' };
 }

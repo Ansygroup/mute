@@ -592,8 +592,15 @@ export function actionTarget(
             )
           : []),
       ]);
+    /*
+     * The account is a field of its own, not part of what the action acts on: the target names the
+     * recipient, the file or the page. It is also derived without the recorded details, so an
+     * account read from here could only ever say Unknown - which reads as a person's account on the
+     * line that should say who the message goes to.
+     */
     return approvalContent(action, args)
-      .fields?.map((field) => field.value)
+      .fields?.filter((field) => field.label !== 'Account')
+      .map((field) => field.value)
       .join(' · ');
   })()?.trim();
   return target ? target.slice(0, 300) : undefined;
