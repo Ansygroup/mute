@@ -37,6 +37,7 @@ import type { TrustView } from '../../shared/trust';
 import { describeModelFailure } from '../../shared/model-quota';
 import { blockedSendNotice } from '../../shared/composer-notice';
 import { modelNotice, modelSetupCard } from '../../shared/model-notice';
+import { heldTurnOf } from '../../shared/model-hold';
 import type { ModelsResponse } from '../../shared/models';
 import { appPages } from '../../shared/app-links';
 import { choiceAnswerText, type QuestionAnswer } from '../../shared/answer-choices';
@@ -444,9 +445,7 @@ export function Chat({
     localModel?.phase === 'waiting' ||
     localModel?.phase === 'downloading' ||
     localModel?.phase === 'starting';
-  const heldTurn = settingUp
-    ? [...state.turns].reverse().find((turn) => turn.status === 'waiting')
-    : undefined;
+  const heldTurn = settingUp ? heldTurnOf(state.turns) : undefined;
   const heldLine = heldTurn
     ? localModel?.message ||
       'The model for this computer is still being set up. Your message is saved, and I will answer it as soon as it is ready.'

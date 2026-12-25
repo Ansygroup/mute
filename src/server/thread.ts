@@ -1755,6 +1755,53 @@ export async function resumeTurn(
   return resumed;
 }
 
+/**
+ * Settle every turn held on the model on this computer.
+ *
+ * A held turn is a `waiting` row with reason `model`, so it holds no lease and no wall clock: its
+ * execution ended where it would have started. Ready resumes each one as an ordinary resume turn, in
+ * the order the messages were sent; a phase that stopped trying ends each one as failed with the
+ * phase's own sentence, because a hold that never ends is worse than a card, since the person cannot
+ * tell it from a slow answer.
+ *
+ * The reason is rewritten before the work so a second settle cannot settle the same turn twice.
+ */
+export async function releaseHeldTurns(settle: { ready: true } | { message: string }) {
+  const { rows } = await pool.query<{ id: string; prompt: string; thread_id: string }>(
+    `SELECT id,prompt,thread_id FROM turns
+      WHERE owner_id=$1 AND status='waiting' AND waiting_reason='model'
+      ORDER BY created_at,id`,
+    [ownerId],
+  );
+  let settled = 0;
+  for (const row of rows) {
+    const claimed = await pool.query(
+      `UPDATE turns SET waiting_reason=$3
+        WHERE id=$1 AND owner_id=$2 AND status='waiting' AND waiting_reason='model'`,
+      [row.id, ownerId, 'ready' in settle ? 'model-resumed' : 'model-failed'],
+    );
+    if (!claimed.rowCount) continue;
+    settled += 1;
+    if ('ready' in settle) {
+      await resumeTurn(row.id, `model:${row.id}`, row.prompt, true);
+      continue;
+    }
+    await pool.query(
+      `UPDATE turns SET status='failed',finished_at=now() WHERE id=$1 AND owner_id=$2 AND status='waiting'`,
+      [row.id, ownerId],
+    );
+    await transaction(async (client) => {
+      await insertAssistantMessage(
+        client,
+        { threadId: row.thread_id, turnId: row.id },
+        settle.message,
+      );
+    }, pool);
+  }
+  if (settled) refresh();
+  return settled;
+}
+
 export async function resumeAfterPayment(turnId: string, prompt: string, client?: PoolClient) {
   await resumeTurn(turnId, `credentials:${turnId}`, prompt, true, client);
 }
@@ -2808,7 +2855,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
   };
   let outcome: Extract<AnalyticsEvent, { event: 'turn_completed' }>['properties']['outcome'] =
     'failed';
-  let waitingReason: 'question' | 'approval' | 'credentials' | undefined;
+  let waitingReason: 'question' | 'approval' | 'credentials' | 'model' | undefined;
   let limited = false;
   // Files the turn publishes are drafts until the turn ends. A task that fails leaves nothing in the file list, while the message that showed the file is already written.
   const captured = new Set<string>();
