@@ -135,6 +135,11 @@ const cardInteractions = createCardInteractions(pool, ownerId);
 const turnLeaseMs = 60_000;
 const turnHeartbeatMs = 20_000;
 const turnMaxWallClockMs = 30 * 60_000;
+/*
+ * The line a turn gets when the wall clock stops it. The cap is ours, not the owner's mistake, and
+ * a new turn continues the same conversation, so "go on" picks the work up where it stopped.
+ */
+const turnTimeLimitLine = `I stopped at the ${turnMaxWallClockMs / 60_000}-minute limit for one turn, before it finished. Say go on and I will pick it up from here, or ask me to do it in smaller pieces.`;
 // A transient model failure is retried a few times, with a growing delay between attempts.
 const defaultRetryDelaysMs = [2_000, 6_000, 15_000];
 
@@ -3923,12 +3928,11 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     });
     if (timedOut) {
       outcome = 'failed';
-      await failTurn(
-        turnId,
-        dependencies.present,
-        'This turn reached its 30-minute runtime limit and was stopped.',
-        { expected: true, failure: 'unknown' },
-      );
+      await failTurn(turnId, dependencies.present, turnTimeLimitLine, {
+        expected: true,
+        failure: 'unknown',
+        stopCause: 'limit',
+      });
       return;
     }
     // The row is the record, not the runtime's own status: the write that finishes a turn only
@@ -3950,12 +3954,11 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     if (signal.aborted) {
       if (timedOut) {
         outcome = 'failed';
-        await failTurn(
-          turnId,
-          dependencies.present,
-          'This turn reached its 30-minute runtime limit and was stopped.',
-          { expected: true, failure: 'unknown' },
-        );
+        await failTurn(turnId, dependencies.present, turnTimeLimitLine, {
+          expected: true,
+          failure: 'unknown',
+          stopCause: 'limit',
+        });
         return;
       }
       if (leaseLost) {
