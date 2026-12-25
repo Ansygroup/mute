@@ -807,8 +807,8 @@
   },
   {
     "path": "scripts/first-run-voice.mjs",
-    "count": 1,
-    "reason": "legacy environment variable name: the pattern accepts the old prefix beside the new one so an existing deployment keeps working"
+    "count": 4,
+    "reason": "the failure survey has to look for the product's former name as well as its own, so it can report a directory or variable left by an earlier install: one in the match, one in the sentence it prints, and one in the comment that explains both"
   },
   {
     "path": "scripts/fixtures/generate-health-results.py",
