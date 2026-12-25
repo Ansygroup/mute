@@ -475,13 +475,13 @@
   },
   {
     "path": "docs/code-map.md",
-    "count": 21,
+    "count": 18,
     "reason": "wire name: a test pins it against the runtime, so both spellings move together (+13 other)"
   },
   {
     "path": "docs/nod-name-boundary.md",
-    "count": 46,
-    "reason": "the boundary document itself: it names the old spellings to classify them, including the 2026-12-25 alias-migration update"
+    "count": 45,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+37 other)"
   },
   {
     "path": "docs/plans/upstream-vs-mute.md",
@@ -1247,7 +1247,7 @@
   },
   {
     "path": "src/server/locks.ts",
-    "count": 6,
+    "count": 1,
     "reason": "database table name: needs a migration"
   },
   {
@@ -1292,7 +1292,7 @@
   },
   {
     "path": "src/server/vault.ts",
-    "count": 14,
+    "count": 13,
     "reason": "stored cache or lock key: needs a migration (+2 other)"
   },
   {
@@ -1499,6 +1499,11 @@
     "path": "tests/loaded-tools.test.ts",
     "count": 1,
     "reason": "wire name: a test pins it against the runtime, so both spellings move together"
+  },
+  {
+    "path": "tests/locks.test.ts",
+    "count": 1,
+    "reason": "database table name: needs a migration"
   },
   {
     "path": "tests/permission-rules.test.ts",

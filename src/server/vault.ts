@@ -34,7 +34,7 @@ import type { TurnRef } from './thread.ts';
 import { browserOf, turnChainSql } from './turn-chain.ts';
 import { loopbackHost } from '../shared/loopback.ts';
 import type { CaptureAnalytics } from './analytics.ts';
-import { lockKey, lockSetup, locksTable } from './locks.ts';
+import { deleteLockKey, lockKey, lockSetup, locksTable } from './locks.ts';
 const passwordInput = z
   .object({
     kind: z.literal('login').optional(),
@@ -970,7 +970,7 @@ export async function createVault(pool: Pool, options: VaultOptions) {
   ) {
     const lock = `nod-vault-automatic:${owner}:${rootTurnId}:${sessionId ?? ''}:${origin}:${kind}`;
     await lockKey(database, lock);
-    await database.query('DELETE FROM nod_locks WHERE key=$1', [lock]);
+    await deleteLockKey(database, lock);
     const { rowCount } = await database.query(
       `SELECT 1 FROM vault_uses v
        LEFT JOIN turns u ON u.id=v.turn_id AND u.owner_id=v.owner_id

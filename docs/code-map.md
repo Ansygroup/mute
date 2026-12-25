@@ -28,14 +28,14 @@ Layout: `src/server` (product policy, HTTP, state), `src/runtime` (prompt, tool 
 - `src/shared/env-namespace.mjs` — `MUTE_*` and `NOD_*` as two names for one setting: each is published under the other, the supported name wins when both are set, and an old name warns once, naming both.
 - `src/server/composition.ts` — 3654 lines. `createDefaultAdapters` (380) picks every provider; `createApplication` (831) builds services and routes. AGENTS.md makes this the only place that selects providers.
 - `src/server/db.ts` — pool, `initializeDatabase()` (threads, turns, messages, artifacts, approvals, preferences, permission rules, card offers and interactions, tool usage, turn events, feedback drafts, model call traces).
-- `src/server/locks.ts` — `nod_locks` table and helpers.
+- `src/server/locks.ts` — `mute_locks` table and helpers (legacy lock table kept and dual-locked during the rename transition; see the file header).
 - `src/server/transaction.ts` — `transaction`, `afterCommit`, `afterRollback`.
 - `src/server/failure-log.ts` — failure logging used everywhere.
 - `src/server/doctor.ts` — `pnpm doctor` self-check.
 
 **Wiring order inside `createApplication`** (verified): `initializeDatabase()` 950, lanes `createLanes` 1008, runtime `createAgentRuntime` 1063, memory `createMemoryService` 1139, `createProcedureCurator` 1235, tasks `createTasks` 1342, vault `createVault` 1689, proactivity `createProactivity` 2289, `createVaultAccess` 2340, thread consumers `startThreadWorkers` 2408.
 
-**Stores.** `nod_locks`, `private_objects` (see §5), plus the tables owned by each module in §14.
+**Stores.** `mute_locks` (plus the legacy lock table during the transition), `private_objects` (see §5), plus the tables owned by each module in §14.
 
 **Gaps.** `createApplication` is 3654 lines and holds ordering knowledge nothing tests directly. Every name above is read under both its `MUTE_*` and its `NOD_*` name; the deployment layer still interpolates the old names, which is the `DEFERRED-WORK.md` item.
 
@@ -496,7 +496,7 @@ Every table is created by `CREATE TABLE IF NOT EXISTS` in the module that owns i
 | `threads`, `turns`, `messages`, `turn_events`, `artifacts`, `approvals`, `card_offers`, `card_interactions`, `permission_rules`, `preferences`, `tool_usage`, `audio_messages`, `feedback_drafts`, `model_call_traces` | `src/server/db.ts`                     |
 | `project_memory`                                                                                                                                                                                                       | `src/server/project-memory.ts`         |
 | `lane_slots`                                                                                                                                                                                                           | `src/server/lanes.ts`                  |
-| `nod_locks`                                                                                                                                                                                                            | `src/server/locks.ts`                  |
+| `mute_locks` (legacy lock table dual-locked until the contract phase)                                                                                                                                    | `src/server/locks.ts`                  |
 | `private_objects`                                                                                                                                                                                                      | `src/server/object-storage.ts`         |
 | `account_settings`                                                                                                                                                                                                     | `src/server/account-store.ts`          |
 | `channel_inbox`, `channel_outbox`                                                                                                                                                                                      | `src/server/channels.ts`               |
