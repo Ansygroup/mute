@@ -65,7 +65,19 @@ test('a command too long for the card is refused, and the refusal names the limi
 });
 
 test('a chained, piped or substituted command never matches an approval', () => {
-  for (const command of ['rm -rf build && rm -rf src', 'cat list | sh', 'echo $(whoami)']) {
+  /*
+   * The newline is the one that was missing, and it is the worst of them: `commandLine` collapses
+   * whitespace, so two lines become one line that reads as a single harmless command, the card names
+   * and carries that line, and the shell runs both. Printed rather than argued -
+   * `commandLine('ls -la\nrm -rf /tmp/x')` is `ls -la rm -rf /tmp/x`.
+   */
+  for (const command of [
+    'rm -rf build && rm -rf src',
+    'cat list | sh',
+    'echo $(whoami)',
+    'ls -la\nrm -rf /tmp/x',
+    'ls -la\r\nrm -rf /tmp/x',
+  ]) {
     const approved = row({ command });
     assert.equal(
       commandApproval({ turnId: 'turn-1', command, approvals: [approved] }),

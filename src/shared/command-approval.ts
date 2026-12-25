@@ -61,13 +61,20 @@ export function commandApproval(input: {
   approvals: readonly CommandApprovalRow[];
 }): CommandApprovalRow | undefined {
   const wanted = commandLine(input.command);
-  if (!wanted || compositeCommand(wanted)) return undefined;
+  /*
+   * Both the raw line and the collapsed one are tested. The raw one is what the shell runs, and
+   * `commandLine` collapses whitespace, so a newline disappears before the collapsed test can see
+   * it: `ls -la\nrm -rf /tmp/x` collapses to `ls -la rm -rf /tmp/x`, which reads as one harmless
+   * command while the shell runs two.
+   */
+  if (!wanted || compositeCommand(input.command) || compositeCommand(wanted)) return undefined;
   return input.approvals.find(
     (row) =>
       row.action === commandApprovalAction &&
       row.turnId === input.turnId &&
       row.status === 'approved' &&
       !row.consumedAt &&
+      !compositeCommand(row.command) &&
       !compositeCommand(commandLine(row.command)) &&
       commandLine(row.command) === wanted,
   );

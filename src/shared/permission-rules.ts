@@ -48,8 +48,15 @@ export function qualifierProblem(rule: {
     : 'Name the exact command this rule allows. An Allow rule without a command allows every command of that action, including a delete, which turns the ask off.';
 }
 
-/** A shell that runs more than one thing: a standing rule can only name one simple command. */
-const composite = /[;&|`]|\$\(/;
+/**
+ * A shell that runs more than one thing: a standing rule can only name one simple command.
+ *
+ * The newline is in the class because `commandLine` collapses whitespace: `ls -la\nrm -rf /tmp/x`
+ * becomes one line that reads as `ls -la rm -rf /tmp/x`, so a card built from it would name and
+ * carry one command while the shell runs two. The same applies to a carriage return, which is how
+ * a Windows client writes the same thing.
+ */
+const composite = /[;&|`\n\r]|\$\(/;
 
 /** Whether this command line chains, pipes or substitutes, so it is never one named command. */
 export function compositeCommand(command: string): boolean {
@@ -81,7 +88,9 @@ export function askRuleForCommand(
   command: string,
 ): CommandAskRule | undefined {
   const given = commandLine(command);
-  if (!given || compositeCommand(given)) return undefined;
+  // The raw line as well as the collapsed one: a newline is a second command, and `commandLine`
+  // collapses it away before the collapsed test can see it.
+  if (!given || compositeCommand(command) || compositeCommand(given)) return undefined;
   return rules.find(
     (rule) =>
       rule.effect === 'ask' &&

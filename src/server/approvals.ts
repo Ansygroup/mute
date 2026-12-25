@@ -1521,6 +1521,9 @@ export async function askCommandApproval(options: {
   turnId: string;
   command: string;
   directory: string;
+  /* The owner's zone, because the card states when the yes expires and a time in a zone he is not
+     in is a different time. */
+  timeZone: string;
 }): Promise<boolean> {
   const thread = (
     await options.pool.query<{ thread_id: string }>(
@@ -1550,7 +1553,7 @@ export async function askCommandApproval(options: {
     action: commandApprovalAction,
     target: commandLine(options.command),
     args: { command: options.command, directory: options.directory },
-    timeZone: 'UTC',
+    timeZone: options.timeZone,
     ttlMinutes: 30,
     reason: 'An owner rule asks before this command.',
     payload: `command: ${commandLine(options.command)}`,

@@ -216,6 +216,7 @@ import {
   resumeIntervalMinutes,
 } from './project-resume.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
+import { cappedTimeout, taskSandbox } from '../shared/task-limits.ts';
 import { createProactivity } from './proactivity.ts';
 import {
   connectionSources,
@@ -1355,6 +1356,8 @@ async function initializeApplication(
         turnId,
         command,
         directory,
+        timeZone:
+          (await getPreferences()).timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone,
       }).catch(() => false);
       return { refusal: commandAskedRefusal(command, { rule, asked }) };
     },
@@ -2267,6 +2270,18 @@ async function initializeApplication(
         ? args.directory
         : join(dataRoot, 'workspaces', provenance.threadId);
     const signal = provenance.signal ?? new AbortController().signal;
+    /*
+     * The same sandbox environment the tool path builds. An approved re-run that ran with different
+     * limits from the call it approves is not the same command: sandbox-run.sh defaults the network
+     * to off when the variable is unset, so a task whose box does have a network would fail here on
+     * a command the tool would have run, and an unset paths list is the whole workspace rather than
+     * the task's folders. The container path needs nothing here - there the limits are the
+     * container's at launch.
+     */
+    const task = await tasks
+      .context({ threadId: provenance.threadId, turnId: provenance.turnId })
+      .catch(() => undefined);
+    const sandbox = taskSandbox(task?.tools);
     const session = workspace.open({
       threadId: provenance.threadId,
       workspacePath: directory,
@@ -2276,8 +2291,9 @@ async function initializeApplication(
     let bytes = 0;
     const { exitCode } = await session.exec(command, {
       signal,
-      timeoutMs: 130_000,
+      timeoutMs: cappedTimeout(130_000, sandbox.timeoutMs),
       sandboxSeconds: 120,
+      environment: sandbox.environment,
       onData: (chunk) => {
         if (bytes > 200_000) return;
         bytes += chunk.length;
