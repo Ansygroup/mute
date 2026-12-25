@@ -2339,7 +2339,11 @@ export function createAgentBrowserComputer(options: {
   async function cardDestinations(
     id: string,
     fields: CardFields,
-  ): Promise<{ document: string; destinations: Partial<Record<keyof CardFields, string>> }> {
+  ): Promise<{
+    document: string;
+    destinations: Partial<Record<keyof CardFields, string>>;
+    amounts: string[];
+  }> {
     const state = browsers.get(threadIdentity(id));
     if (!state?.started) throw new Error('The checkout page is no longer open.');
     if (state.injecting) throw new BrowserLockedError();
@@ -2361,7 +2365,11 @@ export function createAgentBrowserComputer(options: {
         if ((await devtools.document()) !== document)
           throw new BrowserActionError('browser_card_changed');
         state.checkoutAmounts = { document, amounts };
-        return { document, destinations };
+        return {
+          document,
+          destinations,
+          amounts: [...amounts.keys()].filter((amount) => amount.length <= 64).slice(0, 2000),
+        };
       } finally {
         devtools.close();
       }

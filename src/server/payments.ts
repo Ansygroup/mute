@@ -97,6 +97,59 @@ export function toMinor(amount: string, currency: string) {
   return minor;
 }
 
+/*
+ * The amount the model asks the owner to approve must be written on the
+ * checkout page itself, with this currency's code or symbol. Presence is not
+ * proof that the amount is the total (it could be shipping or a subtotal),
+ * so the owner's screenshot and approval stay the deciding check; this only
+ * refuses an amount the page never shows. A symbol shared by several
+ * currencies (such as $ or ¥) matches any of them, so the currency code in
+ * the approval is what the owner confirms.
+ */
+export function amountOnPage(amounts: string[], minor: number, currency: string) {
+  const places = digits(currency);
+  const symbol = new Intl.NumberFormat('en', { style: 'currency', currency })
+    .formatToParts(0)
+    .find((part) => part.type === 'currency')?.value;
+  const symbolMark = symbol?.match(/\p{Sc}$/u)?.[0];
+  return amounts.some((raw) => {
+    const token = raw.replace(/[\s\u00a0\u202f]/g, '');
+    if (!token || token.startsWith('-') || token.startsWith('\u2212')) return false;
+    const codes = (token.match(/[A-Za-z]{3}/g) ?? []).map((code) => code.toUpperCase());
+    const marked =
+      codes.includes(currency) ||
+      (symbol !== undefined && token.includes(symbol)) ||
+      (symbolMark !== undefined && token.includes(symbolMark));
+    if (!marked || codes.some((code) => code !== currency && currencies.has(code))) return false;
+    const numeric = token.replace(/[^\d.,']/g, '').replace(/'/g, '');
+    if (!/^\d(?:[\d.,]*\d)?$/.test(numeric)) return false;
+    const parts = numeric.split(/[.,]/);
+    if (parts.some((part) => !part)) return false;
+    let whole = parts[0]!;
+    let fraction = '';
+    if (parts.length > 1) {
+      const last = parts.at(-1)!;
+      const bothSeparators = numeric.includes('.') && numeric.includes(',');
+      const grouping =
+        !bothSeparators &&
+        last.length === 3 &&
+        places !== 3 &&
+        parts.slice(1).every((part) => part.length === 3);
+      if (grouping) {
+        whole = parts.join('');
+      } else if (places > 0 && last.length <= places) {
+        whole = parts.slice(0, -1).join('');
+        fraction = last;
+      } else {
+        return false;
+      }
+    }
+    const shown =
+      BigInt(whole) * 10n ** BigInt(places) + BigInt(fraction.padEnd(places, '0') || '0');
+    return shown === BigInt(minor);
+  });
+}
+
 export async function createPayments(
   pool: Pool,
   options: {
@@ -111,7 +164,11 @@ export async function createPayments(
     destinations(
       threadId: string,
       fields: CardFields,
-    ): Promise<{ document: string; destinations: Partial<Record<keyof CardFields, string>> }>;
+    ): Promise<{
+      document: string;
+      destinations: Partial<Record<keyof CardFields, string>>;
+      amounts: string[];
+    }>;
     capture(threadId: string): Promise<Uint8Array>;
     cards(): Promise<VaultPaymentCard[]>;
     card(id: string, version: string, client: PoolClient): Promise<CardEntry['card']>;
@@ -303,8 +360,30 @@ export async function createPayments(
     const places = digits(currency);
     const minor = toMinor(parsed.amount, currency);
     const card = await choose(parsed.card);
-    const { document, destinations } = await options.destinations(browserOf(turn), parsed.fields);
-    for (const destination of Object.values(destinations)) credentialOrigin(destination);
+    const found = await options.destinations(browserOf(turn), parsed.fields);
+    const { document } = found;
+    if (!document)
+      throw new PaymentError('The checkout page could not be read. Ask the owner to pay manually.');
+    if (!amountOnPage(found.amounts, minor, currency))
+      throw new PaymentError(
+        `The checkout page does not show ${formatAmount(minor, currency)}. Read the total on the page and call again with that exact amount and currency, or ask the owner to pay manually.`,
+      );
+    const destinations: Partial<Record<keyof CardFields, string>> = {};
+    for (const [field, value] of Object.entries(parsed.fields) as Array<
+      [keyof CardFields, CardFields[keyof CardFields]]
+    >) {
+      if (!value) continue;
+      const destination = found.destinations[field];
+      if (!destination)
+        throw new PaymentError(
+          'A card field destination could not be read. Ask the owner to pay manually.',
+        );
+      destinations[field] = credentialOrigin(destination);
+    }
+    if (Object.keys(found.destinations).some((field) => !(field in destinations)))
+      throw new PaymentError(
+        'A card field destination could not be read. Ask the owner to pay manually.',
+      );
     const image = await options.capture(browserOf(turn));
     const row: Row = {
       id: randomUUID(),
@@ -406,7 +485,8 @@ export async function createPayments(
   async function submitCode(turnId: string, code: string, paymentId: string) {
     const row = await open(paymentId, { turnId });
     const card = (await options.cards()).find((item) => item.id === row?.card_id);
-    if (!row || !card) return { status: 'unavailable' as const };
+    if (!row || !card || card.version !== row.card_version)
+      return { status: 'unavailable' as const };
     try {
       await enter(row, card, code);
     } catch (error) {
@@ -482,7 +562,7 @@ export async function createPayments(
         const { code } = parsed.data;
         const row = await open(request.params.id, {});
         const card = (await options.cards()).find((item) => item.id === row?.card_id);
-        if (!row || !card)
+        if (!row || !card || card.version !== row.card_version)
           return reply.code(409).send({ error: 'This payment needs a fresh secure request.' });
         try {
           await enter(row, card, code);

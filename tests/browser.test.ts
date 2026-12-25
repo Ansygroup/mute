@@ -1143,7 +1143,7 @@ test('a card goes only into the approved fields on the approved sites and stays 
   try {
     await computer.act('shop', { action: 'open', url: 'https://1.1.1.1/checkout' });
     const found = await computer.cardDestinations('shop', fields);
-    assert.deepEqual(found, { document: model.document, destinations });
+    assert.deepEqual(found, { document: model.document, destinations, amounts: ['€43.20'] });
     assert.equal(model.focused, undefined);
     assert.equal(
       Buffer.from(await computer.checkoutImage('shop')).toString(),

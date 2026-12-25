@@ -717,6 +717,7 @@ export const approvalCases = inParts(
               number: 'https://bank.example.test',
               expiry: 'https://bank.example.test',
             },
+            amounts: ['€12.34'],
           }),
           fillCard: async (input, signal) => {
             const held = privateEntryWait;

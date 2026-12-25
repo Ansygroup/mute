@@ -33,9 +33,9 @@ When Mute has filled in the rest of the checkout, it prepares one payment reques
 | ------------------------ | ------------------------------------------------------------- |
 | The card and its version | Editing the card cancels the request                          |
 | The shop                 | The origin of the checkout page                               |
-| The checkout page        | The exact page Mute prepared                                   |
+| The checkout page        | The exact page Mute prepared                                  |
 | Card-field destinations  | The real origin of every card field, including payment frames |
-| The submit button        | The one control Mute chose                                     |
+| The submit button        | The one control Mute chose                                    |
 | Amount and currency      | As shown on the page                                          |
 
 The request stays open while its task waits for you. If Mute can't write the approval question, the request closes at once. A newer request, a newer message from you in the same conversation, a changed card or **Stop** makes it unusable. A scheduled run or background task has its own session, so chatting with Mute never closes its payment request.
@@ -70,10 +70,11 @@ sequenceDiagram
 
 - With an expired, replaced or already-used request.
 - When Mute sees a new amount on the checkout page after you approved, or the same amount more often, for example a card surcharge or currency conversion added while the card was entered or while the page finished updating before submission. The card details are on the page by then, but Mute doesn't submit it.
-- When it can't read the checkout page's text to check its amounts.
+- When the amount Mute asks you to approve is not written on the checkout page with that currency's code or symbol. Mute refuses before it asks you, so a total shown only inside a payment frame or an image, or without a currency marker, means paying manually.
+- When it can't read the checkout page's text to check its amounts, or can't read where every card field goes.
 
 :::caution[Limits]
-A saved card can't make your card issuer enforce the amount or the shop. Mute binds its own operation and, before it submits, checks the amounts written with a currency symbol or code in the main page's visible text. It doesn't see amounts inside payment frames or images or without a currency marker, or a change made in the instant between its last read and the submission. A website can still charge a different amount than it shows, or change the cart after submission. Saving a card in Vault isn't a PCI DSS compliance claim.
+A saved card can't make your card issuer enforce the amount or the shop. Mute binds its own operation and, before it asks you and again before it submits, checks the amounts written with a currency symbol or code in the main page's visible text. The approved amount appearing on the page is not proof that it is the total: it could be a subtotal or a delivery charge, and a symbol shared by several currencies, such as $ or ¥, does not say which one the page means. Check the amount, currency and checkout image before you approve. Mute doesn't see amounts inside payment frames or images or without a currency marker, or a change made in the instant between its last read and the submission. A website can still charge a different amount than it shows, or change the cart after submission. Saving a card in Vault isn't a PCI DSS compliance claim.
 :::
 
 ## Where this is enforced

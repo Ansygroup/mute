@@ -903,6 +903,7 @@ export function createBridgeComputer(options: {
             z.enum(['number', 'expiry', 'expiryMonth', 'expiryYear', 'securityCode', 'name']),
             z.string().max(2048),
           ),
+          amounts: z.array(z.string().max(64)).max(2000),
         })
         .strict()
         .parse(await call({ method: 'cardDestinations', threadId: threadIdentity(id), fields })),

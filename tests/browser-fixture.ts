@@ -482,7 +482,11 @@ function workerComputer() {
     },
     cardDestinations: async (id, fields) => {
       calls.push({ method: 'cardDestinations', input: { id, fields } });
-      return { document: 'loader-1', destinations: { number: 'https://pay.fixture.test' } };
+      return {
+        document: 'loader-1',
+        destinations: { number: 'https://pay.fixture.test' },
+        amounts: [],
+      };
     },
     checkoutImage: async (id) => {
       calls.push({ method: 'checkoutImage', input: id });

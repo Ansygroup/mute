@@ -95,7 +95,12 @@ test(
       }),
       destinations: async () => ({
         document: 'loader-1',
-        destinations: { number: 'https://shop.fixture.test' },
+        destinations: {
+          number: 'https://shop.fixture.test',
+          expiry: 'https://shop.fixture.test',
+          securityCode: 'https://shop.fixture.test',
+        },
+        amounts: ['€43.20'],
       }),
       capture: async () => new Uint8Array([255, 216, 255]),
       cards: async () => [paymentCard],

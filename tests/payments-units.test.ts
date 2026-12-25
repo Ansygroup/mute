@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  amountOnPage,
   digits,
   formatAmount,
   paymentInput,
@@ -82,4 +83,27 @@ test('the pay input needs an expiry and rejects extra keys', () => {
       fields: { number: '#n', expiry: { selector: '#e', format: 'MM/YY' } },
     }).success,
   );
+});
+
+test('the approved amount must be shown on the checkout page', () => {
+  assert.ok(amountOnPage(['€43.20'], 4320, 'EUR'));
+  assert.ok(amountOnPage(['43,20 €'], 4320, 'EUR'));
+  assert.ok(amountOnPage(['EUR 43.20'], 4320, 'EUR'));
+  assert.ok(amountOnPage(['1.234,56 €'], 123456, 'EUR'));
+  assert.ok(amountOnPage(['$1,234.56'], 123456, 'USD'));
+  assert.ok(amountOnPage(['$43.20'], 4320, 'AUD'));
+  assert.ok(amountOnPage(['¥1,200'], 1200, 'JPY'));
+  assert.ok(amountOnPage(['KWD 1.234'], 1234, 'KWD'));
+  assert.ok(amountOnPage(['€10.00', '€100.00'], 10000, 'EUR'));
+});
+
+test('an amount the page does not show is refused', () => {
+  assert.equal(amountOnPage(['€100.00'], 1000, 'EUR'), false);
+  assert.equal(amountOnPage([], 4320, 'EUR'), false);
+  assert.equal(amountOnPage(['43.20'], 4320, 'EUR'), false);
+  assert.equal(amountOnPage(['$43.20'], 4320, 'EUR'), false);
+  assert.equal(amountOnPage(['USD 43.20'], 4320, 'EUR'), false);
+  assert.equal(amountOnPage(['-€43.20'], 4320, 'EUR'), false);
+  assert.equal(amountOnPage(['€43.2000'], 4320, 'EUR'), false);
+  assert.equal(amountOnPage(['¥12.34'], 1234, 'JPY'), false);
 });

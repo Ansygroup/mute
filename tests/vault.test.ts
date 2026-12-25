@@ -1368,6 +1368,7 @@ test(
                 securityCode: elsewhere ?? origin,
                 name: origin,
               },
+              amounts: ['€43.20', '¥1,200'],
             };
           },
           capture: async () => {

@@ -26,7 +26,7 @@ export function fakeComputer(overrides: Partial<Computer> = {}): Computer {
     hold: async () => {},
     close: async () => {},
     fillCard: async () => {},
-    cardDestinations: async () => ({ document: 'fixture', destinations: {} }),
+    cardDestinations: async () => ({ document: 'fixture', destinations: {}, amounts: [] }),
     checkoutImage: async () => new Uint8Array(),
     dispose: async () => {},
     ...overrides,

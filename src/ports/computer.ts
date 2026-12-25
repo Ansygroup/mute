@@ -194,7 +194,11 @@ export interface Computer {
   cardDestinations(
     threadId: string,
     fields: CardFields,
-  ): Promise<{ document: string; destinations: Partial<Record<keyof CardFields, string>> }>;
+  ): Promise<{
+    document: string;
+    destinations: Partial<Record<keyof CardFields, string>>;
+    amounts: string[];
+  }>;
   checkoutImage(threadId: string): Promise<Uint8Array>;
   currentPage(threadId: string, step?: BrowserAction): Promise<BrowserPage>;
   hold(threadId: string, held: boolean): Promise<void>;
