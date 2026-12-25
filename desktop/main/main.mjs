@@ -3227,7 +3227,8 @@ async function quitApp() {
     ]);
     if (installed) return;
     await writeDiagnostic(
-      `The update did not finish installing within ${quitInstallDeadlineMs} ms. Mute is quitting anyway.`,
+      `The update did not finish installing within ${quitInstallDeadlineMs} ms. The step was: ${quitStep}. ` +
+        'Mute is quitting anyway.',
     ).catch(() => {});
     app.exit();
     return;
