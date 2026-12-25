@@ -6,7 +6,8 @@
 // That turn a verified download into a write somewhere else on the computer.
 
 import { spawn } from 'node:child_process';
-import { chmod, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { chmod, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 import { createGunzip } from 'node:zlib';
 import type { ServerBuild } from './registry.ts';
@@ -176,7 +177,30 @@ export async function unpackServerArchive(
 ): Promise<string> {
   if (build.archive.format === 'tar.gz') await unpackTar(archivePath, destination, build.root);
   else await unpackZip(archivePath, destination);
-  const binary = join(destination, build.binary);
+  const binary = await requireBinary(destination, build);
   if (process.platform !== 'win32') await chmod(binary, 0o755).catch(() => {});
+  return binary;
+}
+
+/**
+ * The binary the archive was supposed to contain, or a sentence naming what is there instead.
+ *
+ * Windows starts the server by path, and a launcher whose own libraries are missing fails with
+ * ENOENT from `spawn`, which reads as "the file is not there" when the file is there and something
+ * beside it is not. Both cases are caught here, where the directory can be named, rather than at the
+ * spawn, where all the log holds is a path.
+ */
+export async function requireBinary(destination: string, build: ServerBuild): Promise<string> {
+  const entries = await readdir(destination, { recursive: true }).catch(() => [] as string[]);
+  const found = entries.length ? entries.slice(0, 6).join(', ') : 'nothing';
+  const binary = join(destination, build.binary);
+  if (!existsSync(binary))
+    throw new UnpackError(
+      `The model server archive did not contain ${build.binary}. Mute looked in ${destination} and found ${found}. Try again.`,
+    );
+  if (build.platform === 'win32' && !entries.some((entry) => entry.toLowerCase().endsWith('.dll')))
+    throw new UnpackError(
+      `The model server unpacked without the libraries it needs, so this computer cannot start it. Mute found ${found} in ${destination}. Try again.`,
+    );
   return binary;
 }
