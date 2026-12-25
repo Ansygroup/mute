@@ -88,7 +88,9 @@ try {
   [void][InstallerWindow]::PostMessage($handle, 0x111, [IntPtr]1, [IntPtr]::Zero)
   if (-not $process.WaitForExit(120000)) { throw 'The installer did not finish.' }
   if ($process.ExitCode -ne 0) { throw "The installer failed with code $($process.ExitCode)." }
-  $registered = Get-ItemPropertyValue -LiteralPath 'HKCU:\Software\nod' -Name InstallDir
+  # The installer writes Software\Mute (windows-installer.nsi:157), so reading the old key made this
+  # throw "The installer did not save the chosen folder" on every run, with the folder saved.
+  $registered = Get-ItemPropertyValue -LiteralPath 'HKCU:\Software\Mute' -Name InstallDir
   if ([System.IO.Path]::GetFullPath($registered) -ne [System.IO.Path]::GetFullPath($env:MUTE_INSTALLER_TARGET)) {
     throw 'The installer did not save the chosen folder.'
   }
