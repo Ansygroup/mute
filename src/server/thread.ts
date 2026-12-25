@@ -41,6 +41,8 @@ import {
   busyLogLine,
   humanFailureText,
   presentedFailureText,
+  runtimeLimitText,
+  stopReasonText,
 } from '../shared/failure-text.ts';
 import { pendingAnswerChoicesSql } from './answer-choices.ts';
 import { createHash, randomUUID } from 'node:crypto';
@@ -397,6 +399,11 @@ type ConfirmAction = {
 };
 
 export interface ThreadDependencies {
+  /**
+   * The clock a turn's own timers read. A test advances it instead of waiting out a real wall
+   * clock; production passes nothing and gets setTimeout.
+   */
+  clock?: { setTimeout: typeof setTimeout };
   proactivity?: (turn: TurnRef, signal: AbortSignal) => Promise<RuntimeContext['proactivity']>;
   analytics?: CaptureAnalytics;
   currentModel?: () => { provider: string; name: string; configured: boolean };
@@ -2029,6 +2036,20 @@ function errorType(error: unknown) {
   );
 }
 
+/**
+ * Records why the clock stopped a turn, at the moment it stops it, on the row that is still
+ * running. Guarded on the row still running and on the turn's fence, so a turn that settled on its
+ * own in the meantime is never relabelled with a reason that was true a moment later.
+ */
+export async function recordClockStop(turnId: string, fenceToken: number | undefined) {
+  await pool.query(
+    `UPDATE turns SET stop_reason=$2
+     WHERE id=$1 AND owner_id=$3 AND status='running'
+       AND ($4::integer IS NULL OR fence_token=$4)`,
+    [turnId, 'runtime_limit', ownerId, fenceToken ?? null],
+  );
+}
+
 async function failTurn(
   turnId: string,
   present: ThreadDependencies['present'],
@@ -2389,8 +2410,12 @@ export async function sweepExpiredTurns({
   desktop,
 }: { present?: ThreadDependencies['present']; desktop?: boolean } = {}) {
   await cardInteractions.expireOffers().catch(() => {});
-  const { rows } = await pool.query<{ id: string; answered_at: Date | null }>(
-    `SELECT id,answered_at FROM turns
+  const { rows } = await pool.query<{
+    id: string;
+    answered_at: Date | null;
+    stop_reason: string | null;
+  }>(
+    `SELECT id,answered_at,stop_reason FROM turns
      WHERE owner_id=$1 AND status='running' AND lease_expires_at IS NOT NULL AND lease_expires_at<=now()`,
     [ownerId],
   );
@@ -2413,7 +2438,18 @@ export async function sweepExpiredTurns({
         if (await settleAnsweredTurn(row.id)) swept++;
       } else {
         const cause = interruption(running.has(row.id), desktop);
-        if (await failTurn(row.id, present, interrupted, { cause })) swept++;
+        /*
+         * A reason recorded by whatever stopped the turn is used as it stands. Only a turn nothing
+         * named is called interrupted, which is what an expired lease on its own actually says.
+         */
+        const recorded = stopReasonText(row.stop_reason, turnMaxWallClockMs);
+        if (
+          await failTurn(row.id, present, recorded ?? interrupted, {
+            cause,
+            ...(recorded ? { expected: true, failure: 'unknown' as const } : {}),
+          })
+        )
+          swept++;
       }
     }
     abortTurns([row.id]);
@@ -2865,12 +2901,21 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
   };
   const leaseTimer = setInterval(renewLease, turnHeartbeatMs);
   leaseTimer.unref();
+  const clock = dependencies.clock?.setTimeout ?? setTimeout;
   let timedOut = false;
-  const wallClockTimer = setTimeout(() => {
+  const wallClockTimer = clock(() => {
     timedOut = true;
+    /*
+     * The reason goes on the row here, while the thing that knows it is still holding it. The body
+     * usually notices the abort and settles the row itself, but a body that never notices is
+     * settled by the lease sweep, and the sweep can only read a reason somebody wrote.
+     */
+    void recordClockStop(turnId, fenceToken).catch((error) =>
+      logFailure('turn_stop_reason_failed', error),
+    );
     abortTurns([turnId]);
   }, turnMaxWallClockMs);
-  wallClockTimer.unref();
+  wallClockTimer.unref?.();
   const current = async <T>(operation: (client: PoolClient) => Promise<T>) => {
     if (signal.aborted) throw turnStopped();
     return withTurnLock({ turnId, signal, fenceToken }, operation);
@@ -4073,12 +4118,10 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     });
     if (timedOut) {
       outcome = 'failed';
-      await failTurn(
-        turnId,
-        dependencies.present,
-        'This turn reached its 30-minute runtime limit and was stopped.',
-        { expected: true, failure: 'unknown' },
-      );
+      await failTurn(turnId, dependencies.present, runtimeLimitText(turnMaxWallClockMs), {
+        expected: true,
+        failure: 'unknown',
+      });
       return;
     }
     // The row is the record, not the runtime's own status: the write that finishes a turn only
@@ -4100,12 +4143,10 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     if (signal.aborted) {
       if (timedOut) {
         outcome = 'failed';
-        await failTurn(
-          turnId,
-          dependencies.present,
-          'This turn reached its 30-minute runtime limit and was stopped.',
-          { expected: true, failure: 'unknown' },
-        );
+        await failTurn(turnId, dependencies.present, runtimeLimitText(turnMaxWallClockMs), {
+          expected: true,
+          failure: 'unknown',
+        });
         return;
       }
       if (leaseLost) {

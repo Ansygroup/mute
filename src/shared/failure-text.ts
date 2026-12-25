@@ -134,3 +134,25 @@ export function busyLogLine(
     )
     .join('; ');
 }
+
+/**
+ * The sentence the owner reads when the clock, not the work, ended the turn. It states the limit
+ * the code runs with rather than a number of its own: the caller passes the wall clock it actually
+ * enforces, so the sentence and the limit cannot drift apart.
+ */
+export function runtimeLimitText(limitMs: number): string {
+  const minutes = Math.max(1, Math.round(limitMs / 60_000));
+  return `This turn reached its ${minutes}-minute runtime limit and was stopped.`;
+}
+
+/**
+ * What a stop reason recorded on the row says to the owner, or undefined when the row carries no
+ * reason this code knows. The lease sweep settles a turn whose body never noticed the abort, and
+ * this is how it says why that turn stopped instead of calling every one of them interrupted.
+ */
+export function stopReasonText(
+  stopReason: string | null | undefined,
+  limitMs: number,
+): string | undefined {
+  return stopReason === 'runtime_limit' ? runtimeLimitText(limitMs) : undefined;
+}
