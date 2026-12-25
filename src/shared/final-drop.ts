@@ -20,6 +20,18 @@ export function logDroppedFinal(
 }
 
 /**
+ * The line the turn carries when a stopped turn's answer was dropped.
+ *
+ * Nothing is delivered: the words were written for a turn that had already stopped, and the owner
+ * was asked something or stopped the turn himself. What the record gains is the fact that a final
+ * existed and how much of it went, so the drop can be counted rather than only logged.
+ */
+export function droppedFinalEvent(chars: number): string | undefined {
+  if (!Number.isFinite(chars) || chars <= 0) return undefined;
+  return `Dropped the answer the model wrote because the turn stopped (${chars} characters).`;
+}
+
+/**
  * Whether a final the runtime dropped should still reach the owner.
  *
  * A background run has no other way to speak: a schedule run is told to deliver with send_message,
