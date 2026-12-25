@@ -11,6 +11,7 @@ import {
   presentedFailureText,
   refusedModelLine,
   toolRejectionLine,
+  turnTimeLimitText,
 } from '../src/shared/failure-text.ts';
 
 test('a provider out of allowance reads as busy, not as provider internals', () => {
@@ -132,4 +133,14 @@ test('a road out of allowance is still busy, not refused', () => {
     ]),
     false,
   );
+});
+
+test('the time limit message says whose limit it is and promises only a continuing conversation', () => {
+  const text = turnTimeLimitText(30);
+  assert.match(text, /Mute's 30-minute limit/);
+  assert.match(text, /not something wrong with your request/);
+  assert.match(text, /continues this conversation/);
+  assert.match(text, /go on/);
+  // Nothing checkpoints a timed-out turn, so the message cannot say the work resumes.
+  assert.doesNotMatch(text, /where it stopped|pick it up from here|resume/);
 });
