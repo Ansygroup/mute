@@ -52,19 +52,6 @@ const freeTierPatterns = [
 const loopbackHosts = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 /**
- * Whether an endpoint is a free-tier endpoint. Compares host and path after
- * normalisation (lowercase host, trailing slashes removed) and requires a full
- * match, so a paid endpoint that merely shares a prefix is never treated as free.
- */
-/**
- * What the owner reads when the request is larger than every road the free tier has.
- *
- * This is not a provider being busy, and it must never say so: nothing about waiting changes the
- * size of a request, so "try again in five minutes" sends the person to wait for a condition that
- * will never come. Measured 2026-12-24 on a keyless build: the request was 4,990 characters, the
- * only keyless road takes 27, and the app said every provider was busy.
- */
-/**
  * Row 0: no key at all, and the free road refuses the size.
  *
  * The binding constraint here is the missing key, not the length. Nothing this person could shorten
@@ -91,6 +78,14 @@ export function noKeyForSizeBody(
   };
 }
 
+/**
+ * What the owner reads when the request is larger than every road the free tier has.
+ *
+ * This is not a provider being busy, and it must never say so: nothing about waiting changes the
+ * size of a request, so "try again in five minutes" sends the person to wait for a condition that
+ * will never come. Measured 2026-12-24 on a keyless build: the request was 4,990 characters, the
+ * only keyless road takes 27, and the app said every provider was busy.
+ */
 export function sizeRefusalBody(chars: number, largest?: { name: string; requestChars: number }) {
   const size = chars.toLocaleString('en-US');
   return {
@@ -104,6 +99,11 @@ export function sizeRefusalBody(chars: number, largest?: { name: string; request
   };
 }
 
+/**
+ * Whether an endpoint is a free-tier endpoint. Compares host and path after
+ * normalisation (lowercase host, trailing slashes removed) and requires a full
+ * match, so a paid endpoint that merely shares a prefix is never treated as free.
+ */
 export function isFreeTierBaseUrl(value: unknown, ownOrigin?: string): boolean {
   if (typeof value !== 'string' || !value) return false;
   const normalize = (url: string): string | undefined => {
