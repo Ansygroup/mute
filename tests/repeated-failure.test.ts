@@ -108,3 +108,24 @@ test('a malformed call neither counts nor clears a real streak', () => {
   repeated.failed('apps', coded('ECONNRESET'));
   assert.equal(repeated.reached(), true);
 });
+
+test('an uncoded error does not count: the guard stops only what the world answered', () => {
+  /*
+   * A tool's own account of a failure ("the command did not run", "could not use the given
+   * messages") cannot be told apart from the tool refusing the model's arguments, so it keeps the
+   * five-call budget and this guard leaves it alone. Only a coded error is the world answering.
+   */
+  const repeated = repeatedFailure();
+  for (let attempt = 0; attempt < 5; attempt++)
+    repeated.failed('bash', new Error('The workspace command did not run: exit 1'));
+  assert.equal(repeated.reached(), false);
+  assert.equal(repeated.stop(redact), undefined);
+});
+
+test('coded failures still count after uncoded ones', () => {
+  const repeated = repeatedFailure();
+  repeated.failed('apps', new Error('The workspace command did not run: exit 1'));
+  repeated.failed('apps', new Error('The workspace command did not run: exit 1'));
+  for (let attempt = 0; attempt < 3; attempt++) repeated.failed('apps', coded('ENOTFOUND'));
+  assert.equal(repeated.reached(), true);
+});

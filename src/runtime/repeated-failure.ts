@@ -9,6 +9,12 @@
  * Three in a row with no successful call of that same tool between them is the stop. One success
  * clears it, and so does a new message from the owner, because that is a fresh attempt.
  *
+ * Only a failure that carries a code of its own counts. That is the narrowest rule that can be
+ * stated without reading English: an error with a code is the world answering (a host that does not
+ * resolve, a connection reset, a service that refused), and an error without one is the tool's own
+ * account of what happened, which this guard cannot tell apart from a tool refusing the model's
+ * arguments. Those keep their five-call budget, so the guard stops only what it can prove.
+ *
  * A failure the caller marks as not this guard's business leaves the streak exactly as it was: it
  * neither counts nor clears. The model's own malformed call is that case. It has its own budget and
  * its own line already (`invalidToolCall` and `InvalidToolCallsError`, five calls with a repair
@@ -19,6 +25,12 @@
 import { RepeatedFailureError } from '../ports/agent.ts';
 
 const limit = 3;
+
+/** A failure the world reported: the error carries a code of its own. */
+export function carriesCode(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && code.length > 0;
+}
 
 /** The class of a failure: its code when it has one, otherwise the error's own name. */
 export function failureClass(error: unknown): string {
@@ -35,7 +47,7 @@ export function repeatedFailure(skip?: (failure: string) => boolean) {
     failed(tool: string, error: unknown, label = tool) {
       const cls = failureClass(error);
       const last = error instanceof Error ? error.message : String(error);
-      if (skip?.(last)) return;
+      if (!carriesCode(error) || skip?.(last)) return;
       streak =
         streak && streak.tool === tool && streak.cls === cls
           ? { ...streak, count: streak.count + 1, last, label }
