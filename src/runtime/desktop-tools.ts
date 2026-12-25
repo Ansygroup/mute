@@ -3,6 +3,8 @@ import type { RuntimeContext } from '../ports/agent.ts';
 import type { ToolCallDecision } from '../shared/autonomy.ts';
 import type { MuteTool } from './tools.ts';
 import { describeDesktopAct, type DesktopAsk, type DesktopSeen } from './desktop-gate.ts';
+import { desktopPayload } from './desktop-payload.ts';
+import { actReceipt } from './desktop-receipt.ts';
 
 /*
  * The desktop hand's six tools, declared only when the turn carries the hand.
@@ -681,7 +683,10 @@ const actingTools = new Set(['desktop_act', 'overlay_annotate', 'session_resume'
  * card says plainly when they are not.
  */
 function readObservation(result: unknown, at: number): DesktopSeen {
-  const record = result && typeof result === 'object' ? (result as Record<string, unknown>) : {};
+  // The observation comes back in the MCP envelope like every other hand reply, so the payload is
+  // Read out of it first: read at the top level, this returned only the time and the approval card
+  // Could not name the application or the window it was asking about.
+  const record = desktopPayload(result);
   const text = (value: unknown) =>
     typeof value === 'string' && value.trim() ? value.trim() : undefined;
   const app = text(record.app) ?? text(record.application);
@@ -720,7 +725,14 @@ export function desktopTools(
       }
       const result = await hand.call(name, input);
       if (name === 'desktop_observe') seen = readObservation(result, now());
-      return result;
+      // An act comes back with a receipt, so the model learns from the same result whether the
+      // screen confirmed the action instead of spending a second call and a frame on it. Nothing
+      // is added to the other five: an observation's own answer is the observation.
+      const receipt = actReceipt(name, input, result);
+      if (!receipt) return result;
+      return result && typeof result === 'object' && !Array.isArray(result)
+        ? { ...(result as Record<string, unknown>), receipt }
+        : { result, receipt };
     },
   }));
 }
