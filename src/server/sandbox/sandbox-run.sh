@@ -11,6 +11,9 @@
 #   MUTE_SANDBOX_NETWORK 1 shares the host network namespace. Unset or 0 keeps the network off.
 #   MUTE_SANDBOX_SECONDS kills the command after that many seconds. Unset means no sandbox-level limit.
 set -eu
+# No pathname expansion: MUTE_SANDBOX_PATHS entries are literal folder names,
+# never globs to expand against the host filesystem.
+set -f
 workspace=$1
 shift
 tool_root=
@@ -18,6 +21,9 @@ if [ "${1:-}" != "--" ]; then tool_root=$1; shift; fi
 [ "${1:-}" = "--" ] && shift
 [ "$#" -ge 1 ] || { echo "no command given" >&2; exit 2; }
 mkdir -p "$workspace"
+# Bind the real directory, not a symlink the caller happened to pass, so the
+# writable-path checks below compare against the path that is actually mounted.
+workspace=$(cd "$workspace" && pwd -P)
 opts=(
   --ro-bind /usr /usr
   --ro-bind /lib /lib
@@ -44,8 +50,31 @@ else
     case $path in
       /* | *..*) echo "sandbox path must stay inside the workspace: $path" >&2; exit 2 ;;
     esac
+    # Reject "." and empty components ("." alone would bind the whole
+    # workspace writable, defeating the narrowing) and any symlink
+    # component: a link inside the workspace can point outside it, and
+    # mkdir/bind would silently follow it there.
+    prefix=
+    old_ifs2=$IFS
+    IFS=/
+    for part in $path; do
+      case $part in
+        '' | .) echo "sandbox path must stay inside the workspace: $path" >&2; exit 2 ;;
+      esac
+      prefix=${prefix:+$prefix/}$part
+      if [ -L "$workspace/$prefix" ]; then
+        echo "sandbox path must not cross a symlink: $path" >&2; exit 2
+      fi
+    done
+    IFS=$old_ifs2
     mkdir -p "$workspace/$path"
-    opts+=(--bind "$workspace/$path" "/workspace/$path")
+    # Belt and braces: the created folder must resolve inside the workspace.
+    resolved=$(cd "$workspace/$path" && pwd -P)
+    case $resolved in
+      "$workspace"/*) ;;
+      *) echo "sandbox path must stay inside the workspace: $path" >&2; exit 2 ;;
+    esac
+    opts+=(--bind "$resolved" "/workspace/$path")
   done
   IFS=$old_ifs
 fi
@@ -54,13 +83,27 @@ if [ "${MUTE_SANDBOX_NETWORK:-0}" = "1" ]; then
 fi
 path="/usr/bin:/bin"
 if [ -n "$tool_root" ]; then
+  # Mount the real tool root, not a symlink, so what is mounted read-only is
+  # the directory the caller named at launch time.
+  tool_root=$(cd "$tool_root" && pwd -P) || { echo "tool root does not exist" >&2; exit 2; }
   opts+=(--ro-bind "$tool_root" /opt/tools)
   path="/opt/tools/bin:$path"
 fi
+# The sandboxed command gets a fixed, minimal environment. Without
+# --clearenv it would inherit the host process environment wholesale,
+# including any secrets present there; MUTE_SANDBOX_* are host-side controls
+# and must not leak in either. Nothing is passed through implicitly: a
+# caller that needs a variable inside the box needs an explicit allowlist.
+opts+=(
+  --clearenv
+  --setenv PATH "$path"
+  --setenv HOME /workspace
+  --setenv LANG C.UTF-8
+)
 if [ -n "${MUTE_SANDBOX_SECONDS:-}" ]; then
   case $MUTE_SANDBOX_SECONDS in
     '' | *[!0-9]*) echo "MUTE_SANDBOX_SECONDS must be a whole number of seconds" >&2; exit 2 ;;
   esac
-  exec env "PATH=$path" bwrap "${opts[@]}" -- timeout -k 5 "$MUTE_SANDBOX_SECONDS" "$@"
+  exec bwrap "${opts[@]}" -- timeout -k 5 "$MUTE_SANDBOX_SECONDS" "$@"
 fi
-exec env "PATH=$path" bwrap "${opts[@]}" -- "$@"
+exec bwrap "${opts[@]}" -- "$@"
