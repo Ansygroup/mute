@@ -13,8 +13,7 @@
  *
  * Kept out of the component so every branch can be read and tested without a browser. */
 
-export type LocalModelPhase =
-  'off' | 'waiting' | 'downloading' | 'starting' | 'ready' | 'cannot-run' | 'failed';
+import type { LocalModelPhase } from './models';
 
 export type ModelNotice = {
   text: string;
