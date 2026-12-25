@@ -53,6 +53,7 @@ import { cancellationTransaction, pool, poolSize } from './db.ts';
 import { afterCommit, afterRollback, transaction } from './transaction.ts';
 import { fileBytes } from '../shared/files.ts';
 import {
+  failureLineOwed,
   laterSupersedingTurnSql,
   turnChainSql,
   withdrawnSql,
@@ -1728,6 +1729,21 @@ export async function initializeThreads() {
   await boss.createQueue(queue);
 }
 
+/**
+ * What the turn's own event says about a turn that finished without the action it was asked for.
+ * A claim with no tool behind it and an admission that it did not happen are both unfinished work,
+ * and the record says which one it was.
+ */
+function unconfirmedEvent(stored: string) {
+  try {
+    return (JSON.parse(stored) as { kind?: string }).kind === 'gave-up'
+      ? 'Turn finished without doing what it was asked to do.'
+      : 'Turn finished without a confirmed action.';
+  } catch {
+    return 'Turn finished without a confirmed action.';
+  }
+}
+
 async function finishTurn(
   client: PoolClient,
   turnId: string,
@@ -1759,7 +1775,7 @@ async function finishTurn(
       status,
       status === 'succeeded'
         ? fields.unverifiedClaim
-          ? 'Turn finished without a confirmed action.'
+          ? unconfirmedEvent(fields.unverifiedClaim)
           : 'Turn finished.'
         : status === 'waiting'
           ? 'Waiting for your input.'
@@ -1971,6 +1987,7 @@ async function failTurn(
     const turn = (
       await client.query<{
         thread_id: string;
+        source: string;
         owner_started: boolean;
         task_id: string | null;
         work: string | null;
@@ -1981,7 +1998,7 @@ async function failTurn(
         `${turnChainSql()}, origin AS (
           SELECT u.created_at,u.id FROM turns u JOIN chain c ON c.id=u.id
           ORDER BY u.created_at,u.id LIMIT 1
-        ) SELECT u.thread_id,${ownerStarted()} AS owner_started,to_jsonb(u)->>'task_id' AS task_id,
+        ) SELECT u.thread_id,u.source,${ownerStarted()} AS owner_started,to_jsonb(u)->>'task_id' AS task_id,
          COALESCE((SELECT t.title FROM tasks t WHERE t.id=(to_jsonb(u)->>'task_id')::uuid AND t.owner_id=u.owner_id),
            CASE WHEN u.source='schedule' THEN split_part(u.prompt,E'\n',1) END) AS work,
          (SELECT m.id FROM messages m LEFT JOIN turns author ON author.id=m.turn_id AND author.owner_id=m.owner_id
@@ -2019,6 +2036,7 @@ async function failTurn(
   if (!turn.owner_started && !turn.work) return true;
   if (error === interrupted && turn.handed_off) return true;
   const work = turn.owner_started && !turn.task_id ? undefined : (turn.work ?? undefined);
+  const owed = failureLineOwed({ task_id: turn.task_id, work, source: turn.source });
   const presented = modelFailure
     ? undefined
     : await present?.(
@@ -2040,7 +2058,15 @@ async function failTurn(
       ? `${body}\n\n[Change the model or check its connection in ${appPages['/settings/models']}](/settings/models).`
       : body;
   await transaction(async (client) => {
-    if ((await lockThread(client)).id !== turn.thread_id) return;
+    if ((await lockThread(client)).id !== turn.thread_id) {
+      // The turn's thread is no longer the owner's live one: they started a fresh conversation.
+      logFailure(
+        'turn_failure_thread_closed',
+        new Error('The failed turn is in a closed thread.'),
+        { threadId: turn.thread_id, turnId },
+      );
+      return;
+    }
     const current = await client.query(
       `SELECT u.id FROM turns u WHERE u.id=$1 AND u.owner_id=$2 AND u.thread_id=$3
        AND status='failed' AND error=$7
@@ -2054,11 +2080,20 @@ async function failTurn(
         turn.thread_id,
         `${failureStream}:${turnId}`,
         turn.latest_user_message_id,
-        Boolean(turn.task_id || work),
+        owed,
         error,
       ],
     );
-    if (!current.rowCount) return;
+    if (!current.rowCount) {
+      // A superseded turn, or the same failure already posted: the owner has the newer turn.
+      logFailure('turn_failure_dropped', new Error('The failure line was not owed.'), {
+        threadId: turn.thread_id,
+        turnId,
+        owed,
+        message: error,
+      });
+      return;
+    }
     const ref = { threadId: turn.thread_id, turnId, taskMessageId: turn.taskMessageId };
     const streamId = `${failureStream}:${turnId}`;
     if (failure === 'unknown' && !expected)
@@ -2081,7 +2116,17 @@ async function failTurn(
           ? await scheduleRunNotice(client, turnId, { outcome: 'failed', ...cause })
           : undefined,
       );
-  }, pool);
+  }, pool).catch((failure) => {
+    /*
+     * The turn is already failed and its record is written. A failure line that could not be
+     * written must not vanish without a trace: this is the last place that can say so.
+     */
+    logFailure('turn_failure_line_lost', failure, {
+      threadId: turn.thread_id,
+      turnId,
+      message: message.trim().slice(0, 200),
+    });
+  });
   return true;
 }
 
@@ -3961,8 +4006,16 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       }
       await failTurn(turnId, dependencies.present, presented, {
         failure,
+        /*
+         * An error that says it did not run is Mute stating a fact about the owner's own setup: a
+         * schedule with no saved instruction, a page that changed, a source that moved. Mute raised
+         * it deliberately to tell the owner what to fix, so it is not a bug to file against Mute.
+         */
         expected:
-          error instanceof ToolFailureError || error instanceof OutputLimitError || host?.expected,
+          error instanceof ToolFailureError ||
+          error instanceof OutputLimitError ||
+          host?.expected ||
+          (error as { notRun?: boolean } | null)?.notRun === true,
         type: errorType(error),
         next: alternative ?? (server ? offlineHint : undefined),
         contextExhausted: error instanceof ContextLimitError,
