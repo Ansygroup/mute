@@ -20,6 +20,7 @@ import {
 import { loadedToolsFor, rememberLoadedTools } from './loaded-tools.ts';
 import { cappedReply, stopsAtCap, turnCallCap } from './turn-calls.ts';
 import { turnCallBudget } from '../../shared/turn-budget.ts';
+import type { BatchCall } from '../../shared/batch-approval.ts';
 import { JobBudgetSpent } from '../../shared/job-budget.ts';
 import { workspaceFailure } from '../docker/command.ts';
 import { limitMessage, limitSince, providerLimits } from '../../shared/provider-limit.ts';
@@ -886,6 +887,12 @@ export function createPiAgent(options: {
       let idle = false;
       let activation: ExtensionAPI | undefined;
       const early = new Map<string, Promise<AgentToolResult>>();
+      /*
+       * Every call the assistant message asked for, handed to the runtime with each of them so a
+       * step is decided as a whole before its first call runs. Unset while the message streams: a
+       * call started early happens before the rest of its step is known.
+       */
+      let step: BatchCall[] | undefined;
       const manager = ephemeral
         ? SessionManager.inMemory(directory)
         : openLocalSession(directory, input.contextRestart);
@@ -1140,7 +1147,7 @@ export function createPiAgent(options: {
                       }),
                 };
               },
-              { nested: id.includes('/') },
+              { nested: id.includes('/'), ...(step && !id.includes('/') ? { step } : {}) },
             );
             return { ...result, details: result.details ?? {} };
           },
@@ -1199,7 +1206,10 @@ export function createPiAgent(options: {
                 () =>
                   (
                     started ??
-                    tool.execute(args as Record<string, unknown>, { nested: id.includes('/') })
+                    tool.execute(args as Record<string, unknown>, {
+                      nested: id.includes('/'),
+                      ...(step && !id.includes('/') ? { step } : {}),
+                    })
                   ).then((result) => ({ ...result, details: result.details ?? {} })),
                 signal,
                 id.includes('/'),
@@ -1528,7 +1538,7 @@ export function createPiAgent(options: {
                       signal,
                       id.includes('/'),
                     ),
-                  { nested: id.includes('/') },
+                  { nested: id.includes('/'), ...(step && !id.includes('/') ? { step } : {}) },
                 );
                 const usage = (result as { usage?: ModelUsage }).usage;
                 if (usage)
@@ -1883,6 +1893,7 @@ export function createPiAgent(options: {
           });
         }
         if (event.type === 'message_start' && event.message.role === 'assistant') {
+          step = undefined;
           textBlock = undefined;
           held = '';
           holding = Boolean(input.replyLanguage);
@@ -1953,6 +1964,17 @@ export function createPiAgent(options: {
           }
         }
         if (event.type === 'message_end' && event.message.role === 'assistant') {
+          step = event.message.content.flatMap((part) =>
+            part.type === 'toolCall'
+              ? [
+                  {
+                    action: part.name,
+                    args: (part.arguments ?? {}) as Record<string, unknown>,
+                  },
+                ]
+              : [],
+          );
+          if (!step.length) step = undefined;
           const overflow = isContextOverflow(event.message, model.contextWindow);
           toolCallCount = Math.max(
             1,

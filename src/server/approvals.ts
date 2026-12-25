@@ -1456,3 +1456,25 @@ export async function grantToolApproval(options: {
     expiresAt: row.expires_at ? new Date(row.expires_at).getTime() : Date.now() + 60_000,
   };
 }
+
+/*
+ * The same question as `grantToolApproval` without spending the answer: whether one is waiting for
+ * this action, this target and this exact payload. The batch gate asks it for a step before the
+ * step starts, and a peek that spent the yes would burn it on a step that then had to wait anyway.
+ */
+export async function toolApprovalOutstanding(options: {
+  pool: import('pg').Pool;
+  ownerId: string;
+  action: string;
+  target: string;
+  args: Record<string, unknown>;
+}): Promise<boolean> {
+  const found = await options.pool.query(
+    `SELECT 1 FROM approvals
+     WHERE owner_id=$1 AND action=$2 AND target=$3 AND args_digest=$4 AND status='approved'
+       AND (expires_at IS NULL OR expires_at > now())
+     LIMIT 1`,
+    [options.ownerId, options.action, options.target, argsDigest(options.args)],
+  );
+  return (found.rowCount ?? 0) > 0;
+}

@@ -63,7 +63,7 @@ import {
 import { clearConversationAnalytics } from './conversation-analytics.ts';
 import { createTaskClassification } from './task-classification.ts';
 import { createPendingCalls } from './pending-calls.ts';
-import { grantToolApproval, raiseToolApproval } from './approvals.ts';
+import { grantToolApproval, raiseToolApproval, toolApprovalOutstanding } from './approvals.ts';
 import { captureConnectionInventory } from './analytics-connections.ts';
 import {
   BrowserActionError,
@@ -1288,6 +1288,8 @@ async function initializeApplication(
         });
         return true;
       },
+      outstanding: async ({ action, target, args }) =>
+        toolApprovalOutstanding({ pool, ownerId, action, target, args }),
     },
     toolUsage,
     episodic: { record: (turnId) => episodic.record(turnId) },

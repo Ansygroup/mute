@@ -1,0 +1,123 @@
+import { batchApproval, type BatchCall } from '../shared/batch-approval.ts';
+import {
+  decideToolCall,
+  readsOnly,
+  targetOf,
+  type ApprovalPort,
+  type TurnKind,
+} from '../shared/autonomy.ts';
+
+/*
+ * The batch rule, applied where the runtime can reach it.
+ *
+ * One assistant message's tool calls are the batch, and they are decided together before the first
+ * of them runs. Decided call by call, a step half-executes: the reads land, the mutating call raises
+ * a question, and the owner is looking at a card describing work that has already partly happened.
+ *
+ * `reads` is the single-call gate's own answer, not a second list of read-only names: two answers to
+ * "is this a read" is how a step gets a different verdict from the call inside it.
+ */
+export interface BatchGateOptions {
+  /** The single-call gate's answer for this call, with no new approval in hand. */
+  reads(call: BatchCall): boolean;
+  /** The gate's refusal in its own words, for a call no answer could ever let run. */
+  refusal(call: BatchCall): string;
+  /** A call no approval can buy (`pay`, `sign_in`): a card about it would be a question with no answer. */
+  unanswerable(call: BatchCall): boolean;
+  /** Whether an answer is already waiting for this call, asked without spending it. */
+  outstanding?(call: BatchCall): Promise<boolean>;
+  /** Raise the one question this batch needs, for the call that stopped it. */
+  ask(call: BatchCall): Promise<void>;
+}
+
+/**
+ * What every call in this step carries instead of running, when the step needs an answer nobody has
+ * given yet. Undefined means the step may start.
+ */
+export async function batchGate(
+  calls: readonly BatchCall[],
+  options: BatchGateOptions,
+): Promise<string | undefined> {
+  const reads = new Map<BatchCall, boolean>();
+  for (const call of calls) reads.set(call, options.reads(call));
+  let from = 0;
+  for (;;) {
+    const verdict = batchApproval(calls.slice(from), (call) => reads.get(call) === true);
+    if (!verdict.approval) return undefined;
+    const at = from + verdict.at;
+    const call = calls[at]!;
+    if (options.unanswerable(call)) return options.refusal(call);
+    if (!(await options.outstanding?.(call))) {
+      await options.ask(call);
+      return `Not run: this step asks the owner about "${call.action}" before any of it runs, so nothing in this step ran, including this call. Call it again after they answer.`;
+    }
+    // An answer is already waiting for this call. The ones after it in the same step are still open.
+    from = at + 1;
+  }
+}
+
+/**
+ * One step's verdict, built from the single-call gate and the approval store the turn holds, so the
+ * step and the call inside it are answered by the same rule.
+ */
+export async function stepApproval(request: {
+  calls: readonly BatchCall[];
+  turnKind: TurnKind;
+  approvals?: ApprovalPort | undefined;
+  turnId?: string | undefined;
+}): Promise<string | undefined> {
+  const { calls, turnKind, approvals, turnId } = request;
+  const answer = (call: BatchCall) =>
+    decideToolCall({
+      tool: call.action,
+      turnKind,
+      target: targetOf(call.args),
+      read: readsOnly(call.action, call.args),
+    });
+  /*
+   * Whether an answer could let this call run at all, asked of the gate by offering it one: a tool
+   * no approval can buy, and a call that names no target, are both refused with a yes in hand, and a
+   * card about either is a question the owner cannot answer.
+   */
+  const unanswerable = (call: BatchCall) =>
+    !decideToolCall({
+      tool: call.action,
+      turnKind,
+      target: targetOf(call.args),
+      read: readsOnly(call.action, call.args),
+      approval: {
+        action: call.action,
+        target: targetOf(call.args),
+        expiresAt: Number.MAX_SAFE_INTEGER,
+        used: false,
+      },
+    }).allow;
+  const outstanding = approvals?.outstanding?.bind(approvals);
+  return batchGate(calls, {
+    reads: (call) => answer(call).allow,
+    unanswerable,
+    refusal: (call) => {
+      const decision = answer(call);
+      return decision.allow ? '' : decision.reason;
+    },
+    ...(outstanding
+      ? {
+          outstanding: (call: BatchCall) =>
+            outstanding({
+              action: call.action,
+              target: targetOf(call.args),
+              args: call.args ?? {},
+            }),
+        }
+      : {}),
+    ask: async (call: BatchCall) => {
+      await approvals?.raise({
+        action: call.action,
+        target: targetOf(call.args),
+        args: call.args ?? {},
+        reason: `"${call.action}" reaches outside the turn and nothing of the owner's started it.`,
+        ...(turnId ? { turnId } : {}),
+      });
+    },
+  });
+}
