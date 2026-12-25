@@ -75,11 +75,6 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+9 other)"
   },
   {
-    "path": ".github/workflows/local-model-gate.yml",
-    "count": 1,
-    "reason": "names the directory the runtime actually creates on disk: install.ts joins homedir() with the old name and 'local-model', so renaming it here would document a path that does not exist"
-  },
-  {
     "path": ".github/workflows/memory-curator-nightly.yml",
     "count": 2,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
