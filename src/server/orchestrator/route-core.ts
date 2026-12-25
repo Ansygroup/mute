@@ -65,6 +65,13 @@ export function parseRunRequest(body: unknown): RunRequest {
     throw new RunRequestError(
       'The dollars ceiling is a number of zero or more; zero is free-only.',
     );
+  // The route supplies no `dollarsPerToken`, so a positive dollars ceiling would
+  // cap nothing and settle every worker at $0: false assurance, refused until a
+  // priced route wires a real price in. Zero (free-only) is the honest default.
+  if (dollarsCeiling > 0)
+    throw new RunRequestError(
+      'A priced run is not wired: the dollars ceiling must be zero (free-only) until the route supplies a dollars-per-token price.',
+    );
   let tokensCeiling: number | undefined;
   if (input.tokensCeiling !== undefined) {
     if (
@@ -74,6 +81,13 @@ export function parseRunRequest(body: unknown): RunRequest {
     )
       throw new RunRequestError('The tokens ceiling, when named, is a positive number.');
     tokensCeiling = Math.floor(input.tokensCeiling);
+    // Each worker reserves at least one token, so a ceiling below the task count
+    // (including a sub-1 value that floors to zero) can only refuse every worker
+    // at the gate. That is a bad request, answered here instead of at the gate.
+    if (tokensCeiling < tasks.length)
+      throw new RunRequestError(
+        `The tokens ceiling of ${tokensCeiling} cannot start ${tasks.length} task(s); each worker reserves at least one token.`,
+      );
   }
   return { tasks, dollarsCeiling, ...(tokensCeiling === undefined ? {} : { tokensCeiling }) };
 }
@@ -111,22 +125,27 @@ export interface TurnOutcomeLike {
 export const finishedTurnStatuses = ['succeeded', 'failed', 'cancelled', 'waiting'] as const;
 
 /**
- * A finished row as an outcome. Both token columns null means the provider
- * reported no usage: that is unmeasured, never zero, so the cost gate stops
- * the run instead of pricing the worker as free. A negative or non-finite
- * count is not a measurement either.
+ * A finished row as an outcome. Either token column null means the provider
+ * reported no complete usage: that is unmeasured, never zero and never priced
+ * with the missing side counted as zero, so the cost gate stops the run instead
+ * of undercounting the worker. A negative or non-finite count is not a
+ * measurement either.
  */
 export function outcomeFromRow(row: TurnRow): TurnOutcomeLike {
+  const prompt = row.prompt_tokens;
+  const completion = row.completion_tokens;
   const measured =
-    (row.prompt_tokens !== null || row.completion_tokens !== null) &&
-    [row.prompt_tokens ?? 0, row.completion_tokens ?? 0].every(
-      (value) => Number.isFinite(value) && value >= 0,
-    );
+    prompt !== null &&
+    completion !== null &&
+    Number.isFinite(prompt) &&
+    prompt >= 0 &&
+    Number.isFinite(completion) &&
+    completion >= 0;
   return {
     status: row.status,
     text: row.text ?? '',
-    promptTokens: measured ? (row.prompt_tokens ?? 0) : 0,
-    completionTokens: measured ? (row.completion_tokens ?? 0) : 0,
+    promptTokens: measured ? (prompt ?? 0) : 0,
+    completionTokens: measured ? (completion ?? 0) : 0,
     ...(measured ? {} : { unmeasured: true }),
   };
 }

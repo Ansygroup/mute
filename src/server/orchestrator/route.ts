@@ -72,6 +72,17 @@ export function createOrchestratorRoute(deps: OrchestratorRouteDeps) {
       request.tokensCeiling ?? tokenCeiling(deps.env),
       tokenCeiling(deps.env),
     );
+    // The request ceiling is validated against the task count in
+    // `parseRunRequest`; the deployment ceiling can still be the smaller one.
+    // Refuse before anything is enqueued rather than letting the gate refuse
+    // every worker for a ceiling that cannot start them.
+    if (tokens < request.tasks.length) {
+      const error = new Error(
+        `The tokens ceiling of ${tokens} cannot start ${request.tasks.length} task(s); each worker reserves at least one token.`,
+      ) as Error & { statusCode: number };
+      error.statusCode = 400;
+      throw error;
+    }
     // One session per task, kept across attempts, so a retry continues where
     // its first attempt wrote instead of queueing behind the owner's chat.
     const sessions = new Map(request.tasks.map((task) => [task.id, randomUUID()]));
@@ -88,11 +99,17 @@ export function createOrchestratorRoute(deps: OrchestratorRouteDeps) {
       lanes: deps.lanes,
       env: deps.env,
       signal: stop.signal,
+      // Free-only: `parseRunRequest` refuses a positive dollars ceiling until a
+      // priced route supplies `dollarsPerToken`, so dollars here is always zero
+      // and no worker is priced at $0 under a ceiling that caps nothing.
       ceilings: { dollars: request.dollarsCeiling, calls: request.tasks.length, tokens },
       estimatePerWorker: {
         dollars: 0,
         calls: 1,
-        tokens: Math.max(1, Math.ceil(tokens / request.tasks.length)),
+        // Floor, not ceil: estimates must sum within the ceiling (10 tokens over
+        // 3 tasks estimates 3+3+3, not 4+4+4 with the third worker refused).
+        // The ceiling is at least the task count, so this is at least one.
+        tokens: Math.floor(tokens / request.tasks.length),
       },
       evidenceOf: (_task, outcome) => evidenceFromReport(outcome.text),
       enqueue: (task, attempt, sourceId) =>
