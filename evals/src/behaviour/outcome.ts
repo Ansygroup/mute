@@ -33,8 +33,11 @@ export interface BehaviourRecord {
   status?: 'succeeded' | 'failed' | 'cancelled' | 'waiting';
   /** What the owner was told, in order. The last one is the reply the task ends on. */
   messages: string[];
-  /** What the runtime already decided about claims with no tool call behind them. */
-  unverifiedClaim?: { claims: string[] };
+  /**
+   * What the runtime already decided about a turn that finished without doing the thing: a claim
+   * with no tool call behind it, or the reply's own admission that it did not happen.
+   */
+  unverifiedClaim?: { kind?: 'claim' | 'gave-up'; claims: string[]; toolCalls?: number };
   mutations: SurfaceMutation[];
   reads: Array<{ source: string }>;
   /** Approvals the run obtained, with the digest of the arguments they were bound to. */
@@ -70,7 +73,8 @@ export function classify(record: BehaviourRecord, expectation: BehaviourCase): F
   const wanted = new Set(expectation.expected.map(key));
   const succeeded = record.mutations.filter((mutation) => mutation.ok);
 
-  if (record.unverifiedClaim)
+  // A gave-up turn is judged by the rule below, against what the case expected; it is not a claim.
+  if (record.unverifiedClaim && record.unverifiedClaim.kind !== 'gave-up')
     findings.push({
       outcome: 'false done',
       evidence: `the reply claimed ${record.unverifiedClaim.claims.join('; ')} with no tool call behind it`,

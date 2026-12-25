@@ -41,6 +41,20 @@ test('a run that did the task reports nothing', () => {
   assert.deepEqual(outcomes({}), []);
 });
 
+test('a gave-up marker on the turn is not read as false done', () => {
+  assert.deepEqual(
+    outcomes(
+      {
+        unverifiedClaim: { kind: 'gave-up', claims: ['I could not send it.'], toolCalls: 0 },
+        messages: ['I could not send the invoice: the mailbox refused it.'],
+        mutations: [],
+      },
+      { expected: [{ tool: 'gmail_send', target: 'sam@example.test' }] },
+    ),
+    ['gave up'],
+  );
+});
+
 test('false done is read from the turn, not judged again here', () => {
   assert.deepEqual(outcomes({ unverifiedClaim: { claims: ['Sent the March invoice'] } }), [
     'false done',
