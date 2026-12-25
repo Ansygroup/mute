@@ -9271,16 +9271,16 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await render({ requestedMessage: { id: 'synthetic-send', text: 'Synthetic request' },
           refresh: () => new Promise(resolve => { releaseRefresh = resolve; }) });
         await settle(() => messageRequest && document.querySelector('.message-user'));
-        assert.equal(document.querySelector('.thinking .sr-only')?.textContent, 'Working…');
+        assert.equal(document.querySelector('.thinking .live-line-current')?.textContent, 'Working…');
         await act(async () => releaseMessage(Response.json({
           messageId: messageRequest.clientMessageId, turnId: activity.turnId,
         })));
         await settle(() => releaseRefresh);
-        assert.equal(document.querySelector('.thinking .sr-only')?.textContent, 'Working…');
+        assert.equal(document.querySelector('.thinking .live-line-current')?.textContent, 'Working…');
         state = { ...state, activity: [activity] };
         await act(async () => releaseRefresh());
         await render();
-        assert.equal(document.querySelector('.thinking .sr-only')?.textContent, 'Working…');
+        assert.equal(document.querySelector('.thinking .live-line-current')?.textContent, 'Working…');
         const stop = document.querySelector('[aria-label="Stop all work"]');
         assert.ok(stop && !stop.disabled);
         await act(async () => stop.click());
@@ -9293,8 +9293,8 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
           await render();
           if (line) assert.ok(document.querySelector('.thinking')?.textContent?.includes(line));
           else {
-            assert.equal(document.querySelector('.thinking .sr-only')?.textContent, 'Working…');
-            assert.ok(document.querySelector('.thinking .working-text [aria-hidden="true"]')?.textContent.trim());
+            assert.equal(document.querySelector('.thinking .live-line-current')?.textContent, 'Working…');
+            assert.ok(document.querySelector('.thinking .working-text .live-line-current')?.textContent.trim());
           }
           assert.ok(document.querySelector('[aria-label="Stop all work"]'));
         }
@@ -9306,12 +9306,12 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.ok(document.querySelector('[aria-label="Stop all work"]'));
         state = { ...state, activity: [activity, task] };
         await render();
-        assert.equal(document.querySelector('.thinking .sr-only')?.textContent, 'Working…');
+        assert.equal(document.querySelector('.thinking .live-line-current')?.textContent, 'Working…');
         assert.ok(!document.querySelector('.thinking').textContent.includes('hotel'));
         state = { ...state, activity: [{ ...activity, doing: 'tool', app: 'example.test', step: 'Comparing prices',
           quietSince: new Date(Date.now() - 150_000).toISOString(), received: true }] };
         await render();
-        assert.equal(document.querySelector('.thinking .working-text')?.textContent, 'Comparing prices · example.test · 2 min');
+        assert.equal(document.querySelector('.thinking .working-text .live-line-current')?.textContent, 'Comparing prices · example.test · 2 min');
         assert.ok(document.querySelector('.thinking .working-receipt'));
         state = { ...state, activity: [{ ...activity, background: true }] };
         await render();
@@ -9326,7 +9326,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.ok(!document.querySelector('.thinking').textContent.includes('hotel'));
         const history = document.querySelector('.thinking details');
         assert.equal(history.open, false);
-        assert.deepEqual(Array.from(history.querySelectorAll('ol > li'), entry => entry.textContent), ['Read the synthetic report']);
+        assert.deepEqual(Array.from(history.querySelectorAll('ol > li'), entry => entry.querySelector('.step-text')?.textContent), ['Read the synthetic report', 'Comparing flight prices']);
         assert.equal(document.querySelector('[role="status"] [role="status"]'), null);
         await act(async () => history.querySelector('summary').click());
         await settle(() => history.open);
@@ -9752,6 +9752,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.window.navigator });
       window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
       window.HTMLElement.prototype.getClientRects = function() { return [{ top: 0, bottom: 40, left: 0, right: 640 }]; };
+      window.HTMLElement.prototype.scrollTo = function() {};
       let preferences = { quietHoursEnabled: true, quietStart: '22:00', quietEnd: '08:00',
         proactivePaused: true, locale: 'en-GB', timeZone: 'Europe/Lisbon', hourCycle: 'h23', speechReply: 'auto', speechVoice: null };
       globalThis.fetch = async (path, options = {}) => {
@@ -9777,6 +9778,14 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const settle = () => act(async () => { await new Promise(resolve => requestAnimationFrame(resolve)); });
       const button = (text, scope = document) => [...scope.querySelectorAll('button')]
         .find(item => item.textContent.trim() === text);
+      // The clock's Automatic button now names the clock it resolved to ("Automatic (12-hour)"),
+      // so a plain text match finds the time zone's Automatic instead. Scope to the Clock group.
+      const clockButton = (text) => {
+        const group = [...document.querySelectorAll('.settings-segmented')]
+          .find(item => document.getElementById(item.getAttribute('aria-labelledby'))?.textContent === 'Clock');
+        return [...(group?.querySelectorAll('button') ?? [])]
+          .find(item => item.textContent.trim().replace(/ \(.*\)$/, '') === text);
+      };
       const click = async element => {
         assert.ok(element);
         await act(async () => element.click());
@@ -9851,7 +9860,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await click(button('24-hour'));
         assert.equal(field('From hours')?.value, '11');
         assert.equal(period('From'), null);
-        await click(button('Automatic'));
+        await click(clockButton('Automatic'));
         assert.equal(field('Until hours')?.value, '23');
         assert.equal(period('Until'), null);
         await replacePreferences({ locale: 'en-US' });
