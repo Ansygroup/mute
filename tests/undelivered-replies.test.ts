@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  deliveryNote,
+  deliveryView,
   replyExcerpt,
   undeliveredLine,
   undeliveredReplies,
@@ -67,4 +69,15 @@ test('a long reply is cut short but stays recognisable', () => {
   const excerpt = replyExcerpt('a'.repeat(200));
   assert.equal(excerpt.length, 90);
   assert.match(excerpt, /…$/);
+});
+
+test('the chat shows the note only for a reply that did not reach its channel', () => {
+  assert.deepEqual(deliveryView(null), undefined);
+  assert.deepEqual(deliveryView({ state: 'sent', reason: null }), undefined);
+  assert.deepEqual(deliveryView({ state: 'blocked', reason: 'message_changed' }), undefined);
+  assert.deepEqual(deliveryView({ state: 'uncertain', reason: 'send_not_confirmed' }), {
+    state: 'uncertain',
+    note: deliveryNote('uncertain', 'send_not_confirmed'),
+  });
+  assert.match(deliveryView({ state: 'pending', reason: null })!.note, /Not sent yet/);
 });

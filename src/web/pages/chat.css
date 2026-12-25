@@ -1708,3 +1708,14 @@ button.task-chip:is(:hover, :focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
+
+.message-delivery {
+  margin: 0 0 6px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.message-delivery[data-state='uncertain'],
+.message-delivery[data-state='blocked'] {
+  color: var(--destructive, var(--muted-foreground));
+}
