@@ -31,6 +31,7 @@ import {
   type FreeProvider,
   BILLING_COOLDOWN_MS,
   TIMEOUT_COOLDOWN_MS,
+  requestSize,
 } from '../src/server/free-tier/router.ts';
 
 // These fixtures are keyless test providers standing in for a real provider's quota and
@@ -910,14 +911,30 @@ test('every ending of the size path names its own cause and no other', async () 
   // Made to fit.
   const alone = gateway([...keyless], fetchFn);
   const noKey = await ask(alone.app, long);
-  const small = await ask(alone.app, 'hi');
   alone.handle.close();
   assert.equal(noKey.statusCode, 503);
   assert.match(noKey.json().error.message, /key/i);
   assert.match(noKey.json().error.message, /27 characters/);
   assert.doesNotMatch(noKey.json().error.message, /busy/i);
   assert.doesNotMatch(noKey.json().error.message, /shorten/i);
-  assert.equal(small.statusCode, 200, 'a request the keyless road can take is still sent');
+
+  // The road is not a blanket refusal, and the smallest request this route can carry is what says
+  // so: the JSON envelope alone - model and one message with empty content - is 62 characters,
+  // already larger than the road's 27. So no request under the ceiling can be constructed through
+  // this path, and a two-character message is not a request. Measured here rather than assumed,
+  // and the behavioural half uses a road whose ceiling is the size the envelope actually reports.
+  const smallest = JSON.stringify({ model: 'openai', messages: [{ role: 'user', content: '' }] });
+  const envelope = requestSize(smallest).chars;
+  assert.ok(
+    envelope > 27,
+    `a request under the keyless ceiling can be built: the envelope is ${envelope} characters`,
+  );
+  const road = keyless[0];
+  assert.ok(road, 'the shipped keyless record');
+  const roomy = gateway([{ ...road, requestChars: envelope }], fetchFn);
+  const sentSmall = await ask(roomy.app, '');
+  roomy.handle.close();
+  assert.equal(sentSmall.statusCode, 200, 'a request the road can take is still sent');
 
   // A key beside it: the long request is not refused at all, it goes to the road that can carry it.
   process.env.K_KEY = 'k';
