@@ -38,6 +38,9 @@ test('refuses growth and an unlisted file, and tolerates a file that fell', () =
   assert.equal(compare(measured(['a.ts', 'a.ts', 'a.ts']), allowed).raised.length, 1);
   assert.equal(compare(measured(['b.ts']), allowed).raised.length, 1);
   assert.equal(compare(measured([]), allowed).stale.length, 1);
+  // The allowlist's own text never counts: an entry whose reason spells the paths it allows must not
+  // raise the ceiling it is arguing for.
+  assert.equal(compare(measured(['scripts/old-name-allowlist.json']), allowed).raised.length, 0);
 });
 
 test('a scan finds the shape in a throwaway repository and skips the rule files', () => {
