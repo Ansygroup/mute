@@ -87,11 +87,13 @@ import { messagePreview } from './message-preview.ts';
 import { validateRequestText } from './request-text.ts';
 import { createCardInteractions } from './card-interactions.ts';
 import { deliveryView } from '../shared/channel-delivery.ts';
+import { unverifiedClaimView } from '../shared/unverified-claim.ts';
 
 const messageFields = `m.id,m.role,m.text,CASE WHEN m.role='user' THEN m.display_text END AS "displayText",m.audio_caption AS "audioCaption",m.turn_id AS "turnId",m.created_at AS "createdAt",m.attachments,m.stream_id AS "streamId",m.reaction,m.assistant_reaction AS "assistantReaction",m.reply_to_message_id AS "replyToMessageId",m.suggestions,m.presentation,m.answer_choices AS "answerChoices",(${pendingAnswerChoicesSql}) AS "answerChoicesPending",
  (m.role='user' AND (m.approval_answer IS NOT NULL OR (m.question_answer IS NOT NULL AND m.text<>'' AND jsonb_array_length(m.attachments)=0))) AS "cardAnswer",
  (m.role='user' AND m.card_choice) AS "cardChoice",
  (SELECT json_build_object('state',o.state,'reason',o.reason) FROM channel_outbox o WHERE o.message_id=m.id) AS "delivery",
+ (SELECT u.unverified_claim FROM turns u WHERE u.id=m.turn_id AND u.owner_id=m.owner_id) AS "unverifiedClaim",
  CASE WHEN m.role='assistant' AND m.answer_choices IS NOT NULL THEN (SELECT json_build_object('answer',a.question_answer,'text',a.text) FROM messages a
    WHERE a.reply_to_message_id=m.id AND a.owner_id=m.owner_id AND a.role='user' AND a.question_answer IS NOT NULL AND a.text<>'' AND jsonb_array_length(a.attachments)=0 ORDER BY a.created_at,a.id LIMIT 1) END AS "choiceAnswer",
  CASE WHEN m.role='assistant' THEN (SELECT json_build_object('id',ci.id,'status',ci.status,'selectedOptionIds',ci.selected_option_ids,'validUntil',ci.valid_until) FROM card_interactions ci
@@ -198,6 +200,7 @@ type MessageRow = Omit<
   cardChoice?: boolean | null;
   retryable?: boolean | null;
   delivery?: { state: string; reason: string | null } | null;
+  unverifiedClaim?: string | null;
 };
 
 function messageView(row: MessageRow): Message {
@@ -215,6 +218,7 @@ function messageView(row: MessageRow): Message {
     cardChoice,
     retryable,
     delivery,
+    unverifiedClaim,
     work,
     ...message
   } = row;
@@ -228,6 +232,7 @@ function messageView(row: MessageRow): Message {
   // A reply the owner's channel never received says so under the message itself; a reply that
   // Arrived, or one that was replaced, has nothing to add.
   const delivered = message.role === 'assistant' ? deliveryView(delivery) : undefined;
+  const claim = message.role === 'assistant' ? unverifiedClaimView(unverifiedClaim) : undefined;
   return {
     ...message,
     ...(message.role === 'user' && typeof displayText === 'string' ? { displayText } : {}),
@@ -267,6 +272,7 @@ function messageView(row: MessageRow): Message {
     ...(cardChoice ? { cardChoice: true as const } : {}),
     ...(retryable ? { retryable: true } : {}),
     ...(delivered ? { delivery: delivered } : {}),
+    ...(claim ? { unverifiedClaim: claim } : {}),
     ...(work ? { work } : {}),
     reactions: [
       ...(message.reaction ? [{ actor: 'user' as const, reaction: message.reaction }] : []),
