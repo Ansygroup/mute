@@ -2,7 +2,7 @@ import { logFailure } from './failure-log.ts';
 import pg from 'pg';
 import { databaseUrl, ownerId } from './config.ts';
 import { episodesSchema } from './episodic-memory.ts';
-import { locksTable } from './locks.ts';
+import { locksBackfill, locksTable } from './locks.ts';
 import { preferencesTableSql, preferencesUpgradeSql } from './schema.ts';
 import { transaction } from './transaction.ts';
 
@@ -298,6 +298,10 @@ export async function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS messages_attachments ON messages USING gin (attachments jsonb_path_ops);
     CREATE INDEX IF NOT EXISTS messages_text_search ON messages USING gin (to_tsvector('english',text));
   `);
+  // Merge existing lock sentinel keys into the new lock table. Its own
+  // statement, so the source-row locks it takes end with the copy instead
+  // of being held across the schema statements above. See locks.ts.
+  await pool.query(locksBackfill);
   await pool.query(
     `UPDATE turns SET status='cancelled',finished_at=now()
      WHERE owner_id=$1 AND source='event' AND starts_with(source_id,'activity-check:') AND status='queued'`,
