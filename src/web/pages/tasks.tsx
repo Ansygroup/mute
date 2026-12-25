@@ -16,7 +16,7 @@ import type {
   WorkspaceCommand,
 } from '../../shared/contracts';
 import { taskHeadline, taskLabels } from '../../shared/task-status';
-import { taskHasNoNetwork } from '../../shared/task-limits';
+import { taskNetworkReason } from '../../shared/task-limits';
 import { WorkspaceCommandDialog, WorkspaceCommandLine } from '../components/workspace-command';
 import { pageDataCache } from '../lib/page-data-cache';
 import { api } from '../lib/api';
@@ -133,9 +133,13 @@ export function TaskCard({ task, live, number }: { task: Task; live?: Activity; 
   const when = (value: string) => formatDateTime(value, format, { weekday: true });
   const handoffMessage = task.browserHandoff ? task.questionMessageId : null;
   const startMessage = task.questionMessageId ?? task.messageId;
+  // Two different reasons leave a task without a network, and the line says which one it is: the
+  // declared list reaches nothing, or it reaches out from Mute while the task's own box stays
+  // offline. Neither sentence may stand for the other.
+  const network = taskNetworkReason(task.tools);
   const facts =
     !closed(task) &&
-    (task.waitingFor.length > 0 || task.nextCheck || task.doneWhen || taskHasNoNetwork(task.tools));
+    (task.waitingFor.length > 0 || task.nextCheck || task.doneWhen || network !== undefined);
 
   const body = (
     <>
@@ -169,10 +173,12 @@ export function TaskCard({ task, live, number }: { task: Task; live?: Activity; 
               {task.doneWhen}
             </li>
           )}
-          {taskHasNoNetwork(task.tools) && (
+          {network && (
             <li>
               <span>No network</span>
-              this task declared no tool that reaches out
+              {network === 'declared-none'
+                ? 'this task declared no tool that reaches out'
+                : 'its commands run without one: the tools it declared reach out from Mute, not from its box'}
             </li>
           )}
         </ul>

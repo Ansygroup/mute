@@ -96,21 +96,60 @@ test('sandbox limits: a task session carries the limits its tools allow', () => 
   assert.equal(quiet.environment.MUTE_SANDBOX_PATHS, undefined);
   assert.equal(quiet.timeoutMs, undefined);
 
+  // A tool that reaches out from the server asks for nothing in the box.
   const browsing = taskSandbox(['browser', 'files'], {
     paths: ['tasks/t1/drafts', 'tasks/t1/outputs'],
     seconds: 30,
   });
-  assert.equal(browsing.environment.MUTE_SANDBOX_NETWORK, '1');
+  assert.equal(browsing.environment.MUTE_SANDBOX_NETWORK, '0');
   assert.equal(browsing.environment.MUTE_SANDBOX_PATHS, 'tasks/t1/drafts:tasks/t1/outputs');
   assert.equal(browsing.environment.MUTE_SANDBOX_SECONDS, '30');
   assert.equal(browsing.timeoutMs, 30_000);
 
+  // Only a task that declared no list keeps the default, which is the one with the network.
   assert.equal(taskSandbox(undefined).environment.MUTE_SANDBOX_NETWORK, '1');
   assert.equal(cappedTimeout(600_000, 30_000), 30_000);
   assert.equal(cappedTimeout(1_000, 30_000), 1_000);
   assert.equal(cappedTimeout(undefined, 30_000), 30_000);
   assert.equal(cappedTimeout(1_000, undefined), 1_000);
 });
+
+test(
+  'sandbox limits: the box reaches the owner loopback only when a declared tool runs in the box and reaches out',
+  { skip },
+  async () => {
+    // The listener sits on the host's loopback, which is the address the owner's own services
+    // answer on. Every case below runs the same box and the same command against it; only the
+    // tool list changes, so a difference between them is the declaration and nothing else.
+    const server = createServer((socket) => socket.end());
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = (server.address() as { port: number }).port;
+    const workspace = mkdtempSync(join(tmpdir(), 'sandbox-limits-'));
+    const connect = `bash -c 'echo > /dev/tcp/127.0.0.1/${port} && echo NET-OK || echo NET-BLOCKED'`;
+    const reach = (tools: string[]) =>
+      run(workspace, ['sh', '-c', connect], taskSandbox(tools).environment);
+    try {
+      // The control: the same box does reach the listener when the environment asks for the
+      // network, so a blocked result below is the tool list's decision and not a dead listener.
+      assert.match(
+        run(workspace, ['sh', '-c', connect], { MUTE_SANDBOX_NETWORK: '1' }).stdout,
+        /NET-OK/,
+      );
+      assert.match(reach(['bash']).stdout, /NET-BLOCKED/);
+      // bash plus a tool that reaches out from the server: the case this narrows. Each of these
+      // used to attach the box to the host's network.
+      for (const name of ['browser', 'browser_run', 'apps', 'computer', 'web_search', 'codemode'])
+        assert.match(reach(['bash', name]).stdout, /NET-BLOCKED/, name);
+      // A task that declared no list keeps the default sandbox, and the default has the network.
+      assert.match(
+        run(workspace, ['sh', '-c', connect], taskSandbox(undefined).environment).stdout,
+        /NET-OK/,
+      );
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  },
+);
 
 test('sandbox limits: the default keeps the whole workspace writable', { skip }, () => {
   const workspace = mkdtempSync(join(tmpdir(), 'sandbox-limits-'));

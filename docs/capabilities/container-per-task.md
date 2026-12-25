@@ -43,8 +43,10 @@ not the path the main agent runs on, and `MUTE_TASK_CONTAINERS=off` keeps the ol
    `sha256(threadId, taskId)` cut to eight hex characters. Two tasks in one thread never share a
    container, and the same task always resolves to the same name.
 2. The network is decided at launch, not by environment. A task whose `TaskLimits.network` is false
-   is started with `--network none`; a task that declares a network tool is started on the
-   configured docker network. Changing the declared tools replaces the container; a running
+   is started with `--network none`; a task whose limits ask for the network is started on the
+   configured docker network. `TaskLimits.network` follows only a declared tool that both runs in
+   the box and reaches out from it, and no registered tool is both today, so a task with a
+   declared list launches offline. Changing the declared tools replaces the container; a running
    container is never widened.
 3. The limits also travel as container environment, so the bubblewrap path and anything reading them
    agree with the launch: `-e MUTE_SANDBOX_NETWORK=1|0`, `-e MUTE_SANDBOX_PATHS=<folders>` when the
