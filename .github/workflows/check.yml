@@ -28,6 +28,9 @@ concurrency:
 
 permissions:
   contents: read
+  # The rollup reads this run's own jobs to tell a job cancelled by a newer push from one that ran
+  # out its ceiling. GitHub reports both as `cancelled`, and only the duration separates them.
+  actions: read
 
 env:
   # Every test file boots its own server, so running them all at once on a shared
@@ -375,6 +378,16 @@ jobs:
         with:
           pattern: test-results-*
           path: shards
+      # A `cancelled` job is normally a newer push, and the rollup is right to treat it as a notice.
+      # But GitHub reports a job that runs out its `timeout-minutes` with the same conclusion, so
+      # every ceiling here was also a gate that opened silently when it ran out of time: #1478's
+      # check-desktop ran 25m15s against 25 and `check` went green. This reads the run's own job
+      # durations and this file's own ceilings, so a job added later inherits the rule untouched.
+      - name: A job cancelled at its own ceiling is a timeout, and a timeout is red
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/judge-cancelled-timeouts.mjs
       - name: Every shard can account for itself
         # The three shards are judged by what they produced, not by the conclusion of a job whose
         # last step echoed and exited 0. Run only when the shard job passed: a red shard is already
