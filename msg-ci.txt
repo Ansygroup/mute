@@ -1,0 +1,14 @@
+A dependency change now builds the Windows installer
+
+windows-build ran on a tag, on dispatch, and on a pull request only when it touched one of the
+installer's own scripts. package.json and pnpm-lock.yaml were not on that list, so a dependency
+that reaches the installer - tar unpacks the runtime pack, and the app is built from these
+manifests - could land with nothing building the thing it breaks. The first build would then be
+the tag, which is the worst moment to find out.
+
+The root and desktop manifests and lockfiles are on the path list now. docs is not: nothing in the
+documentation tree reaches the installer.
+
+The cost is real and worth stating: windows-build now runs on more pull requests, and it is the
+longest job in the repository. What it buys is the only check that can catch this class before a
+release.
