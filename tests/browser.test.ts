@@ -9138,9 +9138,26 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         const beforeTimeout = reads.length;
         await act(async () => deadline.abort(new DOMException('Synthetic deadline', 'TimeoutError')));
         assert.equal(timedOut.signal.aborted, true);
-        assert.match(app.error, /did not finish within 15 seconds/);
+        /*
+         * One stall is not a verdict any more. The read waits a second and asks again, and nothing
+         * is reported until the second attempt has stalled too - so the sentence is true only
+         * after that second deadline fires, not after the first.
+         */
+        assert.equal(app.error, '');
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 1_200));
+        });
         assert.equal(reads.length, beforeTimeout + 1);
         assert.equal(reads.at(-1).signal.aborted, false);
+        const retryDeadline = deadlines.at(-1);
+        await act(async () =>
+          retryDeadline.abort(new DOMException('Synthetic deadline', 'TimeoutError')),
+        );
+        assert.match(app.error, /did not answer/);
+        // The read retries once before it gives up, so the person waited 31 seconds, not 15. A
+        // sentence that states a number has to state the one that happened.
+        assert.doesNotMatch(app.error, /within \d+ seconds/);
+        await act(async () => event({ type: 'refresh' }));
         await complete(reads.at(-1), state([message('after-timeout', 'Synthetic reply after timeout')]));
         assert.equal(app.error, '');
         assert.ok(document.querySelector('[data-message-id="after-timeout"]'));
