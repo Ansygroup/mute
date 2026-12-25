@@ -79,5 +79,15 @@ test('the chat shows the note only for a reply that did not reach its channel', 
     state: 'uncertain',
     note: deliveryNote('uncertain', 'send_not_confirmed'),
   });
-  assert.match(deliveryView({ state: 'pending', reason: null })!.note, /Not sent yet/);
+  // A row that was just queued is a reply on its way, and the channels page has always waited a
+  // Minute before listing one: the note follows the same rule, so the two readers agree.
+  assert.equal(deliveryView({ state: 'pending', reason: null, queuedMs: 4_000 }), undefined);
+  assert.match(
+    deliveryView({ state: 'pending', reason: null, queuedMs: 120_000 })!.note,
+    /Not sent yet/,
+  );
+  assert.match(
+    deliveryView({ state: 'blocked', reason: 'reply_window_closed', queuedMs: 4_000 })!.note,
+    /only accepts replies for a while/,
+  );
 });
