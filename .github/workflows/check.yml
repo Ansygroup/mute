@@ -45,12 +45,16 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.changed.outputs.code }}
-      shard: ${{ steps.suite.outputs.shard }}
-      live: ${{ steps.suite.outputs.live }}
-      voice: ${{ steps.suite.outputs.voice }}
-      extras: ${{ steps.suite.outputs.extras }}
-      selected: ${{ steps.suite.outputs.selected }}
-      reason: ${{ steps.suite.outputs.reason }}
+      # Two steps can answer, and only the first was wired: the selector when the change is code,
+      # and the step below when it is not. A docs-only change therefore reported an empty verdict,
+      # and the rollup - rightly - refused to sanction a skip that nothing had sanctioned (#1368,
+      # #1356). Each verdict falls back to the step that speaks for a change that is not code.
+      shard: ${{ steps.suite.outputs.shard || steps.none.outputs.shard }}
+      live: ${{ steps.suite.outputs.live || steps.none.outputs.live }}
+      voice: ${{ steps.suite.outputs.voice || steps.none.outputs.voice }}
+      extras: ${{ steps.suite.outputs.extras || steps.none.outputs.extras }}
+      selected: ${{ steps.suite.outputs.selected || steps.none.outputs.selected }}
+      reason: ${{ steps.suite.outputs.reason || steps.none.outputs.reason }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -79,9 +83,14 @@ jobs:
         if: always() && steps.changed.outputs.code != 'true'
         run: |
           # Not code: every heavy job skips, and the rollup says so by name rather than by absence.
-          for key in shard live voice extras; do echo "$key=skip" >> "$GITHUB_OUTPUT"; done
+          # Written one key to a line, not in a loop, so the verdict this step emits can be read back
+          # out of this file by tests/scope-verdict.test.ts and compared with the job outputs above.
+          echo "shard=skip" >> "$GITHUB_OUTPUT"
+          echo "live=skip" >> "$GITHUB_OUTPUT"
+          echo "voice=skip" >> "$GITHUB_OUTPUT"
+          echo "extras=skip" >> "$GITHUB_OUTPUT"
           echo "selected=" >> "$GITHUB_OUTPUT"
-          echo "reason=not code: docs and Markdown only" >> "$GITHUB_OUTPUT"
+          echo "reason=not code: docs and Markdown only, so only the docs, format and gates jobs have anything to check" >> "$GITHUB_OUTPUT"
   # Types and lint are the two fastest, most common failures. They get their own job so
   # a broken type is reported in minutes instead of after the full database suite.
   fast:
