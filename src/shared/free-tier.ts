@@ -56,6 +56,93 @@ const loopbackHosts = new Set(['127.0.0.1', 'localhost', '[::1]']);
  * normalisation (lowercase host, trailing slashes removed) and requires a full
  * match, so a paid endpoint that merely shares a prefix is never treated as free.
  */
+/**
+ * What the owner reads when the request is larger than every road the free tier has.
+ *
+ * This is not a provider being busy, and it must never say so: nothing about waiting changes the
+ * size of a request, so "try again in five minutes" sends the person to wait for a condition that
+ * will never come. Measured 2026-12-24 on a keyless build: the request was 4,990 characters, the
+ * only keyless road takes 27, and the app said every provider was busy.
+ */
+/**
+ * Row 0: no key at all, and the free road refuses the size.
+ *
+ * The binding constraint here is the missing key, not the length. Nothing this person could shorten
+ * fits in the free road's ceiling, so "your request was 4,990 characters" would invite an action
+ * that cannot succeed, which is the same defect as "try again in five minutes" in better-sounding
+ * words. So the sentence names the key and the local model first, and gives the road's ceiling as
+ * the second clause: it is why the free road refused, not an instruction.
+ */
+export function noKeyForSizeBody(
+  largest: { name: string; requestChars: number } | undefined,
+  local: boolean,
+) {
+  const road = largest
+    ? `The free road takes ${largest.requestChars} characters, so a request this size cannot go through it.`
+    : 'The free roads take less than this request, so it cannot go through them.';
+  return {
+    error: {
+      message: `No provider that can answer is available without a key: add a key in Settings${
+        local ? ', or use the local model' : ''
+      }. ${road}`,
+      type: 'service_unavailable',
+      code: 'no_key',
+    },
+  };
+}
+
+/**
+ * The size half of a refusal, so every sentence that names the size names it the same way. The
+ * largest road is named only when one publishes a ceiling: a number nobody measured is worse than
+ * no number, because it reads like a measurement.
+ */
+export function sizeRefusalPhrase(
+  chars: number,
+  largest?: { name: string; requestChars: number },
+): string {
+  const size = chars.toLocaleString('en-US');
+  return largest
+    ? `${size} characters, and the largest free road, ${largest.name}, takes ${largest.requestChars}`
+    : `${size} characters, and no free road takes one that large`;
+}
+
+export function sizeRefusalBody(chars: number, largest?: { name: string; requestChars: number }) {
+  return {
+    error: {
+      message: `That request was ${sizeRefusalPhrase(chars, largest)}, so it was not sent. Add a key in Settings, shorten the message, or attach the content as a file and ask again.`,
+      type: 'request_too_large',
+      code: 'too_large',
+    },
+  };
+}
+
+/**
+ * Some roads refused the size, and the roads that fit are busy.
+ *
+ * Both halves are true and neither one alone is the answer: waiting clears the road that fits and
+ * does nothing about the size, and shortening the message gives the next turn a road that is not
+ * cooling. The wait is quoted only when the provider named it (`wait` is absent otherwise), because
+ * our own cooldown default is a guess about a window nobody announced, and "about five minutes"
+ * invented is the defect this sentence exists to fix, in better-sounding words.
+ */
+export function sizeRefusalWhileBusyBody(
+  chars: number,
+  largest: { name: string; requestChars: number } | undefined,
+  wait: { minutes: number } | undefined,
+) {
+  return {
+    error: {
+      message: `That request was ${sizeRefusalPhrase(chars, largest)}, so the roads that could have answered it will refuse it however long you wait. ${
+        wait
+          ? `The road that fits is busy right now and is free again in about ${wait.minutes} minute${wait.minutes === 1 ? '' : 's'}.`
+          : 'The road that fits is in use right now and will clear on its own.'
+      } Shorten the message, or attach the content as a file, to give the next turn another road.`,
+      type: 'service_unavailable',
+      code: 'too_large_busy',
+    },
+  };
+}
+
 export function isFreeTierBaseUrl(value: unknown, ownOrigin?: string): boolean {
   if (typeof value !== 'string' || !value) return false;
   const normalize = (url: string): string | undefined => {

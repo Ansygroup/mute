@@ -268,6 +268,56 @@ test('a chain that is cooling says how long, not to add a key', async () => {
   handle.close();
 });
 
+/*
+ * The mixed case: a road refused the size, and the only road that fits is cooling. Measured
+ * 2026-12-24 on a keyless build, the request was 4,990 characters, the only keyless road takes 27,
+ * and the app said every provider was busy and to try again in five minutes. Nothing was busy and
+ * no wait would have made the request smaller, so the sentence has to carry both facts.
+ */
+const tooLong = { model: 'anything', messages: [{ role: 'user', content: 'x'.repeat(600) }] };
+const tinyRoad: FreeProvider = {
+  name: 'tiny-road',
+  baseUrl: 'http://t',
+  model: 't-1',
+  trainingPolicy: 'no',
+  requestChars: 27,
+  carriesTurn: false,
+};
+
+test('a request the free roads cannot take, with only a cooling road left, names both causes', async () => {
+  const fetchFn = (async () => okResponse('a-keyless')) as unknown as typeof fetch;
+  const { app, handle } = gateway([tinyRoad, A], fetchFn);
+  const route = pickRoute([A], handle.state, Date.now())!;
+  recordOutcome(handle.state, route, { ok: false, status: 500 }, Date.now());
+  const answer = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: tooLong,
+  });
+  handle.close();
+  assert.equal(answer.statusCode, 503);
+  assert.match(answer.body, /characters/);
+  assert.match(answer.body, /takes 27/, 'the size is named with the ceiling that refused it');
+  assert.match(answer.body, /will clear on its own/, 'no wait was named, so none is quoted');
+  assert.doesNotMatch(answer.body, /about \d+ minute/, 'an invented window is the defect itself');
+});
+
+test('the wait is quoted when the provider named it, and never without the size', async () => {
+  const fetchFn = (async () => okResponse('a-keyless')) as unknown as typeof fetch;
+  const { app, handle } = gateway([tinyRoad, A], fetchFn);
+  const route = pickRoute([A], handle.state, Date.now())!;
+  recordOutcome(handle.state, route, { ok: false, status: 429, retryAfterMs: 300_000 }, Date.now());
+  const answer = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: tooLong,
+  });
+  handle.close();
+  assert.equal(answer.statusCode, 503);
+  assert.match(answer.body, /characters/);
+  assert.match(answer.body, /free again in about 5 minutes/, 'the provider named this window');
+});
+
 // The caller sees the same 503 either way, so the log is the only place a cold connection can be
 // Told apart from a starving one.
 test('the log names a cooling wait instead of blaming the request', async () => {

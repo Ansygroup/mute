@@ -22,6 +22,7 @@ import {
   type FreeProvider,
   type Route,
   type RouterState,
+  soonestReported,
 } from './router.ts';
 import { chainForDifficulty, freeTierChain } from './providers.ts';
 import { roadBudget } from './budget.ts';
@@ -33,6 +34,12 @@ import { requestDifficulty } from '../../shared/request-difficulty.ts';
 import { createMemoryStore, type FreeTierStore } from './state-store.ts';
 import { noteProviderLimit } from '../../shared/provider-limit.ts';
 import { REQUEST_OVER_BUDGET, fitRequestBody } from '../../shared/request-budget.ts';
+import {
+  noKeyForSizeBody,
+  sizeRefusalBody,
+  sizeRefusalPhrase,
+  sizeRefusalWhileBusyBody,
+} from '../../shared/free-tier.ts';
 import { finalProviderBody } from '../../shared/provider-request.ts';
 
 /**
@@ -93,13 +100,23 @@ export const maxProvidersPerRequest = 2;
  * The refusal after every road has been tried: which roads, in order, and the wait if one named
  * one. The owner reads this, so it states what happened instead of apologising for it.
  */
-export const triedBody = (tried: readonly string[], coolingFor: number) => ({
+export const triedBody = (
+  tried: readonly string[],
+  coolingFor: number,
+  size?: { chars: number; largest?: { name: string; requestChars: number }; roads: number },
+) => ({
   error: {
     message: tried.length
       ? `Every provider was tried once and none answered: ${tried.join(', then ')}.${
+          size
+            ? ` This request was ${sizeRefusalPhrase(size.chars, size.largest)}, so ${size.roads} free road${size.roads === 1 ? '' : 's'} could not take it and ${size.roads === 1 ? 'was' : 'were'} never asked.`
+            : ''
+        }${
           coolingFor > 0
             ? ` Every provider that can answer is busy right now. Try again in about ${Math.ceil(coolingFor / 60_000)} minute${Math.ceil(coolingFor / 60_000) === 1 ? '' : 's'}.`
-            : ' Add a key in Settings to give the next turn another road.'
+            : size
+              ? ' Shorten the message to give the next turn another road, or add a key in Settings.'
+              : ' Add a key in Settings to give the next turn another road.'
         }`
       : 'Nothing could answer this message: no provider that may see this conversation is available.',
     type: 'service_unavailable',
@@ -987,6 +1004,46 @@ export function registerFreeTierGateway(
       console.warn(
         `[free-tier] skipped for size: ${tooBig.map(([name, reason]) => `${name} (${reason})`).join('; ')}`,
       );
+    // Every road refused the request on its size. That is not a provider being busy and the answer
+    // must not say it is: no wait makes a request smaller. The sentence names the size and the
+    // largest road, which are the two numbers that make the next step obvious.
+    if (chain.length && tooBig.length === chain.length) {
+      const largest = chain
+        .filter((provider) => provider.requestChars)
+        .sort((a, b) => (b.requestChars ?? 0) - (a.requestChars ?? 0))[0];
+      const ceiling = largest
+        ? { name: largest.name, requestChars: largest.requestChars! }
+        : undefined;
+      /*
+       * With no key at all, the missing key is the constraint and the size is only why the free
+       * road could not stand in for it: a person who cannot shorten a request into 27 characters is
+       * being sent to do something that cannot work. Measured 2026-12-25 on a keyless install.
+       */
+      if (!chain.some((provider) => provider.keyEnv && providerConfigured(provider)))
+        return reply
+          .code(503)
+          .type('application/json')
+          .send(
+            noKeyForSizeBody(
+              ceiling,
+              chain.some((provider) => provider.local),
+            ),
+          );
+      return reply.code(413).type('application/json').send(sizeRefusalBody(size.chars, ceiling));
+    }
+    /*
+     * The roads that refused this request on its size, and the largest of their ceilings. They are
+     * carried into the walk below: a request the free roads cannot take used to end as "every
+     * provider is busy", which sends the owner to wait for a size that never changes.
+     */
+    const sizeRefused = chain
+      .filter((provider) => provider.requestChars && size.chars > provider.requestChars)
+      .map((provider) => ({ name: provider.name, requestChars: provider.requestChars! }));
+    const largestRefused = sizeRefused.reduce<{ name: string; requestChars: number } | undefined>(
+      (largest, road) =>
+        largest === undefined || road.requestChars > largest.requestChars ? road : largest,
+      undefined,
+    );
     const ask = newestAsk(body);
     // The class is taken once here so the routing line and the chain order agree on it.
     const askDifficulty = requestDifficulty(ask).difficulty;
@@ -1002,6 +1059,34 @@ export function registerFreeTierGateway(
       chain.filter((provider) => !requestFit(provider, size)),
     );
 
+    /*
+     * What the owner reads when the walk ends with no road left and nothing was tried. The size is
+     * named whenever a road refused it, because it is the one fact he can act on and no wait
+     * changes it; the wait is quoted only when the provider itself named the window.
+     */
+    const nothingTried = (coolingFor: number) => {
+      if (largestRefused && coolingFor > 0) {
+        const reported = soonestReported(fitting, state, Date.now());
+        return reply
+          .code(503)
+          .type('application/json')
+          .send(
+            sizeRefusalWhileBusyBody(
+              size.chars,
+              largestRefused,
+              reported === undefined
+                ? undefined
+                : { minutes: Math.max(1, Math.ceil((reported - Date.now()) / 60_000)) },
+            ),
+          );
+      }
+      if (coolingFor > 0)
+        return reply
+          .code(503)
+          .type('application/json')
+          .send(coolingBody(Math.ceil(coolingFor / 60_000)));
+      return reply.code(503).type('application/json').send(noRouteBody());
+    };
     const attempted: string[] = [];
     const requestStartedAt = Date.now();
     // One keyed retry at most per reply, taken only at the moment the reply would land on
@@ -1055,9 +1140,19 @@ export function registerFreeTierGateway(
         // Nothing was tried and nothing fits: the chain has no road for this request at all, so
         // The owner gets the sentence that names what to do about it rather than the one that
         // Describes a walk nobody took.
-        if (attempted.length === 0)
-          return reply.code(503).type('application/json').send(noRouteBody());
-        return reply.code(503).type('application/json').send(triedBody(attempted, coolingFor));
+        if (attempted.length === 0) return nothingTried(coolingFor);
+        return reply
+          .code(503)
+          .type('application/json')
+          .send(
+            triedBody(
+              attempted,
+              coolingFor,
+              largestRefused
+                ? { chars: size.chars, largest: largestRefused, roads: sizeRefused.length }
+                : undefined,
+            ),
+          );
       }
       // A personal proxy answering is a fact about the turn, so it is named in the log every time:
       // The share of replies served from a proxy rather than an official free tier is otherwise
@@ -1097,6 +1192,10 @@ export function registerFreeTierGateway(
           outcome: 'unavailable',
           durationMs: Date.now() - requestStartedAt,
         });
+        if (attempted.length === 0)
+          return nothingTried(
+            soonest !== undefined && soonest > Date.now() ? soonest - Date.now() : 0,
+          );
         if (soonest !== undefined && soonest > Date.now())
           return reply
             .code(503)

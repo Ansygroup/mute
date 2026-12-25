@@ -107,6 +107,12 @@ export interface KeyState {
   tokenDayStart: number;
   tokenDayCount: number;
   cooldownUntil: number;
+  /**
+   * The moment the provider itself said it would be back, when it said one. `cooldownUntil` also
+   * holds our own defaults, which are a guess about a window nobody named, so a sentence may only
+   * quote a wait from here: "about five minutes" invented is the same defect in better words.
+   */
+  reportedUntil?: number;
   lastStatus?: number;
   lastReason?: FailureReason;
 }
@@ -436,18 +442,25 @@ function bodyWaitMs(detail: string): number | undefined {
  * A body that names missing credit stays a billing failure even if it also asks to retry,
  * And a 402 with nothing to read stays a billing failure as the conservative default.
  */
-function rateLimitWait(outcome: Outcome, now: number): number | undefined {
+function rateLimitWait(
+  outcome: Outcome,
+  now: number,
+): { ms: number; reported: boolean } | undefined {
   const detail = outcome.detail ?? '';
   if (BILLING_BODY.test(detail)) return undefined;
+  // A wait the provider named, in its body or its retry-after, is the only one a sentence may
+  // quote back to the owner; the defaults below are ours and are marked as such.
+  const named = bodyWaitMs(detail) ?? outcome.retryAfterMs;
   if (RATE_LIMIT_BODY.test(detail))
-    return (
-      bodyWaitMs(detail) ??
-      outcome.retryAfterMs ??
-      // A keyless provider's daily cap does not clear in a minute: waiting a minute means
-      // Retrying a door that opens at midnight UTC, once per turn, all day.
-      (!outcome.keyed ? nextUtcMidnight(now) - now : QUOTA_COOLDOWN_MS)
-    );
-  return bodyWaitMs(detail) ?? outcome.retryAfterMs;
+    return {
+      ms:
+        named ??
+        // A keyless provider's daily cap does not clear in a minute: waiting a minute means
+        // Retrying a door that opens at midnight UTC, once per turn, all day.
+        (!outcome.keyed ? nextUtcMidnight(now) - now : QUOTA_COOLDOWN_MS),
+      reported: named !== undefined,
+    };
+  return named === undefined ? undefined : { ms: named, reported: true };
 }
 
 /** The next midnight UTC, in milliseconds, which is when a keyless daily cap resets. */
@@ -472,6 +485,7 @@ export function recordOutcome(
     entry.minuteCount++;
     entry.dayCount++;
     entry.cooldownUntil = 0;
+    entry.reportedUntil = undefined;
     state.accounts.delete(retiredKey(route.provider));
     entry.lastStatus = outcome.status;
     entry.lastReason = undefined;
@@ -487,6 +501,10 @@ export function recordOutcome(
     entry.lastReason = 'quota';
     entry.minuteCount = route.provider.requestsPerMinute ?? Number.MAX_SAFE_INTEGER;
     entry.cooldownUntil = now + (outcome.retryAfterMs ?? QUOTA_COOLDOWN_MS);
+    entry.reportedUntil =
+      outcome.retryAfterMs !== undefined && outcome.retryAfterMs > 0
+        ? now + outcome.retryAfterMs
+        : undefined;
     return;
   }
   if (outcome.status === 402) {
@@ -496,7 +514,8 @@ export function recordOutcome(
       // Answers `FREE_LIMIT ... Retry after 40s` with 402. Cool the key for the wait it names
       // Instead of retiring a working provider for six hours.
       entry.lastReason = 'quota';
-      entry.cooldownUntil = now + wait;
+      entry.cooldownUntil = now + wait.ms;
+      entry.reportedUntil = wait.reported ? now + wait.ms : undefined;
       return;
     }
     entry.lastReason = 'billing';
@@ -542,10 +561,32 @@ export function recordOutcome(
   if (outcome.retryAfterMs !== undefined && outcome.retryAfterMs > 0) {
     entry.lastReason = outcome.status === 0 ? 'network' : 'server';
     entry.cooldownUntil = now + outcome.retryAfterMs;
+    entry.reportedUntil = now + outcome.retryAfterMs;
     return;
   }
   entry.lastReason = outcome.status === 0 ? 'network' : 'server';
   entry.cooldownUntil = now + FAILURE_COOLDOWN_MS;
+  entry.reportedUntil = undefined;
+}
+
+/**
+ * The earliest moment a provider said it would be back, among the roads that are cooling now, or
+ * undefined when every window in force is one of our own defaults. A sentence that offers a wait
+ * may only offer one the provider actually named.
+ */
+export function soonestReported(
+  chain: readonly FreeProvider[],
+  state: RouterState,
+  now = Date.now(),
+): number | undefined {
+  let soonest: number | undefined;
+  for (const provider of chain) {
+    for (const key of providerKeys(provider)) {
+      const until = keyState(state, provider, key, now).reportedUntil ?? 0;
+      if (until > now && (soonest === undefined || until < soonest)) soonest = until;
+    }
+  }
+  return soonest;
 }
 
 /** Record the tokens one served request used, for tpm/tpd limits. */
