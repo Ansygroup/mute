@@ -16,7 +16,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, sep } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { measure, repositoryRoot } from './nod-sweep.mjs';
@@ -52,7 +52,7 @@ export function compare(measured, allowed) {
    * vaguer reasons - backwards, because the reason is the part a person reads. So it never counts
    * against itself.
    */
-  const self = relative(repositoryRoot(), allowlistPath).split(sep).join('/');
+  const self = 'scripts/old-name-allowlist.json';
   for (const { path } of measured.occurrences) {
     if (path === self) continue;
     counts.set(path, (counts.get(path) ?? 0) + 1);
