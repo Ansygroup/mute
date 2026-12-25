@@ -251,7 +251,11 @@ function messageView(row: MessageRow): Message {
             ...approvalTitle(approval.action),
             ...(approval.title ? { title: approval.title } : {}),
             ...(approval.decline ? { decline: approval.decline } : {}),
-            ...approvalContent(approval.action, approval.args),
+            ...approvalContent(
+              approval.action,
+              approval.args,
+              (approval as { details?: Record<string, unknown> }).details,
+            ),
             ...(approval.cardQuestion ? { cardQuestion: approval.cardQuestion } : {}),
           },
         }
