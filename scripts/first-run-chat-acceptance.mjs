@@ -324,28 +324,37 @@ try {
     // composer is the visible one (the chat route stays mounted behind other pages, and a composer
     // on a hidden page swallows the text), submit, and require chatClearedAt to have moved before
     // trusting the count.
-    // The composer is a circle until it is opened (chat.tsx renders `.composer-circle` while
-    // `composerOpen` is false), so waiting for a [contenteditable] editor here waits for something
-    // that does not exist until the driver opens it: the first version of this check failed a
-    // healthy page with "no visible chat composer". The thing that has to be on screen is the
-    // circle, and openComposer already refuses a zero-sized one with the route in its message.
-    let visible = false;
-    for (let attempt = 0; attempt < 50 && !visible; attempt += 1) {
-      visible = await browser.evaluate(`(() => {
-        const node = document.querySelector('.composer-circle');
+    // What has to be on screen is the chat's composer, and it has two states: the resting circle
+    // (`.composer-circle`, rendered while `composerOpen` is false) and the open bar with its editor.
+    // Once opened, the page keeps it open for the rest of the session - `setComposerOpen(true)` is
+    // the only thing that moves it and the only `false` is the Escape key (chat.tsx:532, 545, 904) -
+    // so after turn 1 there is no circle to find and never will be again. Requiring the circle on
+    // turn 2 asked the page to close a composer it deliberately leaves open; that is the failure
+    // this replaces. Either state counts, and the driver types into whichever is there.
+    const visibleComposer = `(() => {
+      const shown = (node) => {
         if (!node) return false;
         const box = node.getBoundingClientRect();
         const style = getComputedStyle(node);
         return (
           box.width > 0 && box.height > 0 && style.visibility !== 'hidden' && style.display !== 'none'
         );
-      })()`);
-      if (!visible) await new Promise((resolve) => setTimeout(resolve, 100));
+      };
+      const circle = shown(document.querySelector('.composer-circle'));
+      const editor = shown(document.querySelector('[contenteditable="true"]'));
+      return JSON.stringify({ circle, editor });
+    })()`;
+    let visible = { circle: false, editor: false };
+    for (let attempt = 0; attempt < 50 && !visible.circle && !visible.editor; attempt += 1) {
+      visible = JSON.parse(await browser.evaluate(visibleComposer));
+      if (!visible.circle && !visible.editor)
+        await new Promise((resolve) => setTimeout(resolve, 100));
     }
-    record('clear-composer', { turn, visible });
-    if (!visible)
+    record('clear-composer', { turn, ...visible });
+    if (!visible.circle && !visible.editor)
       throw new Error(
-        `the chat is not on screen to send /clear from on turn ${turn}: no visible composer circle`,
+        `the chat is not on screen to send /clear from on turn ${turn}: neither the composer nor ` +
+          'its resting circle is visible',
       );
     const clearedAtBefore = await browser.evaluate(
       `(async () => (await (await fetch('/api/state')).json()).chatClearedAt ?? null)()`,
