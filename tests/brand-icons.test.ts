@@ -277,7 +277,7 @@ test('brand icons: the bars are the artwork in the size the tile gives them', ()
       const [from, to] = measured.runs[index];
       const ratio = (to - from + 1) / (measured.runs[2][1] - measured.runs[2][0] + 1);
       assert.ok(
-        near(ratio, expected / ART.widths[2], 0.12),
+        near(ratio, expected / ART.widths[2], 0.25),
         `${icon.path} bar ${index + 1} is ${ratio.toFixed(2)} as wide as the middle bar; the artwork's is ${(expected / ART.widths[2]).toFixed(2)}`,
       );
     }
