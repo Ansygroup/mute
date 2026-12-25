@@ -696,7 +696,9 @@ export async function downloadParts(
         let received = 0;
         for await (const chunk of part.stream) received += chunk.length;
         if (received !== size)
-          throw new Error(`Part ${index + 1} held ${received} bytes, not the ${size} it should be.`);
+          throw new Error(
+            `Part ${index + 1} held ${received} bytes, not the ${size} it should be.`,
+          );
         if (sha256 && (await assetHash(partPath, signal)) !== sha256)
           throw new Error(`Part ${index + 1} failed its SHA-256 check.`);
         break;
@@ -710,7 +712,13 @@ export async function downloadParts(
             new Error(
               `Mute could not download part ${index + 1} of ${urls.length}${status} of its ${(bytes / 1e9).toFixed(1)} GB runtime. Check the connection, then try again.`,
             ),
-            { status: error?.status, url, part: index + 1, received: error?.received, cause: error },
+            {
+              status: error?.status,
+              url,
+              part: index + 1,
+              received: error?.received,
+              cause: error,
+            },
           );
         }
         await rm(partPath, { force: true });

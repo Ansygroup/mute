@@ -141,7 +141,10 @@ test('a resumed download keeps completed parts and passes its integrity check', 
   assert.deepEqual(await readFile(target), pack);
   assert.equal(counts[0] ?? 0, 0, 'a completed part must not be downloaded again');
   assert.equal(progress.at(-1), 1);
-  assert.ok(progress.every((value) => value <= 1), 'progress never exceeds the whole pack');
+  assert.ok(
+    progress.every((value) => value <= 1),
+    'progress never exceeds the whole pack',
+  );
 });
 
 test('the direct update source names part addresses, never only the unpublished file', async () => {
@@ -198,7 +201,13 @@ test('a configured source resolves the part assets a release actually publishes'
   };
   const assets = [
     { id: 1, name: 'release-win32-x64.json', size: 100, state: 'uploaded' },
-    { id: 2, name: 'mute-Setup-x64.exe', size: 10, state: 'uploaded', digest: `sha256:${digest(slices[0])}` },
+    {
+      id: 2,
+      name: 'mute-Setup-x64.exe',
+      size: 10,
+      state: 'uploaded',
+      digest: `sha256:${digest(slices[0])}`,
+    },
     ...parts.map((part, index) => ({
       id: 3 + index,
       name: part.file,

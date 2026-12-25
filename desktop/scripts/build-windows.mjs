@@ -142,7 +142,11 @@ manifest.transport = {
       end: offset + bytes - 1,
     }))
       hash.update(chunk);
-    manifest.guest.parts.push({ file: windowsRuntimePart(index), bytes, sha256: hash.digest('hex') });
+    manifest.guest.parts.push({
+      file: windowsRuntimePart(index),
+      bytes,
+      sha256: hash.digest('hex'),
+    });
   }
 }
 await writeFile(join(installedRuntime, 'manifest.json'), JSON.stringify(manifest, null, 2));

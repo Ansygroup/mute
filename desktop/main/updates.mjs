@@ -451,7 +451,10 @@ export function createUpdateSource({
           const parts = runtimeParts(manifest.runtime, () => undefined);
           for (const part of parts) {
             const item = asset(release, part.file);
-            if (item.size !== part.bytes || (part.sha256 && item.digest !== `sha256:${part.sha256}`))
+            if (
+              item.size !== part.bytes ||
+              (part.sha256 && item.digest !== `sha256:${part.sha256}`)
+            )
               throw new Error('The desktop update files do not match their metadata.');
             part.url = assetUrl(release, item);
           }
