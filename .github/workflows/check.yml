@@ -215,6 +215,11 @@ jobs:
       - name: Nothing for this shard to run
         if: needs.scope.outputs.shard == 'files' && matrix.shard != 1
         run: |
+          # A shard with nothing to do still has to say so in its own artifact. The rollup reads
+          # artifacts, and a missing one is indistinguishable from a shard that ran and vanished:
+          # that is how a38def37 reported success with tests/browser.test.ts never executed.
+          printf 'TAP version 13\n1..0 # SKIP nothing selected for this shard: %s\n' \
+            "${{ needs.scope.outputs.reason }}" > test-results.tap
           echo "shard ${{ matrix.shard }} has nothing to run: the change reaches ${{ needs.scope.outputs.reason }}"
       - name: Tests with database (shard ${{ matrix.shard }} of 3)
         # A change that reaches more than eight test files is the split it always was.
@@ -231,7 +236,9 @@ jobs:
         with:
           name: test-results-${{ matrix.shard }}
           path: test-results.tap
-          if-no-files-found: warn
+          # Not a warning: a shard that produces no results has told us nothing, and a warning in a
+          # log nobody opens is how that read as a pass.
+          if-no-files-found: error
 
   # The three suites that are not shard work: the eval harness, the shell tests and the perf report.
   # They rode inside shard 1 until 2026-12-23, and that is why shard 1 was always the job that
@@ -350,18 +357,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # The coverage check below is a script in this tree, and this job used to start from the
+      # artifacts alone. It failed on #1366 with MODULE_NOT_FOUND for exactly that reason: the guard
+      # was right and the job had nothing to run it from.
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         if: always()
         with:
           pattern: test-results-*
           path: shards
+      - name: Every shard can account for itself
+        # The three shards are judged by what they produced, not by the conclusion of a job whose
+        # last step echoed and exited 0. Run only when the shard job passed: a red shard is already
+        # named by the rollup below, and this step answers a different question - did a shard that
+        # reported success actually run anything.
+        if: always() && needs.check-shard.result == 'success' && needs.scope.outputs.shard != 'skip'
+        env:
+          SHARD: ${{ needs.scope.outputs.shard }}
+        run: node scripts/check-shard-coverage.mjs --artifacts shards --shards 3 --mode "$SHARD"
       - name: Name any suite that did not report
         if: always()
         run: |
           for entry in \
-            test-results-1/test-results.tap \
-            test-results-2/test-results.tap \
-            test-results-3/test-results.tap \
             test-results-live/live-results.tap \
             test-results-voice/voice-results.tap; do
             [ -f "shards/$entry" ] || echo "::notice::no results from ${entry%%/*}, so its skipped count is not in this ceiling"
