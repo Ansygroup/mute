@@ -554,7 +554,11 @@ test(
     await t.test('a timed-out turn records the limit even when no line is owed', async () => {
       const previousLimit = process.env.MUTE_TURN_MAX_WALL_CLOCK_MS;
       const previousObserver = inspectObserver;
-      process.env.MUTE_TURN_MAX_WALL_CLOCK_MS = '5000';
+      // Two latencies decide this case. The observer answers at 600 ms and runTurn returns as soon
+      // as it does, so the turn finishes in well under a second; the clock has to fire before that,
+      // or the row is succeeded and the assertion that it failed is false every time. 300 ms is
+      // inside the observer's 600 and leaves room for the abort to be observed.
+      process.env.MUTE_TURN_MAX_WALL_CLOCK_MS = '300';
       t.after(() => {
         if (previousLimit === undefined) delete process.env.MUTE_TURN_MAX_WALL_CLOCK_MS;
         else process.env.MUTE_TURN_MAX_WALL_CLOCK_MS = previousLimit;
