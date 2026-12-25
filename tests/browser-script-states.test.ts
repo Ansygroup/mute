@@ -47,6 +47,17 @@ test('a file:// load that finished carries no status, and none is invented for i
   assert.doesNotMatch(describeScripts([file], [{ url: file, finished: true }]), /status \d/);
 });
 
+test('a record that reports status zero and finished is loaded, not failed on status 0', () => {
+  const file = 'file:///C:/Program%20Files/Mute/resources/app/setup.js';
+  const [only] = scriptStates([file], [{ url: file, status: 0, finished: true }]);
+  assert.equal(only.state, 'loaded');
+  assert.equal(only.detail, 'no status on this scheme');
+  assert.doesNotMatch(
+    describeScripts([file], [{ url: file, status: 0, finished: true }]),
+    /failed/,
+  );
+});
+
 test('a script the page names that the browser never asked for is not attempted', () => {
   const other = 'http://127.0.0.1:4310/extra.js';
   const [only] = scriptStates([other], [{ url: setup, status: 200, finished: true }], []);

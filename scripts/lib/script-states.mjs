@@ -34,12 +34,15 @@ function stateOf(record) {
       ? { state: 'missing', detail: failure }
       : { state: 'failed', detail: failure };
   }
-  if (Number.isFinite(record.status)) {
+  if (Number.isFinite(record.status) && Number(record.status) > 0) {
     const status = Number(record.status);
     if (status >= 200 && status < 400) return { state: 'loaded', detail: `status ${status}` };
     if (status >= 400) return { state: 'missing', detail: `status ${status}` };
     return { state: 'failed', detail: `status ${status}` };
   }
+  // A status of zero is the browser saying it has no HTTP status for this load, which is what a
+  // file:// script looks like. Reading it as a status made a script that loaded print
+  // "failed (status 0)", which is the same confident-and-wrong line this module exists to replace.
   if (record.finished) return { state: 'loaded', detail: 'no status on this scheme' };
   return { state: 'no answer', detail: 'the request was sent and nothing came back' };
 }
