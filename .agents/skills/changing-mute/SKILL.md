@@ -9,7 +9,7 @@ description: Change Mute and hand the change over. Use to cut a patch against cu
 
 - `git fetch origin main` and branch from `origin/main`. A patch cut against an older main is the
   first thing a reviewer rejects.
-- One change per patch. Title it `type(scope): description` (docs/contribute/pull-requests.md, "Write
+- One change per patch. Title it `type(scope): description` (docs/src/content/docs/contribute/pull-requests.md, "Write
   the title"), and list the files it changes: a file the title does not name is its own patch
   (AGENTS.md, Rules).
 - Format what you touched: `pnpm exec prettier --write <files>`.
