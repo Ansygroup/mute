@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { commonModelProviders, modelProviderNames, modelProviders } from '../src/shared/models.ts';
 import {
   freeEndpointAction,
   freeEndpointNote,
@@ -24,6 +25,39 @@ test('a connected provider is the way on', () => {
 test('the step names a free key and where it stays', () => {
   assert.match(keyChoice.hint, /Groq/);
   assert.match(keyChoice.hint, /stays on this machine/);
+});
+
+// The step recommends Groq and the key has to be entered against a provider, so the provider it
+// names has to be one of the providers the step shows. Groq sat behind "More providers" while the
+// bubble sent people to it, and the five it did show led with a provider that needs a paid account.
+test('the provider the step names is a provider the step shows', () => {
+  const named = modelProviders.filter((provider) =>
+    keyChoice.hint.includes(modelProviderNames[provider]),
+  );
+  assert.ok(named.length, 'the hint names no provider');
+  for (const provider of named)
+    assert.ok(
+      commonModelProviders.includes(provider as never),
+      `${provider} is named by the hint but hidden behind More providers`,
+    );
+});
+
+// The step recommends the free road in words, so the list has to lead with it: Google sat first
+// while carrying a note that it needs a paid account, so the layout sent a new person the wrong way
+// past the sentence that recommended something else.
+test('the free road leads the list the step shows', () => {
+  const named = modelProviders.filter((provider) =>
+    keyChoice.hint.includes(modelProviderNames[provider]),
+  );
+  assert.ok(
+    named.includes(commonModelProviders[0] as never),
+    `the step shows ${commonModelProviders[0]} first but does not recommend it`,
+  );
+});
+
+test('every provider the step shows is a provider that exists', () => {
+  for (const provider of commonModelProviders)
+    assert.ok(modelProviders.includes(provider as never), `${provider} is not a provider`);
 });
 
 // The keyless endpoint answers 27 characters and Mute's own prompt is thousands, so a turn that
