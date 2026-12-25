@@ -1681,6 +1681,7 @@ export function createAgentBrowserComputer(options: {
         }
         if (live.watching(state.id)) await announce(state, input, gesture?.points, signal);
         if (input.action === 'click') {
+          await guardClickAmounts(state, input, signal);
           if (gesture) await movePointer(state, gesture, signal);
           else
             await command(
@@ -2247,6 +2248,45 @@ export function createAgentBrowserComputer(options: {
       amounts.set(amount, (amounts.get(amount) ?? 0) + 1);
     }
     return amounts;
+  }
+
+  /*
+   * The click that pays.
+   *
+   * The fill path compares the page's totals before it types. A click that submits afterwards is a
+   * second route to the same payment and had no comparison at all: the card could be approved at one
+   * total, the page could navigate to a review step showing another, and Place order submitted it.
+   * This compares the page's totals now against the approved set.
+   *
+   * Amounts only, and deliberately not the document: after a fill the approved document is gone, so a
+   * document check here would refuse every checkout that navigated to its review step - a guard that
+   * breaks the thing it protects. The totals are what the owner agreed to, so the totals are what
+   * this compares.
+   */
+  async function guardClickAmounts(
+    state: BrowserState,
+    input: BrowserAction,
+    signal?: AbortSignal,
+  ) {
+    const approved = state.checkoutAmounts;
+    if (!approved) return;
+    const target = input.selector ? { selector: input.selector } : { focused: false };
+    const submits = await submissionOf(state, target, false).catch(() => 'unknown' as const);
+    if (!submits) return;
+    // No devtools, no totals, and this click pays: that is an unreadable page, not a free pass.
+    const devtools = await inspector(state, signal).catch(() => undefined);
+    if (!devtools) throw new BrowserActionError('browser_card_unread');
+    try {
+      const current = await pageAmounts(devtools);
+      // A page with no total it can show is not a page this can agree about, and the click is the
+      // moment the money moves.
+      if (!current.size) throw new BrowserActionError('browser_card_unread');
+      for (const [amount, count] of current)
+        if (count > (approved.amounts.get(amount) ?? 0))
+          throw new BrowserActionError('browser_card_total');
+    } finally {
+      devtools.close();
+    }
   }
 
   async function cardDestinations(
