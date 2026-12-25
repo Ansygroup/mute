@@ -1509,20 +1509,50 @@ test('approval cards shorten long recipients and bodies, skip blank bodies and t
     is_html: true,
     body: `<style>p{color:red}</style><p>Tom &amp; Ann&#39;s <a href="https://example.test/pay">invoice</a></p>${'x'.repeat(5000)}`,
   });
-  const shownTo = long.fields![0]!.value;
+  // The Account line is first on every card, including the ones with no other field, so the
+  // recipient is the second field here.
+  const shownTo = long.fields![1]!.value;
   const kept = shownTo.split(' and ')[0]!.split(', ');
   assert.deepEqual(kept, many.slice(0, kept.length));
   assert.ok(shownTo.endsWith(` and ${many.length - kept.length} more`));
   assert.ok(long.body!.startsWith("Tom & Ann's invoice (https://example.test/pay)\n"));
   assert.equal(long.bodyCut, true);
   assert.deepEqual(approvalContent('GMAIL_SEND_EMAIL', { to: 'a@example.test', body: 'Hi' }), {
-    fields: [{ label: 'To', value: 'a@example.test' }],
+    fields: [
+      { label: 'Account', value: 'Unknown' },
+      { label: 'To', value: 'a@example.test' },
+    ],
     body: 'Hi',
   });
   assert.deepEqual(
     approvalContent('GMAIL_SEND_EMAIL', { to: 'a@example.test', body: '  ', text: 'Hi' }),
-    { fields: [{ label: 'To', value: 'a@example.test' }], body: 'Hi' },
+    {
+      fields: [
+        { label: 'Account', value: 'Unknown' },
+        { label: 'To', value: 'a@example.test' },
+      ],
+      body: 'Hi',
+    },
   );
+  // The four states the line can be in, each a different fact. Without a recorded account the pure
+  // function cannot tell which account an email would run against, and says so rather than guessing;
+  // what the confirmation recorded is the only thing it will name.
+  const accountOf = (action: string, details?: Record<string, unknown>) =>
+    approvalContent(action, { to: 'a@example.test', body: 'Hi' }, details).fields![0]!;
+  assert.deepEqual(accountOf('GMAIL_SEND_EMAIL'), { label: 'Account', value: 'Unknown' });
+  assert.deepEqual(
+    accountOf('GMAIL_SEND_EMAIL', { account: { name: 'Gmail', identity: 'ansy@example.test' } }),
+    { label: 'Account', value: 'Gmail, ansy@example.test' },
+  );
+  assert.deepEqual(accountOf('GMAIL_SEND_EMAIL', { account: { name: 'Gmail', count: 2 } }), {
+    label: 'Account',
+    value: 'Not chosen yet, 2 Gmail accounts connected',
+  });
+  assert.deepEqual(accountOf('bash'), { label: 'Account', value: 'None' });
+  assert.deepEqual(accountOf('mcp__synthetic_server__create_page'), {
+    label: 'Account',
+    value: 'Unknown',
+  });
   assert.equal(
     approvalContent('GMAIL_SEND_EMAIL', {
       to: 'a@example.test',
