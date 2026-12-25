@@ -152,12 +152,20 @@ async function lockOwner(data) {
   const lock = await readFile(join(data, 'postmaster.pid'), 'utf8').catch(() => undefined);
   if (lock === undefined) return undefined;
   const lines = lock.split('\n');
-  return { pid: Number(lines[0]), port: Number(lines[3]) };
+  return { pid: Number(lines[0]), directory: lines[1]?.trim(), port: Number(lines[3]) };
 }
 
 async function stopLeftover({ data, password, pgCtl, env, signal }) {
   const lock = await lockOwner(data);
   if (!lock) return;
+  // postmaster.pid names the data directory it belongs to. A lock copied from
+  // another directory is stale; a lock that names this directory while its
+  // process is alive is never deleted below, because removing it would let a
+  // second postmaster start on the same data.
+  if (lock.directory && resolve(lock.directory).toLowerCase() !== resolve(data).toLowerCase()) {
+    await rm(join(data, 'postmaster.pid'), { force: true });
+    return;
+  }
   for (let attempt = 0; alive(lock.pid) && attempt < 30; attempt++) {
     const client = await connect(lock.port, password, 'postgres').catch((error) => {
       if (error.code !== '57P03') return null;
@@ -183,6 +191,13 @@ async function stopLeftover({ data, password, pgCtl, env, signal }) {
     }
     await delay(1000, undefined, { signal });
   }
+  if (alive(lock.pid))
+    throw Object.assign(
+      new Error(
+        'A database process for this profile is still running and could not be verified. Close Mute and try again.',
+      ),
+      { code: 'MUTE_DATABASE_LEFTOVER_RUNNING' },
+    );
   await rm(join(data, 'postmaster.pid'), { force: true });
 }
 
@@ -254,7 +269,7 @@ export async function openDatabase({ dataRoot, resourcesPath, signal, onEvent })
       await rm(passwordFile, { force: true });
     }
   }
-  await stopLeftover({ data, password: state.password, pgCtl, env, signal }).catch(() => {});
+  await stopLeftover({ data, password: state.password, pgCtl, env, signal });
   let port;
   const start = async (abort) => {
     abort?.throwIfAborted();
@@ -314,7 +329,7 @@ export async function openDatabase({ dataRoot, resourcesPath, signal, onEvent })
       signal?.throwIfAborted();
       const details = await logTail(log);
       if (attempt < 3) {
-        await stopLeftover({ data, password: state.password, pgCtl, env, signal }).catch(() => {});
+        await stopLeftover({ data, password: state.password, pgCtl, env, signal });
         continue;
       }
       await checkSpace(root);
@@ -407,10 +422,43 @@ export async function moveDatabase({ source, target, schema, signal, space }) {
   try {
     await host.connect();
     try {
-      const copied = await host.query(
-        "SELECT EXISTS (SELECT 1 FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema')) AS value",
-      );
-      if (copied.rows[0].value) return;
+      const tableNames = async (client) =>
+        (
+          await client.query(
+            "SELECT format('%I.%I', schemaname, tablename) AS name FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema') ORDER BY 1",
+          )
+        ).rows.map((row) => row.name);
+      const existing = await tableNames(host);
+      if (existing.length) {
+        // A previous move may have copied everything and then failed before
+        // the caller could record it. That is the only case where a target
+        // that already has tables may be reported as moved: the same tables
+        // with the same row counts. Anything else is different data, and
+        // returning here would mark the guest data as moved when it was not.
+        const source = await tableNames(legacy);
+        const sameTables =
+          source.length === existing.length &&
+          source.every((name, index) => name === existing[index]);
+        let sameRows = sameTables;
+        if (sameTables)
+          for (const name of source) {
+            const [copied, original] = await Promise.all([
+              host.query(`SELECT count(*)::text AS count FROM ${name}`),
+              legacy.query(`SELECT count(*)::text AS count FROM ${name}`),
+            ]);
+            if (copied.rows[0].count !== original.rows[0].count) {
+              sameRows = false;
+              break;
+            }
+          }
+        if (sameRows) return;
+        throw Object.assign(
+          new Error(
+            'The new database already contains different data, so the saved data was not moved and is unchanged.',
+          ),
+          { code: 'MUTE_DATABASE_MOVE_TARGET_NOT_EMPTY' },
+        );
+      }
       await space?.(
         Number(
           (await legacy.query('SELECT pg_database_size(current_database())::text AS bytes')).rows[0]

@@ -7,6 +7,9 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 export function createDesktopAnalytics(path, { env = process.env } = {}) {
   let configuration;
   return () => {
+    // A disabled install gets no persistent identifier at all.
+    if (env.MUTE_ANALYTICS_ENABLED !== 'true')
+      return Promise.resolve({ enabled: false, distinctId: '' });
     configuration ??= (async () => {
       let id = env.MUTE_ANALYTICS_ID;
       if (id && !uuid.test(id)) throw new Error('The analytics installation ID is invalid.');
@@ -25,10 +28,14 @@ export function createDesktopAnalytics(path, { env = process.env } = {}) {
         if (!uuid.test(id)) throw new Error('The analytics installation ID is invalid.');
       }
       return {
-        enabled: env.MUTE_ANALYTICS_ENABLED === 'true',
+        enabled: true,
         distinctId: `local:${id.toLowerCase()}`,
       };
-    })();
+    })().catch((error) => {
+      // One transient failure must not refuse for the life of the process.
+      configuration = undefined;
+      throw error;
+    });
     return configuration;
   };
 }

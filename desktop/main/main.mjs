@@ -1766,6 +1766,10 @@ async function captureNativeAnalytics({
     const saved = await settings.get();
     if (saved.welcome?.usageData === false) deferAppOpening();
     if (appOpeningDeferred) return false;
+    // No event leaves before an explicit yes. A caller with its own verified
+    // consent (a connected server whose account allows usage data) proves it
+    // through verifyConsent; every local event needs the welcome choice.
+    if (!verifyConsent && saved.welcome?.usageData !== true) return false;
     if (verifyConsent && !(await verifyConsent())) return false;
     if (appOpeningDeferred) return false;
     const response = await fetch(`${posthogConfig.host}/i/v0/e/`, {
