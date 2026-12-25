@@ -98,8 +98,17 @@ export async function ensureModels(
   directory = modelDirectory(),
   onProgress?: (progress: number) => void,
 ): Promise<Map<string, string>> {
+  return ensureFiles(MODEL_FILES, directory, onProgress);
+}
+
+/** The same download, verify and repair path for any pinned set of files. */
+export async function ensureFiles(
+  files: readonly ModelFile[],
+  directory: string,
+  onProgress?: (progress: number) => void,
+): Promise<Map<string, string>> {
   const paths = new Map<string, string>();
-  for (const [index, file] of MODEL_FILES.entries()) {
+  for (const [index, file] of files.entries()) {
     const target = join(directory, file.name);
     if (existsSync(target)) {
       if ((await stat(target)).size !== file.bytes || (await sha256(target)) !== file.sha256) {
@@ -107,7 +116,7 @@ export async function ensureModels(
       }
     }
     if (!existsSync(target)) await download(file, target);
-    onProgress?.((index + 1) / MODEL_FILES.length);
+    onProgress?.((index + 1) / files.length);
     paths.set(file.name, target);
   }
   return paths;
