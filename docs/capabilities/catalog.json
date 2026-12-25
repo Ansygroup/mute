@@ -159,7 +159,7 @@
       "test": "free-tier-gateway",
       "measurement": "3 modules; failover measured per probe, 1 test file",
       "spec": null,
-      "testCount": 54
+      "testCount": 56
     },
     {
       "name": "Soak harness",
