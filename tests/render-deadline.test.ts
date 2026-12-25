@@ -5,6 +5,7 @@ import {
   RENDER_GRACE_MS,
   renderFailureMessage,
   renderVerdict,
+  startupRecordLine,
 } from '../desktop/main/render-deadline.mjs';
 
 // The 2026-12-25 red run: the same steps took 7.0 s to reach a listening service on a green run and
@@ -113,4 +114,22 @@ test('each failure states the interval it is about', () => {
   });
   assert.match(message, /31 seconds after the background service answered/);
   assert.doesNotMatch(message, /630 seconds after the background service answered/);
+});
+
+test('the startup record carries one full stop, not two', () => {
+  const message = renderFailureMessage({
+    listened: true,
+    waitedMs: 31_000,
+    sinceListeningMs: 31_000,
+  });
+  assert.ok(message.endsWith('.'), 'the message is a sentence');
+  const line = startupRecordLine(message);
+  assert.ok(!line.includes('..'), `the record repeats the stop: ${line}`);
+  assert.ok(line.endsWith('.'), 'the record ends in a sentence');
+  assert.equal(startupRecordLine('the window closed before it presented').endsWith('..'), false);
+});
+
+test('a question or an exclamation is an ending too', () => {
+  assert.ok(!startupRecordLine('did the window open?').includes('?.'));
+  assert.ok(!startupRecordLine('the window never opened!').includes('!.'));
 });
