@@ -173,7 +173,7 @@ import { createApiAnything } from '../providers/api-anything.ts';
 import type { FlightSearch } from '../ports/flights.ts';
 import type { SiteReads } from '../ports/site-reads.ts';
 import { createAgentRuntime } from '../runtime/index.ts';
-import { holdForModel } from '../shared/model-hold.ts';
+import { holdForModel, turnCanStart } from '../shared/model-hold.ts';
 import { releaseHeldTurns } from './thread.ts';
 import { coreSkills } from '../runtime/prompt.ts';
 import { cardStats } from '../runtime/card-stats.ts';
@@ -3812,19 +3812,16 @@ async function initializeApplication(
     configuration: () => {
       const alternative = alternativeModel(adapters.models);
       // A turn may start when the owner has a provider, or when the road on this computer has not
-      // given up: ready carries a turn, and a road that is still coming carries a message the turn
-      // path holds until it is. Both answer yes here, because this is the flag the composer reads,
-      // and a person who types while the model downloads should get a held turn with the download's
-      // own number on it rather than a disabled box. A road that is absent, off, or has stopped
-      // trying answers no. The narrower question, whether the owner has a provider of their own, is
-      // `providerConfigured` below.
+      // given up: that rule lives in `turnCanStart`, where a test can hold it. The narrower
+      // question, whether the owner has a provider of their own, is `providerConfigured` below.
       const localPhase = adapters.localModel?.status().state;
       return configuration({
         provider: adapters.model.provider,
         model: adapters.model.name,
-        llmReady:
-          adapters.model.configured ||
-          (localPhase !== undefined && !['cannot-run', 'failed', 'off'].includes(localPhase)),
+        llmReady: turnCanStart({
+          configured: adapters.model.configured,
+          local: localPhase === undefined ? undefined : { phase: localPhase },
+        }),
         modelReconnect: adapters.model.reconnect === true,
         ...(adapters.models?.current.checking ? { modelChecking: true } : {}),
         ...(adapters.model.issue ? { modelIssue: adapters.model.issue } : {}),
