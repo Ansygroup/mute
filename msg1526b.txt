@@ -1,6 +1,0 @@
-The type checker needs a declaration for the script the test reads
-
-tests/release-notes-range.test.ts imports the .mjs module, and with no declaration the typecheck
-step reports it as an implicit any: first-run failed on tests/release-notes-range.test.ts:10.
-The script stays JavaScript because the release workflow runs it under plain node; this file is
-what the checker sees.
