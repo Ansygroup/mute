@@ -124,7 +124,7 @@ async function recordedActivity(pool: Pool, turnId: string): Promise<TurnActivit
     summary: string;
     detail: string | null;
     outcome: string | null;
-    created_at: Date;
+    created_at: Date | null;
   }>(
     `SELECT type,summary,detail,outcome,created_at FROM turn_events
      WHERE turn_id=$1 ORDER BY created_at,id`,
@@ -135,6 +135,6 @@ async function recordedActivity(pool: Pool, turnId: string): Promise<TurnActivit
     summary: row.summary,
     detail: row.detail,
     outcome: row.outcome,
-    at: row.created_at.toISOString(),
+    at: row.created_at ? new Date(row.created_at).toISOString() : '',
   }));
 }
