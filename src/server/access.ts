@@ -56,7 +56,9 @@ async function localKey(dataRoot: string, name: 'access-key' | 'trace-key') {
 export const accessKey = (dataRoot: string) => localKey(dataRoot, 'access-key');
 export const traceKey = (dataRoot: string) => localKey(dataRoot, 'trace-key');
 
-export const accessCookie = (port: number) => `nod-access-${port}`;
+export const accessCookie = (port: number) => `mute-access-${port}`;
+/** Pre-detach cookie name: still read so existing sessions survive, never written. */
+export const legacyAccessCookie = (port: number) => `nod-access-${port}`;
 
 export function registerLocalAccess(
   app: FastifyInstance,
@@ -85,12 +87,13 @@ export function registerLocalAccess(
     const actual = typeof value === 'string' ? Buffer.from(value) : undefined;
     return !!actual && actual.length === expected.length && timingSafeEqual(actual, expected);
   };
-  const fromCookie = (request: FastifyRequest) =>
-    request.headers.cookie
-      ?.split(';')
-      .map((part) => part.trim())
-      .find((part) => part.startsWith(`${cookie}=`))
-      ?.slice(cookie.length + 1);
+  const legacyCookie = legacyAccessCookie(port);
+  const fromCookie = (request: FastifyRequest) => {
+    const parts = request.headers.cookie?.split(';').map((part) => part.trim()) ?? [];
+    const value = (name: string) =>
+      parts.find((part) => part.startsWith(`${name}=`))?.slice(name.length + 1);
+    return value(cookie) ?? value(legacyCookie);
+  };
   const presented = (request: FastifyRequest) =>
     desktop
       ? (request.headers['x-mute-desktop-token'] ?? fromCookie(request))
@@ -204,10 +207,10 @@ export function registerLocalAccess(
     if (!desktop && !matches((request.body as { key?: unknown } | undefined)?.key))
       return reply.code(401).send({ error: 'This link is no longer valid.' });
     return reply
-      .header(
-        'Set-Cookie',
+      .header('Set-Cookie', [
         `${cookie}=${access.key}; Path=/; HttpOnly; SameSite=Strict; Max-Age=34560000${origin?.protocol === 'https:' ? '; Secure' : ''}`,
-      )
+        `${legacyCookie}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0`,
+      ])
       .code(204)
       .send();
   });

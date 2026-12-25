@@ -464,7 +464,7 @@ export async function startNod(
     const response = await fetch(url + path, {
       method,
       headers: {
-        cookie: `nod-access-${port}=${key}`,
+        cookie: `mute-access-${port}=${key}`,
         origin: url,
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
       },
