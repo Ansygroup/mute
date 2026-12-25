@@ -31,10 +31,7 @@ test('only mute-v tags on the Ansygroup/mute channel are accepted', () => {
   assert.equal(isForbiddenUpdateHost(oldHost), true);
   assert.equal(isForbiddenUpdateHost('github.com'), false);
   // Even a configured base cannot trust the old site.
-  assert.equal(
-    trustedUpdateSource(`https://${oldHost}/releases`, `https://${oldHost}`),
-    undefined,
-  );
+  assert.equal(trustedUpdateSource(`https://${oldHost}/releases`, `https://${oldHost}`), undefined);
   assert.equal(
     trustedUpdateSource('https://updates.example.invalid/mute', 'https://updates.example.invalid'),
     'https://updates.example.invalid/mute',
