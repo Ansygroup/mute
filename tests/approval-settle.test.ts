@@ -36,12 +36,15 @@ test(
     const { transaction } = await import('../src/server/transaction.ts');
     const ownerId = 'local-development';
 
+    // One thread for the owner: threads_active_owner is unique on owner_id where archived_at is
+    // null, so a second live thread for the same owner is a constraint violation, not a second case.
+    const threadId = randomUUID();
+    await pool.query('INSERT INTO threads(id,owner_id) VALUES($1,$2)', [threadId, ownerId]);
+
     const raised = async (state: string) => {
-      const threadId = randomUUID();
       const asked = randomUUID();
       const confirmation = randomUUID();
       const session = randomUUID();
-      await pool.query('INSERT INTO threads(id,owner_id) VALUES($1,$2)', [threadId, ownerId]);
       await pool.query(
         "INSERT INTO turns(id,owner_id,thread_id,session_id,source,prompt,status) VALUES($1,$2,$3,$4,'user','may I','succeeded')",
         [asked, ownerId, threadId, randomUUID()],
