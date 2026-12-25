@@ -7,7 +7,7 @@ sidebar:
 
 Status: **design only**. The judging rule exists in code (`src/shared/stop-check.ts`). The runs that feed it do not exist yet, and nothing here was measured.
 
-The development queue lists principles P8 to P14 and says P1 to P7 are not described. This page defines P1. Idea only, code written by us.
+The [development queue](/how-it-works/development-queue-design/) lists principles P8 to P14 and says P1 to P7 are not described. This page defines P1. Idea only, code written by us.
 
 ## P1. The owner's Stop wins over everything
 
