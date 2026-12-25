@@ -1,0 +1,29 @@
+# Mute UI catalog: ar. Source of truth is en; see ../README.md.
+msgid ""
+msgstr ""
+"Language: ar\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+#, fuzzy
+msgid "Get started"
+msgstr "ابدأ الآن"
+
+#, fuzzy
+msgid "An assistant that finishes what you hand it."
+msgstr "مساعد يُنهي ما تُسنده إليه."
+
+#, fuzzy
+msgid "Takes work off your plate"
+msgstr "يُخفّف عنك العمل"
+
+#, fuzzy
+msgid "Asks before it acts"
+msgstr "يسأل قبل أن يتصرّف"
+
+#, fuzzy
+msgid "Anything that can send, spend or change something waits for your yes."
+msgstr "أي شيء قد يُرسل أو يُنفق أو يُغيّر شيئًا ينتظر موافقتك."
+
+#, fuzzy
+msgid "Keeps working while you’re away"
+msgstr "يواصل العمل أثناء غيابك"

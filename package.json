@@ -47,7 +47,8 @@
     "perf": "node scripts/perf-report.mjs",
     "measure:attachment": "tsx scripts/attachment-read-measure.ts",
     "measure:first-reply": "tsx scripts/first-reply-probe.mts --runs 3",
-    "test:shell": "bash scripts/test-parallel.sh"
+    "test:shell": "bash scripts/test-parallel.sh",
+    "i18n:check": "node scripts/i18n-check.mjs"
   },
   "dependencies": {
     "@audio/decode-mp3": "1.3.1",
