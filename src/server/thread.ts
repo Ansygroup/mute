@@ -2051,6 +2051,19 @@ async function failTurn(
     ).rows[0];
     if (!turn) return;
     await finishTurn(client, turnId, 'failed', { error, contextExhausted, stopCause });
+    /*
+     * A yes whose execution turn fails here will never run. Left alone the row keeps saying
+     * 'confirmed' for ever - not done, not refused, not uncertain - and a second request for the
+     * same action is refused because the row still looks pending. The boot sweep cannot cover this
+     * one: it runs before a restart fails the turn, and a turn that dies while the server is up
+     * never sees it at all. Settled here, in the transaction that ends the turn, the way a
+     * cancelled turn settles its own.
+     */
+    await client.query(
+      `UPDATE approvals SET status='uncertain'
+        WHERE owner_id=$2 AND execution_turn_id=$1 AND status='confirmed'`,
+      [turnId, ownerId],
+    );
     if (modelFailure) await withdraw(client, [turnId], false);
     const task = turn.task_id
       ? (
