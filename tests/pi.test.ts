@@ -8746,8 +8746,8 @@ test('a browser tool or a guide loads the tools that go with it', async (t) => {
     {
       ...browsing,
       calls: [
-        ['mute_tool_search', { query: 'nod_browser', limit: 1 }],
-        ['nod_browser', { action: 'open', url }],
+        ['mute_tool_search', { query: 'mute_browser', limit: 1 }],
+        ['mute_browser', { action: 'open', url }],
       ],
     },
     {

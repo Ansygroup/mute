@@ -6,13 +6,15 @@
  * promised sends the model looking for it again, which is a loop with nothing to show. The set
  * is kept per session instead, so a promise made in one call holds for the next.
  */
+import { canonicalToolName } from '../../shared/action-names.ts';
+
 const loaded = new Map<string, Set<string>>();
 
 const keep = 500;
 
 export function rememberLoadedTools(sessionId: string, names: Iterable<string>): void {
   const set = loaded.get(sessionId) ?? new Set<string>();
-  for (const name of names) if (name) set.add(name);
+  for (const name of names) if (name) set.add(canonicalToolName(name));
   loaded.delete(sessionId);
   loaded.set(sessionId, set);
   while (loaded.size > keep) {
@@ -23,7 +25,7 @@ export function rememberLoadedTools(sessionId: string, names: Iterable<string>):
 }
 
 export function loadedToolsFor(sessionId: string): Set<string> {
-  return loaded.get(sessionId) ?? new Set<string>();
+  return new Set([...(loaded.get(sessionId) ?? [])].map(canonicalToolName));
 }
 
 export function forgetLoadedTools(sessionId: string): void {

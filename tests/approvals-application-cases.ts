@@ -75,7 +75,7 @@ function syntheticConfirmation(input: Record<string, unknown>) {
   } else if (action === 'GMAIL_DELETE_DRAFT') {
     const to = value(target.to);
     text = `Can I permanently delete the unsent Gmail draft${subject ? ` “${subject}”` : ''}${to ? ` addressed to ${to}` : ''}${account ? ` in ${account}` : ''}?`;
-  } else if (action === 'NOD_browser') {
+  } else if (action === 'MUTE_browser') {
     const control = Array.isArray(args.control)
       ? value((args.control as Array<{ name?: unknown }>).find((item) => value(item.name))?.name)
       : '';
@@ -85,12 +85,12 @@ function syntheticConfirmation(input: Record<string, unknown>) {
     text = target.title
       ? `Can I change ${value(target.title)} on ${value(target.startsAt)} ${value(target.timeZone)} to response ${value(args.rsvp_response)}?`
       : 'Can I change this calendar event?';
-  } else if (action === 'NOD_vault_allow') {
+  } else if (action === 'MUTE_vault_allow') {
     text = `Can I use the saved sign-in for ${account || 'this account'} at ${value(args.origin)}?`;
-  } else if (action === 'NOD_memory_forget') {
+  } else if (action === 'MUTE_memory_forget') {
     text = `Can I forget the memory note ${value(args.path)}?`;
     label = 'Forget note';
-  } else if (action === 'NOD_memory_control') {
+  } else if (action === 'MUTE_memory_control') {
     text = `Can I turn memory saving ${args.enabled === false ? 'off' : 'on'}?`;
   } else {
     const operation = `${title[0]?.toLowerCase() ?? ''}${title.slice(1)}`;
@@ -294,7 +294,7 @@ export const approvalCases = inParts(
           browserWording &&
           'purpose' in input &&
           ['confirmation', 'confirmation_review'].includes(String(input.purpose)) &&
-          Object(Object(input).data).action === 'NOD_browser'
+          Object(Object(input).data).action === 'MUTE_browser'
         )
           return browserWording(input as Record<string, any>);
         if (
@@ -1340,7 +1340,7 @@ export const approvalCases = inParts(
           };
           const turn = await propose('model_select', input);
           const [card] = await approvalsFor(turn);
-          assert.equal(card.action, 'NOD_model_select');
+          assert.equal(card.action, 'MUTE_model_select');
           assert.deepEqual(models.view().selection, before);
           const response = await request('POST', '/api/messages', {
             text: 'Yes',
@@ -1989,7 +1989,7 @@ export const approvalCases = inParts(
             assert.ok(task);
             await waitFor(task.turn_id, 'waiting');
             const [first] = await approvalsFor(task.turn_id);
-            assert.equal(first.action, 'NOD_browser');
+            assert.equal(first.action, 'MUTE_browser');
             assert.equal(first.status, 'pending');
             assert.equal(clicks(), before);
             questionAfterConfirm = question;
@@ -2079,7 +2079,7 @@ export const approvalCases = inParts(
             try {
               const initial = await propose('click', { selector: '@e7' }, 'browser');
               const [first] = await approvalsFor(initial);
-              assert.equal(first.action, 'NOD_browser');
+              assert.equal(first.action, 'MUTE_browser');
               questionAfterConfirm = question;
               const accepted = await request('POST', '/api/messages', {
                 text: 'Click Authorize payment',
@@ -2439,7 +2439,7 @@ export const approvalCases = inParts(
           const held = await propose('click', { selector: '@e7' }, 'browser');
           const [card] = await approvalsFor(held);
           assert.equal(card.status, 'pending');
-          assert.equal(card.action, 'NOD_browser');
+          assert.equal(card.action, 'MUTE_browser');
           assert.equal(card.args.website, 'https://bank.example.test');
           assert.deepEqual(card.args.control, [{ role: 'button', name: 'Authorize payment' }]);
           const question = await confirmationFor(card);
@@ -3603,7 +3603,7 @@ export const approvalCases = inParts(
             };
             const turn = await propose(action, args);
             const [approval] = await approvalsFor(turn);
-            assert.equal(approval.action, `NOD_${action}`);
+            assert.equal(approval.action, `MUTE_${action}`);
             assert.equal(approval.expected_revision, 0);
             const changed = await request('PATCH', `/api/schedules/${schedule.id}`, {
               title: 'A newer synthetic reminder',
@@ -3857,7 +3857,7 @@ export const approvalCases = inParts(
             await waitFor(turn, 'waiting');
             const [approval] = await approvalsFor(turn);
             assert.equal(approval.status, 'pending');
-            assert.equal(approval.action, 'NOD_schedule_pause');
+            assert.equal(approval.action, 'MUTE_schedule_pause');
             assert.deepEqual(approval.args, { id: requestedId });
             const before = await request('GET', '/api/state');
             assert.equal(before.statusCode, 200, before.body);
@@ -3976,7 +3976,7 @@ export const approvalCases = inParts(
           await waitFor(turn, 'waiting');
           const [approval] = await approvalsFor(turn);
           assert.equal(approval.status, 'pending');
-          assert.equal(approval.action, 'NOD_schedule_pause');
+          assert.equal(approval.action, 'MUTE_schedule_pause');
           const before = (await request('GET', '/api/tasks'))
             .json<Task[]>()
             .find((task) => task.id === taskId);
@@ -5843,7 +5843,7 @@ export const approvalCases = inParts(
               'sign_in',
             );
             const [card] = await approvalsFor(held);
-            assert.equal(card?.action, 'NOD_vault_allow');
+            assert.equal(card?.action, 'MUTE_vault_allow');
             assert.equal(card.status, 'pending');
             assert.deepEqual(card.args, { origin, kind: 'sign_in', itemId: login });
             assert.equal(injected.length, before);
@@ -5942,7 +5942,7 @@ export const approvalCases = inParts(
         assert.equal(rootApproval.statusCode, 200, rootApproval.body);
         await waitFor(rootApproval.json().turnId, 'waiting');
         const [wwwCard] = await approvalsFor(rootApproval.json().turnId);
-        assert.equal(wwwCard?.action, 'NOD_vault_allow');
+        assert.equal(wwwCard?.action, 'MUTE_vault_allow');
         assert.deepEqual(wwwCard.args, { origin: destination, kind: 'sign_in', itemId: login });
         assert.equal((await approvalsFor(held))[0].status, 'completed');
         assert.equal(injected.length, before);

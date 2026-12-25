@@ -1,8 +1,9 @@
 import type { DecisionRequest } from '../ports/decisions.ts';
+import { canonicalActionName } from '../shared/action-names.ts';
 
 export function jevEffectsRequest(action: object, strict = false): DecisionRequest {
   const operations: Array<{ field: Array<string | number>; value: object }> = [];
-  const browser = (action as { name?: string }).name === 'NOD_browser';
+  const browser = canonicalActionName((action as { name?: string }).name ?? '') === 'MUTE_browser';
   function visit(value: unknown, field: Array<string | number>, depth: number) {
     if (!value || typeof value !== 'object') return;
     if (depth > 16) throw new Error('The trust operation is too deep to check.');

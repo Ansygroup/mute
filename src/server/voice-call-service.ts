@@ -15,7 +15,7 @@ export function voiceCallsEnabled(env: Record<string, string | undefined> = proc
 }
 
 const claimSql = `UPDATE approvals SET details=COALESCE(details,'{}'::jsonb)||jsonb_build_object('voiceCallClaim',$3::text)
-  WHERE id=$1 AND owner_id=$2 AND action='NOD_voice_call' AND status='executing'
+  WHERE id=$1 AND owner_id=$2 AND action IN ('MUTE_voice_call','NOD_voice_call') AND status='executing'
     AND NOT (COALESCE(details,'{}'::jsonb) ? 'voiceCallClaim')
   RETURNING id`;
 
@@ -32,7 +32,7 @@ export function createServerVoiceCalls(options: {
 
   async function approvalFor(turnId: string, digest: string, from: string) {
     const { rows } = await options.pool.query<{ id: string; args: unknown }>(
-      "SELECT id,args FROM approvals WHERE owner_id=$1 AND execution_turn_id=$2 AND action='NOD_voice_call' AND status='executing' ORDER BY id",
+      "SELECT id,args FROM approvals WHERE owner_id=$1 AND execution_turn_id=$2 AND action IN ('MUTE_voice_call','NOD_voice_call') AND status='executing' ORDER BY id",
       [options.ownerId, turnId],
     );
     return rows.find((row) => {
@@ -69,7 +69,7 @@ export function createServerVoiceCalls(options: {
         if (!id) return false;
         const dishonest = await honestyGate(
           options.review,
-          'NOD_voice_call',
+          'MUTE_voice_call',
           { ...plan },
           { words: await ownerWords(turn.sourceMessageId) },
           signal,

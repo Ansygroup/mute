@@ -45,18 +45,18 @@ test('the prompt never tells the model to call a tool the request does not offer
   // The test now proves the guideline says which tool to use, naming none.
   const exposed = browserGuideline({ exposed: true, offered: true });
   assert.match(exposed ?? '', /^Use the browser tool for browser calls/);
-  assert.doesNotMatch(exposed ?? '', /nod_browser|mute_tool_search|\w+_\w+/);
+  assert.doesNotMatch(exposed ?? '', /mute_browser|nod_browser|mute_tool_search|\w+_\w+/);
 
   const deferred = browserGuideline({ exposed: false, offered: true });
   assert.match(deferred ?? '', /load it with the tool search first/);
   assert.doesNotMatch(deferred ?? '', /^Use the browser tool for browser calls/);
-  assert.doesNotMatch(deferred ?? '', /nod_browser|mute_tool_search|\w+_\w+/);
+  assert.doesNotMatch(deferred ?? '', /mute_browser|nod_browser|mute_tool_search|\w+_\w+/);
 
   assert.equal(browserGuideline({ exposed: false, offered: false }), undefined);
 });
 
 test('the heaviest schemas are deferred even in a compact budget', () => {
-  for (const name of ['task', 'nod_browser']) {
+  for (const name of ['task', 'mute_browser']) {
     assert.equal(toolExposure({ name, eager: true }, { ...base, compact: true }), 'deferred', name);
     assert.equal(toolExposure({ name, eager: true }, base), 'deferred', name);
   }

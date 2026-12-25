@@ -13,6 +13,7 @@ import {
   sourceWording,
 } from '../shared/conversation-style.ts';
 import { approvalTitle } from './action-presentation.ts';
+import { canonicalActionName } from '../shared/action-names.ts';
 import { scheduleLabel } from '../shared/schedule-timing.ts';
 import { channelText } from './channel-text.ts';
 
@@ -514,7 +515,7 @@ export function createCommunication(options: {
       delete details[key];
     }
     if (isComputerAction(proposal.action)) for (const key of computerInternalArgs) delete args[key];
-    if (proposal.action === 'NOD_browser') {
+    if (canonicalActionName(proposal.action) === 'MUTE_browser') {
       delete args.target;
       if (args.step === 'click') delete args.command;
       else if (args.command && typeof args.command === 'object' && !Array.isArray(args.command)) {
@@ -615,7 +616,7 @@ export function createCommunication(options: {
       .filter((item) => typeof item === 'string')
       .join(', ');
     const where =
-      proposal.action === 'NOD_browser' && typeof args.website === 'string'
+      canonicalActionName(proposal.action) === 'MUTE_browser' && typeof args.website === 'string'
         ? ` (${control ? `${control} on ` : ''}${args.website})`
         : '';
     return {

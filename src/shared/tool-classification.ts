@@ -77,16 +77,30 @@ export const toolClassifications: Readonly<Record<string, ToolClassification>> =
   codemode: flags({ network: true, delimited: true }),
 };
 
+/*
+ * The browser tool is declared to the model under a prefixed name, and rows
+ * written before that declaration was renamed carry the legacy spelling.
+ * Both resolve to the registry entry, so an old row keeps the classification
+ * (and the network/browser bounds that follow from it) it was written under.
+ */
+const declaredAliases: Readonly<Record<string, string>> = {
+  mute_browser: 'browser',
+  nod_browser: 'browser',
+};
+
 export function classificationFor(name: string): ToolClassification | undefined {
-  return toolClassifications[name];
+  return toolClassifications[declaredAliases[name] ?? name];
 }
 
 const classified = (flag: keyof ToolClassification): ReadonlySet<string> =>
-  new Set(
-    Object.entries(toolClassifications)
+  new Set([
+    ...Object.entries(toolClassifications)
       .filter(([, classification]) => classification[flag])
       .map(([name]) => name),
-  );
+    ...Object.entries(declaredAliases)
+      .filter(([, registry]) => toolClassifications[registry]?.[flag])
+      .map(([declared]) => declared),
+  ]);
 
 export const networkTools: ReadonlySet<string> = classified('network');
 export const webTools: ReadonlySet<string> = classified('web');
@@ -98,7 +112,7 @@ export const parallelTools: ReadonlySet<string> = classified('parallel');
 // no tool leaves the task with its reporting tools alone and no network, and nothing says why.
 const mcpEntry = /^mcp__[a-z\d]+(?:_[a-z\d]+)*(?:__[a-z\d]+(?:_[a-z\d]+)*)?$/;
 // The old product name, still declared by skill files that predate the rename.
-const legacyToolNames = new Set(['nod']);
+const legacyToolNames = new Set(['nod', 'nod_browser']);
 
 /**
  * The workspace tools every session has from the coding agent: a shell, reads, writes and edits.
@@ -125,6 +139,7 @@ export function unknownDeclaredTools(names: readonly string[]): string[] {
   return names.filter(
     (name) =>
       !(name in toolClassifications) &&
+      !(name in declaredAliases) &&
       !workspaceToolNames.has(name) &&
       !legacyToolNames.has(name) &&
       !mcpEntry.test(name),

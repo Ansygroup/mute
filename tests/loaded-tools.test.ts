@@ -19,11 +19,17 @@ test('a tool the search loaded stays loaded for the next call', () => {
 test('a tool that was already loaded is declared on the next request', () => {
   const tools = [
     { name: 'workspace_read', exposure: 'deferred' },
-    { name: 'nod_browser', exposure: 'deferred' },
+    { name: 'mute_browser', exposure: 'deferred' },
   ];
   const declared = declaredTools(tools, new Set(['workspace_read']), false);
   assert.ok(declared.includes('workspace_read'));
-  assert.ok(!declared.includes('nod_browser'));
+  assert.ok(!declared.includes('mute_browser'));
+});
+
+test('a browser tool loaded under its legacy declaration stays loaded', () => {
+  forgetLoadedTools('session-legacy');
+  rememberLoadedTools('session-legacy', ['nod_browser']);
+  assert.ok(loadedToolsFor('session-legacy').has('mute_browser'));
 });
 
 test('fitting a request never clears what was loaded', () => {

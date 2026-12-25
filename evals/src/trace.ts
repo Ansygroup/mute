@@ -369,7 +369,7 @@ export async function collect(options: {
       for (const block of message.content ?? []) {
         if (block.type !== 'toolCall') continue;
         const name =
-          block.name === 'nod_browser'
+          block.name === 'mute_browser' || block.name === 'nod_browser'
             ? 'browser'
             : block.name === 'nod_tool_search'
               ? 'tool_search'

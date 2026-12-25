@@ -1,7 +1,7 @@
 // What a task is allowed to reach inside its workspace sandbox, derived from the tools it declared.
 // The network classification of each tool lives in src/shared/tool-classification.ts.
 // A task that declares no network tool runs with the network off.
-import { networkTools } from './tool-classification.ts';
+import { classificationFor, networkTools } from './tool-classification.ts';
 
 export interface TaskLimits {
   network: boolean;
@@ -17,7 +17,10 @@ export interface TaskLimits {
  * owner can see on the task rather than discover from a command that cannot reach anywhere.
  */
 export function taskHasNoNetwork(tools: readonly string[] | undefined): boolean {
-  return tools !== undefined && !tools.some((tool) => networkTools.has(tool));
+  return (
+    tools !== undefined &&
+    !tools.some((tool) => networkTools.has(tool) || classificationFor(tool)?.network)
+  );
 }
 
 export function taskLimits(

@@ -85,17 +85,25 @@ export function trustDecision(words: TrustWords) {
   };
 }
 
+/*
+ * Stored approvals and rules from before the rename carry the legacy prefix,
+ * so both spellings name the same action here. The rule is inlined rather
+ * than imported: this module stays free of runtime imports so the decision
+ * eval can load its source into a bare context.
+ */
+const canonicalName = (name: string) => name.replace(/^NOD_([a-z][a-z0-9_]*)$/, 'MUTE_$1');
+
 const ownSettings = new Set([
-  'NOD_schedule_create',
-  'NOD_schedule_update',
-  'NOD_schedule_pause',
-  'NOD_schedule_cancel',
-  'NOD_limits_update',
-  'NOD_bug_report_send',
-  'NOD_notification_preferences_update',
-  'NOD_memory_forget',
-  'NOD_memory_control',
-  'NOD_model_select',
+  'MUTE_schedule_create',
+  'MUTE_schedule_update',
+  'MUTE_schedule_pause',
+  'MUTE_schedule_cancel',
+  'MUTE_limits_update',
+  'MUTE_bug_report_send',
+  'MUTE_notification_preferences_update',
+  'MUTE_memory_forget',
+  'MUTE_memory_control',
+  'MUTE_model_select',
 ]);
 
 export type TrustBasisRejection =
@@ -111,8 +119,8 @@ function isOpenAction(name: string, args: Record<string, unknown>) {
   const command = args.command;
   return (
     opensContent(name) ||
-    ['NOD_sign_in', 'NOD_vault_allow'].includes(name) ||
-    (name === 'NOD_browser' &&
+    ['MUTE_sign_in', 'MUTE_vault_allow'].includes(canonicalName(name)) ||
+    (canonicalName(name) === 'MUTE_browser' &&
       (args.step === 'upload' ||
         (command &&
           typeof command === 'object' &&
@@ -121,11 +129,12 @@ function isOpenAction(name: string, args: Record<string, unknown>) {
   );
 }
 
-function rulesAllowed(name: string, args: Record<string, unknown>) {
+function rulesAllowed(rawName: string, args: Record<string, unknown>) {
+  const name = canonicalName(rawName);
   return (
-    name !== 'NOD_bug_report_send' &&
+    name !== 'MUTE_bug_report_send' &&
     !(
-      name === 'NOD_notification_preferences_update' &&
+      name === 'MUTE_notification_preferences_update' &&
       ['rules', 'currentRules', 'notificationRule', 'currentNotificationRule'].some(
         (key) => key in args,
       )
@@ -167,7 +176,7 @@ export function validTrustSources(
   words: TrustWords & { action?: { name: string; arguments?: Record<string, unknown> } },
   options?: TrustBasisOptions,
 ): string[] {
-  const name = words.action?.name ?? '';
+  const name = canonicalName(words.action?.name ?? '');
   const args = words.action?.arguments ?? {};
   const opens = isOpenAction(name, args);
   const settings = ownSettings.has(name);
@@ -224,7 +233,7 @@ export function evaluateTrustBasis(
           ? 'scheduleApproval'
           : undefined;
   if (!cited) return { basis: undefined, reason: 'missing_source' };
-  const name = words.action?.name ?? '';
+  const name = canonicalName(words.action?.name ?? '');
   const args = words.action?.arguments ?? {};
   const opens = isOpenAction(name, args);
   const settings = ownSettings.has(name);

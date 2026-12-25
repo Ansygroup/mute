@@ -111,6 +111,7 @@ const toolLabels = new Map([
   ['get search content', 'Reading search results'],
   ['flights', 'Searching flights'],
   ['browser', 'Using the browser'],
+  ['mute browser', 'Using the browser'],
   ['browser run', 'Using the browser'],
   ['computer', 'Using an app'],
   ['delegate', 'Working with helpers'],
@@ -133,7 +134,13 @@ export function labelTool(tool: string, app: string | null, detail: string | nul
     return { tool: `${done ? 'Searched' : 'Searching'} “${detail}”`, app: null };
   if (tool === 'fetch content' && detail)
     return { tool: `${done ? 'Read' : 'Reading'} ${shownHost(detail)}`, app: null };
-  if ((tool === 'nod browser' || tool === 'browser' || tool === 'browser run') && detail)
+  if (
+    (tool === 'mute browser' ||
+      tool === 'nod browser' ||
+      tool === 'browser' ||
+      tool === 'browser run') &&
+    detail
+  )
     return { tool: `${done ? 'Browsed' : 'Browsing'} ${shownHost(detail)}`, app: null };
   const label = done ? toolTitle(tool) : !app ? toolLabels.get(tool) : undefined;
   return { ...(label ? { tool: label } : {}), app };

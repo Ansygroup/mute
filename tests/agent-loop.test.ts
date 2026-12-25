@@ -300,7 +300,7 @@ test('a task is charged for the cache reads its calls report', async (t) => {
 
 test('a browser visit is never published as the app a call ran in', async (t) => {
   /*
-   * The browser is exposed to the model as `nod_browser`, so a call to `browser` would be refused
+   * The browser is exposed to the model as `mute_browser`, so a call to `browser` would be refused
    * as unknown and this test would pass while running nothing. The two opens below are asserted to
    * have reached the browser for that reason.
    *
@@ -320,13 +320,13 @@ test('a browser visit is never published as the app a call ran in', async (t) =>
     { tool: { name: 'mute_tool_search', arguments: { query: 'browser' } } },
     {
       tool: {
-        name: 'nod_browser',
+        name: 'mute_browser',
         arguments: { action: 'open', url: 'https://www.example.com/first' },
       },
     },
     {
       tool: {
-        name: 'nod_browser',
+        name: 'mute_browser',
         arguments: { action: 'open', url: 'https://www.example.com/second' },
       },
     },

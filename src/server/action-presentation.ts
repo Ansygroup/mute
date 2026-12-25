@@ -2,6 +2,7 @@ import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { shorten } from '../shared/text.ts';
+import { canonicalActionName } from '../shared/action-names.ts';
 
 const apps: Record<string, string> = {
   GMAIL: 'Gmail',
@@ -16,7 +17,8 @@ const apps: Record<string, string> = {
 };
 
 export function actionTitle(action: string) {
-  if (action === 'NOD_read_source') return { app: '', label: 'Read source observations' };
+  action = canonicalActionName(action);
+  if (action === 'MUTE_read_source') return { app: '', label: 'Read source observations' };
   if (action === 'CONNECTED_HTTP') return { app: '', label: 'Call a connected API' };
   if (action === 'CONNECTED_MCP_CALL') return { app: '', label: 'Run a tool on a connected app' };
   if (action === 'CONNECTED_CLI') return { app: '', label: 'Run a connected command line tool' };
@@ -33,28 +35,29 @@ export function actionTitle(action: string) {
 }
 
 const muteActions: Array<[string, string]> = [
-  ['NOD_browser', 'Continue in the browser'],
-  ['NOD_vault_allow', 'Use a saved sign-in'],
-  ['NOD_limits_update', 'Change spending limits'],
-  ['NOD_bug_report_send', 'Send a bug report'],
-  ['NOD_model_select', 'Change the model'],
-  ['NOD_notification_preferences_update', 'Change Mute settings'],
-  ['NOD_schedule_pause', 'Pause a schedule'],
-  ['NOD_schedule_cancel', 'Pause a schedule'],
-  ['NOD_schedule_create', 'Create a schedule'],
-  ['NOD_schedule_', 'Change a schedule'],
-  ['NOD_memory_', 'Change memory'],
-  ['NOD_rules', 'Change your rules'],
-  ['NOD_', 'Change a Mute setting'],
+  ['MUTE_browser', 'Continue in the browser'],
+  ['MUTE_vault_allow', 'Use a saved sign-in'],
+  ['MUTE_limits_update', 'Change spending limits'],
+  ['MUTE_bug_report_send', 'Send a bug report'],
+  ['MUTE_model_select', 'Change the model'],
+  ['MUTE_notification_preferences_update', 'Change Mute settings'],
+  ['MUTE_schedule_pause', 'Pause a schedule'],
+  ['MUTE_schedule_cancel', 'Pause a schedule'],
+  ['MUTE_schedule_create', 'Create a schedule'],
+  ['MUTE_schedule_', 'Change a schedule'],
+  ['MUTE_memory_', 'Change memory'],
+  ['MUTE_rules', 'Change your rules'],
+  ['MUTE_', 'Change a Mute setting'],
 ];
 
 export function approvalTitle(action: string) {
+  action = canonicalActionName(action);
   if (action === 'GMAIL_DELETE_MESSAGE')
     return { title: 'Delete an email permanently', app: 'Gmail', slug: 'gmail' };
   if (action === 'GMAIL_DELETE_DRAFT')
     return { title: 'Delete an unsent draft permanently', app: 'Gmail', slug: 'gmail' };
-  const nod = muteActions.find(([prefix]) => action.startsWith(prefix));
-  if (nod) return { title: nod[1], app: '', slug: '' };
+  const mute = muteActions.find(([prefix]) => action.startsWith(prefix));
+  if (mute) return { title: mute[1], app: '', slug: '' };
   const mcp = action.startsWith('mcp__');
   const { app, label } = mcp
     ? {
@@ -359,7 +362,7 @@ export function approvalContent(
   args: unknown,
 ): { fields?: Array<{ label: string; value: string }>; body?: string; bodyCut?: true } {
   if (
-    /^(NOD_|CONNECTED_|mcp__)/.test(action) ||
+    /^(MUTE_|NOD_|CONNECTED_|mcp__)/.test(action) ||
     !args ||
     typeof args !== 'object' ||
     Array.isArray(args)
@@ -497,28 +500,32 @@ export function objectIds(value: unknown, key = 'id') {
 }
 
 export function recordedTitle(action: string) {
-  if (action === 'NOD_browser') return 'Browser';
-  if (action === 'NOD_workspace_command') return 'Run a workspace command';
-  if (action === 'NOD_notification_preferences_update') return 'Change settings';
-  if (action.startsWith('NOD_') && action !== 'NOD_read_source') return approvalTitle(action).title;
+  action = canonicalActionName(action);
+  if (action === 'MUTE_browser') return 'Browser';
+  if (action === 'MUTE_workspace_command') return 'Run a workspace command';
+  if (action === 'MUTE_notification_preferences_update') return 'Change settings';
+  if (action.startsWith('MUTE_') && action !== 'MUTE_read_source')
+    return approvalTitle(action).title;
   const { app, label } = actionTitle(action);
   return app ? `${app}: ${label}` : label;
 }
 
 export function recordedAction(action: string, target?: string | null) {
-  if (action === 'NOD_browser' && target) return { label: `Browser: ${target}` };
+  action = canonicalActionName(action);
+  if (action === 'MUTE_browser' && target) return { label: `Browser: ${target}` };
   return { label: recordedTitle(action), ...(target ? { target } : {}) };
 }
 
 export function actionTarget(
-  action: string,
+  rawAction: string,
   args: Record<string, unknown>,
   details?: Record<string, unknown>,
 ) {
+  const action = canonicalActionName(rawAction);
   const target = (() => {
-    if (action === 'NOD_bug_report_send')
+    if (action === 'MUTE_bug_report_send')
       return args.includeReport === true ? 'with a diagnostic report' : 'summary only';
-    if (action === 'NOD_browser') {
+    if (action === 'MUTE_browser') {
       const step = String(args.step ?? '');
       const control = Array.isArray(args.control)
         ? (args.control as Array<{ name?: unknown }>).find(
@@ -536,9 +543,9 @@ export function actionTarget(
       const site = host(args.website);
       return [browserVerbs[step] ?? step, what, site && `on ${site}`].filter(Boolean).join(' ');
     }
-    if (action.startsWith('NOD_schedule_'))
+    if (action.startsWith('MUTE_schedule_'))
       return words(args.title ?? (details?.schedule as { title?: unknown } | undefined)?.title)[0];
-    if (action === 'NOD_model_select') {
+    if (action === 'MUTE_model_select') {
       const target = details?.targetModel as { model?: unknown; for?: unknown } | undefined;
       const model = words(target?.model)[0];
       const work = words(target?.for)[0];
@@ -546,14 +553,14 @@ export function actionTarget(
         ? `${model} for ${work}`
         : model;
     }
-    if (action === 'NOD_limits_update')
+    if (action === 'MUTE_limits_update')
       return [
         'monthlyUsd' in args && dollarsOrNone(args.monthlyUsd, 'monthly limit'),
         'taskUsd' in args && dollarsOrNone(args.taskUsd, 'task check-in'),
       ]
         .filter(Boolean)
         .join(', ');
-    if (action === 'NOD_notification_preferences_update')
+    if (action === 'MUTE_notification_preferences_update')
       return [...new Set(Object.keys(args).map((key) => settingNames[key] ?? key))].join(', ');
     if (action.startsWith('COMPUTER_')) {
       const app = (args.app as { name?: unknown } | undefined)?.name;

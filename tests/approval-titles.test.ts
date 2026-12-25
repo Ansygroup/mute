@@ -85,9 +85,11 @@ test('the one action without a gate keeps its own human title', () => {
   assert.equal(approvalTitle('NOD_read_source').title, 'Change a Mute setting');
 });
 
-test('the raw-name title function would have shown Nod, which is what the early return prevents', () => {
-  // This is the failure the two lines above are holding off. If approvalTitle ever
-  // stops intercepting NOD_ actions, the owner sees this instead.
-  assert.equal(actionTitle('NOD_browser').app, 'Nod');
+test('a legacy stored name titles the same as the canonical one', () => {
+  // Rows written before the rename carry the legacy prefix; canonicalizing at
+  // the title boundary is what keeps the old product name off the card.
+  assert.equal(actionTitle('NOD_browser').app, 'Mute');
+  assert.equal(actionTitle('MUTE_browser').app, 'Mute');
   assert.equal(approvalTitle('NOD_browser').app, '');
+  assert.equal(approvalTitle('NOD_browser').title, approvalTitle('MUTE_browser').title);
 });
