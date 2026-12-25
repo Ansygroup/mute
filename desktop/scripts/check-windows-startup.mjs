@@ -12,8 +12,8 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true', 'Use a disposable GitHub runner
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const output = join(root, 'dist/windows');
 const installer = join(output, WINDOWS_INSTALLER_FILE);
-const application = join(process.env.LOCALAPPDATA, 'Programs/nod/nod.exe');
-const profile = join(process.env.APPDATA, 'nod/profiles/local');
+const application = join(process.env.LOCALAPPDATA, 'Programs/Mute/mute.exe');
+const profile = join(process.env.APPDATA, 'Mute/profiles/local');
 const log = join(profile, 'logs/startup.log');
 const wsl = join(process.env.SYSTEMROOT, 'System32/wsl.exe');
 const powershell = join(process.env.SYSTEMROOT, 'System32/WindowsPowerShell/v1.0/powershell.exe');
@@ -30,9 +30,9 @@ async function lines() {
 }
 
 async function running() {
-  return (await run('tasklist.exe', ['/FI', 'IMAGENAME eq nod.exe', '/FO', 'CSV', '/NH'])).includes(
-    'nod.exe',
-  );
+  return (
+    await run('tasklist.exe', ['/FI', 'IMAGENAME eq mute.exe', '/FO', 'CSV', '/NH'])
+  ).includes('mute.exe');
 }
 
 async function install(path) {
