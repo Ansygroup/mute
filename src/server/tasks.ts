@@ -973,8 +973,14 @@ export function createTasks(options: {
         turn.turnId,
         async () => {
           const settled = await client.query<{ id: string }>(
+            /*
+             * Only a turn that succeeded closes its task. The caller settles after the turn's row
+             * is written, and this says the same thing at the write itself: a cancelled or failed
+             * turn leaves the task open, whatever anyone calls settle with.
+             */
             `UPDATE tasks t SET state='done',result=$3,closed_at=now(),updated_at=now()
              FROM turns u WHERE u.id=$1 AND u.owner_id=$2 AND t.id=u.task_id AND t.owner_id=u.owner_id
+               AND u.status='succeeded'
                AND t.state='open' AND t.applied_revision=t.revision AND (t.waiting_for='[]'::jsonb OR t.session_id IS DISTINCT FROM t.id)
                AND (t.next_check IS NULL OR t.next_check<=now())
                AND NOT EXISTS (

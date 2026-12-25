@@ -3038,6 +3038,12 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     refresh();
   };
   const shared: Artifact[] = [];
+  /*
+   * What would close the turn's task, decided here and settled only after the turn's own row says
+   * it succeeded. Settling first is what let a Stop between the result and the row leave a task
+   * marked done by a turn recorded as cancelled: the record said the work finished when it did not.
+   */
+  let taskSettle: string | undefined;
   try {
     if (turn.source_id && (await dependencies.skipTurn?.(turn.source_id))) {
       await current((client) => finishTurn(client, turnId, 'cancelled'));
@@ -3771,13 +3777,13 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     }
     if (taskContext && result.status === 'succeeded' && result.result)
       await post(result.result, shared.splice(0));
-    if (taskContext && result.completed) await dependencies.settleTask?.(ref, result.completed);
+    if (taskContext && result.completed) taskSettle = result.completed;
     // A scheduled run can open a task of its own; the run's end is what closes it.
     const opened =
       !taskContext && result.status === 'succeeded'
         ? await dependencies.taskContext?.(ref)
         : undefined;
-    if (opened) await dependencies.settleTask?.(ref, replies.at(-1)?.text.trim() || opened.title);
+    if (opened && !taskSettle) taskSettle = replies.at(-1)?.text.trim() || opened.title;
     // A reply the owner never received is a failure: the model wrote words and nothing carried
     // Them to the screen, so the request disappears with an answer nobody saw.
     const spoken = (result.spokenReply ?? '').trim();
@@ -4177,6 +4183,23 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
   } finally {
     clearInterval(leaseTimer);
     clearTimeout(wallClockTimer);
+    /*
+     * The task is settled from the row the turn actually got, not from the status the runtime
+     * handed back: a turn a Stop or a lost lease ended first keeps its task open, because the work
+     * did not finish. Only a recorded success closes it.
+     */
+    if (taskSettle)
+      try {
+        const settled = (
+          await pool.query('SELECT status FROM turns WHERE id=$1 AND owner_id=$2', [
+            turnId,
+            ownerId,
+          ])
+        ).rows[0]?.status as string | undefined;
+        if (settled === 'succeeded') await dependencies.settleTask?.(ref, taskSettle);
+      } catch (error) {
+        logFailure('turn_task_settle_failed', error, { threadId, turnId });
+      }
     if (captured.size)
       try {
         const status = (
