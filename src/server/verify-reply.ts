@@ -4,6 +4,21 @@ export const CANNOT_VERIFY_REPLY =
   "I couldn't verify this against the tool result, so I'm not going to state it as fact. " +
   'Please check the original source directly.';
 
+// The gate's one sentence is product text, so it speaks the language the reply was written in:
+// Handing an Arabic conversation an English refusal reads as a fault rather than as a check.
+export const CANNOT_VERIFY_REPLY_AR =
+  'مش قادر أتأكد إن الرد ده مطابق للي رجع من الأداة، فمش هبعته زي ما هو.';
+
+const arabicLetter = /\p{Script=Arabic}/gu;
+const latinLetter = /\p{Script=Latin}/gu;
+
+/** The reply's own language, by the letters it is mostly written in. */
+export function cannotVerifyReply(draft: string): string {
+  const arabic = (draft.match(arabicLetter) ?? []).length;
+  const latin = (draft.match(latinLetter) ?? []).length;
+  return arabic > latin ? CANNOT_VERIFY_REPLY_AR : CANNOT_VERIFY_REPLY;
+}
+
 export type ProblemKind =
   | 'invented_event'
   | 'shifted_time'
@@ -44,12 +59,38 @@ export interface ToolEvent {
   title: string;
 }
 
+/** Arabic-Indic and Eastern Arabic-Indic digits, read as the digits every check compares. */
+export function normalizeDigits(text: string): string {
+  return text
+    .replace(/[\u0660-\u0669]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+    .replace(/[\u06f0-\u06f9]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(/\u066c/g, '')
+    .replace(/\u066b/g, '.');
+}
+
+// Arabic puts the half of the day after the hour as a word, often behind "الساعة". Both are
+// Turned into the am/pm shape the clock pattern already reads, so one pattern serves both
+// Languages instead of two that can drift apart.
+const arabicClockWords: ReadonlyArray<readonly [RegExp, string]> = [
+  [/(?<![\p{L}])(?:مساءً|مساء|م)(?![\p{L}])/gu, ' pm'],
+  [/(?<![\p{L}])(?:صباحاً|صباحا|ص)(?![\p{L}])/gu, ' am'],
+  [/(?<![\p{L}])(?:ظهراً|ظهرا)(?![\p{L}])/gu, ' pm'],
+  [/(?<![\p{L}])(?:ليلاً|ليلا)(?![\p{L}])/gu, ' pm'],
+];
+
+export function normalizeTimeText(text: string): string {
+  let out = normalizeDigits(text).replace(/الساعة/g, ' ');
+  for (const [word, half] of arabicClockWords) out = out.replace(word, half);
+  return out.replace(/\s+/g, ' ');
+}
+
 export function findTimes(text: string): string[] {
   const out: string[] = [];
   const re =
     /(?:\bT|\b)([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?(?:\s*(am|pm|a\.m\.|p\.m\.))?|\b(1[0-2]|0?[1-9])\s*(am|pm|a\.m\.|p\.m\.)/gi;
+  const normalized = normalizeTimeText(text);
   let m: RegExpExecArray | null;
-  while ((m = re.exec(text)) !== null) {
+  while ((m = re.exec(normalized)) !== null) {
     let h: number;
     let min: number;
     let mer: string | undefined;
@@ -209,7 +250,7 @@ const NUM_WORDS: Record<string, number> = {
 };
 
 const PARTIAL_RE =
-  /\b(?:highlights?|some of|a few of|the (?:first|next)\s+\d+|and\s+(?:\d+|several|a few)\s+more|among others|top\s+\d+)\b/i;
+  /\b(?:highlights?|some of|a few of|the (?:first|next)\s+\d+|and\s+(?:\d+|several|a few)\s+more|among others|top\s+\d+)\b|بعض/i;
 
 function titleMatches(line: string, title: string): boolean {
   const lt = new Set(sigTokens(line));
@@ -228,9 +269,13 @@ const COMMON = new Set(
   ).split(' '),
 );
 
-/** A line is checked only when every letter in it is Latin script; Arabic and other scripts are not read. */
-const OTHER_SCRIPT_RE = /[^\P{L}\p{Script=Latin}]/u;
-const checkable = (line: string) => !OTHER_SCRIPT_RE.test(line);
+/**
+ * A line is checked when every letter in it is one the checks can read: Latin or Arabic. One
+ * Arabic word inside an English reply used to drop the whole line, and that is the common case
+ * In a conversation that mixes product names and Arabic.
+ */
+const UNREADABLE_SCRIPT_RE = /[^\P{L}\p{Script=Latin}\p{Script=Arabic}]/u;
+const checkable = (line: string) => !UNREADABLE_SCRIPT_RE.test(line);
 
 /** Wording that presents the owner's own records (calendar, schedule) as fact. */
 const RECORD_CLAIM_RE =
@@ -413,7 +458,12 @@ export function verifyReply(input: VerifyInput): VerifyResult {
         problems.map((p) => `- [${p.kind}] ${p.detail}`).join('\n'),
     };
   }
-  return { ok: false, problems, action: 'cannot_verify', replacementReply: CANNOT_VERIFY_REPLY };
+  return {
+    ok: false,
+    problems,
+    action: 'cannot_verify',
+    replacementReply: cannotVerifyReply(input.draft),
+  };
 }
 
 export async function gateReply(
