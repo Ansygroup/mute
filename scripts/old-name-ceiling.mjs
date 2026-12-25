@@ -52,7 +52,7 @@ export function compare(measured, allowed) {
    * vaguer reasons - backwards, because the reason is the part a person reads. So it never counts
    * against itself.
    */
-  const self = relative(repositoryRoot, allowlistPath).split(sep).join('/');
+  const self = relative(repositoryRoot(), allowlistPath).split(sep).join('/');
   for (const { path } of measured.occurrences) {
     if (path === self) continue;
     counts.set(path, (counts.get(path) ?? 0) + 1);
