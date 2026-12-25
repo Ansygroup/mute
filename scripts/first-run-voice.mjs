@@ -135,8 +135,20 @@ async function quit() {
     );
   else if (settled === 'settled') console.log('Teardown: the runtime install settled.');
   const closed = once(app, 'exit');
-  const request = spawn(application, ['--quit'], { env: testEnvironment, stdio: 'ignore' });
+  const request = spawn(application, ['--quit'], {
+    env: testEnvironment,
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
   request.on('error', console.error);
+  // The quit request is a whole second invocation of the app, and its output is the only place
+  // that says where it stopped. It used to be thrown away.
+  let requestStderr = '';
+  request.stderr.on('data', (chunk) => {
+    requestStderr = `${requestStderr}${chunk}`.slice(-4000);
+  });
+  request.on('exit', (code, signal) =>
+    console.log(`Teardown: the --quit process exited code=${code} signal=${signal}`),
+  );
   const stopped = await Promise.race([
     closed.then(() => true),
     delay(35_000, false, { ref: false }),
@@ -147,6 +159,7 @@ async function quit() {
     // how long it had been alive, what it wrote to stderr, and what is still running.
     console.log(`Teardown: still running ${Date.now() - launchedAtMs}ms after launch, ${app.pid}.`);
     console.log(`Teardown: the app's last stderr: ${terminal || '(nothing)'}`);
+    console.log(`Teardown: the --quit process said: ${requestStderr || '(nothing)'}`);
     if (process.platform === 'win32') {
       try {
         const list = spawnSync(

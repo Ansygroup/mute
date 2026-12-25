@@ -3221,7 +3221,7 @@ async function quit(complete, failure = 'Mute could not finish shutting down.', 
   quitting = true;
   // Diagnostic: name the shutdown step that never returns. Each line is printed before the step
   // and after it, so the last line in the log is the one that hung.
-  const qlog = (step) => console.log(`[quit] ${step}`);
+  const qlog = (step) => console.error(`[quit] ${step}`);
   qlog('start');
   void writeDiagnostic(`Mute is quitting. reason=${quitReason}`).catch(() => {});
   startupFeedback.close();
@@ -3284,16 +3284,16 @@ async function finishQuit(complete, failure, update = false) {
   while (true) {
     let installing = false;
     try {
-      console.log('[quit] before disposeArtifactFiles');
+      console.error('[quit] before disposeArtifactFiles');
       await disposeArtifactFiles?.();
-      console.log('[quit] after disposeArtifactFiles');
-      console.log('[quit] before lifecycle.close');
+      console.error('[quit] after disposeArtifactFiles');
+      console.error('[quit] before lifecycle.close');
       await lifecycle.close();
-      console.log('[quit] after lifecycle.close');
+      console.error('[quit] after lifecycle.close');
       installing = update;
-      console.log('[quit] before complete()');
+      console.error('[quit] before complete()');
       await complete();
-      console.log('[quit] after complete()');
+      console.error('[quit] after complete()');
       return;
     } catch (error) {
       const detail = updateFailureDetails(error);
