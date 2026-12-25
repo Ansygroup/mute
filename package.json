@@ -161,7 +161,9 @@
   "packageManager": "pnpm@10.34.5",
   "pnpm": {
     "overrides": {
-      "@huggingface/transformers>onnxruntime-node": "file:./stubs/empty-onnx-runtime"
+      "@huggingface/transformers>onnxruntime-node": "file:./stubs/empty-onnx-runtime",
+      "domutils": "4.1.0",
+      "tar": "8.0.2"
     }
   }
 }

@@ -19,5 +19,11 @@
     "sharp": "^0.35.6",
     "starlight-links-validator": "^0.27.2",
     "starlight-llms-txt": "^0.12.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "domutils": "4.1.0",
+      "tar": "8.0.2"
+    }
   }
 }
