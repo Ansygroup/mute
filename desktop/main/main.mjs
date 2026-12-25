@@ -2996,16 +2996,12 @@ async function checkForUpdates(manual = true, restartReady = false, confirmed = 
           if (!updateRequestedManually || quitting) return;
         }
         if (!updateRestartConfirmed) {
+          const rollbackLine = candidate.rollback
+            ? `You can return to Mute ${candidate.rollback.version} from ${candidate.rollback.url}`
+            : undefined;
           const { response } = await dialog.showMessageBox({
             message: `Mute ${candidate.version} is ready.`,
-            detail: [
-              candidate.whatsNew?.notes,
-              candidate.whatsNew?.url,
-              candidate.rollback
-                ? 'You can return to Mute ' +
-                  `${candidate.rollback.version} from ${candidate.rollback.url}`
-                : undefined,
-            ]
+            detail: [candidate.whatsNew?.notes, candidate.whatsNew?.url, rollbackLine]
               .filter(Boolean)
               .join('\n\n'),
             buttons: ['Restart', 'Later'],

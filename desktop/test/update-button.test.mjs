@@ -64,27 +64,14 @@ test('whats-new and rollback name exact mute-v releases', () => {
 test('package digest gate requires exact size and SHA-256', () => {
   const bytes = Buffer.from('mute package');
   const digest = createHash('sha256').update(bytes).digest('hex');
-  assert.equal(
-    verifyPackageDigest(
-      { bytes: bytes.length, sha256: digest },
-      { bytes: bytes.length, sha256: digest },
-    ),
-    true,
-  );
+  const entry = { bytes: bytes.length, sha256: digest };
+  assert.equal(verifyPackageDigest(entry, { ...entry }), true);
   assert.throws(
-    () =>
-      verifyPackageDigest(
-        { bytes: bytes.length, sha256: digest },
-        { bytes: bytes.length + 1, sha256: digest },
-      ),
+    () => verifyPackageDigest(entry, { ...entry, bytes: entry.bytes + 1 }),
     /size does not match/,
   );
   assert.throws(
-    () =>
-      verifyPackageDigest(
-        { bytes: bytes.length, sha256: digest },
-        { bytes: bytes.length, sha256: sha },
-      ),
+    () => verifyPackageDigest(entry, { ...entry, sha256: sha }),
     /digest does not match/,
   );
 });
@@ -107,12 +94,9 @@ test('offline local package: mute-v only, newer only, no download address', () =
   assert.equal(candidate.whatsNew.notes, 'Offline notes.');
   assert.equal(candidate.rollback.tag, 'mute-v0.10.29');
   assert.equal('url' in candidate.package, false);
+  const options = { currentVersion: '0.10.29', platform: 'win32-x64' };
   assert.throws(
-    () =>
-      offlineUpdateCandidate(
-        { ...manifest, tag: oldTag },
-        { currentVersion: '0.10.29', platform: 'win32-x64' },
-      ),
+    () => offlineUpdateCandidate({ ...manifest, tag: oldTag }, options),
     /tag is invalid/,
   );
   assert.throws(
