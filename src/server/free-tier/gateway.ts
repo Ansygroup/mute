@@ -12,6 +12,7 @@ import {
   isRetiredModel,
   pickRoute,
   requestFit,
+  sizeRefused,
   requestSize,
   providerConfigured,
   providerKeys,
@@ -991,7 +992,7 @@ export function registerFreeTierGateway(
     // Every road refused the request on its size. That is not a provider being busy and the answer
     // must not say it is: no wait makes a request smaller. The sentence names the size and the
     // largest road, which are the two numbers that make the next step obvious.
-    if (chain.length && tooBig.length === chain.length) {
+    if (chain.length && sizeRefused(chain, size).length === chain.length) {
       const largest = chain
         .filter((provider) => provider.requestChars)
         .sort((a, b) => (b.requestChars ?? 0) - (a.requestChars ?? 0))[0];
