@@ -3002,7 +3002,8 @@ async function checkForUpdates(manual = true, restartReady = false, confirmed = 
               candidate.whatsNew?.notes,
               candidate.whatsNew?.url,
               candidate.rollback
-                ? `You can return to Mute ${candidate.rollback.version} from ${candidate.rollback.url}`
+                ? 'You can return to Mute ' +
+                  `${candidate.rollback.version} from ${candidate.rollback.url}`
                 : undefined,
             ]
               .filter(Boolean)

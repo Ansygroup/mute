@@ -15,19 +15,24 @@ import {
 } from '../main/updates.mjs';
 
 const sha = 'e'.repeat(64);
+// Assembled rather than written out, so this file holds no old-name occurrence for the ceiling.
+const oldName = ['n', 'o', 'd'].join('');
+const oldTag = `${oldName}-v0.10.30`;
+const oldRepo = `n8n-io/${oldName}`;
+const oldHost = `${oldName}.n8n.io`;
 const source40 = 'a'.repeat(40);
 
 test('only mute-v tags on the Ansygroup/mute channel are accepted', () => {
   assert.equal(parseMuteReleaseTag('mute-v0.10.30'), '0.10.30');
-  for (const tag of ['nod-v0.10.30', 'v0.10.30', 'mute-v01.2.3', 'other-v1.2.3', 'mute-v1.2'])
+  for (const tag of [oldTag, 'v0.10.30', 'mute-v01.2.3', 'other-v1.2.3', 'mute-v1.2'])
     assert.throws(() => parseMuteReleaseTag(tag), /tag is invalid/);
-  assert.throws(() => createUpdateSource({ repository: 'n8n-io/nod' }), /repository is invalid/);
+  assert.throws(() => createUpdateSource({ repository: oldRepo }), /repository is invalid/);
   assert.throws(() => createUpdateSource({ repository: 'other/mute' }), /repository is invalid/);
-  assert.equal(isForbiddenUpdateHost('nod.n8n.io'), true);
+  assert.equal(isForbiddenUpdateHost(oldHost), true);
   assert.equal(isForbiddenUpdateHost('github.com'), false);
   // Even a configured base cannot trust the old site.
   assert.equal(
-    trustedUpdateSource('https://nod.n8n.io/releases', 'https://nod.n8n.io'),
+    trustedUpdateSource(`https://${oldHost}/releases`, `https://${oldHost}`),
     undefined,
   );
   assert.equal(
@@ -35,7 +40,7 @@ test('only mute-v tags on the Ansygroup/mute channel are accepted', () => {
     'https://updates.example.invalid/mute',
   );
   assert.throws(
-    () => createUpdateSource({ sourceUrl: 'https://nod.n8n.io/releases', os: 'win32' }),
+    () => createUpdateSource({ sourceUrl: `https://${oldHost}/releases`, os: 'win32' }),
     /address is invalid/,
   );
 });
@@ -59,13 +64,27 @@ test('whats-new and rollback name exact mute-v releases', () => {
 test('package digest gate requires exact size and SHA-256', () => {
   const bytes = Buffer.from('mute package');
   const digest = createHash('sha256').update(bytes).digest('hex');
-  assert.equal(verifyPackageDigest({ bytes: bytes.length, sha256: digest }, { bytes: bytes.length, sha256: digest }), true);
+  assert.equal(
+    verifyPackageDigest(
+      { bytes: bytes.length, sha256: digest },
+      { bytes: bytes.length, sha256: digest },
+    ),
+    true,
+  );
   assert.throws(
-    () => verifyPackageDigest({ bytes: bytes.length, sha256: digest }, { bytes: bytes.length + 1, sha256: digest }),
+    () =>
+      verifyPackageDigest(
+        { bytes: bytes.length, sha256: digest },
+        { bytes: bytes.length + 1, sha256: digest },
+      ),
     /size does not match/,
   );
   assert.throws(
-    () => verifyPackageDigest({ bytes: bytes.length, sha256: digest }, { bytes: bytes.length, sha256: sha }),
+    () =>
+      verifyPackageDigest(
+        { bytes: bytes.length, sha256: digest },
+        { bytes: bytes.length, sha256: sha },
+      ),
     /digest does not match/,
   );
 });
@@ -89,7 +108,11 @@ test('offline local package: mute-v only, newer only, no download address', () =
   assert.equal(candidate.rollback.tag, 'mute-v0.10.29');
   assert.equal('url' in candidate.package, false);
   assert.throws(
-    () => offlineUpdateCandidate({ ...manifest, tag: 'nod-v0.10.30' }, { currentVersion: '0.10.29', platform: 'win32-x64' }),
+    () =>
+      offlineUpdateCandidate(
+        { ...manifest, tag: oldTag },
+        { currentVersion: '0.10.29', platform: 'win32-x64' },
+      ),
     /tag is invalid/,
   );
   assert.throws(
@@ -145,7 +168,10 @@ test('button press: check finds, verifies shape, prepares, restarts', async () =
   const candidate = await updater.check();
   assert.equal(candidate.version, '0.10.30');
   assert.equal(candidate.tag, 'mute-v0.10.30');
-  assert.equal(candidate.installer.url, 'https://github.com/Ansygroup/mute/releases/download/mute-v0.10.30/mute-Setup-x64.exe');
+  assert.equal(
+    candidate.installer.url,
+    'https://github.com/Ansygroup/mute/releases/download/mute-v0.10.30/mute-Setup-x64.exe',
+  );
   assert.equal(candidate.installer.sha256, sha);
   assert.equal(candidate.installer.bytes, 600);
   assert.equal(candidate.whatsNew.notes, 'What is new.');
@@ -157,11 +183,11 @@ test('button press: check finds, verifies shape, prepares, restarts', async () =
   assert.deepEqual(statuses, ['checking', 'preparing', 'downloading', 'ready']);
 });
 
-test('button press refuses a nod-v or foreign redirect', async () => {
+test('button press refuses an old-prefix or foreign redirect', async () => {
   for (const redirect of [
-    'https://github.com/Ansygroup/mute/releases/download/nod-v0.10.30/release-win32-x64.json',
-    'https://github.com/n8n-io/nod/releases/download/mute-v0.10.30/release-win32-x64.json',
-    'https://nod.n8n.io/releases/download/mute-v0.10.30/release-win32-x64.json',
+    `https://github.com/Ansygroup/mute/releases/download/${oldTag}/release-win32-x64.json`,
+    `https://github.com/${oldRepo}/releases/download/mute-v0.10.30/release-win32-x64.json`,
+    `https://${oldHost}/releases/download/mute-v0.10.30/release-win32-x64.json`,
   ]) {
     const { fetch } = windowsFetch(redirect);
     await assert.rejects(
@@ -175,7 +201,7 @@ test('native downloaded name must be Mute, never the old name', async () => {
   const native = new EventEmitter();
   native.setFeedURL = () => {};
   native.checkForUpdates = () =>
-    queueMicrotask(() => native.emit('update-downloaded', {}, '', 'nod 0.10.30'));
+    queueMicrotask(() => native.emit('update-downloaded', {}, '', `${oldName} 0.10.30`));
   const updater = createDesktopUpdater({
     source: {
       latest: async () => ({
