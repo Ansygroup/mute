@@ -23,7 +23,7 @@
 //   artifact. A green on the unsigned build is not evidence about it.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { access, copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -88,6 +88,7 @@ if (mac && phase === 'cached') {
 let browser;
 let app;
 let terminal = '';
+let launchedAtMs = 0;
 const watchdog = setTimeout(() => {
   console.error(`The ${phase} voice smoke exceeded 20 minutes. Last app stderr: ${terminal}`);
   app?.kill('SIGKILL');
@@ -141,6 +142,28 @@ async function quit() {
     delay(35_000, false, { ref: false }),
   ]);
   if (!stopped) {
+    // A quit that times out with the app's own output thrown away is how two builds went by
+    // without anyone learning why. Say everything the process left behind before it is killed:
+    // how long it had been alive, what it wrote to stderr, and what is still running.
+    console.log(`Teardown: still running ${Date.now() - launchedAtMs}ms after launch, ${app.pid}.`);
+    console.log(`Teardown: the app's last stderr: ${terminal || '(nothing)'}`);
+    if (process.platform === 'win32') {
+      try {
+        const list = spawnSync(
+          'powershell',
+          [
+            '-NoProfile',
+            '-Command',
+            "Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'mute*' -or $_.Name -like 'Mute*' } | Select-Object ProcessId,Name,CreationDate | Format-Table -AutoSize | Out-String",
+          ],
+          { encoding: 'utf8', timeout: 30_000 },
+        );
+        console.log(`Teardown: processes still named mute:\n${list.stdout || '(none)'}`);
+        if (list.stderr) console.log(`Teardown: the process list said: ${list.stderr}`);
+      } catch (error) {
+        console.log(`Teardown: the process list failed: ${error.message}`);
+      }
+    }
     app.kill('SIGKILL');
     throw new Error('The installed app did not quit before relaunch.');
   }
@@ -148,6 +171,7 @@ async function quit() {
 
 try {
   const launchedAt = Date.now();
+  launchedAtMs = launchedAt;
   app = spawn(command, appArgs, { env: testEnvironment, stdio: ['ignore', 'ignore', 'pipe'] });
   app.on('error', (error) => {
     terminal = error.message;
