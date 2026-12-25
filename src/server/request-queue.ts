@@ -140,8 +140,6 @@ function drain(host: string) {
     });
 }
 
-const chains = new Map<string, Promise<unknown>>();
-
 /** Waits in milliseconds per host, so the cost of the queue is a number rather than a guess. */
 export const queueWaits = new Map<string, { requests: number; waitedMs: number }>();
 
