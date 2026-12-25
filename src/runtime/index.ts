@@ -108,6 +108,8 @@ import { chargeUsage, createTaskBudget } from './task-budget.ts';
 import { parallelTools as parallelReadTools } from './parallel-tools.ts';
 import { cappedTimeout, taskLimits, taskSandbox, type TaskSandbox } from '../shared/task-limits.ts';
 import { delimit } from './untrusted.ts';
+import { repeatedFailure } from './repeated-failure.ts';
+import { deferrablePause } from './pause-deferral.ts';
 import { browserTools, delimitedTools, parallelTools } from '../shared/tool-classification.ts';
 
 const imageBytes = (5 * 1024 * 1024 * 3) / 4;
@@ -525,6 +527,11 @@ export function createAgentRuntime(dependencies: {
     let modelFailure: ModelFailure | undefined;
     let modelIncomplete: 'output' | 'context' | undefined;
     const progress = toolProgress();
+    /*
+     * The model's own malformed call is not the world failing: it keeps its own five-call budget and
+     * its own message (invalidToolCall, InvalidToolCallsError), so it is not counted here.
+     */
+    const repeated = repeatedFailure((failure) => invalidToolCall.test(failure));
     let completed = false;
     let lastReply = '';
     let lastReplyTo: string | null | undefined;
@@ -599,6 +606,8 @@ export function createAgentRuntime(dependencies: {
     let scheduleObserved = false;
     let languageChecked = false;
     let finalDelivered = false;
+    /* An answer written by a run that does not speak: kept so the turn can deliver it. */
+    let droppedFinal: string | undefined;
     // Whether anything at all reached the owner's thread this turn. A turn that ends with a failed
     // tool and an empty last step is only a dead turn when this is still false: a pause, a card or
     // a line of text is a visible outcome, and silence beside it is the turn working as designed.
@@ -729,7 +738,7 @@ export function createAgentRuntime(dependencies: {
         if (options?.answered && options.deferred && (await unread())) return false;
         await readFirst();
       }
-      if (options?.deferred) {
+      if (options?.deferred && deferrablePause(reason)) {
         deferredPause = {
           reason,
           message,
@@ -1178,6 +1187,7 @@ export function createAgentRuntime(dependencies: {
             }
           }
           toolsOk += 1;
+          repeated.succeeded(name);
           end({ status: 'succeeded', output: fullOutput === undefined ? output : toolResult });
         } catch (error) {
           if (!stopped)
@@ -1206,6 +1216,7 @@ export function createAgentRuntime(dependencies: {
               );
           if (!signal.aborted) {
             toolsFailed += 1;
+            repeated.failed(name, error, eventLabel);
             lastToolFailure = { name, error: failure };
           }
           end({
@@ -2110,6 +2121,7 @@ export function createAgentRuntime(dependencies: {
             return true;
           }
           if (stopped || finalDelivered) return true;
+          if (repeated.reached()) return true;
           if (progress.stopped(results)) return true;
           if (checkInBlocked) checkInStrikes++;
           checkInBlocked = false;
@@ -2126,6 +2138,7 @@ export function createAgentRuntime(dependencies: {
               finalDelivered = false;
               context.memoryBrief = undefined;
               checkInSpent = checkInPlan = checkInStrikes = 0;
+              repeated.reset();
               owed = [...owed, ...incoming.map((message) => message.id)];
               owedRefused = false;
             }
@@ -2260,13 +2273,17 @@ export function createAgentRuntime(dependencies: {
             reportTiming();
           }
           if (stopped || !speaks) {
-            if (event.type === 'final')
+            if (event.type === 'final') {
               logDroppedFinal({
                 turnId: context.turnId,
                 stopped,
                 speaks,
                 text: event.text,
               });
+              // A stopped turn's words are rightly dropped; a run that does not speak keeps its
+              // answer here, because the turn that owns it may still have an owner to tell.
+              if (!stopped) droppedFinal = event.text;
+            }
             return;
           }
           if (event.type === 'text_delta') {
@@ -2436,6 +2453,8 @@ export function createAgentRuntime(dependencies: {
         );
       }
       signal.throwIfAborted();
+      const repeating = repeated.stop(dependencies.redactError ?? String);
+      if (repeating) throw repeating;
       const toolFailure = progress.failure(dependencies.redactError ?? String);
       if (toolFailure) throw toolFailure;
       const paused = () =>
@@ -2615,6 +2634,7 @@ export function createAgentRuntime(dependencies: {
         ...(starvedContext ? { starvedContext } : {}),
         ...(toolsOk || toolsFailed ? { toolsRan: toolsOk } : {}),
         ...(memoryWasSaved() && !spokenReply ? { silent: true } : {}),
+        ...(droppedFinal ? { droppedFinal } : {}),
         ...(unverifiedClaim ? { unverifiedClaim } : {}),
       };
     } finally {

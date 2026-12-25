@@ -3227,7 +3227,8 @@ async function quitApp() {
     ]);
     if (installed) return;
     await writeDiagnostic(
-      `The update did not finish installing within ${quitInstallDeadlineMs} ms. Mute is quitting anyway.`,
+      `The update did not finish installing within ${quitInstallDeadlineMs} ms. The step was: ${quitStep}. ` +
+        'Mute is quitting anyway.',
     ).catch(() => {});
     app.exit();
     return;
@@ -3235,27 +3236,61 @@ async function quitApp() {
   await quit(() => app.exit());
 }
 
+// The whole chain has one bound, because every await inside it was unbounded: the engine stop, the
+// database flush and the chat cursor flush run in sequence, and finishQuit can fall into a dialog
+// nobody is there to answer. Thirty seconds is generous for a quit that works - these steps take
+// milliseconds on an idle machine, and the Windows check allows 35 - and short enough that a window
+// that will not close becomes an exit rather than a wait. The line names the last step entered, so
+// the next run says which await held it instead of only saying that one did.
+const QUIT_DEADLINE_MS = 30_000;
+let quitStep = 'not started';
+
+function boundQuit() {
+  const timer = setTimeout(() => {
+    void (async () => {
+      await writeDiagnostic(
+        `Mute did not finish shutting down within ${QUIT_DEADLINE_MS / 1000}s. ` +
+          `The step that did not return was: ${quitStep}. Exiting anyway.`,
+      ).catch(() => {});
+      app.exit();
+    })();
+  }, QUIT_DEADLINE_MS);
+  return () => clearTimeout(timer);
+}
+
 async function quit(complete, failure = 'Mute could not finish shutting down.', update = false) {
   quitting = true;
-  void writeDiagnostic(`Mute is quitting. reason=${quitReason}`).catch(() => {});
-  startupFeedback.close();
-  stayAwake(false);
-  systemAwake?.close();
-  await persistCurrentZoomFactor().catch(
-    (error) => void writeDiagnostic(error.message).catch(() => {}),
-  );
-  await zoomPersistence;
-  stopWakeMonitor?.();
-  stopUpdateChecks?.();
-  const stoppingUpdates = updates?.dispose();
-  updateReadinessNotice();
-  stopNotifications?.();
-  unreadBadge?.stop();
-  unreadBadge = undefined;
-  for (const notification of displayedNotifications) notification.close();
-  await stoppingUpdates;
-  await chatReadCursors.flush().catch(() => {});
-  await finishQuit(complete, failure, update);
+  const release = boundQuit();
+  try {
+    quitStep = 'the quit diagnostic';
+    void writeDiagnostic(`Mute is quitting. reason=${quitReason}`).catch(() => {});
+    quitStep = 'closing the startup feedback';
+    startupFeedback.close();
+    stayAwake(false);
+    systemAwake?.close();
+    quitStep = 'persisting the zoom factor';
+    await persistCurrentZoomFactor().catch(
+      (error) => void writeDiagnostic(error.message).catch(() => {}),
+    );
+    quitStep = 'the zoom factor write';
+    await zoomPersistence;
+    stopWakeMonitor?.();
+    stopUpdateChecks?.();
+    quitStep = 'disposing the updater';
+    const stoppingUpdates = updates?.dispose();
+    updateReadinessNotice();
+    stopNotifications?.();
+    unreadBadge?.stop();
+    unreadBadge = undefined;
+    for (const notification of displayedNotifications) notification.close();
+    await stoppingUpdates;
+    quitStep = 'flushing the chat read cursors';
+    await chatReadCursors.flush().catch(() => {});
+    quitStep = 'finishing the quit';
+    await finishQuit(complete, failure, update);
+  } finally {
+    release();
+  }
 }
 
 async function removeAllData() {
@@ -3291,14 +3326,20 @@ async function finishQuit(complete, failure, update = false) {
   while (true) {
     let installing = false;
     try {
+      quitStep = 'disposing the artifact files';
       await disposeArtifactFiles?.();
+      quitStep = 'closing the lifecycle';
       await lifecycle.close();
       installing = update;
+      quitStep = installing ? 'installing the update' : 'exiting the app';
       await complete();
       return;
     } catch (error) {
       const detail = updateFailureDetails(error);
       await writeDiagnostic(detail).catch(() => {});
+      // A dialog with nobody to answer it is what held the process: the deadline above now names
+      // this step, and the retry loop below is bounded by it like everything else here.
+      quitStep = `asking what to do after: ${detail}`;
       const { response } = await dialog.showMessageBox({
         type: 'warning',
         message: installing ? 'Mute could not install the update.' : failure,

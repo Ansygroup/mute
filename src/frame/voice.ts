@@ -28,6 +28,12 @@ export type VoiceInput = {
   sending: boolean;
   /** A turn is being worked on right now, so a hold is a stop and not a recording. */
   working: boolean;
+  /**
+   * The frame's last read did not come back, so it cannot tell whether a turn is being worked on.
+   * This is not the same as a turn running, and it is not the same as none: the bar says what it
+   * knows, which is that it does not know yet.
+   */
+  unknown?: boolean;
   /** What went wrong, from the microphone, the session or the send. */
   error?: string;
   /** Text already heard and not yet sent, kept after a failed send. */
@@ -42,6 +48,8 @@ export const voiceUnreachableLine =
 export const voiceNoThreadLine = 'Nothing to talk to at this address.';
 export const voiceUnsentLine = 'It did not send. Hold the circle to say it again.';
 export const voiceWorkingLine = 'Working. Hold the circle to stop it.';
+export const voiceUnknownTurnLine =
+  'Mute did not answer, so the circle cannot tell whether it is working. It asks again when the connection comes back.';
 export const voicePrepareFailedLine =
   'The voice could not be got ready on this machine. The circle stays off until it can.';
 
@@ -81,8 +89,12 @@ export function voiceHold(input: {
   preparing?: { progress?: number };
   sending: boolean;
   working: boolean;
+  unknown?: boolean;
 }): VoiceHold {
   if (!input.thread) return 'none';
+  // A turn nobody can see is not a turn to stop, and a circle that cannot reach the server has
+  // nothing to send. Both are said in the line under the circle instead of being acted on.
+  if (input.unknown) return 'none';
   if (input.working) return 'stop';
   if (input.preparing) return 'none';
   if (input.checked && input.available && !input.sending) return 'hear';
@@ -98,6 +110,7 @@ export function voiceCanHold(input: {
   preparing?: { progress?: number };
   sending: boolean;
   working: boolean;
+  unknown?: boolean;
 }) {
   return voiceHold(input) !== 'none';
 }
@@ -111,6 +124,7 @@ export function voiceSends(text: string): boolean {
 export function voiceHint(input: VoiceInput): { text: string; tone: VoiceTone } {
   if (input.error) return { text: input.error, tone: 'error' };
   if (input.sending) return { text: 'Sending', tone: 'hint' };
+  if (input.unknown) return { text: voiceUnknownTurnLine, tone: 'quiet' };
   if (input.working) return { text: voiceWorkingLine, tone: 'hint' };
   if (!input.thread) return { text: voiceNoThreadLine, tone: 'quiet' };
   if (!input.checked) return { text: voiceCheckingLine, tone: 'quiet' };

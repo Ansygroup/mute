@@ -394,6 +394,11 @@ export interface RuntimeResult {
    */
   silent?: boolean;
   /**
+   * The answer a run that does not speak wrote and could not send. A schedule run has no other way
+   * to reach the owner, so the caller decides whether it is delivered instead of dropped.
+   */
+  droppedFinal?: string;
+  /**
    * The turn finished without doing the thing: either the reply claimed a completed action with no
    * tool call behind it, or it said the action did not happen. Nothing behind either is confirmed.
    * The reply is still delivered, with a marker after it.
@@ -598,6 +603,8 @@ export class ModelRequestError extends Error {
 export class ContextLimitError extends ModelRequestError {}
 export class OutputLimitError extends Error {}
 export class ToolFailureError extends Error {}
+/** The turn kept repeating the same failure and was stopped. Not a provider failure, not a bug. */
+export class RepeatedFailureError extends Error {}
 export class InvalidToolCallsError extends ToolFailureError {}
 export const messageFailures = [
   'invalid_presentation',

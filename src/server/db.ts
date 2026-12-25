@@ -93,6 +93,9 @@ export async function initializeDatabase() {
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS withdrawn boolean NOT NULL DEFAULT false;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS context_exhausted boolean NOT NULL DEFAULT false;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS unverified_claim text;
+    -- Why a turn stopped when it was not a provider failure and not the owner's work: the
+    -- same call failing in a row is 'circles'. The sentence the owner reads is in error.
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS stop_cause text;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS outside_action_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS lease_expires_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS fence_token integer NOT NULL DEFAULT 0;
@@ -107,6 +110,11 @@ export async function initializeDatabase() {
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS provider_first_byte_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS first_send_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS complete_at timestamptz;
+    -- When this turn's reply was committed to the thread, in the same transaction as the message.
+    -- The status is written after the reply, so a process that went away in between leaves a row
+    -- saying running over a turn the owner already has the answer to. This is what tells the two
+    -- apart: a turn that answered is never run again and never called interrupted.
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS answered_at timestamptz;
     -- What the turn spent, as the provider reported it. Null means the provider did not say,
     -- Which is not the same as zero: a turn with no usage recorded cannot be priced.
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS prompt_tokens integer;

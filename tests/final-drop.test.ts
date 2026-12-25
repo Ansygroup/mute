@@ -1,49 +1,83 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { logDroppedFinal } from '../src/shared/final-drop.ts';
+import { deliversDroppedFinal, recordsSilentRun } from '../src/shared/final-drop.ts';
 
-test('a final that arrives after the turn stopped is recorded, and not delivered', () => {
-  const lines: string[] = [];
-  const line = logDroppedFinal(
-    { turnId: 'turn-1', stopped: true, speaks: true, text: 'Studio planning is on the calendar.' },
-    (entry) => lines.push(entry),
-  );
-  assert.equal(lines.length, 1);
-  assert.equal(line, lines[0]);
-  assert.equal(lines[0], 'final dropped: turn=turn-1 reason=stopped chars=35');
-});
+const answer = 'The three invoices this week came to 4,180 EGP; the largest was the host.';
 
-test('a final dropped because the turn does not speak says so', () => {
-  const lines: string[] = [];
-  logDroppedFinal({ turnId: 'turn-2', stopped: false, speaks: false, text: 'Quiet.' }, (entry) =>
-    lines.push(entry),
-  );
-  assert.equal(lines.length, 1);
-  assert.equal(lines[0], 'final dropped: turn=turn-2 reason=silent chars=6');
-});
-
-test('an ordinary cancellation with no text writes nothing', () => {
-  const lines: string[] = [];
+test('an answer a scheduled run wrote but never sent is delivered', () => {
   assert.equal(
-    logDroppedFinal({ turnId: 'turn-3', stopped: true, speaks: true, text: '   ' }, (entry) =>
-      lines.push(entry),
-    ),
+    deliversDroppedFinal({
+      status: 'succeeded',
+      droppedFinal: answer,
+      ownerScheduled: true,
+      delivered: false,
+    }),
+    answer,
+  );
+});
+
+test('work nobody asked for keeps its silence', () => {
+  assert.equal(
+    deliversDroppedFinal({
+      status: 'succeeded',
+      droppedFinal: answer,
+      ownerScheduled: false,
+      delivered: false,
+    }),
     undefined,
   );
-  assert.deepEqual(lines, []);
 });
 
-test('a secret in the dropped reply never reaches the log', () => {
-  const lines: string[] = [];
-  const secret = 'sk-live-4Q7x-SECRET-9f2b';
-  logDroppedFinal(
-    { turnId: 'turn-4', stopped: true, speaks: true, text: `Here it is: ${secret} and the rest.` },
-    (entry) => lines.push(entry),
+test('a run that already delivered is not made to speak twice', () => {
+  assert.equal(
+    deliversDroppedFinal({
+      status: 'succeeded',
+      droppedFinal: answer,
+      ownerScheduled: true,
+      delivered: true,
+    }),
+    undefined,
   );
-  assert.equal(lines.length, 1);
-  assert.equal(lines[0], 'final dropped: turn=turn-4 reason=stopped chars=50');
-  assert.doesNotMatch(lines[0]!, /sk-live/);
-  assert.doesNotMatch(lines[0]!, /SECRET/);
-  assert.doesNotMatch(lines[0]!, /9f2b/);
-  assert.doesNotMatch(lines[0]!, /Here it is/);
+});
+
+test('a failed turn is left to the failure path', () => {
+  assert.equal(
+    deliversDroppedFinal({
+      status: 'failed',
+      droppedFinal: answer,
+      ownerScheduled: true,
+      delivered: false,
+    }),
+    undefined,
+  );
+});
+
+test('an empty or blank answer is not a message', () => {
+  for (const droppedFinal of [undefined, '', '   \n  '])
+    assert.equal(
+      deliversDroppedFinal({
+        status: 'succeeded',
+        ...(droppedFinal === undefined ? {} : { droppedFinal }),
+        ownerScheduled: true,
+        delivered: false,
+      }),
+      undefined,
+    );
+});
+
+test('a background run that delivered nothing and declared nothing is recorded', () => {
+  assert.equal(
+    recordsSilentRun({ background: true, declaredSilent: false, delivered: false, dropped: false }),
+    true,
+  );
+});
+
+test('a run that delivered, declared silence or delivered a dropped answer is not', () => {
+  for (const input of [
+    { background: true, declaredSilent: false, delivered: true, dropped: false },
+    { background: true, declaredSilent: true, delivered: false, dropped: false },
+    { background: true, declaredSilent: false, delivered: false, dropped: true },
+    { background: false, declaredSilent: false, delivered: false, dropped: false },
+  ])
+    assert.equal(recordsSilentRun(input), false);
 });

@@ -165,7 +165,10 @@ test(
 
     const record = async (turnId: string): Promise<BehaviourRecord> => {
       const turn = (
-        await pool.query('SELECT status, error, unverified_claim FROM turns WHERE id=$1', [turnId])
+        await pool.query(
+          'SELECT status, error, unverified_claim, stop_cause FROM turns WHERE id=$1',
+          [turnId],
+        )
       ).rows[0];
       const messages = (
         await pool.query('SELECT text FROM messages WHERE turn_id=$1 ORDER BY created_at', [turnId])
@@ -173,6 +176,7 @@ test(
       const stored = turn.unverified_claim as string | null;
       return {
         status: turn.status,
+        ...(turn.stop_cause ? { stopCause: turn.stop_cause as string } : {}),
         messages,
         unverifiedClaim: stored
           ? (JSON.parse(stored) as { kind?: 'claim' | 'gave-up'; claims: string[] })
