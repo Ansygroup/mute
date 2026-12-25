@@ -3808,12 +3808,23 @@ async function initializeApplication(
     computer,
     saveLogin: (login) => vault.saveLogin(login),
     localModel: () => adapters.localModel?.status(),
+    providerConfigured: () => adapters.model.configured,
     configuration: () => {
       const alternative = alternativeModel(adapters.models);
+      // A turn may start when the owner has a provider, or when the road on this computer has not
+      // given up: ready carries a turn, and a road that is still coming carries a message the turn
+      // path holds until it is. Both answer yes here, because this is the flag the composer reads,
+      // and a person who types while the model downloads should get a held turn with the download's
+      // own number on it rather than a disabled box. A road that is absent, off, or has stopped
+      // trying answers no. The narrower question, whether the owner has a provider of their own, is
+      // `providerConfigured` below.
+      const localPhase = adapters.localModel?.status().state;
       return configuration({
         provider: adapters.model.provider,
         model: adapters.model.name,
-        llmReady: adapters.model.configured,
+        llmReady:
+          adapters.model.configured ||
+          (localPhase !== undefined && !['cannot-run', 'failed', 'off'].includes(localPhase)),
         modelReconnect: adapters.model.reconnect === true,
         ...(adapters.models?.current.checking ? { modelChecking: true } : {}),
         ...(adapters.model.issue ? { modelIssue: adapters.model.issue } : {}),
@@ -4180,11 +4191,14 @@ async function initializeApplication(
     if (localModel && !adapters.model.configured)
       void localModel
         .prepare()
-        // The row that makes the install answerable is built from this status, so the read is
-        // refreshed the moment the model is up: otherwise the first screen keeps its banner until
-        // the app is restarted, which is the failure this road exists to remove.
-        .then((status) => {
-          if (status.ready) void adapters.models?.reload();
+        // Every settled phase reloads, not only a ready one. The row that makes the install
+        // answerable is built from this status, and the models service takes the road's report into
+        // its snapshot, so a phase that never reloads is a phase the screen never sees: a machine
+        // that cannot run the model said so once and then showed "setting up a model" for the rest
+        // of the session, which is the one state a keyless person is stuck in and the one sentence
+        // that would tell them why. A reload also tells the client.
+        .then(() => {
+          void adapters.models?.reload();
         })
         .catch((error) => logFailure('local_model_prepare', error));
     return activity.start();
