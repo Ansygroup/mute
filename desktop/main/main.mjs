@@ -3316,7 +3316,11 @@ async function removeAllData() {
     const browser = session.fromPartition('persist:nod-app');
     await browser.clearStorageData();
     await browser.clearCache();
-    await removeProfile({ dataRoot: profileRoot, resourcesPath: engineRoot });
+    // The removal's own sentence is the record of what it could not finish. It goes to the startup
+    // diagnostic, which is the only place that outlives the relaunch - the profile it writes into is
+    // the one just removed, so a logs directory is recreated to hold it.
+    const removal = await removeProfile({ dataRoot: profileRoot, resourcesPath: engineRoot });
+    if (removal) await writeDiagnostic(`Removed all data. ${removal}`).catch(() => {});
     app.relaunch();
     app.exit();
   }, 'Mute could not remove all its data.');
