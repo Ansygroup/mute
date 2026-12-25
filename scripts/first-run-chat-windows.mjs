@@ -35,8 +35,12 @@ const prepareDeadlineMs = Number(process.env.FIRST_RUN_PREPARE_DEADLINE_MS ?? 60
 // A capture run also sits five minutes on an idle app and then starts it a second time, so its
 // budget is the drive's plus those. Everything else keeps the twenty minutes it always had.
 const captureRun = process.env.FIRST_RUN_CAPTURE === '1';
+// The idle sampling below waits this long on a quiet app, so it is added to the watchdog's budget:
+// a wait that outlasts the budget would fail the check at the wall, which looks exactly like the
+// capture not working.
+const idleMinutes = Number(process.env.FIRST_RUN_IDLE_MINUTES ?? 15);
 const totalBudgetMs = Number(
-  process.env.FIRST_RUN_TOTAL_BUDGET_MS ?? (captureRun ? 2_700_000 : 1_200_000),
+  process.env.FIRST_RUN_TOTAL_BUDGET_MS ?? (captureRun ? 2_700_000 : 1_200_000) + idleMinutes * 60_000,
 );
 let watchdog;
 const appDataRoot = path.join(
@@ -924,7 +928,6 @@ try {
     // in idle time) is still finishing in the first minutes, so a single pair cannot tell a leak
     // from work that ends. The shape can. Fifteen minutes is the window that shows handles coming
     // back down; ten is the floor, and a shorter run costs a second dispatch to learn the same thing.
-    const idleMinutes = Number(process.env.FIRST_RUN_IDLE_MINUTES ?? 15);
     const marks = [0, Math.round(idleMinutes / 3), idleMinutes];
     let sampledAt = 0;
     for (const mark of marks) {
