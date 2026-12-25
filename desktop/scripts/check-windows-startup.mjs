@@ -23,6 +23,50 @@ const wsl = join(process.env.SYSTEMROOT, 'System32/wsl.exe');
 const powershell = join(process.env.SYSTEMROOT, 'System32/WindowsPowerShell/v1.0/powershell.exe');
 const previous = process.env.MUTE_PREVIOUS_RELEASE || '';
 const receipt = { previous, launches: [] };
+// Evidence rather than inference. Both processes are spawned with no profile flag, so both take the
+// default user data directory; printing that path, both pids, the quit's exit code and elapsed time,
+// and whether the app's own pid is still alive is what tells "the handoff never reached the running
+// app" apart from "the app never exited". A run that reports a non-exit now says which one it saw.
+const userData = join(process.env.APPDATA, 'Mute');
+let appPid;
+
+function alive(pid) {
+  if (!pid) return 'unknown';
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function spawnQuit() {
+  return new Promise((accept) => {
+    const started = Date.now();
+    const child = spawn(application, ['--quit'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let stderr = '';
+    child.stderr?.on('data', (value) => (stderr = (stderr + value).slice(-4000)));
+    const timer = setTimeout(() => {
+      console.log(
+        `quit pid=${child.pid} was still running after 60s; killing it so the check ends.`,
+      );
+      child.kill('SIGKILL');
+    }, 60_000);
+    const done = (code, signal, error) => {
+      clearTimeout(timer);
+      accept({
+        pid: child.pid,
+        code,
+        signal,
+        ms: Date.now() - started,
+        stderr: stderr.trim(),
+        error,
+      });
+    };
+    child.once('error', (error) => done(null, null, error.message));
+    child.once('close', (code, signal) => done(code, signal));
+  });
+}
 const present = (path) =>
   stat(path).then(
     () => true,
@@ -58,7 +102,10 @@ async function launch(name, { limit = 900_000, reported = true, attempts = 1 } =
   const seen = (await lines()).length;
   const started = Date.now();
   console.log(`Opening Mute: ${name}.`);
-  spawn(application, [], { detached: true, stdio: 'ignore', windowsHide: false }).unref();
+  const child = spawn(application, [], { detached: true, stdio: 'ignore', windowsHide: false });
+  child.unref();
+  appPid = child.pid;
+  console.log(`launch pid=${child.pid} argv=[] userData=${userData} profile=${profile}`);
   for (;;) {
     const fresh = (await lines()).slice(seen);
     const failed = fresh.find((line) => /Startup failed|Local runtime failed/.test(line));
@@ -99,9 +146,23 @@ async function launch(name, { limit = 900_000, reported = true, attempts = 1 } =
 
 async function close() {
   console.log('Quitting Mute.');
-  await run(application, ['--quit'], { timeout: 60_000 }).catch(() => {});
+  const quit = await spawnQuit();
+  console.log(
+    `quit pid=${quit.pid} argv=["--quit"] userData=${userData} profile=${profile} ` +
+      `exit=${quit.code}${quit.signal ? ` signal=${quit.signal}` : ''} ms=${quit.ms}` +
+      (quit.error ? ` error=${quit.error}` : '') +
+      (quit.stderr ? ` stderr=${quit.stderr}` : ''),
+  );
+  const started = Date.now();
   for (let attempt = 0; (await running()) && attempt < 180; attempt++) await delay(1000);
-  assert.equal(await running(), false, 'Mute did not quit.');
+  const stopped = !(await running());
+  // Both lines, before the assertion: a red run has to say whether the app was alive with the same
+  // profile on both sides, which is the difference between a broken handoff and a stuck quit.
+  console.log(
+    `after quit: appPid=${appPid ?? 'unknown'} alive=${alive(appPid)} running=${!stopped} ` +
+      `waitedMs=${Date.now() - started}`,
+  );
+  assert.equal(stopped, true, 'Mute did not quit.');
 }
 
 async function quit() {
