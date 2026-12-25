@@ -33,15 +33,15 @@ export function replyExcerpt(text: string): string {
   return flat.length > 90 ? `${flat.slice(0, 89)}…` : flat;
 }
 
+function undeliveredState(state: string, reason: string | null): UndeliveredState | null {
+  if (state === 'uncertain' || state === 'pending') return state;
+  return state === 'blocked' && reason !== null && blockedReasons.has(reason) ? 'blocked' : null;
+}
+
 export function undeliveredReplies(rows: readonly OutboxDeliveryRow[]): UndeliveredReply[] {
   const replies: UndeliveredReply[] = [];
   for (const row of rows) {
-    const state: UndeliveredState | null =
-      row.state === 'uncertain' || row.state === 'pending'
-        ? row.state
-        : row.state === 'blocked' && row.reason !== null && blockedReasons.has(row.reason)
-          ? 'blocked'
-          : null;
+    const state = undeliveredState(row.state, row.reason);
     if (state === null) continue;
     replies.push({
       messageId: row.message_id,
@@ -58,11 +58,27 @@ export function undeliveredReplies(rows: readonly OutboxDeliveryRow[]): Undelive
  * What the owner reads. An unconfirmed send and a send that has not happened are different
  * Facts: the first may already be in their chat, the second certainly is not.
  */
-export function undeliveredLine(reply: UndeliveredReply): string {
-  if (reply.state === 'uncertain')
+export function deliveryNote(state: UndeliveredState, reason: string | null): string {
+  if (state === 'uncertain')
     return 'Delivery not confirmed: this may already be in your chat. Check before resending.';
-  if (reply.state === 'pending') return 'Not sent yet. Mute will try again.';
-  if (reply.reason === 'reply_window_closed')
+  if (state === 'pending') return 'Not sent yet. Mute will try again.';
+  if (reason === 'reply_window_closed')
     return 'Not sent: that channel only accepts replies for a while after your last message.';
   return 'Not sent: this reply could not be delivered on that channel.';
+}
+
+export function undeliveredLine(reply: UndeliveredReply): string {
+  return deliveryNote(reply.state, reply.reason);
+}
+
+/**
+ * The line the chat shows under a reply. A message that reached its channel has nothing to say,
+ * And a message that was replaced or whose thread moved is not a delivery failure.
+ */
+export function deliveryView(
+  row: { state: string; reason: string | null } | null | undefined,
+): { state: UndeliveredState; note: string } | undefined {
+  if (!row) return undefined;
+  const state = undeliveredState(row.state, row.reason);
+  return state === null ? undefined : { state, note: deliveryNote(state, row.reason) };
 }
