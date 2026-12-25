@@ -1,5 +1,8 @@
 export function loopbackHost(hostname: string) {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  const host = hostname
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '')
+    .replace(/\.$/, '');
   if (host === 'localhost' || host === '::1') return true;
   // The whole 127.0.0.0/8 block is loopback, not only 127.0.0.1.
   const parts = host.split('.');
