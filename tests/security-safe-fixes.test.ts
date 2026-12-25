@@ -26,7 +26,7 @@ test('a malformed embedded public key is refused, not thrown', async () => {
   try {
     const written = issueReceipt({
       dir,
-      action: 'NOD_browser',
+      action: 'browser',
       args: { url: 'https://example.com/pay' },
       basis: { kind: 'message', messageId: 'wamid.1', quote: 'synthetic basis' },
       target: 'https://example.com/pay',
