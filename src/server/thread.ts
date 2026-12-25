@@ -2893,17 +2893,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     // Not awaited: the row write must not depend on the work the turn is parked on. A rejection here
     // would be an unhandled rejection, which can take the process down, so it is caught, logged with
     // the turn, and said in the conversation rather than swallowed.
-    void failTurn(
-      turnId,
-      dependencies.present,
-      'This turn reached its 30-minute runtime limit and was stopped.',
-      { expected: true, failure: 'unknown', stopCause: 'limit' },
-    ).catch((error) => {
-      // The row write and the line the owner reads share one transaction, so if the settle failed the
-      // conversation line failed with it. The process log is the record that survives, and it names
-      // the turn so the row can be found and settled by hand.
-      console.error(`the turn clock could not record its stop for ${turnId}:`, error);
-    });
+    // FLIP PROOF: the timer's own settle removed, to watch the new case fail.
   }, turnMaxWallClockMs());
   wallClockTimer.unref();
   const current = async <T>(operation: (client: PoolClient) => Promise<T>) => {
