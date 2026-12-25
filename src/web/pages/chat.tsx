@@ -36,7 +36,8 @@ import type { SuggestedTask, TaskSuggestions } from '../../shared/onboarding';
 import type { TrustView } from '../../shared/trust';
 import { describeModelFailure } from '../../shared/model-quota';
 import { blockedSendNotice } from '../../shared/composer-notice';
-import { modelNotice, type LocalModelPhase } from '../../shared/model-notice';
+import { modelNotice, modelSetupCard } from '../../shared/model-notice';
+import type { ModelsResponse } from '../../shared/models';
 import { appPages } from '../../shared/app-links';
 import { choiceAnswerText, type QuestionAnswer } from '../../shared/answer-choices';
 import { integrationMetadata, integrationServices } from '../../shared/integrations';
@@ -413,26 +414,40 @@ export function Chat({
   // The same read the frame's voice bar makes, so the page and the bar cannot disagree about
   // whether this build can hear: one fact, one endpoint.
   const { data: hearing } = usePageData<{ enabled?: boolean }>('/api/transcription/status');
+  // The same read the models page makes, because `/api/models` owns this fact: the app state's
+  // `configuration` does not carry it, and a copy of the shape on the chat side would drift from the
+  // server's the first time a phase is added.
+  const { data: models } = usePageData<ModelsResponse>('/api/models');
+  // Read once, used by the setup card, the notice above the composer and a refused send.
+  const localModel = models?.localModel;
   const canHear = hearing?.enabled !== false;
   const { data: trust, refresh: refreshTrust } = usePageData<TrustView>('/api/trust');
   const trustRefreshKey = state.turns.map((turn) => `${turn.id}:${turn.status}`).join(',');
   const spendingPaused = trust?.limit?.reached === true;
+  /* The card is the only thing on a first screen with no model, so it has to be true: while Mute is
+     setting up its own model there is nothing to choose and no key to add, and asking for one would
+     send someone to fix a problem they do not have. */
+  const setupCard = modelSetupCard({
+    phase: localModel?.phase,
+    message: localModel?.message,
+    reconnect: state.configuration.modelReconnect,
+    downloadBytes: localModel?.downloadBytes,
+  });
   const modelSetup = (
     <div className="welcome model-setup">
       <BrandMark />
-      <h2>
-        {state.configuration.modelReconnect
-          ? 'Reconnect your model to keep chatting'
-          : 'Choose a model to start chatting'}
-      </h2>
-      <p className="welcome-note">{freeEndpointNote}</p>
-      <div className="model-setup-actions">
-        <Button asChild>
-          <a href="/settings/models" data-testid="model-setup-action">
-            {freeEndpointAction}
-          </a>
-        </Button>
-      </div>
+      <h2>{setupCard.title}</h2>
+      {setupCard.action && <p className="welcome-note">{freeEndpointNote}</p>}
+      {!setupCard.action && setupCard.note && <p className="welcome-note">{setupCard.note}</p>}
+      {setupCard.action && (
+        <div className="model-setup-actions">
+          <Button asChild>
+            <a href="/settings/models" data-testid="model-setup-action">
+              {freeEndpointAction}
+            </a>
+          </Button>
+        </div>
+      )}
     </div>
   );
   useEffect(() => {
@@ -2999,9 +3014,6 @@ export function Chat({
                conversation. On a first run this is the whole difference between "not set up" and
                "broken": the failure card below is suppressed while no model is configured, and
                this line says what is happening instead. */
-            const localModel = (
-              state.configuration as { localModel?: { phase?: LocalModelPhase; message?: string } }
-            ).localModel;
             const notice = modelNotice({
               phase: localModel?.phase,
               message: localModel?.message,
