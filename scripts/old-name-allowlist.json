@@ -2,7 +2,7 @@
   {
     "path": ".agents/skills/changing-mute/SKILL.md",
     "count": 6,
-    "reason": "the data paths an install already depends on (~/.nod-desktop, .nod/outputs, .nod/runs, ~/.nod/models) and the path of docs/nod-name-boundary.md, which the skill tells a lane to read before renaming anything that travels between two processes; renaming them here would delete the warning rather than the name"
+    "reason": "the four data paths an install already depends on and the path of the boundary document the skill sends a lane to read before renaming anything that travels between two processes; renaming them inside the skill would delete the warning rather than the name"
   },
   {
     "path": ".agents/skills/mute-tools/SKILL.md",
