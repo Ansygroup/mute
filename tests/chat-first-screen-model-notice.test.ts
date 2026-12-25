@@ -144,6 +144,39 @@ assert.match(settingUp.text, /Mute is setting up a model on this computer/);
 assert.doesNotMatch(settingUp.text, /Add a key/);
 assert.doesNotMatch(settingUp.text, /Choose a model to start chatting/);
 
+// 7. A turn held while the model is set up: the message is accepted, and the line under it says what
+// is happening in the phase's own words rather than a spinner that means nothing.
+const heldHost = document.createElement('div');
+document.getElementById('root').append(heldHost);
+globalThis.__models = { localModel: { phase: 'downloading', message: 'Downloading 3 of 8 GB.' } };
+{
+  const root = createRoot(heldHost);
+  const state = {
+    threadId: 'synthetic-thread',
+    messages: [{ id: 'held-message', role: 'user', text: 'Open the browser and find the price.', createdAt: new Date().toISOString(), turnId: 'held-turn', attachments: [] }],
+    turns: [{ id: 'held-turn', status: 'waiting', source: 'user', createdAt: new Date().toISOString() }],
+    activity: [],
+    tasks: [],
+    configuration: { llmReady: false },
+    verificationRequests: [],
+  };
+  await act(async () => root.render(createElement(Chat, { ownerId: 'synthetic-owner', state, streams: {}, refresh: async () => {}, visible: true })));
+  for (let attempt = 0; attempt < 40; attempt++)
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  // The line has to be the held line under the message, not the composer's own notice above the box:
+  // that notice says the same words on a page where nothing is holding the turn at all.
+  const held = heldHost.querySelector('.thinking-held');
+  assert.ok(held, 'no held line under the accepted message');
+  assert.match(
+    (held.textContent || '').replace(/\s+/g, ' '),
+    /Downloading 3 of 8 GB\./,
+    'the held line does not carry the phase words',
+  );
+  assert.doesNotMatch(held.textContent || '', /Working…/, 'a held turn drew the working line');
+  await act(async () => root.unmount());
+}
+heldHost.remove();
+
 // 5. No field at all keeps the screen the page already had.
 const absent = await render({ llmReady: false });
 assert.doesNotMatch(absent.text, /setting up a model|starting the model|downloading a model/);
