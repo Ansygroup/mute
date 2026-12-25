@@ -43,9 +43,9 @@ export async function planRestarts(options: {
     planned.push({
       turnId: row.id,
       threadId: row.thread_id,
+      // Answered before the process went away: there is nothing to continue and nothing to ask.
       decision: row.answered
-        ? // Answered before the process went away: there is nothing to continue and nothing to ask.
-          { resume: false, refusal: 'already-answered', calls: [] }
+        ? { resume: false, refusal: 'already-answered', calls: [] }
         : decisions === null
           ? { resume: false, refusal: 'unknown-calls', calls: [] }
           : restartDecision({
