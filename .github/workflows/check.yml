@@ -67,6 +67,12 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/ci-code-scope.mjs "$BASE"
+      # A TypeScript file that imports a repository .mjs with no declaration beside it is TS7016 in
+      # the typecheck, and the typecheck runs before the build, so the failure lands in whichever
+      # job starts the app rather than in this one. Three of those on 2026-12-25 cost three runs;
+      # this is the second it takes to refuse them here instead. Seconds, no dependencies, no
+      # install - it reads the tree it was given.
+      - run: node scripts/check-module-declarations.mjs
       # The Markdown that instructs: `.agents/skills/` and AGENTS.md are read as orders, and a
       # skill that cites a file which does not exist sends an agent somewhere that cannot answer.
       # It lives in this job because this is the one job a Markdown-only pull request still runs;
