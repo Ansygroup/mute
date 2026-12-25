@@ -822,7 +822,9 @@ function trackZoomFactor(window) {
   });
   contents.once('did-finish-load', () => {
     void (async () => {
+      qlog('after persistCurrentZoomFactor');
       await zoomPersistence;
+      qlog('after zoomPersistence');
       const windows = [...engineWindows].filter(
         (candidate) =>
           candidate !== window &&
@@ -876,6 +878,7 @@ function synchronizeNotifications() {
     if (clear) {
       unreadBadge?.stop();
       unreadBadge = undefined;
+      qlog('sync stops done');
       for (const notification of displayedNotifications) notification.close();
       displayedNotifications.clear();
     }
@@ -3216,10 +3219,15 @@ async function quitApp() {
 
 async function quit(complete, failure = 'Mute could not finish shutting down.', update = false) {
   quitting = true;
+  // Diagnostic: name the shutdown step that never returns. Each line is printed before the step
+  // and after it, so the last line in the log is the one that hung.
+  const qlog = (step) => console.log(`[quit] ${step}`);
+  qlog('start');
   void writeDiagnostic(`Mute is quitting. reason=${quitReason}`).catch(() => {});
   startupFeedback.close();
   stayAwake(false);
   systemAwake?.close();
+  qlog('before persistCurrentZoomFactor');
   await persistCurrentZoomFactor().catch(
     (error) => void writeDiagnostic(error.message).catch(() => {}),
   );
@@ -3232,9 +3240,15 @@ async function quit(complete, failure = 'Mute could not finish shutting down.', 
   unreadBadge?.stop();
   unreadBadge = undefined;
   for (const notification of displayedNotifications) notification.close();
+  qlog('before await stoppingUpdates');
   await stoppingUpdates;
+  qlog('after await stoppingUpdates');
+  qlog('before chatReadCursors.flush');
   await chatReadCursors.flush().catch(() => {});
+  qlog('after chatReadCursors.flush');
+  qlog('before finishQuit');
   await finishQuit(complete, failure, update);
+  qlog('after finishQuit');
 }
 
 async function removeAllData() {
@@ -3270,10 +3284,16 @@ async function finishQuit(complete, failure, update = false) {
   while (true) {
     let installing = false;
     try {
+      console.log('[quit] before disposeArtifactFiles');
       await disposeArtifactFiles?.();
+      console.log('[quit] after disposeArtifactFiles');
+      console.log('[quit] before lifecycle.close');
       await lifecycle.close();
+      console.log('[quit] after lifecycle.close');
       installing = update;
+      console.log('[quit] before complete()');
       await complete();
+      console.log('[quit] after complete()');
       return;
     } catch (error) {
       const detail = updateFailureDetails(error);
@@ -3704,6 +3724,9 @@ async function importRuntime(parent = setupWindow) {
   return status;
 }
 
+console.log(
+  `[boot] pid=${process.pid} argv=${JSON.stringify(process.argv.slice(1))} reached the single-instance check`,
+);
 if (!app.requestSingleInstanceLock()) app.exit();
 else if (process.argv.includes('--quit')) app.exit();
 else if (await openedDuringUpdateRestart()) app.exit();
