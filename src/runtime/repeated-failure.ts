@@ -8,6 +8,12 @@
  *
  * Three in a row with no successful call of that same tool between them is the stop. One success
  * clears it, and so does a new message from the owner, because that is a fresh attempt.
+ *
+ * A failure the caller marks as not this guard's business leaves the streak exactly as it was: it
+ * neither counts nor clears. The model's own malformed call is that case. It has its own budget and
+ * its own line already (`invalidToolCall` and `InvalidToolCallsError`, five calls with a repair
+ * between them), and the error text carries the schema the model got wrong, so counting it here
+ * would take that path down at three and never let the repair happen.
  */
 
 import { RepeatedFailureError } from '../ports/agent.ts';
@@ -22,13 +28,14 @@ export function failureClass(error: unknown): string {
   return name && name !== 'Error' ? name : 'error';
 }
 
-export function repeatedFailure() {
+export function repeatedFailure(skip?: (failure: string) => boolean) {
   let streak: { tool: string; label: string; cls: string; count: number; last: string } | undefined;
   return {
     /* The label is the name the owner knows the tool by, and the tool is the key. */
     failed(tool: string, error: unknown, label = tool) {
       const cls = failureClass(error);
       const last = error instanceof Error ? error.message : String(error);
+      if (skip?.(last)) return;
       streak =
         streak && streak.tool === tool && streak.cls === cls
           ? { ...streak, count: streak.count + 1, last, label }

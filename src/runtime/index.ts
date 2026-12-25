@@ -526,7 +526,11 @@ export function createAgentRuntime(dependencies: {
     let modelFailure: ModelFailure | undefined;
     let modelIncomplete: 'output' | 'context' | undefined;
     const progress = toolProgress();
-    const repeated = repeatedFailure();
+    /*
+     * The model's own malformed call is not the world failing: it keeps its own five-call budget and
+     * its own message (invalidToolCall, InvalidToolCallsError), so it is not counted here.
+     */
+    const repeated = repeatedFailure((failure) => invalidToolCall.test(failure));
     let completed = false;
     let lastReply = '';
     let lastReplyTo: string | null | undefined;

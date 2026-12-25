@@ -84,3 +84,27 @@ test('the line names the tool the owner knows, not its internal name', () => {
   assert.match(stop.message, /the browser failed 3 times/);
   assert.doesNotMatch(stop.message, /browser_run/);
 });
+
+test('a malformed call is not the world failing: it does not count toward the stop', () => {
+  /*
+   * The invalid-call path has its own budget and its own line (five calls, with the schema in the
+   * error so the model can repair). Counting it here took that path down at three.
+   */
+  const invalid = (failure: string) => /^Invalid task input/.test(failure);
+  const repeated = repeatedFailure(invalid);
+  for (let attempt = 0; attempt < 5; attempt++)
+    repeated.failed('task', new Error('Invalid task input: /title: Expected required property'));
+  assert.equal(repeated.reached(), false);
+  assert.equal(repeated.stop(redact), undefined);
+});
+
+test('a malformed call neither counts nor clears a real streak', () => {
+  const invalid = (failure: string) => /^Invalid task input/.test(failure);
+  const repeated = repeatedFailure(invalid);
+  repeated.failed('apps', coded('ECONNRESET'));
+  repeated.failed('apps', coded('ECONNRESET'));
+  repeated.failed('task', new Error('Invalid task input: /title: Expected required property'));
+  assert.equal(repeated.reached(), false);
+  repeated.failed('apps', coded('ECONNRESET'));
+  assert.equal(repeated.reached(), true);
+});
