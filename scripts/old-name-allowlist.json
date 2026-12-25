@@ -325,8 +325,8 @@
   },
   {
     "path": "desktop/runtime/index.mjs",
-    "count": 27,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+12 other); the one added is the cleanup of the networks a pre-rename build created, which can go when those builds are out of use"
+    "count": 25,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+12 other); the one added is the cleanup of the networks a pre-rename build created, which can go when those builds are out of use (25, not 27: the two nod-postgres-${identity} occurrences are excluded from the count as kept literals - the volume name stays so an existing install finds its database, so it is not a rename target and the ceiling does not pay for it)"
   },
   {
     "path": "desktop/runtime/windows.mjs",
@@ -380,8 +380,8 @@
   },
   {
     "path": "desktop/scripts/check-windows.mjs",
-    "count": 9,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+5 other)"
+    "count": 8,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+5 other) (8, not 9: the hand-built nod-postgres-${identity} mount is a kept literal for the same reason)"
   },
   {
     "path": "desktop/scripts/engine-source.mjs",
