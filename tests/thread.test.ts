@@ -283,6 +283,54 @@ test(
       }
     });
     await thread.initializeThreads();
+    /*
+     * A turn Mute stopped on its own clock records why, whether or not the owner is owed a sentence.
+     * `failureLineOwed` is false for a plain user turn - no task, no work - so the failure line is
+     * deliberately dropped; the reason must not be dropped with it. The clock is shortened through
+     * MUTE_TURN_MAX_WALL_CLOCK_MS so the case does not wait half an hour, and what it asserts is the
+     * row: failed, stop_cause 'limit', and the limit named in the error.
+     */
+    await t.test('a timed-out turn records the limit even when no line is owed', async () => {
+      const previousLimit = process.env.MUTE_TURN_MAX_WALL_CLOCK_MS;
+      const previousObserver = inspectObserver;
+      process.env.MUTE_TURN_MAX_WALL_CLOCK_MS = '150';
+      t.after(() => {
+        if (previousLimit === undefined) delete process.env.MUTE_TURN_MAX_WALL_CLOCK_MS;
+        else process.env.MUTE_TURN_MAX_WALL_CLOCK_MS = previousLimit;
+        inspectObserver = previousObserver;
+      });
+      const prompt = 'Synthetic turn that runs past the wall clock';
+      inspectObserver = async (context) => {
+        if (context.prompt !== prompt) return previousObserver?.(context);
+        // Long enough for the shortened clock to fire, short enough not to slow the file down.
+        await delay(600);
+        return { status: 'succeeded' };
+      };
+      const { turnId } = await thread.submitUserMessage(prompt);
+      await waitFor(async () => {
+        const status = (await db.pool.query('SELECT status FROM turns WHERE id=$1', [turnId]))
+          .rows[0]?.status;
+        return ['succeeded', 'failed', 'cancelled', 'waiting'].includes(status);
+      }, 20_000);
+      const row = (
+        await db.pool.query('SELECT status,stop_cause,error FROM turns WHERE id=$1', [turnId])
+      ).rows[0];
+      assert.equal(row.status, 'failed', 'a turn stopped by its own clock did not fail');
+      assert.equal(row.stop_cause, 'limit', 'the row does not say the limit stopped the turn');
+      assert.match(String(row.error), /1-minute limit/, 'the row does not name the limit it hit');
+      // Nobody was owed a line: the reason is on the record, and the owner was not written to.
+      assert.equal(
+        (
+          await db.pool.query(
+            "SELECT count(*)::int AS n FROM messages WHERE turn_id=$1 AND role='assistant'",
+            [turnId],
+          )
+        ).rows[0].n,
+        0,
+        'a turn that was owed no line still wrote one',
+      );
+    });
+
     await t.test('periodic checks use an installation-spread five-minute schedule', async () => {
       const consumers = { register: async () => {}, close: async () => {} };
       await thread.boss.createQueue('heartbeat', { retryLimit: 0 });

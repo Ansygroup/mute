@@ -134,3 +134,16 @@ export function busyLogLine(
     )
     .join('; ');
 }
+
+/**
+ * The owner's sentence when the wall clock stops a turn.
+ *
+ * The limit is Mute's, not the owner's mistake, and a person who reads only "I stopped at the
+ * 30-minute limit" will assume they did something wrong, so the message says whose limit it is.
+ * It promises what is true: the next turn continues the same conversation, because nothing
+ * checkpoints a timed-out turn, and it says so rather than claiming the work resumes where it
+ * stopped.
+ */
+export function turnTimeLimitText(minutes: number) {
+  return `I stopped at Mute's ${minutes}-minute limit for one turn, before it finished. That limit is mine, not something wrong with your request. Reply go on and the next turn continues this conversation, or ask for the work in smaller pieces.`;
+}
