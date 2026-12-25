@@ -178,6 +178,11 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+7 other)"
   },
   {
+    "path": "deployment/release/onboarding-updates.test.mjs",
+    "count": 1,
+    "reason": "stored settings or analytics key: needs a migration; the test pins the legacy Customer.io consent field spelling during dual-write"
+  },
+  {
     "path": "deployment/release/onboarding-updates.workflow.ts",
     "count": 8,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+5 other)"
@@ -1161,11 +1166,6 @@
     "reason": "the stored tool name an activity row from before the rename carries; the label match has to compare against the name the row holds"
   },
   {
-    "path": "src/server/analytics.ts",
-    "count": 5,
-    "reason": "stored settings or analytics key: needs a migration"
-  },
-  {
     "path": "src/server/approvals.ts",
     "count": 6,
     "reason": "stored action name: a stored approval or the standing grant is filed under it"
@@ -1331,6 +1331,11 @@
     "reason": "wire name: a test pins it against the runtime, so both spellings move together"
   },
   {
+    "path": "src/shared/onboarding.ts",
+    "count": 1,
+    "reason": "stored settings or analytics key: needs a migration; the one legacy consent-key prefix dual-written beside mute_* until downstream readers move"
+  },
+  {
     "path": "src/shared/tool-classification.ts",
     "count": 3,
     "reason": "legacyToolNames and the declared-name alias table are the sets of old tool names the classification still has to recognise; the literals are the things being recognised"
@@ -1372,8 +1377,8 @@
   },
   {
     "path": "tests/analytics.test.ts",
-    "count": 17,
-    "reason": "stored settings or analytics key: needs a migration (+10 other)"
+    "count": 19,
+    "reason": "stored settings or analytics key: needs a migration; dual-write tests pin both spellings (+10 other)"
   },
   {
     "path": "tests/approval-titles.test.ts",
