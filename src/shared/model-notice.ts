@@ -45,3 +45,50 @@ export function modelNotice(input: {
     return { text: message || 'The model on this computer did not start.', action: 'reload' };
   return null;
 }
+
+/**
+ * What the setup card says, and whether it still asks for a key.
+ *
+ * The card is the only thing on a first screen with no model, and until the local road existed the
+ * only honest thing it could say was "choose one". While Mute is setting up its own model there is
+ * nothing to choose: asking for a key would be sending someone to fix a problem they do not have.
+ *
+ * No sentence here names a duration. "When it is ready" is true; "in about two minutes" is a guess
+ * that becomes a lie on a slow connection. The server's own message is used when it sends one, which
+ * is where a byte count or a step belongs.
+ */
+export function modelSetupCard(input: {
+  phase?: LocalModelPhase | undefined;
+  message?: string | undefined;
+  reconnect?: boolean;
+  /** Bytes the install downloads in total, when the server reports one. */
+  downloadBytes?: number;
+}): { title: string; note?: string; action: boolean } {
+  const { phase, message, reconnect, downloadBytes } = input;
+  if (phase === 'waiting')
+    return {
+      title: 'Mute is setting up a model on this computer',
+      note: message || 'It runs here, so nothing leaves this computer.',
+      action: false,
+    };
+  if (phase === 'downloading')
+    return {
+      title: 'Mute is downloading a model on this computer',
+      note:
+        message ||
+        (downloadBytes
+          ? `${(downloadBytes / 1e9).toFixed(1)} GB in total, once. It runs here afterwards.`
+          : 'It runs here afterwards, so nothing leaves this computer.'),
+      action: false,
+    };
+  if (phase === 'starting')
+    return {
+      title: 'Mute is starting the model on this computer',
+      note: message || 'This takes a moment.',
+      action: false,
+    };
+  return {
+    title: reconnect ? 'Reconnect your model to keep chatting' : 'Choose a model to start chatting',
+    action: true,
+  };
+}

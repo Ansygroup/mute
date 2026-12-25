@@ -134,6 +134,16 @@ const keyed = await render({ llmReady: true }, { localModel: { phase: 'waiting' 
 assert.doesNotMatch(keyed.text, /setting up a model/);
 assert.equal(keyed.cards, 1, 'a real failure on a configured model lost its card');
 
+// 6. While Mute is setting up its own model there is nothing to choose and no key to add: the card
+// that a first run sees has to say that, or it sends someone to fix a problem they do not have.
+const settingUp = await render(
+  { llmReady: false },
+  { localModel: { phase: 'waiting' } },
+);
+assert.match(settingUp.text, /Mute is setting up a model on this computer/);
+assert.doesNotMatch(settingUp.text, /Add a key/);
+assert.doesNotMatch(settingUp.text, /Choose a model to start chatting/);
+
 // 5. No field at all keeps the screen the page already had.
 const absent = await render({ llmReady: false });
 assert.doesNotMatch(absent.text, /setting up a model|starting the model|downloading a model/);
