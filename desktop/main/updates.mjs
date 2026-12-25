@@ -3,8 +3,7 @@ import { promisify } from 'node:util';
 
 export const MUTE_UPDATE_REPOSITORY = 'Ansygroup/mute';
 const defaultRepository = MUTE_UPDATE_REPOSITORY;
-export const MUTE_UPDATE_DOWNLOAD_URL =
-  'https://github.com/Ansygroup/mute/releases/latest';
+export const MUTE_UPDATE_DOWNLOAD_URL = 'https://github.com/Ansygroup/mute/releases/latest';
 const muteTagPattern = /^mute-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 // The only update channel is Ansygroup/mute with mute-vX.Y.Z tags. Anything naming the old
@@ -103,7 +102,8 @@ function rejectForeignOfflineReferences(value, version) {
       throw new Error('The offline update package names a foreign update channel.');
     return;
   }
-  if (Array.isArray(value)) return value.forEach((entry) => rejectForeignOfflineReferences(entry, version));
+  if (Array.isArray(value))
+    return value.forEach((entry) => rejectForeignOfflineReferences(entry, version));
   if (value && typeof value === 'object')
     for (const entry of Object.values(value)) rejectForeignOfflineReferences(entry, version);
 }
@@ -115,8 +115,7 @@ export function offlineUpdateCandidate(manifest, { currentVersion, platform, fil
   if (manifest.repository !== undefined && manifest.repository !== MUTE_UPDATE_REPOSITORY)
     throw new Error('The offline update package names a foreign update channel.');
   const version = parseMuteReleaseTag(manifest.tag ?? muteReleaseTag(manifest.version));
-  if (manifest.version !== version)
-    throw new Error('The offline update package is invalid.');
+  if (manifest.version !== version) throw new Error('The offline update package is invalid.');
   rejectForeignOfflineReferences(manifest, version);
   if (compareVersions(version, currentVersion) <= 0)
     throw new Error('The offline update is not newer than this app.');
@@ -473,10 +472,7 @@ export function createUpdateSource({
           signal,
           'application/octet-stream',
         );
-        if (
-          feed.url !== direct(tag, manifest.update.file) ||
-          feed.name !== `Mute ${version}`
-        )
+        if (feed.url !== direct(tag, manifest.update.file) || feed.name !== `Mute ${version}`)
           throw new Error('The desktop update feed does not match.');
         return {
           version,

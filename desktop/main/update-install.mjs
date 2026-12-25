@@ -20,16 +20,7 @@
 // via the `install` callback; backup, health check and restore stay here.
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import {
-  lstat,
-  mkdir,
-  open,
-  readFile,
-  readdir,
-  rename,
-  rm,
-  writeFile,
-} from 'node:fs/promises';
+import { lstat, mkdir, open, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import {
   compareMuteVersions,
@@ -43,7 +34,8 @@ const stateFile = 'mute-update-state.json';
 const lockFile = '.mute-update.lock';
 const markerFile = 'mute-payload.json';
 const maxManifestBytes = 2 * 1024 * 1024;
-const payloadName = /^(current|backup-\d+\.\d+\.\d+|\.staging-\d+\.\d+\.\d+|\.failed-\d+\.\d+\.\d+)$/;
+const payloadName =
+  /^(current|backup-\d+\.\d+\.\d+|\.staging-\d+\.\d+\.\d+|\.failed-\d+\.\d+\.\d+)$/;
 
 async function pathInfo(path) {
   try {
@@ -134,12 +126,7 @@ export async function digestLocalFile(path) {
 // is fetched: a manifest naming any other channel, tag or address is refused
 // by offlineUpdateCandidate before the package bytes are even read, and the
 // bytes must then match the manifest size and SHA-256 exactly.
-export async function pickOfflineUpdatePackage({
-  dialog,
-  parent,
-  currentVersion,
-  platform,
-} = {}) {
+export async function pickOfflineUpdatePackage({ dialog, parent, currentVersion, platform } = {}) {
   if (!dialog?.showOpenDialog) throw new Error('The offline update picker is unavailable.');
   const chosen = await dialog.showOpenDialog(parent, {
     title: 'Choose the Mute offline update manifest',
@@ -153,7 +140,13 @@ export async function pickOfflineUpdatePackage({
   if (!manifestPath.toLowerCase().endsWith('.json'))
     throw new Error('The offline update manifest must be a .json file.');
   const info = await pathInfo(manifestPath);
-  if (!info || info.isSymbolicLink() || !info.isFile() || info.size < 2 || info.size > maxManifestBytes)
+  if (
+    !info ||
+    info.isSymbolicLink() ||
+    !info.isFile() ||
+    info.size < 2 ||
+    info.size > maxManifestBytes
+  )
     throw new Error('The offline update manifest is invalid.');
   let manifest;
   try {
@@ -163,7 +156,10 @@ export async function pickOfflineUpdatePackage({
   }
   const candidate = offlineUpdateCandidate(manifest, { currentVersion, platform });
   const packagePath = join(dirname(manifestPath), candidate.package.file);
-  if (dirname(packagePath) !== dirname(manifestPath) || basename(packagePath) !== candidate.package.file)
+  if (
+    dirname(packagePath) !== dirname(manifestPath) ||
+    basename(packagePath) !== candidate.package.file
+  )
     throw new Error('The offline update package must sit beside its manifest.');
   verifyPackageDigest(candidate.package, await digestLocalFile(packagePath));
   return { ...candidate, manifestPath, packagePath };
@@ -259,7 +255,9 @@ export async function executePayloadUpdate({
     const currentDir = join(resolvedRoot, 'current');
     const backupDir = join(resolvedRoot, backupName);
     if (await pathInfo(backupDir))
-      throw new Error(`A backup of Mute ${liveVersion} already exists; roll back or remove it first.`);
+      throw new Error(
+        `A backup of Mute ${liveVersion} already exists; roll back or remove it first.`,
+      );
     await rm(stagingDir, { recursive: true, force: true });
     await mkdir(stagingDir);
     try {
@@ -294,9 +292,7 @@ export async function executePayloadUpdate({
       if (hadCurrent) await rename(backupDir, currentDir);
       await rm(failedDir, { recursive: true, force: true }).catch(() => {});
       if (hadCurrent)
-        await runHealthCheck(healthCheck, currentDir, liveVersion, healthTimeoutMs).catch(
-          () => {},
-        );
+        await runHealthCheck(healthCheck, currentDir, liveVersion, healthTimeoutMs).catch(() => {});
       await writeState(resolvedRoot, {
         phase: 'rolled-back',
         currentVersion: liveVersion,

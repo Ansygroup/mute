@@ -16,7 +16,10 @@ import {
 const source40 = 'b'.repeat(40);
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
-async function fixture(t, { version = '0.10.30', platform = 'linux-x64', bytes = Buffer.from('mute payload v30') } = {}) {
+async function fixture(
+  t,
+  { version = '0.10.30', platform = 'linux-x64', bytes = Buffer.from('mute payload v30') } = {},
+) {
   const dir = await mkdtemp(join(tmpdir(), 'mute-update-complete-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const file = 'mute-linux-x64.tar.gz';
@@ -92,7 +95,10 @@ test('picker rejects nod-v, foreign URLs, foreign repository and nod package nam
   const mutations = [
     (m) => ({ ...m, tag: 'nod-v0.10.30' }),
     (m) => ({ ...m, downloadUrl: 'https://nod.n8n.io/releases/mute-linux-x64.tar.gz' }),
-    (m) => ({ ...m, downloadUrl: 'https://github.com/n8n-io/nod/releases/download/mute-v0.10.30/x' }),
+    (m) => ({
+      ...m,
+      downloadUrl: 'https://github.com/n8n-io/nod/releases/download/mute-v0.10.30/x',
+    }),
     (m) => ({ ...m, downloadUrl: 'https://example.invalid/mute-v0.10.30/x' }),
     (m) => ({ ...m, repository: 'n8n-io/nod' }),
     (m) => ({ ...m, update: { ...m.update, file: 'nod-linux-x64.tar.gz' } }),
@@ -117,7 +123,11 @@ test('picker rejects tampered bytes, wrong size, downgrade, wrong platform, syml
     const fx = await fixture(t);
     await writeFile(join(fx.dir, fx.file), Buffer.from('mute payload v30!')); // size+hash differ
     await assert.rejects(
-      pickOfflineUpdatePackage({ dialog: picker(fx.manifestPath), currentVersion: '0.10.29', platform: 'linux-x64' }),
+      pickOfflineUpdatePackage({
+        dialog: picker(fx.manifestPath),
+        currentVersion: '0.10.29',
+        platform: 'linux-x64',
+      }),
       /size does not match|digest does not match/,
     );
   }
@@ -126,24 +136,40 @@ test('picker rejects tampered bytes, wrong size, downgrade, wrong platform, syml
     const sameSize = Buffer.from('mute payload v31');
     await writeFile(join(fx.dir, fx.file), sameSize);
     await assert.rejects(
-      pickOfflineUpdatePackage({ dialog: picker(fx.manifestPath), currentVersion: '0.10.29', platform: 'linux-x64' }),
+      pickOfflineUpdatePackage({
+        dialog: picker(fx.manifestPath),
+        currentVersion: '0.10.29',
+        platform: 'linux-x64',
+      }),
       /digest does not match/,
     );
   }
   {
     const fx = await fixture(t);
     await assert.rejects(
-      pickOfflineUpdatePackage({ dialog: picker(fx.manifestPath), currentVersion: '0.10.30', platform: 'linux-x64' }),
+      pickOfflineUpdatePackage({
+        dialog: picker(fx.manifestPath),
+        currentVersion: '0.10.30',
+        platform: 'linux-x64',
+      }),
       /not newer/,
     );
     await assert.rejects(
-      pickOfflineUpdatePackage({ dialog: picker(fx.manifestPath), currentVersion: '0.10.29', platform: 'win32-x64' }),
+      pickOfflineUpdatePackage({
+        dialog: picker(fx.manifestPath),
+        currentVersion: '0.10.29',
+        platform: 'win32-x64',
+      }),
       /incompatible/,
     );
     const link = join(fx.dir, 'link.json');
     await symlink(fx.manifestPath, link);
     await assert.rejects(
-      pickOfflineUpdatePackage({ dialog: picker(link), currentVersion: '0.10.29', platform: 'linux-x64' }),
+      pickOfflineUpdatePackage({
+        dialog: picker(link),
+        currentVersion: '0.10.29',
+        platform: 'linux-x64',
+      }),
       /manifest is invalid/,
     );
     await assert.rejects(digestLocalFile(link), /plain local file/);
@@ -361,9 +387,7 @@ test('first install, health timeout restore, existing backup and tampered state 
     currentVersion: '0.10.30',
     healthTimeoutMs: 20,
     healthCheck: async (dir, version) =>
-      dir.endsWith('current') && version === '0.10.31'
-        ? new Promise(() => {})
-        : true,
+      dir.endsWith('current') && version === '0.10.31' ? new Promise(() => {}) : true,
   });
   assert.equal(timedOut.rolledBack, true);
   assert.match(timedOut.error, /timed out/);
@@ -392,7 +416,10 @@ test('first install, health timeout restore, existing backup and tampered state 
       backup: '../outside',
     }),
   );
-  await assert.rejects(executePayloadRollback({ root: fx.root, confirmed: true }), /state is invalid/);
+  await assert.rejects(
+    executePayloadRollback({ root: fx.root, confirmed: true }),
+    /state is invalid/,
+  );
   marker = JSON.parse(await readFile(join(fx.root, 'current', 'mute-payload.json'), 'utf8'));
   assert.equal(marker.version, '0.10.30');
 });
