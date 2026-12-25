@@ -135,7 +135,21 @@ export const initiativeQueue = 'initiative-drain';
 const cardInteractions = createCardInteractions(pool, ownerId);
 const turnLeaseMs = 60_000;
 const turnHeartbeatMs = 20_000;
-const turnMaxWallClockMs = 30 * 60_000;
+const defaultTurnMaxWallClockMs = 30 * 60_000;
+/*
+ * How long one turn may run before Mute stops it. Read when the turn starts rather than at load, so a
+ * test can shorten the clock instead of waiting half an hour for it; production always gets the thirty
+ * minutes. The knob lives with this fix because without it the clock cannot be fired in a test at all,
+ * and a fix whose test cannot run is not a fix.
+ */
+function turnMaxWallClockMs() {
+  const raw = process.env.MUTE_TURN_MAX_WALL_CLOCK_MS;
+  if (raw === undefined || raw.trim() === '') return defaultTurnMaxWallClockMs;
+  const parsed = Number(raw.trim());
+  if (!Number.isFinite(parsed) || parsed <= 0)
+    throw new Error('MUTE_TURN_MAX_WALL_CLOCK_MS must be a positive number of milliseconds.');
+  return parsed;
+}
 // A transient model failure is retried a few times, with a growing delay between attempts.
 const defaultRetryDelaysMs = [2_000, 6_000, 15_000];
 
@@ -2890,7 +2904,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       // the turn so the row can be found and settled by hand.
       console.error(`the turn clock could not record its stop for ${turnId}:`, error);
     });
-  }, turnMaxWallClockMs);
+  }, turnMaxWallClockMs());
   wallClockTimer.unref();
   const current = async <T>(operation: (client: PoolClient) => Promise<T>) => {
     if (signal.aborted) throw turnStopped();
