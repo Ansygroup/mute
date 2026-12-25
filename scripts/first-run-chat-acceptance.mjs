@@ -324,18 +324,29 @@ try {
     // composer is the visible one (the chat route stays mounted behind other pages, and a composer
     // on a hidden page swallows the text), submit, and require chatClearedAt to have moved before
     // trusting the count.
+    // The composer is a circle until it is opened (chat.tsx renders `.composer-circle` while
+    // `composerOpen` is false), so waiting for a [contenteditable] editor here waits for something
+    // that does not exist until the driver opens it: the first version of this check failed a
+    // healthy page with "no visible chat composer". The thing that has to be on screen is the
+    // circle, and openComposer already refuses a zero-sized one with the route in its message.
     let visible = false;
     for (let attempt = 0; attempt < 50 && !visible; attempt += 1) {
       visible = await browser.evaluate(`(() => {
-        const node = document.querySelector('[contenteditable="true"]');
+        const node = document.querySelector('.composer-circle');
         if (!node) return false;
         const box = node.getBoundingClientRect();
-        return box.width > 0 && box.height > 0;
+        const style = getComputedStyle(node);
+        return (
+          box.width > 0 && box.height > 0 && style.visibility !== 'hidden' && style.display !== 'none'
+        );
       })()`);
       if (!visible) await new Promise((resolve) => setTimeout(resolve, 100));
     }
     record('clear-composer', { turn, visible });
-    if (!visible) throw new Error(`no visible chat composer to send /clear from on turn ${turn}`);
+    if (!visible)
+      throw new Error(
+        `the chat is not on screen to send /clear from on turn ${turn}: no visible composer circle`,
+      );
     const clearedAtBefore = await browser.evaluate(
       `(async () => (await (await fetch('/api/state')).json()).chatClearedAt ?? null)()`,
     );
