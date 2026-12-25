@@ -614,7 +614,7 @@ export function createUpdateSource({
           runtime,
           downloadUrl,
           feedUrl,
-          ...candidateMeta(manifest, version, current),
+          ...candidateMeta(manifest, version, currentVersion),
         };
       }),
   };
