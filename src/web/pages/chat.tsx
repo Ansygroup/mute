@@ -3109,7 +3109,9 @@ export function Chat({
                   modelReady={state.configuration.llmReady}
                   busy={connected && working}
                   onBlockedSend={() =>
-                    setBlockedSend(blockedSendNotice({ ready: false, hasText: true }))
+                    setBlockedSend(
+                      blockedSendNotice({ ready: false, hasText: true, local: localModel }),
+                    )
                   }
                   text={text}
                   setText={setText}
