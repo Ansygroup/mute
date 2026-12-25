@@ -182,7 +182,7 @@ test('the same step runs when the owner is in the turn', async (t) => {
     port,
   );
   assert.ok(
-    events.filter((kind) => kind === 'tool_start').length > 0,
+    events.some((kind) => kind === 'tool_start'),
     'the calls ran in a turn the owner is in',
   );
   assert.deepEqual(raised, []);

@@ -312,7 +312,7 @@ export interface ApprovalPort {
    * Whether an answer is already waiting for this call, asked without spending it. A step that
    * peeked by granting would burn the owner's yes on a batch that then had to wait anyway.
    */
-  outstanding?(request: {
+  outstanding(request: {
     action: string;
     target: string;
     args: Record<string, unknown>;

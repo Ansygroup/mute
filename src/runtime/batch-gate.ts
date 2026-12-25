@@ -25,7 +25,7 @@ export interface BatchGateOptions {
   /** A call no approval can buy (`pay`, `sign_in`): a card about it would be a question with no answer. */
   unanswerable(call: BatchCall): boolean;
   /** Whether an answer is already waiting for this call, asked without spending it. */
-  outstanding?(call: BatchCall): Promise<boolean>;
+  outstanding(call: BatchCall): Promise<boolean>;
   /** Raise the one question this batch needs, for the call that stopped it. */
   ask(call: BatchCall): Promise<void>;
 }
@@ -47,7 +47,7 @@ export async function batchGate(
     const at = from + verdict.at;
     const call = calls[at]!;
     if (options.unanswerable(call)) return options.refusal(call);
-    if (!(await options.outstanding?.(call))) {
+    if (!(await options.outstanding(call))) {
       await options.ask(call);
       return `Not run: this step asks the owner about "${call.action}" before any of it runs, so nothing in this step ran, including this call. Call it again after they answer.`;
     }
@@ -92,7 +92,7 @@ export async function stepApproval(request: {
         used: false,
       },
     }).allow;
-  const outstanding = approvals?.outstanding?.bind(approvals);
+  const outstanding = approvals?.outstanding.bind(approvals);
   return batchGate(calls, {
     reads: (call) => answer(call).allow,
     unanswerable,
@@ -100,16 +100,14 @@ export async function stepApproval(request: {
       const decision = answer(call);
       return decision.allow ? '' : decision.reason;
     },
-    ...(outstanding
-      ? {
-          outstanding: (call: BatchCall) =>
-            outstanding({
-              action: call.action,
-              target: targetOf(call.args),
-              args: call.args ?? {},
-            }),
-        }
-      : {}),
+    outstanding: async (call: BatchCall) => {
+      if (!outstanding) return false;
+      return outstanding({
+        action: call.action,
+        target: targetOf(call.args),
+        args: call.args ?? {},
+      });
+    },
     ask: async (call: BatchCall) => {
       await approvals?.raise({
         action: call.action,
