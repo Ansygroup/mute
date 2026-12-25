@@ -34,9 +34,7 @@ export function pickCallbackData(compactId: string, index: number): string {
 }
 
 /** The interaction a tapped option carries, under either spelling. */
-export function parsePickCallback(
-  data: string,
-): { compactId: string; index: number } | undefined {
+export function parsePickCallback(data: string): { compactId: string; index: number } | undefined {
   for (const prefix of ['mute:pick:', `${legacyName}:pick:`]) {
     if (!data.startsWith(prefix)) continue;
     const match = /^([0-9a-f]{32}):(\d+)$/.exec(data.slice(prefix.length));
