@@ -1677,16 +1677,16 @@ test('the keyless pollinations road carries no tools and every other road keeps 
 
 test('probe mode: option beats env beats lazy, and a bad env value is lazy', () => {
   assert.equal(freeTierProbeMode(undefined, {}), 'lazy');
-  assert.equal(freeTierProbeMode(undefined, { NOD_FREE_TIER_PROBE: 'scheduled' }), 'scheduled');
-  assert.equal(freeTierProbeMode(undefined, { NOD_FREE_TIER_PROBE: ' OFF ' }), 'off');
-  assert.equal(freeTierProbeMode(undefined, { NOD_FREE_TIER_PROBE: 'sometimes' }), 'lazy');
-  assert.equal(freeTierProbeMode(true, { NOD_FREE_TIER_PROBE: 'off' }), 'scheduled');
-  assert.equal(freeTierProbeMode(false, { NOD_FREE_TIER_PROBE: 'scheduled' }), 'off');
-  assert.equal(freeTierProbeMode('lazy', { NOD_FREE_TIER_PROBE: 'scheduled' }), 'lazy');
+  assert.equal(freeTierProbeMode(undefined, { MUTE_FREE_TIER_PROBE: 'scheduled' }), 'scheduled');
+  assert.equal(freeTierProbeMode(undefined, { MUTE_FREE_TIER_PROBE: ' OFF ' }), 'off');
+  assert.equal(freeTierProbeMode(undefined, { MUTE_FREE_TIER_PROBE: 'sometimes' }), 'lazy');
+  assert.equal(freeTierProbeMode(true, { MUTE_FREE_TIER_PROBE: 'off' }), 'scheduled');
+  assert.equal(freeTierProbeMode(false, { MUTE_FREE_TIER_PROBE: 'scheduled' }), 'off');
+  assert.equal(freeTierProbeMode('lazy', { MUTE_FREE_TIER_PROBE: 'scheduled' }), 'lazy');
 });
 
 test('by default the gateway phones no remote provider before the first real request', async () => {
-  delete process.env.NOD_FREE_TIER_PROBE;
+  delete process.env.MUTE_FREE_TIER_PROBE;
   const calls: string[] = [];
   const fetchFn = (async (url: string) => {
     calls.push(url);

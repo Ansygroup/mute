@@ -178,9 +178,9 @@ export function freeTierProbeMode(
   if (option === true) return 'scheduled';
   if (option === false) return 'off';
   if (option) return option;
-  const raw = env.NOD_FREE_TIER_PROBE?.trim().toLowerCase();
+  const raw = env.MUTE_FREE_TIER_PROBE?.trim().toLowerCase();
   if (raw === 'scheduled' || raw === 'off' || raw === 'lazy') return raw;
-  if (raw) console.warn(`[free-tier] unknown NOD_FREE_TIER_PROBE=${raw}; using lazy`);
+  if (raw) console.warn(`[free-tier] unknown MUTE_FREE_TIER_PROBE=${raw}; using lazy`);
   return 'lazy';
 }
 
@@ -755,7 +755,7 @@ export function registerFreeTierGateway(
     store?: FreeTierStore;
     /**
      * Health-check mode. `true` keeps the old scheduled self-check, `false`
-     * disables every probe; absent means `NOD_FREE_TIER_PROBE` or `lazy`.
+     * disables every probe; absent means `MUTE_FREE_TIER_PROBE` or `lazy`.
      */
     probe?: boolean | FreeTierProbeMode;
     /**
