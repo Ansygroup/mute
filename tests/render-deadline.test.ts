@@ -128,3 +128,8 @@ test('the startup record carries one full stop, not two', () => {
   assert.ok(line.endsWith('.'), 'the record ends in a sentence');
   assert.equal(startupRecordLine('the window closed before it presented').endsWith('..'), false);
 });
+
+test('a question or an exclamation is an ending too', () => {
+  assert.ok(!startupRecordLine('did the window open?').includes('?.'));
+  assert.ok(!startupRecordLine('the window never opened!').includes('!.'));
+});

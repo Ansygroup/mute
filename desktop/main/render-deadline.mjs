@@ -73,8 +73,8 @@ export function renderFailureMessage({ listened, waitedMs, sinceListeningMs }) {
  * The line the startup record gets when the chat window fails. The message it carries may already
  * be a sentence ending in a full stop, and a record that reads "window.." is the smallest version
  * of the same defect as a message stating a number the code did not measure. One stop, whichever
- * side supplies it.
+ * side supplies it, and a question or an exclamation is an ending too.
  */
 export function startupRecordLine(reason) {
-  return `Chat window did not open: ${reason.endsWith('.') ? reason : `${reason}.`}`;
+  return `Chat window did not open: ${/[.!?]$/.test(reason) ? reason : `${reason}.`}`;
 }
