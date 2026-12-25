@@ -102,8 +102,22 @@ export function projectOf(paths: readonly string[]) {
   return best;
 }
 
-const words = (value: string) =>
-  [...new Set(value.toLowerCase().match(/[a-z0-9\u0600-\u06ff]{3,}/g) ?? [])].slice(0, 6);
+// Any language's words, not only Latin and Arabic: Cyrillic, Hebrew,
+// Devanagari, accented Latin and single CJK characters are search terms too.
+// Letters and digits only, so a term can never carry ILIKE wildcards.
+export const words = (value: string) =>
+  [
+    ...new Set(
+      value.toLowerCase().match(
+        // Marks belong in the word class: Devanagari, Tamil, Bengali and Thai write their vowels
+        // as combining marks, so a class of letters and digits alone broke every Indic word at its
+        // vowel signs and sent the fragments to ILIKE ANY. A mark is not a wildcard, so the
+        // wildcard safety this pattern carries is unchanged. The CJK alternative stays first so
+        // Han, Hiragana, Katakana and Hangul keep one-character terms.
+        /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|[\p{L}\p{M}\p{N}]{2,}/gu,
+      ) ?? [],
+    ),
+  ].slice(0, 6);
 
 export function createEpisodicMemory(options: { pool: Pick<Pool, 'query'>; ownerId: string }) {
   const { pool, ownerId } = options;
