@@ -195,6 +195,41 @@ export function drivablePage(targetInfos = []) {
  * names no step once it is the chat window, which is the only unnamed step a walk ends on, so that
  * one is written as `chat`. Names are for a person reading them in a chat window, not for a
  * directory listing, so the order is in the name itself. */
+/** Whether a driver error is a command that ran out of time rather than a refusal. */
+export function isTimeout(error) {
+  return /timed out/.test(String(error?.message ?? ''));
+}
+
+/**
+ * Run a command once more when it timed out.
+ *
+ * One retry, not a loop: a page that times out twice is a real failure and should stay one. A
+ * refusal is thrown at once, because retrying a refusal only hides it. Run 51778372267 hung on the
+ * chat step with "Runtime.evaluate timed out" and no second attempt; the composer is drawn a moment
+ * after the step names itself, and one read of a page that is still mounting is not a verdict.
+ */
+export async function retryOnTimeout(run) {
+  try {
+    return await run();
+  } catch (error) {
+    if (!isTimeout(error)) throw error;
+    return run();
+  }
+}
+
+/**
+ * The same error, saying which page it stalled on.
+ *
+ * A timeout names the call that never came back and nothing else, so a red run says
+ * "Runtime.evaluate timed out" and leaves the screen to be guessed. Only a timeout is renamed: any
+ * other error already carries its own meaning.
+ */
+export function withPage(error, page) {
+  if (!isTimeout(error)) return error;
+  const where = page ? `the ${page} page` : 'a page that named no step';
+  return new Error(`${String(error?.message)} on ${where}`);
+}
+
 export function frameFileName(index, step) {
   const slug = String(step ?? '')
     .toLowerCase()
@@ -446,18 +481,24 @@ export async function openBrowser({
   async function evaluate(expression) {
     const run = () =>
       send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
-    let result;
-    try {
-      result = await run();
-    } catch (error) {
-      // A page swap takes the session with it. Re-attach once to the page that is there now and run
-      // The same expression: a check that cannot survive the app replacing its own window measures
-      // The window it started with, not the one a person would type into.
-      if (!attachTo || !/Session with given id not found/.test(String(error?.message))) throw error;
-      await attach(await appPage());
-      await enable();
-      result = await run();
-    }
+    const once = async () => {
+      try {
+        return await run();
+      } catch (error) {
+        // A page swap takes the session with it. Re-attach once to the page that is there now and
+        // Run the same expression: a check that cannot survive the app replacing its own window
+        // Measures the window it started with, not the one a person would type into.
+        if (!attachTo || !/Session with given id not found/.test(String(error?.message)))
+          throw error;
+        await attach(await appPage());
+        await enable();
+        return run();
+      }
+    };
+    // One retry when the command timed out: the first read of a page that is still drawing can be
+    // Answered by a frame that is going away, and the second read says whether that was it. A
+    // Refusal is not retried.
+    const result = await retryOnTimeout(once);
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.text ?? 'evaluate failed');
     return result.result.value;
   }
@@ -629,7 +670,15 @@ export async function openBrowser({
         }
       }
       note('asking whether the page is where we want it');
-      if (await until(step)) return { reached: true, steps, presses, frames };
+      let reached;
+      try {
+        reached = await until(step);
+      } catch (error) {
+        // The page is named here and nowhere else: the check that stalled belongs to the caller, so
+        // Only the walk knows which screen was on show when it stalled.
+        throw withPage(error, step);
+      }
+      if (reached) return { reached: true, steps, presses, frames };
       if (presses.length >= maxPresses) break;
       note('pressing onward');
       const label = await pressOnward();
