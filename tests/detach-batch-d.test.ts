@@ -149,10 +149,7 @@ test('an existing local model install migrates once and uninstall does not resur
   await mkdir(join(legacy, 'server'), { recursive: true });
   await mkdir(join(legacy, 'models'), { recursive: true });
   await writeFile(join(legacy, 'server', 'llama-server'), 'synthetic server');
-  await writeFile(
-    join(legacy, 'models', 'Qwen3-4B-Instruct-2507-Q4_K_M.gguf'),
-    'synthetic model',
-  );
+  await writeFile(join(legacy, 'models', 'Qwen3-4B-Instruct-2507-Q4_K_M.gguf'), 'synthetic model');
   await writeFile(join(legacy, 'manifest.json'), '{"version":1,"files":{}}');
   const fetches: string[] = [];
   const model = createLocalModel({

@@ -70,6 +70,11 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+9 other)"
   },
   {
+    "path": ".github/workflows/local-model-gate.yml",
+    "count": 1,
+    "reason": "names the directory the runtime actually creates on disk until the workflow rename is hand-applied: the file still points at the legacy local-model log path, so removing this entry fails the ceiling on an unchanged file"
+  },
+  {
     "path": ".github/workflows/memory-curator-nightly.yml",
     "count": 2,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
