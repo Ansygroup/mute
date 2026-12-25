@@ -173,6 +173,8 @@ import { createApiAnything } from '../providers/api-anything.ts';
 import type { FlightSearch } from '../ports/flights.ts';
 import type { SiteReads } from '../ports/site-reads.ts';
 import { createAgentRuntime } from '../runtime/index.ts';
+import { holdForModel } from '../shared/model-hold.ts';
+import { releaseHeldTurns } from './thread.ts';
 import { coreSkills } from '../runtime/prompt.ts';
 import { cardStats } from '../runtime/card-stats.ts';
 import { createApp } from './app.ts';
@@ -504,7 +506,28 @@ export function createDefaultAdapters(
   const localRefusal = localWorkspaceRefusal(env);
   if (localRefusal) throw new Error(localRefusal);
   const browserProjects = new Map<string, string>();
-  const localModel = createLocalModel();
+  /*
+   * The model on this computer announces its own phase changes: one refresh for the screens that read
+   * the phase, and one settle for the turns held on it. A terminal phase ends them with the phase's
+   * own sentence rather than leaving a wait over a road that stopped trying.
+   */
+  const localModel = createLocalModel({
+    onChange: (status) => {
+      if (status.state === 'ready') {
+        // `prepare()` reloads the model service on ready, and that reload is what refreshes the app,
+        // so announcing it here as well would be the same transition firing twice.
+        void releaseHeldTurns({ ready: true });
+        return;
+      }
+      refresh();
+      if (status.state === 'failed' || status.state === 'cannot-run')
+        void releaseHeldTurns({
+          message:
+            status.message ??
+            'The model for this computer could not be set up, so this message was not answered.',
+        });
+    },
+  });
   const { keyStore, models } = createModels(env, {
     changed: refresh,
     localModel: () => localModelReport(localModel.status()),
@@ -2929,6 +2952,23 @@ async function initializeApplication(
       reactToMessage: reactions.react,
       proactivity: proactivity.context,
       runTurn: async (context) => {
+        /*
+         * A message that arrives before the road can carry it is held, not refused: the owner typed
+         * something and an answer is coming, so the turn waits on the model with the phase's own
+         * words. The hold is the existing waiting state, so the turn is recorded waiting and its
+         * execution ends here: no lease, no wall clock, and no card that says something is broken.
+         * `releaseHeldTurns` resumes it when the phase flips.
+         */
+        const hold = holdForModel({
+          configured: adapters.model.configured,
+          local: adapters.localModel ? adapters.localModel.status() : undefined,
+        });
+        if (hold)
+          return {
+            status: 'waiting_user' as const,
+            waitingFor: 'model' as const,
+            message: hold.message,
+          };
         const automaticWork =
           !context.currentMessageId &&
           (Boolean(context.proactivity) ||
@@ -3767,12 +3807,18 @@ async function initializeApplication(
     cardStats,
     computer,
     saveLogin: (login) => vault.saveLogin(login),
+    localModel: () => adapters.localModel?.status(),
+    providerConfigured: () => adapters.model.configured,
     configuration: () => {
       const alternative = alternativeModel(adapters.models);
       return configuration({
         provider: adapters.model.provider,
         model: adapters.model.name,
-        llmReady: adapters.model.configured,
+        // A turn may start when the owner has a provider, or when the model on this computer is
+        // running: the keyless row points at it, so the composer and every reader of this flag have
+        // to agree that a conversation is possible. The narrower question, whether the owner has a
+        // provider of their own, is `providerConfigured` below.
+        llmReady: adapters.model.configured || adapters.localModel?.status().state === 'ready',
         modelReconnect: adapters.model.reconnect === true,
         ...(adapters.models?.current.checking ? { modelChecking: true } : {}),
         ...(adapters.model.issue ? { modelIssue: adapters.model.issue } : {}),
