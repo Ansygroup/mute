@@ -1744,16 +1744,13 @@ export async function releaseHeldTurns(settle: { ready: true } | { message: stri
       `UPDATE turns SET status='failed',finished_at=now() WHERE id=$1 AND owner_id=$2 AND status='waiting'`,
       [row.id, ownerId],
     );
-    await transaction(
-      async (client) => {
-        await insertAssistantMessage(
-          client,
-          { threadId: row.thread_id, turnId: row.id },
-          settle.message,
-        );
-      },
-      pool,
-    );
+    await transaction(async (client) => {
+      await insertAssistantMessage(
+        client,
+        { threadId: row.thread_id, turnId: row.id },
+        settle.message,
+      );
+    }, pool);
   }
   if (settled) refresh();
   return settled;
