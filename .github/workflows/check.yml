@@ -513,6 +513,14 @@ jobs:
           node-version: '24.22.3'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The dev module graph is the one surface no other job boots: production serves a bundle, so a
+      # module the dev server mistypes is invisible here. On 2026-12-25 that was weeks of `pnpm dev`
+      # sitting on its startup shell, with every job green. It needs no database and no app server -
+      # Vite in middleware mode over a stub - so it costs about 35 seconds and runs before the live
+      # tests, where a break is named in half a minute instead of after twenty.
+      - name: The dev module graph renders a page
+        timeout-minutes: 5
+        run: node scripts/dev-graph-smoke.mjs
       - name: Live browser tests
         timeout-minutes: 20
         env:
