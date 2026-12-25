@@ -60,3 +60,20 @@ export function refusalFor(input: {
   if ((phase === 'failed' || phase === 'cannot-run') && said) return said;
   return 'Add an AI provider in Settings, or turn on the free tier, before starting a conversation.';
 }
+
+/**
+ * The turn the held line belongs to: the newest turn, and only when it is the one waiting on the
+ * model.
+ *
+ * The page used to take the newest waiting turn anywhere in the list, which drew a hold over a
+ * question or an approval that happened to be waiting while the phase was still downloading - the
+ * body of the change that introduced it said those were excluded, and nothing implemented the
+ * exclusion. Only the newest turn can be the one a person is waiting on, and only a `model` reason
+ * can be the model's hold.
+ */
+export function heldTurnOf<T extends { status?: string; waitingReason?: string | null }>(
+  turns: readonly T[],
+): T | undefined {
+  const newest = turns.at(-1);
+  return newest?.status === 'waiting' && newest.waitingReason === 'model' ? newest : undefined;
+}

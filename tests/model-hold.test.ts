@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { holdForModel, refusalFor } from '../src/shared/model-hold.ts';
+import { heldTurnOf, holdForModel, refusalFor } from '../src/shared/model-hold.ts';
 
 test('a message waits while the road is coming', () => {
   for (const phase of ['waiting', 'downloading', 'starting']) {
@@ -72,4 +72,35 @@ test('a road that stopped trying refuses in its own words', () => {
     refusalFor({ configured: false, local: { phase: 'off' } }),
     'Add an AI provider in Settings, or turn on the free tier, before starting a conversation.',
   );
+});
+
+test('the held line belongs to the newest turn, and only when the model is what it waits on', () => {
+  // A question that happens to be waiting is not a model hold, whatever the phase says. The page
+  // drew a hold over it because it took the newest waiting turn anywhere in the list.
+  assert.equal(
+    heldTurnOf([
+      { id: 'a', status: 'succeeded' },
+      { id: 'b', status: 'waiting', waitingReason: 'question' },
+    ]),
+    undefined,
+  );
+  assert.equal(
+    heldTurnOf([
+      { id: 'a', status: 'succeeded' },
+      { id: 'b', status: 'waiting', waitingReason: 'approval' },
+    ]),
+    undefined,
+  );
+  // An older held turn does not stand in for the newest one: the line follows what is running now.
+  assert.equal(
+    heldTurnOf([
+      { id: 'a', status: 'waiting', waitingReason: 'model' },
+      { id: 'b', status: 'succeeded' },
+    ]),
+    undefined,
+  );
+  // And the newest turn waiting on the model is the one the line belongs to.
+  const held = { id: 'b', status: 'waiting', waitingReason: 'model' };
+  assert.deepEqual(heldTurnOf([{ id: 'a', status: 'succeeded' }, held]), held);
+  assert.equal(heldTurnOf([]), undefined);
 });
