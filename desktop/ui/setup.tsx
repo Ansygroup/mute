@@ -557,6 +557,20 @@ function Startup() {
         progress={progress}
         secondsLeft={progress === undefined ? undefined : active.secondsLeft}
       >
+        {/*
+         * A first install that has chosen Get started and has its engine ready is not a screen to
+         * sit on: that is the moment the chat window should be opening, and when it does not the
+         * person is left with "Mute is running on your computer." and nothing to press. So this
+         * state offers the same retry the error state does, and says what it is waiting for.
+         */}
+        {!failure && desktop && firstSetup && welcome?.continued && status.engineReady && (
+          <div className="recovery-actions">
+            <p className="recovery-note">Mute is ready. If your chat did not open, open it here.</p>
+            <button type="button" disabled={working} onClick={() => void retry()}>
+              {working ? 'Opening…' : 'Open Mute'}
+            </button>
+          </div>
+        )}
         {failure && desktop && (
           <div className="recovery-actions">
             <button type="button" disabled={working} onClick={() => void retry()}>

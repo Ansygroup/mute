@@ -1,7 +1,7 @@
 {
   "name": "nod-desktop",
   "productName": "Mute",
-  "version": "0.10.27",
+  "version": "0.10.29",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",

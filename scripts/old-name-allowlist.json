@@ -499,11 +499,6 @@
     "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
   },
   {
-    "path": "docs/src/content/docs/connect/local-models.mdx",
-    "count": 2,
-    "reason": "names the directory the runtime actually creates on disk: install.ts joins homedir() with the old name and 'local-model', so renaming it here would document a path that does not exist"
-  },
-  {
     "path": "docs/src/content/docs/contribute/analytics.md",
     "count": 1,
     "reason": "stored settings or analytics key: needs a migration"
@@ -532,11 +527,6 @@
     "path": "docs/src/content/docs/contribute/write-docs.mdx",
     "count": 8,
     "reason": "upstream's docs domain and the schema URLs every app's $schema points at (+3 other)"
-  },
-  {
-    "path": "docs/src/content/docs/deploy/configuration.md",
-    "count": 1,
-    "reason": "data path on the user machine or in the workspace: needs a migration"
   },
   {
     "path": "docs/src/content/docs/how-it-works/agent-runtime.md",
@@ -1041,19 +1031,9 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
-    "path": "src/providers/local-model/install.ts",
+    "path": "src/providers/home.ts",
     "count": 1,
-    "reason": "names the directory the runtime actually creates on disk: install.ts joins homedir() with the old name and 'local-model', so renaming it here would document a path that does not exist"
-  },
-  {
-    "path": "src/providers/local-translate/models.ts",
-    "count": 1,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "src/providers/local-tts/models.ts",
-    "count": 1,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+    "reason": "the fallback root itself: the resolver has to name the old directory once to keep reading an install that already has a tree there, which is what stops a several-gigabyte re-download"
   },
   {
     "path": "src/providers/otlp/telemetry.ts",
