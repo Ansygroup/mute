@@ -404,3 +404,30 @@ test("the planner warns when the skill is reached through a symlink or has uncom
   assert.equal(dirty.length, 1);
   assert.match(dirty[0], /is a git tree with uncommitted changes \(1 files\)/);
 });
+
+test("secret-bearing files are planned with their values redacted, key names only", () => {
+  const repo = repoWith({
+    "src/a.py": "x = 1\n",
+    ".env": "API_KEY=supersecretvalue\nDATABASE_URL=postgres://u:p@host/db\n",
+    ".env.example": "API_KEY=examplesecretvalue\n",
+    ".npmrc": "//registry.example.com/:_authToken=tokensecretvalue\n",
+    ".pypirc": "[pypi]\npassword = pypisecretvalue\n",
+  });
+  const { plan: p, packet } = plan(repo);
+  const text = packet(p.units[0].id);
+  for (const value of ["supersecretvalue", "postgres://u:p@host/db", "examplesecretvalue", "tokensecretvalue", "pypisecretvalue"]) {
+    assert.equal(text.includes(value), false, value);
+  }
+  for (const name of [".env", ".env.example", ".npmrc", ".pypirc"]) assert.ok(p.files[name], name);
+  assert.ok(text.includes("API_KEY=[redacted]"));
+  assert.ok(text.includes("DATABASE_URL=[redacted]"));
+  assert.ok(text.includes(":_authToken=[redacted]"));
+  assert.ok(text.includes("password=[redacted]"));
+  assert.match(text, /secret-bearing file: values are redacted, key names only/);
+});
+
+test("a threat model path that leaves the repository is refused", () => {
+  const repo = repoWith({ "src/a.py": "x = 1\n" });
+  assert.throws(() => plan(repo, { threatModel: "../outside.md" }), /inside the repository/);
+  assert.throws(() => plan(repo, { threatModel: "/etc/passwd" }), /inside the repository/);
+});
