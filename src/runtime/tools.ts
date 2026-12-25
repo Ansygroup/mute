@@ -587,7 +587,7 @@ export const toolDefinitions = {
   skills: defineTool(
     toolClassifications.skills,
     'skills',
-    'Read a guide or learned procedure before the work it covers: read {name,file?,section?} returns the part this request needs and names the sections it left out; list returns names; save stores a verified procedure. Ask for a section when the answer needs one.',
+    'Read, save or patch a guide or learned procedure: read {name,file?,section?} returns the part this request needs and names the sections it left out; list returns names; save stores a verified procedure. Ask for a section when the answer needs one.',
     Type.Union([
       Type.Object({ action: Type.Literal('list') }, { additionalProperties: false }),
       Type.Object(
@@ -965,7 +965,7 @@ export const toolDefinitions = {
   memory: defineTool(
     toolClassifications.memory,
     'memory',
-    'Owner memory, chat history, notification preferences and standing rules. Read saved facts before claims about earlier work.',
+    'Save, find, search or forget memory, chat history, standing rules and notification preferences. Read saved facts before claims about earlier work.',
     Type.Object({
       action: Type.Optional(literals(memoryActions)),
       args: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
@@ -975,7 +975,7 @@ export const toolDefinitions = {
   mute: defineTool(
     toolClassifications.mute,
     'mute',
-    'Mute own settings, docs, schedules, models, usage, chat apps, limits, prepared work and bug reports. Read current values before a change, and change only the requested fields. The action names are in the schema; tool {name} returns the full guidance of one. widen_request {section,reason} and widen_status {} ask the owner about the three surfaces Mute may not change.',
+    'Read or change Mute settings, docs, schedules, models, usage, chat apps, limits and bug reports; actions are in the schema. Read current values before a change, and change only the requested fields. tool {name} returns the full guidance of one. widen_request {section,reason} and widen_status {} ask the owner about the three surfaces Mute may not change.',
     Type.Object({
       action: literals(muteActions),
       args: Type.Record(Type.String(), Type.Unknown()),
