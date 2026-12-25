@@ -954,6 +954,11 @@ export const MessageBubble = memo(function MessageBubble({
       <div className="message-content">
         {work && <WorkLabel work={work} />}
         {run && <ScheduleRunTrack run={run} />}
+        {message.delivery && (
+          <p className="message-delivery" data-state={message.delivery.state}>
+            {message.delivery.note}
+          </p>
+        )}
         {modelFailure && <ModelFailureCard failure={modelFailure} />}
         <div
           className="message-row"
