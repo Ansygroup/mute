@@ -93,3 +93,23 @@ test('uninstall deletes the model and the server and says what it freed', async 
   await assert.rejects(() => readFile(join(home, 'models', 'model.gguf')), /ENOENT/);
   await assert.rejects(() => readFile(join(home, 'manifest.json')), /ENOENT/);
 });
+
+test('a phase is announced once when it changes, and a read never announces', async () => {
+  // The app refreshes on this, so a read that announced would be a page that revalidates itself.
+  const seen: string[] = [];
+  const model = createLocalModel({
+    directory: await directory(),
+    enabled: true,
+    platform: 'linux',
+    arch: 'x64',
+    totalMemoryBytes: 2 * 1024 ** 3,
+    freeSpace: async () => 100 * 1024 ** 3,
+    onChange: (status) => seen.push(status.state),
+  });
+  const status = await model.prepare();
+  assert.equal(status.state, 'cannot-run');
+  assert.deepEqual(seen, ['cannot-run']);
+  model.status();
+  model.status();
+  assert.deepEqual(seen, ['cannot-run'], 'a read announces nothing');
+});
