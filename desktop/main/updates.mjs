@@ -90,13 +90,34 @@ export function verifyPackageDigest(entry, actual) {
 // a mute-v tag, a newer version, this platform, and a file entry whose size and SHA-256 the
 // caller verifies against the local bytes with verifyPackageDigest before anything installs.
 // No address in the manifest is fetched: an offline candidate carries no download URL.
+// An offline manifest is a local file, so no address inside it is ever
+// fetched -- and any address naming another channel is treated as hostile,
+// not ignored: a manifest that points at the old project (nod-v tags,
+// n8n.io / n8n-io hosts, a foreign repository) is refused whole. The only
+// URL tolerated is this release's own pinned Ansygroup/mute page.
+function rejectForeignOfflineReferences(value, version) {
+  if (typeof value === 'string') {
+    if (/nod-v\d/i.test(value) || /n8n\.io/i.test(value) || /n8n-io/i.test(value))
+      throw new Error('The offline update package names a foreign update channel.');
+    if (/^https?:\/\//i.test(value) && value !== muteReleaseUrl(version))
+      throw new Error('The offline update package names a foreign update channel.');
+    return;
+  }
+  if (Array.isArray(value)) return value.forEach((entry) => rejectForeignOfflineReferences(entry, version));
+  if (value && typeof value === 'object')
+    for (const entry of Object.values(value)) rejectForeignOfflineReferences(entry, version);
+}
+
 export function offlineUpdateCandidate(manifest, { currentVersion, platform, file } = {}) {
   versionParts(currentVersion);
-  if (!manifest || typeof manifest !== 'object')
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest))
     throw new Error('The offline update package is invalid.');
+  if (manifest.repository !== undefined && manifest.repository !== MUTE_UPDATE_REPOSITORY)
+    throw new Error('The offline update package names a foreign update channel.');
   const version = parseMuteReleaseTag(manifest.tag ?? muteReleaseTag(manifest.version));
   if (manifest.version !== version)
     throw new Error('The offline update package is invalid.');
+  rejectForeignOfflineReferences(manifest, version);
   if (compareVersions(version, currentVersion) <= 0)
     throw new Error('The offline update is not newer than this app.');
   if (manifest.platform !== platform || !sourceHash.test(manifest.source || ''))
@@ -104,7 +125,13 @@ export function offlineUpdateCandidate(manifest, { currentVersion, platform, fil
   const entry = [manifest.installer, manifest.update, manifest.rpm].find(
     (value) => value && (!file || value.file === file),
   );
-  if (!entry || typeof entry.file !== 'string' || /[\\/]/.test(entry.file))
+  if (
+    !entry ||
+    typeof entry.file !== 'string' ||
+    /[\\/]/.test(entry.file) ||
+    /^nod[-_.]/i.test(entry.file) ||
+    !/^mute[-_.]/i.test(entry.file)
+  )
     throw new Error('The offline update package is incompatible.');
   verifyPackageDigest(entry, { bytes: entry.bytes, sha256: entry.sha256 });
   return {
@@ -151,6 +178,8 @@ function compareVersions(left, right) {
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return Math.sign(a[i] - b[i]);
   return 0;
 }
+
+export const compareMuteVersions = compareVersions;
 
 function https(value) {
   const url = new URL(value);
