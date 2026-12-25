@@ -266,6 +266,96 @@ test(
       );
     });
 
+    /*
+     * A scheduled run is background with no task context, so the runtime does not stream its answer:
+     * the words are dropped unless the turn delivers them. This drives a real schedule turn through
+     * the app with a scripted model that only writes text, which is the shape that used to end
+     * succeeded with nothing in the conversation.
+     */
+    await t.test('a scheduled run that answers in text still reaches the owner', async () => {
+      const { enqueueTurn } = await import('../src/server/thread.ts');
+      const { transaction } = await import('../src/server/transaction.ts');
+      const answer = 'The three invoices this week came to 4,180 EGP; the largest was the host.';
+      script = async (emit) => emit({ type: 'final', text: answer });
+      /*
+       * A schedule run carries the owner's own words, and the trust gate refuses a run that has
+       * none - a scheduled turn with no saved instruction is the product refusing correctly. So the
+       * fixture supplies what a real run carries: the schedule row and its run row, with the
+       * instruction the owner wrote, written in the same transaction as the turn so the turn cannot
+       * start before its authority exists.
+       */
+      const scheduleId = randomUUID();
+      const instruction =
+        'Report the weekly invoice total from the invoices that arrived this week.';
+      const authority = JSON.stringify({
+        messages: [{ text: instruction, canAuthorize: true }],
+        requiresReplacement: false,
+      });
+      await pool.query(
+        `INSERT INTO schedules(id,owner_id,title,prompt,time_zone,kind,revision,authority)
+         VALUES($1,$2,'The weekly invoice total',$3,'Africa/Cairo','once',1,$4::jsonb)`,
+        [scheduleId, ownerId, instruction, authority],
+      );
+      const turnId = await transaction(async (client) => {
+        const id = await enqueueTurn(
+          'Scheduled task: the weekly invoice total\nReport the total.',
+          {
+            source: 'schedule',
+            sourceId: `schedule:${scheduleId}:${randomUUID()}`,
+            channel: 'web',
+            background: true,
+            client,
+          },
+        );
+        await client.query(
+          `INSERT INTO schedule_runs(id,owner_id,schedule_id,schedule_revision,job_id,title,turn_id,scheduled_for,time_zone,authority)
+           VALUES($1,$2,$3,1,$4,'The weekly invoice total',$5,now(),'Africa/Cairo',$6::jsonb)`,
+          [randomUUID(), ownerId, scheduleId, randomUUID(), id, authority],
+        );
+        return id;
+      }, pool);
+      let status: string | undefined;
+      for (let attempt = 0; attempt < 600; attempt++) {
+        status = (await pool.query('SELECT status FROM turns WHERE id=$1', [turnId])).rows[0]
+          ?.status;
+        if (['succeeded', 'failed', 'cancelled', 'waiting'].includes(status ?? '')) break;
+        await delay(20);
+      }
+      const ended = (await pool.query('SELECT status,error FROM turns WHERE id=$1', [turnId]))
+        .rows[0];
+      assert.equal(
+        status,
+        'succeeded',
+        `the scheduled run ended ${status} (${ended?.error ?? 'no error recorded'}), so it never reached the delivery rule this case is about`,
+      );
+      const messages = (
+        await pool.query('SELECT text FROM messages WHERE turn_id=$1 ORDER BY created_at', [turnId])
+      ).rows.map((row) => row.text as string);
+      assert.equal(
+        messages.length,
+        1,
+        messages.length === 0
+          ? 'the scheduled run delivered nothing: the owner is waiting for a report and the record says it succeeded'
+          : `the scheduled run delivered ${messages.length} messages where the one answer was owed`,
+      );
+      assert.match(
+        messages[0] ?? '',
+        /4,180 EGP/,
+        'the message in the conversation is not the answer the run wrote',
+      );
+      const delivered = (
+        await pool.query(
+          "SELECT count(*)::int AS n FROM turn_events WHERE turn_id=$1 AND type='delivered'",
+          [turnId],
+        )
+      ).rows[0]?.n as number;
+      assert.equal(
+        delivered,
+        1,
+        'the delivery was not counted on the turn, so its rate cannot be read',
+      );
+    });
+
     await t.after(() => application.app.close().catch(() => {}));
   },
 );
