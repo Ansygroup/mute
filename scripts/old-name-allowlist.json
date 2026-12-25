@@ -70,6 +70,11 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
+    "path": ".github/workflows/batch2-through-mute.yml",
+    "count": 1,
+    "reason": "the run it dispatches is the old-name removal itself, so the job's description has to name what the batch renames; the workflow is dispatch-only"
+  },
+  {
     "path": ".github/workflows/check.yml",
     "count": 24,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+9 other)"
@@ -784,6 +789,11 @@
     "path": "scripts/analytics-fixture.ts",
     "count": 1,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "scripts/batch2-through-mute.mjs",
+    "count": 8,
+    "reason": "the driver carries the batch-2 task text and measures the old name's count before and after, so the occurrences are the task it hands Mute rather than a name the product uses"
   },
   {
     "path": "scripts/e2e-channels.ts",

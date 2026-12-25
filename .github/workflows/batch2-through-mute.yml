@@ -1,0 +1,167 @@
+# One manual run of the second batch of the old-name removal, done by Mute itself.
+#
+# The batch is mechanical and its result is one number, so the honest test of whether Mute can do
+# real work on its own repository is to give it that work and measure the tree afterwards. This
+# job needs Docker and memory, which is why it runs here: a machine without Docker cannot start
+# Mute at all, because scripts/first-run.ts stops at dockerPreflight before it does anything else.
+#
+# Manual only, so it costs nothing until someone dispatches it. It uses the repository's existing
+# free model key, the same secret live-turn.yml uses, and adds no secret of its own. The numbers it
+# exists for are the counter before and after, and the time the task took; scripts/batch2-through-
+# mute.mjs measures the tree rather than believing the reply, and both are uploaded as evidence.
+name: batch 2 through Mute
+
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: How long Mute may take on the task
+        default: '45'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: batch2-through-mute
+  cancel-in-progress: false
+
+env:
+  GOOGLE_API_KEY: ${{ secrets.GOOGLE_AI_STUDIO_API_KEY }}
+  # One value for three jobs: the server's auth token, the browser's access key, and the bearer
+  # token the drive script uses. Without it the API refuses the bearer token.
+  MUTE_AUTH_TOKEN: batch2throughmute0123456789abcdefghijklmn
+  MUTE_BASE: http://127.0.0.1:4310
+  BATCH2_OUT: batch2-evidence
+  BATCH2_MINUTES: ${{ inputs.minutes }}
+
+jobs:
+  batch2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Refuse to run without the free key
+        run: |
+          test -n "${GOOGLE_API_KEY:-}" || { echo "::error::no free key in this repository, so Mute cannot be given a model"; exit 1; }
+          echo "the free key is present"
+
+      - name: Record the counter and the ceiling before anything runs
+        run: |
+          mkdir -p "$BATCH2_OUT"
+          node scripts/nod-sweep.mjs --breakdown | tee "$BATCH2_OUT/before.txt"
+          node scripts/old-name-ceiling.mjs | tee -a "$BATCH2_OUT/before.txt"
+
+      # The registry that serves this image has refused a pull with "Data limit exceeded" before,
+      # so load it from the cache when the cache has it and pull only on a miss.
+      - name: Restore the Postgres image
+        uses: actions/cache@v4
+        with:
+          path: /tmp/postgres-17-alpine.tar
+          key: postgres-image-public.ecr.aws-docker-library-postgres-17-alpine
+      - name: Load the Postgres image, pulling only when the cache is empty
+        run: |
+          image=public.ecr.aws/docker/library/postgres:17-alpine
+          if [ -f /tmp/postgres-17-alpine.tar ]; then
+            echo "loading the image from the cache"
+            docker load -i /tmp/postgres-17-alpine.tar
+          else
+            echo "the cache is empty, pulling the image once"
+            docker pull "$image"
+            docker save -o /tmp/postgres-17-alpine.tar "$image"
+          fi
+          docker image inspect "$image" >/dev/null
+
+      - name: Start Mute
+        run: |
+          test -f .env || cp .env.example .env
+          nohup pnpm start > mute.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 240); do
+            grep -q 'is ready at' mute.log && break
+            kill -0 "$pid" 2>/dev/null || { echo "::error::pnpm start exited early"; sed -E 's/#access=[^[:space:]]+/#access=REDACTED/g' mute.log | tail -60; exit 1; }
+            sleep 5
+          done
+          grep -q 'is ready at' mute.log || { echo "::error::Mute did not report ready"; sed -E 's/#access=[^[:space:]]+/#access=REDACTED/g' mute.log | tail -60; exit 1; }
+
+      - name: Register the free key and select its model
+        id: provider
+        run: |
+          set -euo pipefail
+          key="$MUTE_AUTH_TOKEN"
+          auth="Authorization: Bearer $key"
+          curl -sS -o /dev/null -X POST -H "$auth" -H 'content-type: application/json' \
+            --data "$(jq -nc --arg k "$GOOGLE_API_KEY" '{provider:"google",key:$k}')" \
+            "$MUTE_BASE/api/models/keys"
+          catalog="$(curl -sS -H "$auth" "$MUTE_BASE/api/models")"
+          connection="$(printf '%s' "$catalog" | jq -r '[.connections[]? | select(.provider=="google")][0].id // empty')"
+          model="$(printf '%s' "$catalog" | jq -r '[.connections[]? | select(.provider=="google") | .models[].id] | first // empty')"
+          test -n "$connection" || { echo "::error::the key registered no google connection"; printf '%s' "$catalog" | head -c 400; exit 1; }
+          test -n "$model" || { echo "::error::the google connection lists no model"; printf '%s' "$catalog" | head -c 400; exit 1; }
+          curl -sS -o /dev/null -X PUT -H "$auth" -H 'content-type: application/json' \
+            --data "$(jq -nc --arg c "$connection" --arg m "$model" '{connectionId:$c,modelId:$m,effort:"off"}')" \
+            "$MUTE_BASE/api/models/selection"
+          echo "provider=google model=$model"
+          echo "model=$model" >> "$GITHUB_OUTPUT"
+
+      - name: Give Mute the batch and check the tree it leaves
+        run: node scripts/batch2-through-mute.mjs
+
+      - name: Put the two numbers in the run summary
+        if: always()
+        run: |
+          file="$BATCH2_OUT/evidence.json"
+          if [ ! -f "$file" ]; then
+            echo "No evidence file: the task never finished." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          {
+            echo "### Batch 2 through Mute"
+            echo ""
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| counter before | $(jq -r '.before' "$file") |"
+            echo "| counter after | $(jq -r '.after // "not measured"' "$file") |"
+            echo "| files changed | $(jq -r '.changed.files // "unknown"' "$file") |"
+            echo "| task seconds | $(jq -r '.seconds' "$file") |"
+            echo "| clone found | $(jq -r '.clone // "none"' "$file") |"
+            echo "| ceiling after | $(jq -r '.afterCeiling.report // "not run"' "$file") |"
+            echo "| model | ${{ steps.provider.outputs.model }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Prove the evidence carries no access value
+        id: sanitize
+        if: always()
+        run: |
+          mkdir -p "$BATCH2_OUT"
+          key="$MUTE_AUTH_TOKEN"
+          test -n "$key" || { echo "::error::no access token, so the evidence cannot be cleared"; exit 1; }
+          sed -E "s/$key/REDACTED/g" mute.log > "$BATCH2_OUT/mute.log" || true
+          if grep -rlF -- "$key" "$BATCH2_OUT" 2>/dev/null; then
+            echo "::error::the access value is in the evidence; refusing to upload it"
+            exit 1
+          fi
+          echo "evidence carries no access value"
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.sanitize.outcome == 'success'
+        with:
+          name: batch2-evidence
+          path: batch2-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Show which host answered
+        if: always()
+        run: grep -h '\[call\]' mute.log | tail -10 || echo "no call lines in the log"
+
+      - name: Stop and remove
+        if: always()
+        run: docker compose down -v
