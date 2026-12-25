@@ -69,9 +69,16 @@ export interface FreeProvider {
    */
   streaming?: boolean;
   /**
-   * True when the provider is not part of the default route: it is only used when
-   * the caller asks for it explicitly (`allowOptIn`), so content that belongs to the
-   * owner's work never reaches a provider that may train on it by default.
+   * True when the provider is not part of the default route. `pickRoute` enforces
+   * this: an opt-in provider is eligible only when the caller explicitly allows
+   * opt-in providers (`allowOptIn: true`) AND states the request carries no owner
+   * content (`ownerContent: false`). Either fact missing, or owner content present
+   * or unstated, keeps it out, so a missed detection narrows the route instead of
+   * leaking. This is a per-provider exclusion the chain entry itself declares;
+   * `trainingPolicy` alone does not gate routing (see that field). No provider in
+   * the shipped chain sets this today, so enforcing it changes no shipped route:
+   * it makes the contract real for the first entry that does, and for any caller
+   * that already passes these options believing they are read.
    */
   optIn?: boolean;
   /**
@@ -306,15 +313,31 @@ function keyAvailable(provider: FreeProvider, entry: KeyState, now: number): boo
  * A key in cooldown never takes its provider's other keys with it.
  */
 export interface PickOptions {
-  /** Include providers marked `optIn`. Off by default: they may train on content. */
+  /**
+   * Include providers marked `optIn`. Off by default, and never sufficient on its
+   * own: an opt-in provider also needs `ownerContent: false`, so allowing opt-in
+   * for synthetic or public input cannot widen a request that carries, or may
+   * carry, the owner's content.
+   */
   allowOptIn?: boolean;
   /**
    * Whether the request carries the owner's project code, files or content. Safe by
    * default: a call that says nothing counts as owner content, so a missed detection
-   * narrows the route instead of leaking. Only an explicit `false` widens it to the
-   * full order, and nothing infers it from message text.
+   * narrows the route instead of leaking. Only an explicit `false`, together with
+   * `allowOptIn: true`, makes an opt-in provider eligible, and nothing infers it
+   * from message text.
    */
   ownerContent?: boolean;
+}
+
+/**
+ * Whether this provider may serve a request described by these options. Only the
+ * opt-in exclusion is decided here; configured, retired, cooling and quota checks
+ * stay in `pickRoute`. Fail closed: both explicit facts are required.
+ */
+export function optInEligible(provider: FreeProvider, options: PickOptions = {}): boolean {
+  if (!provider.optIn) return true;
+  return options.allowOptIn === true && options.ownerContent === false;
 }
 
 /**
@@ -349,6 +372,7 @@ export function pickRoute(
   options: PickOptions = {},
 ): Route | undefined {
   for (const provider of chain) {
+    if (!optInEligible(provider, options)) continue;
     if (!providerConfigured(provider)) {
       noteMissingKey(provider);
       continue;
