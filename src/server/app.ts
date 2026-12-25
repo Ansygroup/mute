@@ -1,3 +1,4 @@
+import { refusalFor } from '../shared/model-hold.ts';
 import { presentationSchema, presentationText } from '../shared/presentation.ts';
 import {
   answerChoicesSchema,
@@ -313,6 +314,18 @@ export interface AppDependencies {
     password: string;
   }) => Promise<unknown>;
   configuration?: () => Configuration;
+  /**
+   * The model Mute runs on this computer, as the server reports it. The message route reads it to
+   * decide between holding a message and refusing it, which is the difference between a first run
+   * that waits for its model and one that throws the message away.
+   */
+  localModel?: () => { state: string; message?: string } | undefined;
+  /**
+   * Whether the owner has a model connection of their own, which is a narrower question than
+   * `llmReady`: that one now also answers yes for a local model that is ready, and a hold or a
+   * refusal keyed on it would change meaning the moment the interface widened again.
+   */
+  providerConfigured?: () => boolean;
   onboard?: (timeZone?: string, threadId?: string) => Promise<unknown>;
   forgetLearned?: () => Promise<void>;
   taskLedger?: () => Promise<import('../shared/contracts.ts').Task[]>;
@@ -329,6 +342,12 @@ export interface AppDependencies {
 
 export async function createApp(dependencies: AppDependencies = {}) {
   const publicConfiguration = dependencies.configuration ?? configuration;
+  const localModelState = () => {
+    const status = dependencies.localModel?.();
+    return status
+      ? { phase: status.state, ...(status.message ? { message: status.message } : {}) }
+      : undefined;
+  };
   const artifacts = dependencies.artifacts ?? localArtifacts;
   async function messageViews(rows: MessageRow[]) {
     const replyIds = [
@@ -687,7 +706,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
         channels,
       };
     });
-  const turnFields = `u.id,u.status,u.source,u.error,u.created_at AS "createdAt",u.finished_at AS "finishedAt",
+  const turnFields = `u.id,u.status,u.waiting_reason AS "waitingReason",u.source,u.error,u.created_at AS "createdAt",u.finished_at AS "finishedAt",u.answered_at AS "answeredAt",
     CASE WHEN ${activeHandoffSql}
       THEN (SELECT m.id FROM messages m WHERE m.turn_id=u.id AND m.owner_id=u.owner_id AND m.role='assistant' ORDER BY m.created_at DESC,m.id DESC LIMIT 1) END AS "handoffMessageId"`;
   async function messageTurns(threadId: string, ids: string[]): Promise<Turn[]> {
@@ -1024,13 +1043,18 @@ export async function createApp(dependencies: AppDependencies = {}) {
       throw Object.assign(new Error('This verification request is no longer available.'), {
         statusCode: 409,
       });
-    if (!publicConfiguration().llmReady)
-      throw Object.assign(
-        new Error(
-          'Add an AI provider in Settings, or turn on the free tier, before starting a conversation.',
-        ),
-        { statusCode: 503, code: 'no_model_provider' },
-      );
+    /*
+     * A keyless install whose model is still coming is not a dead end. The message is accepted, the
+     * turn is created and held on the model, and the person is told what the download is doing. The
+     * refusal stays for the cases that are genuinely dead, and a phase that stopped trying speaks in
+     * its own words because that sentence is the only clue the person has.
+     */
+    const refusal = refusalFor({
+      configured: dependencies.providerConfigured?.() ?? publicConfiguration().llmReady,
+      local: localModelState(),
+    });
+    if (refusal)
+      throw Object.assign(new Error(refusal), { statusCode: 503, code: 'no_model_provider' });
     const result = await pool.query(
       'SELECT * FROM artifacts WHERE id=ANY($1::uuid[]) AND owner_id=$2 AND deleting_at IS NULL',
       [input.attachmentIds, ownerId],

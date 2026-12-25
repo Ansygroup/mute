@@ -814,6 +814,16 @@ test(
           await context.reply('Fresh answer.');
           return { status: 'succeeded' };
         }
+        if (context.prompt.endsWith('-swallow-abort')) {
+          // A tool that swallows the abort and carries on: the gate resolves only when the test
+          // releases it, so this work neither returns nor throws when the turn is aborted. A tool
+          // that catches an abort is a bug that can exist in any tool, and this is the shape the
+          // turn clock's own settle exists for - the row has to be written without the work
+          // coming back.
+          const swallowed = waiting.get(context.prompt);
+          if (swallowed) await swallowed;
+          return { status: 'succeeded' };
+        }
         const gate = waiting.get(context.prompt);
         if (gate) {
           await Promise.race([
@@ -4440,6 +4450,15 @@ test(
              VALUES($1,$2,$3,'schedule','answered stranded fixture','running',true,now(),now(),now()-interval '1 second')`,
             [answered, ownerId, threadId],
           );
+          // Before the sweep: the row says running and the answer is already in the thread, so the
+          // state carries the answer rather than leaving a reader to assume a running turn has said
+          // nothing yet.
+          const shown = (await request('GET', '/api/state')).json<{
+            turns: Array<{ id: string; status: string; answeredAt: string | null }>;
+          }>();
+          const mine = shown.turns.find((turn) => turn.id === answered);
+          assert.equal(mine?.status, 'running');
+          assert.ok(mine?.answeredAt, 'the state says this turn has answered');
           await thread.sweepExpiredTurns({ desktop: true });
           const row = (
             await db.pool.query(

@@ -376,7 +376,7 @@ export interface RuntimeContext {
 }
 export interface RuntimeResult {
   status: 'succeeded' | 'waiting_credentials' | 'waiting_user';
-  waitingFor?: 'question' | 'approval' | 'credentials';
+  waitingFor?: 'question' | 'approval' | 'credentials' | 'model';
   message?: string;
   replyToMessageId?: string | null;
   answerChoices?: AnswerChoices;
