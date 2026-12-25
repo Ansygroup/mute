@@ -693,10 +693,7 @@ test('onboarding answers and updates email update one profile only while usage s
       profiles[1]?.properties.mute_updates_email_consent_version,
       updatesEmailConsent.version,
     );
-    assert.equal(
-      profiles[1]?.properties.mute_updates_email_consent_text,
-      updatesEmailConsent.text,
-    );
+    assert.equal(profiles[1]?.properties.mute_updates_email_consent_text, updatesEmailConsent.text);
     assert.equal(
       profiles[1]?.properties.mute_updates_email_consent_privacy_url,
       updatesEmailConsent.privacyUrl,
