@@ -24,3 +24,30 @@ export function shouldOpenChatWindow({
   if (!engineReady) return false;
   return pastWelcome({ onboardingCompleted, welcomePassed });
 }
+
+/**
+ * The handoff out of Welcome, as one question with three answers.
+ *
+ * A first install has two things arriving in the same second: the person pressing Get started (which
+ * saves `continued` to disk and then calls prepare) and the engine finishing its preparation. The
+ * old code answered the question only from the engine's side: transferWelcome returned silently
+ * when the saved welcome was not continued yet, pastWelcome stayed false, and nothing opened the
+ * chat window afterwards - the person was left on "Mute is running on your computer." with only
+ * Connect to a server, and no retry. Whichever of the two arrives second now asks this again, so
+ * the outcome no longer depends on which one wins.
+ *
+ * - `done`: the handoff already happened (onboarding finished or the welcome passed).
+ * - `wait`: the engine is not ready, or the choice is not on disk yet. The other arrival asks again.
+ * - `transfer`: both halves are in, so the handoff runs.
+ */
+export function welcomeTransferStep({
+  enginePreferencesReady,
+  onboardingCompleted,
+  welcomePassed,
+  welcomeContinued,
+}) {
+  if (onboardingCompleted || welcomePassed) return 'done';
+  if (!enginePreferencesReady) return 'wait';
+  if (!welcomeContinued) return 'wait';
+  return 'transfer';
+}
