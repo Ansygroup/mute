@@ -30,6 +30,7 @@ import { dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { openBrowser } from './lib/browser-driver.mjs';
+import { keylessProblem, keylessSummary } from './lib/first-run-keyless.mjs';
 import { run } from '../desktop/scripts/release-tools.mjs';
 
 const phase = process.argv[2];
@@ -384,12 +385,23 @@ try {
     );
   } else {
     const editor = await browser.openComposer();
-    const modelReady =
-      await browser.evaluate(`fetch('/api/configuration').then(async (response) => {
-      if (!response.ok) throw new Error('could not read the chat configuration');
-      return (await response.json()).llmReady;
+    // The fact this check holds is the connection list: no connection of the owner's own. Neither the
+    // composer's readiness flag nor the configuration's provider answers that in every keyless state -
+    // the first is true while the local road is coming, the second is 'compatible' once the free row
+    // is built. See scripts/lib/first-run-keyless.mjs for both reds that came of asking them.
+    const models = await browser.evaluate(`fetch('/api/models').then(async (response) => {
+      if (!response.ok) throw new Error('could not read the model connections');
+      return await response.json();
     })`);
-    assert.equal(modelReady, false, 'Expected no chat model configured.');
+    const configuration = await browser.evaluate(
+      `fetch('/api/configuration').then(async (response) => {
+      if (!response.ok) throw new Error('could not read the chat configuration');
+      return await response.json();
+    })`,
+    );
+    const keyless = keylessProblem(models);
+    if (keyless) assert.fail(keyless);
+    console.log(keylessSummary(models, configuration));
     const currentDraft = `(() => { const field = document.querySelector(${JSON.stringify(editor)}); return (field?.value ?? field?.innerText ?? '').trim(); })()`;
     const reachable = await browser.evaluate(
       `fetch('https://huggingface.co/', { mode: 'no-cors', cache: 'no-store' })
