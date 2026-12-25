@@ -576,7 +576,15 @@ function httpError(message: string, statusCode = 409) {
   return Object.assign(new Error(message), { statusCode });
 }
 
-const turnStopped = () => httpError('This turn is no longer active.');
+/*
+ * The turn is over: the owner stopped it, another worker took it over, or its lease ran out. The
+ * code is what lets a caller tell that apart from a write that failed, because the two need
+ * different answers - one is a fact to record without the lock, the other is a failure to report.
+ */
+const turnStopped = () =>
+  Object.assign(httpError('This turn is no longer active.'), { code: 'turn_stopped' });
+const isTurnStopped = (error: unknown) =>
+  (error as { code?: unknown } | null)?.code === 'turn_stopped';
 const messageIdInUse = () =>
   httpError('This message ID is already in use. Send this as a new message.');
 
@@ -661,6 +669,44 @@ async function insertEvent(
       event?.command ?? null,
       event?.detail ?? null,
       event?.outcome ?? null,
+    ],
+  );
+}
+
+/*
+ * A fact about a turn, written when the turn is already over.
+ *
+ * The turn lock refuses a turn that is no longer running, which is right for anything that changes
+ * the turn and wrong for a fact about it: what a stopped turn spent, and the answer it dropped, are
+ * written exactly when the lock will not let them through. These rows only append to turn_events -
+ * they cannot change the turn's status, its fence or its owner - so they are written without it,
+ * and only while the turn still exists for this owner.
+ */
+async function insertSettledEvent(
+  turnId: string,
+  ownerId: string,
+  type: string,
+  summary: string,
+  event?: ExecutionEvent,
+) {
+  await pool.query(
+    `INSERT INTO turn_events(id,turn_id,type,summary,run_id,parent_run_id,session_id,browser_id,call_id,app,command,detail,outcome)
+     SELECT $1,u.id,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13 FROM turns u WHERE u.id=$2 AND u.owner_id=$14`,
+    [
+      randomUUID(),
+      turnId,
+      type,
+      summary,
+      event?.execution.runId ?? null,
+      event?.execution.parentRunId ?? null,
+      event?.execution.sessionId ?? null,
+      event?.execution.browserId ?? null,
+      event?.callId ?? null,
+      event?.app ?? null,
+      event?.command ?? null,
+      event?.detail ?? null,
+      event?.outcome ?? null,
+      ownerId,
     ],
   );
 }
@@ -3391,8 +3437,37 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         ),
       };
     };
+    /*
+     * A turn's own record of what happened, written wherever the turn has got to.
+     *
+     * The lock refuses a turn that is over, and a stopped turn is exactly when the model is still
+     * speaking, so the late events - the last step, the final, the usage - are the ones the lock
+     * would lose. They are facts about the turn and append to turn_events, so they are written
+     * without it. A write that fails for any other reason is reported before anything else is
+     * tried, because the log is the floor: if the row below fails too, the line is still there.
+     */
+    const unrecorded = () =>
+      insertSettledEvent(
+        turnId,
+        ownerId,
+        'usage_unrecorded',
+        'What this turn spent could not be recorded.',
+      ).catch((error) => logFailure('turn_usage_marker_failed', error, { threadId, turnId }));
     const emit = async (type: string, summary: string, event?: ExecutionEvent) => {
-      await current((client) => insertEvent(client, turnId, type, summary, event));
+      const report = async (error: unknown) => {
+        logFailure('turn_event_write_failed', error, { threadId, turnId, type });
+        if (type === 'turn_usage') await unrecorded();
+      };
+      try {
+        await current((client) => insertEvent(client, turnId, type, summary, event));
+      } catch (error) {
+        if (isTurnStopped(error))
+          await insertSettledEvent(turnId, ownerId, type, summary, event).catch(report);
+        else {
+          await report(error);
+          if (type !== 'turn_usage') throw error;
+        }
+      }
       working();
     };
     const { reactToMessage, connections } = dependencies;
@@ -3941,14 +4016,18 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         logFailure('speech_reply_failed', error, { threadId, turnId });
       }
     }
+    /*
+     * A dropped final is recorded on the turn whatever the turn ends as, and outside the lock: the
+     * drop happened before the status was decided, and the case that matters is a turn stopped with
+     * an answer in hand, which is exactly the case the lock refuses. The row appends to turn_events
+     * and changes nothing about the turn, so it is written where the lock is not.
+     */
+    const stoppedDrop = droppedFinalEvent(result.droppedFinalStopped ?? 0);
+    if (stoppedDrop)
+      await insertSettledEvent(turnId, ownerId, 'dropped_final', stoppedDrop).catch((error) =>
+        logFailure('dropped_final_write_failed', error, { threadId, turnId }),
+      );
     const written = await current(async (client) => {
-      /*
-       * A dropped final is recorded on the turn whatever the turn ends as: the drop happened before
-       * the status was decided, and a record that only covers the success path would lose exactly
-       * the case that matters, a turn stopped with an answer in hand.
-       */
-      const stoppedDrop = droppedFinalEvent(result.droppedFinalStopped ?? 0);
-      if (stoppedDrop) await insertEvent(client, turnId, 'dropped_final', stoppedDrop);
       if (result.status === 'succeeded') {
         const dropped = deliversDroppedFinal({
           status: result.status,

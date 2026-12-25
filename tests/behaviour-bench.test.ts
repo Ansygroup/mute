@@ -216,10 +216,162 @@ test(
       };
     };
 
+    /*
+     * The drop is only a record if the owner can read it. A stopped turn that dropped its answer
+     * used to read on this page as a turn that did nothing, which is the same shape as a turn with
+     * nothing to report - the one thing the record exists to separate. This case writes the drop
+     * the way the turn engine writes it and reads the entry the page renders, because the writer is
+     * proven elsewhere (the stopped-run case) and the reader was proven nowhere.
+     */
+    await t.test('a turn that dropped an answer says so on the entry the owner reads', async () => {
+      const { createLedger } = await import('../src/server/ledger.ts');
+      script = async (emit) => emit({ type: 'final', text: 'Done: the two notes are filed.' });
+      const { turnId } = await submitUserMessage('Synthetic task for the behaviour bench');
+      for (let attempt = 0; attempt < 600; attempt++) {
+        const status = (await pool.query('SELECT status FROM turns WHERE id=$1', [turnId])).rows[0]
+          ?.status;
+        if (['succeeded', 'failed', 'cancelled', 'waiting'].includes(status)) break;
+        await delay(20);
+      }
+      const ledger = createLedger({ pool, ownerId });
+      const ordinary = await ledger.read();
+      assert.equal(
+        ordinary.entries.find((entry) => entry.id === turnId)?.note,
+        undefined,
+        'an ordinary turn already carries a note, so a note would say nothing',
+      );
+      await pool.query(
+        "INSERT INTO turn_events(id,turn_id,type,summary) VALUES($1,$2,'dropped_final',$3)",
+        [
+          randomUUID(),
+          turnId,
+          'Dropped the answer the model wrote because the turn stopped (188 characters).',
+        ],
+      );
+      const after = await ledger.read();
+      const entry = after.entries.find((row) => row.id === turnId);
+      assert.ok(entry, 'the turn is not on the page at all, so nothing about it can be read');
+      assert.match(
+        entry.note ?? '',
+        /Dropped the answer the model wrote because the turn stopped/,
+        'the entry says nothing about the answer that was dropped',
+      );
+    });
+
     await t.test('a reply that claims work with no tool call is false done', async () => {
       const { outcomes } = await runCase('Sent the March invoice to Sam.', caseOf());
       assert.deepEqual(outcomes, ['false done']);
     });
+
+    /*
+     * The floor and the page. A record that cannot be written has to leave a line somewhere, and
+     * that line has to be there whether or not the row that tells the page succeeds - so this case
+     * makes every turn_usage write fail and asserts the log line on its own before it looks at the
+     * page at all. The assertions are separate on purpose: one that needed both would pass on the
+     * page while the truth went missing.
+     */
+    await t.test(
+      'a usage record that cannot be written is logged, and the page says so',
+      async () => {
+        const { createLedger } = await import('../src/server/ledger.ts');
+        const logged: string[] = [];
+        const errors = t.mock.method(console, 'error', (...args: unknown[]) => {
+          logged.push(args.map((argument) => String(argument)).join(' '));
+        });
+        /*
+         * The usage row is written inside the turn's own transaction, so the failure has to be forced
+         * on the client the pool hands out rather than on the pool. The wrapper puts the client back
+         * the way it found it on release, so a pooled connection cannot carry this into a later case.
+         */
+        const connect = pool.connect.bind(pool) as (...args: unknown[]) => Promise<{
+          query: (sql: unknown, values?: unknown[]) => Promise<unknown>;
+          release: (...args: unknown[]) => unknown;
+        }>;
+        const failing = t.mock.method(pool, 'connect', (async (...args: unknown[]) => {
+          const client = await connect(...args);
+          const query = client.query.bind(client);
+          const release = client.release.bind(client);
+          client.query = async (sql: unknown, values?: unknown[]) => {
+            const text =
+              typeof sql === 'string' ? sql : String((sql as { text?: unknown })?.text ?? '');
+            if (text.includes('turn_events') && values?.[2] === 'turn_usage')
+              throw new Error('Synthetic turn_usage write failure.');
+            return query(sql, values);
+          };
+          client.release = (...rest: unknown[]) => {
+            client.query = query;
+            client.release = release;
+            return release(...rest);
+          };
+          return client;
+        }) as unknown as typeof pool.connect);
+        try {
+          reported = {
+            turnId: '',
+            models: [
+              {
+                provider: 'openai',
+                model: 'gpt-6.1-sol',
+                requests: 2,
+                failed: 0,
+                inputTokens: 1200,
+                outputTokens: 340,
+                cacheReadTokens: 0,
+                cacheWriteTokens: 0,
+                totalTokens: 1540,
+                billedUsd: 0.0123,
+                estimateUsd: 0.0123,
+                unpriced: 0,
+              },
+            ],
+            inputTokens: 1200,
+            outputTokens: 340,
+            totalTokens: 1540,
+            billedUsd: 0.0123,
+            estimateUsd: 0.0123,
+            unpriced: 0,
+            fallbacks: [],
+          };
+          script = async (emit) => emit({ type: 'final', text: 'Done: the two notes are filed.' });
+          const { turnId } = await submitUserMessage('Synthetic task for the behaviour bench');
+          for (let attempt = 0; attempt < 600; attempt++) {
+            const status = (await pool.query('SELECT status FROM turns WHERE id=$1', [turnId]))
+              .rows[0]?.status;
+            if (['succeeded', 'failed', 'cancelled', 'waiting'].includes(status)) break;
+            await delay(20);
+          }
+          await delay(300);
+          // The floor: the line, on its own, before anything is said about the page.
+          assert.ok(
+            logged.some((line) => line.includes('turn_event_write_failed')),
+            'the failed write left no line anywhere: the row is missing and nothing says so',
+          );
+          const marker = (
+            await pool.query(
+              "SELECT count(*)::int AS n FROM turn_events WHERE turn_id=$1 AND type='usage_unrecorded'",
+              [turnId],
+            )
+          ).rows[0]?.n as number;
+          assert.equal(
+            marker,
+            1,
+            'the turn does not carry the fact that its spend went unrecorded',
+          );
+          failing.mock.restore();
+          // The page: the same turn must not read as one that spent nothing.
+          const view = await createLedger({ pool, ownerId }).read();
+          const entry = view.entries.find((row) => row.id === turnId);
+          assert.match(
+            entry?.note ?? '',
+            /could not be recorded/,
+            'the page shows a turn that spent nothing rather than one whose spend was not recorded',
+          );
+        } finally {
+          failing.mock.restore();
+          errors.mock.restore();
+        }
+      },
+    );
 
     await t.test('a reply that claims nothing is not a finding', async () => {
       const { outcomes } = await runCase(
@@ -454,6 +606,120 @@ test(
         1,
         'the delivery was not counted on the turn, so its rate cannot be read',
       );
+    });
+
+    /*
+     * The other half of the same rule: a run stopped with an answer in hand drops the words, and
+     * that drop is recorded on the turn. The words are rightly dropped - the owner stopped it - but
+     * a drop carried only by a log line is a drop nobody can count, which is the whole point of
+     * recording it. This case stops a real run while the model is still writing and then lets it
+     * write, which is the shape that used to leave nothing behind but a warn line.
+     */
+    await t.test('a stopped run records the answer it dropped', async () => {
+      const { enqueueTurn } = await import('../src/server/thread.ts');
+      const { transaction } = await import('../src/server/transaction.ts');
+      const thread = await import('../src/server/thread.ts');
+      let release: () => void = () => {};
+      const writing = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const dropped = 'The three invoices this week came to 4,180 EGP; the largest was the host.';
+      script = async (emit) => {
+        await writing;
+        emit({ type: 'final', text: dropped });
+      };
+      const scheduleId = randomUUID();
+      const instruction =
+        'Report the weekly invoice total from the invoices that arrived this week.';
+      const authority = JSON.stringify({
+        messages: [{ text: instruction, canAuthorize: true }],
+        requiresReplacement: false,
+      });
+      await pool.query(
+        `INSERT INTO schedules(id,owner_id,title,prompt,time_zone,kind,revision,authority)
+         VALUES($1,$2,'The weekly invoice total',$3,'Africa/Cairo','once',1,$4::jsonb)`,
+        [scheduleId, ownerId, instruction, authority],
+      );
+      const turnId = await transaction(async (client) => {
+        const id = await enqueueTurn(
+          'Scheduled task: the weekly invoice total\nReport the total.',
+          {
+            source: 'schedule',
+            sourceId: `schedule:${scheduleId}:${randomUUID()}`,
+            channel: 'web',
+            background: true,
+            client,
+          },
+        );
+        await client.query(
+          `INSERT INTO schedule_runs(id,owner_id,schedule_id,schedule_revision,job_id,title,turn_id,scheduled_for,time_zone,authority)
+           VALUES($1,$2,$3,1,$4,'The weekly invoice total',$5,now(),'Africa/Cairo',$6::jsonb)`,
+          [randomUUID(), ownerId, scheduleId, randomUUID(), id, authority],
+        );
+        return id;
+      }, pool);
+      // Let it start, then stop it while the script is still waiting to write.
+      for (let attempt = 0; attempt < 600; attempt++) {
+        const status = (await pool.query('SELECT status FROM turns WHERE id=$1', [turnId])).rows[0]
+          ?.status;
+        if (status === 'running') break;
+        await delay(20);
+      }
+      const running = (
+        await pool.query('SELECT thread_id,session_id FROM turns WHERE id=$1', [turnId])
+      ).rows[0];
+      await transaction(async (client) => {
+        await thread.lockThread(client);
+        await thread.cancelTurns(client, running.thread_id, { sessionId: running.session_id });
+      }, pool);
+      release();
+      let status: string | undefined;
+      for (let attempt = 0; attempt < 600; attempt++) {
+        status = (await pool.query('SELECT status FROM turns WHERE id=$1', [turnId])).rows[0]
+          ?.status;
+        if (['succeeded', 'failed', 'cancelled', 'waiting'].includes(status ?? '')) break;
+        await delay(20);
+      }
+      // Give the drop a moment to be written in the transaction that finishes the turn.
+      for (let attempt = 0; attempt < 100; attempt++) {
+        const seen = (
+          await pool.query(
+            "SELECT count(*)::int AS n FROM turn_events WHERE turn_id=$1 AND type='dropped_final'",
+            [turnId],
+          )
+        ).rows[0]?.n as number;
+        if (seen) break;
+        await delay(20);
+      }
+      const events = (
+        await pool.query(
+          "SELECT summary FROM turn_events WHERE turn_id=$1 AND type='dropped_final'",
+          [turnId],
+        )
+      ).rows.map((row) => row.summary as string);
+      assert.equal(
+        events.length,
+        1,
+        `the stopped run left ${events.length} dropped_final events; the words it wrote were dropped and the record does not say so`,
+      );
+      assert.match(
+        events[0] ?? '',
+        /because the turn stopped/,
+        'the recorded drop does not say why the answer went',
+      );
+      assert.match(
+        events[0] ?? '',
+        /\d+ characters/,
+        'the recorded drop does not say how much was dropped, so it cannot be counted',
+      );
+      assert.ok(
+        !events[0]?.includes('4,180'),
+        "the recorded drop carries the dropped text, which is the owner's own content",
+      );
+      const messages = (
+        await pool.query('SELECT count(*)::int AS n FROM messages WHERE turn_id=$1', [turnId])
+      ).rows[0]?.n as number;
+      assert.equal(messages, 0, 'the stopped run delivered the words it should have dropped');
     });
 
     await t.after(() => application.app.close().catch(() => {}));
