@@ -328,7 +328,11 @@
 }
 @media (max-width: 640px) {
   .ob {
-    --ob-navigation-height: 72px;
+    /* The footer wraps on a small screen (below), so the space reserved for it is the wrapped
+       height, not the single row it used to be. Measured 2026-12-25 at 390x844 after wrapping:
+       149px with a summary line, 120px without one, so the reserve is 152px and neither case
+       moves it. */
+    --ob-navigation-height: 152px;
   }
   .ob-header {
     padding: 0 16px;
@@ -343,18 +347,29 @@
     padding: 16px 16px 0;
   }
   .ob-footer {
+    /* Three actions and a summary do not fit one 390px row: the row measured 397px wide in a
+       390px viewport and Continue was clipped by 7px. The end group takes what is left after
+       Back and wraps inside itself, so Back keeps the first line beside the skip label and
+       Continue drops to its own line; the summary keeps a line of its own above both. */
     gap: 6px;
     padding: 16px;
   }
   .ob-footer-end {
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 6px;
+    row-gap: 8px;
+    min-width: 0;
   }
   .ob-footer .button {
     padding-inline: 10px;
   }
   .ob-footer-summary {
+    flex-basis: 100%;
     margin-right: 0;
-    max-width: 100px;
+    max-width: none;
+    text-align: right;
   }
   .ob-footer .ob-next {
     min-width: 112px;
