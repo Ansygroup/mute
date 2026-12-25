@@ -2694,7 +2694,13 @@ function publicUpdateStatus() {
     phase: updatePhase,
     checking: Boolean(checkingUpdates),
     ...(updateProgress === undefined ? {} : { progress: updateProgress }),
-    ...(updates?.ready ? { readyVersion: updates.ready.version } : {}),
+    ...(updates?.ready
+      ? {
+          readyVersion: updates.ready.version,
+          ...(updates.ready.whatsNew ? { whatsNew: updates.ready.whatsNew } : {}),
+          ...(updates.ready.rollback ? { rollback: updates.ready.rollback } : {}),
+        }
+      : {}),
     ...(dismissedUpdateVersion ? { dismissedVersion: dismissedUpdateVersion } : {}),
     ...(updateFailure ? { failure: { ...updateFailure } } : {}),
   };
@@ -2788,7 +2794,7 @@ function updateFailureDetails(error) {
 async function openUpdateDownload() {
   while (!installingUpdate) {
     try {
-      await shell.openExternal('https://nod.n8n.io/docs/get-started/install-desktop/');
+      await shell.openExternal('https://github.com/Ansygroup/mute/releases/latest');
       return;
     } catch (error) {
       const detail = updateFailureDetails(error);
@@ -2796,7 +2802,7 @@ async function openUpdateDownload() {
       const { response } = await dialog.showMessageBox({
         type: 'info',
         message: 'Mute could not open the download page.',
-        detail: `${detail}\n\nhttps://nod.n8n.io/docs/get-started/install-desktop/`,
+        detail: `${detail}\n\nhttps://github.com/Ansygroup/mute/releases/latest`,
         buttons: ['Try again', quitting ? 'Quit Mute' : 'Not now'],
         defaultId: 1,
         cancelId: 1,
@@ -2990,8 +2996,14 @@ async function checkForUpdates(manual = true, restartReady = false, confirmed = 
           if (!updateRequestedManually || quitting) return;
         }
         if (!updateRestartConfirmed) {
+          const rollbackLine = candidate.rollback
+            ? `You can return to Mute ${candidate.rollback.version} from ${candidate.rollback.url}`
+            : undefined;
           const { response } = await dialog.showMessageBox({
             message: `Mute ${candidate.version} is ready.`,
+            detail: [candidate.whatsNew?.notes, candidate.whatsNew?.url, rollbackLine]
+              .filter(Boolean)
+              .join('\n\n'),
             buttons: ['Restart', 'Later'],
             defaultId: 1,
             cancelId: 1,
@@ -4185,6 +4197,12 @@ else {
       });
       ipcMain.handle('mute:updates:status', (event) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
+        return publicUpdateStatus();
+      });
+      ipcMain.handle('mute:updates:check', async (event) => {
+        if (!isEngine(event)) throw new Error('This action is unavailable.');
+        if (!updates || quitting) throw new Error('Desktop updates are unavailable.');
+        await checkForUpdates(true);
         return publicUpdateStatus();
       });
       ipcMain.handle('mute:updates:download', (event) => {

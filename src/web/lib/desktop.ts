@@ -56,6 +56,8 @@ export type DesktopUpdateStatus = {
   checking: boolean;
   progress?: number;
   readyVersion?: string;
+  whatsNew?: { version: string; tag: string; url: string; notes?: string };
+  rollback?: { version: string; tag: string; url: string; fromVersion?: string };
   dismissedVersion?: string;
   failure?: {
     id: number;
@@ -105,6 +107,7 @@ type DesktopWindow = Window & {
     status?(): Promise<DesktopStatus>;
     onStatus?(listener: (status: DesktopStatus) => void): () => void;
     updateStatus?(): Promise<DesktopUpdateStatus>;
+    checkUpdate?(): Promise<DesktopUpdateStatus>;
     onUpdateStatus?(listener: (status: DesktopUpdateStatus) => void): () => void;
     dismissUpdate?(version: string | number): Promise<void>;
     retryUpdate?(id: number): Promise<void>;
@@ -353,6 +356,12 @@ export function desktopUpdateStatus() {
 
 export function subscribeDesktopUpdateStatus(listener: (status: DesktopUpdateStatus) => void) {
   return (window as DesktopWindow).muteDesktop?.onUpdateStatus?.(listener) ?? (() => {});
+}
+
+export function checkDesktopUpdate() {
+  const check = (window as DesktopWindow).muteDesktop?.checkUpdate;
+  if (!check) return Promise.reject(new Error('Desktop updates are unavailable.'));
+  return check();
 }
 
 export function dismissDesktopUpdate(version: string | number) {
