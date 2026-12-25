@@ -24,17 +24,24 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { spawn } from 'node:child_process';
-import { access, copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
 import { openBrowser } from './lib/browser-driver.mjs';
+import { run } from './release-tools.mjs';
 
 const phase = process.argv[2];
 assert.ok(['fresh', 'cached', 'open'].includes(phase), 'Use fresh, cached or open.');
 const mac = process.platform === 'darwin';
 assert.ok(mac || process.platform === 'win32', 'This smoke needs installed Windows or macOS Mute.');
 const application = process.env.MUTE_APPLICATION;
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const powershell = join(
+  process.env.SYSTEMROOT ?? 'C:\\Windows',
+  'System32/WindowsPowerShell/v1.0/powershell.exe',
+);
 assert.ok(application, 'Point MUTE_APPLICATION at the installed executable.');
 const port = Number(process.env.MUTE_DEBUG_PORT ?? 9237);
 const outDir = resolve(process.env.VOICE_SMOKE_OUT ?? join(tmpdir(), 'first-run-voice'));
@@ -125,25 +132,144 @@ async function waitForRuntimeToSettle(limitMs = 300_000) {
   return 'timed out';
 }
 
+// Seeing, not fixing. A red run has to say what was actually on the runner: which windows existed and
+// who owned them, what the installed build says it is called, and every mute- or nod-named directory
+// under APPDATA and LOCALAPPDATA with what is inside it. "Wrote nothing under its own user data" then
+// becomes either "these directories exist and are empty" or "these do not exist", which are different
+// defects and were being read as the same one.
+async function survey(label) {
+  console.log(`Survey (${label}): what was on the runner when the check decided to fail.`);
+  if (process.platform === 'win32') {
+    const windows = await run(powershell, [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      "Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { 'window pid={0} process={1} title={2}' -f $_.Id, $_.ProcessName, $_.MainWindowTitle }",
+    ]).catch((error) => `could not list windows: ${error.message}`);
+    console.log(windows.trim() || 'window (none): no process had a main window title.');
+    const identity = await run(powershell, [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      "$v = (Get-Item -LiteralPath $env:MUTE_APPLICATION).VersionInfo; 'build ProductName={0} FileDescription={1} InternalName={2} ProductVersion={3}' -f $v.ProductName, $v.FileDescription, $v.InternalName, $v.ProductVersion",
+    ]).catch((error) => `could not read the installed build: ${error.message}`);
+    console.log(identity.trim());
+    const screen = join(outDir, `${phase}-failure-screen.png`);
+    const shot = await run(powershell, [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.SystemInformation]::VirtualScreen; $bmp=New-Object System.Drawing.Bitmap $b.Width,$b.Height; $g=[System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Left,$b.Top,0,0,$bmp.Size); $bmp.Save('${screen.replaceAll("'", "''")}',[System.Drawing.Imaging.ImageFormat]::Png); 'screen saved'`,
+    ]).catch((error) => `could not capture the screen: ${error.message}`);
+    console.log(`screen: ${shot.trim()} -> ${screen}`);
+  }
+  // The app's own record is the only thing that says where it wrote. A check that prints the path it
+  // assumed, with no variable set, is a guess about where Electron put things.
+  for (const base of [process.env.APPDATA, process.env.LOCALAPPDATA]) {
+    if (!base) continue;
+    const named = (await readdir(base).catch(() => [])).filter((name) => /mute|nod/i.test(name));
+    if (!named.length) {
+      console.log(`survey: ${base} has no mute- or nod-named directory.`);
+      continue;
+    }
+    for (const name of named) {
+      const directory = join(base, name);
+      const children = (await readdir(directory).catch(() => [])).sort();
+      console.log(
+        `survey: ${directory} exists with ${children.length} entries: ${children.join(', ') || '(empty)'}`,
+      );
+      const log = join(directory, 'profiles', 'local', 'logs', 'startup.log');
+      const size = await stat(log).then(
+        (value) => value.size,
+        () => null,
+      );
+      console.log(`survey: ${log} ${size === null ? 'does not exist' : `is ${size} bytes`}`);
+    }
+  }
+  const declared = JSON.parse(
+    await readFile(join(root, 'desktop/package.json'), 'utf8').catch(() => '{}'),
+  );
+  console.log(
+    `survey: the repository declares name=${declared.name} productName=${declared.productName} appId=${declared.build?.appId ?? 'not declared'}`,
+  );
+}
+
 async function quit() {
   if (!app || app.exitCode !== null || app.signalCode !== null) return;
+  const settlingAt = Date.now();
   const settled = await waitForRuntimeToSettle();
+  console.log(
+    `Teardown: the runtime install was ${settled} after ${((Date.now() - settlingAt) / 1000).toFixed(1)} s.`,
+  );
   if (settled === 'timed out')
     console.log(
       'Teardown: the runtime install did not settle in 5 minutes; asking the app to quit anyway.',
     );
-  else if (settled === 'settled') console.log('Teardown: the runtime install settled.');
-  const closed = once(app, 'exit');
-  const request = spawn(application, ['--quit'], { env: testEnvironment, stdio: 'ignore' });
+  // An app that exited during the settle wait has already done what this function asks for. The old
+  // shape went on to spawn --quit and wait on an exit event that had already fired, so a healthy app
+  // that quit on its own was reported as one that would not quit.
+  if (settled === 'gone' || app.exitCode !== null || app.signalCode !== null) {
+    console.log(
+      `Teardown: the app had already exited (code=${app.exitCode} signal=${app.signalCode}); nothing to ask.`,
+    );
+    return;
+  }
+
+  // Evidence, printed before anything is killed, because this is the check that decides whether the
+  // app failed to quit or the check failed to watch it. Both processes are spawned with no profile
+  // flag and the same environment, so they take the same default directory; the line below makes
+  // that a fact in the log instead of an assumption, and names the variable that would change it.
+  const request = spawn(application, ['--quit'], {
+    env: testEnvironment,
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
+  const quitPid = () => `quit pid=${request.pid}`;
+  let requestStderr = '';
+  let requestEnded = 'still running';
+  request.stderr.on('data', (chunk) => (requestStderr = `${requestStderr}${chunk}`.slice(-1500)));
   request.on('error', console.error);
+  const askedAt = Date.now();
+  const closed = once(app, 'exit');
+  void once(request, 'exit').then(([code, signal]) => {
+    requestEnded =
+      `exit=${code}${signal ? ` signal=${signal}` : ''} ` +
+      `after ${((Date.now() - askedAt) / 1000).toFixed(1)} s`;
+    console.log(`Teardown: the --quit process ${quitPid()} ${requestEnded}`);
+  });
+  console.log(
+    `Teardown: app pid=${app.pid} application=${application} profile=${profile} ` +
+      `MUTE_DESKTOP_USER_DATA=${testEnvironment.MUTE_DESKTOP_USER_DATA ?? 'unset'} ` +
+      `| ${quitPid()} argv=["--quit"] same profile, same environment`,
+  );
   const stopped = await Promise.race([
     closed.then(() => true),
     delay(35_000, false, { ref: false }),
   ]);
+  const waited = ((Date.now() - askedAt) / 1000).toFixed(1);
   if (!stopped) {
+    const alive = (() => {
+      try {
+        process.kill(app.pid, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    })();
+    console.log(
+      `Teardown: the app did not exit within ${waited} s of the handoff. app pid=${app.pid} ` +
+        `alive=${alive} profile=${profile} ${quitPid()} ${requestEnded}` +
+        (requestStderr ? ` quit stderr=${requestStderr}` : '') +
+        ` app stderr=${terminal || '(none)'}`,
+    );
+    await survey('the app did not quit').catch((error) =>
+      console.log(`survey: could not finish: ${error.message}`),
+    );
     app.kill('SIGKILL');
     throw new Error('The installed app did not quit before relaunch.');
   }
+  console.log(
+    `Teardown: the app exited ${waited} s after the handoff; ${quitPid()} ${requestEnded}.`,
+  );
 }
 
 try {

@@ -12,6 +12,7 @@ import {
   voicePreparingLine,
   voiceUnreachableLine,
   voiceSends,
+  voiceUnknownTurnLine,
   voiceUnsentLine,
   voiceWorkingLine,
 } from '../src/frame/voice.ts';
@@ -192,4 +193,27 @@ test('the first-use download says what it is doing, and holds no one', () => {
 
 test('a voice that could not be prepared says so in one line', () => {
   assert.match(voicePrepareFailedLine, /could not be got ready/);
+});
+
+/*
+ * A read that did not come back is not a turn running. The bar drew "Working" from a snapshot it
+ * could not refresh, and offered a stop for a turn it could not see. It says what it knows instead.
+ */
+test('a bar that could not read the turn says so, and offers no stop', () => {
+  assert.deepEqual(voiceHint({ ...idle, unknown: true }), {
+    text: voiceUnknownTurnLine,
+    tone: 'quiet',
+  });
+  assert.equal(voiceHold({ ...idle, unknown: true }), 'none');
+  // Even with a running turn in the last snapshot: the snapshot is what could not be refreshed.
+  assert.equal(voiceHint({ ...idle, unknown: true, working: true }).text, voiceUnknownTurnLine);
+  assert.equal(voiceHold({ ...idle, unknown: true, working: true }), 'none');
+});
+
+test('a bar that read the turn says Working and offers the stop, as before', () => {
+  assert.deepEqual(voiceHint({ ...idle, working: true }), {
+    text: voiceWorkingLine,
+    tone: 'hint',
+  });
+  assert.equal(voiceHold({ ...idle, working: true }), 'stop');
 });

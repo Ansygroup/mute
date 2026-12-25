@@ -81,10 +81,12 @@ import {
   ModelRequestError,
   modelOutputFailure,
   OutputLimitError,
+  RepeatedFailureError,
   ToolFailureError,
   type ModelFailure,
 } from '../ports/agent.ts';
 import { isMessageReaction, reactionEmoji } from '../shared/emoji.ts';
+import { deliversDroppedFinal, droppedFinalEvent, recordsSilentRun } from '../shared/final-drop.ts';
 import { defaultPreferences, isQuietTime } from './preferences.ts';
 import { formattingLocale, timeZoneRegion } from '../shared/date-locale.ts';
 import { initiativeEnabled } from './initiative-slice.ts';
@@ -853,6 +855,16 @@ export async function insertAssistantMessage(
         analytics({ event: 'output_created', properties: { artifact_kind, count } });
     });
   }
+  /*
+   * The owner has this message, so the turn has answered. Written in the same transaction as the
+   * message, because the status is written afterwards: a process that goes away in between leaves a
+   * row saying running over a turn whose answer is already in the thread. This is the only record
+   * that separates that from a turn that stopped before it said anything.
+   */
+  await client.query(
+    'UPDATE turns SET answered_at=COALESCE(answered_at,now()) WHERE id=$1 AND owner_id=$2',
+    [turn.turnId, ownerId],
+  );
   return id;
 }
 
@@ -1370,6 +1382,19 @@ export async function cancelTurns(
        AND ($5::text IS NULL OR source_id LIKE $5 || '%') AND status IN ('queued','running','waiting') RETURNING id,session_id`,
     values,
   );
+  /*
+   * An approval the owner confirmed whose execution turn is cancelled here will never run. Left
+   * alone the row keeps saying 'confirmed' for ever: not done, not refused, not uncertain, and a
+   * second request for the same action is refused because the row still looks pending. The owner
+   * said yes and cannot tell whether it happened, so the row is settled where the cancel happens.
+   */
+  if (cancelledIds.length)
+    await client.query(
+      `UPDATE approvals a SET status='uncertain' FROM turns u
+       WHERE u.id=a.execution_turn_id AND a.owner_id=$2 AND a.status='confirmed'
+         AND u.owner_id=$2 AND u.id=ANY($1::uuid[])`,
+      [cancelledIds, ownerId],
+    );
   if (actor === 'owner' && scope.withdrawRequest !== false) {
     const stopped = new Set(current.rows.map((row) => row.id as string));
     await withdraw(
@@ -1754,10 +1779,11 @@ async function finishTurn(
     handoffBrowserId?: string;
     contextExhausted?: boolean;
     unverifiedClaim?: string;
+    stopCause?: string;
   } = {},
 ) {
   const updated = await client.query(
-    "UPDATE turns SET status=$2,waiting_reason=$3,error=$4,handoff_browser_id=$5,context_exhausted=$6,unverified_claim=COALESCE($7,unverified_claim),lease_expires_at=NULL,fence_token=fence_token+1,finished_at=now(),complete_at=COALESCE(complete_at,now()) WHERE id=$1 AND status='running' RETURNING id",
+    "UPDATE turns SET status=$2,waiting_reason=$3,error=$4,handoff_browser_id=$5,context_exhausted=$6,unverified_claim=COALESCE($7,unverified_claim),stop_cause=COALESCE($8,stop_cause),lease_expires_at=NULL,fence_token=fence_token+1,finished_at=now(),complete_at=COALESCE(complete_at,now()) WHERE id=$1 AND status='running' RETURNING id",
     [
       turnId,
       status,
@@ -1766,6 +1792,7 @@ async function finishTurn(
       fields.handoffBrowserId ?? null,
       fields.contextExhausted ?? false,
       fields.unverifiedClaim ?? null,
+      fields.stopCause ?? null,
     ],
   );
   if (updated.rowCount)
@@ -1965,6 +1992,7 @@ async function failTurn(
     cause,
     expected = false,
     type,
+    stopCause,
   }: {
     next?: string;
     failure?: 'model' | 'offline' | 'unknown';
@@ -1972,6 +2000,7 @@ async function failTurn(
     cause?: Pick<ScheduleRunPresentation, 'reason' | 'code' | 'link'>;
     expected?: boolean;
     type?: string;
+    stopCause?: string;
   } = {},
 ) {
   const modelFailure = failure === 'model' || failure === 'offline';
@@ -2020,7 +2049,7 @@ async function failTurn(
       )
     ).rows[0];
     if (!turn) return;
-    await finishTurn(client, turnId, 'failed', { error, contextExhausted });
+    await finishTurn(client, turnId, 'failed', { error, contextExhausted, stopCause });
     if (modelFailure) await withdraw(client, [turnId], false);
     const task = turn.task_id
       ? (
@@ -2139,15 +2168,48 @@ function failAtLimit(turnId: string, monthlyUsd?: number) {
   );
 }
 
+/*
+ * A turn whose reply was committed and whose process then went away has answered: the message is in
+ * the thread. Nothing may run it again, because it would say the same thing twice, and nothing may
+ * tell the owner it was interrupted, because it was not. The row is settled as finished with
+ * finished_at and no complete_at, which is all the record can honestly say: the turn finished, and
+ * the run never got to record that it completed.
+ */
+async function settleAnsweredTurn(turnId: string) {
+  const settled = await pool.query(
+    `UPDATE turns SET status='succeeded',finished_at=now(),lease_expires_at=NULL,fence_token=fence_token+1
+      WHERE id=$1 AND owner_id=$2 AND status='running' AND answered_at IS NOT NULL RETURNING id`,
+    [turnId, ownerId],
+  );
+  if (!settled.rowCount) return false;
+  await transaction(
+    (client) =>
+      insertEvent(
+        client,
+        turnId,
+        'finished',
+        'Finished: its answer was already sent, and the end of the turn was not recorded.',
+      ),
+    pool,
+  ).catch((error) => logFailure('turn_settle_event', error, { turnId }));
+  refresh();
+  return true;
+}
+
 async function failStrandedTurns(dependencies: ThreadDependencies) {
-  const stranded = await pool.query<{ id: string }>(
-    "SELECT id FROM turns WHERE owner_id=$1 AND status='running'",
+  const stranded = await pool.query<{ id: string; answered_at: Date | null }>(
+    "SELECT id,answered_at FROM turns WHERE owner_id=$1 AND status='running'",
     [ownerId],
   );
-  for (const turn of stranded.rows)
+  for (const turn of stranded.rows) {
+    if (turn.answered_at) {
+      await settleAnsweredTurn(turn.id);
+      continue;
+    }
     await failTurn(turn.id, dependencies.present, interrupted, {
       cause: interruption(false, dependencies.desktopRuntime),
     });
+  }
 }
 
 // A restart leaves turns marked running that no process is working on.
@@ -2166,6 +2228,11 @@ async function resumeAfterRestart(dependencies: ThreadDependencies) {
     return [];
   });
   for (const turn of planned) {
+    // A turn that answered is settled, not failed and not continued: the owner has its reply.
+    if (turn.decision.resume === false && turn.decision.refusal === 'already-answered') {
+      await settleAnsweredTurn(turn.turnId);
+      continue;
+    }
     const resumed =
       turn.decision.resume &&
       (await requeueRestartedTurn({ database: pool, ownerId, turnId: turn.turnId }).catch(
@@ -2274,8 +2341,8 @@ export async function sweepExpiredTurns({
   desktop,
 }: { present?: ThreadDependencies['present']; desktop?: boolean } = {}) {
   await cardInteractions.expireOffers().catch(() => {});
-  const { rows } = await pool.query<{ id: string }>(
-    `SELECT id FROM turns
+  const { rows } = await pool.query<{ id: string; answered_at: Date | null }>(
+    `SELECT id,answered_at FROM turns
      WHERE owner_id=$1 AND status='running' AND lease_expires_at IS NOT NULL AND lease_expires_at<=now()`,
     [ownerId],
   );
@@ -2288,8 +2355,19 @@ export async function sweepExpiredTurns({
         [row.id, ownerId],
       )
       .then((res) => res.rowCount ?? 0);
-    const cause = interruption(running.has(row.id), desktop);
-    if (expired && (await failTurn(row.id, present, interrupted, { cause }))) swept++;
+    if (expired) {
+      /*
+       * An expired lease on a turn that answered is not an interruption: the owner has the reply,
+       * and telling him it stopped partway is a lie about a finished answer. It is settled as
+       * finished with the end of the turn unrecorded, which is what is true.
+       */
+      if (row.answered_at) {
+        if (await settleAnsweredTurn(row.id)) swept++;
+      } else {
+        const cause = interruption(running.has(row.id), desktop);
+        if (await failTurn(row.id, present, interrupted, { cause })) swept++;
+      }
+    }
     abortTurns([row.id]);
   }
   return swept;
@@ -3274,6 +3352,15 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         : undefined;
     const ceilingKind: 'chat' | 'run' | undefined =
       turn.source === 'schedule' || turn.source === 'event' ? 'run' : 'chat';
+    /*
+     * Work the owner scheduled, or a task he started, is work he is waiting on. Background work
+     * nobody asked for is the only kind that may stay silent, so the two are told apart here once
+     * and the gate, the runtime and the dropped answer all read the same answer.
+     */
+    const ownerScheduled =
+      turn.source === 'schedule' ||
+      turn.source === 'task' ||
+      Boolean((turn as { task_id?: string | null }).task_id);
     const speech = {
       mode: (await dependencies.audioReplies?.()) ?? defaultPreferences.speechReply,
       available: Boolean(dependencies.speech.configured),
@@ -3302,14 +3389,11 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
          * The gate reads the turn's kind. A turn the owner started, or one his own schedule
          * started, has him behind it; background work nobody asked for does not.
          */
-        turnKind:
-          turn.source === 'schedule' ||
-          turn.source === 'task' ||
-          (turn as { task_id?: string | null }).task_id
-            ? ('owner-scheduled' as const)
-            : turn.background
-              ? ('initiative' as const)
-              : ('interactive' as const),
+        turnKind: ownerScheduled
+          ? ('owner-scheduled' as const)
+          : turn.background
+            ? ('initiative' as const)
+            : ('interactive' as const),
         ...(scheduleCache ? { scheduleCache } : {}),
         ...(routed ? { model: routed.selection } : {}),
         channel: String(turn.channel).split(':')[0],
@@ -3797,7 +3881,69 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       }
     }
     const written = await current(async (client) => {
+      /*
+       * A dropped final is recorded on the turn whatever the turn ends as: the drop happened before
+       * the status was decided, and a record that only covers the success path would lose exactly
+       * the case that matters, a turn stopped with an answer in hand.
+       */
+      const stoppedDrop = droppedFinalEvent(result.droppedFinalStopped ?? 0);
+      if (stoppedDrop) await insertEvent(client, turnId, 'dropped_final', stoppedDrop);
       if (result.status === 'succeeded') {
+        const dropped = deliversDroppedFinal({
+          status: result.status,
+          ...(result.droppedFinal ? { droppedFinal: result.droppedFinal } : {}),
+          ownerScheduled,
+          delivered:
+            replies.length > 0 ||
+            shared.length > 0 ||
+            published.size > 0 ||
+            attachmentsStored > 0 ||
+            Boolean(opened),
+        });
+        if (dropped) {
+          await insertAssistantMessage(
+            client,
+            ref,
+            dropped,
+            [],
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            dependencies.analytics,
+          );
+          /*
+           * Counted on the turn, not just in a log line: if this fires on most scheduled runs then
+           * the schedule prompt is teaching the model to answer in text it never sends, and the
+           * prompt is the defect rather than the delivery.
+           */
+          await insertEvent(
+            client,
+            turnId,
+            'delivered',
+            'Delivered the answer the run wrote without sending it.',
+          );
+        }
+        /*
+         * A background run that delivered nothing and declared nothing has no trace of its silence:
+         * the turn reads as a clean success, which the owner cannot tell from a run with nothing to
+         * report. The fact is recorded here rather than a message invented to fill it, because a
+         * silent run is allowed and a silent run that looks like a success is not.
+         */
+        else if (
+          recordsSilentRun({
+            background: turn.background,
+            declaredSilent: Boolean(result.silent),
+            delivered:
+              replies.length > 0 ||
+              shared.length > 0 ||
+              published.size > 0 ||
+              attachmentsStored > 0 ||
+              Boolean(opened),
+            dropped: Boolean(dropped),
+          })
+        )
+          await insertEvent(client, turnId, 'silent', 'The run finished without sending anything.');
         await cardInteractions.fulfillSession(client, turn.session_id);
         return finishTurn(client, turnId, 'succeeded', {
           ...(result.unverifiedClaim
@@ -4013,10 +4159,12 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
          */
         expected:
           error instanceof ToolFailureError ||
+          error instanceof RepeatedFailureError ||
           error instanceof OutputLimitError ||
           host?.expected ||
           (error as { notRun?: boolean } | null)?.notRun === true,
         type: errorType(error),
+        stopCause: error instanceof RepeatedFailureError ? 'circles' : undefined,
         next: alternative ?? (server ? offlineHint : undefined),
         contextExhausted: error instanceof ContextLimitError,
         cause: offline
