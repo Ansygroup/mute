@@ -38,3 +38,20 @@ export function deliversDroppedFinal(input: {
   const text = input.droppedFinal?.trim();
   return text ? text : undefined;
 }
+
+/**
+ * Whether a run that ended clean delivered nothing and said nothing about it.
+ *
+ * A silent background run is allowed: an initiative turn that found nothing worth saying is doing
+ * its job. What is not allowed is a silent run that reads as a clean success, because the owner
+ * cannot tell it from a run that reported nothing to him. The fact is recorded; no message is
+ * invented to fill the silence.
+ */
+export function recordsSilentRun(input: {
+  background: boolean;
+  declaredSilent: boolean;
+  delivered: boolean;
+  dropped: boolean;
+}): boolean {
+  return input.background && !input.declaredSilent && !input.delivered && !input.dropped;
+}
