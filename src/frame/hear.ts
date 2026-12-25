@@ -38,13 +38,34 @@ export type HearInput = {
   progress?: number;
 };
 
+/**
+ * What a prepare request came back as.
+ *
+ * `off` is the owner's answer, not a device failure: while voice input is off
+ * the server refuses to fetch the recogniser, and the bar must say nothing
+ * about this machine. Only a refusal that names the switch counts; any other
+ * 403 (a host or origin refusal) is still a failure.
+ */
+export type HearPrepare = 'ready' | 'off' | 'failed';
+
+export function hearPrepareFrom(status: number, body: { error?: unknown } | null): HearPrepare {
+  if (status >= 200 && status < 300) return 'ready';
+  if (
+    status === 403 &&
+    typeof body?.error === 'string' &&
+    body.error.startsWith('Voice input is off')
+  )
+    return 'off';
+  return 'failed';
+}
+
 export type Hear = {
   /** Whether this build can hear, once per read. */
   status(): Promise<HearStatus>;
   /** The recogniser's own state, so a download can start before the first hold. */
   input(): Promise<HearInput>;
-  /** Starts that download. Resolves when the request is answered, not when the model is here. */
-  prepare(): Promise<void>;
+  /** Starts that download. Resolves with the server's answer, whenever it answers. */
+  prepare(): Promise<HearPrepare>;
   /** Opens a session and records until stop(). Each heard line arrives as it lands. */
   start(onLine: (text: string) => void): Promise<void>;
   /** Stops recording, waits for the last window to land, and closes the session. */
@@ -216,12 +237,19 @@ export function createHear(fetcher: typeof fetch = fetch): Hear {
       }
     },
 
-    prepare() {
+    async prepare() {
       // The request stays open for the whole download and is answered when the model is
-      // here. The bar does not wait on it: it reads the progress on its own clock, so a
-      // window that closes does not undo what the server has already started.
-      void post('/api/speech/prepare', { inputOnly: true }).catch(() => undefined);
-      return Promise.resolve();
+      // here. The bar does not wait on it for progress: it reads that on its own clock, so
+      // a window that closes does not undo what the server has already started. It does
+      // listen for the answer, because a refusal for a switched-off microphone arrives
+      // at once and is the owner's choice, not this machine failing to get ready.
+      try {
+        const response = await post('/api/speech/prepare', { inputOnly: true });
+        const body = (await response.json().catch(() => null)) as { error?: unknown } | null;
+        return hearPrepareFrom(response.status, body);
+      } catch {
+        return 'failed';
+      }
     },
 
     async start(onLine) {

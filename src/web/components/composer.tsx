@@ -153,6 +153,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   } = usePageData<{
     transcription: boolean;
     transcriptionFormat?: 'wav';
+    voiceInputEnabled?: boolean;
     local?: { state: 'not_downloaded' | 'downloading' | 'ready' | 'failed'; progress?: number };
     localInput?: {
       state: 'not_downloaded' | 'downloading' | 'ready' | 'failed';
@@ -804,7 +805,14 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   // transcribe, so a connected key never pays for it.
   useEffect(() => {
     if (!active || onDevicePreparation.current) return;
-    if (!shouldPrepareOnDeviceInput({ mode: voiceMode, localInput: speech?.localInput })) return;
+    if (
+      !shouldPrepareOnDeviceInput({
+        mode: voiceMode,
+        localInput: speech?.localInput,
+        voiceInputEnabled: speech?.voiceInputEnabled,
+      })
+    )
+      return;
     onDevicePreparation.current = true;
     setPreparingOnDevice(true);
     void api('/api/speech/prepare', { method: 'POST', body: JSON.stringify({ inputOnly: true }) })
@@ -813,7 +821,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         if (mounted.current) setPreparingOnDevice(false);
         void refreshSpeech();
       });
-  }, [active, voiceMode, speech?.localInput?.state, refreshSpeech]);
+  }, [active, voiceMode, speech?.localInput?.state, speech?.voiceInputEnabled, refreshSpeech]);
   const lengthError = text.length > messageTextLimit ? messageTooLongError : '';
   const showStop = Boolean(onStop && !text.trim() && !attachments.length && !hasRecording);
   function releaseRecording() {

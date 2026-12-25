@@ -77,7 +77,7 @@ function hearing(): Pick<Hear, 'status' | 'input' | 'prepare'> {
   return {
     status: async () => 'yes' as const,
     input: async () => ({ state: 'ready' as const }),
-    prepare: async () => undefined,
+    prepare: async () => 'ready',
   };
 }
 

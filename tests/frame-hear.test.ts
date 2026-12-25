@@ -5,6 +5,7 @@ import {
   hearBlocked,
   hearError,
   hearFailed,
+  hearPrepareFrom,
   hearStatusFrom,
   hearUnavailable,
   hearWindow,
@@ -33,6 +34,20 @@ test('voice input off and setup are the owner answer, not a build that cannot he
   assert.equal(hearStatusFrom({ enabled: false }), 'no');
   assert.equal(hearStatusFrom(null), 'unreachable');
   assert.equal(hearStatusFrom({}), 'unreachable');
+});
+
+test('a prepare refused because voice input is off is the owner answer, not a device failure', () => {
+  assert.equal(
+    hearPrepareFrom(403, {
+      error: 'Voice input is off. Turn it on in Settings, Voice and audio, then try again.',
+    }),
+    'off',
+  );
+  assert.equal(hearPrepareFrom(403, { error: 'This origin is not permitted.' }), 'failed');
+  assert.equal(hearPrepareFrom(403, null), 'failed');
+  assert.equal(hearPrepareFrom(404, { error: 'On-device audio is unavailable.' }), 'failed');
+  assert.equal(hearPrepareFrom(500, null), 'failed');
+  assert.equal(hearPrepareFrom(200, null), 'ready');
 });
 
 test('a microphone failure is said in the words the owner can act on', () => {
