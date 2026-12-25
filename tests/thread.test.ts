@@ -224,11 +224,12 @@ test(
       'an expired turn that answered is settled, not failed, and says its end was never recorded',
       async () => {
         /*
-         * Its own owner, not the suite's: one owner has one active thread, so a second thread
-         * filed under the shared owner trips threads_active_owner and the case fails on its own
-         * setup rather than on what it is testing.
+         * The sweep is scoped to the app's own owner - thread.ts takes [ownerId] from config - so
+         * the turns have to be filed under that owner or the sweep finds nothing and both turns
+         * stay running. The thread goes under the same owner with archived_at set, because one
+         * owner has one active thread and an archived one does not trip that constraint. The
+         * sweep's turn query never joins threads, so archiving the thread changes nothing it reads.
          */
-        const owner = randomUUID();
         const expiredThread = randomUUID();
         const answered = randomUUID();
         const unanswered = randomUUID();
@@ -236,19 +237,19 @@ test(
         const sessionId = randomUUID();
         const ids = [answered, unanswered];
         try {
-          await db.pool.query('INSERT INTO threads(id,owner_id) VALUES($1,$2)', [
+          await db.pool.query('INSERT INTO threads(id,owner_id,archived_at) VALUES($1,$2,now())', [
             expiredThread,
-            owner,
+            ownerId,
           ]);
           await db.pool.query(
             `INSERT INTO turns(id,owner_id,thread_id,session_id,source,prompt,status,started_at,lease_expires_at,answered_at)
              VALUES($1,$2,$3,$4,'user','Synthetic expired turn','running',now()-interval '2 minutes',now()-interval '1 minute',now()-interval '90 seconds'),
                    ($5,$2,$3,$4,'user','Synthetic expired turn with no answer','running',now()-interval '2 minutes',now()-interval '1 minute',NULL)`,
-            [answered, owner, expiredThread, sessionId, unanswered],
+            [answered, ownerId, expiredThread, sessionId, unanswered],
           );
           await db.pool.query(
             "INSERT INTO messages(id,owner_id,role,text,thread_id,turn_id) VALUES($1,$2,'assistant','The answer that was already sent.',$3,$4)",
-            [answer, owner, expiredThread, answered],
+            [answer, ownerId, expiredThread, answered],
           );
           /*
            * What the record is before the sweep. Without this the case could not tell the settle
