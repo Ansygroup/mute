@@ -153,7 +153,14 @@ jobs:
           if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
             $env:MUTE_APPLICATION = $application
             node scripts/first-run-voice.mjs fresh
-            if ($LASTEXITCODE -ne 0) { throw 'Fresh no-key voice check failed.' }
+            if ($LASTEXITCODE -ne 0) {
+              # The check writes the throw that stopped it into its own evidence folder. Throwing
+              # Only the exit code left a red run saying "Fresh no-key voice check failed" and
+              # Nothing about the cause, which is how a Runtime.evaluate timeout read as a mystery.
+              $why = Join-Path $env:VOICE_SMOKE_OUT 'fresh-failure.txt'
+              $cause = if (Test-Path $why) { Get-Content -Path $why -TotalCount 1 } else { 'the check wrote no failure line' }
+              throw "Fresh no-key voice check failed: $cause"
+            }
             $fw = Get-NetFirewallProfile -PolicyStore ActiveStore
             if ($fw | Where-Object { $_.Enabled -ne 'True' }) {
               throw 'Windows Firewall is not enabled for all profiles; the offline check would not prove anything.'
@@ -179,7 +186,11 @@ jobs:
               }
               $env:VOICE_WINDOWS_FIREWALL = '1'
               node scripts/first-run-voice.mjs cached
-              if ($LASTEXITCODE -ne 0) { throw 'Cached offline voice check failed.' }
+              if ($LASTEXITCODE -ne 0) {
+                $why = Join-Path $env:VOICE_SMOKE_OUT 'cached-failure.txt'
+                $cause = if (Test-Path $why) { Get-Content -Path $why -TotalCount 1 } else { 'the check wrote no failure line' }
+                throw "Cached offline voice check failed: $cause"
+              }
             } finally {
               Remove-NetFirewallRule -Name $rule -ErrorAction SilentlyContinue
               foreach ($profile in $restore) {
