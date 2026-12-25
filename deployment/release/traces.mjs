@@ -1,12 +1,12 @@
 export const tracesWorkflow = {
   name: 'Mute Traces',
   projectId: 'ja9rNGROYKEG8wUl',
-  path: 'nod/traces',
+  path: 'mute/traces',
   langsmithUrl: 'https://eu.api.smith.langchain.com/runs',
   langsmithWorkspaceId: 'df8b0b69-354e-412c-bfbd-8f8f9e06fdb0',
   langsmithProjectId: 'e809fc78-6fbd-4140-a0f4-b1e5b9515586',
-  credentialName: 'nod LangSmith traces',
-  webhookCredentialName: 'nod traces webhook',
+  credentialName: 'mute LangSmith traces',
+  webhookCredentialName: 'mute traces webhook',
   tokenHeader: 'x-mute-traces-token',
   perMinute: 600,
 };
@@ -126,7 +126,7 @@ export function tracesWorkflowNodes(credentials = {}) {
       type: 'n8n-nodes-base.webhook',
       typeVersion: 2.2,
       position: [0, 0],
-      webhookId: 'nod-traces',
+      webhookId: 'mute-traces',
       ...(credentials.webhook ? { credentials: { httpHeaderAuth: credentials.webhook } } : {}),
       parameters: {
         httpMethod: 'POST',

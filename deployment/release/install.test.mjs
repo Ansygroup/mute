@@ -8,7 +8,7 @@ import test from 'node:test';
 // The fixture's own update address. It used to be imported from desktop-releases.mjs, which no
 // Longer carries n8n's webhook address.
 const base = 'https://releases.example.test/mute/desktop';
-import { installer, installNodes } from './install-workflow.mjs';
+import { installer, installNodes, installWorkflowCode } from './install-workflow.mjs';
 
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 const certificate = Buffer.from('synthetic installer certificate');
@@ -716,3 +716,11 @@ test(
     assert.deepEqual(failed.staged, []);
   },
 );
+
+test('the install definition carries Mute workflow and webhook names', () => {
+  const paths = installNodes()
+    .filter((node) => node.type === 'n8n-nodes-base.webhook')
+    .map((node) => node.parameters.path);
+  assert.deepEqual(paths, ['mute/install', 'mute/install-windows']);
+  assert.ok(installWorkflowCode().includes("workflow('mute-install','Mute Install')"));
+});

@@ -4,7 +4,10 @@
   "properties": {
     "$schema": {
       "type": "string",
-      "const": "https://nod.n8n.io/docs/schemas/apps/v1/app.schema.json"
+      "enum": [
+        "https://nod.n8n.io/docs/schemas/apps/v1/app.schema.json",
+        "https://mute.ansygroup.com/docs/schemas/apps/v1/app.schema.json"
+      ]
     },
     "displayName": {
       "type": "string",
