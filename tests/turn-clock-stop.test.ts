@@ -72,8 +72,8 @@ test(
       `UPDATE turns SET status='succeeded',started_at=now(),finished_at=now() WHERE id=$1`,
       [settledBefore],
     );
-    await thread.recordClockStop(unnamed, null);
-    await thread.recordClockStop(settledBefore, null);
+    await thread.recordClockStop(unnamed, undefined);
+    await thread.recordClockStop(settledBefore, undefined);
     const reasons = await db.pool.query<{ id: string; stop_reason: string | null }>(
       'SELECT id,stop_reason FROM turns WHERE id=ANY($1::uuid[])',
       [[unnamed, settledBefore]],

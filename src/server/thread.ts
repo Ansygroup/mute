@@ -42,6 +42,7 @@ import {
   humanFailureText,
   presentedFailureText,
   runtimeLimitText,
+  stopNoticeReason,
   stopReasonText,
 } from '../shared/failure-text.ts';
 import { pendingAnswerChoicesSql } from './answer-choices.ts';
@@ -2437,12 +2438,15 @@ export async function sweepExpiredTurns({
       if (row.answered_at) {
         if (await settleAnsweredTurn(row.id)) swept++;
       } else {
-        const cause = interruption(running.has(row.id), desktop);
         /*
-         * A reason recorded by whatever stopped the turn is used as it stands. Only a turn nothing
-         * named is called interrupted, which is what an expired lease on its own actually says.
+         * A reason recorded by whatever stopped the turn is used as it stands, and the cause the
+         * notice reads is chosen from that reason too. The cause is not the path that settled the
+         * row: a scheduled run the clock stopped is not one that stopped partway because Mute was
+         * closed, and the notice is the one place a scheduled run talks to the person.
          */
         const recorded = stopReasonText(row.stop_reason, turnMaxWallClockMs);
+        const notice = stopNoticeReason(row.stop_reason, turnMaxWallClockMs);
+        const cause = notice ? { reason: notice } : interruption(running.has(row.id), desktop);
         if (
           await failTurn(row.id, present, recorded ?? interrupted, {
             cause,
