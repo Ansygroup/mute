@@ -340,6 +340,45 @@ jobs:
           pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec \
             deployment/release/*.test.mjs
 
+  # The directory beside the desktop code: sixteen files that no CI run has ever executed, which
+  # made it the largest check that could not fire in this repository. It is not a shard, because
+  # scripts/test-shard.ts reads tests/ and nothing else, and it is not part of check-extras, because
+  # a red here should name this directory in the job list rather than read as a deployment failure.
+  #
+  # What it needs, and what it does not: nothing in it reaches a Windows machine, a Docker daemon or
+  # a Postgres server. Every case builds its own fixtures in a temp directory and drives the code
+  # with fakes, and the two files that import a package (runtime-assets.test.mjs wants tar,
+  # settings.test.mjs wants jsdom) take it from the root devDependencies that
+  # `pnpm install --frozen-lockfile` already puts in place. So this job skips nothing: a red here is
+  # a real failure in a test nobody was running, which is the point of adding it.
+  check-desktop:
+    needs: [scope, fast]
+    if: needs.scope.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    name: check-desktop (desktop/test)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir desktop install --frozen-lockfile
+      # TAP, not the spec reporter, because the counts it prints at the end are what tells a green
+      # tick from a gate: a run that executed three cases and a run that executed a hundred look the
+      # same in a green tick and different here.
+      - name: 'Tests beside the code: desktop/test'
+        run: |
+          set -o pipefail
+          node --test desktop/test/*.test.mjs | tee "$RUNNER_TEMP/desktop-tests.tap"
+      - name: Say how many ran
+        if: always()
+        run: |
+          echo "desktop/test counts, from the run above:"
+          grep -E '^# (tests|pass|fail|skipped) ' "$RUNNER_TEMP/desktop-tests.tap" || true
+
   # The skip ceiling belongs to the whole suite, not to a shard: three shards each allowing twenty
   # would allow sixty. This adds up what the shards reported and refuses the pull request above the
   # one limit.
@@ -362,7 +401,17 @@ jobs:
   # without a measured baseline would put a number nobody has ever taken in front of a merge gate.
   check:
     if: always()
-    needs: [scope, fast, check-shard, check-extras, check-extras-suite, check-live, check-voice]
+    needs:
+      [
+        scope,
+        fast,
+        check-shard,
+        check-extras,
+        check-desktop,
+        check-extras-suite,
+        check-live,
+        check-voice,
+      ]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -416,6 +465,7 @@ jobs:
           FAST: ${{ needs.fast.result }}
           SHARDS: ${{ needs.check-shard.result }}
           EXTRAS: ${{ needs.check-extras.result }}
+          DESKTOP: ${{ needs.check-desktop.result }}
           SUITE: ${{ needs.check-extras-suite.result }}
           LIVE: ${{ needs.check-live.result }}
           VOICE: ${{ needs.check-voice.result }}
@@ -423,7 +473,7 @@ jobs:
           echo "scope: $SCOPE (code=$CODE)"
           echo "verdicts: shard=$SHARD live=$LIVE_VERDICT voice=$VOICE_VERDICT extras=$EXTRAS_VERDICT"
           echo "reason: $REASON"
-          for pair in "fast:$FAST" "check-shard:$SHARDS" "check-extras:$EXTRAS" \
+          for pair in "fast:$FAST" "check-shard:$SHARDS" "check-extras:$EXTRAS" "check-desktop:$DESKTOP" \
             "check-extras-suite:$SUITE" "check-live:$LIVE" "check-voice:$VOICE"; do
             echo "${pair%%:*}: ${pair#*:}"
           done
@@ -470,6 +520,7 @@ jobs:
           judge fast run "$FAST"
           judge check-shard "$SHARD" "$SHARDS"
           judge check-extras "$EXTRAS_VERDICT" "$EXTRAS"
+          judge check-desktop "$([ "$CODE" = "false" ] && echo skip || echo run)" "$DESKTOP"
           # The extras suite and `fast` are gated on code alone, so their verdict is the code answer.
           judge check-extras-suite "$([ "$CODE" = "false" ] && echo skip || echo run)" "$SUITE"
           judge check-live "$LIVE_VERDICT" "$LIVE"
