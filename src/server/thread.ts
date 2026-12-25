@@ -4135,6 +4135,11 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
      * The clock's own stop is settled first, and before any check on signal.aborted: a turn the clock
      * stopped is not a turn the owner cancelled, and the shared post below can throw, which would have
      * escaped this function with no row written at all.
+     *
+     * This only decides when the timer has not already written the row, which cannot happen while the
+     * timer's own settle above is in place - and no case outside this module can reach it, because the
+     * timer only exists inside this function. It stays so that the row cannot say cancelled or aborted
+     * when the clock is what stopped the turn, if the timer's settle ever moves or is removed.
      */
     if (timedOut) {
       outcome = 'failed';
