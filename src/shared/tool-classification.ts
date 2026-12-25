@@ -78,7 +78,7 @@ export const toolClassifications: Readonly<Record<string, ToolClassification>> =
 };
 
 export function classificationFor(name: string): ToolClassification | undefined {
-  return toolClassifications[name];
+  return Object.hasOwn(toolClassifications, name) ? toolClassifications[name] : undefined;
 }
 
 const classified = (flag: keyof ToolClassification): ReadonlySet<string> =>
@@ -124,7 +124,7 @@ const normalizeToolName = (name: string) =>
 export function unknownDeclaredTools(names: readonly string[]): string[] {
   return names.filter(
     (name) =>
-      !(name in toolClassifications) &&
+      !Object.hasOwn(toolClassifications, name) &&
       !workspaceToolNames.has(name) &&
       !legacyToolNames.has(name) &&
       !mcpEntry.test(name),

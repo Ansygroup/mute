@@ -104,7 +104,9 @@ export function isClassified(tool: string): boolean {
 
 /** What this tool is allowed to do with nobody watching. Unknown names are the owner's. */
 export function classificationOf(tool: string): Autonomy {
-  return classifications[tool] ?? 'owner';
+  // hasOwn, not a bare lookup: 'toString' would otherwise read a function off
+  // Object.prototype and pass neither the unattended nor the never test.
+  return Object.hasOwn(classifications, tool) ? classifications[tool]! : 'owner';
 }
 
 /** Whether a turn with no owner present may run this tool without asking. */
