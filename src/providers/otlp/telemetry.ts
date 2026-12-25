@@ -119,8 +119,8 @@ export function createOtlpTelemetry(endpoint?: string): UsageTelemetry | undefin
           ...attribute('gen_ai.usage.output_tokens', usage.outputTokens, true),
           ...attribute('gen_ai.usage.cache_read.input_tokens', usage.cacheReadTokens, true),
           ...attribute('gen_ai.usage.cache_creation.input_tokens', usage.cacheWriteTokens, true),
-          ...usageAttributes('usage.cost_usd', usage.costUsd),
-          ...usageAttributes('usage.estimated_cost_usd', usage.estimateUsd),
+          ...usageAttributes('usage.cost_usd', usage.costUsd ?? undefined),
+          ...usageAttributes('usage.estimated_cost_usd', usage.estimateUsd ?? undefined),
         ],
       });
     },
