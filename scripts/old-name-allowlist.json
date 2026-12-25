@@ -1127,8 +1127,8 @@
   },
   {
     "path": "src/server/action-presentation.ts",
-    "count": 27,
-    "reason": "stored action name: a stored approval or the standing grant is filed under it (+3 other)"
+    "count": 28,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it (+3 other); the command card's branch names the action a command approval is filed as, so the file gains one and the ceiling allows it here rather than in a second entry"
   },
   {
     "path": "src/server/activity-log.ts",
