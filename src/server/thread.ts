@@ -102,6 +102,7 @@ import {
 import { attachmentKind } from '../shared/attachment-kind.ts';
 import { inlineAppResult, noMailCheck, type MailCheck } from './integration-result.ts';
 import { createReplyGate } from './reply-gate.ts';
+import { turnVerdict, type TurnStep } from '../shared/turn-verdict.ts';
 import { deferredReply } from '../shared/deferred-reply.ts';
 import { saveIntegrationFiles } from './integration-files.ts';
 import {
@@ -1770,7 +1771,35 @@ function unconfirmedEvent(stored: string) {
   }
 }
 
-async function finishTurn(
+/**
+ * The rows a turn left behind, in the shape the verdict reads.
+ *
+ * Only what the database already knows: a tool step that ended, and whether a reply reached the
+ * owner. The approval a turn stopped for is passed by the caller, because a pending approval lives
+ * in the runtime and no row carries it yet.
+ */
+async function readTurnSteps(client: PoolClient, turnId: string): Promise<TurnStep[]> {
+  const { rows } = await client.query<{ kind: string; state: string; cause: string | null }>(
+    `SELECT 'tool' AS kind,
+            CASE WHEN e.type='tool_failed' THEN 'failed' ELSE 'succeeded' END AS state,
+            CASE WHEN e.type='tool_failed' THEN e.summary END AS cause
+       FROM turn_events e JOIN turns u ON u.id=e.turn_id AND u.owner_id=$2
+      WHERE e.turn_id=$1 AND e.type IN ('tool_complete','tool_failed')
+     UNION ALL
+     SELECT 'reply','succeeded',NULL
+       FROM (SELECT 1 FROM messages m
+              WHERE m.turn_id=$1 AND m.owner_id=$2 AND m.role='assistant'
+                AND m.hidden_at IS NULL AND m.text<>'' LIMIT 1) said`,
+    [turnId, ownerId],
+  );
+  return rows.map((row) => ({
+    kind: row.kind as TurnStep['kind'],
+    state: row.state as TurnStep['state'],
+    ...(row.cause ? { cause: row.cause } : {}),
+  }));
+}
+
+export async function finishTurn(
   client: PoolClient,
   turnId: string,
   status: string,
@@ -1783,11 +1812,20 @@ async function finishTurn(
     stopCause?: string;
   } = {},
 ) {
+  /*
+   * The row may only say what the turn's own steps support. The verdict never throws: a turn that
+   * ends in a refused write is a turn with no row at all, which is worse than a wrong row.
+   */
+  const steps = await readTurnSteps(client, turnId);
+  if (fields.waitingReason)
+    steps.push({ kind: 'approval', state: 'waiting', cause: fields.waitingReason });
+  const verdict = turnVerdict(steps, status);
+  const written = verdict.status;
   const updated = await client.query(
     "UPDATE turns SET status=$2,waiting_reason=$3,error=$4,handoff_browser_id=$5,context_exhausted=$6,unverified_claim=COALESCE($7,unverified_claim),stop_cause=COALESCE($8,stop_cause),lease_expires_at=NULL,fence_token=fence_token+1,finished_at=now(),complete_at=COALESCE(complete_at,now()) WHERE id=$1 AND status='running' RETURNING id",
     [
       turnId,
-      status,
+      written,
       fields.waitingReason ?? null,
       fields.error ?? null,
       fields.handoffBrowserId ?? null,
@@ -1800,14 +1838,21 @@ async function finishTurn(
     await insertEvent(
       client,
       turnId,
-      status,
-      status === 'succeeded'
+      written,
+      written === 'succeeded'
         ? fields.unverifiedClaim
           ? unconfirmedEvent(fields.unverifiedClaim)
           : 'Turn finished.'
-        : status === 'waiting'
+        : written === 'waiting'
           ? 'Waiting for your input.'
-          : (fields.error ?? status),
+          : (fields.error ?? written),
+    );
+  if (updated.rowCount && verdict.disagreement)
+    await insertEvent(
+      client,
+      turnId,
+      'disagreement',
+      `Recorded ${written}, not ${status}: ${verdict.disagreement}`,
     );
   return Boolean(updated.rowCount);
 }
