@@ -1,11 +1,14 @@
 import {
+  assertFarmBounds,
   fanOutRefusal,
+  farmDailyPoolCalls,
+  farmEstimateCallsPerWorker,
   refusalLine,
   startRefusal,
   type FarmItem,
   type RunBounds,
 } from './bounds.ts';
-import { farmReport, type FarmAnswer } from './report.ts';
+import { farmReport, runTerminalState, type FarmAnswer } from './report.ts';
 import type { FarmRun, FarmStore } from './store.ts';
 
 /*
@@ -20,10 +23,18 @@ import type { FarmRun, FarmStore } from './store.ts';
 export interface FarmDeps {
   store: FarmStore;
   /** Creates one worker the way a task started from chat is created, and returns its turn. */
-  startWorker(item: FarmItem, run: FarmRun): Promise<{ taskId: string; turnId: string }>;
+  startWorker(
+    item: FarmItem,
+    run: FarmRun,
+    signal?: AbortSignal,
+  ): Promise<{ taskId: string; turnId: string }>;
   /** Resolves when that worker's turn stops changing, whatever it ended as. */
   awaitWorker(turnId: string, signal: AbortSignal): Promise<void>;
-  /** Stops the run's workers that are queued or already in flight. */
+  /**
+   * Stops the run's workers that are queued or already in flight. Idempotent: the
+   * scheduler and an outside stop can both call it for the same run, and the second
+   * call must find nothing left to stop rather than stop something twice.
+   */
   stopWorkers(run: FarmRun): Promise<void>;
   now(): number;
 }
@@ -71,10 +82,28 @@ export async function runFarm(deps: FarmDeps, request: FarmRequest): Promise<Far
       refused,
     };
 
+  // What one worker is expected to cost is reserved when it is claimed, so the estimate
+  // is settled before the run exists: the caller's median when there is one, otherwise
+  // the ceiling split across the items. Both are estimates, not measurements.
+  const bounds: RunBounds = {
+    ...request.bounds,
+    estimateUsdPerWorker:
+      request.bounds.estimateUsdPerWorker ??
+      (request.medianTaskUsd && request.medianTaskUsd > 0
+        ? request.medianTaskUsd
+        : request.bounds.budgetUsd / request.items.length),
+    estimateCallsPerWorker:
+      request.bounds.estimateCallsPerWorker ?? farmEstimateCallsPerWorker,
+    dailyPoolCalls: Math.min(
+      request.bounds.dailyPoolCalls ?? farmDailyPoolCalls,
+      farmDailyPoolCalls,
+    ),
+  };
+  assertFarmBounds(bounds);
   const run = await deps.store.create({
     threadId: request.threadId,
     items: request.items,
-    bounds: request.bounds,
+    bounds,
   });
   const lockMs = 30_000;
   if (!(await deps.store.lockRun(run.id, lockMs))) {
@@ -112,13 +141,22 @@ export async function runFarm(deps: FarmDeps, request: FarmRequest): Promise<Far
   const pending = new Map<string, Promise<void>>();
   let stopping = false;
 
-  const stop = async (reason: string) => {
+  const stop = async (reason: string, outcome: 'stopped' | 'failed' = 'stopped') => {
     if (stopping) return;
     stopping = true;
-    await deps.store.requestStop(run.id, reason);
-    controller.abort();
-    await deps.store.finish(run.id, 'stopped');
-    await deps.stopWorkers(run);
+    try {
+      // Durable first, signal second, closed last: the row says stopping before any
+      // worker is signalled, so no claim can start behind the stop, and the run is only
+      // recorded closed after its workers have actually been stopped. A budget or
+      // deadline refusal closes failed, not stopped: only the owner's stop is stopped.
+      await deps.store.requestStop(run.id, reason);
+      controller.abort();
+      await deps.stopWorkers(run);
+      await deps.store.finish(run.id, outcome, reason);
+    } catch (error) {
+      stopping = false;
+      throw error;
+    }
   };
 
   try {
@@ -126,40 +164,66 @@ export async function runFarm(deps: FarmDeps, request: FarmRequest): Promise<Far
       if (!stopping) {
         const item = await deps.store.claim(run.id);
         if (item) {
-          const worker = await deps.startWorker(item, run);
-          await deps.store.attach(run.id, item.id, worker.taskId);
+          // A stop that landed after the claim must not let a new worker start
+          // behind it. The signal goes to the starter as well, so turn creation
+          // itself can refuse once the stop has fired.
+          const beforeStart = await deps.store.read(run.id);
+          if (!beforeStart || beforeStart.state !== 'running') {
+            await deps.store.settleReservation(run.id, item.id).catch(() => undefined);
+            continue;
+          }
+          let worker: { taskId: string; turnId: string };
+          try {
+            worker = await deps.startWorker(item, run, controller.signal);
+          } catch {
+            // The item is claimed and no worker exists for it: release its reservation
+            // and let the answer name it as needing the owner. The other items are
+            // independent, so one worker that could not start does not stop them.
+            await deps.store.settleReservation(run.id, item.id).catch(() => undefined);
+            continue;
+          }
+          await deps.store.attach(run.id, item.id, worker.taskId).catch(() => undefined);
           pending.set(
             worker.taskId,
             deps
               .awaitWorker(worker.turnId, controller.signal)
               .catch(() => undefined)
-              .finally(() => pending.delete(worker.taskId)),
+              .finally(async () => {
+                // Settling releases the estimate; what the worker actually spent is
+                // read from model_usage, so the next claim sees the real number.
+                await deps.store.settleReservation(run.id, item.id).catch(() => undefined);
+                pending.delete(worker.taskId);
+              }),
           );
           continue;
         }
         const current = await deps.store.read(run.id);
         if (!current) break;
         const refusal = startRefusal(
-          {
-            budgetUsd: current.budgetUsd,
-            workers: current.workers,
-            deadlineAt: current.deadlineAt,
-          },
+          { ...bounds, budgetUsd: current.budgetUsd, deadlineAt: current.deadlineAt },
           {
             spentUsd: await deps.store.spentUsd(run.id),
+            reservedUsd: await deps.store.reservedUsd(run.id),
+            reservedCallsToday: await deps.store.reservedCallsToday(),
             started: current.started,
             items: current.items,
             now: deps.now(),
           },
           current.state === 'running' ? 'running' : 'stopping',
         );
-        // A full lane or a full item list is a reason to wait for a slot; the other three are
-        // reasons the run must stop taking work.
-        if (refusal && refusal !== 'full') {
+        // A full lane is a reason to wait for a slot. A budget refusal while workers
+        // are still in flight is also a reason to wait: dollar reservations settle at
+        // what they actually spent, which may leave room the estimate did not, and
+        // workers already running are not killed for a refusal about new work. Only a
+        // refusal with nobody in flight is final. The rest stop the run taking work.
+        const budgetWait =
+          (refusal === 'spent' || refusal === 'daily-pool') && pending.size > 0;
+        if (refusal && refusal !== 'full' && !budgetWait) {
           await stop(
             refusal === 'stopped'
               ? (current.stoppedBy ?? 'The run was stopped.')
-              : refusalLine(refusal, { ...request.bounds, deadlineAt: current.deadlineAt }),
+              : refusalLine(refusal, { ...bounds, deadlineAt: current.deadlineAt }),
+            refusal === 'stopped' ? 'stopped' : 'failed',
           );
         }
       }
@@ -170,9 +234,20 @@ export async function runFarm(deps: FarmDeps, request: FarmRequest): Promise<Far
     clearInterval(watcher);
     clearInterval(renewal);
     clearTimeout(deadline);
-    const finished = await deps.store.read(run.id);
-    if (finished && finished.state === 'running') await deps.store.finish(run.id, 'done');
-    await deps.store.unlockRun(run.id);
+    try {
+      const finished = await deps.store.read(run.id);
+      // The closing state is computed from the workers, never assumed: a run whose
+      // worker fell closes failed, not done. A run still stopping belongs to whoever
+      // is stopping it, and a run with workers still in flight is not at quiescence,
+      // so both are left open rather than closed over live work.
+      if (finished && finished.state === 'running' && pending.size === 0)
+        await deps.store.finish(
+          run.id,
+          runTerminalState(finished, await deps.store.workers(run.id), deps.now()),
+        );
+    } finally {
+      await deps.store.unlockRun(run.id);
+    }
   }
 
   const final = (await deps.store.read(run.id)) ?? run;
@@ -187,8 +262,35 @@ export async function stopFarm(
 ): Promise<FarmAnswer | undefined> {
   const run = await deps.store.requestStop(runId, reason);
   if (!run) return undefined;
-  await deps.stopWorkers(run);
-  await deps.store.finish(runId, 'stopped');
+  // A run that already closed keeps its outcome: stopping a finished run must not
+  // rewrite done or failed into stopped, and there is nothing left to signal.
+  if (run.state === 'running' || run.state === 'stopping') {
+    await deps.stopWorkers(run);
+    await deps.store.finish(runId, 'stopped');
+  }
   const final = (await deps.store.read(runId)) ?? run;
   return farmReport(final, await deps.store.workers(runId), Date.now());
+}
+
+/**
+ * The stop that reaches the workers themselves, for whoever wires the farm up.
+ *
+ * Queued turns are cancelled in the record so they can never be claimed, and every
+ * turn the run owns - queued or running - is handed to the turn machinery's abort,
+ * which is the same signal the owner's Stop uses. The caller supplies that abort
+ * (`abortTurns` in thread.ts) so this module does not reach into the turn path.
+ */
+export function createStopWorkers(
+  store: Pick<FarmStore, 'cancelQueuedTurns' | 'workerTurnIds'>,
+  abortTurns: (turnIds: string[]) => void,
+): FarmDeps['stopWorkers'] {
+  return async (run: FarmRun) => {
+    const running = await store.workerTurnIds(run.id);
+    let cancelled: string[] = [];
+    try {
+      cancelled = await store.cancelQueuedTurns(run.id);
+    } finally {
+      abortTurns([...new Set([...running, ...cancelled])]);
+    }
+  };
 }

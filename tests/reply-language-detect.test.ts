@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { detectReplyLanguage, replyLanguageLine } from '../src/shared/language.ts';
+import {
+  detectReplyLanguage,
+  replyLanguageLine,
+  sameLanguageLine,
+} from '../src/shared/language.ts';
 
 test('an English question is English', () => {
   assert.equal(detectReplyLanguage('What is the capital of France?'), 'English');
@@ -64,4 +68,12 @@ test('the language line is the last thing in the request', async () => {
       "Reply in Arabic because the owner's latest message is in Arabic.",
     ),
   );
+});
+
+test('other languages are not forced into English', () => {
+  assert.equal(detectReplyLanguage('Bonjour, merci de nous envoyer le rapport'), undefined);
+  assert.equal(detectReplyLanguage('Привет, покажи мне отчёт за неделю'), undefined);
+  assert.equal(detectReplyLanguage('你好，请给我看本周的报告'), undefined);
+  assert.equal(detectReplyLanguage('Hola, gracias por enviar el informe'), undefined);
+  assert.match(sameLanguageLine(), /same language/);
 });

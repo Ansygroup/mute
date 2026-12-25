@@ -14,11 +14,34 @@ export interface RunBounds {
   workers: number;
   /** When the run stops taking new work, in epoch milliseconds. */
   deadlineAt: number;
+  /**
+   * What one worker is expected to cost, reserved at claim time so workers in flight
+   * cannot all spend past the ceiling. Unset means the ceiling split across the items;
+   * either way it is an estimate, labelled unmeasured until model_usage says otherwise.
+   */
+  estimateUsdPerWorker?: number;
+  /** Model calls one worker is expected to make, reserved against the daily pool. */
+  estimateCallsPerWorker?: number;
+  /**
+   * Calls a day the farm may reserve. The default is the daily pool jobs draw from
+   * (100 calls with the owner's floor of 20 set aside), so a free provider whose
+   * dollar cost is zero still cannot run without limit.
+   */
+  dailyPoolCalls?: number;
 }
+
+/** The daily call pool the farm reserves from when a run names none: 100 less the owner's 20. */
+export const farmDailyPoolCalls = 80;
+/** A task's own call allowance (`tasks.call_budget` default), reserved per worker. */
+export const farmEstimateCallsPerWorker = 3;
 
 export interface RunProgress {
   /** Dollars the run has spent so far, from model_usage. */
   spentUsd: number;
+  /** Dollars held by workers already claimed and not yet settled. */
+  reservedUsd?: number;
+  /** Calls reserved from today's pool by this owner's farm runs. */
+  reservedCallsToday?: number;
   /** Workers started so far, including the ones that have finished. */
   started: number;
   /** How many items the run was asked to do. */
@@ -27,25 +50,70 @@ export interface RunProgress {
 }
 
 /** Why the run may not start another worker, or undefined when it may. */
-export type StartRefusal = 'spent' | 'deadline' | 'full' | 'stopped' | undefined;
+export type StartRefusal = 'spent' | 'daily-pool' | 'deadline' | 'full' | 'stopped' | undefined;
 
 export function startRefusal(
   bounds: RunBounds,
   progress: RunProgress,
-  state: 'running' | 'stopping' | 'stopped' | 'done' = 'running',
+  state: 'running' | 'stopping' | 'stopped' | 'done' | 'failed' = 'running',
 ): StartRefusal {
   if (state !== 'running') return 'stopped';
-  if (progress.spentUsd >= bounds.budgetUsd) return 'spent';
-  if (progress.now >= bounds.deadlineAt) return 'deadline';
-  // Every item has a worker. The cap on workers running at once is a different question, and the
-  // claim answers it: a full lane means wait for a slot, not stop the run.
+  // Every item has a worker: there is nothing to refuse, whatever the spend or the
+  // clock says, and a completed run must not be stolen into stopped by its ceiling.
+  // The cap on workers running at once is a different question, and the claim
+  // answers it: a full lane means wait for a slot, not stop the run.
   if (progress.started >= progress.items) return 'full';
+  // The next worker is refused when what is spent, what is already reserved for workers
+  // in flight, and what this one is expected to cost would pass the ceiling together.
+  // An explicitly free worker (estimate zero) may still start at the ceiling; the
+  // daily call pool below is what bounds it.
+  const estimateUsd = bounds.estimateUsdPerWorker ?? 0;
+  const heldUsd = progress.spentUsd + (progress.reservedUsd ?? 0);
+  if (
+    heldUsd + estimateUsd > bounds.budgetUsd ||
+    (bounds.estimateUsdPerWorker === undefined && heldUsd >= bounds.budgetUsd)
+  )
+    return 'spent';
+  const estimateCalls = bounds.estimateCallsPerWorker ?? farmEstimateCallsPerWorker;
+  const pool = Math.min(bounds.dailyPoolCalls ?? farmDailyPoolCalls, farmDailyPoolCalls);
+  if ((progress.reservedCallsToday ?? 0) + estimateCalls > pool) return 'daily-pool';
+  if (progress.now >= bounds.deadlineAt) return 'deadline';
   return undefined;
+}
+
+/** Refuses bounds that would quietly disable a ceiling instead of naming one. */
+export function assertFarmBounds(bounds: RunBounds): void {
+  const bad = (name: string, value: number) => {
+    throw new RangeError(`Farm bound ${name} must be a finite number in range, got ${value}.`);
+  };
+  if (!Number.isFinite(bounds.budgetUsd) || bounds.budgetUsd < 0)
+    bad('budgetUsd', bounds.budgetUsd);
+  if (!Number.isInteger(bounds.workers) || bounds.workers < 1) bad('workers', bounds.workers);
+  if (!Number.isFinite(bounds.deadlineAt)) bad('deadlineAt', bounds.deadlineAt);
+  if (
+    bounds.estimateUsdPerWorker !== undefined &&
+    (!Number.isFinite(bounds.estimateUsdPerWorker) || bounds.estimateUsdPerWorker < 0)
+  )
+    bad('estimateUsdPerWorker', bounds.estimateUsdPerWorker);
+  if (
+    bounds.estimateCallsPerWorker !== undefined &&
+    (!Number.isInteger(bounds.estimateCallsPerWorker) || bounds.estimateCallsPerWorker < 1)
+  )
+    bad('estimateCallsPerWorker', bounds.estimateCallsPerWorker);
+  if (
+    bounds.dailyPoolCalls !== undefined &&
+    (!Number.isInteger(bounds.dailyPoolCalls) || bounds.dailyPoolCalls < 0)
+  )
+    bad('dailyPoolCalls', bounds.dailyPoolCalls);
 }
 
 /** The line the owner reads when a run stopped taking work. */
 export function refusalLine(refusal: Exclude<StartRefusal, undefined>, bounds: RunBounds): string {
   if (refusal === 'spent') return `The run reached its ${dollars(bounds.budgetUsd)} ceiling.`;
+  if (refusal === 'daily-pool')
+    return `The run reached today's pool of ${
+      bounds.dailyPoolCalls ?? farmDailyPoolCalls
+    } model calls.`;
   if (refusal === 'deadline')
     return `The run reached its ${minutes(bounds.deadlineAt)} time limit.`;
   if (refusal === 'full') return 'Every item of the run has a worker.';

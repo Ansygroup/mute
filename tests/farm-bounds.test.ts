@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import {
+  assertFarmBounds,
   fanOutRefusal,
   marginalWorker,
   refusalLine,
@@ -23,6 +24,65 @@ describe('the bounds of a farm run', () => {
     assert.equal(
       startRefusal(bounds, { spentUsd: 0.5, started: 1, items: 3, now: Date.now() }),
       'spent',
+    );
+  });
+
+  test('a reservation held by a worker in flight counts against the ceiling', () => {
+    const reserving: RunBounds = { ...bounds, estimateUsdPerWorker: 0.2 };
+    // Nothing settled yet, but two workers hold 0.4 of the 0.5 ceiling between them,
+    // so a third at 0.2 would pass it and is refused before it starts.
+    assert.equal(
+      startRefusal(reserving, {
+        spentUsd: 0,
+        reservedUsd: 0.4,
+        started: 2,
+        items: 3,
+        now: Date.now(),
+      }),
+      'spent',
+    );
+    assert.equal(
+      startRefusal(reserving, {
+        spentUsd: 0,
+        reservedUsd: 0.2,
+        started: 1,
+        items: 3,
+        now: Date.now(),
+      }),
+      undefined,
+    );
+  });
+
+  test("today's call pool refuses a worker even when it would cost nothing", () => {
+    const pooled: RunBounds = { ...bounds, estimateCallsPerWorker: 3, dailyPoolCalls: 80 };
+    assert.equal(
+      startRefusal(pooled, {
+        spentUsd: 0,
+        reservedCallsToday: 78,
+        started: 1,
+        items: 3,
+        now: Date.now(),
+      }),
+      'daily-pool',
+    );
+    assert.match(refusalLine('daily-pool', pooled), /pool of 80/);
+  });
+
+  test('a run whose items all started is full, whatever the ceiling says', () => {
+    assert.equal(
+      startRefusal(bounds, { spentUsd: 0.5, started: 3, items: 3, now: Date.now() }),
+      'full',
+    );
+  });
+
+  test('bounds that would disable a ceiling are refused by name', () => {
+    assert.throws(
+      () => assertFarmBounds({ ...bounds, estimateUsdPerWorker: -1 }),
+      /estimateUsdPerWorker/,
+    );
+    assert.throws(
+      () => assertFarmBounds({ ...bounds, estimateCallsPerWorker: 0 }),
+      /estimateCallsPerWorker/,
     );
   });
 

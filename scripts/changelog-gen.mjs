@@ -6,7 +6,7 @@
 //   Git:   changelog-gen.mjs [--since REF] [--json]
 //   File:  changelog-gen.mjs --file LOGFILE [--json]   (offline: one "hash subject" per line)
 import { readFileSync } from "node:fs";
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 
 const argv = process.argv.slice(2);
 const opts = {};
@@ -18,8 +18,10 @@ let lines;
 if (opts["--file"]) {
   lines = readFileSync(opts["--file"], "utf8").trim().split("\n");
 } else {
-  const range = opts["--since"] ? `${opts["--since"]}..HEAD` : "HEAD";
-  lines = execSync(`git log --oneline ${range}`, { encoding: "utf8" }).trim().split("\n");
+  const since = opts["--since"];
+  if (since && !/^[A-Za-z0-9][A-Za-z0-9._\/-]*$/.test(since)) throw new Error("Invalid --since ref.");
+  const range = since ? `${since}..HEAD` : "HEAD";
+  lines = execFileSync("git", ["log", "--oneline", range], { encoding: "utf8" }).trim().split("\n");
 }
 const GROUPS = [["feat", "Features"], ["fix", "Fixes"], ["docs", "Docs"], ["test", "Tests"], ["perf", "Performance"], ["chore", "Chore"]];
 const groups = Object.fromEntries(GROUPS.map(([k]) => [k, []]));

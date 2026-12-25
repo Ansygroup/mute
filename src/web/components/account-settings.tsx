@@ -45,7 +45,6 @@ import { AgentsSettings } from './agents-settings';
 import { SkillsSettings } from './skills-settings';
 import { ConnectionsSettings } from './connections-settings';
 import { AboutSettings } from './about-settings';
-import { LanguageSettings } from './language-settings';
 import { SettingsDraftContext, useSettingsDrafts } from './settings-drafts';
 import { ActionMenu, ActionMenuItem } from './action-menu';
 import { BrowserNotificationSettings } from './browser-notifications';
@@ -635,7 +634,6 @@ export function AccountSettings({
                       General
                     </h2>
                     <GeneralPreferences account={account} native={native} desktop={desktop} />
-                    <LanguageSettings />
                   </section>
                   <section className="settings-category" aria-labelledby={`${id}-notifications`}>
                     <h2 id={`${id}-notifications`} tabIndex={-1}>

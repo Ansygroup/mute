@@ -55,7 +55,14 @@ describe('the farm record', { skip: !process.env.TEST_DATABASE_URL }, () => {
   }
 
   const bounds = (
-    overrides: Partial<{ budgetUsd: number; workers: number; deadlineAt: number }> = {},
+    overrides: Partial<{
+      budgetUsd: number;
+      workers: number;
+      deadlineAt: number;
+      estimateUsdPerWorker: number;
+      estimateCallsPerWorker: number;
+      dailyPoolCalls: number;
+    }> = {},
   ) => ({
     budgetUsd: 1,
     workers: 3,
@@ -72,7 +79,7 @@ describe('the farm record', { skip: !process.env.TEST_DATABASE_URL }, () => {
     const run = await store.create({
       threadId: randomUUID(),
       items,
-      bounds: bounds({ workers: 20 }),
+      bounds: bounds({ workers: 20, budgetUsd: 20, dailyPoolCalls: 100 }),
     });
     const claims = await Promise.all(Array.from({ length: 20 }, () => store.claim(run.id)));
     const claimed = claims.flatMap((claim) => (claim ? [claim.id] : []));
@@ -92,10 +99,7 @@ describe('the farm record', { skip: !process.env.TEST_DATABASE_URL }, () => {
       bounds: bounds({ workers: 1 }),
     });
     assert.equal((await store.claim(run.id))?.id, 'a');
-    await pool.query(
-      "INSERT INTO turns(id,owner_id,farm_run_id,status) VALUES($1,$2,$3,'running')",
-      [randomUUID(), owner, run.id],
-    );
+    // No turn exists yet: the claimed item's open reservation holds the one slot.
     assert.equal(await store.claim(run.id), undefined);
   });
 
@@ -122,6 +126,94 @@ describe('the farm record', { skip: !process.env.TEST_DATABASE_URL }, () => {
     ]);
     assert.equal(await store.spentUsd(run.id), 0.06);
     assert.equal(await store.claim(run.id), undefined);
+  });
+
+  test('reservations claim only what the ceiling can hold, then settle', async () => {
+    const store = await setup();
+    const run = await store.create({
+      threadId: randomUUID(),
+      items: ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, title: id.toUpperCase() })),
+      bounds: bounds({ budgetUsd: 2, workers: 5, estimateUsdPerWorker: 1 }),
+    });
+    const claims = await Promise.all(Array.from({ length: 5 }, () => store.claim(run.id)));
+    assert.deepEqual(
+      claims.flatMap((claim) => (claim ? [claim.id] : [])).sort(),
+      ['a', 'b'],
+    );
+    assert.equal(await store.reservedUsd(run.id), 2);
+    // Settling one worker at no recorded spend frees its reservation for the next item.
+    await store.settleReservation(run.id, 'a');
+    await store.settleReservation(run.id, 'a');
+    assert.equal(await store.reservedUsd(run.id), 1);
+    assert.equal((await store.claim(run.id))?.id, 'c');
+  });
+
+  test("today's call pool refuses a claim the dollar ceiling would allow", async () => {
+    const store = await setup();
+    const run = await store.create({
+      threadId: randomUUID(),
+      items: [
+        { id: 'a', title: 'A' },
+        { id: 'b', title: 'B' },
+      ],
+      bounds: bounds({
+        budgetUsd: 10,
+        workers: 2,
+        estimateUsdPerWorker: 0,
+        estimateCallsPerWorker: 3,
+        dailyPoolCalls: 3,
+      }),
+    });
+    assert.equal((await store.claim(run.id))?.id, 'a');
+    await store.settleReservation(run.id, 'a');
+    // The settled reservation still counts against today's pool.
+    assert.equal(await store.reservedCallsToday(), 3);
+    assert.equal(await store.claim(run.id), undefined);
+  });
+
+  test('a stop fences later claims and a closed run keeps its outcome', async () => {
+    const store = await setup();
+    const run = await store.create({
+      threadId: randomUUID(),
+      items: [
+        { id: 'a', title: 'A' },
+        { id: 'b', title: 'B' },
+      ],
+      bounds: bounds(),
+    });
+    await store.requestStop(run.id, 'The owner stopped the run.');
+    assert.equal(await store.claim(run.id), undefined);
+    assert.equal(await store.finish(run.id, 'done'), false);
+    assert.equal(await store.finish(run.id, 'stopped'), true);
+    assert.equal(await store.finish(run.id, 'done'), false);
+    assert.equal((await store.read(run.id))?.state, 'stopped');
+
+    const finished = await store.create({
+      threadId: randomUUID(),
+      items: [{ id: 'a', title: 'A' }],
+      bounds: bounds(),
+    });
+    assert.equal(await store.finish(finished.id, 'failed'), true);
+    assert.equal(await store.finish(finished.id, 'stopped'), false);
+    assert.equal((await store.read(finished.id))?.state, 'failed');
+  });
+
+  test('queued worker turns are cancelled by the stop, running ones are named', async () => {
+    const store = await setup();
+    const run = await store.create({
+      threadId: randomUUID(),
+      items: [{ id: 'a', title: 'A' }],
+      bounds: bounds(),
+    });
+    const queuedId = randomUUID();
+    const runningId = randomUUID();
+    await pool.query(
+      "INSERT INTO turns(id,owner_id,farm_run_id,status) VALUES($1,$2,$3,'queued'),($4,$2,$3,'running')",
+      [queuedId, owner, run.id, runningId],
+    );
+    assert.deepEqual((await store.workerTurnIds(run.id)).sort(), [queuedId, runningId].sort());
+    assert.deepEqual(await store.cancelQueuedTurns(run.id), [queuedId]);
+    assert.deepEqual(await store.workerTurnIds(run.id), [runningId]);
   });
 
   test('a passed deadline refuses the next item', async () => {

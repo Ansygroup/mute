@@ -6,7 +6,6 @@ import type { AccountControls } from './account-menu';
 import type { useDesktopSettings } from './desktop-settings';
 import { Check, Minus, Monitor, Moon, Plus, Sun } from './icons';
 import { Button, Loading, Notice, Switch } from './ui';
-import { SearchPicker } from './search-picker';
 import { TimeZonePicker } from './time-zone-picker';
 import { TimePicker } from './time-picker';
 import { useSettingsDraft } from './settings-drafts';
@@ -19,7 +18,6 @@ import {
   setDesktopZoomFactor,
 } from '../lib/desktop';
 import { savePreferences } from '../lib/preferences';
-import { localeRegion } from '../../shared/date-locale';
 import { communityLinks, legalLinks } from '../../shared/onboarding';
 import {
   dateFormatFrom,
@@ -27,9 +25,6 @@ import {
   formatClockTime,
   dayKey,
   formatTime,
-  regionLocale,
-  regions,
-  useBrowserRegion,
   usesTwelveHourClock,
 } from '../lib/date-format';
 
@@ -39,14 +34,6 @@ const clocks: Array<{ value: HourCycle; label: string }> = [
   { value: 'h12', label: '12-hour' },
   { value: 'h23', label: '24-hour' },
 ];
-const regionLabels = {
-  choose: 'Choose region',
-  search: 'Search regions',
-  placeholder: 'Search country or region',
-  clear: 'Clear region search',
-  list: 'Regions',
-  empty: 'No regions found.',
-};
 const fontSizeSteps = [0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 
 function ThemePreview({ theme }: { theme: AccountTheme }) {
@@ -207,7 +194,6 @@ export function GeneralPreferences({
   const controller = useRef<AbortController | null>(null);
   const active = useRef(true);
   const id = useId();
-  const detected = useBrowserRegion();
   const [example] = useState(() => new Date());
   useEffect(() => {
     active.current = true;
@@ -236,19 +222,6 @@ export function GeneralPreferences({
   }
   const theme = desktop ? native.settings?.theme : account.theme;
   const themeBusy = desktop ? native.busy || !native.settings : account.saving;
-  const region = data ? (localeRegion(data.locale) ?? 'auto') : 'auto';
-  const names = new Intl.DisplayNames(['en'], { type: 'region' });
-  const regionOptions = [
-    {
-      value: 'auto',
-      label: `Automatic (${names.of(detected) ?? detected})`,
-      keywords: `location ${detected}`,
-    },
-    ...[...new Set([region, detected, ...regions])]
-      .filter((value) => value !== 'auto')
-      .map((value) => ({ value, label: names.of(value) ?? value, keywords: value }))
-      .sort((a, b) => a.label.localeCompare(b.label, 'en')),
-  ];
   const format = data ? dateFormatFrom(data) : null;
   // Automatic follows the region, so it can already mean the clock next to it. Naming the clock it
   // resolves to lets a control that changes nothing say so, instead of looking like it did nothing.
@@ -314,21 +287,6 @@ export function GeneralPreferences({
         </header>
         {data && format ? (
           <>
-            <div className="account-preference-row">
-              <label id={`${id}-region`}>Region</label>
-              <SearchPicker
-                value={region}
-                options={regionOptions}
-                labels={regionLabels}
-                labelledBy={`${id}-region`}
-                disabled={busy}
-                onChange={(value) => {
-                  if (value !== region)
-                    void save({ locale: value === 'auto' ? null : regionLocale(value) });
-                }}
-              />
-            </div>
-            <p className="field-hint">Date and number formatting.</p>
             <div className="account-preference-row">
               <span id={`${id}-clock`}>Clock</span>
               <div className="settings-segmented" role="group" aria-labelledby={`${id}-clock`}>

@@ -6,6 +6,11 @@ import { spawn } from 'node:child_process';
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
 
+const quoteWindowsArg = (value) =>
+  /^[A-Za-z0-9_@%+=:,./\\-]+$/.test(value)
+    ? value
+    : `"${String(value).replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"`;
+
 const defaults = {
   restartLimit: 5,
   windowMs: 10 * 60_000,
@@ -128,11 +133,14 @@ export function supervise(options) {
     restartTimer = undefined;
     startedAt = Date.now();
     exited = false;
-    child = spawnChild(command, args, {
-      env,
-      stdio: 'inherit',
-      shell: process.platform === 'win32',
-    });
+    child =
+      process.platform === 'win32'
+        ? spawnChild([command, ...args].map(quoteWindowsArg).join(' '), {
+            env,
+            stdio: 'inherit',
+            shell: true,
+          })
+        : spawnChild(command, args, { env, stdio: 'inherit', shell: false });
     child.on('exit', onExit);
     child.on('error', (error) => {
       log(`The server could not be started: ${error.message}`);

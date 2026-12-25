@@ -294,7 +294,7 @@ function withFolders(
   let created: Promise<void> | undefined;
   const ensure = (signal?: AbortSignal) =>
     (created ??= session
-      .exec(`mkdir -p -- ${folders.map((folder) => `'${folder}'`).join(' ')}`, {
+      .exec(`mkdir -p -- ${folders.map((folder) => `'${folder.replaceAll("'", `'\\''`)}'`).join(' ')}`, {
         signal,
         ...(sandbox && { environment: sandbox.environment }),
       })
@@ -2571,7 +2571,7 @@ export function createAgentRuntime(dependencies: {
               await Promise.all(
                 claimedFiles.map(async (file) => {
                   const present = await rootWorkspace
-                    .exec(`test -e '${file}'`)
+                    .exec(`test -e '${file.replaceAll("'", `'\\''`)}'`)
                     .then((out) => out.exitCode === 0)
                     .catch(() => false);
                   return present ? undefined : file;

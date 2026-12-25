@@ -25,9 +25,13 @@ const where = await appRoot(repository);
 if (where.version) console.log(`running version ${where.version} from ${where.root}`);
 process.chdir(where.root);
 const production = process.argv.includes('--production');
+const quoteWindowsArg = (value) =>
+  /^[A-Za-z0-9_@%+=:,./\\-]+$/.test(value)
+    ? value
+    : `"${String(value).replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"`;
 const launch = (command, args, options) =>
   process.platform === 'win32'
-    ? spawn([command, ...args].join(' '), { ...options, shell: true })
+    ? spawn([command, ...args].map(quoteWindowsArg).join(' '), { ...options, shell: true })
     : spawn(command, args, options);
 const run = (command, args, env = process.env) =>
   new Promise((resolve, reject) => {
