@@ -108,6 +108,7 @@ import { chargeUsage, createTaskBudget } from './task-budget.ts';
 import { parallelTools as parallelReadTools } from './parallel-tools.ts';
 import { cappedTimeout, taskLimits, taskSandbox, type TaskSandbox } from '../shared/task-limits.ts';
 import { delimit } from './untrusted.ts';
+import { repeatedFailure } from './repeated-failure.ts';
 import { browserTools, delimitedTools, parallelTools } from '../shared/tool-classification.ts';
 
 const imageBytes = (5 * 1024 * 1024 * 3) / 4;
@@ -525,6 +526,7 @@ export function createAgentRuntime(dependencies: {
     let modelFailure: ModelFailure | undefined;
     let modelIncomplete: 'output' | 'context' | undefined;
     const progress = toolProgress();
+    const repeated = repeatedFailure();
     let completed = false;
     let lastReply = '';
     let lastReplyTo: string | null | undefined;
@@ -1178,6 +1180,7 @@ export function createAgentRuntime(dependencies: {
             }
           }
           toolsOk += 1;
+          repeated.succeeded(name);
           end({ status: 'succeeded', output: fullOutput === undefined ? output : toolResult });
         } catch (error) {
           if (!stopped)
@@ -1206,6 +1209,7 @@ export function createAgentRuntime(dependencies: {
               );
           if (!signal.aborted) {
             toolsFailed += 1;
+            repeated.failed(name, error, eventLabel);
             lastToolFailure = { name, error: failure };
           }
           end({
@@ -2110,6 +2114,7 @@ export function createAgentRuntime(dependencies: {
             return true;
           }
           if (stopped || finalDelivered) return true;
+          if (repeated.reached()) return true;
           if (progress.stopped(results)) return true;
           if (checkInBlocked) checkInStrikes++;
           checkInBlocked = false;
@@ -2126,6 +2131,7 @@ export function createAgentRuntime(dependencies: {
               finalDelivered = false;
               context.memoryBrief = undefined;
               checkInSpent = checkInPlan = checkInStrikes = 0;
+              repeated.reset();
               owed = [...owed, ...incoming.map((message) => message.id)];
               owedRefused = false;
             }
@@ -2436,6 +2442,8 @@ export function createAgentRuntime(dependencies: {
         );
       }
       signal.throwIfAborted();
+      const repeating = repeated.stop(dependencies.redactError ?? String);
+      if (repeating) throw repeating;
       const toolFailure = progress.failure(dependencies.redactError ?? String);
       if (toolFailure) throw toolFailure;
       const paused = () =>

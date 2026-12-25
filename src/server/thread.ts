@@ -81,6 +81,7 @@ import {
   ModelRequestError,
   modelOutputFailure,
   OutputLimitError,
+  RepeatedFailureError,
   ToolFailureError,
   type ModelFailure,
 } from '../ports/agent.ts';
@@ -1754,10 +1755,11 @@ async function finishTurn(
     handoffBrowserId?: string;
     contextExhausted?: boolean;
     unverifiedClaim?: string;
+    stopCause?: string;
   } = {},
 ) {
   const updated = await client.query(
-    "UPDATE turns SET status=$2,waiting_reason=$3,error=$4,handoff_browser_id=$5,context_exhausted=$6,unverified_claim=COALESCE($7,unverified_claim),lease_expires_at=NULL,fence_token=fence_token+1,finished_at=now(),complete_at=COALESCE(complete_at,now()) WHERE id=$1 AND status='running' RETURNING id",
+    "UPDATE turns SET status=$2,waiting_reason=$3,error=$4,handoff_browser_id=$5,context_exhausted=$6,unverified_claim=COALESCE($7,unverified_claim),stop_cause=COALESCE($8,stop_cause),lease_expires_at=NULL,fence_token=fence_token+1,finished_at=now(),complete_at=COALESCE(complete_at,now()) WHERE id=$1 AND status='running' RETURNING id",
     [
       turnId,
       status,
@@ -1766,6 +1768,7 @@ async function finishTurn(
       fields.handoffBrowserId ?? null,
       fields.contextExhausted ?? false,
       fields.unverifiedClaim ?? null,
+      fields.stopCause ?? null,
     ],
   );
   if (updated.rowCount)
@@ -1965,6 +1968,7 @@ async function failTurn(
     cause,
     expected = false,
     type,
+    stopCause,
   }: {
     next?: string;
     failure?: 'model' | 'offline' | 'unknown';
@@ -1972,6 +1976,7 @@ async function failTurn(
     cause?: Pick<ScheduleRunPresentation, 'reason' | 'code' | 'link'>;
     expected?: boolean;
     type?: string;
+    stopCause?: string;
   } = {},
 ) {
   const modelFailure = failure === 'model' || failure === 'offline';
@@ -2020,7 +2025,7 @@ async function failTurn(
       )
     ).rows[0];
     if (!turn) return;
-    await finishTurn(client, turnId, 'failed', { error, contextExhausted });
+    await finishTurn(client, turnId, 'failed', { error, contextExhausted, stopCause });
     if (modelFailure) await withdraw(client, [turnId], false);
     const task = turn.task_id
       ? (
@@ -4013,10 +4018,12 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
          */
         expected:
           error instanceof ToolFailureError ||
+          error instanceof RepeatedFailureError ||
           error instanceof OutputLimitError ||
           host?.expected ||
           (error as { notRun?: boolean } | null)?.notRun === true,
         type: errorType(error),
+        stopCause: error instanceof RepeatedFailureError ? 'circles' : undefined,
         next: alternative ?? (server ? offlineHint : undefined),
         contextExhausted: error instanceof ContextLimitError,
         cause: offline
