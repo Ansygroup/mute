@@ -9,9 +9,7 @@
       "measurement": "4 test files green",
       "spec": null,
       "testCount": 24,
-      "tools": [
-        "task"
-      ]
+      "tools": ["task"]
     },
     {
       "name": "Scheduling and reminders",
@@ -30,9 +28,7 @@
       "measurement": "28 tests without a database (13 contract, 15 gate) and 1 database test that runs in CI (check.yml sets TEST_DATABASE_URL) and is skipped locally; counted from a local run on base 50621572",
       "spec": "proactivity.md",
       "testCount": 29,
-      "tools": [
-        "proactive_issue"
-      ]
+      "tools": ["proactive_issue"]
     },
     {
       "name": "Persistent memory",
@@ -42,9 +38,7 @@
       "measurement": "3 test files green",
       "spec": null,
       "testCount": 65,
-      "tools": [
-        "memory"
-      ]
+      "tools": ["memory"]
     },
     {
       "name": "Browser",
@@ -54,10 +48,7 @@
       "measurement": "5 test files green",
       "spec": null,
       "testCount": 155,
-      "tools": [
-        "browser",
-        "browser_run"
-      ]
+      "tools": ["browser", "browser_run"]
     },
     {
       "name": "Web search",
@@ -76,10 +67,7 @@
       "measurement": "3 test files green",
       "spec": null,
       "testCount": 11,
-      "tools": [
-        "files",
-        "workspace_read"
-      ]
+      "tools": ["files", "workspace_read"]
     },
     {
       "name": "Integrations",
@@ -89,10 +77,7 @@
       "measurement": "Gmail, Calendar, Drive, Slack, Sentry, Linear, Notion, n8n and GitHub; each app carries a read contract that check-apps exercises",
       "spec": null,
       "testCount": 113,
-      "tools": [
-        "apps",
-        "manage_apps"
-      ]
+      "tools": ["apps", "manage_apps"]
     },
     {
       "name": "Messaging channels",
@@ -102,10 +87,7 @@
       "measurement": "4 test files green",
       "spec": null,
       "testCount": 89,
-      "tools": [
-        "react_to_message",
-        "send_message"
-      ]
+      "tools": ["react_to_message", "send_message"]
     },
     {
       "name": "Approvals and permissions",
@@ -268,9 +250,7 @@
       "measurement": "50 payment assertions in vault.test.ts and 9 in vault-chat-code.test.ts; card entry goes through the vault",
       "spec": null,
       "testCount": 25,
-      "tools": [
-        "pay"
-      ]
+      "tools": ["pay"]
     },
     {
       "name": "Vault and secrets",
@@ -280,9 +260,7 @@
       "measurement": "22 tests in vault.test.ts",
       "spec": null,
       "testCount": 25,
-      "tools": [
-        "sign_in"
-      ]
+      "tools": ["sign_in"]
     },
     {
       "name": "Authenticator codes",
@@ -310,9 +288,7 @@
       "measurement": "2 tests in local-voice.test.ts and 1 reference in voice-agent.test.ts; no synthesis test",
       "spec": null,
       "testCount": 32,
-      "tools": [
-        "create_audio"
-      ]
+      "tools": ["create_audio"]
     },
     {
       "name": "Flight search",
@@ -322,9 +298,7 @@
       "measurement": "outbound-inventory.test.ts has 2 tests, and google-flights.ts appears in it only as a path label, so no test exercises the search; search only, no booking",
       "spec": null,
       "testCount": 2,
-      "tools": [
-        "flights"
-      ]
+      "tools": ["flights"]
     },
     {
       "name": "Trust and permissions",
@@ -343,9 +317,7 @@
       "measurement": "Turn outcome scoring had 0 tests (inline in composition.ts), now 4 without a database: 7 failure classes, stale after 2 failed turns, overlay scored with its turn. Save, overlay, history and staleness are also covered by 3 tests in memory-application.test.ts. Still open: no test runs a real model turn that reads a saved skill",
       "spec": null,
       "testCount": 4,
-      "tools": [
-        "skills"
-      ]
+      "tools": ["skills"]
     },
     {
       "name": "Self-improvement",
@@ -382,9 +354,7 @@
       "measurement": "11 tests green; the owner branch SHA is unchanged in every delegation test",
       "spec": "delegate-code.md",
       "testCount": 11,
-      "tools": [
-        "delegate"
-      ]
+      "tools": ["delegate"]
     },
     {
       "name": "Output rules",
@@ -517,10 +487,7 @@
       "measurement": "five sites: 5,172 tokens against 9,125 through the browser, 43% fewer in total",
       "spec": "site-reads.md",
       "testCount": 11,
-      "tools": [
-        "read_source",
-        "site_read"
-      ]
+      "tools": ["read_source", "site_read"]
     }
   ]
 }
