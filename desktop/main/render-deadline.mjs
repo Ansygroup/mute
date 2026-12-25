@@ -68,3 +68,13 @@ export function renderFailureMessage({ listened, waitedMs, sinceListeningMs }) {
   const seconds = Math.round(waitedMs / 1000);
   return `Mute's background service has not answered yet, ${seconds} seconds after the window opened. It is still starting: the window opens when it does. If this message stays, quit Mute and open it again.`;
 }
+
+/**
+ * The line the startup record gets when the chat window fails. The message it carries may already
+ * be a sentence ending in a full stop, and a record that reads "window.." is the smallest version
+ * of the same defect as a message stating a number the code did not measure. One stop, whichever
+ * side supplies it.
+ */
+export function startupRecordLine(reason) {
+  return `Chat window did not open: ${reason.endsWith('.') ? reason : `${reason}.`}`;
+}
