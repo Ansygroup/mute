@@ -7,7 +7,8 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 function tokens(css: string, selector: string) {
   const block = css.split(selector)[1]?.split('}')[0] ?? '';
   const vars = new Map<string, string>();
-  for (const match of block.matchAll(/(--[\w-]+):\s*([^;]+);/g)) vars.set(match[1], match[2].trim());
+  for (const match of block.matchAll(/(--[\w-]+):\s*([^;]+);/g))
+    vars.set(match[1], match[2].trim());
   return vars;
 }
 
