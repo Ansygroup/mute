@@ -23,7 +23,9 @@ card's display fields, and called the card's builder without the recorded detail
 account line reached a target as "Unknown". Any field added to a card would have changed every
 stored target and every earlier-actions ledger entry behind it. The target now maps from the action
 and its arguments; the display fields stay for the card. Changing what a ledger records needs
-evidence, and that change carried it: 1,250 captured cases, 0 differences (`8e30f92bf`).
+evidence, and that change carried it: its commit message reports 1,250 captured cases with 0
+differences (`8e30f92bf`). That number is the commit's claim about a run and has not been re-run
+from this tree - if you need it as evidence rather than as a citation, run it.
 
 ## Where this tree already does it
 
