@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { AccountPreferences } from '../../shared/account';
-import type { SpeechVoice } from '../../shared/speech';
+import { listenSwitchLine, type SpeechVoice } from '../../shared/speech';
 import { useModels } from '../hooks/use-models';
 import { usePageData } from '../hooks/use-page-data';
 import { useVoiceRecorder } from '../hooks/use-voice-recorder';
@@ -18,7 +18,7 @@ import {
   type ConnectedVoiceProvider,
   type LocalVoiceStatus,
 } from './voice-picker';
-import { Button, Dialog, DialogContent, DialogTitle, Notice } from './ui';
+import { Button, Dialog, DialogContent, DialogTitle, Notice, Switch } from './ui';
 
 const ReceptionistDemo = lazy(() =>
   import('./receptionist-demo').then((module) => ({ default: module.ReceptionistDemo })),
@@ -36,6 +36,19 @@ interface SpeechSettings {
   localInput?: LocalVoiceStatus;
 }
 
+/* Whether this machine listens without a button. A microphone is a fact about the machine
+   rather than about the account, so the switch is kept in the page's own storage: the frame
+   reads the same key, and switching it here is what turns the open microphone on there. */
+const listenKey = 'mute.listen';
+
+function savedListen() {
+  try {
+    return localStorage.getItem(listenKey) === 'on';
+  } catch {
+    return false;
+  }
+}
+
 export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): void }) {
   const {
     data,
@@ -51,6 +64,7 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
   const [permissionHelp, setPermissionHelp] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pendingReply, setPendingReply] = useState<SpeechSettings['speechReply'] | null>(null);
+  const [listen, setListen] = useState(savedListen);
   const [previewing, setPreviewing] = useState<string | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -371,6 +385,20 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
           {microphoneHelp}
         </p>
       )}
+      <div className="account-preference-row">
+        <span id={`${id}-listen`}>Listen without pressing</span>
+        <Switch
+          aria-labelledby={`${id}-listen`}
+          checked={listen}
+          onCheckedChange={(next) => {
+            setListen(next);
+            try {
+              localStorage.setItem(listenKey, next ? 'on' : 'off');
+            } catch {}
+          }}
+        />
+      </div>
+      <p className="field-hint">{listenSwitchLine}</p>
       {data ? (
         <>
           <div ref={voiceRow} className="account-preference-row">

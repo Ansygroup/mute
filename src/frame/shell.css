@@ -158,6 +158,12 @@
 .shell > .voice .circle[data-state='working'] {
   background: var(--accent-soft);
 }
+/* Listening: the microphone is already open, so the circle is the accent without a press
+   under it, and a ring marks a live microphone rather than a hand on the control. */
+.shell > .voice .circle[data-state='listening'] {
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 var(--hairline-w) var(--accent);
+}
 .shell > .voice .circle svg {
   width: var(--space-6);
   height: var(--space-6);
