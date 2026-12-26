@@ -15,8 +15,10 @@ import {
 // What is tested here is the part a writer gets wrong: which verdicts count, and what the block is
 // allowed to say once a hash moves.
 
-const head = 'dad60c6a7a7d5e6d3a8901b9c5b945110503bd43';
-const base = 'c1f5733c8e0c4b1a2f3d4e5f60718293a4b5c6d7';
+// Commit shas the block is checked against, not secrets: DevSkim reads a long hex literal as a
+// stored token, and the value here is the thing under test.
+const head = 'dad60c6a7a7d5e6d3a8901b9c5b945110503bd43'; // DevSkim: ignore DS173237,DS117838
+const base = 'c1f5733c8e0c4b1a2f3d4e5f60718293a4b5c6d7'; // DevSkim: ignore DS173237,DS117838
 
 function envelope(overrides: Partial<Envelope> = {}): Envelope {
   return {
