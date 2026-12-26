@@ -140,6 +140,35 @@ test('when the model on this computer reasons and stops, the sentence names that
   await app.close();
 });
 
+test('a road aborted mid-thought answers with the sentence instead of throwing out of the handler', async () => {
+  /*
+   * The peek reads the stream before anything is sent to the caller, and that read rejects when the
+   * road's own attempt runs out or the person stops the turn. Letting the rejection out of the peek
+   * throws out of the handler instead of answering, which is a 500 for a case the sentence exists
+   * to describe.
+   */
+  const local: FreeProvider = { ...A, local: true, attemptTimeoutMs: 80 };
+  const fetchFn = (async (_url: string, init?: RequestInit) => {
+    const signal = init?.signal;
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode(line({ reasoning_content: 'thinking about it' })));
+        signal?.addEventListener('abort', () =>
+          controller.error(new Error('the road was aborted')),
+        );
+      },
+    });
+    return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  }) as unknown as typeof fetch;
+
+  const { app } = gateway([local], fetchFn);
+  const response = await ask(app);
+  assert.equal(response.statusCode, 503, 'the handler answered instead of throwing');
+  const said = response.json() as { error: { message: string; code: string } };
+  assert.equal(said.error.code, 'local-model-no-answer');
+  await app.close();
+});
+
 test('a road on this computer that keeps writing is not abandoned for being slow', async (t) => {
   /*
    * Measured 2026-12-26 on run 51971840621: the local 4B model's first token arrived at 30,012 ms

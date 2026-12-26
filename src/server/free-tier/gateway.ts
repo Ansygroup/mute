@@ -376,12 +376,18 @@ export async function untilContent(
     const left = lastByteAt + silenceMs - Date.now();
     if (left <= 0) break;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    /*
+     * A read that throws is the same end as silence: the road aborted under us, either because its
+     * own attempt ran out or because the person stopped the turn. Letting that rejection out of the
+     * peek would throw out of the handler instead of answering with the sentence that names what
+     * happened, which is the whole reason the peek is here.
+     */
     const read = await Promise.race([
       reader.read(),
       new Promise<typeof expired>((resolve) => {
         timer = setTimeout(() => resolve(expired), left);
       }),
-    ]);
+    ]).catch(() => expired);
     if (timer) clearTimeout(timer);
     if (read === expired) break;
     if (read.done) break;
