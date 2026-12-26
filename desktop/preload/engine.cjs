@@ -77,6 +77,8 @@ contextBridge.exposeInMainWorld('muteDesktop', {
   ready: () => invoke('mute:renderer-ready'),
   updateStatus: () => invoke('mute:updates:status'),
   checkUpdate: () => invoke('mute:updates:check'),
+  installOfflineUpdate: () => invoke('mute:updates:offline'),
+  rollbackUpdate: () => invoke('mute:updates:rollback'),
   dismissUpdate: (version) => invoke('mute:updates:dismiss', version),
   retryUpdate: (id) => invoke('mute:updates:retry', id),
   downloadUpdate: () => invoke('mute:updates:download'),
