@@ -8,6 +8,18 @@ import pg from 'pg';
  * three sequences that matter: the success closes the task in the same breath as the row; a write
  * that fails takes the close back with it; and a turn already recorded as cancelled cannot be
  * closed afterwards by a late caller.
+ *
+ * Why the order is the whole point: cancelTurns writes the row to cancelled and aborts the run; the
+ * settle transaction writes the row from result.status; whichever commits last decides the row, and
+ * the task close at src/server/thread.ts:4156 has already happened by then. The close must follow
+ * the row, not the runtime's claim.
+ *
+ * What this file does not pin, and why, so nobody reads it as missing coverage: the close is
+ * deliberately attempted inside that transaction for a turn that is no longer active, and the
+ * rollback is what keeps the task open. A case that spies on settleTask and asserts it was never
+ * called asserts the attempt rather than the outcome, and the attempt is not the invariant - the
+ * task's state is. That reading closed the stop-between patch as covered rather than cutting it a
+ * third time; the state assertions below are the ones that carry it.
  */
 
 test(
