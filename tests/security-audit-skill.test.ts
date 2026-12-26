@@ -28,13 +28,7 @@ test('the catalog offers the vendored audit skill and names where it came from',
   const entry = library.catalog.find(({ name }) => name === 'security-audit');
   assert.ok(entry, 'security-audit is missing from the skill catalog');
   // The trigger is the description: a request like "security audit this codebase" has to match it.
-  for (const phrase of [
-    'security audit',
-    'codebase',
-    'Cloudflare',
-    'MIT',
-    'locally modified',
-  ])
+  for (const phrase of ['security audit', 'codebase', 'Cloudflare', 'MIT', 'locally modified'])
     assert.ok(
       entry.description.toLowerCase().includes(phrase.toLowerCase()),
       `the catalog description does not mention "${phrase}"`,
