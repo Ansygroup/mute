@@ -196,21 +196,34 @@ export function evidenceGate(result: {
 
 /**
  * Whether a reference names something the turn recorded. The worker's sentence about itself is not
- * the record: the record is the events the runtime wrote, so a reference resolves when it names one
- * of their details or summaries - the file a tool call wrote, the command it ran, the test it
- * started. Matching is case-insensitive and by containment in either direction, because a worker
- * naming "tests/x.test.ts" against a recorded "node --test tests/x.test.ts" has named the same fact.
+ * the record: the record is what the runtime wrote down, so a reference resolves when the recorded
+ * detail or summary contains it - the file a tool call wrote, the command it ran, the test it
+ * started.
+ *
+ * Three rules keep this from accepting a word instead of a fact:
+ *
+ * - The event's `type` is not a candidate. Types are ordinary words - step, thought, final, intent,
+ *   retry - so a reference of "step" would resolve against any turn at all, and the gate would have
+ *   stopped accepting any sentence while still accepting a single word.
+ * - The record must contain the reference, never the other way round. Containment in both
+ *   directions lets a short recorded summary satisfy a long claim, which is the claim being
+ *   believed rather than checked.
+ * - A reference of one word is refused outright. A bare word names no file, no command and no
+ *   test, so there is nothing for the record to contain; a real reference is a path, a command or
+ *   a line with something in it.
  */
 export function referenceNamesRecordedActivity(
   reference: string,
   did: readonly TurnActivity[],
 ): boolean {
   const named = reference.trim().toLowerCase();
-  if (!named) return false;
-  return did.some((event) => {
-    const recorded = [event.detail, event.summary, event.type]
-      .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
-      .map((value) => value.toLowerCase());
-    return recorded.some((value) => value.includes(named) || named.includes(value));
-  });
+  // A reference has to look like a fact: a path, a command, or a line with something in it. A bare
+  // word names nothing the record could contain, and refusing it here is what stops "step" from
+  // being evidence.
+  if (!/[./]/.test(named) && !named.includes(' ')) return false;
+  return did.some((event) =>
+    [event.detail, event.summary]
+      .filter((value): value is string => typeof value === 'string')
+      .some((value) => value.toLowerCase().includes(named)),
+  );
 }

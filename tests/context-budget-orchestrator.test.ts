@@ -205,3 +205,23 @@ test('a released reservation lets the retry reserve under the same ceiling', () 
   gate.settle({ id: 'a:2', estimate }, { dollars: 0, calls: 1, tokens: 150 });
   assert.deepEqual(gate.spent(), { dollars: 0, calls: 1, tokens: 150 });
 });
+
+test('a bare word is not a reference, even when an event is typed with that word', () => {
+  /*
+   * The event types are ordinary words - step, thought, final - so a resolver that matched against
+   * them would accept "step" on any turn that took a step, which is every turn. This is the case
+   * that says it does not: the turn below recorded a step, and "step" still resolves to nothing.
+   */
+  const stepped = [
+    {
+      type: 'step',
+      summary: 'Opened the page',
+      detail: null,
+      outcome: 'ok',
+      at: '2026-12-26T00:00:00.000Z',
+    },
+  ];
+  const verdict = evidenceGate({ summary: 'did it', evidence: ['step'], did: stepped });
+  assert.equal(verdict.status, 'unverified');
+  assert.match(verdict.reason ?? '', /step/);
+});
