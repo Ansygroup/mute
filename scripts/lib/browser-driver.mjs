@@ -450,13 +450,37 @@ export async function openBrowser({
     try {
       result = await run();
     } catch (error) {
-      // A page swap takes the session with it. Re-attach once to the page that is there now and run
-      // The same expression: a check that cannot survive the app replacing its own window measures
-      // The window it started with, not the one a person would type into.
-      if (!attachTo || !/Session with given id not found/.test(String(error?.message))) throw error;
-      await attach(await appPage());
-      await enable();
-      result = await run();
+      /*
+       * A page swap takes the session with it, and it takes the execution context with it in a second
+       * way that does not look like the first: a navigation or re-render between the call and the
+       * evaluate leaves the expression running against a context the page has already replaced, and
+       * the reply never arrives - so the call times out instead of erroring. Measured 2026-12-26 in
+       * live-turn, where Runtime.evaluate timed out on turn 2 with route "/" and url null.
+       *
+       * Both shapes are the same fault, and both are answered the same way: wait for the page that is
+       * there now, re-attach to it, and run the expression once more. Raising the timeout does not
+       * help a stale context - it waits longer for a reply that cannot come - which is why this is a
+       * re-attach rather than a longer deadline.
+       */
+      const said = String(error?.message);
+      const replaced = /Session with given id not found/.test(said) || /timed out/.test(said);
+      if (!attachTo || !replaced) throw error;
+      /*
+       * One re-attach, one retry, and no loop: the retry is not wrapped in this recovery, so a second
+       * failure ends the call. The 250 ms is a guess rather than a measurement - a short pause so the
+       * page that replaced the context has one to attach to - and the retry against a fresh context is
+       * what does the work, not the pause.
+       */
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      try {
+        await attach(await appPage());
+        await enable();
+        result = await run();
+      } catch {
+        // The first error describes the fault; the retry's is a symptom of it, so it is the first one
+        // that is reported.
+        throw error;
+      }
     }
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.text ?? 'evaluate failed');
     return result.result.value;
