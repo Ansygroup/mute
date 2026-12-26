@@ -405,6 +405,8 @@ export interface Outcome {
   timedOut?: boolean;
   /** True when the stream carried reasoning and no answer at all. */
   emptyStream?: boolean;
+  /** True when the stream carried reasoning, so the reason is named rather than called empty. */
+  reasoningOnly?: boolean;
   /** True when the provider was called with a key, so its quota resets on its own clock. */
   keyed?: boolean;
   /** When the attempt ended, so a daily cap can be turned into a wait. */
@@ -539,7 +541,9 @@ export function recordOutcome(
   if (outcome.emptyStream) {
     // Reasoning tokens and no answer: the owner waited and read nothing, so it is a failure
     // With the same cooling window as one, and the chain moves instead of spending its one call.
-    entry.lastReason = 'empty';
+    // The two are told apart because they are different sentences to a person and different bugs
+    // to us: a model that reasoned and produced no answer is not a model that produced nothing.
+    entry.lastReason = outcome.reasoningOnly ? 'reasoning-only' : 'empty';
     entry.cooldownUntil = now + FAILURE_COOLDOWN_MS;
     return;
   }

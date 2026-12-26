@@ -263,6 +263,34 @@ export function firstContent(text: string): string {
 }
 
 /** True when an SSE chunk carries at least one character of the assistant's answer. */
+/**
+ * Whether a chunk carries reasoning and no answer.
+ *
+ * A reasoning-only stream is not an empty one: the model thought and produced nothing to send,
+ * which is a different sentence to the person and a different bug to us. Measured 2026-12-26, run
+ * 51971840621: the local 4B model streamed reasoning at Mute's prompt size, the chain recorded it
+ * as an empty stream, failed over to nothing, and told the owner every provider was busy.
+ */
+export function carriesReasoning(text: string): boolean {
+  for (const line of text.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('data:')) continue;
+    const payload = trimmed.slice(5).trim();
+    if (!payload || payload === '[DONE]') continue;
+    try {
+      const parsed = JSON.parse(payload) as {
+        choices?: Array<{ delta?: { reasoning?: unknown; reasoning_content?: unknown } }>;
+      };
+      const delta = parsed.choices?.[0]?.delta;
+      const reasoning = delta?.reasoning ?? delta?.reasoning_content;
+      if (typeof reasoning === 'string' && reasoning.length > 0) return true;
+    } catch {
+      continue;
+    }
+  }
+  return false;
+}
+
 export function carriesContent(text: string): boolean {
   for (const line of text.split('\n')) {
     const trimmed = line.trim();
@@ -295,12 +323,18 @@ export function carriesContent(text: string): boolean {
 export async function untilContent(
   body: ReadableStream<Uint8Array>,
   deadlineMs = FIRST_CONTENT_MS,
-): Promise<{ content: boolean; errorReply: string | null; stream: ReadableStream<Uint8Array> }> {
+): Promise<{
+  content: boolean;
+  errorReply: string | null;
+  reasoning: boolean;
+  stream: ReadableStream<Uint8Array>;
+}> {
   const reader = body.getReader();
   const buffered: Uint8Array[] = [];
   const decoder = new TextDecoder();
   let seen = '';
   let content = false;
+  let reasoning = false;
   let errorReply: string | null = null;
   const deadline = Date.now() + deadlineMs;
   const expired = Symbol('deadline');
@@ -320,6 +354,7 @@ export async function untilContent(
     if (!read.value) continue;
     buffered.push(read.value);
     seen += decoder.decode(read.value, { stream: true });
+    if (!reasoning && carriesReasoning(seen)) reasoning = true;
     if (carriesContent(seen)) {
       content = true;
       errorReply = providerErrorInReply(firstContent(seen));
@@ -345,7 +380,7 @@ export async function untilContent(
       return reader.cancel(reason);
     },
   });
-  return { content, errorReply, stream };
+  return { content, errorReply, reasoning, stream };
 }
 
 /** Replaces every leak term in a piece of assistant text with the caller's alias. */
@@ -1189,18 +1224,34 @@ export function registerFreeTierGateway(
       if (wantsStream && status >= 200 && status < 300 && upstream?.body) {
         // The first character of content decides whether this stream is an answer at all.
         // Nothing has been sent to the caller yet, so an empty one can still fail over.
-        const peeked = await untilContent(upstream.body);
+        // The provider's own ceiling, not the shared attempt timeout: a model on the owner's own
+        // machine is not a remote API. Measured 2026-12-26 on a CPU runner, run 51971840621: the
+        // local 4B model's first token arrived at 30,012 ms, and the shared 8 s ceiling failed it
+        // over 22 seconds before it would have answered.
+        const peeked = await untilContent(
+          upstream.body,
+          route.provider.attemptTimeoutMs ?? attemptTimeoutMs,
+        );
         if (!peeked.content || peeked.errorReply) {
           const emptyAt = Date.now();
           hopStats.failures++;
-          recordOutcome(state, route, { ok: false, status: 0, emptyStream: true }, emptyAt);
+          recordOutcome(
+            state,
+            route,
+            { ok: false, status: 0, emptyStream: true, reasoningOnly: peeked.reasoning },
+            emptyAt,
+          );
           store.attempt({
             provider: route.provider.name,
             model: route.provider.model,
             keyId: route.key.id,
             ok: false,
             status,
-            reason: peeked.errorReply ? 'error-reply' : 'empty',
+            reason: peeked.errorReply
+              ? 'error-reply'
+              : peeked.reasoning
+                ? 'reasoning-only'
+                : 'empty',
             tokens: 0,
             cooldownUntil: route.state.cooldownUntil || undefined,
             at: emptyAt,
@@ -1208,7 +1259,9 @@ export function registerFreeTierGateway(
           console.warn(
             peeked.errorReply
               ? `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${emptyAt - callStartedAt}ms answered an error as the whole reply: ${peeked.errorReply.slice(0, 200)}; failing over`
-              : `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${emptyAt - callStartedAt}ms stream with no content: reasoning only, failing over`,
+              : peeked.reasoning
+                ? `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${emptyAt - callStartedAt}ms reasoned and produced no answer; failing over`
+                : `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${emptyAt - callStartedAt}ms stream with no content at all; failing over`,
           );
           void journalRouting({
             difficulty: askDifficulty,
