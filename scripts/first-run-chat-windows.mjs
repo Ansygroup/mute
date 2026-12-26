@@ -468,6 +468,18 @@ try {
     until: () => browser.composer().then(Boolean),
     timeoutMs: walkDeadlineMs,
   });
+  /*
+   * The setup window closes when the engine takes over, and a session attached to it dies with it:
+   * release-verify #58 logged "the onboarding root is gone" eight seconds after "Local runtime
+   * prepared" and the check read that as a composer that never appeared. Take the app's page again
+   * and give the chat its own wait before calling it a failure.
+   */
+  if (!(await browser.composer())) {
+    await browser.reattach().catch(() => {});
+    for (let attempt = 0; attempt < 300 && !(await browser.composer()); attempt += 1)
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    say('the walk ended without a composer, so the app page was taken again and the chat asked for');
+  }
   if (!(await browser.composer())) {
     /*
      * A packaged page that never mounts says nothing about why. The 0.10.28 run reported only "the
@@ -488,7 +500,16 @@ try {
             const res = await fetch(src, { cache: 'no-store' });
             loaded.push({ src, status: res.status, type: res.headers.get('content-type') });
           } catch (error) {
-            loaded.push({ src, error: String(error && error.message ? error.message : error) });
+            loaded.push({
+              src,
+              // A mute-setup:// script cannot be read back by fetch: the setup document's own
+              // Content-Security-Policy is default-src 'none' with no connect-src, and the script
+              // itself loads through script-src 'self'. Saying "Failed to fetch" here reported the
+              // app's deliberate policy as an app failure and cost a dispatch to read.
+              error: src.startsWith('mute-setup://')
+                ? "refused by the setup page's own Content-Security-Policy (default-src 'none'); the script loads as a script, not as a fetch"
+                : String(error && error.message ? error.message : error),
+            });
           }
         }
         return JSON.stringify({
