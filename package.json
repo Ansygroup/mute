@@ -29,7 +29,7 @@
     "check:declarations": "node scripts/check-module-declarations.mjs",
     "check:skills": "node scripts/check-skill-citations.mjs",
     "count:old-name": "node scripts/nod-sweep.mjs",
-    "lint": "oxlint && node scripts/check-architecture.mjs && node scripts/check-capabilities.mjs && node scripts/check-guide-scripts.mjs && tsx scripts/skill-catalog.ts --verify",
+    "lint": "oxlint && node scripts/check-architecture.mjs && node scripts/check-capabilities.mjs && node scripts/check-guide-scripts.mjs && node scripts/check-task-workspace.mjs && tsx scripts/skill-catalog.ts --verify",
     "create:app": "tsx scripts/create-app.ts",
     "check:apps": "tsx scripts/check-apps.ts",
     "check:capabilities": "node scripts/check-capabilities.mjs",

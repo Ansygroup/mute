@@ -55,7 +55,7 @@ import { basename, join, posix } from 'node:path';
 import { PgBoss } from 'pg-boss';
 import type { Pool, PoolClient } from 'pg';
 import { cancellationTransaction, pool, poolSize } from './db.ts';
-import { afterCommit, afterRollback, transaction } from './transaction.ts';
+import { afterCommit, afterRollback, savepoint, transaction } from './transaction.ts';
 import { fileBytes } from '../shared/files.ts';
 import {
   failureLineOwed,
@@ -67,6 +67,7 @@ import {
   taskMessageSql,
 } from './turn-chain.ts';
 import { dataRoot, databaseUrl, ownerId } from './config.ts';
+import { createTaskFolders } from './task-workspace.ts';
 import { ack, delta, refresh, trimmed, working } from './events.ts';
 import {
   artifactView,
@@ -131,6 +132,29 @@ import { createCardInteractions } from './card-interactions.ts';
 import { turnUsage, withinTurnUsage } from './turn-usage.ts';
 
 const queue = 'thread-drain';
+/*
+ * The folder a task's work is done inside, written from the rows at every transition. One instance
+ * for the module, so a turn claimed, settled or cancelled writes the same shape wherever it lands.
+ */
+const taskFolders = createTaskFolders({ dataRoot, ownerId });
+
+/**
+ * Writes a task's folder for one transition, inside the transaction that moved the row.
+ *
+ * Two things keep this from breaking the turn it describes. The write runs in a savepoint, because a
+ * failed statement aborts the whole transaction and a swallowed error would leave every later
+ * statement in it failing with 25P02, so the turn would never settle and nothing would say why. And
+ * the link to the task is read as jsonb rather than by name, because a deployment that never created
+ * the task schema has no `turns.task_id` column at all: naming it failed every settle with 42703.
+ * A folder is a view of the rows, never a reason to fail the write they describe.
+ */
+async function recordTaskFolder(client: PoolClient, taskId: string) {
+  try {
+    await savepoint(client, () => taskFolders.write(client, taskId));
+  } catch (error) {
+    logFailure('task_folder_write_failed', error, { taskId });
+  }
+}
 /*
  * Initiative work runs on its own queue with its own worker (design D2), so a turn nobody asked for
  * can never sit in front of a person's message on a worker with `localConcurrency: 1`. Both workers
@@ -1433,11 +1457,14 @@ export async function cancelTurns(
         )
       ).rows.map((row) => ({ title: row.title as string, sessionId: row.session_id as string }))
     : [];
-  if (tasks.length)
+  if (tasks.length) {
+    // A stopped task's folder says stopped, with the turn that was cancelled named in it.
+    for (const id of taskIds) await recordTaskFolder(client, id as string);
     afterCommit(client, () => {
       for (const _task of tasks)
         capture?.({ event: 'task_finished', properties: { status: 'cancelled', actor } });
     });
+  }
   return {
     tasks,
     ids: current.rows.map((row) => row.id as string),
@@ -1842,8 +1869,8 @@ async function finishTurn(
     stopCause?: string;
   } = {},
 ) {
-  const updated = await client.query(
-    "UPDATE turns SET status=$2,waiting_reason=$3,error=$4,handoff_browser_id=$5,context_exhausted=$6,unverified_claim=COALESCE($7,unverified_claim),stop_cause=COALESCE($8,stop_cause),lease_expires_at=NULL,fence_token=fence_token+1,finished_at=now(),complete_at=COALESCE(complete_at,now()) WHERE id=$1 AND status='running' RETURNING id",
+  const updated = await client.query<{ id: string; task_id: string | null }>(
+    "UPDATE turns SET status=$2,waiting_reason=$3,error=$4,handoff_browser_id=$5,context_exhausted=$6,unverified_claim=COALESCE($7,unverified_claim),stop_cause=COALESCE($8,stop_cause),lease_expires_at=NULL,fence_token=fence_token+1,finished_at=now(),complete_at=COALESCE(complete_at,now()) WHERE id=$1 AND status='running' RETURNING id,to_jsonb(turns)->>'task_id' AS task_id",
     [
       turnId,
       status,
@@ -1855,7 +1882,11 @@ async function finishTurn(
       fields.stopCause ?? null,
     ],
   );
-  if (updated.rowCount)
+  if (updated.rowCount) {
+    // The file is a view of the row that just moved, written in the same transaction: a turn that
+    // did not reach this statement has no folder line either.
+    const taskId = updated.rows[0]?.task_id;
+    if (taskId) await recordTaskFolder(client, taskId);
     await insertEvent(
       client,
       turnId,
@@ -1868,6 +1899,7 @@ async function finishTurn(
           ? 'Waiting for your input.'
           : (fields.error ?? status),
     );
+  }
   return Boolean(updated.rowCount);
 }
 
@@ -2403,6 +2435,10 @@ export async function claimTurns(threadId: string, lane: DrainLane = 'owner') {
       [claimed.map((row) => row.id), turnLeaseMs],
     );
     const fences = new Map(updated.rows.map((row) => [row.id, row.fence_token]));
+    for (const row of claimed) {
+      const taskId = (row as { task_id?: string | null }).task_id;
+      if (taskId) await recordTaskFolder(client, taskId);
+    }
     return claimed.map((row) => ({
       ...row,
       fence_token: fences.get(row.id) ?? row.fence_token ?? 0,
@@ -2676,12 +2712,13 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
       [ownerId, threadId, sourceMessageId, turn.id, Boolean(turn.background), turn.session_id],
     ),
     pool.query<{
+      id: string;
       status: string;
       error: string | null;
       withdrawn: boolean;
       stop_cause: string | null;
     }>(
-      `SELECT status,error,withdrawn,stop_cause FROM turns WHERE owner_id=$1 AND session_id=$2 AND id<>$3 AND started_at IS NOT NULL
+      `SELECT id,status,error,withdrawn,stop_cause FROM turns WHERE owner_id=$1 AND session_id=$2 AND id<>$3 AND started_at IS NOT NULL
          AND (created_at,id)<(SELECT created_at,id FROM turns WHERE id=$3)
          ORDER BY created_at DESC,id DESC LIMIT 1`,
       [ownerId, turn.session_id, turn.id],
@@ -2756,7 +2793,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
       ...(account ? { account } : {}),
       memory: memory ?? '',
       ...(previous.rows[0]?.status === 'failed' && previous.rows[0].error
-        ? { previousFailure: previous.rows[0].error }
+        ? { previousFailure: previous.rows[0].error, previousFailureTurn: previous.rows[0].id }
         : {}),
       ...(previous.rows[0]?.stop_cause ? { previousStop: previous.rows[0].stop_cause } : {}),
       ...(previous.rows[0]?.withdrawn
