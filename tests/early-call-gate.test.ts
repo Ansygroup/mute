@@ -202,7 +202,6 @@ const families: { family: string; tool: string; arguments: Record<string, unknow
     tool: 'react_to_message',
     arguments: { messageId: '3f1c2a44-0d2e-4b8a-9a11-2f6f7c8d9e01', reaction: 'like' },
   },
-  { family: 'send to a person', tool: 'ask_user', arguments: { question: 'Which one?' } },
   {
     family: 'delete or overwrite owner data',
     tool: 'files',
@@ -239,6 +238,28 @@ for (const { family, tool, arguments: args } of families)
     );
     assert.ok(raised.length <= 1, 'at most one card for one call');
   });
+
+// Asking is the one thing an initiative turn may do with a person, and the boundary is who it
+// reaches rather than whether it asks: ask_user carries a question and no target, so it reaches the
+// owner and nobody else, while the tools that do reach someone - send_message, react_to_message,
+// share_file - are stopped above. This replaces a case that asserted ask_user was stopped outright,
+// which made the batch gate contradict its own refusal sentence.
+test('an initiative turn may ask the owner and may not reach anyone else', async (t) => {
+  const { port, raised } = store();
+  const { requests, events } = await runScripted(
+    t,
+    'Do the fixture thing.',
+    [{ tools: [{ name: 'ask_user', arguments: { question: 'Which one?' } }] }, { text: 'Asked.' }],
+    port,
+    { automatic: true },
+  );
+  assert.deepEqual(
+    events.filter((kind) => kind === 'tool_start'),
+    ['tool_start'],
+    'the question to the owner did not run',
+  );
+  assert.deepEqual(raised, [], 'a question to the owner needs no card');
+});
 
 // The families behind a deferred tool cannot even be loaded in a turn with nobody in it: the
 // search that would load them is itself the owner's.

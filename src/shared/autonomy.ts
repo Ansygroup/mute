@@ -46,7 +46,15 @@ const classifications: Readonly<Record<string, Autonomy>> = {
   send_message: 'owner',
   share_file: 'owner',
   react_to_message: 'owner',
-  ask_user: 'owner',
+  /*
+   * Asking the owner is how a turn with nobody in it reaches him: it carries a question and no
+   * target, so it cannot reach anyone else, and the tools that do reach a third party - send_message,
+   * react_to_message, share_file - stay 'owner' and stay refused there. Classified as 'owner' it was
+   * refused in an initiative turn, which made the batch gate's own sentence ("asks the owner about
+   * X before any of it runs") a contradiction: the gate told the model to ask, and the gate refused
+   * the asking. A turn that can neither act nor ask can only fail.
+   */
+  ask_user: 'unattended',
   // Owner data outside the workspace, account state, and the desktop hand.
   files: 'owner',
   manage_apps: 'owner',
