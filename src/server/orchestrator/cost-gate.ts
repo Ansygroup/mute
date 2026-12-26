@@ -35,11 +35,7 @@ export interface Reservation {
 }
 
 import type { TurnActivity } from './wire.ts';
-
-export interface EvidenceResult {
-  status: 'done' | 'unverified';
-  reason?: string;
-}
+import type { EvidenceResult, ResolvedEvidence } from './accounting.ts';
 
 const valid = (value: number): boolean => Number.isFinite(value) && value >= 0;
 
@@ -160,10 +156,10 @@ export class CostGate {
 }
 
 /**
- * Evidenced means at least one evidence reference (a file, a test run, a diff) and
- * no verifier objection. Anything else is reported unverified, never upgraded; this
- * verdict does not change the dispatcher's report status, so a consumer that only
- * reads that status has not checked evidence.
+ * Evidenced means at least one evidence reference (a file, a test run, a diff) that resolves to a
+ * recorded event which succeeded, and no verifier objection. Anything else is reported unverified,
+ * never upgraded; this verdict does not change the dispatcher's report status, so a consumer that
+ * only reads that status has not checked evidence.
  */
 export function evidenceGate(result: {
   summary: string;
@@ -172,7 +168,7 @@ export function evidenceGate(result: {
   /** What the turn recorded it did. A reference that resolves against none of it is a claim. */
   did?: readonly TurnActivity[];
   /** How a reference is matched; the default reads the recorded events. */
-  resolves?: (reference: string, did: readonly TurnActivity[]) => boolean;
+  resolve?: (reference: string, did: readonly TurnActivity[]) => ResolvedEvidence | undefined;
 }): EvidenceResult {
   if (result.verifierObjection)
     return { status: 'unverified', reason: `Verifier objected: ${result.verifierObjection}` };
@@ -182,23 +178,41 @@ export function evidenceGate(result: {
   if (!result.summary.trim())
     return { status: 'unverified', reason: 'The worker left evidence but no summary.' };
   const did = result.did ?? [];
-  const resolves = result.resolves ?? referenceNamesRecordedActivity;
-  const unresolved = evidence.filter((entry) => !resolves(entry, did));
-  if (unresolved.length)
+  const resolve = result.resolve ?? resolveRecordedActivity;
+  const resolved: ResolvedEvidence[] = [];
+  const missing: string[] = [];
+  for (const entry of evidence) {
+    const found = resolve(entry, did);
+    if (found) resolved.push(found);
+    else missing.push(entry);
+  }
+  if (missing.length)
     return {
       status: 'unverified',
-      reason: `The worker named evidence its turn does not show: ${unresolved.join(', ')}. The turn recorded ${
+      reason: `The worker named evidence its turn does not show: ${missing.join(', ')}. The turn recorded ${
         did.length ? did.map((event) => event.type).join(', ') : 'no events'
       }.`,
+      resolved,
     };
-  return { status: 'done' };
+  // A reference that resolved against an event which did not succeed is not evidence of done: the
+  // worker is not claiming it was inconclusive, it is claiming the thing it cites as proof. The
+  // refusal names what the record says instead of the type of the event, so the reader sees the
+  // outcome the gate saw rather than having to open the turn.
+  const failed = resolved.filter((one) => !one.succeeded);
+  if (failed.length)
+    return {
+      status: 'unverified',
+      reason: `The worker cited ${failed
+        .map((one) => `${one.detail} - ${one.outcome}`)
+        .join('; ')} as evidence of done, and the record says it did not succeed.`,
+      resolved,
+    };
+  return { status: 'done', resolved };
 }
 
 /**
- * Whether a reference names something the turn recorded. The worker's sentence about itself is not
- * the record: the record is what the runtime wrote down, so a reference resolves when the recorded
- * detail or summary contains it - the file a tool call wrote, the command it ran, the test it
- * started.
+ * Whether a reference names something the turn recorded and that it succeeded. The worker's sentence
+ * about itself is not the record: the record is what the runtime wrote down.
  *
  * Three rules keep this from accepting a word instead of a fact:
  *
@@ -216,14 +230,88 @@ export function referenceNamesRecordedActivity(
   reference: string,
   did: readonly TurnActivity[],
 ): boolean {
+  return resolveRecordedActivity(reference, did)?.succeeded === true;
+}
+
+/**
+ * The event a reference resolved against, and whether that event succeeded.
+ *
+ * Resolving and succeeding are one step on purpose. A resolver that only proves the turn touched
+ * what the claim names certifies the opposite of its own record: a worker that ran the tests, watched
+ * them fail and wrote "all tests pass" cited something the turn really did. So the answer is not
+ * "the turn has an event that names this" but "the event that names this is one that succeeded", and
+ * the pair comes back so the reader sees which event that was.
+ */
+export function resolveRecordedActivity(
+  reference: string,
+  did: readonly TurnActivity[],
+): ResolvedEvidence | undefined {
   const named = reference.trim().toLowerCase();
   // A reference has to look like a fact: a path, a command, or a line with something in it. A bare
   // word names nothing the record could contain, and refusing it here is what stops "step" from
   // being evidence.
-  if (!/[./]/.test(named) && !named.includes(' ')) return false;
-  return did.some((event) =>
-    [event.detail, event.summary]
-      .filter((value): value is string => typeof value === 'string')
-      .some((value) => value.toLowerCase().includes(named)),
+  if (!/[./]/.test(named) && !named.includes(' ')) return undefined;
+  const matched = did.filter((event) => namesEvent(event, named));
+  if (!matched.length) return undefined;
+  // Any match that succeeded is enough: the same command run red and then green is a worker that
+  // fixed its own failure, and the rerun is what the claim is about. What is not enough is a
+  // success somewhere else in the turn, which is why the search is over the matches.
+  const succeeded = matched.find((event) => eventSucceeded(event, did));
+  const chosen = succeeded ?? matched[0]!;
+  return {
+    reference: reference.trim(),
+    detail: eventDetail(chosen),
+    outcome: eventOutcome(chosen, did),
+    succeeded: succeeded !== undefined,
+  };
+}
+
+/** The strings a reference may match: the recorded detail, the summary, and the command it ran. */
+function namesEvent(event: TurnActivity, named: string): boolean {
+  return [event.detail, event.summary, event.command?.command].some(
+    (value) => typeof value === 'string' && value.toLowerCase().includes(named),
   );
+}
+
+/**
+ * Whether one recorded event ended in success, as the row's own fields say it. Never the prose in
+ * `outcome`: that is the call's output, redacted, flattened and capped at 500 characters, with no
+ * vocabulary to check, so a check on it would be parsing a sentence one layer down - the thing this
+ * resolver exists to stop.
+ *
+ * A command is a success only at exit code 0. The row that carries the command line is the start row
+ * and the exit code is on the completion, so the two are read together by call id: the start of a
+ * command whose completion exited 0 is that success, and a command with no exit code on either row
+ * is not a success, because nothing recorded that it worked. A non-command event - a file write -
+ * carries no structured success in the row at all, so it stays presence-only: that is the limit this
+ * gate names rather than papers over.
+ */
+function eventSucceeded(event: TurnActivity, did: readonly TurnActivity[]): boolean {
+  if (!event.command) return true;
+  return exitCodeOf(event, did) === 0;
+}
+
+/** The exit code a command's rows recorded, from the completion that shares its call id. */
+function exitCodeOf(event: TurnActivity, did: readonly TurnActivity[]): number | undefined {
+  if (event.command?.exitCode !== undefined) return event.command.exitCode;
+  if (!event.callId) return undefined;
+  return did.find(
+    (other) =>
+      other !== event && other.callId === event.callId && other.command?.exitCode !== undefined,
+  )?.command?.exitCode;
+}
+
+/** What the reader is shown as the fact: the recorded detail, the command, or the summary, in that order. */
+function eventDetail(event: TurnActivity): string {
+  return event.detail ?? event.command?.command ?? event.summary;
+}
+
+/** How the event ended, in the one line a reader can check against the claim above it. */
+function eventOutcome(event: TurnActivity, did: readonly TurnActivity[]): string {
+  if (event.command) {
+    const exitCode = exitCodeOf(event, did);
+    return exitCode === undefined ? 'exit unknown' : `exit ${exitCode}`;
+  }
+  const recorded = event.outcome?.trim();
+  return recorded ? recorded : 'no outcome recorded';
 }
