@@ -105,8 +105,31 @@ try {
     );
 
   // One message, from the composer a person uses, and the reply has to be the road's own model.
+  //
+  // Ready is a fact about the model, not about the page: the first run on a clean runner printed
+  // ready at 27,697 ms and then threw "no composer on screen", so the composer is not there the
+  // instant the model is. Waiting for it here separates the two questions - whether the composer
+  // arrives, and how long it takes - from whether the model answers, which is what this runner is
+  // for. The wait is bounded and it reports which one it was.
   const typedAt = Date.now();
-  await browser.typeMessage(prompt);
+  const composerBudgetMs = Number(process.env.FIRST_RUN_COMPOSER_WAIT_MS ?? 60_000);
+  let waitedForComposer = 0;
+  for (;;) {
+    try {
+      await browser.typeMessage(prompt);
+      break;
+    } catch (error) {
+      if (!/no composer on screen/.test(String(error?.message))) throw error;
+      if (Date.now() - typedAt > composerBudgetMs)
+        throw new Error(
+          `the composer was still absent ${Math.round((Date.now() - typedAt) / 1000)}s after the model was ready; ` +
+            'that is the page, not the model',
+        );
+      waitedForComposer = Date.now() - typedAt;
+      await settle(500);
+    }
+  }
+  if (waitedForComposer > 0) say(`composer appeared ${waitedForComposer} ms after ready`);
   await browser.submitMessage();
   let bubble = null;
   while (Date.now() - typedAt < 120_000) {
