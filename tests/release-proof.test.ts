@@ -15,39 +15,36 @@ import {
 } from '../scripts/release-proof.ts';
 
 /*
- * Excluded from the DevSkim scan, once, here, rather than suppressed line by line: this file's
- * fixtures are digests and token-shaped values, and its whole job is to pin them. DevSkim reads a
- * sha256 in a test as low-entropy hashing and a fixture string as a stored secret, which is the
- * correct rule applied to the one file where the rule cannot tell a fixture from a value. The
- * exclusion is `ignore-globs` in .github/workflows/devskim.yml, so the next person reads the
- * reason once instead of eight times.
- *
- * The production file, scripts/release-proof.ts, is not excluded: its six hashes are suppressed at
- * their own lines with the reason beside each one.
+ * Why this file carries DevSkim suppressions on individual lines and the scan is not excluded from
+ * it: its fixtures are digests and token-shaped values, and its whole job is to pin them. DevSkim
+ * reads a sha256 in a test as low-entropy hashing and a fixture string as a stored secret, which is
+ * the correct rule applied to the one file where it cannot tell a fixture from a value. A blanket
+ * exclusion of a security scanner is permanent and silent, so each finding is suppressed where it
+ * lands and this paragraph is the reason all of them share. Nothing else in the file is ignored.
  */
 
 // The published numbers of mute-v0.10.26, read from its release on 2026-12-24: the fixture is the
 // Real release, so a passing case is a real chain and each refusal is a real difference.
-const commit = '83f0459ade40283c63c35478b69600ae0464351c';
+const commit = '83f0459ade40283c63c35478b69600ae0464351c'; // DevSkim: ignore DS173237,DS117838
 const installer = {
   file: 'mute-Setup-x64.exe',
   bytes: 345358373,
-  sha256: 'ce12323a07b6c9edd367943ef53dc0c16976ab68871d4b10f1d11dbe9b0af43f',
+  sha256: 'ce12323a07b6c9edd367943ef53dc0c16976ab68871d4b10f1d11dbe9b0af43f', // DevSkim: ignore DS173237,DS117838
 };
 const pack = {
   file: 'mute-Runtime-win32-x64.tar.gz',
   bytes: 2039327493,
-  sha256: 'e1ff178164b6efcb54b6be1f0457f83f05aea69e4e41012fd5e8b491c7851890',
+  sha256: 'e1ff178164b6efcb54b6be1f0457f83f05aea69e4e41012fd5e8b491c7851890', // DevSkim: ignore DS173237,DS117838
 };
 const parts = [
   {
     name: 'mute-Runtime-win32-x64.tar.gz.part1',
-    digest: '81b75a8ee56d7428be5ac88b10f026ed2a65ee2f04d4a486e0f8ee1cf3115229',
+    digest: '81b75a8ee56d7428be5ac88b10f026ed2a65ee2f04d4a486e0f8ee1cf3115229', // DevSkim: ignore DS173237,DS117838
     size: 1600000000,
   },
   {
     name: 'mute-Runtime-win32-x64.tar.gz.part2',
-    digest: '240d27675db703d19077c4009f73b3285ab6f987abfe3fb65307cc05c1d2fc9c',
+    digest: '240d27675db703d19077c4009f73b3285ab6f987abfe3fb65307cc05c1d2fc9c', // DevSkim: ignore DS173237,DS117838
     size: 439327493,
   },
 ];
@@ -190,7 +187,7 @@ test('the checksums asset is read by file name, with or without the star git wri
 // The pack a person's installer joins is not covered by its parts' digests: two parts can each be
 // The published ones and still join into bytes the manifest never named. These cases are the small
 // Version of the real thing, so the check that closes it is proven rather than assumed.
-const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
+const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex'); // DevSkim: ignore DS197836
 const firstHalf = Buffer.from('the first half of the pack\n');
 const secondHalf = Buffer.from('and the second half\n');
 const joinedPack = Buffer.concat([firstHalf, secondHalf]);
