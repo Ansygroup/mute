@@ -1103,6 +1103,13 @@ export function registerFreeTierGateway(
     );
 
     const attempted: string[] = [];
+    /*
+     * The person's stop aborts the request they are waiting on. Without this the gateway only ever
+     * stops waiting on its own clock, so the stop control ends the turn while the road keeps
+     * generating for nobody - a cancel that does not cancel, which is worse than no control at all.
+     */
+    const clientGone = new AbortController();
+    reply.raw.once('close', () => clientGone.abort());
     // Set when the last road was the model on this computer and it reasoned without answering, so
     // the reply names the cause instead of saying a service was busy.
     let localReasonedNoAnswer = false;
@@ -1249,7 +1256,10 @@ export function registerFreeTierGateway(
           method: 'POST',
           headers: authHeaders(route.key.secret, route.provider),
           body: JSON.stringify(sentBody),
-          signal: AbortSignal.timeout(route.provider.attemptTimeoutMs ?? attemptTimeoutMs),
+          signal: AbortSignal.any([
+            AbortSignal.timeout(route.provider.attemptTimeoutMs ?? attemptTimeoutMs),
+            clientGone.signal,
+          ]),
         });
         status = upstream.status;
         const retryAfter = upstream.headers.get('retry-after');
