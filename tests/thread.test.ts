@@ -323,13 +323,17 @@ test(
             1,
           );
         } finally {
-          await db.pool.query('DELETE FROM messages WHERE thread_id=$1', [expiredThread]);
-          await db.pool.query('DELETE FROM turn_events WHERE turn_id=ANY($1::uuid[])', [ids]);
-          await db.pool.query('DELETE FROM turns WHERE thread_id=$1', [expiredThread]);
-          await db.pool.query('DELETE FROM threads WHERE id=$1 AND id<>$2', [
-            expiredThread,
-            (await thread.activeThread(db.pool)).id,
+          /*
+           * Only what this case made. The thread is the owner's live one, so deleting by thread_id
+           * would take every other case's rows with it and the subtests after this one would run
+           * against an empty thread - a green that depends on this case being last.
+           */
+          await db.pool.query('DELETE FROM messages WHERE id=$1 OR turn_id=ANY($2::uuid[])', [
+            answer,
+            ids,
           ]);
+          await db.pool.query('DELETE FROM turn_events WHERE turn_id=ANY($1::uuid[])', [ids]);
+          await db.pool.query('DELETE FROM turns WHERE id=ANY($1::uuid[])', [ids]);
         }
       },
     );
