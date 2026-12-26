@@ -133,6 +133,12 @@ function browserText(args: Record<string, unknown>) {
 export function moneyGate(action: string, args: Record<string, unknown>): GateHit | undefined {
   if (isAnyOf(action, moneyActions))
     return { gate: 'money', reason: `${action} spends or commits money.` };
+  // The list is names someone has to remember to extend; the words are the check that does not
+  // depend on that. An action named pay_invoice spends money whether or not anybody added it, and
+  // the underscore is why a word boundary cannot see it, so the words are read against the bare
+  // name with its underscores turned into spaces.
+  if (moneyWords.some((pattern) => pattern.test(bareAction(action).replaceAll('_', ' '))))
+    return { gate: 'money', reason: `${action} spends or commits money.` };
   if (
     ('amount' in args || 'amountMinor' in args || 'price' in args) &&
     ('currency' in args || 'card' in args)

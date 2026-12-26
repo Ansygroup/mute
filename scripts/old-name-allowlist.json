@@ -1562,8 +1562,8 @@
   },
   {
     "path": "tests/money-gate-spellings.test.ts",
-    "count": 14,
-    "reason": "the fixture is the pairs themselves: it asserts that the old and new spellings of the same money action are the same action, so it cannot be written without both"
+    "count": 16,
+    "reason": "the fixture is the pairs themselves: it asserts that the old and new spellings of the same money action are the same action, including the off-list pay_invoice cases, so it cannot be written without both"
   },
   {
     "path": "tests/permission-rules.test.ts",

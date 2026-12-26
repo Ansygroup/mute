@@ -32,6 +32,11 @@ test('every money action is money under either spelling', () => {
   }
 });
 
+test('an action named off the list still reaches the gate when its words say money', () => {
+  for (const action of ['NOD_pay_invoice', 'MUTE_pay_invoice', 'NOD_checkout_cart', 'MUTE_buy_now'])
+    assert.equal(moneyGate(action, {})?.gate, 'money', `${action} was not read as money`);
+});
+
 test('a non-money action is not money under either spelling', () => {
   for (const action of [
     'NOD_memory_save',
