@@ -243,7 +243,7 @@ export function proveRelease(input: ReleaseInput): string[] {
     `runtime pack ${manifest.runtime.sha256} (${manifest.runtime.bytes} bytes in ${parts.length || 1} part(s))`, // DevSkim: ignore DS197836
     joinedChecked
       ? `the parts on this machine join to ${manifest.runtime.sha256}, which is the pack the manifest names` // DevSkim: ignore DS197836
-      : `the joined pack was NOT hashed here: a sha256 cannot be computed from the parts' digests, and this run did not read the bytes. The installer hashes the pack after it joins it, so a pack that joins to the wrong bytes fails at install rather than here. Pass --parts <dir> or --runtime <file> to close it.`,
+      : `the joined pack was NOT hashed here: a sha256 cannot be computed from the parts' digests, and this run did not read the bytes. The installer hashes the pack after it joins it, so a pack that joins to the wrong bytes fails at install rather than here. Pass --parts <dir> or --runtime <file> to close it.`, // DevSkim: ignore DS197836
     'SHA256SUMS and the manifest agree with each other and with the bytes GitHub holds',
   ];
 }
