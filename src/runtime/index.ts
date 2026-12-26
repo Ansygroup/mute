@@ -26,6 +26,7 @@ import { admittedFailures, judgeReply, writtenPaths } from '../shared/action-cla
 import { splitQuestion } from '../shared/answer-choices.ts';
 import type { OutputEvidence } from '../shared/output-rules.ts';
 import { claimsCompletion } from '../shared/output-rules.ts';
+import { requestedLocaleForReplyLanguage } from '../shared/reply-locale.ts';
 import type { Claim } from '../shared/corrections.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
@@ -345,6 +346,8 @@ function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
 export interface ReplyGate {
   record(tool: string, output: unknown): void;
   check(text: string, plain: boolean, retryable?: boolean): string;
+  /** The locale this turn's reply was requested in; undefined clears it (fail open). */
+  setRequestedLocale?(locale: string | undefined): void;
 }
 
 const MEMORY_SELECT_BOX_MS = 2_000;
@@ -1682,6 +1685,7 @@ export function createAgentRuntime(dependencies: {
           if (memory.note) text = `${withoutSaveClaim(text)}\n\n${memory.note}`;
           const gate = gateFor(context.threadId);
           if (!gate) return text;
+          gate.setRequestedLocale?.(requestedLocaleForReplyLanguage(context.replyLanguage));
           try {
             return gate.check(text, true, true);
           } catch (error) {
