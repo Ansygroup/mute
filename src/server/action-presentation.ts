@@ -524,6 +524,41 @@ export function recordedAction(action: string, target?: string | null) {
   return { label: recordedTitle(action), ...(target ? { target } : {}) };
 }
 
+/*
+ * What the target of an app action names, read from that action's own arguments.
+ *
+ * A target is not a description: it is written into the earlier-actions ledger and the receipt, and
+ * a stored one has to keep naming the action it recorded. So it reads its own keys, in the order
+ * and with the join rows already hold, and never the fields the card shows - a field added for the
+ * owner to read moved every stored target once already, when the account line reached a target as
+ * Unknown.
+ */
+const targetKeys: string[][] = [
+  ['recipient_email', 'to', 'extra_recipients'],
+  ['cc'],
+  ['bcc'],
+  ['channel'],
+  ['subject'],
+];
+
+function targetContent(action: string, args: Record<string, unknown>) {
+  if (!args || typeof args !== 'object' || Array.isArray(args)) return '';
+  /* A workspace command is approved as the line it runs, so the line is what the target names. */
+  if (action === 'NOD_workspace_command')
+    return typeof args.command === 'string' ? args.command.trim() : '';
+  /*
+   * A connected call carries a payload this cannot read, so it names no target of its own and keeps
+   * having none. Naming one from a payload key would be a guess about what the call does.
+   */
+  if (/^(NOD_|CONNECTED_|mcp__)/.test(action)) return '';
+  return targetKeys
+    .flatMap((keys) => {
+      const value = listed(keys.flatMap((key) => words(args[key])));
+      return value ? [value] : [];
+    })
+    .join(' · ');
+}
+
 export function actionTarget(
   action: string,
   args: Record<string, unknown>,
@@ -598,9 +633,7 @@ export function actionTarget(
             )
           : []),
       ]);
-    return approvalContent(action, args)
-      .fields?.map((field) => field.value)
-      .join(' · ');
+    return targetContent(action, args);
   })()?.trim();
   return target ? target.slice(0, 300) : undefined;
 }

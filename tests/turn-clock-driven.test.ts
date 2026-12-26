@@ -45,18 +45,27 @@ test(
 
     // The clock the turn arms its wall-clock timer with. Firing it is what thirty minutes would do.
     const wallClockLimitMs = 30 * 60_000;
-    const armed: Array<{ afterMs: number; fire: () => void }> = [];
+    const armed: Array<{ afterMs: number; fire: () => void; handle: NodeJS.Timeout }> = [];
     const fakeClock = {
       setTimeout: ((callback: () => void, ms?: number) => {
-        armed.push({ afterMs: Number(ms), fire: callback });
-        return {
+        const handle = {
           unref() {},
           ref() {},
           hasRef: () => false,
           refresh: () => {},
           [Symbol.toPrimitive]: () => 0,
         } as unknown as NodeJS.Timeout;
+        armed.push({ afterMs: Number(ms), fire: callback, handle });
+        return handle;
       }) as typeof setTimeout,
+      // The turn disarms its timer when it settles, so the stub carries the other half of the pair:
+      // disarming takes the timer out of the list, which is what stops a later fire from reaching a
+      // turn that has already ended. A no-op here left the fired timer in the list and the clock case
+      // failed on a row the sweep had already settled.
+      clearTimeout: ((handle?: NodeJS.Timeout) => {
+        const at = armed.findIndex((timer) => timer.handle === handle);
+        if (at !== -1) armed.splice(at, 1);
+      }) as typeof clearTimeout,
     };
 
     // What the turn's work does when the abort reaches it: one case rejects, the other never settles.
@@ -161,7 +170,15 @@ test(
       async () => (await row(stuckTurn)).stop_reason === 'runtime_limit',
       'the clock fired and nothing wrote its reason on the second row.',
     );
-    assert.equal((await row(stuckTurn)).status, 'running');
+    // The clock settles its own row, so this one is already terminal here and the sweep below must
+    // not be what makes it so: that is #1499's whole point, and the case used to expect 'running',
+    // which was the pre-#1499 behaviour (running until the lease sweep at sixty seconds).
+    const settledByClock = await row(stuckTurn);
+    assert.equal(settledByClock.status, 'failed');
+    assert.ok(
+      settledByClock.error?.startsWith(runtimeLimitText(wallClockLimitMs)),
+      `the clock did not settle the row itself: ${settledByClock.error}`,
+    );
     // What sixty seconds of no renewal would do, without waiting the sixty seconds.
     await db.pool.query(`UPDATE turns SET lease_expires_at=now()-interval '1 second' WHERE id=$1`, [
       stuckTurn,
