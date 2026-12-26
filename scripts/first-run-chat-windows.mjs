@@ -598,13 +598,35 @@ try {
    * src/web/pages/chat.tsx:3118 hands the composer to decide whether a send is allowed at all. It is
    * state the app reads, not a sentence it prints.
    */
-  const configured = Boolean(
-    await browser
+  const ready = () =>
+    browser
       .evaluate(
         `(async () => { try { const s = await (await fetch('/api/state')).json(); return Boolean(s && s.configuration && s.configuration.llmReady); } catch { return false; } })()`,
       )
-      .catch(() => false),
-  );
+      .catch(() => false);
+  let configured = Boolean(await ready());
+  /*
+   * #62 found the app on the local-model road - "Mute is setting up a model on this computer" - with
+   * no card to press and no provider to answer, because a packaged install prepares its own model
+   * before anything else. That road is a download and a build inside a job with its own ceiling, so
+   * a green that depends on how fast a runner downloads is a green that will flake and then be
+   * ignored. Take the provider road deliberately, the same way the Linux check does: the account's
+   * own freeTier switch, which is one PATCH (src/server/account.ts:12-20), then wait for the app to
+   * say it can answer. The local road has no first-run coverage and that gap is recorded separately.
+   */
+  if (!configured) {
+    const patched = await browser.patchAccount({ freeTier: true }).catch(() => false);
+    if (patched) {
+      say(
+        'first run: the app was on the local-model road, so the account was put on the provider road',
+      );
+      await browser.reload();
+      for (let attempt = 0; attempt < 120 && !configured; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        configured = Boolean(await ready());
+      }
+    }
+  }
   if (configured) say('first run: the app reports llmReady, so the key screens are skipped');
   const keyScreens = new Set([
     'the key screen opens Settings > Models',
