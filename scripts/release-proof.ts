@@ -240,10 +240,10 @@ export function proveRelease(input: ReleaseInput): string[] {
     `installer ${manifest.installer.sha256} (${manifest.installer.bytes} bytes)`,
     // DevSkim: ignore DS197836 - integrity digest over published pack bytes, not a low-entropy input.
     `runtime pack ${manifest.runtime.sha256} (${manifest.runtime.bytes} bytes in ${parts.length || 1} part(s))`,
+    // DevSkim: ignore DS197836 - integrity digest over published pack bytes, not a low-entropy input.
     joinedChecked
       ? `the parts on this machine join to ${manifest.runtime.sha256}, which is the pack the manifest names`
-      : // DevSkim: ignore DS197836 - integrity digest over published pack bytes, not a low-entropy input.
-        `the joined pack was NOT hashed here: a sha256 cannot be computed from the parts' digests, and this run did not read the bytes. The installer hashes the pack after it joins it, so a pack that joins to the wrong bytes fails at install rather than here. Pass --parts <dir> or --runtime <file> to close it.`,
+      : `the joined pack was NOT hashed here: a sha256 cannot be computed from the parts' digests, and this run did not read the bytes. The installer hashes the pack after it joins it, so a pack that joins to the wrong bytes fails at install rather than here. Pass --parts <dir> or --runtime <file> to close it.`,
     'SHA256SUMS and the manifest agree with each other and with the bytes GitHub holds',
   ];
 }
@@ -365,9 +365,9 @@ function main(): number {
     const runtimePath = argument(argv, 'runtime');
     const partsDirectory = argument(argv, 'parts');
     const packFile = record(record(manifest)?.runtime)?.file;
+    // DevSkim: ignore DS197836 - integrity digest over published pack bytes, not a low-entropy input.
     const joined = runtimePath
-      ? // DevSkim: ignore DS197836 - integrity digest over published pack bytes, not a low-entropy input.
-        { bytes: statSync(runtimePath).size, sha256: digestOf(runtimePath) }
+      ? { bytes: statSync(runtimePath).size, sha256: digestOf(runtimePath) }
       : partsDirectory && typeof packFile === 'string'
         ? joinedDigestOf(packedParts(partsDirectory, packFile))
         : undefined;
