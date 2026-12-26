@@ -121,6 +121,56 @@ test('the empty road is recorded as a failure, with its own reason and a cooldow
   delete process.env.B_KEY;
 });
 
+test('a first token past the shared ceiling is not a failover when the road allows it', async (t) => {
+  /*
+   * The defect, measured 2026-12-26 on run 51971840621: the local 4B model's first token arrived at
+   * 30,012 ms and the chain failed it over at 8,005 ms, 22 seconds before it would have answered.
+   * The road declares its own attempt ceiling; the first-content wait has to use that ceiling and
+   * not the shared eight-second one.
+   *
+   * Time is mocked here because the point is a wait longer than eight seconds and a real one would
+   * cost the suite eight seconds to prove a constant. The stream carries reasoning at once and its
+   * first content only after the clock has passed the shared ceiling, which is the shape that made
+   * the keyless turn fail.
+   */
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  process.env.B_KEY = 'key-b';
+  const startedAt = Date.now();
+  const slow: FreeProvider = { ...A, attemptTimeoutMs: 150_000 };
+  const fetchFn = (async () =>
+    new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(encoder.encode(line({ reasoning_content: 'thinking about it' })));
+          const push = () => {
+            if (Date.now() - startedAt < 9_000) {
+              setTimeout(push, 1_000);
+              return;
+            }
+            controller.enqueue(encoder.encode(line({ content: 'Tripoli' })));
+            controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+            controller.close();
+          };
+          setTimeout(push, 1_000);
+        },
+      }),
+      { status: 200, headers: { 'content-type': 'text/event-stream' } },
+    )) as unknown as typeof fetch;
+
+  const { app } = gateway([slow], fetchFn);
+  const pending = ask(app);
+  for (let tick = 0; tick < 20; tick++) {
+    await new Promise((resolve) => setImmediate(resolve));
+    t.mock.timers.tick(1_000);
+  }
+  const response = await pending;
+  t.mock.timers.reset();
+  assert.equal(response.statusCode, 200);
+  assert.ok(response.body.includes('Tripoli'), 'the answer after the shared ceiling arrived');
+  await app.close();
+  delete process.env.B_KEY;
+});
+
 test('reasoning that is followed by content passes through, and is not called empty', async () => {
   process.env.B_KEY = 'key-b';
   const asked: string[] = [];
