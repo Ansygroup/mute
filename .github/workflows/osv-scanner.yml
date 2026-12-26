@@ -26,23 +26,25 @@ permissions:
   security-events: write
   # Read commit contents
   contents: read
+  # The reusable workflow's own job declares actions: read, and a callee job that asks for a
+  # permission the caller does not grant fails the run at startup - which is what "startup_failure"
+  # with no job in it meant here.
+  actions: read
 
 jobs:
   scan-scheduled:
     if: ${{ github.event_name == 'push' || github.event_name == 'schedule' }}
-    uses: 'google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@fdde4934242abe4019a075c117e8a772aa41ba63' # v1.7.1
+    uses: 'google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@b063649de1d90608953d3544d68935524358a428' # v2.8.1
     with:
       # Example of specifying custom arguments
       scan-args: |-
         -r
-        --skip-git
         ./
   scan-pr:
     if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
-    uses: 'google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@fdde4934242abe4019a075c117e8a772aa41ba63' # v1.7.1
+    uses: 'google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@b063649de1d90608953d3544d68935524358a428' # v2.8.1
     with:
       # Example of specifying custom arguments
       scan-args: |-
         -r
-        --skip-git
         ./
