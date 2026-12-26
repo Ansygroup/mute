@@ -421,7 +421,7 @@ try {
         return Boolean(control) && !control.disabled;
       })()`),
     );
-    await browser.evaluate(`(async () => {
+    const armed = await browser.evaluate(`(async () => {
       const ctx = new AudioContext();
       await ctx.resume();
       const bytes = Uint8Array.from(atob(${JSON.stringify(audio)}), (ch) => ch.charCodeAt(0));
@@ -432,7 +432,45 @@ try {
       find().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'mouse', button: 0, buttons: 1 }));
       const deadline = performance.now() + 12000;
       while (find()?.getAttribute('aria-pressed') !== 'true') {
-        if (performance.now() > deadline) throw new Error('Push to talk never started recording.');
+        if (performance.now() > deadline) {
+          // Never armed. Say what the app was showing instead of only that the press did not take:
+          // which control was there, whether it was the dictation button or the recorder beside it,
+          // what the app's own words were, and what the endpoints it depends on answered.
+          const control = find();
+          const asked = async (path) => {
+            try {
+              const response = await fetch(path);
+              return { status: response.status, body: await response.json() };
+            } catch (failure) {
+              return { error: String(failure) };
+            }
+          };
+          return {
+            armed: false,
+            control: control
+              ? {
+                  label: control.getAttribute('aria-label'),
+                  description: control.getAttribute('aria-description'),
+                  pressed: control.getAttribute('aria-pressed'),
+                  disabled: control.disabled,
+                  classes: control.className,
+                  recordMode: control.hasAttribute('aria-haspopup'),
+                }
+              : null,
+            recordButtons: [
+              ...document.querySelectorAll('.composer-right button.record-button'),
+            ].map((button) => ({
+              label: button.getAttribute('aria-label'),
+              pressed: button.getAttribute('aria-pressed'),
+              classes: button.className,
+            })),
+            mediaRecorder: typeof MediaRecorder,
+            mediaDevices: typeof navigator.mediaDevices,
+            transcription: await asked('/api/transcription/status'),
+            speech: await asked('/api/speech'),
+            configuration: await asked('/api/configuration'),
+          };
+        }
         await new Promise((resolve) => setTimeout(resolve, 25));
       }
       const source = ctx.createBufferSource();
@@ -443,7 +481,18 @@ try {
         find()?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse', button: 0 }));
       };
       source.start(0, 0.83, 2.87);
+      return { armed: true };
     })()`);
+    // The press has to arm the control before a word is played into it, and when it does not, the
+    // page's own answer is the evidence. The browser's console and exceptions come from the driver,
+    // because an unhandled rejection inside the app never reaches the page's own DOM.
+    if (!armed || armed.armed !== true)
+      assert.fail(
+        'Push to talk never started recording. The page said: ' +
+          JSON.stringify(armed) +
+          ' and the browser said: ' +
+          JSON.stringify(browser.met?.().problems ?? []),
+      );
     const phrase = /ك[أا]س\s+العرب/u;
     const text = await waitFor(
       'new Arabic words in the composer',
