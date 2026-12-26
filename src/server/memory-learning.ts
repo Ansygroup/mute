@@ -8,6 +8,7 @@ import { applyOps, type Rejection } from './memory-ops.ts';
 import { localTimestamp } from '../shared/date-locale.ts';
 import { indexLayout, unsafe } from './memory-tree.ts';
 import { withdrawnSql } from './turn-chain.ts';
+import { actionSpellingsSql } from '../shared/action-spelling.ts';
 import type { MemoryService } from './memory.ts';
 import type { WorkConsumers } from './work-admission.ts';
 import type { CaptureAnalytics } from './analytics.ts';
@@ -26,7 +27,7 @@ const ownerText = `SELECT m.id,m.text,${utc('m.created_at')} AS at,(SELECT time_
     WHERE offer.owner_id=m.owner_id AND offer.thread_id=m.thread_id AND offer.suggestions IS NOT NULL AND task->>'title'=m.text)`;
 export const learnableText = `${ownerText} AND m.attachments='[]'::jsonb AND NOT ${withdrawnSql('m')}
   AND m.created_at<=now()-interval '10 minutes'
-  AND NOT EXISTS (SELECT 1 FROM approvals a WHERE a.owner_id=m.owner_id AND a.source_message_id=m.id AND a.action='NOD_memory_save')`;
+  AND NOT EXISTS (SELECT 1 FROM approvals a WHERE a.owner_id=m.owner_id AND a.source_message_id=m.id AND a.action IN (${actionSpellingsSql('NOD_memory_save')}))`;
 type OwnerText = { id: string; text: string; at: string; zone: string | null };
 const numbered = (messages: OwnerText[]) =>
   messages.map((message, index) => ({

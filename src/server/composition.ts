@@ -3,6 +3,7 @@ import { createReceipts, receiptEvidence, receiptTerms } from './receipt.ts';
 import { spawn } from 'node:child_process';
 import { transaction } from './transaction.ts';
 import { runProcess } from '../providers/process.ts';
+import { adoptPreviousTrees } from '../providers/home.ts';
 import { DeskDiveSession } from '../providers/deskdive/session.ts';
 import { createTurnMeter } from './turn-meter.ts';
 import {
@@ -513,6 +514,12 @@ export function createDefaultAdapters(
    */
   const localRefusal = localWorkspaceRefusal(env);
   if (localRefusal) throw new Error(localRefusal);
+  /*
+   * Before an adapter can look for a model on this computer: a tree that is only under the previous
+   * root is moved into the current one, once. Without this an install that has the model reads
+   * itself as uninstalled and downloads several gigabytes again over the owner's connection.
+   */
+  adoptPreviousTrees();
   const browserProjects = new Map<string, string>();
   /*
    * The model on this computer announces its own phase changes: one refresh for the screens that read

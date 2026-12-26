@@ -1,5 +1,5 @@
 import type { ModelReview } from '../ports/decisions.ts';
-import { bareAction, isAnyOf, sameAction } from '../shared/action-spelling.ts';
+import { bareAction, isAnyOf, isOwnAction, sameAction } from '../shared/action-spelling.ts';
 
 export type GateName = 'money' | 'privacy' | 'honesty' | 'irreversible';
 
@@ -144,7 +144,7 @@ export function moneyGate(action: string, args: Record<string, unknown>): GateHi
     ('currency' in args || 'card' in args)
   )
     return { gate: 'money', reason: 'The action carries an amount with a currency or card.' };
-  const haystack = action === 'NOD_browser' ? browserText(args) : `${action} ${text(args)}`;
+  const haystack = sameAction(action, 'NOD_browser') ? browserText(args) : `${action} ${text(args)}`;
   if (moneyWords.some((pattern) => pattern.test(haystack)))
     return {
       gate: 'money',
@@ -159,17 +159,17 @@ export function moneyGate(action: string, args: Record<string, unknown>): GateHi
 }
 
 export function privacyGate(action: string, args: Record<string, unknown>): GateHit | undefined {
-  if (action === 'NOD_bug_report_send')
+  if (sameAction(action, 'NOD_bug_report_send'))
     return { gate: 'privacy', reason: 'A bug report leaves this Mute.' };
-  if (action === 'NOD_voice_call')
+  if (sameAction(action, 'NOD_voice_call'))
     return { gate: 'privacy', reason: 'A call shares content with another person.' };
-  if (action === 'NOD_workspace_command') {
+  if (sameAction(action, 'NOD_workspace_command')) {
     const command = text(args.command);
     return commandSends.some((pattern) => pattern.test(command))
       ? { gate: 'privacy', reason: 'The command sends workspace data to another host.' }
       : undefined;
   }
-  if (action === 'NOD_browser') {
+  if (sameAction(action, 'NOD_browser')) {
     const command = (args.command ?? {}) as { action?: unknown };
     if (args.step === 'upload' || command.action === 'upload')
       return { gate: 'privacy', reason: 'The browser step uploads a file.' };
@@ -185,7 +185,10 @@ export function privacyGate(action: string, args: Record<string, unknown>): Gate
       return { gate: 'privacy', reason: 'The browser step submits typed data to a website.' };
     return undefined;
   }
-  if (action.startsWith('NOD_')) return undefined;
+  // One of our own actions, already decided above. Asked of either spelling: a renamed action used
+  // to fall past this line and be called a send by the generic rule below, which is why a standing
+  // rule under the old spelling stopped covering a call under the new one.
+  if (isOwnAction(action)) return undefined;
   if (action.startsWith('LOCAL_FILES_') || action.startsWith('COMPUTER_')) {
     return sendVerbs.test(action)
       ? { gate: 'privacy', reason: `${action} sends data.` }
