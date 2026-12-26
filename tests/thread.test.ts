@@ -994,7 +994,7 @@ test(
             'the row does not say the turn was stopped for a loop',
           );
           // The next turn carries the warning, which is the half the model reads.
-          await thread.submitUserMessage('Synthetic follow-up after the stop');
+          const followUpTurn = await thread.submitUserMessage('Synthetic follow-up after the stop');
           await waitFor(
             async () => prompts.some((line) => line.includes('Synthetic follow-up after the stop')),
             20_000,
@@ -1006,6 +1006,17 @@ test(
             /The same call kept failing in a row/,
             'the next turn was not told why the previous one stopped',
           );
+          /*
+           * The follow-up turn is left running by nothing: the fixture is one thread, and a case
+           * that walks away from a live turn poisons the cases after it. This waits for the row
+           * to settle rather than assuming the assertion above was the end of the work.
+           */
+          await waitFor(async () => {
+            const status = (
+              await db.pool.query('SELECT status FROM turns WHERE id=$1', [followUpTurn.turnId])
+            ).rows[0]?.status;
+            return ['succeeded', 'failed', 'cancelled', 'waiting'].includes(status);
+          }, 20_000);
         },
       );
 
