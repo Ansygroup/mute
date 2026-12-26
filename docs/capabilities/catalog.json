@@ -287,7 +287,7 @@
       "test": "local-voice, voice-agent",
       "measurement": "2 tests in local-voice.test.ts and 1 reference in voice-agent.test.ts; no synthesis test",
       "spec": null,
-      "testCount": 36,
+      "testCount": 37,
       "tools": ["create_audio"]
     },
     {
