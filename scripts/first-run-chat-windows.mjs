@@ -633,6 +633,17 @@ try {
    * say it can answer. The local road has no first-run coverage and that gap is recorded separately.
    */
   if (!configured) {
+    /*
+     * This writes to the owner's account: `freeTier: true` is the switch the free-endpoint button
+     * makes, and it changes what the install answers with from then on. That is only acceptable
+     * because this check runs against a fresh, disposable install - release-verify installs the app
+     * on a runner and throws it away. Anything else that runs this file must decide that for itself,
+     * which is why the switch is named here and said out loud in the log rather than being a quiet
+     * side effect of the walk.
+     */
+    say(
+      'first run: flipping the account to the free tier (freeTier: true), which is safe only on a disposable install',
+    );
     const patched = await browser.patchAccount({ freeTier: true }).catch(() => false);
     if (patched) {
       say(
