@@ -18,6 +18,13 @@ on:
       - 'mute-v*'
   pull_request:
     paths:
+      # A dependency change reaches the installer: the packager unpacks the runtime with tar and
+      # builds the app from these manifests. Without them here, a lockfile bump could land with
+      # nothing ever building the thing it breaks, and the first build would be the tag.
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'desktop/package.json'
+      - 'desktop/pnpm-lock.yaml'
       - 'desktop/scripts/windows-installer.nsi'
       - 'desktop/scripts/build-windows.mjs'
       - 'desktop/scripts/release-tools.mjs'
