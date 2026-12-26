@@ -403,9 +403,11 @@ type ConfirmAction = {
 export interface ThreadDependencies {
   /**
    * The clock a turn's own timers read. A test advances it instead of waiting out a real wall
-   * clock; production passes nothing and gets setTimeout.
+   * clock; production passes nothing and gets the real one. Both halves are here on purpose: a seam
+   * that hands out timers without a way to clear them makes every stub partial, and the clearing
+   * below is the half a stub forgets.
    */
-  clock?: { setTimeout: typeof setTimeout };
+  clock?: { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout };
   proactivity?: (turn: TurnRef, signal: AbortSignal) => Promise<RuntimeContext['proactivity']>;
   analytics?: CaptureAnalytics;
   currentModel?: () => { provider: string; name: string; configured: boolean };
@@ -2906,9 +2908,9 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
   };
   const leaseTimer = setInterval(renewLease, turnHeartbeatMs);
   leaseTimer.unref();
-  const clock = dependencies.clock?.setTimeout ?? setTimeout;
+  const clock = dependencies.clock ?? { setTimeout, clearTimeout };
   let timedOut = false;
-  const wallClockTimer = clock(() => {
+  const wallClockTimer = clock.setTimeout(() => {
     timedOut = true;
     /*
      * The reason goes on the row here, while the thing that knows it is still holding it. The body
@@ -2917,6 +2919,26 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
      */
     void recordClockStop(turnId, fenceToken).catch((error) =>
       logFailure('turn_stop_reason_failed', error),
+    );
+    /*
+     * The clock settles the row itself, here, rather than leaving it to whoever notices the abort.
+     * abortTurns only signals the turn's controller, and work that ignores a signal never comes back,
+     * so waiting for the turn to notice leaves the row saying running until the lease expires and the
+     * sweep reads the reason above. finishTurn only updates a running row (`WHERE id=$1 AND
+     * status='running'`), so this settle and the turn's own later one cannot both write: the second
+     * finds no running row and does nothing. There is no lock here and none is needed.
+     */
+    void failTurn(turnId, dependencies.present, runtimeLimitText(turnMaxWallClockMs), {
+      expected: true,
+      failure: 'unknown',
+      stopCause: 'limit',
+    }).catch((error) =>
+      /*
+       * The row write and the line the owner reads share one transaction, so a failed settle took the
+       * line with it. The process log is what survives, and it names the turn so the row can be found
+       * and settled by hand.
+       */
+      logFailure('turn_clock_settle_failed', error, { turnId }),
     );
     abortTurns([turnId]);
   }, turnMaxWallClockMs);
@@ -4145,16 +4167,27 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       outcome = 'interrupted';
       return;
     }
+    /*
+     * The clock's own stop is settled first, and before any check on signal.aborted: a turn the clock
+     * stopped is not a turn the owner cancelled, and the shared post below can throw, which would have
+     * escaped this function with no row written at all.
+     *
+     * This only decides when the timer has not already written the row, which cannot happen while the
+     * timer's own settle above is in place - and no case outside this module can reach it, because the
+     * timer only exists inside this function. It stays so that the row cannot say cancelled or aborted
+     * when the clock is what stopped the turn, if the timer's settle ever moves or is removed.
+     */
+    if (timedOut) {
+      outcome = 'failed';
+      await failTurn(turnId, dependencies.present, runtimeLimitText(turnMaxWallClockMs), {
+        expected: true,
+        failure: 'unknown',
+        stopCause: 'limit',
+      }).catch(() => undefined);
+      return;
+    }
     if (shared.length) await post('', shared.splice(0)).catch(() => {});
     if (signal.aborted) {
-      if (timedOut) {
-        outcome = 'failed';
-        await failTurn(turnId, dependencies.present, runtimeLimitText(turnMaxWallClockMs), {
-          expected: true,
-          failure: 'unknown',
-        });
-        return;
-      }
       if (leaseLost) {
         outcome = 'interrupted';
         await failTurn(turnId, dependencies.present, interrupted, {
@@ -4291,7 +4324,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     }
   } finally {
     clearInterval(leaseTimer);
-    clearTimeout(wallClockTimer);
+    clock.clearTimeout(wallClockTimer);
     if (captured.size)
       try {
         const status = (
