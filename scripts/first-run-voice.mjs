@@ -354,6 +354,44 @@ try {
       .then((record) => /Chat window opened\./.test(record))
       .catch(() => false),
   );
+  /*
+   * A composer on screen is not the chat. windows-build #200 declared "reached the composer" at
+   * 20:31:38 while the app was still on its setup screen reading "Getting ready…": the editor was
+   * mounted behind the onboarding overlay, the runtime record had just said
+   * `Local runtime prepared. ms=105434`, and the press went to a composer that was not the chat's.
+   * Six minutes later the page was on "Choose a model to start chatting" with "Reconnecting…" and
+   * the transcript had nowhere to land, which the run reported as "Timed out waiting for new Arabic
+   * words in the composer" - a recorder failure it was not.
+   *
+   * So wait on the app's own answers before pressing anything. `settings.onboardingCompleted` from
+   * /api/account is the same field src/web/app.tsx:514 reads to decide whether to render the overlay
+   * at all; the startup record is the app's own account of its local runtime, and it has to say
+   * prepared and not failed.
+   */
+  const onboarded = () =>
+    browser
+      .evaluate(
+        `fetch('/api/account')
+          .then((response) => (response.ok ? response.json() : null))
+          .then((session) => session?.settings?.onboardingCompleted === true)
+          .catch(() => false)`,
+      )
+      .catch(() => false);
+  const startRecord = () => readFile(startupLog, 'utf8').catch(() => '');
+  // Not the open phase: that one stops at the launch step on purpose, and a voice wait must not be
+  // able to turn it red.
+  if (phase !== 'open') {
+    await waitFor('the app to finish onboarding', phase === 'fresh' ? 240_000 : 90_000, onboarded);
+    const record = await startRecord();
+    assert.ok(
+      /Local runtime prepared\./.test(record) && !/Local runtime failed\./.test(record),
+      `The app never recorded its local runtime as prepared. Last lines: ${record
+        .trim()
+        .split('\n')
+        .slice(-4)
+        .join(' | ')}`,
+    );
+  }
   if (phase === 'fresh') {
     assert.ok(
       walk.presses.some(({ label }) => /continue without a model/i.test(label)),
