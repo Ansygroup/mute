@@ -140,7 +140,7 @@ test('a failed request is counted and logged with its status', async () => {
   // Runner that took one millisecond longer.
   assert.match(
     logged[0]!,
-    /^\[call\] groq\.example\.test turn=- idx=- model=\? stream=no prompt_chars=2 first_delta=none total=\d+ms out_tokens=none out_chars=0 at=\S+ status=413 msgs=\[none\]$/,
+    /^\[call\] groq\.example\.test turn=- idx=- model=\? stream=no prompt_chars=2 first_delta=none total=\d+ms out_tokens=none in_tokens=none cache_read=none cache_write=none out_chars=0 at=\S+ status=413 msgs=\[none\]$/,
   );
   assert.equal(logged[1], '[request] groq.example.test failed 413 at 2 characters');
   assert.deepEqual(requestTallies.get('groq.example.test'), {
