@@ -997,6 +997,17 @@ export async function openBrowser({
       );
     },
     evaluate,
+    /*
+     * The document the driver is attached to, from the browser's own navigation events. A check that
+     * records `browser.url?.()` gets undefined when the method is missing, which reads in the log as
+     * `url: null` and was mistaken for a stale context for two runs. This is the real one.
+     */
+    url: () => documentUrl,
+    /* Take the app's own page again, for a check that comes back to the browser after a walk. */
+    async reattach() {
+      await attach(await appPage());
+      await enable();
+    },
     // The account is one PATCH away, which is the same write the free-endpoint button makes. A run
     // That reaches a screen without that button can still exercise the free tier instead of
     // Measuring a screen with no provider, and it records which road it took.

@@ -309,9 +309,25 @@ try {
      * and it read as a composer defect. Come back to the chat before every repeat, so each turn is
      * sent from the page a person would be looking at.
      */
+    /*
+     * The walk above leaves the browser on /memory, and the page it left can also be a document the
+     * driver is no longer attached to. Take the app's own page again before asking it anything, so
+     * every repeat starts from a session the driver holds rather than one the walk replaced.
+     */
+    await browser.reattach();
     await browser.navigate(`${origin}/#access=${key}`);
     await new Promise((done) => setTimeout(done, 1000));
-    record('turn-route', { turn, route: '/', url: browser.url?.() ?? null });
+    // The route is read from the page, not asserted: a literal here recorded `/` on a run that was
+    // on /memory, and the composer check below then failed for a reason the log did not name.
+    const here = await browser
+      .evaluate('({ path: location.pathname, ready: document.readyState })')
+      .catch(() => null);
+    record('turn-route', { turn, route: here?.path ?? null, url: browser.url?.() ?? null });
+    if (!here || here.path !== '/')
+      throw new Error(
+        `the chat is not the page on screen on turn ${turn}: the driver holds ` +
+          `${here?.path ?? 'no document'} (${browser.url?.() || 'no URL'}), and the chat is the page at /`,
+      );
     // "/clear" is the app's own way to start a fresh conversation, so every repeat is a first turn
     // In a cleared thread rather than a continuation that is easy to answer.
     //
@@ -345,10 +361,25 @@ try {
       return JSON.stringify({ circle, editor });
     })()`;
     let visible = { circle: false, editor: false };
-    for (let attempt = 0; attempt < 50 && !visible.circle && !visible.editor; attempt += 1) {
+    for (let attempt = 0; attempt < 100 && !visible.circle && !visible.editor; attempt += 1) {
       visible = JSON.parse(await browser.evaluate(visibleComposer));
       if (!visible.circle && !visible.editor)
         await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    /*
+     * Waiting is not enough on its own: the chat stays mounted behind another page with its composer
+     * at zero size, so a page on /settings or /memory never grows one however long the wait. Ask for
+     * the chat once, take the app's page again, and wait a second time before calling it a failure -
+     * and record the recovery, because a check that heals itself silently hides the route it was on.
+     */
+    if (!visible.circle && !visible.editor) {
+      await browser.reattach();
+      await browser.navigate(`${origin}/#access=${key}`).catch(() => {});
+      for (let attempt = 0; attempt < 100 && !visible.circle && !visible.editor; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        visible = JSON.parse(await browser.evaluate(visibleComposer));
+      }
+      record('clear-composer-recovered', { turn, ...visible });
     }
     record('clear-composer', { turn, ...visible });
     if (!visible.circle && !visible.editor)
