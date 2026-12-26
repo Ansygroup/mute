@@ -123,7 +123,9 @@ export function taskVerdictFor(input: {
     case 'failed':
       return input.error === interruptedError ? 'interrupted' : 'failed';
     case 'cancelled':
-      return 'cancelled';
+      // The task row owns whether the task is over. A cancelled turn on a task that is still open
+      // leaves the task open, so the folder says waiting: the view may never disagree with the rows.
+      return 'waiting';
     case 'succeeded':
       return 'waiting';
     case 'queued':
@@ -193,16 +195,23 @@ export const taskStateKeys = [
 /**
  * What the request carries for one task, in one line.
  *
- * This replaces the `previousFailure` block on a task turn that failed: both read `turns.error`,
- * so carrying both is the same fact twice. Measured against that block's 300-character cap, the
- * worst verdict here is smaller, so a failed task turn does not grow.
+ * It names the turn it was written from, because the reason can be older than the failure the
+ * request carries as current: this line is the folder's view, and a reader has to be able to tell
+ * which turn it belongs to. It no longer replaces the `previousFailure` block, which is the turn's
+ * own error and wins when the two disagree.
  */
 export const taskStateBlockMaxChars = 240;
+
+/** A turn id as a request names it: enough to tell two turns apart, short enough to cost nothing. */
+export function shortTurnId(turnId: string): string {
+  return turnId.slice(0, 8);
+}
 
 export function taskStateBlock(state: TaskState, options: { now: number }): string {
   const written = Date.parse(state.written);
   const age = Number.isFinite(written) ? Math.max(0, options.now - written) : null;
   const parts = [`verdict ${state.verdict}`];
+  if (state.turn) parts.push(`turn ${shortTurnId(state.turn)}`);
   if (age !== null) parts.push(age < 60_000 ? 'written just now' : `written ${ago(age)} ago`);
   parts.push(`by build ${state.build}`);
   if (state.step) parts.push(`step ${state.step}`);

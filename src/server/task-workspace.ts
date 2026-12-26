@@ -115,6 +115,7 @@ function reasonFor(verdict: TaskVerdict, row: TaskFolderRow): string | null {
 function betweenTurns(row: TaskFolderRow): string | null {
   if (row.turn_status === 'succeeded') return 'the last turn finished and the task is still open';
   if (row.turn_status === 'queued' && row.turns_run > 0) return 'the next turn is queued';
+  if (row.turn_status === 'cancelled') return 'the turn was cancelled and the task is still open';
   return null;
 }
 

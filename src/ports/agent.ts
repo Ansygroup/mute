@@ -215,6 +215,8 @@ export interface RuntimeContext {
   sessionCeiling?: SessionCeiling;
   spendingLimitReached?: { monthlyUsd: number };
   previousFailure?: string;
+  /** The turn that error came from, so a reader can tell a fresh failure from an older one. */
+  previousFailureTurn?: string;
   /** Why the previous turn stopped, when the runtime recorded a cause: circles is the same call failing in a row. */
   previousStop?: string;
   /** How many older messages were left out of the history this request carries. */

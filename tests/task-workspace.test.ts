@@ -514,6 +514,13 @@ describe('the verdict a folder shows', () => {
       taskVerdictFor({ taskState: 'open', turnStatus: null, error: null, turnsRun: 0 }),
       'planned',
     );
+    // A cancelled turn on a task that is still open: the task row says the task is not over, so the
+    // folder says waiting. The runner marks a turn cancelled on its own (its abort branch) without
+    // touching the task, so this pair is a state the code produces rather than one it avoids.
+    assert.equal(
+      taskVerdictFor({ taskState: 'open', turnStatus: 'cancelled', error: null, turnsRun: 1 }),
+      'waiting',
+    );
   });
 
   it('never lets a stale file be read as a running one', () => {
