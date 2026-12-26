@@ -659,6 +659,10 @@ export type CallTiming = {
   outChars: number;
   /** The provider's HTTP status; absent means the call came back ok. */
   status?: number;
+  /** Prompt tokens the provider billed, and how many of them it served from its cache. */
+  inTokens?: number;
+  cacheRead?: number;
+  cacheWrite?: number;
 };
 
 // One line per model call. The gap between the first token and the total is what separates a model
@@ -672,7 +676,11 @@ export function callLine(host: string, facts: CallFacts, timing: CallTiming, idx
   // The time the call ended, so a reader can line a refusal up with the turn that paid for it.
   // Without it a leg-wide count cannot tell "this turn was refused" from "something was, somewhere".
   const at = new Date().toISOString();
-  return `[call] ${host} turn=${turn} idx=${idx ?? '-'} model=${facts.model} stream=${facts.stream ? 'yes' : 'no'} prompt_chars=${facts.promptChars} first_delta=${first} total=${timing.total}ms out_tokens=${tokens} out_chars=${timing.outChars} at=${at} status=${status} msgs=[${facts.byRole}]`;
+  // The cache numbers ride on the same line as the timing: a request whose prompt was served from
+  // the provider's cache costs a fraction of one that missed, and until these were printed nobody
+  // Could tell the two apart afterwards. `none` is the provider saying nothing, which is not zero.
+  const count = (value: number | undefined) => (value === undefined ? 'none' : String(value));
+  return `[call] ${host} turn=${turn} idx=${idx ?? '-'} model=${facts.model} stream=${facts.stream ? 'yes' : 'no'} prompt_chars=${facts.promptChars} first_delta=${first} total=${timing.total}ms out_tokens=${tokens} in_tokens=${count(timing.inTokens)} cache_read=${count(timing.cacheRead)} cache_write=${count(timing.cacheWrite)} out_chars=${timing.outChars} at=${at} status=${status} msgs=[${facts.byRole}]`;
 }
 
 // Reads a copy of the response to time the first token and count what came back, without taking
@@ -698,6 +706,9 @@ export async function watchCall(
   let firstDelta: number | undefined;
   let outChars = 0;
   let outTokens: number | undefined;
+  let inTokens: number | undefined;
+  let cacheRead: number | undefined;
+  let cacheWrite: number | undefined;
   let bytes = 0;
   let raw = '';
   const tools = new Set<string>();
@@ -724,13 +735,25 @@ export async function watchCall(
             delta?: { content?: string; tool_calls?: Array<{ function?: { name?: string } }> };
             message?: { content?: string; tool_calls?: Array<{ function?: { name?: string } }> };
           }>;
-          usage?: { completion_tokens?: number };
+          usage?: {
+            completion_tokens?: number;
+            prompt_tokens?: number;
+            prompt_tokens_details?: { cached_tokens?: number };
+            input_tokens?: number;
+            cache_read_input_tokens?: number;
+            cache_creation_input_tokens?: number;
+          };
+          message?: { usage?: { input_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number } };
           candidates?: Array<{
             content?: {
               parts?: Array<{ text?: string; thought?: boolean; functionCall?: { name?: string } }>;
             };
           }>;
-          usageMetadata?: { candidatesTokenCount?: number };
+          usageMetadata?: {
+            candidatesTokenCount?: number;
+            promptTokenCount?: number;
+            cachedContentTokenCount?: number;
+          };
         };
         for (const choice of parsed.choices ?? []) {
           outChars += (choice.delta?.content ?? choice.message?.content ?? '').length;
@@ -753,6 +776,23 @@ export async function watchCall(
           outTokens = parsed.usage.completion_tokens;
         if (parsed.usageMetadata?.candidatesTokenCount !== undefined)
           outTokens = parsed.usageMetadata.candidatesTokenCount;
+        // The cache is reported in three shapes and none of them is the others: OpenAI-compatible
+        // hosts put the prompt count in `prompt_tokens` and the hit in `prompt_tokens_details`,
+        // Anthropic puts them in the message's usage as `input_tokens` beside `cache_read_input_tokens`
+        // and `cache_creation_input_tokens`, and Google puts them in `usageMetadata`. A reader that
+        // knew one shape reported `none` for the other two, which reads as "this host does not cache".
+        const usage = parsed.usage ?? parsed.message?.usage;
+        if (usage?.prompt_tokens !== undefined) inTokens = usage.prompt_tokens;
+        if (usage?.input_tokens !== undefined) inTokens = usage.input_tokens;
+        if (usage?.prompt_tokens_details?.cached_tokens !== undefined)
+          cacheRead = usage.prompt_tokens_details.cached_tokens;
+        if (usage?.cache_read_input_tokens !== undefined) cacheRead = usage.cache_read_input_tokens;
+        if (usage?.cache_creation_input_tokens !== undefined)
+          cacheWrite = usage.cache_creation_input_tokens;
+        if (parsed.usageMetadata?.promptTokenCount !== undefined)
+          inTokens = parsed.usageMetadata.promptTokenCount;
+        if (parsed.usageMetadata?.cachedContentTokenCount !== undefined)
+          cacheRead = parsed.usageMetadata.cachedContentTokenCount;
       } catch {
         // A line that is not one whole event is counted by the next read of the same event.
       }
@@ -772,7 +812,12 @@ export async function watchCall(
   // Provider answering with nothing when it had answered in full.
   if (pending.trim()) readContent('\n');
   log(
-    callLine(host, facts, { firstDelta, total: Date.now() - startedAt, outTokens, outChars }, idx),
+    callLine(
+      host,
+      facts,
+      { firstDelta, total: Date.now() - startedAt, outTokens, outChars, inTokens, cacheRead, cacheWrite },
+      idx,
+    ),
   );
   if (response.ok && outChars === 0)
     log(
