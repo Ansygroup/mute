@@ -85,14 +85,14 @@ test('a release that is the tag build passes, and states what it rests on', () =
     'version 0.10.26',
     `installer ${installer.sha256} (${installer.bytes} bytes)`,
     `runtime pack ${pack.sha256} (${pack.bytes} bytes in 2 part(s))`,
-    "the joined pack was NOT hashed here: a sha256 cannot be computed from the parts' digests, and this run did not read the bytes. The installer hashes the pack after it joins it, so a pack that joins to the wrong bytes fails at install rather than here. Pass --parts <dir> or --runtime <file> to close it.",
+    "the joined pack was NOT hashed here: a sha256 cannot be computed from the parts' digests, and this run did not read the bytes. The installer hashes the pack after it joins it, so a pack that joins to the wrong bytes fails at install rather than here. Pass --parts <dir> or --runtime <file> to close it.", // DevSkim: ignore DS197836
     'SHA256SUMS and the manifest agree with each other and with the bytes GitHub holds',
   ]);
 });
 
 test('a manifest that names another commit is refused, and names both commits', () => {
   // The commit the first 0.10.26 build ran on, before the tag was moved to 83f0459a.
-  const earlier = '0e2a9f0f05d8d49aef70cd32e5e4a72d3f29878a';
+  const earlier = '0e2a9f0f05d8d49aef70cd32e5e4a72d3f29878a'; // DevSkim: ignore DS173237,DS117838
   assert.throws(
     () =>
       proveRelease(
@@ -227,7 +227,7 @@ function tinyRelease(packSha256: string) {
     },
     sums: [
       `${tinyInstaller.sha256}  ${tinyInstaller.file}`,
-      `${runtime.sha256}  ${runtime.file}`,
+      `${runtime.sha256}  ${runtime.file}`, // DevSkim: ignore DS197836
       `${tinyParts[0]!.digest}  ${tinyParts[0]!.name}`,
       `${tinyParts[1]!.digest}  ${tinyParts[1]!.name}`,
       '',
