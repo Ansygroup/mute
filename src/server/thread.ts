@@ -24,6 +24,7 @@ import { cancelTurnOperations } from './turn-cancellation.ts';
 import { planRestarts, requeueRestartedTurn, type PendingCallReader } from './restart-resume.ts';
 import { capHistory, historyWindowChars } from '../shared/history-cap.ts';
 import { detectReplyLanguage, type ReplyLanguage } from '../shared/language.ts';
+import { requestedLocaleForReplyLanguage } from '../shared/reply-locale.ts';
 import {
   modelFailureAdvice,
   modelFailureReason,
@@ -41,6 +42,9 @@ import {
   busyLogLine,
   humanFailureText,
   presentedFailureText,
+  runtimeLimitText,
+  stopNoticeReason,
+  stopReasonText,
 } from '../shared/failure-text.ts';
 import { pendingAnswerChoicesSql } from './answer-choices.ts';
 import { createHash, randomUUID } from 'node:crypto';
@@ -50,7 +54,7 @@ import { basename, join, posix } from 'node:path';
 import { PgBoss } from 'pg-boss';
 import type { Pool, PoolClient } from 'pg';
 import { cancellationTransaction, pool, poolSize } from './db.ts';
-import { afterCommit, afterRollback, transaction } from './transaction.ts';
+import { afterCommit, afterRollback, savepoint, transaction } from './transaction.ts';
 import { fileBytes } from '../shared/files.ts';
 import {
   failureLineOwed,
@@ -62,6 +66,7 @@ import {
   taskMessageSql,
 } from './turn-chain.ts';
 import { dataRoot, databaseUrl, ownerId } from './config.ts';
+import { createTaskFolders } from './task-workspace.ts';
 import { ack, delta, refresh, trimmed, working } from './events.ts';
 import {
   artifactView,
@@ -126,6 +131,29 @@ import { createCardInteractions } from './card-interactions.ts';
 import { turnUsage, withinTurnUsage } from './turn-usage.ts';
 
 const queue = 'thread-drain';
+/*
+ * The folder a task's work is done inside, written from the rows at every transition. One instance
+ * for the module, so a turn claimed, settled or cancelled writes the same shape wherever it lands.
+ */
+const taskFolders = createTaskFolders({ dataRoot, ownerId });
+
+/**
+ * Writes a task's folder for one transition, inside the transaction that moved the row.
+ *
+ * Two things keep this from breaking the turn it describes. The write runs in a savepoint, because a
+ * failed statement aborts the whole transaction and a swallowed error would leave every later
+ * statement in it failing with 25P02, so the turn would never settle and nothing would say why. And
+ * the link to the task is read as jsonb rather than by name, because a deployment that never created
+ * the task schema has no `turns.task_id` column at all: naming it failed every settle with 42703.
+ * A folder is a view of the rows, never a reason to fail the write they describe.
+ */
+async function recordTaskFolder(client: PoolClient, taskId: string) {
+  try {
+    await savepoint(client, () => taskFolders.write(client, taskId));
+  } catch (error) {
+    logFailure('task_folder_write_failed', error, { taskId });
+  }
+}
 /*
  * Initiative work runs on its own queue with its own worker (design D2), so a turn nobody asked for
  * can never sit in front of a person's message on a worker with `localConcurrency: 1`. Both workers
@@ -397,6 +425,11 @@ type ConfirmAction = {
 };
 
 export interface ThreadDependencies {
+  /**
+   * The clock a turn's own timers read. A test advances it instead of waiting out a real wall
+   * clock; production passes nothing and gets setTimeout.
+   */
+  clock?: { setTimeout: typeof setTimeout };
   proactivity?: (turn: TurnRef, signal: AbortSignal) => Promise<RuntimeContext['proactivity']>;
   analytics?: CaptureAnalytics;
   currentModel?: () => { provider: string; name: string; configured: boolean };
@@ -495,7 +528,8 @@ export interface ThreadDependencies {
     sourcePrompt?: string,
   ) => Promise<unknown>;
   taskContext?: (turn: TurnRef) => Promise<RuntimeContext['taskContext']>;
-  settleTask?: (turn: TurnRef, result: string) => Promise<void>;
+  /* The task's close runs in the caller's transaction, with the write that records the turn. */
+  settleTask?: (turn: TurnRef, result: string, client?: PoolClient) => Promise<void>;
   taskLedger?: (threadId: string) => Promise<NonNullable<RuntimeContext['tasks']>>;
   startTurn?: (turn: TurnRef) => Promise<void>;
   runTurn: (context: RuntimeContext) => Promise<RuntimeResult>;
@@ -1420,11 +1454,14 @@ export async function cancelTurns(
         )
       ).rows.map((row) => ({ title: row.title as string, sessionId: row.session_id as string }))
     : [];
-  if (tasks.length)
+  if (tasks.length) {
+    // A stopped task's folder says stopped, with the turn that was cancelled named in it.
+    for (const id of taskIds) await recordTaskFolder(client, id as string);
     afterCommit(client, () => {
       for (const _task of tasks)
         capture?.({ event: 'task_finished', properties: { status: 'cancelled', actor } });
     });
+  }
   return {
     tasks,
     ids: current.rows.map((row) => row.id as string),
@@ -1708,6 +1745,53 @@ export async function resumeTurn(
   return resumed;
 }
 
+/**
+ * Settle every turn held on the model on this computer.
+ *
+ * A held turn is a `waiting` row with reason `model`, so it holds no lease and no wall clock: its
+ * execution ended where it would have started. Ready resumes each one as an ordinary resume turn, in
+ * the order the messages were sent; a phase that stopped trying ends each one as failed with the
+ * phase's own sentence, because a hold that never ends is worse than a card, since the person cannot
+ * tell it from a slow answer.
+ *
+ * The reason is rewritten before the work so a second settle cannot settle the same turn twice.
+ */
+export async function releaseHeldTurns(settle: { ready: true } | { message: string }) {
+  const { rows } = await pool.query<{ id: string; prompt: string; thread_id: string }>(
+    `SELECT id,prompt,thread_id FROM turns
+      WHERE owner_id=$1 AND status='waiting' AND waiting_reason='model'
+      ORDER BY created_at,id`,
+    [ownerId],
+  );
+  let settled = 0;
+  for (const row of rows) {
+    const claimed = await pool.query(
+      `UPDATE turns SET waiting_reason=$3
+        WHERE id=$1 AND owner_id=$2 AND status='waiting' AND waiting_reason='model'`,
+      [row.id, ownerId, 'ready' in settle ? 'model-resumed' : 'model-failed'],
+    );
+    if (!claimed.rowCount) continue;
+    settled += 1;
+    if ('ready' in settle) {
+      await resumeTurn(row.id, `model:${row.id}`, row.prompt, true);
+      continue;
+    }
+    await pool.query(
+      `UPDATE turns SET status='failed',finished_at=now() WHERE id=$1 AND owner_id=$2 AND status='waiting'`,
+      [row.id, ownerId],
+    );
+    await transaction(async (client) => {
+      await insertAssistantMessage(
+        client,
+        { threadId: row.thread_id, turnId: row.id },
+        settle.message,
+      );
+    }, pool);
+  }
+  if (settled) refresh();
+  return settled;
+}
+
 export async function resumeAfterPayment(turnId: string, prompt: string, client?: PoolClient) {
   await resumeTurn(turnId, `credentials:${turnId}`, prompt, true, client);
 }
@@ -1782,8 +1866,8 @@ async function finishTurn(
     stopCause?: string;
   } = {},
 ) {
-  const updated = await client.query(
-    "UPDATE turns SET status=$2,waiting_reason=$3,error=$4,handoff_browser_id=$5,context_exhausted=$6,unverified_claim=COALESCE($7,unverified_claim),stop_cause=COALESCE($8,stop_cause),lease_expires_at=NULL,fence_token=fence_token+1,finished_at=now(),complete_at=COALESCE(complete_at,now()) WHERE id=$1 AND status='running' RETURNING id",
+  const updated = await client.query<{ id: string; task_id: string | null }>(
+    "UPDATE turns SET status=$2,waiting_reason=$3,error=$4,handoff_browser_id=$5,context_exhausted=$6,unverified_claim=COALESCE($7,unverified_claim),stop_cause=COALESCE($8,stop_cause),lease_expires_at=NULL,fence_token=fence_token+1,finished_at=now(),complete_at=COALESCE(complete_at,now()) WHERE id=$1 AND status='running' RETURNING id,to_jsonb(turns)->>'task_id' AS task_id",
     [
       turnId,
       status,
@@ -1795,7 +1879,11 @@ async function finishTurn(
       fields.stopCause ?? null,
     ],
   );
-  if (updated.rowCount)
+  if (updated.rowCount) {
+    // The file is a view of the row that just moved, written in the same transaction: a turn that
+    // did not reach this statement has no folder line either.
+    const taskId = updated.rows[0]?.task_id;
+    if (taskId) await recordTaskFolder(client, taskId);
     await insertEvent(
       client,
       turnId,
@@ -1808,6 +1896,7 @@ async function finishTurn(
           ? 'Waiting for your input.'
           : (fields.error ?? status),
     );
+  }
   return Boolean(updated.rowCount);
 }
 
@@ -1978,6 +2067,20 @@ function errorType(error: unknown) {
   return (
     errorCode(error) ??
     (name && name !== 'Error' && /^[A-Z][A-Za-z]{0,39}Error$/.test(name) ? name : undefined)
+  );
+}
+
+/**
+ * Records why the clock stopped a turn, at the moment it stops it, on the row that is still
+ * running. Guarded on the row still running and on the turn's fence, so a turn that settled on its
+ * own in the meantime is never relabelled with a reason that was true a moment later.
+ */
+export async function recordClockStop(turnId: string, fenceToken: number | undefined) {
+  await pool.query(
+    `UPDATE turns SET stop_reason=$2
+     WHERE id=$1 AND owner_id=$3 AND status='running'
+       AND ($4::integer IS NULL OR fence_token=$4)`,
+    [turnId, 'runtime_limit', ownerId, fenceToken ?? null],
   );
 }
 
@@ -2329,6 +2432,10 @@ export async function claimTurns(threadId: string, lane: DrainLane = 'owner') {
       [claimed.map((row) => row.id), turnLeaseMs],
     );
     const fences = new Map(updated.rows.map((row) => [row.id, row.fence_token]));
+    for (const row of claimed) {
+      const taskId = (row as { task_id?: string | null }).task_id;
+      if (taskId) await recordTaskFolder(client, taskId);
+    }
     return claimed.map((row) => ({
       ...row,
       fence_token: fences.get(row.id) ?? row.fence_token ?? 0,
@@ -2341,8 +2448,12 @@ export async function sweepExpiredTurns({
   desktop,
 }: { present?: ThreadDependencies['present']; desktop?: boolean } = {}) {
   await cardInteractions.expireOffers().catch(() => {});
-  const { rows } = await pool.query<{ id: string; answered_at: Date | null }>(
-    `SELECT id,answered_at FROM turns
+  const { rows } = await pool.query<{
+    id: string;
+    answered_at: Date | null;
+    stop_reason: string | null;
+  }>(
+    `SELECT id,answered_at,stop_reason FROM turns
      WHERE owner_id=$1 AND status='running' AND lease_expires_at IS NOT NULL AND lease_expires_at<=now()`,
     [ownerId],
   );
@@ -2364,8 +2475,22 @@ export async function sweepExpiredTurns({
       if (row.answered_at) {
         if (await settleAnsweredTurn(row.id)) swept++;
       } else {
-        const cause = interruption(running.has(row.id), desktop);
-        if (await failTurn(row.id, present, interrupted, { cause })) swept++;
+        /*
+         * A reason recorded by whatever stopped the turn is used as it stands, and the cause the
+         * notice reads is chosen from that reason too. The cause is not the path that settled the
+         * row: a scheduled run the clock stopped is not one that stopped partway because Mute was
+         * closed, and the notice is the one place a scheduled run talks to the person.
+         */
+        const recorded = stopReasonText(row.stop_reason, turnMaxWallClockMs);
+        const notice = stopNoticeReason(row.stop_reason, turnMaxWallClockMs);
+        const cause = notice ? { reason: notice } : interruption(running.has(row.id), desktop);
+        if (
+          await failTurn(row.id, present, recorded ?? interrupted, {
+            cause,
+            ...(recorded ? { expected: true, failure: 'unknown' as const } : {}),
+          })
+        )
+          swept++;
       }
     }
     abortTurns([row.id]);
@@ -2583,8 +2708,14 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
        ORDER BY m.created_at DESC,m.id DESC LIMIT 30) m ORDER BY created_at,id`,
       [ownerId, threadId, sourceMessageId, turn.id, Boolean(turn.background), turn.session_id],
     ),
-    pool.query<{ status: string; error: string | null; withdrawn: boolean }>(
-      `SELECT status,error,withdrawn FROM turns WHERE owner_id=$1 AND session_id=$2 AND id<>$3 AND started_at IS NOT NULL
+    pool.query<{
+      id: string;
+      status: string;
+      error: string | null;
+      withdrawn: boolean;
+      stop_cause: string | null;
+    }>(
+      `SELECT id,status,error,withdrawn,stop_cause FROM turns WHERE owner_id=$1 AND session_id=$2 AND id<>$3 AND started_at IS NOT NULL
          AND (created_at,id)<(SELECT created_at,id FROM turns WHERE id=$3)
          ORDER BY created_at DESC,id DESC LIMIT 1`,
       [ownerId, turn.session_id, turn.id],
@@ -2659,8 +2790,9 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
       ...(account ? { account } : {}),
       memory: memory ?? '',
       ...(previous.rows[0]?.status === 'failed' && previous.rows[0].error
-        ? { previousFailure: previous.rows[0].error }
+        ? { previousFailure: previous.rows[0].error, previousFailureTurn: previous.rows[0].id }
         : {}),
+      ...(previous.rows[0]?.stop_cause ? { previousStop: previous.rows[0].stop_cause } : {}),
       ...(previous.rows[0]?.withdrawn
         ? {
             withdrawnRequest:
@@ -2755,7 +2887,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
   };
   let outcome: Extract<AnalyticsEvent, { event: 'turn_completed' }>['properties']['outcome'] =
     'failed';
-  let waitingReason: 'question' | 'approval' | 'credentials' | undefined;
+  let waitingReason: 'question' | 'approval' | 'credentials' | 'model' | undefined;
   let limited = false;
   // Files the turn publishes are drafts until the turn ends. A task that fails leaves nothing in the file list, while the message that showed the file is already written.
   const captured = new Set<string>();
@@ -2811,12 +2943,21 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
   };
   const leaseTimer = setInterval(renewLease, turnHeartbeatMs);
   leaseTimer.unref();
+  const clock = dependencies.clock?.setTimeout ?? setTimeout;
   let timedOut = false;
-  const wallClockTimer = setTimeout(() => {
+  const wallClockTimer = clock(() => {
     timedOut = true;
+    /*
+     * The reason goes on the row here, while the thing that knows it is still holding it. The body
+     * usually notices the abort and settles the row itself, but a body that never notices is
+     * settled by the lease sweep, and the sweep can only read a reason somebody wrote.
+     */
+    void recordClockStop(turnId, fenceToken).catch((error) =>
+      logFailure('turn_stop_reason_failed', error),
+    );
     abortTurns([turnId]);
   }, turnMaxWallClockMs);
-  wallClockTimer.unref();
+  wallClockTimer.unref?.();
   const current = async <T>(operation: (client: PoolClient) => Promise<T>) => {
     if (signal.aborted) throw turnStopped();
     return withTurnLock({ turnId, signal, fenceToken }, operation);
@@ -3038,6 +3179,13 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     refresh();
   };
   const shared: Artifact[] = [];
+  /*
+   * What would close the turn's task, decided from the runtime's result here and closed inside the
+   * transaction that records the turn as succeeded. Closing it at this point - before the row was
+   * written - is what let a Stop between the result and the row leave a task marked done by a turn
+   * recorded as cancelled: the record said the work finished when it did not.
+   */
+  let taskSettle: string | undefined;
   try {
     if (turn.source_id && (await dependencies.skipTurn?.(turn.source_id))) {
       await current((client) => finishTurn(client, turnId, 'cancelled'));
@@ -3104,6 +3252,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     console.log(
       `[language] turn=${turnId} detected=${loaded.context.replyLanguage ?? 'none'} required=${loaded.context.replyLanguage ?? 'none'} regenerated=no`,
     );
+    replyGate.setRequestedLocale(requestedLocaleForReplyLanguage(loaded.context.replyLanguage));
     const proactivity = await dependencies.proactivity?.(ref, signal);
     sourceMessageId = loaded.sourceMessageId;
     if (sourceMessageId) {
@@ -3771,13 +3920,13 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     }
     if (taskContext && result.status === 'succeeded' && result.result)
       await post(result.result, shared.splice(0));
-    if (taskContext && result.completed) await dependencies.settleTask?.(ref, result.completed);
+    if (taskContext && result.completed) taskSettle = result.completed;
     // A scheduled run can open a task of its own; the run's end is what closes it.
     const opened =
       !taskContext && result.status === 'succeeded'
         ? await dependencies.taskContext?.(ref)
         : undefined;
-    if (opened) await dependencies.settleTask?.(ref, replies.at(-1)?.text.trim() || opened.title);
+    if (opened && !taskSettle) taskSettle = replies.at(-1)?.text.trim() || opened.title;
     // A reply the owner never received is a failure: the model wrote words and nothing carried
     // Them to the screen, so the request disappears with an answer nobody saw.
     const spoken = (result.spokenReply ?? '').trim();
@@ -3944,6 +4093,13 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           })
         )
           await insertEvent(client, turnId, 'silent', 'The run finished without sending anything.');
+        /*
+         * The task closes here, inside the transaction that is about to record the turn as
+         * succeeded, and before that write so the turn is still the running row this is allowed
+         * under. A turn that ends any other way never reaches this line, and a write that fails
+         * takes the closed task back with it.
+         */
+        if (taskSettle) await dependencies.settleTask?.(ref, taskSettle, client);
         await cardInteractions.fulfillSession(client, turn.session_id);
         return finishTurn(client, turnId, 'succeeded', {
           ...(result.unverifiedClaim
@@ -4005,12 +4161,10 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     });
     if (timedOut) {
       outcome = 'failed';
-      await failTurn(
-        turnId,
-        dependencies.present,
-        'This turn reached its 30-minute runtime limit and was stopped.',
-        { expected: true, failure: 'unknown' },
-      );
+      await failTurn(turnId, dependencies.present, runtimeLimitText(turnMaxWallClockMs), {
+        expected: true,
+        failure: 'unknown',
+      });
       return;
     }
     // The row is the record, not the runtime's own status: the write that finishes a turn only
@@ -4032,12 +4186,10 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     if (signal.aborted) {
       if (timedOut) {
         outcome = 'failed';
-        await failTurn(
-          turnId,
-          dependencies.present,
-          'This turn reached its 30-minute runtime limit and was stopped.',
-          { expected: true, failure: 'unknown' },
-        );
+        await failTurn(turnId, dependencies.present, runtimeLimitText(turnMaxWallClockMs), {
+          expected: true,
+          failure: 'unknown',
+        });
         return;
       }
       if (leaseLost) {

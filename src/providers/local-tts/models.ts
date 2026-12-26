@@ -9,8 +9,8 @@
 import { createHash } from 'node:crypto';
 import { createWriteStream, existsSync } from 'node:fs';
 import { mkdir, readFile, rename, rm, stat } from 'node:fs/promises';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { muteHome } from '../home.ts';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
@@ -64,7 +64,7 @@ export class LocalVoiceModelError extends Error {
 export function modelDirectory(): string {
   const configured = process.env.MUTE_LOCAL_VOICE_DIR?.trim();
   if (configured) return configured;
-  return join(homedir(), '.nod', 'models', 'local-voice');
+  return muteHome('models', 'local-voice');
 }
 
 async function sha256(path: string): Promise<string> {

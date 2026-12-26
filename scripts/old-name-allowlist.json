@@ -75,11 +75,6 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+9 other)"
   },
   {
-    "path": ".github/workflows/local-model-gate.yml",
-    "count": 1,
-    "reason": "names the directory the runtime actually creates on disk: install.ts joins homedir() with the old name and 'local-model', so renaming it here would document a path that does not exist"
-  },
-  {
     "path": ".github/workflows/memory-curator-nightly.yml",
     "count": 2,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
@@ -504,11 +499,6 @@
     "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
   },
   {
-    "path": "docs/src/content/docs/connect/local-models.mdx",
-    "count": 2,
-    "reason": "names the directory the runtime actually creates on disk: install.ts joins homedir() with the old name and 'local-model', so renaming it here would document a path that does not exist"
-  },
-  {
     "path": "docs/src/content/docs/contribute/analytics.md",
     "count": 1,
     "reason": "stored settings or analytics key: needs a migration"
@@ -537,11 +527,6 @@
     "path": "docs/src/content/docs/contribute/write-docs.mdx",
     "count": 8,
     "reason": "upstream's docs domain and the schema URLs every app's $schema points at (+3 other)"
-  },
-  {
-    "path": "docs/src/content/docs/deploy/configuration.md",
-    "count": 1,
-    "reason": "data path on the user machine or in the workspace: needs a migration"
   },
   {
     "path": "docs/src/content/docs/how-it-works/agent-runtime.md",
@@ -806,6 +791,11 @@
     "reason": "data path on the user machine or in the workspace: needs a migration"
   },
   {
+    "path": "scripts/first-run-chat-windows.mjs",
+    "count": 2,
+    "reason": "the local Postgres role and database the desktop app creates and connects as; stored identity rather than copy, so renaming them here would connect to nothing until the app's own migration moves them"
+  },
+  {
     "path": "scripts/first-run-voice.mjs",
     "count": 4,
     "reason": "the failure survey has to look for the product's former name as well as its own, so it can report a directory or variable left by an earlier install: one in the match, one in the sentence it prints, and one in the comment that explains both. Legitimate only because the name is what is searched for; a new use of the former name in product code is not covered by this and belongs in a rename"
@@ -1046,19 +1036,9 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
-    "path": "src/providers/local-model/install.ts",
+    "path": "src/providers/home.ts",
     "count": 1,
-    "reason": "names the directory the runtime actually creates on disk: install.ts joins homedir() with the old name and 'local-model', so renaming it here would document a path that does not exist"
-  },
-  {
-    "path": "src/providers/local-translate/models.ts",
-    "count": 1,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "src/providers/local-tts/models.ts",
-    "count": 1,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+    "reason": "the fallback root itself: the resolver has to name the old directory once to keep reading an install that already has a tree there, which is what stops a several-gigabyte re-download"
   },
   {
     "path": "src/providers/otlp/telemetry.ts",
@@ -1152,8 +1132,8 @@
   },
   {
     "path": "src/server/action-presentation.ts",
-    "count": 27,
-    "reason": "stored action name: a stored approval or the standing grant is filed under it (+3 other)"
+    "count": 28,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it (+3 other); the command card's branch names the action a command approval is filed as, so the file gains one and the ceiling allows it here rather than in a second entry"
   },
   {
     "path": "src/server/activity-log.ts",
@@ -1212,7 +1192,7 @@
   },
   {
     "path": "src/server/composition.ts",
-    "count": 42,
+    "count": 43,
     "reason": "stored action name: a stored approval or the standing grant is filed under it"
   },
   {
@@ -1351,6 +1331,11 @@
     "reason": "stored action name: a stored approval or the standing grant is filed under it"
   },
   {
+    "path": "src/shared/action-spelling.ts",
+    "count": 1,
+    "reason": "names both product prefixes, because the module's whole job is to compare an action across the rename; the list is the one place the old spelling has to stay"
+  },
+  {
     "path": "src/shared/app-definitions.ts",
     "count": 2,
     "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
@@ -1364,6 +1349,11 @@
     "path": "src/shared/app-links.ts",
     "count": 1,
     "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "src/shared/command-approval.ts",
+    "count": 2,
+    "reason": "stored action name: the approval row for a command is filed under the same action the rules page uses, so the two cannot drift"
   },
   {
     "path": "src/shared/conversation-style.ts",
@@ -1431,6 +1421,11 @@
     "reason": "stored settings or analytics key: needs a migration (+10 other)"
   },
   {
+    "path": "tests/approval-card.test.ts",
+    "count": 2,
+    "reason": "stored action name: the cases name the action the card is raised under"
+  },
+  {
     "path": "tests/approval-titles.test.ts",
     "count": 11,
     "reason": "stored action name: a stored approval or the standing grant is filed under it (+4 other)"
@@ -1479,6 +1474,21 @@
     "path": "tests/channels.test.ts",
     "count": 34,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+12 other)"
+  },
+  {
+    "path": "tests/command-approval-card.test.ts",
+    "count": 3,
+    "reason": "stored action name: the card case names the action it reads"
+  },
+  {
+    "path": "tests/command-approval.test.ts",
+    "count": 1,
+    "reason": "stored action name: the row helper files its fixture under the same action the app stores"
+  },
+  {
+    "path": "tests/command-ask-rule.test.ts",
+    "count": 1,
+    "reason": "the case asserts the old tool name cannot come back into the owner-facing sentence, so it has to write the old name once to look for it; renaming it would delete the guard"
   },
   {
     "path": "tests/computer-readiness.test.ts",
@@ -1549,6 +1559,11 @@
     "path": "tests/loaded-tools.test.ts",
     "count": 2,
     "reason": "wire name: a test pins it against the runtime, so both spellings move together"
+  },
+  {
+    "path": "tests/money-gate-spellings.test.ts",
+    "count": 16,
+    "reason": "the fixture is the pairs themselves: it asserts that the old and new spellings of the same money action are the same action, including the off-list pay_invoice cases, so it cannot be written without both"
   },
   {
     "path": "tests/permission-rules.test.ts",

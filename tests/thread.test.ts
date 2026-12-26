@@ -814,6 +814,16 @@ test(
           await context.reply('Fresh answer.');
           return { status: 'succeeded' };
         }
+        if (context.prompt.endsWith('-swallow-abort')) {
+          // A tool that swallows the abort and carries on: the gate resolves only when the test
+          // releases it, so this work neither returns nor throws when the turn is aborted. A tool
+          // that catches an abort is a bug that can exist in any tool, and this is the shape the
+          // turn clock's own settle exists for - the row has to be written without the work
+          // coming back.
+          const swallowed = waiting.get(context.prompt);
+          if (swallowed) await swallowed;
+          return { status: 'succeeded' };
+        }
         const gate = waiting.get(context.prompt);
         if (gate) {
           await Promise.race([
@@ -944,7 +954,12 @@ test(
       let firstThreadId = '';
       let firstUserTurnId = '';
       const firstClientMessageId = randomUUID();
-
+      /*
+       * A turn stopped for repeating itself leaves two records, and neither was ever shown: the row
+       * says why it stopped, and the next turn is told, so the model does not walk back into the same
+       * call. The guard itself is unit-tested in tests/repeated-failure.test.ts; what no test produced
+       * is the record it leaves behind.
+       */
       await t.test('web message limits apply after access and only to text and audio', async () => {
         const isolated = await createApp();
         const textAttempt = () =>
@@ -2301,6 +2316,75 @@ test(
             ).rowCount,
             0,
           );
+        },
+      );
+
+      await t.test(
+        'a turn stopped for repeating a failure records the cause and warns the next turn',
+        async () => {
+          const { RepeatedFailureError } = await import('../src/ports/agent.ts');
+          const previousObserver = inspectObserver;
+          const prompts: string[] = [];
+          const stops: Array<{ prompt: string; previousStop: string | undefined }> = [];
+          const prompt = 'Synthetic turn that repeats the same failure';
+          inspectObserver = async (context) => {
+            prompts.push(context.prompt);
+            stops.push({ prompt: context.prompt, previousStop: context.previousStop });
+            if (context.prompt === prompt)
+              throw new RepeatedFailureError(
+                'The same call kept failing in a row, so the turn was stopped. Say go on to try again.',
+              );
+            return previousObserver?.(context);
+          };
+          t.after(() => {
+            inspectObserver = previousObserver;
+          });
+          const { turnId } = await thread.submitUserMessage(prompt);
+          await waitFor(async () => {
+            const status = (await db.pool.query('SELECT status FROM turns WHERE id=$1', [turnId]))
+              .rows[0]?.status;
+            return ['succeeded', 'failed', 'cancelled', 'waiting'].includes(status);
+          }, 20_000);
+          const row = (
+            await db.pool.query('SELECT status,stop_cause FROM turns WHERE id=$1', [turnId])
+          ).rows[0];
+          assert.equal(row.status, 'failed', 'a turn stopped for repeating itself did not fail');
+          assert.equal(
+            row.stop_cause,
+            'circles',
+            'the row does not say the turn was stopped for a loop',
+          );
+          // The next turn carries the warning, which is the half the model reads.
+          const followUpTurn = await thread.submitUserMessage('Synthetic follow-up after the stop');
+          await waitFor(
+            async () => prompts.some((line) => line.includes('Synthetic follow-up after the stop')),
+            20_000,
+          );
+          const followUp =
+            prompts.find((line) => line.includes('Synthetic follow-up after the stop')) ?? '';
+          /*
+           * The warning is not in the prompt string: it is built into the request from the previous
+           * row's cause, as `previousFailure` with `previousStop` beside it (prompt.ts:599). So what
+           * the next turn is told is asserted where it is carried, and the sentence itself is the
+           * composer's, tested by its own case.
+           */
+          assert.equal(
+            stops.find((entry) => entry.prompt === 'Synthetic follow-up after the stop')
+              ?.previousStop,
+            'circles',
+            `the next turn was not told why the previous one stopped: ${JSON.stringify(stops)}`,
+          );
+          /*
+           * The follow-up turn is left running by nothing: the fixture is one thread, and a case
+           * that walks away from a live turn poisons the cases after it. This waits for the row
+           * to settle rather than assuming the assertion above was the end of the work.
+           */
+          await waitFor(async () => {
+            const status = (
+              await db.pool.query('SELECT status FROM turns WHERE id=$1', [followUpTurn.turnId])
+            ).rows[0]?.status;
+            return ['succeeded', 'failed', 'cancelled', 'waiting'].includes(status);
+          }, 20_000);
         },
       );
 
@@ -4440,6 +4524,15 @@ test(
              VALUES($1,$2,$3,'schedule','answered stranded fixture','running',true,now(),now(),now()-interval '1 second')`,
             [answered, ownerId, threadId],
           );
+          // Before the sweep: the row says running and the answer is already in the thread, so the
+          // state carries the answer rather than leaving a reader to assume a running turn has said
+          // nothing yet.
+          const shown = (await request('GET', '/api/state')).json<{
+            turns: Array<{ id: string; status: string; answeredAt: string | null }>;
+          }>();
+          const mine = shown.turns.find((turn) => turn.id === answered);
+          assert.equal(mine?.status, 'running');
+          assert.ok(mine?.answeredAt, 'the state says this turn has answered');
           await thread.sweepExpiredTurns({ desktop: true });
           const row = (
             await db.pool.query(

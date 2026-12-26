@@ -450,13 +450,37 @@ export async function openBrowser({
     try {
       result = await run();
     } catch (error) {
-      // A page swap takes the session with it. Re-attach once to the page that is there now and run
-      // The same expression: a check that cannot survive the app replacing its own window measures
-      // The window it started with, not the one a person would type into.
-      if (!attachTo || !/Session with given id not found/.test(String(error?.message))) throw error;
-      await attach(await appPage());
-      await enable();
-      result = await run();
+      /*
+       * A page swap takes the session with it, and it takes the execution context with it in a second
+       * way that does not look like the first: a navigation or re-render between the call and the
+       * evaluate leaves the expression running against a context the page has already replaced, and
+       * the reply never arrives - so the call times out instead of erroring. Measured 2026-12-26 in
+       * live-turn, where Runtime.evaluate timed out on turn 2 with route "/" and url null.
+       *
+       * Both shapes are the same fault, and both are answered the same way: wait for the page that is
+       * there now, re-attach to it, and run the expression once more. Raising the timeout does not
+       * help a stale context - it waits longer for a reply that cannot come - which is why this is a
+       * re-attach rather than a longer deadline.
+       */
+      const said = String(error?.message);
+      const replaced = /Session with given id not found/.test(said) || /timed out/.test(said);
+      if (!attachTo || !replaced) throw error;
+      /*
+       * One re-attach, one retry, and no loop: the retry is not wrapped in this recovery, so a second
+       * failure ends the call. The 250 ms is a guess rather than a measurement - a short pause so the
+       * page that replaced the context has one to attach to - and the retry against a fresh context is
+       * what does the work, not the pause.
+       */
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      try {
+        await attach(await appPage());
+        await enable();
+        result = await run();
+      } catch {
+        // The first error describes the fault; the retry's is a symptom of it, so it is the first one
+        // that is reported.
+        throw error;
+      }
     }
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.text ?? 'evaluate failed');
     return result.result.value;
@@ -688,13 +712,38 @@ export async function openBrowser({
       })()`);
     const present = await editable();
     if (present) return present;
-    const clicked = await evaluate(`(() => {
+    /*
+     * A circle that is in the DOM but has no box is a composer on a route that is not on screen: the
+     * chat stays mounted behind /settings, /tasks and /memory, so `.composer-circle` exists at zero
+     * size on every one of them. Clicking it opens nothing and the failure reads as a broken composer
+     * on the page being tested, which cost a morning on 2026-12-24. Refusing here, with the box and
+     * the route in the message, is the difference between "no composer on this page" and "a hidden
+     * composer on another route".
+     */
+    const circle = await evaluate(`(() => {
+      const node = document.querySelector('.composer-circle');
+      if (!node) return null;
+      const box = node.getBoundingClientRect();
+      const style = getComputedStyle(node);
+      return {
+        width: Math.round(box.width),
+        height: Math.round(box.height),
+        connected: node.isConnected,
+        hidden: style.visibility === 'hidden' || style.display === 'none',
+        route: (location.hash || location.pathname || '').slice(0, 80),
+      };
+    })()`);
+    if (!circle) throw new Error('no composer on screen');
+    if (!circle.connected || circle.hidden || circle.width === 0 || circle.height === 0)
+      throw new Error(
+        `the composer circle is on ${circle.route} at ${circle.width}x${circle.height}, so there is no composer to open on this page: a route that is not on screen still holds one at zero size`,
+      );
+    await evaluate(`(() => {
       const circle = document.querySelector('.composer-circle');
       if (!circle) return false;
       circle.click();
       return true;
     })()`);
-    if (!clicked) throw new Error('no composer on screen');
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
       const found = await editable();

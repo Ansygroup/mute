@@ -37,9 +37,14 @@ Object.assign(globalThis, {
 });
 dom.window.Element.prototype.scrollIntoView = function () {};
 dom.window.Element.prototype.scrollTo = function () {};
+// The models read is where the server owns this fact, so the page reads it there; each case
+// sets the body it wants before rendering.
+// body it wants before rendering.
+globalThis.__models = {};
 globalThis.fetch = async (path) => {
   if (path === '/api/apps') return Response.json([]);
   if (path === '/api/trust') return Response.json({});
+  if (path === '/api/models') return Response.json(globalThis.__models);
   if (path === '/api/transcription/status') return Response.json({ enabled: true });
   if (path === '/api/speech') return Response.json({ transcription: true });
   return Response.json({});
@@ -60,7 +65,8 @@ const failedReply = {
   attachments: [],
 };
 
-async function render(configuration) {
+async function render(configuration, models = {}) {
+  globalThis.__models = models;
   const host = document.createElement('div');
   document.getElementById('root').append(host);
   const state = {
@@ -82,6 +88,9 @@ async function render(configuration) {
   })));
   for (let attempt = 0; attempt < 200 && !document.querySelector('[contenteditable]'); attempt++)
     await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  // The models read lands on its own schedule; give it the same window the page gets.
+  for (let attempt = 0; attempt < 20; attempt++)
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
   const read = {
     text: document.getElementById('root').textContent || '',
     cards: document.querySelectorAll('.model-failure-card').length,
@@ -95,35 +104,130 @@ async function render(configuration) {
 }
 
 // 1. Setting up a model of its own: say so, ask for nothing, and never call the first run a failure.
-const waiting = await render({ llmReady: false, localModel: { phase: 'waiting' } });
+const waiting = await render({ llmReady: false }, { localModel: { phase: 'waiting' } });
 assert.equal(waiting.cards, 0, 'a first run with no model drew a failure card');
 assert.match(waiting.text, /Mute is setting up a model on this computer/);
 assert.equal(waiting.retry, false, 'waiting offered a retry');
 assert.match(waiting.text, /429/, 'the reply itself was hidden instead of shown as text');
 
 // 2. A download that failed: the reason, and the one way out nothing else on the screen offers.
-const failed = await render({
-  llmReady: false,
-  localModel: { phase: 'failed', message: 'The download stopped at 3 of 8 GB.' },
-});
+const failed = await render(
+  { llmReady: false },
+  { localModel: { phase: 'failed', message: 'The download stopped at 3 of 8 GB.' } },
+);
 assert.match(failed.text, /The download stopped at 3 of 8 GB\./);
 assert.equal(failed.retry, true, 'a failed download offered no retry');
 assert.equal(failed.cards, 0, 'a failed download drew a failure card');
 
 // 3. A computer that cannot run one: the reason, and the setup card carries the choice.
-const cannot = await render({
-  llmReady: false,
-  localModel: { phase: 'cannot-run', message: 'Needs 16GB of memory, this computer has 8.' },
-});
+const cannot = await render(
+  { llmReady: false },
+  { localModel: { phase: 'cannot-run', message: 'Needs 16GB of memory, this computer has 8.' } },
+);
 assert.match(cannot.text, /Needs 16GB of memory, this computer has 8\./);
 assert.equal(cannot.retry, false, 'cannot-run offered a retry');
 assert.equal(cannot.cards, 0);
 
 // 4. The trap: a machine with a key carries "waiting" forever, because the download never starts.
 // Readiness wins, so this screen says nothing at all about a model being set up.
-const keyed = await render({ llmReady: true, localModel: { phase: 'waiting' } });
+const keyed = await render({ llmReady: true }, { localModel: { phase: 'waiting' } });
 assert.doesNotMatch(keyed.text, /setting up a model/);
 assert.equal(keyed.cards, 1, 'a real failure on a configured model lost its card');
+
+// 6. While Mute is setting up its own model there is nothing to choose and no key to add: the card
+// that a first run sees has to say that, or it sends someone to fix a problem they do not have.
+const settingUp = await render(
+  { llmReady: false },
+  { localModel: { phase: 'waiting' } },
+);
+assert.match(settingUp.text, /Mute is setting up a model on this computer/);
+assert.doesNotMatch(settingUp.text, /Add a key/);
+assert.doesNotMatch(settingUp.text, /Choose a model to start chatting/);
+
+// 7. A turn held while the model is set up: the message is accepted, and the line under it says what
+// is happening in the phase's own words rather than a spinner that means nothing.
+const heldHost = document.createElement('div');
+document.getElementById('root').append(heldHost);
+globalThis.__models = { localModel: { phase: 'downloading', message: 'Downloading 3 of 8 GB.' } };
+{
+  const root = createRoot(heldHost);
+  const state = {
+    threadId: 'synthetic-thread',
+    messages: [{ id: 'held-message', role: 'user', text: 'Open the browser and find the price.', createdAt: new Date().toISOString(), turnId: 'held-turn', attachments: [] }],
+    turns: [
+      {
+        id: 'held-turn',
+        status: 'waiting',
+        waitingReason: 'model',
+        source: 'user',
+        createdAt: new Date().toISOString(),
+      },
+    ],
+    activity: [],
+    tasks: [],
+    configuration: { llmReady: false },
+    verificationRequests: [],
+  };
+  await act(async () => root.render(createElement(Chat, { ownerId: 'synthetic-owner', state, streams: {}, refresh: async () => {}, visible: true })));
+  for (let attempt = 0; attempt < 40; attempt++)
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  // The line has to be the held line under the message, not the composer's own notice above the box:
+  // that notice says the same words on a page where nothing is holding the turn at all.
+  const held = heldHost.querySelector('.thinking-held');
+  assert.ok(held, 'no held line under the accepted message');
+  assert.match(
+    (held.textContent || '').replace(/\s+/g, ' '),
+    /Downloading 3 of 8 GB\./,
+    'the held line does not carry the phase words',
+  );
+  assert.doesNotMatch(held.textContent || '', /Working…/, 'a held turn drew the working line');
+  await act(async () => root.unmount());
+}
+heldHost.remove();
+
+// 7b. The same phase, and a newest turn that is waiting on a question rather than on the model: no
+// held line at all. The turns array is newest-first, as the server sends it, so the model-held turn
+// below is the OLDER one and must not stand in for the newest.
+const questionHost = document.createElement('div');
+document.getElementById('root').append(questionHost);
+globalThis.__models = { localModel: { phase: 'downloading', message: 'Downloading 3 of 8 GB.' } };
+{
+  const root = createRoot(questionHost);
+  const state = {
+    threadId: 'synthetic-thread',
+    messages: [{ id: 'question-message', role: 'user', text: 'Which account?', createdAt: new Date().toISOString(), turnId: 'question-turn', attachments: [] }],
+    turns: [
+      {
+        id: 'question-turn',
+        status: 'waiting',
+        waitingReason: 'question',
+        source: 'user',
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: 'older-held-turn',
+        status: 'waiting',
+        waitingReason: 'model',
+        source: 'user',
+        createdAt: new Date(Date.now() - 60_000).toISOString(),
+      },
+    ],
+    activity: [],
+    tasks: [],
+    configuration: { llmReady: false },
+    verificationRequests: [],
+  };
+  await act(async () => root.render(createElement(Chat, { ownerId: 'synthetic-owner', state, streams: {}, refresh: async () => {}, visible: true })));
+  for (let attempt = 0; attempt < 40; attempt++)
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  assert.equal(
+    questionHost.querySelector('.thinking-held'),
+    null,
+    'a question that happens to be waiting drew the model hold, which is the thing #1422 said it never did',
+  );
+  await act(async () => root.unmount());
+}
+questionHost.remove();
 
 // 5. No field at all keeps the screen the page already had.
 const absent = await render({ llmReady: false });
