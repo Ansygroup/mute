@@ -37,6 +37,14 @@ Reach app: src/apps/reach installs api-anything (https://github.com/goodnight000
 MIT License, Copyright (c) 2026 Tianjun Zheng. See src/apps/reach/THIRD_PARTY.md.
 ```
 
+## Agent skills derived from Superpowers
+
+The agent skills under `.agents/skills/` that carry the line "Adapted from obra/superpowers"
+are adapted from [obra/superpowers](https://github.com/obra/superpowers) by Jesse Vincent, under
+the MIT License. The same set is the source of `src/runtime/skills/verification-before-completion`
+and `src/runtime/skills/test-driven-development`. The licence text is in
+[LICENSES/Superpowers-MIT.txt](LICENSES/Superpowers-MIT.txt).
+
 ## Offline speech recognition
 
 [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx) 2.0.4 and its Node bindings are distributed under [Apache-2.0](LICENSES/Apache-2.0.txt). Its platform package includes Microsoft ONNX Runtime under the [MIT License](LICENSES/ONNXRuntime-MIT.txt).
