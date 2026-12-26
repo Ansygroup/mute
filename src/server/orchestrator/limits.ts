@@ -12,6 +12,19 @@ import type { RunWorker, SlotGate } from './dispatch.ts';
 export const maxParallelWorkers = agentLimits.parallelParts;
 
 /**
+ * Workers at once, from `MUTE_ORCHESTRATOR_WORKERS`, clamped to 1..8.
+ *
+ * Three is the honest default for the single-core deployment this ships on; a bigger
+ * machine may raise it, and the clamp keeps a typo from starting a hundred workers.
+ * The lane caps still apply underneath: this ceiling can only lower concurrency.
+ */
+export function parallelWorkers(env: NodeJS.ProcessEnv = process.env): number {
+  const given = Number(env.MUTE_ORCHESTRATOR_WORKERS);
+  if (!Number.isFinite(given) || given <= 0) return maxParallelWorkers;
+  return Math.min(8, Math.max(1, Math.floor(given)));
+}
+
+/**
  * What a run may spend when the deployment does not say.
  *
  * This is 60% of the free Groq allowance, not a measurement of a run:
