@@ -4,7 +4,7 @@ const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 
-const { AGENT, HARNESSES, agentConfig, forbidden, opencodeArgs, parseArgs, promptFor } = require("./run-agents.cjs");
+const { AGENT, HARNESSES, agentConfig, agentEnv, forbidden, opencodeArgs, parseArgs, promptFor } = require("./run-agents.cjs");
 const replyOf = (f, run) => HARNESSES.opencode.reply(f, undefined, run);
 const gate = require("../diff-review/gate.cjs");
 
@@ -14,7 +14,13 @@ test("the agent configuration denies every tool except the read tools, on the na
   const config = agentConfig(parseArgs([...base, "--read", "/ctx"]));
   const p = config.agent[AGENT].permission;
   assert.equal(p["*"], "deny");
-  for (const tool of ["read", "glob", "grep", "list"]) assert.equal(p[tool], "allow");
+  for (const tool of ["read", "glob", "grep", "list"]) {
+    assert.equal(p[tool]["*"], "allow", tool);
+    // Secret-bearing files are denied by name inside the allowed directories.
+    for (const pattern of ["**/.env", "**/.env.*", "**/.npmrc*", "**/.pypirc*", "**/*.pem*", "**/*.key*"]) {
+      assert.equal(p[tool][pattern], "deny", `${tool} ${pattern}`);
+    }
+  }
   assert.equal(p.edit, undefined);
   assert.equal(p.external_directory["*"], "deny");
   assert.deepEqual(Object.keys(p.external_directory).filter((k) => k !== "*").sort(), ["/ctx", "/ctx/*", "/p", "/p/*", "/repo", "/repo/*"]);
@@ -245,4 +251,39 @@ test("OpenCode 2.x reaches the standalone reviewer when the catalog cannot resol
   const result = run("openai/gpt-6.2-sol#medium", "standalone");
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stderr, /self-test: passed.*read=completed/);
+});
+
+test("agents do not inherit the parent environment: allowlist, provider keys, and --env names only", () => {
+  const saved = {};
+  for (const name of ["AUDIT_TEST_PARENT_SECRET", "ANTHROPIC_API_KEY", "AUDIT_TEST_NAMED"]) {
+    saved[name] = process.env[name];
+    process.env[name] = `value-of-${name}`;
+  }
+  try {
+    const env = agentEnv(parseArgs(base));
+    assert.equal(env.AUDIT_TEST_PARENT_SECRET, undefined);
+    assert.equal(env.AUDIT_TEST_NAMED, undefined);
+    assert.equal(env.ANTHROPIC_API_KEY, "value-of-ANTHROPIC_API_KEY");
+    assert.equal(env.PATH, process.env.PATH);
+    const named = agentEnv(parseArgs([...base, "--env", "AUDIT_TEST_NAMED"]), { OPENCODE_CONFIG_CONTENT: "{}" });
+    assert.equal(named.AUDIT_TEST_NAMED, "value-of-AUDIT_TEST_NAMED");
+    assert.equal(named.OPENCODE_CONFIG_CONTENT, "{}");
+    assert.throws(() => parseArgs([...base, "--env", "NOT A NAME"]), /--env takes a variable name/);
+    assert.throws(() => parseArgs([...base, "--env", "X=1"]), /--env takes a variable name/);
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+});
+
+test("claude agents are denied secret-bearing reads, and the prompt says not to read them", () => {
+  const opts = parseArgs([...base, "--harness", "claude"]);
+  const args = HARNESSES.claude.start(opts, "p").args;
+  const disallowed = args[args.indexOf("--disallowedTools") + 1];
+  for (const rule of ["Read(**/.env)", "Read(**/.env.*)", "Read(**/.npmrc*)", "Read(**/.pypirc*)", "Read(**/*.pem*)"]) {
+    assert.ok(disallowed.includes(rule), rule);
+  }
+  assert.match(promptFor(parseArgs(base), "/p/u001.md"), /Do not read secret-bearing files/);
 });

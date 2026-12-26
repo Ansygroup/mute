@@ -24,6 +24,19 @@ class OmpSourceTest(unittest.TestCase):
         self.assertEqual(self.read('repo', 'search', needle='marker'), 'dir/file:2: marker')
         self.assertEqual(self.read('repo', 'list', 'dir'), 'file')
 
+    def test_secret_bearing_files_are_not_read_or_searched(self):
+        (self.root / '.env').write_text('API_KEY=supersecretvalue\n', encoding='utf-8')
+        (self.root / '.npmrc').write_text('//registry.example.com/:_authToken=tokensecretvalue\n', encoding='utf-8')
+        (self.root / 'app.py').write_text('marker\n', encoding='utf-8')
+        for name in ('.env', '.npmrc'):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                self.read('repo', 'read', name)
+        self.assertEqual(self.read('repo', 'search', needle='supersecretvalue'), '')
+        self.assertEqual(self.read('repo', 'search', needle='tokensecretvalue'), '')
+        self.assertEqual(self.read('repo', 'search', needle='marker'), 'app.py:1: marker')
+        # The name still lists: that a secret-bearing file exists is itself a finding.
+        self.assertIn('.env', self.read('repo', 'list').split('\n'))
+
     def test_no_other_roots_or_special_files(self):
         outside = self.base / 'private'
         outside.write_text('private marker', encoding='utf-8')

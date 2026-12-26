@@ -28,7 +28,7 @@ test('the catalog offers the vendored audit skill and names where it came from',
   const entry = library.catalog.find(({ name }) => name === 'security-audit');
   assert.ok(entry, 'security-audit is missing from the skill catalog');
   // The trigger is the description: a request like "security audit this codebase" has to match it.
-  for (const phrase of ['security audit', 'codebase', 'Cloudflare', 'MIT', 'verbatim'])
+  for (const phrase of ['security audit', 'codebase', 'Cloudflare', 'MIT', 'locally modified'])
     assert.ok(
       entry.description.toLowerCase().includes(phrase.toLowerCase()),
       `the catalog description does not mention "${phrase}"`,
@@ -38,7 +38,7 @@ test('the catalog offers the vendored audit skill and names where it came from',
   assert.ok(guide.content.includes('# Security Audit'), 'the guide body is not the upstream one');
 });
 
-test('every vendored file is still the one upstream shipped', () => {
+test('every vendored file still matches the pinned checksums', () => {
   const listed = readFileSync(checksums, 'utf8')
     .split('\n')
     .filter(Boolean)
@@ -60,7 +60,7 @@ test('every vendored file is still the one upstream shipped', () => {
     assert.equal(
       createHash('sha256').update(readFileSync(path)).digest('hex'),
       hash,
-      `${file} was edited; the upstream files stay as they shipped`,
+      `${file} differs from CHECKSUMS.sha256; update the pin with the change`,
     );
   }
 });
