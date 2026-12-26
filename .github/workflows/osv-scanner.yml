@@ -26,6 +26,10 @@ permissions:
   security-events: write
   # Read commit contents
   contents: read
+  # The reusable workflow's own job declares actions: read, and a callee job that asks for a
+  # permission the caller does not grant fails the run at startup - which is what "startup_failure"
+  # with no job in it meant here.
+  actions: read
 
 jobs:
   scan-scheduled:
