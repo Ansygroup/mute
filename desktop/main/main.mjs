@@ -108,6 +108,7 @@ import {
 } from './flatpak-update.mjs';
 import { clearInstalledWindowsUpdates, startWindowsInstall } from './windows-update.mjs';
 import { appOpenPath } from './app-links.mjs';
+import { renderFailureMessage, renderVerdict, startupRecordLine } from './render-deadline.mjs';
 import { trustSystemCertificates } from './system-certificates.mjs';
 import {
   launchedInBackground,
@@ -302,6 +303,8 @@ let welcomeNavigation = false;
 let transferringWelcome;
 let welcomeTransferError;
 let engineReady = false;
+// The app's own record that the background service answered: what the render deadline follows.
+let engineListening = false;
 let computerState;
 let enginePreferencesReady = false;
 let preparing;
@@ -1234,17 +1237,30 @@ function protectWindow(window, origin) {
 }
 
 function waitForRenderer(window, present, failed) {
-  const timeout = setTimeout(
-    () => failed(new Error('the renderer did not present within 30 seconds')),
-    30_000,
-  );
-  timeout.unref?.();
+  // The deadline follows the app's own startup record rather than the clock on the wall: see
+  // render-deadline.mjs for the run that made a flat 30 seconds take the first screen away from a
+  // machine that was slow rather than broken.
+  const openedAt = Date.now();
+  let listeningAt;
+  const timer = setInterval(() => {
+    if (engineListening && listeningAt === undefined) listeningAt = Date.now();
+    const verdict = renderVerdict({
+      listened: engineListening,
+      listeningAt,
+      openedAt,
+      now: Date.now(),
+    });
+    if (verdict.verdict !== 'fail') return;
+    clearInterval(timer);
+    failed(new Error(renderFailureMessage(verdict)), { listened: verdict.listened });
+  }, 1_000);
+  timer.unref?.();
   pendingRenderers.set(window, () => {
-    clearTimeout(timeout);
+    clearInterval(timer);
     present();
   });
   window.once('closed', () => {
-    clearTimeout(timeout);
+    clearInterval(timer);
     pendingRenderers.delete(window);
   });
 }
@@ -1490,18 +1506,26 @@ async function showEngine({ focus = true } = {}) {
     update({ windowError: 'Mute’s window stopped unexpectedly. Try again or report the bug.' });
     void showSettings('general', true);
   });
-  const failed = (cause) => {
+  const failed = (cause, detail) => {
     if (quitting || window.isDestroyed() || !pendingRenderers.has(window)) return;
     // The person sees a recovery screen, so the reason has to survive somewhere a run can read:
     // the startup log is what tells "still opening" from "could not open" after the fact.
-    void writeDiagnostic(
-      `Chat window did not open: ${cause instanceof Error ? cause.message : 'the window closed before it presented'}.`,
-      { event: 'chat_window_failed' },
-    ).catch(() => {});
+    const reason = cause instanceof Error ? cause.message : 'the window closed before it presented';
+    void writeDiagnostic(startupRecordLine(reason), {
+      event: 'chat_window_failed',
+      listened: detail?.listened === true,
+    }).catch(() => {});
     welcomeNavigation ||= initialWelcome;
     replayingProductOnboarding ||= initialReplay;
     window.destroy();
-    update({ windowError: 'Mute could not open. Try again.' });
+    // Try again is the only control on the overlay, and when the service has not answered it is the
+    // one thing that cannot help. Say which of the two happened and what does help.
+    update({
+      windowError:
+        detail?.listened === true
+          ? "Mute's window did not finish loading. Quit Mute and open it again; Try again reloads the same window."
+          : "Mute's background service is still starting, so the window has nothing to show yet. It opens when the service answers; if this message stays, quit Mute and open it again.",
+    });
     if (!setupWindow && (!previousSetup || engineFocusRequested))
       void showSettings('general', true);
   };
@@ -2417,6 +2441,7 @@ async function stopEngine() {
   stayAwake(false);
   enginePreferencesReady = false;
   engineReady = false;
+  engineListening = false;
   stopNotifications?.();
   stopNotifications = undefined;
   unreadBadge?.stop();
@@ -3579,6 +3604,7 @@ async function startEngine({ database, signal }) {
     engineBound = false;
     authToken = '';
     engineReady = false;
+    engineListening = false;
     update({ engineReady: false });
     if (status.phase !== 'updating') {
       void persistCurrentZoomFactor().catch(
@@ -3613,6 +3639,7 @@ async function startEngine({ database, signal }) {
       lastHealthStatus = response.status;
       if (response.ok && (await response.json()).ok === true) {
         ready = true;
+        engineListening = true;
         break;
       }
       lastFailure = response.ok ? 'unexpected response' : `HTTP ${response.status}`;

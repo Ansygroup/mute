@@ -81,7 +81,7 @@ export function releaseVersion(value) {
   return value;
 }
 
-function compareVersions(left, right) {
+export function compareVersions(left, right) {
   const a = releaseVersion(left).split('.').map(BigInt);
   const b = releaseVersion(right).split('.').map(BigInt);
   for (let index = 0; index < a.length; index++)
@@ -115,12 +115,29 @@ function tagExists(root, tag) {
   return git(root, ['show-ref', '--verify', '--quiet', `refs/tags/${tag}`], true) !== null;
 }
 
-function latestTag(root, source) {
-  const tags = git(root, ['tag', '--merged', source, '--list', 'mute-v*'])
-    .trim()
+// The previous release is the highest released version below this one, not the highest tag merged
+// into the source. Those were the same question until 0.10.28 was cut on its own branch and never
+// merged: from main, `tag --merged` answers 0.10.27 for a 0.10.29 release, so a cut that correctly
+// named 0.10.28 was refused by the check that exists to validate it.
+export function highestTag(root) {
+  const tags = git(root, ['tag', '--list', 'mute-v*'])
     .split('\n')
-    .filter((tag) => versionPattern.test(tag.slice('mute-v'.length)));
-  return tags.sort((a, b) => compareVersions(b.slice(5), a.slice(5)))[0] ?? null;
+    .filter(Boolean)
+    .map((tag) => tag.slice('mute-v'.length))
+    .filter((candidate) => versionPattern.test(candidate));
+  if (!tags.length) return null;
+  return `mute-v${tags.sort((left, right) => compareVersions(right, left))[0]}`;
+}
+
+export function previousRelease(root, version) {
+  const tags = git(root, ['tag', '--list', 'mute-v*'])
+    .split('\n')
+    .filter(Boolean)
+    .map((tag) => tag.slice('mute-v'.length))
+    .filter((candidate) => versionPattern.test(candidate))
+    .filter((candidate) => compareVersions(candidate, version) < 0);
+  if (!tags.length) return null;
+  return `mute-v${tags.sort((left, right) => compareVersions(right, left))[0]}`;
 }
 
 export function isReleaseMerge(pull, source, sourceRepository) {
@@ -142,9 +159,57 @@ async function readJson(root, file) {
   }
 }
 
+// A range is only worth reading if the history behind it is here. A shallow clone answers every
+// question below with a smaller number and no error: on 2026-12-25 one produced a confident one-item
+// entry for a range that holds 54 commits, and the only reason anyone caught it was that one item was
+// too small to believe. That is luck, not a check, so the shape of the history is asked about first.
+export function assertFullHistory(root) {
+  if (git(root, ['rev-parse', '--is-shallow-repository']).trim() === 'true')
+    throw new Error(
+      'This clone is shallow, so the range between the tags cannot be read: every count it gives is too small and none of them is an error. Run `git fetch --unshallow` and generate the entry again.',
+    );
+}
+
 function releaseCommits(root, previousTag, source, allowEmpty = false) {
   const exclusions = [':(exclude)desktop/release.json', ':(exclude)desktop/CHANGELOG.md'];
   const scope = previousTag ? ['.', ...exclusions] : ['desktop', ...exclusions];
+  assertFullHistory(root);
+
+  // A tag that does not resolve in this clone is not a tag with nothing behind it. Saying so is the
+  // difference between "this release changed nothing" and "nobody fetched the history".
+  if (previousTag && !tagExists(root, previousTag))
+    throw new Error(
+      `The previous tag ${previousTag} does not resolve in this clone, so the range cannot be read. Fetch the tags and generate the entry again.`,
+    );
+
+  // A release cut on its own branch is not an ancestor of the tree it is released from: 0.10.28's
+  // commit lives only on release/0.10.28 and was never merged to main. The range is still the right
+  // question - everything reachable from the source and not from the tag - so this is said out loud
+  // rather than treated as a failure, and rather than being a reason to quietly pick another tag.
+  if (previousTag && git(root, ['merge-base', '--is-ancestor', previousTag, source], true) === null)
+    process.stderr.write(
+      `release-notes: ${previousTag} is not an ancestor of ${source}, so the range is everything reachable from the source and not from the tag. That is the shape of a release cut on its own branch.\n`,
+    );
+
+  // The range and the number it holds, printed as part of the normal output, so the next person can
+  // see 54 rather than trusting the list. The entry itself is unchanged.
+  // Two numbers, because they answer different questions and a person checking this needs both: how
+  // far apart the tags are, and how many of those commits touch the files the entry is built from.
+  // A pathspec simplifies history, so the scoped number is always the smaller one and cannot be the
+  // only number printed.
+  const range = previousTag ? `${previousTag}..${source}` : source;
+  const inRange = Number(git(root, ['rev-list', '--count', range]).trim());
+  const count = Number(git(root, ['rev-list', '--count', range, '--', ...scope]).trim());
+  process.stderr.write(
+    `release-notes: reading ${range}: ${inRange} commit${inRange === 1 ? '' : 's'} between the tags, ${count} of them touching the files the entry is built from\n`,
+  );
+  if (!count && !allowEmpty)
+    throw new Error(`The range ${range} holds no desktop commits, so there is nothing to release.`);
+  if (count > 100)
+    process.stderr.write(
+      `release-notes: the range holds ${count} commits and the entry lists the newest 100.\n`,
+    );
+
   if (
     !allowEmpty &&
     previousTag &&
@@ -169,7 +234,7 @@ function releaseCommits(root, previousTag, source, allowEmpty = false) {
     commits.push({ sha, subject, body: entries[index + 2] });
   }
   if (!commits.length && !allowEmpty) throw new Error('There are no desktop changes to release.');
-  return commits;
+  return { commits, count, inRange };
 }
 
 export function currentNotes(changelog, version) {
@@ -184,7 +249,7 @@ export function currentNotes(changelog, version) {
 }
 
 export function releaseNotes(root, version, previousTag, source, date, allowEmpty = false) {
-  const commits = releaseCommits(root, previousTag, source, allowEmpty);
+  const { commits, count } = releaseCommits(root, previousTag, source, allowEmpty);
   const repository = `https://github.com/${process.env.GITHUB_REPOSITORY || 'Ansygroup/mute'}`;
   const groups = new Map(
     [
@@ -197,6 +262,13 @@ export function releaseNotes(root, version, previousTag, source, date, allowEmpt
       'Maintenance',
     ].map((name) => [name, []]),
   );
+  // A truncated entry that does not say it is truncated is the same defect as an entry built from a
+  // range nobody could read: confident and incomplete. This is disclosure, not a refusal, so it never
+  // blocks a large release and never lets one lie about what it covers.
+  const truncated =
+    count > 100
+      ? [`_This release covers ${count} commits, and the entry below names the newest 100._`, '']
+      : [];
   const escape = (value) => value.replace(/[\\`*_~[\]<>]/g, '\\$&');
   for (const { sha, subject, body } of commits.slice(0, 100)) {
     const match = /^(\w+)(?:\(([^)]+)\))?(!)?:\s+(.+)$/.exec(subject);
@@ -232,6 +304,7 @@ export function releaseNotes(root, version, previousTag, source, date, allowEmpt
   const notes = [
     `## ${version} - ${date}`,
     '',
+    ...truncated,
     ...[...groups].flatMap(([name, entries]) =>
       !entries.length
         ? []
@@ -248,9 +321,6 @@ export function releaseNotes(root, version, previousTag, source, date, allowEmpt
           : [`### ${name}`, '', ...entries, ''],
     ),
     ...(!commits.length ? ['- Build of the same tested source.', ''] : []),
-    ...(commits.length > 100
-      ? ['', 'More commits are included; review the full Git history.']
-      : []),
     ...(previousTag
       ? [`[Full changelog](${repository}/compare/${previousTag}...${source})`, '']
       : []),
@@ -346,7 +416,6 @@ export async function checkReleasePlan(root, input, path, digest) {
     !/^mute-v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(plan.previousTag) ||
     compareVersions(plan.version, plan.previousTag.slice(5)) <= 0 ||
     !tagExists(root, plan.previousTag) ||
-    git(root, ['merge-base', '--is-ancestor', plan.previousTag, source], true) === null ||
     git(root, ['status', '--porcelain', '--untracked-files=no']).trim()
   )
     throw new Error('The release plan does not match the clean tested source.');
@@ -370,7 +439,7 @@ export async function configuredRelease(root) {
 
 export async function prepareRelease(root, input, highlights) {
   const source = repository(root);
-  const previousTag = latestTag(root, source);
+  const previousTag = highestTag(root);
   const [major, minor, patch] = (
     previousTag?.slice(5) || (await readJson(root, releaseFiles[0])).version
   ).split('.');
@@ -478,7 +547,7 @@ export async function checkRelease(root, input) {
       .some((file) => file && !releaseFiles.includes(file))
   )
     throw new Error('Source changes landed after release preparation; regenerate the release PR.');
-  if (manifest.previousTag !== latestTag(root, manifest.source))
+  if (manifest.previousTag !== previousRelease(root, version))
     throw new Error('The manifest previous tag does not match the release source history.');
   if (manifest.previousTag && compareVersions(version, manifest.previousTag.slice(5)) <= 0)
     throw new Error('The release version must exceed the previous desktop tag.');

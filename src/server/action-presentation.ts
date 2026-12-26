@@ -358,6 +358,20 @@ export function approvalContent(
   action: string,
   args: unknown,
 ): { fields?: Array<{ label: string; value: string }>; body?: string; bodyCut?: true } {
+  /*
+   * A command is approved as a line, so the card shows the line whole. Every other field on this
+   * card is cut to keep a long message readable; a cut command is not the thing being approved, and
+   * the caller refuses a command too long to show rather than letting the card clip it.
+   */
+  if (action === 'NOD_workspace_command') {
+    const command =
+      args &&
+      typeof args === 'object' &&
+      typeof (args as { command?: unknown }).command === 'string'
+        ? (args as { command: string }).command.trim()
+        : '';
+    return command ? { fields: [{ label: 'Command', value: command }] } : {};
+  }
   if (
     /^(NOD_|CONNECTED_|mcp__)/.test(action) ||
     !args ||
