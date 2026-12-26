@@ -124,11 +124,21 @@ test('a run that has spent its ceiling enqueues no further turn', async (t) => {
   assert.equal(result.reports.filter((report) => report.status === 'dropped').length, 2);
 });
 
-/** A pool that answers the one query awaitWorkerTurn makes, from a list of rows in order. */
-function poolAnswering(rows: Array<Record<string, unknown>>) {
+/**
+ * A pool that answers awaitWorkerTurn's two queries: the turn row, from a list in order, and the
+ * turn's recorded events, which are the record a worker's evidence is checked against. A fixture
+ * that recorded nothing returns none, which is a real answer rather than a missing one.
+ */
+function poolAnswering(
+  rows: Array<Record<string, unknown>>,
+  events: Array<Record<string, unknown>> = [],
+) {
   let index = 0;
   return {
-    query: async () => ({ rows: [rows[Math.min(index++, rows.length - 1)]] }),
+    query: async (sql: string) =>
+      sql.includes('turn_events')
+        ? { rows: events }
+        : { rows: [rows[Math.min(index++, rows.length - 1)]] },
   } as never;
 }
 
@@ -145,7 +155,37 @@ test('a finished turn reports what it said and what it spent', async () => {
     text: 'done',
     promptTokens: 900,
     completionTokens: 100,
+    did: [],
   });
+});
+
+test('a finished turn reports what it recorded it did, event by event', async () => {
+  const outcome = await awaitWorkerTurn(
+    poolAnswering(
+      [{ status: 'succeeded', prompt_tokens: 10, completion_tokens: 5, text: 'done' }],
+      [
+        {
+          type: 'tool',
+          summary: 'Ran the tests',
+          detail: 'node --test tests/x.test.ts',
+          outcome: 'passed',
+          created_at: new Date('2026-12-26T00:00:00.000Z'),
+        },
+      ],
+    ),
+    'turn-events',
+    new AbortController().signal,
+  );
+  // The events themselves, not a sentence about them: this is what a claim is checked against.
+  assert.deepEqual(outcome.did, [
+    {
+      type: 'tool',
+      summary: 'Ran the tests',
+      detail: 'node --test tests/x.test.ts',
+      outcome: 'passed',
+      at: '2026-12-26T00:00:00.000Z',
+    },
+  ]);
 });
 
 test('a turn that ended failed reports the status it ended on, not only what it said', async () => {
