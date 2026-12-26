@@ -9268,37 +9268,47 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         since: '2026-10-26T12:00:00Z',
       };
       /*
-       * After a send the app promises one of two things, not one: the working line under the
-       * message, or the turn already in the state with its own activity. Asserting only the line
-       * catches the one-frame window where sending has flipped false at chat.tsx:1955 and the
-       * refreshed state has not carried an activity row yet - a state the app passes through rather
-       * than one it guarantees - and a test that reddens on a frame costs every unrelated branch a
-       * rerun. So: either, within a stated second, and the text is checked whenever the line is the
-       * one that is there.
+       * The app says it is working for the whole send, but the line that says so is not on every
+       * frame: sending flips false at chat.tsx:1955 as the refreshed state comes in, and the turn's
+       * activity lands a frame later. Sampling either instant catches that gap, so poll and record
+       * instead: the line has to have been seen at least once before the turn arrived, and whenever
+       * the line is the one that is there it has to read Working…. A surface that never says it is
+       * working still fails - the poll is not tolerance for a missing line.
        */
       const workingLine = () =>
         document.querySelector('.thinking .live-line-current')?.textContent?.trim() ?? '';
-      const workingOrTurn = () => Boolean(workingLine()) || Boolean(state.activity?.length);
-      const settleEither = async (when) => {
-        for (let i = 0; i < 100 && !workingOrTurn(); i++)
+      const seenWorking = { frames: 0 };
+      const watchWorking = async (stop, ms) => {
+        const deadline = Date.now() + ms;
+        do {
+          const text = workingLine();
+          if (text) {
+            seenWorking.frames += 1;
+            assert.equal(text, 'Working…');
+          }
+          if (stop()) return;
           await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
-        assert.ok(
-          workingOrTurn(),
-          'after the send, neither the working line nor a turn in the state: ' + when,
-        );
-        if (workingLine()) assert.equal(workingLine(), 'Working…');
+        } while (Date.now() < deadline);
       };
       try {
         await render({ requestedMessage: { id: 'synthetic-send', text: 'Synthetic request' },
           refresh: () => new Promise(resolve => { releaseRefresh = resolve; }) });
         await settle(() => messageRequest && document.querySelector('.message-user'));
-        await settleEither('while the request was in flight');
+        await watchWorking(() => Boolean(workingLine()), 1000);
+        assert.ok(
+          seenWorking.frames > 0,
+          'the chat never said it was working while the request was in flight',
+        );
         await act(async () => releaseMessage(Response.json({
           messageId: messageRequest.clientMessageId, turnId: activity.turnId,
         })));
         await settle(() => releaseRefresh);
-        await settleEither('after the response, before the state carries the turn');
+        await watchWorking(() => false, 200);
         state = { ...state, activity: [activity] };
+        assert.ok(
+          seenWorking.frames > 0,
+          'the turn arrived without the chat ever having said it was working',
+        );
         await act(async () => releaseRefresh());
         await render();
         assert.equal(document.querySelector('.thinking .live-line-current')?.textContent, 'Working…');
