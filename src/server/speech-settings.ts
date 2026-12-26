@@ -64,7 +64,13 @@ export function registerSpeechSettings(
       speechReply: saved.speechReply,
       ...(voicesError ? { voicesError } : {}),
       ...(options.local
-        ? { local: options.local.status(), localInput: options.local.transcriptionStatus() }
+        ? {
+            local: options.local.status(),
+            localInput: options.local.transcriptionStatus(),
+            // The second voice's own download, so the settings page can say what each one
+            // Costs before a person picks it rather than after a reply goes quiet.
+            ...(options.local.englishStatus ? { localEnglish: options.local.englishStatus() } : {}),
+          }
         : {}),
       ...(transcriptionFormat ? { transcriptionFormat } : {}),
     };
