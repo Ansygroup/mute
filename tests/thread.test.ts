@@ -204,6 +204,139 @@ test(
         }
       },
     );
+    /*
+     * The settle that only runs when a process died.
+     *
+     * A turn whose answer was committed and whose lease then expired has answered: the message is
+     * in the thread. Failing it would tell the owner a finished answer was interrupted, and running
+     * it again would say the same thing twice. The record that says so is a `finished` event and a
+     * row with finished_at set and complete_at still null, and until this case nothing had ever
+     * produced it. The second turn is the contrast: an expired lease with no answer is a real
+     * interruption, so it fails and carries no `finished` event. One sweep, opposite outcomes, so a
+     * patch that settled unconditionally fails here.
+     *
+     * This case drives `sweepExpiredTurns`, the expired-lease sweep. The restart path settles the
+     * same row by different code - the already-answered decision from `planRestarts` - so a green
+     * here is not proof of that path: both call `settleAnsweredTurn`, and what this case proves is
+     * that function's record, not the restart decision that reaches it.
+     */
+    await t.test(
+      'an expired turn that answered is settled, not failed, and says its end was never recorded',
+      async () => {
+        /*
+         * The owner has one active thread and a unique index says so, so this case borrows it
+         * rather than making a second one: the sweep reads turns by owner, and the failure line for
+         * the unanswered turn is only written into the thread that is live.
+         */
+        const expiredThread = (await thread.activeThread(db.pool)).id;
+        // failTurn reads the tasks table when it settles, and this schema has no task tables yet.
+        await createTasks({ pool: db.pool, ownerId }).initialize();
+        const answered = randomUUID();
+        const unanswered = randomUUID();
+        const answer = randomUUID();
+        const sessionId = randomUUID();
+        const ids = [answered, unanswered];
+        try {
+          await db.pool.query(
+            `INSERT INTO turns(id,owner_id,thread_id,session_id,source,prompt,status,started_at,lease_expires_at,answered_at)
+             VALUES($1,$2,$3,$4,'user','Synthetic expired turn','running',now()-interval '2 minutes',now()-interval '1 minute',now()-interval '90 seconds'),
+                   ($5,$2,$3,$4,'user','Synthetic expired turn with no answer','running',now()-interval '2 minutes',now()-interval '1 minute',NULL)`,
+            [answered, ownerId, expiredThread, sessionId, unanswered],
+          );
+          await db.pool.query(
+            "INSERT INTO messages(id,owner_id,role,text,thread_id,turn_id) VALUES($1,$2,'assistant','The answer that was already sent.',$3,$4)",
+            [answer, ownerId, expiredThread, answered],
+          );
+          /*
+           * What the record is before the sweep. Without this the case could not tell the settle
+           * from its own setup: both turns are running with an expired lease and neither has an
+           * event, which is the state the settle is there to resolve.
+           */
+          const before = (
+            await db.pool.query('SELECT status FROM turns WHERE id=ANY($1::uuid[]) ORDER BY id', [
+              ids,
+            ])
+          ).rows.map((row) => row.status as string);
+          assert.deepEqual(before, ['running', 'running']);
+          assert.equal(
+            (
+              await db.pool.query(
+                'SELECT count(*)::int AS n FROM turn_events WHERE turn_id=ANY($1::uuid[])',
+                [ids],
+              )
+            ).rows[0].n,
+            0,
+          );
+          await thread.sweepExpiredTurns({});
+          const rows = (
+            await db.pool.query(
+              'SELECT id,status,finished_at,complete_at FROM turns WHERE id=ANY($1::uuid[])',
+              [ids],
+            )
+          ).rows;
+          const settled = rows.find((row) => row.id === answered);
+          assert.equal(settled.status, 'succeeded');
+          assert.ok(settled.finished_at, 'the settled turn has no finished_at');
+          /*
+           * complete_at stays null on purpose: the run never reported that it completed, and the
+           * record keeps those two facts apart. A reader that treats complete_at as the end of the
+           * turn would call this turn unfinished for ever, which is why the case pins it.
+           */
+          assert.equal(
+            settled.complete_at,
+            null,
+            'the settle wrote a completion the run never reported',
+          );
+          const events = (
+            await db.pool.query('SELECT type,summary FROM turn_events WHERE turn_id=$1', [answered])
+          ).rows;
+          assert.deepEqual(
+            events.map((row) => row.type),
+            ['finished'],
+          );
+          assert.match(
+            String(events[0]?.summary),
+            /its answer was already sent, and the end of the turn was not recorded/,
+          );
+          const lost = rows.find((row) => row.id === unanswered);
+          assert.equal(
+            lost.status,
+            'failed',
+            'a turn that never answered was settled as if it had',
+          );
+          const lostEvents = (
+            await db.pool.query('SELECT type FROM turn_events WHERE turn_id=$1', [unanswered])
+          ).rows.map((row) => row.type as string);
+          assert.ok(lostEvents.includes('failed'), 'the interrupted turn carries no failed event');
+          assert.ok(
+            !lostEvents.includes('finished'),
+            'a turn that never answered was recorded as finished',
+          );
+          // The committed answer is still there exactly once: the settle must not send it again.
+          assert.equal(
+            (
+              await db.pool.query(
+                "SELECT count(*)::int AS n FROM messages WHERE turn_id=$1 AND role='assistant'",
+                [answered],
+              )
+            ).rows[0].n,
+            1,
+          );
+        } finally {
+          /*
+           * Only what this case made. The thread is the owner's live one, so deleting by thread_id
+           * would take every other case's rows with it and the subtests after this one would run
+           * against an empty thread - a green that depends on this case being last.
+           */
+          await db.pool.query('DELETE FROM messages WHERE id=$1 OR turn_id=ANY($2::uuid[])', [
+            answer,
+            ids,
+          ]);
+          await db.pool.query('DELETE FROM turn_events WHERE turn_id=ANY($1::uuid[])', [ids]);
+          await db.pool.query('DELETE FROM turns WHERE id=ANY($1::uuid[])', [ids]);
+        }
+      },
+    );
     await t.test('dev turn traces stay owner-scoped and keep secrets out', async () => {
       const { createTurnTraces } = await import('../src/server/turn-traces.ts');
       const { createModelTraces } = await import('../src/server/traces.ts');
