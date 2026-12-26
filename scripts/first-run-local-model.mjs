@@ -61,6 +61,25 @@ try {
   await browser.navigate(`${origin}/#access=${key}`);
   await settle(6_000);
 
+  // A fresh install opens onboarding, not the chat: the road prepares behind it, but the composer
+  // this check types into only exists once the walk has pressed through to the thread. Four runs on
+  // three heads failed here by construction - the model reached ready and the composer never
+  // existed, because the page was the welcome screen. The same walk the first-run chat check uses,
+  // so the two cannot disagree about what "the chat" is; it clicks the control itself rather than
+  // its position, so a button below the fold is still pressed.
+  const walk = await browser.walkSteps({
+    until: () => browser.composer().then(Boolean),
+    timeoutMs: 240_000,
+  });
+  if (!(await browser.composer()))
+    throw new Error(
+      `the chat never opened: steps ${JSON.stringify(walk.steps)} presses ${JSON.stringify(walk.presses)}`,
+    );
+  say(
+    `walked ${walk.presses.length} onboarding step(s): ` +
+      `${walk.presses.map((press) => press.label).join(' -> ') || '(none needed)'}`,
+  );
+
   // The road's own report, read from the page so the session is the person's and the answer is the
   // server's. `phase` is the only thing this waits on; the message rides along for the log.
   const report = async () =>
