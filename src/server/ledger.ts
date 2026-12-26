@@ -1164,7 +1164,7 @@ export function createLedger({
          (SELECT e.detail FROM turn_events e WHERE e.turn_id=u.id AND e.type='turn_usage'
            ORDER BY e.created_at DESC LIMIT 1) AS turn_usage,
          (SELECT e.summary FROM turn_events e WHERE e.turn_id=u.id
-           AND e.type IN ('dropped_final','silent','delivered')
+           AND e.type IN ('dropped_final','silent','delivered','usage_unrecorded')
            ORDER BY e.created_at DESC,e.id DESC LIMIT 1) AS note,
          (SELECT json_agg(json_build_object('action',a.action,'target',a.target,'basis',a.basis,'said',m.id IS NOT NULL,
              'whole',regexp_replace(lower(m.text),'[^[:alnum:]]+','','g')=regexp_replace(lower(a.basis->>'quote'),'[^[:alnum:]]+','','g')) ORDER BY a.created_at)
