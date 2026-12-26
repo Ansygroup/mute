@@ -478,7 +478,9 @@ try {
     await browser.reattach().catch(() => {});
     for (let attempt = 0; attempt < 300 && !(await browser.composer()); attempt += 1)
       await new Promise((resolve) => setTimeout(resolve, 100));
-    say('the walk ended without a composer, so the app page was taken again and the chat asked for');
+    say(
+      'the walk ended without a composer, so the app page was taken again and the chat asked for',
+    );
   }
   /*
    * The app's own window opens on /onboarding, and that is the web app's onboarding, not the setup
@@ -585,7 +587,31 @@ try {
     const page = shape.page || 'nothing';
     return shape.models ? `${page} | Models section: ${shape.models}` : page;
   };
+  /*
+   * The key is registered by the workflow's own step before this script runs, so on this road the
+   * chat opens with a model already chosen and no setup card to press: release-verify #60 failed
+   * looking for that card on a chat that did not need one. Ask the app what it has, and skip the
+   * key screens when it says it already has a model - the composer check after them still runs,
+   * because that is what the road is for.
+   */
+  const configured = Boolean(
+    await browser
+      .evaluate(
+        `(async () => { try { const s = await (await fetch('/api/state')).json(); return Boolean(s && s.configuration && s.configuration.model); } catch { return false; } })()`,
+      )
+      .catch(() => false),
+  );
+  if (configured) say('first run: the app already has a model, so the key screens are skipped');
+  const keyScreens = new Set([
+    'the key screen opens Settings > Models',
+    'Settings > Models offers a connection',
+    'the provider list offers Google Gemini',
+    'the key form takes the key',
+    'the app accepts the key',
+    'the app offers a model to choose',
+  ]);
   const step = async (name, run) => {
+    if (configured && keyScreens.has(name)) return say(`first run: skipped "${name}"`);
     try {
       return await run();
     } catch (error) {
