@@ -1,15 +1,31 @@
-import type { FeedbackDelivery } from '../ports/feedback.ts';
-import { createN8nFeedback } from '../providers/webhooks/feedback.ts';
+import type { FeedbackDelivery, FeedbackEnvelope } from '../ports/feedback.ts';
+import type { FeedbackReceipt } from '../shared/feedback.ts';
 
 /**
- * Bug reports never leave the machine in this build.
+ * Local-only feedback delivery, written for Mute.
  *
- * The intake address is not read at all, so no environment variable can turn sending on: an
- * address set by mistake, or inherited from a template, would otherwise start posting a report
- * that carries the owner's activity to a server he never chose. The card says sending is not
- * enabled, and the report stays on his computer. The n8n intake stays wired below only so the
- * receipt format is still validated by its own tests; nothing reaches it from here.
+ * This build has no feedback intake: nothing here reads configuration, opens a
+ * connection, or hands a report to another service. Every submission and every
+ * status lookup therefore answers with the same plain outcome — rejected, not
+ * sent — so callers keep the report on the owner's computer and can say so
+ * honestly. Turning sending on later means writing a new delivery behind the
+ * FeedbackDelivery port and wiring it in composition; it cannot happen by
+ * setting a variable or passing an option to this factory.
  */
+function rejectedReceipt(submissionId: unknown): FeedbackReceipt {
+  return {
+    submissionId: typeof submissionId === 'string' ? submissionId : '',
+    status: 'rejected',
+  };
+}
+
 export function createFeedbackDelivery(): FeedbackDelivery {
-  return createN8nFeedback({ enabled: false });
+  const delivery: FeedbackDelivery = {
+    configured: false,
+    recipient: null,
+    submit: (envelope: FeedbackEnvelope) =>
+      Promise.resolve(rejectedReceipt(envelope?.submissionId)),
+    status: (submissionId: string) => Promise.resolve(rejectedReceipt(submissionId)),
+  };
+  return Object.freeze(delivery);
 }
