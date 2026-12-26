@@ -450,10 +450,22 @@ export async function openBrowser({
     try {
       result = await run();
     } catch (error) {
-      // A page swap takes the session with it. Re-attach once to the page that is there now and run
-      // The same expression: a check that cannot survive the app replacing its own window measures
-      // The window it started with, not the one a person would type into.
-      if (!attachTo || !/Session with given id not found/.test(String(error?.message))) throw error;
+      /*
+       * A page swap takes the session with it, and it takes the execution context with it in a second
+       * way that does not look like the first: a navigation or re-render between the call and the
+       * evaluate leaves the expression running against a context the page has already replaced, and
+       * the reply never arrives - so the call times out instead of erroring. Measured 2026-12-26 in
+       * live-turn, where Runtime.evaluate timed out on turn 2 with route "/" and url null.
+       *
+       * Both shapes are the same fault, and both are answered the same way: wait for the page that is
+       * there now, re-attach to it, and run the expression once more. Raising the timeout does not
+       * help a stale context - it waits longer for a reply that cannot come - which is why this is a
+       * re-attach rather than a longer deadline.
+       */
+      const said = String(error?.message);
+      const replaced = /Session with given id not found/.test(said) || /timed out/.test(said);
+      if (!attachTo || !replaced) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 250));
       await attach(await appPage());
       await enable();
       result = await run();
