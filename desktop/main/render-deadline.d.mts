@@ -3,6 +3,7 @@
 // drifts from the module turns a compile error into a test that asserts the wrong shape.
 export declare const RENDER_GRACE_MS: number;
 export declare const RENDER_CAP_MS: number;
+export declare const RENDER_GRACE_CEILING_MS: number;
 
 export type RenderVerdictInput = {
   listened: boolean;
@@ -11,6 +12,7 @@ export type RenderVerdictInput = {
   now: number;
   graceMs?: number;
   capMs?: number;
+  ceilingMs?: number;
 };
 
 export type RenderVerdict = {
@@ -20,6 +22,12 @@ export type RenderVerdict = {
   sinceListeningMs?: number;
 };
 
+export declare function renderGraceMs(input: {
+  listeningAt?: number;
+  openedAt: number;
+  graceMs?: number;
+  ceilingMs?: number;
+}): number;
 export declare function renderVerdict(input: RenderVerdictInput): RenderVerdict;
 export declare function renderFailureMessage(input: {
   listened: boolean;
