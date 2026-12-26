@@ -2325,16 +2325,36 @@ async function failTurn(
           ? await scheduleRunNotice(client, turnId, { outcome: 'failed', ...cause })
           : undefined,
       );
-  }, pool).catch((failure) => {
+  }, pool).catch(async (failure) => {
     /*
      * The turn is already failed and its record is written. A failure line that could not be
      * written must not vanish without a trace: this is the last place that can say so.
+     *
+     * The log line is the floor, not the record. A log nobody can query leaves the owner owed a
+     * sentence with nothing in the record saying so, so the fact goes on the turn as well. It is
+     * written on the pool and not through the transaction above: that transaction is the thing
+     * that just failed, and a write through it would fail with it and take the record with it.
+     * Guarded by the turn and its owner, so a turn deleted since leaves nothing behind.
      */
     logFailure('turn_failure_line_lost', failure, {
       threadId: turn.thread_id,
       turnId,
       message: message.trim().slice(0, 200),
     });
+    await pool
+      .query(
+        `INSERT INTO turn_events(id,turn_id,type,summary)
+         SELECT $1,u.id,'notice_lost',$4 FROM turns u WHERE u.id=$2 AND u.owner_id=$3`,
+        [
+          randomUUID(),
+          turnId,
+          ownerId,
+          'The failure line could not be written, so the owner was never told this turn failed.',
+        ],
+      )
+      .catch((error) =>
+        logFailure('turn_notice_lost_write_failed', error, { threadId: turn.thread_id, turnId }),
+      );
   });
   return withReason(true);
 }
