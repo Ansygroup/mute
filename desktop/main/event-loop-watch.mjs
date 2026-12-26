@@ -5,8 +5,14 @@
 // This watches for the gap itself. It is a timer, so it fires late exactly when the loop was busy, and
 // the lateness is the measurement. What it reports is how long the loop was blocked and whatever the
 // caller can say about where the app was at the last healthy tick - which is the phase a gap started in.
-export function watchEventLoop({ tickMs = 1_000, gapMs = 5_000, onGap, describe = () => ({}) } = {}) {
-  if (typeof onGap !== 'function') throw new Error('watchEventLoop needs somewhere to report a gap.');
+export function watchEventLoop({
+  tickMs = 1_000,
+  gapMs = 5_000,
+  onGap,
+  describe = () => ({}),
+} = {}) {
+  if (typeof onGap !== 'function')
+    throw new Error('watchEventLoop needs somewhere to report a gap.');
   let last = Date.now();
   const timer = setInterval(() => {
     const now = Date.now();
