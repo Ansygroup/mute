@@ -17,6 +17,7 @@ import type { ReplyLanguage } from '../shared/language.ts';
 import type { ModelSelection } from '../shared/models.ts';
 import type { TurnUsage, TurnUsageEvent } from '../shared/turn-usage.ts';
 import type { MemoryBrief } from './memory-recall.ts';
+import type { BatchCall } from '../shared/batch-approval.ts';
 import type { TaskState } from '../shared/task-workspace.ts';
 
 export interface ModelUsageObservation {
@@ -446,7 +447,10 @@ export interface AgentToolMetadata {
 export interface AgentTool extends AgentToolMetadata {
   parallel?: boolean;
   early?: boolean;
-  execute(args: Record<string, unknown>, options?: { nested?: boolean }): Promise<AgentToolResult>;
+  execute(
+    args: Record<string, unknown>,
+    options?: { nested?: boolean; step?: readonly BatchCall[] },
+  ): Promise<AgentToolResult>;
 }
 export interface SkillLibrary {
   catalog: Array<{ name: string; description: string }>;
@@ -552,7 +556,15 @@ export interface AgentSessionOptions extends ExecutionScope {
     name: string,
     params: unknown,
     run: (signal?: AbortSignal) => Promise<AgentToolResult>,
-    options?: { nested?: boolean },
+    options?: {
+      nested?: boolean;
+      /**
+       * Every call the assistant message that asked for this one carries, so a step is decided as a
+       * whole before its first call runs. Absent for a nested call, and for a call started early
+       * while the message was still streaming.
+       */
+      step?: readonly BatchCall[];
+    },
   ): Promise<AgentToolResult>;
   onEvent(event: AgentEvent): void;
   shouldStop(results?: AgentToolOutcome[]): boolean;

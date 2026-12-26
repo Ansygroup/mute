@@ -320,6 +320,15 @@ export interface ApprovalPort {
     /** The turn that asked, so the card can quote the sentence that started this work. */
     turnId?: string;
   }): Promise<boolean>;
+  /**
+   * Whether an answer is already waiting for this call, asked without spending it. A step that
+   * peeked by granting would burn the owner's yes on a batch that then had to wait anyway.
+   */
+  outstanding(request: {
+    action: string;
+    target: string;
+    args: Record<string, unknown>;
+  }): Promise<boolean>;
 }
 
 /*
