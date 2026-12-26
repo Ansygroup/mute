@@ -91,6 +91,8 @@ export type FailureReason =
   | 'network'
   | 'retired'
   | 'empty'
+  /** The model reasoned and produced no answer: not the same as nothing at all. */
+  | 'reasoning-only'
   /** A 200 whose whole reply was an error: the provider failed and said so as the answer. */
   | 'error-reply'
   /** Our own request shape was refused: not the provider being busy, so not a cooldown. */
