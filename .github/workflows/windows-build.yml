@@ -157,40 +157,58 @@ jobs:
           if ($values.Publisher -ne 'Ansy Group') { throw "The publisher reads '$($values.Publisher)'." }
           if (Test-Path $legacy) { throw 'The installer left the old nod uninstall key behind.' }
           Write-Host "Installed $($values.DisplayName) $($values.DisplayVersion) by $($values.Publisher) at $install."
-          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+          # The voice check runs on the build a person downloads, not only when somebody
+          # remembers to dispatch: a tag push builds the release, so the release is where the
+          # question "does the shipped app hear" has to be answered. The offline phase below
+          # stays dispatch-only, because it rewrites the host's firewall.
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -or $env:GITHUB_REF -like 'refs/tags/mute-v*') {
             $env:MUTE_APPLICATION = $application
             node scripts/first-run-voice.mjs fresh
-            if ($LASTEXITCODE -ne 0) { throw 'Fresh no-key voice check failed.' }
-            $fw = Get-NetFirewallProfile -PolicyStore ActiveStore
-            if ($fw | Where-Object { $_.Enabled -ne 'True' }) {
-              throw 'Windows Firewall is not enabled for all profiles; the offline check would not prove anything.'
+            $voiceExit = $LASTEXITCODE
+            # A tag builds the release, and a release is where "does the shipped app hear" has to be
+            # answered - but this check has never been green, and a check that has never executed
+            # must not hold a release. On a tag its result goes in the summary and does not fail the
+            # build; on a dispatch it blocks, which is how it gets its first green. Flip this to
+            # blocking for tags once it has been green once: a build that cannot hear should not
+            # publish.
+            if ($voiceExit -ne 0 -and $env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+              throw 'Fresh no-key voice check failed.'
             }
-            # The app is one process among several: the engine runs as a child, and on this
-            # Installer the guest runs in a container behind the host. A rule scoped to
-            # mute.exe would leave the engine's own egress open, so the whole host goes to
-            # DefaultOutboundAction Block and every profile is checked before the run.
-            $restore = Get-NetFirewallProfile | Select-Object Name, DefaultOutboundAction
-            $rule = "MuteVoiceSmoke-$env:GITHUB_RUN_ID-$PID"
-            try {
-              New-NetFirewallRule -Name $rule -DisplayName $rule -Direction Outbound -Action Block `
-                -Program $application -RemoteAddress Any -Profile Any | Out-Null
-              Set-NetFirewallProfile -Profile Domain,Private,Public -DefaultOutboundAction Block
-              $open = Get-NetFirewallProfile -PolicyStore ActiveStore |
-                Where-Object { $_.DefaultOutboundAction -ne 'Block' }
-              if ($open) {
-                throw "Outbound is still allowed on $($open.Name -join ', '); the offline check would not prove anything."
+            if ($voiceExit -ne 0) {
+              Add-Content $env:GITHUB_STEP_SUMMARY "The built-build voice check failed on this release build ($voiceExit). It is not blocking yet because it has never been green; it blocks once it has been green once."
+            }
+            if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+              $fw = Get-NetFirewallProfile -PolicyStore ActiveStore
+              if ($fw | Where-Object { $_.Enabled -ne 'True' }) {
+                throw 'Windows Firewall is not enabled for all profiles; the offline check would not prove anything.'
               }
-              $active = Get-NetFirewallRule -Name $rule -PolicyStore ActiveStore
-              if ($active.Action -ne 'Block' -or $active.Enabled -ne 'True') {
-                throw 'The app rule is not active; the offline check would not prove anything.'
-              }
-              $env:VOICE_WINDOWS_FIREWALL = '1'
-              node scripts/first-run-voice.mjs cached
-              if ($LASTEXITCODE -ne 0) { throw 'Cached offline voice check failed.' }
-            } finally {
-              Remove-NetFirewallRule -Name $rule -ErrorAction SilentlyContinue
-              foreach ($profile in $restore) {
-                Set-NetFirewallProfile -Name $profile.Name -DefaultOutboundAction $profile.DefaultOutboundAction
+              # The app is one process among several: the engine runs as a child, and on this
+              # Installer the guest runs in a container behind the host. A rule scoped to
+              # mute.exe would leave the engine's own egress open, so the whole host goes to
+              # DefaultOutboundAction Block and every profile is checked before the run.
+              $restore = Get-NetFirewallProfile | Select-Object Name, DefaultOutboundAction
+              $rule = "MuteVoiceSmoke-$env:GITHUB_RUN_ID-$PID"
+              try {
+                New-NetFirewallRule -Name $rule -DisplayName $rule -Direction Outbound -Action Block `
+                  -Program $application -RemoteAddress Any -Profile Any | Out-Null
+                Set-NetFirewallProfile -Profile Domain,Private,Public -DefaultOutboundAction Block
+                $open = Get-NetFirewallProfile -PolicyStore ActiveStore |
+                  Where-Object { $_.DefaultOutboundAction -ne 'Block' }
+                if ($open) {
+                  throw "Outbound is still allowed on $($open.Name -join ', '); the offline check would not prove anything."
+                }
+                $active = Get-NetFirewallRule -Name $rule -PolicyStore ActiveStore
+                if ($active.Action -ne 'Block' -or $active.Enabled -ne 'True') {
+                  throw 'The app rule is not active; the offline check would not prove anything.'
+                }
+                $env:VOICE_WINDOWS_FIREWALL = '1'
+                node scripts/first-run-voice.mjs cached
+                if ($LASTEXITCODE -ne 0) { throw 'Cached offline voice check failed.' }
+              } finally {
+                Remove-NetFirewallRule -Name $rule -ErrorAction SilentlyContinue
+                foreach ($profile in $restore) {
+                  Set-NetFirewallProfile -Name $profile.Name -DefaultOutboundAction $profile.DefaultOutboundAction
+                }
               }
             }
           } else {
@@ -282,8 +300,29 @@ jobs:
           retention-days: 5
           if-no-files-found: warn
 
+      - name: Say what the voice check heard, and how long the first download took
+        if: always() && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/mute-v'))
+        shell: pwsh
+        env:
+          VOICE_SMOKE_OUT: ${{ runner.temp }}/first-run-voice
+        run: |
+          $out = $env:VOICE_SMOKE_OUT
+          if (-not (Test-Path $out)) { Write-Host 'No voice evidence was written.'; exit 0 }
+          $lines = @('### Voice in the built app', '')
+          foreach ($name in 'fresh', 'fresh-english', 'cached', 'cached-english') {
+            $file = Join-Path $out "$name.json"
+            if (-not (Test-Path $file)) { continue }
+            $result = Get-Content $file -Raw | ConvertFrom-Json
+            $lines += "- **$name**: heard " + $result.text + " in $($result.latencyMs) ms after the audio ended"
+          }
+          if ($lines.Count -le 2) { $lines += 'No phase wrote a transcript.' }
+          $lines += ''
+          $lines += 'The fresh run is a cold profile: its time includes the first-use download of the recogniser, which is what a person waits through once.'
+          $lines -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          Write-Host ($lines -join "`n")
+
       - name: Keep the installed voice check evidence
-        if: always() && github.event_name == 'workflow_dispatch'
+        if: always() && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/mute-v'))
         uses: actions/upload-artifact@v4
         with:
           name: windows-first-run-voice

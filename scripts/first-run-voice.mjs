@@ -80,6 +80,13 @@ if (phase === 'fresh') {
 const audio = (await readFile(new URL('../tests/fixtures/audio/ar.wav', import.meta.url))).toString(
   'base64',
 );
+// The same question in English: "Book me a table for four on Thursday.", made with the voice
+// the app ships, 16 kHz mono, three seconds. The words asserted below are the ones the pinned
+// recogniser returns for it ("book me a table for 4 on Thursday."), so the number is matched as
+// either a digit or a word rather than as punctuation a recogniser does not promise.
+const english = (
+  await readFile(new URL('../tests/fixtures/audio/en-table.wav', import.meta.url))
+).toString('base64');
 const appArgs = ['--autoplay-policy=no-user-gesture-required'];
 let command = application;
 if (mac && phase === 'cached') {
@@ -477,6 +484,72 @@ try {
     );
     console.log(
       `${phase}: Arabic words appeared with no key; end of audio to observed draft ${latencyMs} ms.`,
+    );
+
+    /* English, through the same control, in the same installed app. The composer keeps what the
+       Arabic turn left in it, so the draft before this turn is read again and only what is
+       appended after it is asserted on. */
+    const beforeEnglish = await browser.evaluate(currentDraft);
+    await browser.evaluate(`(async () => {
+      const ctx = new AudioContext();
+      await ctx.resume();
+      const bytes = Uint8Array.from(atob(${JSON.stringify(english)}), (ch) => ch.charCodeAt(0));
+      const fixture = await ctx.decodeAudioData(bytes.buffer);
+      const mic = ctx.createMediaStreamDestination();
+      Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { configurable: true, value: async () => mic.stream });
+      const find = () => document.querySelector(${JSON.stringify(ptt)});
+      find().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'mouse', button: 0, buttons: 1 }));
+      const deadline = performance.now() + 12000;
+      while (find()?.getAttribute('aria-pressed') !== 'true') {
+        if (performance.now() > deadline) throw new Error('Push to talk never started recording.');
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      const source = ctx.createBufferSource();
+      source.buffer = fixture;
+      source.connect(mic);
+      source.onended = () => {
+        performance.mark('voice-smoke-english-finished');
+        find()?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse', button: 0 }));
+      };
+      source.start(0);
+    })()`);
+    // The words that matter, not the sentence: a recogniser does not promise punctuation, and
+    // this one writes the number as a digit. "table" and "Thursday" are the two a wrong
+    // recogniser cannot invent from noise.
+    const englishWords = /table/i;
+    const weekday = /thursday/i;
+    const englishText = await waitFor(
+      'English words in the composer',
+      phase === 'fresh' ? 330_000 : 35_000,
+      async () => {
+        const draft = await browser.evaluate(currentDraft);
+        const appended = draft.startsWith(beforeEnglish)
+          ? draft.slice(beforeEnglish.length)
+          : draft;
+        return englishWords.test(appended) && weekday.test(appended) && appended.trim();
+      },
+    );
+    const englishLatencyMs = await browser.evaluate(
+      `Math.round(performance.now() - performance.getEntriesByName('voice-smoke-english-finished')[0].startTime)`,
+    );
+    await browser.shot(`${phase}-english.png`);
+    await writeFile(
+      join(outDir, `${phase}-english.json`),
+      JSON.stringify(
+        {
+          phase,
+          platform: process.platform,
+          arch: process.arch,
+          text: englishText,
+          latencyMs: englishLatencyMs,
+          networkReachable: reachable,
+        },
+        null,
+        2,
+      ),
+    );
+    console.log(
+      `${phase}: English words appeared with no key; end of audio to observed draft ${englishLatencyMs} ms.`,
     );
   }
 } catch (error) {
