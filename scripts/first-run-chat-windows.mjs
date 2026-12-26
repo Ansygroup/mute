@@ -480,6 +480,20 @@ try {
       await new Promise((resolve) => setTimeout(resolve, 100));
     say('the walk ended without a composer, so the app page was taken again and the chat asked for');
   }
+  /*
+   * The app's own window opens on /onboarding, and that is the web app's onboarding, not the setup
+   * window's steps the walk above reads: release-verify #59 re-attached correctly, then sat on
+   * http://127.0.0.1:<port>/onboarding with an empty step four times in a row because the setup
+   * window's reader cannot name these screens. Press the same controls the Linux first-run check
+   * presses, in the same order, and wait for the composer after each one.
+   */
+  for (const label of ['Get started', 'Skip for now', 'Not now']) {
+    if (await browser.composer()) break;
+    await browser.clickText(label).catch(() => {});
+    for (let attempt = 0; attempt < 50 && !(await browser.composer()); attempt += 1)
+      await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  if (await browser.composer()) say('the app walked its own onboarding to the chat');
   if (!(await browser.composer())) {
     /*
      * A packaged page that never mounts says nothing about why. The 0.10.28 run reported only "the
