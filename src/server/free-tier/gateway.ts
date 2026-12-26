@@ -390,12 +390,13 @@ export async function untilContent(
     ]).catch(() => expired);
     if (timer) clearTimeout(timer);
     if (read === expired) break;
-    if (read.done) break;
-    if (!read.value) continue;
+    const result = read as ReadableStreamReadResult<Uint8Array>;
+    if (result.done) break;
+    if (!result.value) continue;
     // Every chunk is progress, reasoning included: the wait is about silence, not about the total.
     lastByteAt = Date.now();
-    buffered.push(read.value);
-    seen += decoder.decode(read.value, { stream: true });
+    buffered.push(result.value);
+    seen += decoder.decode(result.value, { stream: true });
     if (!reasoning && carriesReasoning(seen)) reasoning = true;
     if (carriesContent(seen)) {
       content = true;
