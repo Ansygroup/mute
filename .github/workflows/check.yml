@@ -381,7 +381,7 @@ jobs:
       # artifacts alone. It failed on #1366 with MODULE_NOT_FOUND for exactly that reason: the guard
       # was right and the job had nothing to run it from.
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4.3.0
+      - uses: actions/download-artifact@v4
         if: always()
         with:
           pattern: test-results-*
