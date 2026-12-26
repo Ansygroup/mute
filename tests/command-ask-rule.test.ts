@@ -136,11 +136,7 @@ test('the five dangerous shapes hold the same contract: no rule nothing, a rule 
   for (const command of commands) {
     // No rule at all: nothing is asked, and nothing covers the command either.
     assert.equal(askRuleForCommand([], command), undefined, command);
-    assert.equal(
-      commandApproval({ turnId: 'turn-1', command, approvals: [] }),
-      undefined,
-      command,
-    );
+    assert.equal(commandApproval({ turnId: 'turn-1', command, approvals: [] }), undefined, command);
     // A rule naming exactly this command asks once, and one live approval covers the call.
     assert.equal(askRuleForCommand([rule({ qualifier: command })], command)?.qualifier, command);
     assert.equal(

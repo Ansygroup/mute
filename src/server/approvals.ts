@@ -1533,13 +1533,18 @@ export async function askCommandApproval(options: {
   ).rows[0];
   if (!thread) return false;
   /*
-   * One card per command per turn. A model that tries the same command three times has already been
-   * told no three times; a second card would ask the owner the same question again and turn one
+   * One open card per command per turn. A model that tries the same command three times has already
+   * been told no three times; a second card would ask the owner the same question again and turn one
    * refusal into a wall of them.
+   *
+   * "Open" is the whole of it: a row that has been answered or spent is not a question still
+   * standing, and counting it made the refusal say a card had been raised for the command when the
+   * card had already been answered. A spent yes and no card at all are the same thing here.
    */
   const existing = await options.pool.query(
     `SELECT 1 FROM approvals
      WHERE owner_id=$1 AND turn_id=$2 AND action=$3 AND args->>'command'=$4
+       AND status='approved' AND consumed_at IS NULL
      LIMIT 1`,
     [options.ownerId, options.turnId, commandApprovalAction, options.command],
   );
