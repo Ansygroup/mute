@@ -12,15 +12,15 @@
 // be the same, so the constant here cannot drift from the contract it copies.
 
 /** src/ports/local-model.ts: `export const localModelId = 'mute-local-4b'`. */
-export const LOCAL_MODEL_ID = "mute-local-4b";
+export const LOCAL_MODEL_ID = 'mute-local-4b';
 
 /**
  * What is wrong with the model id the server reported for the reply, or null when nothing is.
  * A missing id is a failure: it means the run cannot say which provider answered.
  */
 export function servedModelProblem(servedId) {
-  if (typeof servedId !== "string" || servedId.trim() === "")
-    return "the server named no model for the reply, so this run cannot say the model on this computer answered";
+  if (typeof servedId !== 'string' || servedId.trim() === '')
+    return 'the server named no model for the reply, so this run cannot say the model on this computer answered';
   if (servedId !== LOCAL_MODEL_ID)
     return `the reply came from ${servedId}, not ${LOCAL_MODEL_ID}, the model on this computer`;
   return null;

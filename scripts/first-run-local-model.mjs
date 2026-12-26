@@ -130,7 +130,9 @@ try {
   // The provider that answered, from the server's own call log: the local road's id, not a stub and
   // not a keyed provider.
   const served = await report();
-  say(`reply from ${served.id ?? '(no model named)'} in ${repliedAt} ms: ${JSON.stringify(bubble.text)}`);
+  say(
+    `reply from ${served.id ?? '(no model named)'} in ${repliedAt} ms: ${JSON.stringify(bubble.text)}`,
+  );
   // A missing id is a failure, not a pass: the run has to be able to say which provider answered.
   const answeredBy = servedModelProblem(served.id);
   if (answeredBy) throw new Error(answeredBy);
