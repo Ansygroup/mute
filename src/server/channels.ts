@@ -1243,9 +1243,7 @@ export async function createChannels(pool: Pool, options: ChannelOptions) {
         ? await options.isRetirableScheduleConfirmation(replyToMessageId)
         : false;
     const command =
-      !pending.attachments?.length && options.taskCommand
-        ? taskCommandOf(pending.text)
-        : undefined;
+      !pending.attachments?.length && options.taskCommand ? taskCommandOf(pending.text) : undefined;
     const retiredAnswer =
       permittedBeforeAnswer && retiredBeforeAnswer && hiddenBeforeAnswer && !command
         ? ((await options
