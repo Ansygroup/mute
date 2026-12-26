@@ -42,6 +42,7 @@ import {
   busyLogLine,
   humanFailureText,
   presentedFailureText,
+  runtimeLimitNotice,
   runtimeLimitText,
   stopNoticeReason,
   stopReasonText,
@@ -2932,6 +2933,9 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       expected: true,
       failure: 'unknown',
       stopCause: 'limit',
+      // The notice a scheduled run posts reads this: without it the row says runtime_limit and the
+      // sentence the person meets says nothing about a limit at all.
+      cause: { reason: runtimeLimitNotice(turnMaxWallClockMs) },
     }).catch((error) =>
       /*
        * The row write and the line the owner reads share one transaction, so a failed settle took the
@@ -4146,9 +4150,16 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     });
     if (timedOut) {
       outcome = 'failed';
+      /*
+       * The cause travels with the row. A scheduled run the clock stopped tells the person it
+       * reached the limit it actually ran under; without this the row said runtime_limit and the
+       * notice said nothing, which is the record being honest and the sentence being empty.
+       */
       await failTurn(turnId, dependencies.present, runtimeLimitText(turnMaxWallClockMs), {
         expected: true,
         failure: 'unknown',
+        stopCause: 'limit',
+        cause: { reason: runtimeLimitNotice(turnMaxWallClockMs) },
       });
       return;
     }
@@ -4183,6 +4194,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         expected: true,
         failure: 'unknown',
         stopCause: 'limit',
+        cause: { reason: runtimeLimitNotice(turnMaxWallClockMs) },
       }).catch(() => undefined);
       return;
     }

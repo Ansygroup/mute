@@ -170,7 +170,15 @@ test(
       async () => (await row(stuckTurn)).stop_reason === 'runtime_limit',
       'the clock fired and nothing wrote its reason on the second row.',
     );
-    assert.equal((await row(stuckTurn)).status, 'running');
+    // The clock settles its own row, so this one is already terminal here and the sweep below must
+    // not be what makes it so: that is #1499's whole point, and the case used to expect 'running',
+    // which was the pre-#1499 behaviour (running until the lease sweep at sixty seconds).
+    const settledByClock = await row(stuckTurn);
+    assert.equal(settledByClock.status, 'failed');
+    assert.ok(
+      settledByClock.error?.startsWith(runtimeLimitText(wallClockLimitMs)),
+      `the clock did not settle the row itself: ${settledByClock.error}`,
+    );
     // What sixty seconds of no renewal would do, without waiting the sixty seconds.
     await db.pool.query(`UPDATE turns SET lease_expires_at=now()-interval '1 second' WHERE id=$1`, [
       stuckTurn,
