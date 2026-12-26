@@ -326,12 +326,15 @@
             <td><span class="pill half">partial</span></td>
             <td>
               <code
-                >src/shared/task-limits.ts, src/server/sandbox/sandbox-run.sh,
+                >src/shared/task-limits.ts, src/shared/container-per-task.ts,
                 src/runtime/index.ts</code
               >
             </td>
             <td><code>sandbox-limits</code></td>
-            <td>7 tests over real bwrap; the container keeps its own network and mounts</td>
+            <td>
+              7 tests; the per-task container keeps its own network and mounts, and the bwrap
+              supervisor is a fixture nothing calls
+            </td>
           </tr>
           <tr>
             <td class="cap">Container per task</td>
