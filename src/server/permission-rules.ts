@@ -32,8 +32,8 @@ const excluded = new Set<string>(allowExcludedActions);
 
 /*
  * The excluded list is compared by action rather than by string, because the product prefix is
- * changing from NOD_ to MUTE_ and an allow rule must not become able to cover MUTE_pay merely
- * because the list happens to spell it NOD_pay.
+ * changing, and an allow rule must not become able to cover a payment merely because the list
+ * happens to spell that action the old way.
  */
 const isExcluded = (action: string) =>
   excluded.has(action) || isAnyOf(action, allowExcludedActions);
