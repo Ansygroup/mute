@@ -118,16 +118,52 @@ test('unmeasurable spend stops the gate instead of counting zero', () => {
   assert.throws(() => gate.reserve('b:1', { dollars: 0, calls: 1, tokens: 100 }), /stopped/);
 });
 
+const ranTheTest = [
+  {
+    type: 'tool',
+    summary: 'Ran the tests',
+    detail: 'node --test tests/x.test.ts',
+    outcome: 'passed',
+    at: '2026-12-26T00:00:00.000Z',
+  },
+];
+
 test('done requires evidence', () => {
   assert.equal(evidenceGate({ summary: 'did it' }).status, 'unverified');
-  assert.equal(
-    evidenceGate({ summary: 'did it', evidence: ['tests/x.test.ts: pass'] }).status,
-    'done',
-  );
   assert.equal(
     evidenceGate({ summary: 'did it', evidence: ['x'], verifierObjection: 'no diff' }).status,
     'unverified',
   );
+});
+
+test('a reference the turn did not record is a claim, not evidence', () => {
+  // The worker names a test it says it ran. Its turn recorded nothing, so nothing resolves.
+  const claimed = evidenceGate({
+    summary: 'did it',
+    evidence: ['tests/x.test.ts: pass'],
+    did: [],
+  });
+  assert.equal(claimed.status, 'unverified');
+  assert.match(claimed.reason ?? '', /tests\/x\.test\.ts/);
+  assert.match(claimed.reason ?? '', /no events/);
+});
+
+test('a reference that names a recorded step is evidence', () => {
+  assert.equal(
+    evidenceGate({ summary: 'did it', evidence: ['tests/x.test.ts'], did: ranTheTest }).status,
+    'done',
+  );
+});
+
+test('one unresolved reference is enough to withhold done, and the reason names it', () => {
+  const verdict = evidenceGate({
+    summary: 'did it',
+    evidence: ['tests/x.test.ts', 'benchmarks/never-run.json'],
+    did: ranTheTest,
+  });
+  assert.equal(verdict.status, 'unverified');
+  assert.match(verdict.reason ?? '', /benchmarks\/never-run\.json/);
+  assert.match(verdict.reason ?? '', /tool/);
 });
 
 test('worker ceiling is parameterized and clamped', () => {
@@ -168,4 +204,127 @@ test('a released reservation lets the retry reserve under the same ceiling', () 
   gate.reserve('a:2', estimate);
   gate.settle({ id: 'a:2', estimate }, { dollars: 0, calls: 1, tokens: 150 });
   assert.deepEqual(gate.spent(), { dollars: 0, calls: 1, tokens: 150 });
+});
+
+test('a bare word is not a reference, even when an event is typed with that word', () => {
+  /*
+   * The event types are ordinary words - step, thought, final - so a resolver that matched against
+   * them would accept "step" on any turn that took a step, which is every turn. This is the case
+   * that says it does not: the turn below recorded a step, and "step" still resolves to nothing.
+   */
+  const stepped = [
+    {
+      type: 'step',
+      summary: 'Opened the page',
+      detail: null,
+      outcome: 'ok',
+      at: '2026-12-26T00:00:00.000Z',
+    },
+  ];
+  const verdict = evidenceGate({ summary: 'did it', evidence: ['step'], did: stepped });
+  assert.equal(verdict.status, 'unverified');
+  assert.match(verdict.reason ?? '', /step/);
+});
+
+/*
+ * The rows a shell call actually leaves, which are two: the command line on the start row and the
+ * exit code on the completion, both under the same call id. Neither row's detail carries the
+ * command, so a resolver that reads detail and summary alone cannot see a command reference at all -
+ * the check below is written against this shape rather than against a row production never writes.
+ */
+const commandRun = (exitCode: number, command = 'npm test', callId = 'call-1') => [
+  {
+    type: 'tool_start',
+    summary: 'bash',
+    detail: null,
+    outcome: null,
+    command: { command },
+    callId,
+    at: '2026-12-26T00:00:00.000Z',
+  },
+  {
+    type: 'tool_complete',
+    summary: 'bash',
+    detail: null,
+    outcome: exitCode === 0 ? 'ok' : '1 failing',
+    command: { exitCode, output: exitCode === 0 ? 'ok' : '1 failing' },
+    callId,
+    at: '2026-12-26T00:00:01.000Z',
+  },
+];
+
+test('a failure cited as evidence of done is refused, against the exit code', () => {
+  const verdict = evidenceGate({
+    summary: 'All tests pass',
+    evidence: ['npm test'],
+    did: commandRun(1),
+  });
+  assert.equal(verdict.status, 'unverified');
+  assert.match(verdict.reason ?? '', /exit 1/);
+});
+
+test('a success cited as evidence of done is accepted, and the pair is carried', () => {
+  const verdict = evidenceGate({
+    summary: 'All tests pass',
+    evidence: ['npm test'],
+    did: commandRun(0),
+  });
+  assert.equal(verdict.status, 'done');
+  assert.deepEqual(verdict.resolved, [
+    { reference: 'npm test', detail: 'npm test', outcome: 'exit 0', succeeded: true },
+  ]);
+});
+
+test('the reference that resolves is the one whose outcome was checked', () => {
+  /*
+   * The turn ran the cited command and failed it, then ran a different command that passed. A
+   * resolver that asks "did any command in this turn succeed" answers the two tests above and this
+   * one wrong; the outcome that counts is the one on the event the reference resolved against.
+   */
+  const verdict = evidenceGate({
+    summary: 'All tests pass',
+    evidence: ['npm test'],
+    did: [...commandRun(1), ...commandRun(0, 'npm run build', 'call-2')],
+  });
+  assert.equal(verdict.status, 'unverified');
+  assert.match(verdict.reason ?? '', /exit 1/);
+});
+
+test('a red run followed by a green one is evidence of done', () => {
+  // The same command run twice: the rerun that passed is what the claim is about. Refusing this
+  // would punish the worker that fixed its own failure, which is the honest shape of a red-green run.
+  const verdict = evidenceGate({
+    summary: 'All tests pass',
+    evidence: ['npm test'],
+    did: [...commandRun(1, 'npm test', 'call-1'), ...commandRun(0, 'npm test', 'call-2')],
+  });
+  assert.equal(verdict.status, 'done');
+});
+
+test('a command with no exit code recorded is not a success', () => {
+  // The start row alone: the call began and the record never says how it ended.
+  const verdict = evidenceGate({
+    summary: 'All tests pass',
+    evidence: ['npm test'],
+    did: [commandRun(0)[0]],
+  });
+  assert.equal(verdict.status, 'unverified');
+});
+
+test('a file write stays presence-only, which is the limit the body names', () => {
+  // The row carries no structured success for a write, so a write is evidence it happened and
+  // nothing more. Refusing it would break honest claims to catch a lie nobody has told yet.
+  const wrote = [
+    {
+      type: 'tool_complete',
+      summary: 'write_file',
+      detail: 'src/server/x.ts',
+      outcome: null,
+      at: '2026-12-26T00:00:00.000Z',
+    },
+  ];
+  assert.equal(
+    evidenceGate({ summary: 'wrote it', evidence: ['src/server/x.ts'], did: wrote }).status,
+    'done',
+  );
 });
