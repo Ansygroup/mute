@@ -270,8 +270,8 @@
   },
   {
     "path": "desktop/main/updates.mjs",
-    "count": 3,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+    "count": 4,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall; the fourth names the foreign update channel the offline picker refuses, so it stays while that refusal does"
   },
   {
     "path": "desktop/main/windows-update.mjs",
@@ -447,6 +447,11 @@
     "path": "desktop/test/settings.test.mjs",
     "count": 65,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+18 other)"
+  },
+  {
+    "path": "desktop/test/update-complete.test.mjs",
+    "count": 9,
+    "reason": "refusal tests: the fixtures name the foreign update channel so the offline picker can be proven to refuse it; renaming them would delete the proof"
   },
   {
     "path": "desktop/test/windows-release-assets.test.mjs",
