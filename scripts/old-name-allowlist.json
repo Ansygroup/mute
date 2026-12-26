@@ -321,7 +321,7 @@
   {
     "path": "desktop/runtime/index.mjs",
     "count": 27,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+12 other); the one added is the cleanup of the networks a pre-rename build created, which can go when those builds are out of use"
+    "reason": "the postgres volume name is a data identity, not copy: it must not be renamed, and it is excluded from the rename work by decision (24 Dec) because a renamed volume mounts empty and Mute opens on a fresh database with no error. The rest of the file is copy and can be renamed; listed here so the ceiling can only fall (+12 other); the one added is the cleanup of the networks a pre-rename build created, which can go when those builds are out of use"
   },
   {
     "path": "desktop/runtime/windows.mjs",
@@ -376,7 +376,7 @@
   {
     "path": "desktop/scripts/check-windows.mjs",
     "count": 9,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+5 other)"
+    "reason": "the postgres volume name this check mounts is the same data identity as desktop/runtime/index.mjs and is excluded from the rename work by decision (24 Dec): a renamed volume mounts empty and the check would prove nothing about an existing install. The rest of the file is copy and can be renamed; listed here so the ceiling can only fall (+5 other)"
   },
   {
     "path": "desktop/scripts/engine-source.mjs",
@@ -1704,5 +1704,10 @@
     "path": "tests/wire-names.test.ts",
     "count": 14,
     "reason": "wire name: a test pins it against the runtime, so both spellings move together (+5 other)"
+  },
+  {
+    "path": "desktop/test/postgres-volume-name.test.mjs",
+    "count": 2,
+    "reason": "the test that pins the postgres volume name to the container name and the volume source to each other; it has to name the literal to refuse a rename of either site alone, and the 24 Dec decision keeps that name as a data identity"
   }
 ]
