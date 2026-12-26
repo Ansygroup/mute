@@ -313,7 +313,20 @@ export async function openBrowser({
     while (Date.now() < deadline) {
       const { targetInfos = [] } = await cdp.send('Target.getTargets', {});
       seen = targetInfos.map((target) => `${target.type} ${target.url}`);
-      const page = drivablePage(targetInfos);
+      /*
+       * The app's own page, not the first drivable one. After the app swaps its frame the first
+       * drivable target can be a blank document that is not the app, and re-attaching to it is how a
+       * re-attach ends up evaluating in a page with no base URL.
+       */
+      const app =
+        targetInfos.find(
+          (target) =>
+            target.type === 'page' &&
+            !String(target.url).startsWith('devtools://') &&
+            String(target.url) !== 'about:blank' &&
+            (documentUrl ? String(target.url).startsWith(new URL(documentUrl).origin) : true),
+        ) ?? drivablePage(targetInfos);
+      const page = app;
       if (page) return page.targetId;
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
@@ -406,6 +419,18 @@ export async function openBrowser({
   cdp.on('Runtime.executionContextCreated', () => {
     contexts += 1;
   });
+  /*
+   * The document the page is showing, from the browser's own navigation events. A context that exists
+   * in an `about:blank` document has no base URL, so anything the page does with a relative path -
+   * `fetch('/api/state')` among them - fails there with `Failed to parse URL`. Measured 2026-12-26 in
+   * live-turn: clear-composer reported the right circle and editor, then the page's own fetch failed
+   * thirty seconds later, and the line named the fetch rather than the document it ran in.
+   */
+  let documentUrl = '';
+  cdp.on('Page.frameNavigated', (params) => {
+    if (params?.frame?.parentId) return;
+    documentUrl = String(params?.frame?.url ?? '');
+  });
   cdp.on('Runtime.consoleAPICalled', (params) => {
     const line = `${params.type}: ${(params.args ?? [])
       .map((arg) => arg.value ?? arg.description ?? arg.type)
@@ -464,6 +489,15 @@ export async function openBrowser({
      */
     for (let waited = 0; contexts === 0 && waited < 2_000; waited += 50)
       await new Promise((resolve) => setTimeout(resolve, 50));
+    /*
+     * A document with no URL has no base to resolve a relative path against, and an expression that
+     * touches one fails inside the page thirty seconds later with a message about a fetch. Refusing
+     * here names the real fault immediately.
+     */
+    if (!documentUrl || documentUrl === 'about:blank')
+      throw new Error(
+        `the page has no document to evaluate against: ${documentUrl || 'no navigation recorded'}, which has no base URL for a relative path`,
+      );
     let result;
     try {
       result = await run();
