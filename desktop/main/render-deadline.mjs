@@ -21,6 +21,29 @@
 
 export const RENDER_GRACE_MS = 30_000;
 export const RENDER_CAP_MS = 10 * 60_000;
+/** The most the grace may scale to. Past this the machine is not slow, it is not going to work. */
+export const RENDER_GRACE_CEILING_MS = 120_000;
+
+/**
+ * How long the renderer gets after the service answers.
+ *
+ * A flat grace fails the machine that is slower everywhere, not just at the one step it was measured
+ * on: the red run above took 26.3 seconds to listen against 7.0 on a green one, so a renderer on
+ * that machine is late by the same factor. So the grace follows the machine's own time to listen -
+ * twice it, which gives a 7-second start the 30-second floor and a 26-second start 52 - and it is
+ * capped at two minutes, because past that the wait is no longer a setup experience. An unbounded
+ * rule would turn "be patient on slow hardware" into "wait for ever on broken hardware", and the
+ * second is the failure a first screen must not have.
+ */
+export function renderGraceMs({
+  listeningAt,
+  openedAt,
+  graceMs = RENDER_GRACE_MS,
+  ceilingMs = RENDER_GRACE_CEILING_MS,
+}) {
+  const listenedForMs = Math.max(0, (listeningAt ?? openedAt) - openedAt);
+  return Math.min(Math.max(graceMs, 2 * listenedForMs), ceilingMs);
+}
 
 /**
  * Whether to keep waiting for the renderer to present, or to call it failed.
@@ -35,6 +58,7 @@ export function renderVerdict({
   now,
   graceMs = RENDER_GRACE_MS,
   capMs = RENDER_CAP_MS,
+  ceilingMs = RENDER_GRACE_CEILING_MS,
 }) {
   const waitedMs = now - openedAt;
   /*
@@ -49,7 +73,8 @@ export function renderVerdict({
       ? { verdict: 'fail', listened, waitedMs }
       : { verdict: 'wait', listened, waitedMs };
   const sinceListeningMs = now - (listeningAt ?? openedAt);
-  if (sinceListeningMs >= graceMs) return { verdict: 'fail', listened, waitedMs, sinceListeningMs };
+  const grace = renderGraceMs({ listeningAt, openedAt, graceMs, ceilingMs });
+  if (sinceListeningMs >= grace) return { verdict: 'fail', listened, waitedMs, sinceListeningMs };
   return { verdict: 'wait', listened, waitedMs, sinceListeningMs };
 }
 

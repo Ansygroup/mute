@@ -17,6 +17,7 @@ import type { ReplyLanguage } from '../shared/language.ts';
 import type { ModelSelection } from '../shared/models.ts';
 import type { TurnUsage, TurnUsageEvent } from '../shared/turn-usage.ts';
 import type { MemoryBrief } from './memory-recall.ts';
+import type { TaskState } from '../shared/task-workspace.ts';
 
 export interface ModelUsageObservation {
   type: 'model_usage';
@@ -214,6 +215,8 @@ export interface RuntimeContext {
   sessionCeiling?: SessionCeiling;
   spendingLimitReached?: { monthlyUsd: number };
   previousFailure?: string;
+  /** The turn that error came from, so a reader can tell a fresh failure from an older one. */
+  previousFailureTurn?: string;
   /** Why the previous turn stopped, when the runtime recorded a cause: circles is the same call failing in a row. */
   previousStop?: string;
   /** How many older messages were left out of the history this request carries. */
@@ -232,6 +235,11 @@ export interface RuntimeContext {
     project?: string;
     codeGraph?: boolean;
     projectBrief?: string;
+    /**
+     * Where the work got to, as the task's own folder recorded it before this turn, with the reason
+     * it cannot be trusted when the rows have moved past it.
+     */
+    state?: TaskState & { stale: string | null };
   };
   tasks?: import('../shared/contracts.ts').Task[];
   workspacePath: string;

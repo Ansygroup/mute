@@ -1,0 +1,40 @@
+name: Anchore Grype
+
+on:
+  push:
+    branches: ['main']
+  pull_request:
+    branches: ['main']
+  schedule:
+    - cron: '14 3 * * 4'
+
+permissions:
+  contents: read
+
+jobs:
+  Anchore-Grype-scan:
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Scan the local filesystem with Grype
+        id: scan
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6
+        with:
+          path: '.'
+          # Fail only on a vulnerability somebody can actually fix, at high or worse. A scanner
+          # that cannot fail is a dashboard entry: this one failed nothing, so a finding could sit
+          # in the report for ever without any pull request ever turning red.
+          fail-build: true
+          severity-cutoff: high
+          only-fixed: true
+
+      - name: Upload vulnerability report
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: ${{ steps.scan.outputs.sarif }}

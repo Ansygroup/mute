@@ -190,3 +190,27 @@ test('a real wrong count is still caught next to clock times', () => {
     assert.equal(sent(THREE, draft), 'cannot_verify', draft);
   }
 });
+
+test('a draft in the wrong script for the requested locale is flagged', () => {
+  const wrong = verifyReply({
+    toolResults: CALENDAR,
+    draft: 'You have a meeting with the design team today',
+    requestedLocale: 'ar-EG',
+    extraRoundsUsed: 2,
+  });
+  assert.equal(wrong.action, 'cannot_verify');
+  assert.ok(wrong.problems.some((p) => p.kind === 'wrong_locale'));
+  assert.equal(
+    verifyReply({
+      toolResults: CALENDAR,
+      draft: 'عندك اجتماع اليوم مع فريق التصميم',
+      requestedLocale: 'ar-EG',
+    }).action,
+    'send',
+  );
+  // Too short to judge: undetermined fails open, it does not block.
+  assert.equal(
+    verifyReply({ toolResults: [], draft: 'OK', requestedLocale: 'ar-EG' }).action,
+    'send',
+  );
+});
