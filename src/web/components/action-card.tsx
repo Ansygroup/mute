@@ -2,6 +2,7 @@ import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 're
 import type { ApprovalState, MessageApproval } from '../../shared/contracts';
 import { errorMessage } from '../lib/api';
 import { ChoiceBadge, ChoiceCopy } from './answer-choices';
+import { resolutionLine } from '../../shared/approval-resolution.ts';
 import { AlertCircle, ArrowDown, Check, LoaderCircle, X } from './icons';
 import { ServiceLogo } from './service-logo';
 import { Button } from './ui';
@@ -160,9 +161,7 @@ function ResolvedNote({ resolution }: { resolution: NonNullable<MessageApproval[
         {resolution.outcome === 'ran' ? 'It ran' : 'It did not run'}
       </p>
       <p>
-        {resolution.outcome === 'ran'
-          ? 'You checked, and it went out. Mute will not ask for it again.'
-          : 'You checked, and it did not happen. Ask for it again when you want it, and Mute will ask you first.'}
+        {resolutionLine(resolution)}
         {resolution.note ? ` You noted: ${resolution.note}` : ''}
       </p>
     </div>

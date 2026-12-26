@@ -1,38 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  isResolutionOutcome,
-  renewsAfter,
-  resolutionLine,
-} from '../src/shared/approval-resolution.ts';
+import { isResolutionOutcome, resolutionLine } from '../src/shared/approval-resolution.ts';
 
-// The state machine for a row Mute could not confirm. An uncertain row is terminal today, so the
-// owner's check has nowhere to go; the resolution is the transition out of it, and the only thing it
-// changes is whether the same action may be asked for again.
-
-test('an action the owner found did not run may be asked for again', () => {
-  assert.equal(renewsAfter('resolved', 'did_not_run'), true);
-});
-
-test('an action the owner found did run is finished, and is never asked for again', () => {
-  assert.equal(renewsAfter('resolved', 'ran'), false);
-});
-
-test('expired leaves the action undone, which is what its card already said', () => {
-  assert.equal(renewsAfter('expired'), true);
-});
-
-test('every state that has not ended leaves the action alone', () => {
-  for (const status of ['pending', 'confirmed', 'executing', 'uncertain', 'declined', 'used'])
-    assert.equal(renewsAfter(status), false, status);
-  assert.equal(renewsAfter('completed'), false);
-});
-
-test('a resolved row with no outcome blocks, because nothing says it did not run', () => {
-  assert.equal(renewsAfter('resolved'), false);
-  assert.equal(renewsAfter('resolved', null), false);
-  assert.equal(renewsAfter('resolved', 'something_else'), false);
-});
+// What a person can report about an action Mute could not confirm, and what the card says back.
+// The renewal predicate itself is not here: it lives in the SQL the store runs, and a copy of it in
+// TypeScript proved nothing about what runs. Making that predicate come from this module is the
+// follow-up; deleting the copy is why this file is two cases rather than seven.
 
 test('the card says what the owner found, in his act and not Mute’s guess', () => {
   assert.match(

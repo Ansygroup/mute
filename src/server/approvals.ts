@@ -14,7 +14,7 @@ import {
   type TurnSource,
 } from './thread.ts';
 import { appConfirmation } from '../ports/agent.ts';
-import type { ResolutionOutcome } from '../shared/approval-resolution.ts';
+import { isResolutionOutcome, type ResolutionOutcome } from '../shared/approval-resolution.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
 import { localTimestamp } from '../shared/date-locale.ts';
 import { lockKey, locksTable } from './locks.ts';
@@ -1583,6 +1583,9 @@ export async function resolveUncertainApproval(options: {
   outcome: ResolutionOutcome;
   note?: string;
 }): Promise<boolean> {
+  // The route's schema is the enum, but a caller can be added without it; this is the guard that
+  // keeps a third word out of a column that only means two things.
+  if (!isResolutionOutcome(options.outcome)) return false;
   const resolved = await options.pool.query(
     `UPDATE approvals SET status='resolved',resolved_at=now(),resolved_outcome=$3,resolved_note=$4
       WHERE id=$1 AND owner_id=$2 AND status='uncertain'`,
