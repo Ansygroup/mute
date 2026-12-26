@@ -56,8 +56,14 @@ test(
       background: false,
       sessionId: threadId,
     });
-    // The same expired lease with nothing naming the reason.
+    // The same expired lease with nothing naming the reason, which the clock then names.
     const unnamed = await thread.enqueueTurn('probe: nothing named this one', {
+      source: 'event',
+      background: false,
+      sessionId: threadId,
+    });
+    // And one the clock never touches, so the sweep has to fall back to interrupted.
+    const neverNamed = await thread.enqueueTurn('probe: the clock never named this one', {
       source: 'event',
       background: false,
       sessionId: threadId,
@@ -65,6 +71,7 @@ test(
     for (const [id, reason] of [
       [clockStopped, 'runtime_limit'],
       [unnamed, null],
+      [neverNamed, null],
     ] as const)
       await db.pool.query(
         `UPDATE turns SET status='running',started_at=now(),fence_token=fence_token+1,
@@ -94,11 +101,11 @@ test(
     assert.equal(reasonsById.get(settledBefore), null);
 
     const swept = await thread.sweepExpiredTurns({});
-    assert.equal(swept, 2);
+    assert.equal(swept, 3);
 
     const rows = await db.pool.query<{ id: string; status: string; error: string | null }>(
       'SELECT id,status,error FROM turns WHERE id=ANY($1::uuid[])',
-      [[clockStopped, unnamed]],
+      [[clockStopped, unnamed, neverNamed]],
     );
     const byId = new Map(rows.rows.map((row) => [row.id, row]));
     const clockRow = byId.get(clockStopped)!;
@@ -107,11 +114,19 @@ test(
       clockRow.error?.startsWith(runtimeLimitText(30 * 60_000)),
       `expected the clock's own sentence, read: ${clockRow.error}`,
     );
+    // The clock named this one between the lease expiring and the sweep, so the sweep reads the
+    // reason the clock wrote rather than calling it interrupted.
     const unnamedRow = byId.get(unnamed)!;
     assert.equal(unnamedRow.status, 'failed');
     assert.ok(
-      unnamedRow.error?.startsWith('Interrupted.'),
-      `expected interrupted with no reason recorded, read: ${unnamedRow.error}`,
+      unnamedRow.error?.startsWith(runtimeLimitText(30 * 60_000)),
+      `expected the reason the clock wrote, read: ${unnamedRow.error}`,
+    );
+    const neverNamedRow = byId.get(neverNamed)!;
+    assert.equal(neverNamedRow.status, 'failed');
+    assert.ok(
+      neverNamedRow.error?.startsWith('Interrupted.'),
+      `expected interrupted with no reason recorded, read: ${neverNamedRow.error}`,
     );
   },
 );
