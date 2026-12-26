@@ -42,6 +42,7 @@ import {
   busyLogLine,
   humanFailureText,
   presentedFailureText,
+  runtimeLimitNotice,
   runtimeLimitText,
   stopNoticeReason,
   stopReasonText,
@@ -427,9 +428,11 @@ type ConfirmAction = {
 export interface ThreadDependencies {
   /**
    * The clock a turn's own timers read. A test advances it instead of waiting out a real wall
-   * clock; production passes nothing and gets setTimeout.
+   * clock; production passes nothing and gets the real one. Both halves are here on purpose: a seam
+   * that hands out timers without a way to clear them makes every stub partial, and the clearing
+   * below is the half a stub forgets.
    */
-  clock?: { setTimeout: typeof setTimeout };
+  clock?: { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout };
   proactivity?: (turn: TurnRef, signal: AbortSignal) => Promise<RuntimeContext['proactivity']>;
   analytics?: CaptureAnalytics;
   currentModel?: () => { provider: string; name: string; configured: boolean };
@@ -2071,9 +2074,11 @@ function errorType(error: unknown) {
 }
 
 /**
- * Records why the clock stopped a turn, at the moment it stops it, on the row that is still
- * running. Guarded on the row still running and on the turn's fence, so a turn that settled on its
- * own in the meantime is never relabelled with a reason that was true a moment later.
+ * Records why the clock stopped a turn, on the row that is still running. The timer no longer
+ * calls this - it settles the row itself, and writes the reason last so that seeing the reason
+ * means the row is settled and the person has been told. What still needs it is the backstop: a
+ * process that died mid-turn leaves a running row, and this is how the reason reaches the sweep
+ * that finds it.
  */
 export async function recordClockStop(turnId: string, fenceToken: number | undefined) {
   await pool.query(
@@ -2096,6 +2101,7 @@ async function failTurn(
     expected = false,
     type,
     stopCause,
+    stopReason,
   }: {
     next?: string;
     failure?: 'model' | 'offline' | 'unknown';
@@ -2104,6 +2110,14 @@ async function failTurn(
     expected?: boolean;
     type?: string;
     stopCause?: string;
+    /**
+     * Why something other than the turn's own work stopped it, written here rather than by a
+     * separate call so the reason is published only once the row is settled and the person told.
+     * Measured 2026-12-26: the timer wrote the reason on its own, a synchronous reader saw it
+     * before the settle, and one run in four the settle that won was the lease sweep, which had
+     * nobody to present to - so the reason was visible, the row was failed, and no message existed.
+     */
+    stopReason?: string;
   } = {},
 ) {
   const modelFailure = failure === 'model' || failure === 'offline';
@@ -2165,8 +2179,25 @@ async function failTurn(
     return { ...turn, taskMessageId: task?.message_id as string | undefined };
   }, pool);
   if (!turn) return false;
-  if (!turn.owner_started && !turn.work) return true;
-  if (error === interrupted && turn.handed_off) return true;
+  /*
+   * The reason is written last, after the row is settled and the person has been told, so that
+   * seeing stop_reason means seeing a settled row and its one notice. A process that dies before
+   * this leaves the reason unwritten, and the lease sweep then says it was interrupted - which is
+   * what is true from where the sweep stands.
+   */
+  const withReason = async (settled: boolean) => {
+    if (stopReason)
+      await pool
+        .query(`UPDATE turns SET stop_reason=$2 WHERE id=$1 AND owner_id=$3 AND status='failed'`, [
+          turnId,
+          stopReason,
+          ownerId,
+        ])
+        .catch((error) => logFailure('turn_stop_reason_failed', error));
+    return settled;
+  };
+  if (!turn.owner_started && !turn.work) return withReason(true);
+  if (error === interrupted && turn.handed_off) return withReason(true);
   const work = turn.owner_started && !turn.task_id ? undefined : (turn.work ?? undefined);
   const owed = failureLineOwed({ task_id: turn.task_id, work, source: turn.source });
   const presented = modelFailure
@@ -2259,7 +2290,7 @@ async function failTurn(
       message: message.trim().slice(0, 200),
     });
   });
-  return true;
+  return withReason(true);
 }
 
 function failAtLimit(turnId: string, monthlyUsd?: number) {
@@ -2943,17 +2974,40 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
   };
   const leaseTimer = setInterval(renewLease, turnHeartbeatMs);
   leaseTimer.unref();
-  const clock = dependencies.clock?.setTimeout ?? setTimeout;
+  const clock = dependencies.clock ?? { setTimeout, clearTimeout };
   let timedOut = false;
-  const wallClockTimer = clock(() => {
+  const wallClockTimer = clock.setTimeout(() => {
     timedOut = true;
     /*
-     * The reason goes on the row here, while the thing that knows it is still holding it. The body
-     * usually notices the abort and settles the row itself, but a body that never notices is
-     * settled by the lease sweep, and the sweep can only read a reason somebody wrote.
+     * The clock settles the row itself, here, rather than leaving it to whoever notices the abort.
+     * abortTurns only signals the turn's controller, and work that ignores a signal never comes back,
+     * so waiting for the turn to notice leaves the row saying running until the lease expires and the
+     * sweep reads the reason above. finishTurn only updates a running row (`WHERE id=$1 AND
+     * status='running'`), so this settle and the turn's own later one cannot both write: the second
+     * finds no running row and does nothing. There is no lock here and none is needed.
      */
-    void recordClockStop(turnId, fenceToken).catch((error) =>
-      logFailure('turn_stop_reason_failed', error),
+    void failTurn(turnId, dependencies.present, runtimeLimitText(turnMaxWallClockMs), {
+      expected: true,
+      failure: 'unknown',
+      stopCause: 'limit',
+      // The notice a scheduled run posts reads this: without it the row says runtime_limit and the
+      // sentence the person meets says nothing about a limit at all.
+      cause: { reason: runtimeLimitNotice(turnMaxWallClockMs) },
+      /*
+       * One call, one settle, one notice. The reason used to be written by a separate statement
+       * before this one, so a reader could see runtime_limit on a row that was not yet settled, and
+       * when the lease sweep won that race it settled the row with nobody to present to and wrote
+       * no message at all. Writing it here, last, makes the reason mean the settle and the telling
+       * both happened.
+       */
+      stopReason: 'runtime_limit',
+    }).catch((error) =>
+      /*
+       * The row write and the line the owner reads share one transaction, so a failed settle took the
+       * line with it. The process log is what survives, and it names the turn so the row can be found
+       * and settled by hand.
+       */
+      logFailure('turn_clock_settle_failed', error, { turnId }),
     );
     abortTurns([turnId]);
   }, turnMaxWallClockMs);
@@ -4161,9 +4215,16 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     });
     if (timedOut) {
       outcome = 'failed';
+      /*
+       * The cause travels with the row. A scheduled run the clock stopped tells the person it
+       * reached the limit it actually ran under; without this the row said runtime_limit and the
+       * notice said nothing, which is the record being honest and the sentence being empty.
+       */
       await failTurn(turnId, dependencies.present, runtimeLimitText(turnMaxWallClockMs), {
         expected: true,
         failure: 'unknown',
+        stopCause: 'limit',
+        cause: { reason: runtimeLimitNotice(turnMaxWallClockMs) },
       });
       return;
     }
@@ -4182,16 +4243,28 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       outcome = 'interrupted';
       return;
     }
+    /*
+     * The clock's own stop is settled first, and before any check on signal.aborted: a turn the clock
+     * stopped is not a turn the owner cancelled, and the shared post below can throw, which would have
+     * escaped this function with no row written at all.
+     *
+     * This only decides when the timer has not already written the row, which cannot happen while the
+     * timer's own settle above is in place - and no case outside this module can reach it, because the
+     * timer only exists inside this function. It stays so that the row cannot say cancelled or aborted
+     * when the clock is what stopped the turn, if the timer's settle ever moves or is removed.
+     */
+    if (timedOut) {
+      outcome = 'failed';
+      await failTurn(turnId, dependencies.present, runtimeLimitText(turnMaxWallClockMs), {
+        expected: true,
+        failure: 'unknown',
+        stopCause: 'limit',
+        cause: { reason: runtimeLimitNotice(turnMaxWallClockMs) },
+      }).catch(() => undefined);
+      return;
+    }
     if (shared.length) await post('', shared.splice(0)).catch(() => {});
     if (signal.aborted) {
-      if (timedOut) {
-        outcome = 'failed';
-        await failTurn(turnId, dependencies.present, runtimeLimitText(turnMaxWallClockMs), {
-          expected: true,
-          failure: 'unknown',
-        });
-        return;
-      }
       if (leaseLost) {
         outcome = 'interrupted';
         await failTurn(turnId, dependencies.present, interrupted, {
@@ -4328,7 +4401,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     }
   } finally {
     clearInterval(leaseTimer);
-    clearTimeout(wallClockTimer);
+    clock.clearTimeout(wallClockTimer);
     if (captured.size)
       try {
         const status = (
