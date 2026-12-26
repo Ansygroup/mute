@@ -1,0 +1,171 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { allocateContext } from '../src/shared/context-budget.ts';
+import {
+  eagerCharacters,
+  selectToolSchemas,
+  type ToolSchemaEntry,
+} from '../src/shared/lazy-tool-schemas.ts';
+import { CostGate, evidenceGate } from '../src/server/orchestrator/cost-gate.ts';
+import { parallelWorkers } from '../src/server/orchestrator/limits.ts';
+
+// The measured turn that motivated this: tools 9,948 + system 6,114 over a 16,000 ceiling.
+test('allocation refuses instead of trimming safety constraints', () => {
+  const refused = allocateContext({
+    ceiling: 16_000,
+    safety: 15_000,
+    system: 0,
+    tools: 0,
+    message: 500,
+  });
+  assert.equal(refused.ok, false);
+  assert.match(refused.reason ?? '', /refusing rather than trimming a constraint/);
+});
+
+test('allocation gives history a real budget once tools ship as an index', () => {
+  const allocation = allocateContext({
+    ceiling: 16_000,
+    safety: 1_200,
+    system: 4_900,
+    tools: 1_400,
+    memory: 1_500,
+    message: 300,
+    workerSlice: 1_000,
+    minHistory: 2_000,
+  });
+  assert.equal(allocation.ok, true);
+  assert.ok(allocation.history >= 2_000, `history ${allocation.history}`);
+  assert.equal(allocation.safety, 1_200);
+});
+
+test('allocation shrinks memory, then tools, then system, never safety or message', () => {
+  const allocation = allocateContext({
+    ceiling: 16_000,
+    safety: 1_200,
+    system: 6_114,
+    tools: 9_948,
+    memory: 1_500,
+    message: 300,
+    minHistory: 2_000,
+  });
+  assert.equal(allocation.ok, true);
+  assert.deepEqual(
+    allocation.trimmed.map((entry) => entry.part),
+    ['memory', 'tools'],
+  );
+  assert.equal(allocation.safety, 1_200);
+  assert.equal(allocation.message, 300);
+  assert.ok(allocation.history >= 2_000);
+});
+
+const entries: ToolSchemaEntry[] = [
+  {
+    name: 'mute_tool_search',
+    summary: 'load a tool schema',
+    schema: { name: 'mute_tool_search' },
+    protected: true,
+  },
+  ...Array.from({ length: 22 }, (_, index) => ({
+    name: `tool_${index}`,
+    summary: `does thing ${index}`,
+    schema: {
+      name: `tool_${index}`,
+      parameters: {
+        type: 'object',
+        properties: { q: { type: 'string', description: 'x'.repeat(380) } },
+      },
+    },
+  })),
+];
+
+test('lazy schemas ship an index plus only the loaded tools', () => {
+  const selection = selectToolSchemas(entries, ['tool_1', 'tool_2'], 2_300);
+  assert.ok(selection.totalCharacters <= 2_300, `${selection.totalCharacters}`);
+  assert.deepEqual(
+    selection.loaded.map((entry) => entry.name),
+    ['mute_tool_search', 'tool_1', 'tool_2'],
+  );
+  assert.ok(selection.totalCharacters < eagerCharacters(entries) / 4);
+});
+
+test('a selected tool that does not fit is deferred, protected tools still load', () => {
+  const selection = selectToolSchemas(entries, ['tool_1'], 10);
+  assert.deepEqual(
+    selection.loaded.map((entry) => entry.name),
+    ['mute_tool_search'],
+  );
+  assert.deepEqual(selection.deferred, ['tool_1']);
+});
+
+test('cost gate reserves before spending and refuses over any ceiling', () => {
+  const gate = new CostGate({ dollars: 0, calls: 2, tokens: 10_000 });
+  gate.reserve('a:1', { dollars: 0, calls: 1, tokens: 4_000 });
+  assert.throws(
+    () => gate.reserve('b:1', { dollars: 0.01, calls: 1, tokens: 1 }),
+    /over its ceiling/,
+  );
+  gate.settle(
+    { id: 'a:1', estimate: { dollars: 0, calls: 1, tokens: 4_000 } },
+    { dollars: 0, calls: 1, tokens: 3_500 },
+  );
+  assert.deepEqual(gate.spent(), { dollars: 0, calls: 1, tokens: 3_500 });
+});
+
+test('unmeasurable spend stops the gate instead of counting zero', () => {
+  const gate = new CostGate({ dollars: 1, calls: 10, tokens: 10_000 });
+  const reservation = gate.reserve('a:1', { dollars: 0, calls: 1, tokens: 100 });
+  assert.throws(() => gate.settle(reservation, undefined), /no measurable cost/);
+  assert.throws(() => gate.reserve('b:1', { dollars: 0, calls: 1, tokens: 100 }), /stopped/);
+});
+
+test('done requires evidence', () => {
+  assert.equal(evidenceGate({ summary: 'did it' }).status, 'unverified');
+  assert.equal(
+    evidenceGate({ summary: 'did it', evidence: ['tests/x.test.ts: pass'] }).status,
+    'done',
+  );
+  assert.equal(
+    evidenceGate({ summary: 'did it', evidence: ['x'], verifierObjection: 'no diff' }).status,
+    'unverified',
+  );
+});
+
+test('worker ceiling is parameterized and clamped', () => {
+  assert.equal(parallelWorkers({}), 3);
+  assert.equal(parallelWorkers({ MUTE_ORCHESTRATOR_WORKERS: '6' }), 6);
+  assert.equal(parallelWorkers({ MUTE_ORCHESTRATOR_WORKERS: '99' }), 8);
+  assert.equal(parallelWorkers({ MUTE_ORCHESTRATOR_WORKERS: '0' }), 3);
+});
+
+test('a ceiling that is not a finite number of zero or more is refused, not ignored', () => {
+  // A NaN ceiling never refuses a reserve (`next > NaN` is false), so a direct
+  // caller passing one would run unbounded while believing it was capped.
+  assert.throws(() => new CostGate({ dollars: NaN, calls: 1, tokens: 1 }), /dollars ceiling/);
+  assert.throws(() => new CostGate({ dollars: 0, calls: -1, tokens: 1 }), /calls ceiling/);
+  assert.throws(() => new CostGate({ dollars: 0, calls: 1, tokens: Infinity }), /tokens ceiling/);
+});
+
+test('a settle past a ceiling is recorded and stops the gate instead of starting more work', () => {
+  const gate = new CostGate({ dollars: 0, calls: 3, tokens: 9_000 });
+  const estimate = { dollars: 0, calls: 1, tokens: 3_000 };
+  gate.reserve('a:1', estimate);
+  // The finished worker is not rewritten as a failure: settle returns, the spend
+  // is on the record, and the next reserve is refused as stopped with the reason.
+  gate.settle({ id: 'a:1', estimate }, { dollars: 0, calls: 1, tokens: 99_999 });
+  assert.deepEqual(gate.spent(), { dollars: 0, calls: 1, tokens: 99_999 });
+  assert.match(gate.stopped ?? '', /over its ceiling of 9000/);
+  assert.throws(() => gate.reserve('b:1', estimate), /was stopped/);
+});
+
+test('a released reservation lets the retry reserve under the same ceiling', () => {
+  // The leak shape: ceilings.calls counts one attempt per task, so a reservation
+  // held by a failed attempt blocks attempt 2 until it is released.
+  const gate = new CostGate({ dollars: 0, calls: 1, tokens: 9_000 });
+  const estimate = { dollars: 0, calls: 1, tokens: 9_000 };
+  const first = gate.reserve('a:1', estimate);
+  assert.throws(() => gate.reserve('a:2', estimate), /over its ceiling of 1/);
+  gate.release(first);
+  gate.reserve('a:2', estimate);
+  gate.settle({ id: 'a:2', estimate }, { dollars: 0, calls: 1, tokens: 150 });
+  assert.deepEqual(gate.spent(), { dollars: 0, calls: 1, tokens: 150 });
+});
