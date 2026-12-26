@@ -1,9 +1,0 @@
-The peek is part of the port, and one test asks a question instead of filtering
-
-outstanding was optional, so a store without it made every approved retry ask again: the batch
-gate read "no answer waiting" from an absent method, raised the same card, and the step never
-ran. That is a livelock rather than a fallback. The port requires it now, and the wiring passes
-the store's own peek through instead of spreading it in conditionally.
-
-The one oxlint error on the branch was prefer-array-some in the new case: events.filter(...)
-.length > 0 becomes events.some(...).
