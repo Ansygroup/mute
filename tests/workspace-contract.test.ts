@@ -24,7 +24,7 @@ test('contract and state render in one projection file', () => {
   assert.match(rendered, /^# Synthetic task\n/);
   assert.match(rendered, /database is the source/);
   assert.match(rendered, /## Contract/);
-  assert.match(rendered, /Done when: The summary file exists\\\./);
+  assert.match(rendered, /Done when: The summary file exists\./);
   assert.match(rendered, /- workspace\\_read/);
   assert.match(rendered, /## State\n\n- State: open/);
   assert.match(rendered, /Updated: 2026-12-25T00:00:00\.000Z/);
