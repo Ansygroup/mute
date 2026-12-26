@@ -44,7 +44,7 @@ Model connections, the model that answers, and the free-tier choice. See [Models
 
 ## Voice & audio
 
-The voice for spoken replies, a one-time download for the free voices, and the speech services a connection brings in. See [Listen to audio](/use/chat/#listen-to-audio).
+**Voice input** is off by default. Nothing listens, records, or downloads voice files until you turn it on here, and setup never listens. Mute does not ask again; change the switch here any time. The rest of this section is the voice for spoken replies, a one-time download for the free voices, and the speech services a connection brings in. See [Listen to audio](/use/chat/#listen-to-audio).
 
 ## Memory
 

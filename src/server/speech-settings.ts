@@ -62,6 +62,7 @@ export function registerSpeechSettings(
       speechVoice: saved.speechVoice,
       defaultVoice: speech.defaultVoice,
       speechReply: saved.speechReply,
+      voiceInputEnabled: saved.voiceInputEnabled,
       ...(voicesError ? { voicesError } : {}),
       ...(options.local
         ? { local: options.local.status(), localInput: options.local.transcriptionStatus() }
@@ -82,6 +83,13 @@ export function registerSpeechSettings(
       .strict()
       .parse(request.body ?? {});
     const saved = await preferences.get();
+    // Preparing the recogniser is part of listening. While voice input is off,
+    // nothing downloads for it, whoever asks; the explicit free-voices download
+    // for spoken replies is a different request and stays available.
+    if (inputOnly && !saved.voiceInputEnabled)
+      return reply.code(403).send({
+        error: 'Voice input is off. Turn it on in Settings, Voice and audio, then try again.',
+      });
     if (inputOnly && !saved.speechVoice?.startsWith('local:') && speech.transcriptionConfigured)
       return { transcription: true, transcriptionFormat: options.inputFormat?.(saved.speechVoice) };
     if (!options.local) return reply.code(404).send({ error: 'On-device audio is unavailable.' });

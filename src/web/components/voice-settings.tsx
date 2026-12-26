@@ -18,7 +18,7 @@ import {
   type ConnectedVoiceProvider,
   type LocalVoiceStatus,
 } from './voice-picker';
-import { Button, Dialog, DialogContent, DialogTitle, Notice } from './ui';
+import { Button, Dialog, DialogContent, DialogTitle, Notice, Switch } from './ui';
 
 const ReceptionistDemo = lazy(() =>
   import('./receptionist-demo').then((module) => ({ default: module.ReceptionistDemo })),
@@ -32,6 +32,7 @@ interface SpeechSettings {
   speechVoice: string | null;
   defaultVoice?: string;
   speechReply: 'auto' | 'voice' | 'always' | 'never';
+  voiceInputEnabled: boolean;
   local?: LocalVoiceStatus;
   localInput?: LocalVoiceStatus;
 }
@@ -225,8 +226,11 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
             ...current,
             speechVoice: saved.speechVoice ?? null,
             speechReply: saved.speechReply ?? 'auto',
+            voiceInputEnabled: saved.voiceInputEnabled ?? false,
           },
       );
+      if (change.voiceInputEnabled !== undefined)
+        window.dispatchEvent(new Event('mute:voice-input-changed'));
       void refresh();
       return true;
     } catch (cause) {
@@ -320,56 +324,75 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
     : permission === 'denied'
       ? 'Allow access in your browser or device settings.'
       : recorder.microphoneFailure;
+  const voiceInput = data?.voiceInputEnabled ?? false;
   return (
     <section className="account-region voice-settings">
       <div className="account-preference-row">
-        <span id={`${id}-microphone`}>Microphone</span>
-        <div className="voice-microphone-control">
-          {access ? (
-            <SearchPicker
-              className="voice-microphone-picker"
-              labelledBy={`${id}-microphone`}
-              value={recorder.microphoneId}
-              onChange={recorder.selectMicrophone}
-              options={[
-                { value: '', label: 'System default' },
-                ...recorder.microphones.map((device, index) => ({
-                  value: device.deviceId,
-                  label: device.label || `Microphone ${index + 1}`,
-                })),
-              ]}
-              labels={{
-                choose: 'Choose microphone',
-                search: 'Search microphones',
-                placeholder: 'Search microphones',
-                clear: 'Clear microphone search',
-                list: 'Microphones',
-                empty: 'No microphones found.',
-              }}
-            />
-          ) : (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="voice-access-button"
-              aria-label="Allow microphone access"
-              disabled={!recorder.supported || recorder.discovering}
-              onClick={() =>
-                permission === 'denied'
-                  ? setPermissionHelp(true)
-                  : void recorder.discoverMicrophones()
-              }
-            >
-              {recorder.discovering ? 'Waiting for permission…' : 'Allow access'}
-            </Button>
-          )}
-        </div>
+        <span id={`${id}-voice-input`}>Voice input</span>
+        <Switch
+          checked={voiceInput}
+          disabled={saving || !data}
+          aria-label="Voice input"
+          aria-describedby={`${id}-voice-input-hint`}
+          onCheckedChange={(voiceInputEnabled) => void save({ voiceInputEnabled })}
+        />
       </div>
-      {microphoneHelp && (
-        <p className="field-hint" role={recorder.microphoneFailure ? 'alert' : undefined}>
-          {microphoneHelp}
-        </p>
+      <p className="field-hint voice-input-hint" id={`${id}-voice-input-hint`}>
+        Off by default. Nothing listens, records, or downloads voice files until you turn this on.
+        Mute will not ask again; change it here any time.
+      </p>
+      {voiceInput && (
+        <>
+          <div className="account-preference-row">
+            <span id={`${id}-microphone`}>Microphone</span>
+            <div className="voice-microphone-control">
+              {access ? (
+                <SearchPicker
+                  className="voice-microphone-picker"
+                  labelledBy={`${id}-microphone`}
+                  value={recorder.microphoneId}
+                  onChange={recorder.selectMicrophone}
+                  options={[
+                    { value: '', label: 'System default' },
+                    ...recorder.microphones.map((device, index) => ({
+                      value: device.deviceId,
+                      label: device.label || `Microphone ${index + 1}`,
+                    })),
+                  ]}
+                  labels={{
+                    choose: 'Choose microphone',
+                    search: 'Search microphones',
+                    placeholder: 'Search microphones',
+                    clear: 'Clear microphone search',
+                    list: 'Microphones',
+                    empty: 'No microphones found.',
+                  }}
+                />
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="voice-access-button"
+                  aria-label="Allow microphone access"
+                  disabled={!recorder.supported || recorder.discovering}
+                  onClick={() =>
+                    permission === 'denied'
+                      ? setPermissionHelp(true)
+                      : void recorder.discoverMicrophones()
+                  }
+                >
+                  {recorder.discovering ? 'Waiting for permission…' : 'Allow access'}
+                </Button>
+              )}
+            </div>
+          </div>
+          {microphoneHelp && (
+            <p className="field-hint" role={recorder.microphoneFailure ? 'alert' : undefined}>
+              {microphoneHelp}
+            </p>
+          )}
+        </>
       )}
       {data ? (
         <>

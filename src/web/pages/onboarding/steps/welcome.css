@@ -50,7 +50,7 @@
 
 .ob-welcome-note {
   grid-row: 4;
-  color: var(--muted-foreground);
+  color: var(--text-secondary);
   font-size: 13px;
   line-height: 1.5;
   text-align: center;
@@ -108,8 +108,8 @@
   flex-direction: column;
   gap: 4px;
   font-size: 14px;
-  line-height: 1.45;
-  color: var(--muted-foreground);
+  line-height: 1.5;
+  color: var(--text-secondary);
 }
 
 .ob-welcome-point strong {
@@ -129,7 +129,7 @@
 
 .ob-welcome-usage {
   max-width: 480px;
-  color: var(--muted-foreground);
+  color: var(--text-secondary);
   font-size: 13px;
   line-height: 1.5;
   animation: ob-welcome-point 420ms var(--ease-travel, ease-out) both;
@@ -157,4 +157,8 @@
   .ob-welcome-point > span:last-child {
     font-size: 13px;
   }
+}
+
+.ob-welcome .button {
+  min-height: 44px;
 }

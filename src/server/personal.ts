@@ -84,6 +84,15 @@ function localFilesByPageOnly() {
   );
 }
 
+function voiceInputByPageOnly() {
+  return Object.assign(
+    new Error(
+      'Voice input is set in Settings, Voice and audio, by the owner, and cannot be changed from a conversation. Ask him to turn it on there, then ask again.',
+    ),
+    { statusCode: 403 },
+  );
+}
+
 export function createPersonalService(dependencies: PersonalDependencies) {
   const { pool, ownerId, refresh } = dependencies;
   const preferences = createPreferencesStore(pool, ownerId, dependencies.analytics);
@@ -153,6 +162,8 @@ export function createPersonalService(dependencies: PersonalDependencies) {
       // Reading the owner's files is the switch that makes "local file access is off" mean
       // something, so it is the page's and never a value a conversation can set.
       if (input.localFilesEnabled !== undefined) throw localFilesByPageOnly();
+      // The microphone is the owner's switch in the same way: a conversation cannot open it.
+      if (input.voiceInputEnabled !== undefined) throw voiceInputByPageOnly();
       return input;
     }
     if (action === 'model_select') return validateModelChoice(args, client);
@@ -298,6 +309,7 @@ export function createPersonalService(dependencies: PersonalDependencies) {
     }
     if (action === 'notification_preferences_update') {
       if ('localFilesEnabled' in args) throw localFilesByPageOnly();
+      if ('voiceInputEnabled' in args) throw voiceInputByPageOnly();
       const result = await preferences.update(args, 'agent', options);
       afterCommit(options?.client ?? pool, refresh);
       return result;
