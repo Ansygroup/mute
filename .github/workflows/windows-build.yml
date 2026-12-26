@@ -92,7 +92,7 @@ jobs:
         run: choco install nsis -y --no-progress
       - run: pnpm install --frozen-lockfile
       - run: pnpm --dir desktop install --frozen-lockfile
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4.3.0
         with:
           name: windows-runtime-assets
           path: .local/windows-runtime-assets
