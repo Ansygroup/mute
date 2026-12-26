@@ -59,7 +59,7 @@ import { Button, Notice } from '../components/ui';
 import type { ModelSelection } from '../../shared/models';
 import { desktopSettingsAvailable } from '../lib/desktop';
 import { usePageData } from '../hooks/use-page-data';
-import { api, apiResponse, ApiError, errorMessage, post } from '../lib/api';
+import { api, apiResponse, ApiError, errorMessage, post, resolveApproval } from '../lib/api';
 import { analyticsForCurrentSession, captureAnalytics } from '../lib/analytics';
 import {
   collapseScreenshotMessages,
@@ -2759,6 +2759,15 @@ export function Chat({
                               if (result.questionUnavailable) return 'unavailable';
                               if (!result.sent && result.error) throw new Error(result.error);
                               return result.sent;
+                            }
+                          : undefined
+                      }
+                      onResolve={
+                        message.approval
+                          ? async (outcome) => {
+                              const result = await resolveApproval(message.approval!.id, outcome);
+                              if (result.resolved) await refresh();
+                              return result.resolved;
                             }
                           : undefined
                       }

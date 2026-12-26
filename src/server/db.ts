@@ -235,7 +235,11 @@ export async function initializeDatabase() {
       ADD COLUMN IF NOT EXISTS initiative_id uuid,
       ADD COLUMN IF NOT EXISTS expires_at timestamptz,
       ADD COLUMN IF NOT EXISTS args_digest text,
-      ADD COLUMN IF NOT EXISTS consumed_at timestamptz;
+      ADD COLUMN IF NOT EXISTS consumed_at timestamptz,
+      -- What the owner found when he checked an action whose outcome Mute could not confirm.
+      ADD COLUMN IF NOT EXISTS resolved_at timestamptz,
+      ADD COLUMN IF NOT EXISTS resolved_outcome text,
+      ADD COLUMN IF NOT EXISTS resolved_note text;
     CREATE INDEX IF NOT EXISTS approvals_turn ON approvals(turn_id);
     CREATE INDEX IF NOT EXISTS approvals_execution_turn ON approvals(execution_turn_id);
     CREATE INDEX IF NOT EXISTS approvals_confirmation_message ON approvals(confirmation_message_id);

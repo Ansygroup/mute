@@ -16,6 +16,8 @@ and a plausible file in any of them is wrong in a way no type check catches: rea
 | A provider, a port, or which implementation is chosen                             | Architecture, below: three lines and the whole rule                                  |
 | A Mute app folder                                                                 | [.agents/skills/create-mute-app/SKILL.md](.agents/skills/create-mute-app/SKILL.md)   |
 
+A test belongs to every area above, so it has no row of its own: before you add or change a case, or say one proves a fix, read [.agents/skills/mute-test-evidence/SKILL.md](.agents/skills/mute-test-evidence/SKILL.md), [.agents/skills/mute-one-fact/SKILL.md](.agents/skills/mute-one-fact/SKILL.md) and [.agents/skills/mute-test-isolation/SKILL.md](.agents/skills/mute-test-isolation/SKILL.md).
+
 The rest of this file is the rules every change follows, in every area.
 
 ## Rules

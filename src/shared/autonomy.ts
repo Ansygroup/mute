@@ -160,6 +160,15 @@ export function decideToolCall(request: ToolCallRequest): ToolCallDecision {
   const classification = classificationOf(request.tool);
   if (classification === 'unattended') return { allow: true };
   if (request.read === true && unattendedReads.has(request.tool)) return { allow: true };
+  /*
+   * A tool that is never run unattended is not run because the owner set the work up either.
+   * A scheduled turn carries his intention, not his presence: measured 2026-12-26, a scheduled
+   * turn reached pay past this function with no card, and only pay's own argument check stopped
+   * it. This refuses more and allows nothing more, and interactive turns are untouched - the
+   * owner is there, and pay and sign_in are why those tools exist.
+   */
+  if (classification === 'never' && request.turnKind === 'owner-scheduled')
+    return no(`"${request.tool}" needs the owner present and will not run unattended.`);
   // The owner is behind an interactive or an owner-scheduled turn; nothing else runs there freely.
   if (request.turnKind === 'interactive' || request.turnKind === 'owner-scheduled')
     return { allow: true };

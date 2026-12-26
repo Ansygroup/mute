@@ -265,6 +265,16 @@ export async function apiBytes(path: string, limit: number, options: RequestInit
   return bytes;
 }
 
+/*
+ * What the owner found on an action Mute could not confirm. Two outcomes and no free text: it
+ * records a fact, and it never approves anything - the next attempt still asks him first.
+ */
+export function resolveApproval(id: string, outcome: 'ran' | 'did_not_run') {
+  return post<{ resolved: boolean }>(`/api/approvals/${encodeURIComponent(id)}/resolve`, {
+    outcome,
+  });
+}
+
 export function post<T>(path: string, body: unknown = {}) {
   return api<T>(path, { method: 'POST', body: JSON.stringify(body) });
 }

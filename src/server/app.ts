@@ -23,6 +23,7 @@ import { z } from 'zod';
 import { createInitiativeCandidates } from './initiative-candidates.ts';
 import { createDefaultSweep } from './initiative-sweep.ts';
 import { pool } from './db.ts';
+import { resolveUncertainApproval } from './approvals.ts';
 import {
   accessOrigin,
   authToken,
@@ -108,7 +109,7 @@ const messageFields = `m.id,m.role,m.text,CASE WHEN m.role='user' THEN m.display
      AND NOT EXISTS (SELECT 1 FROM approvals a JOIN chain c ON c.id IN (a.turn_id,a.execution_turn_id)
        WHERE a.owner_id=u.owner_id AND a.status IN ('confirmed','executing','uncertain','completed'))
  )) AS "retryable",
- CASE WHEN m.role='assistant' THEN (SELECT json_build_object('id',a.id,'status',a.status,'action',a.action,'title',a.title,'decline',a.decline,'cardQuestion',a.card_question,'args',a.args,'failure',CASE WHEN a.status IN ('expired','uncertain') AND jsonb_typeof(a.result->'error')='string' THEN a.result->>'error' END,'active',u.status IN ('running','waiting'),'executionActive',e.status IN ('queued','running','waiting')) FROM approvals a
+ CASE WHEN m.role='assistant' THEN (SELECT json_build_object('id',a.id,'status',a.status,'action',a.action,'title',a.title,'decline',a.decline,'cardQuestion',a.card_question,'args',a.args,'failure',CASE WHEN a.status IN ('expired','uncertain') AND jsonb_typeof(a.result->'error')='string' THEN a.result->>'error' END,'resolution',CASE WHEN a.status='resolved' THEN json_build_object('outcome',a.resolved_outcome,'at',a.resolved_at,'note',a.resolved_note) END,'active',u.status IN ('running','waiting'),'executionActive',e.status IN ('queued','running','waiting')) FROM approvals a
    JOIN turns u ON u.id=a.turn_id AND u.owner_id=a.owner_id LEFT JOIN turns e ON e.id=a.execution_turn_id AND e.owner_id=a.owner_id
    WHERE a.confirmation_message_id=m.id AND a.owner_id=m.owner_id LIMIT 1) END AS "approval",
  CASE WHEN m.role='assistant' AND (m.answer_choices IS NOT NULL OR EXISTS (SELECT 1 FROM approvals a WHERE a.confirmation_message_id=m.id AND a.owner_id=m.owner_id))
@@ -159,7 +160,8 @@ function approvalState(row: ApprovalRow): ApprovalState {
   if (row.status === 'confirmed') return row.executionActive ? 'working' : 'expired';
   if (row.status === 'executing') return row.executionActive ? 'working' : 'uncertain';
   if (row.status === 'completed') return 'done';
-  if (row.status === 'declined' || row.status === 'uncertain') return row.status;
+  if (row.status === 'declined' || row.status === 'uncertain' || row.status === 'resolved')
+    return row.status;
   return 'expired';
 }
 
@@ -930,6 +932,26 @@ export async function createApp(dependencies: AppDependencies = {}) {
     }, threadId);
   });
   const cardInteractions = createCardInteractions(pool, ownerId);
+  /*
+   * The owner checked an action Mute could not confirm. This records what he found; it grants
+   * nothing, and the next attempt at the same action still asks him again.
+   */
+  app.post('/api/approvals/:id/resolve', async (request, reply) => {
+    const { id } = z.object({ id: z.uuid() }).parse(request.params);
+    const { outcome, note } = z
+      .object({
+        outcome: z.enum(['ran', 'did_not_run']),
+        note: z.string().max(500).optional(),
+      })
+      .strict()
+      .parse(request.body);
+    const resolved = await resolveUncertainApproval({ pool, ownerId, id, outcome, note });
+    if (!resolved)
+      return reply.code(409).send({ error: 'That action is not waiting for you to check it.' });
+    refresh();
+    return { resolved: true };
+  });
+
   app.post('/api/interactions/:id/select', async (request, reply) => {
     const { id } = z.object({ id: z.uuid() }).parse(request.params);
     const { optionIds } = z

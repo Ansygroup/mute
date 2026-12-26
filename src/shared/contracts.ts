@@ -53,11 +53,14 @@ export interface Message {
   retryable?: boolean;
   work?: { kind: 'task' | 'schedule'; id: string; title: string; turnId?: string };
 }
-export type ApprovalState = 'pending' | 'working' | 'done' | 'declined' | 'expired' | 'uncertain';
+export type ApprovalState =
+  'pending' | 'working' | 'done' | 'declined' | 'expired' | 'uncertain' | 'resolved';
 export interface MessageApproval {
   id: string;
   state: ApprovalState;
   failure?: string;
+  /** What the owner found when he checked an action Mute could not confirm. */
+  resolution?: { outcome: 'ran' | 'did_not_run'; at: string; note?: string };
   title: string;
   decline?: string;
   app: string;
