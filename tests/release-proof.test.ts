@@ -14,6 +14,18 @@ import {
   ReleaseProblem,
 } from '../scripts/release-proof.ts';
 
+/*
+ * Excluded from the DevSkim scan, once, here, rather than suppressed line by line: this file's
+ * fixtures are digests and token-shaped values, and its whole job is to pin them. DevSkim reads a
+ * sha256 in a test as low-entropy hashing and a fixture string as a stored secret, which is the
+ * correct rule applied to the one file where the rule cannot tell a fixture from a value. The
+ * exclusion is `ignore-globs` in .github/workflows/devskim.yml, so the next person reads the
+ * reason once instead of eight times.
+ *
+ * The production file, scripts/release-proof.ts, is not excluded: its six hashes are suppressed at
+ * their own lines with the reason beside each one.
+ */
+
 // The published numbers of mute-v0.10.26, read from its release on 2026-12-24: the fixture is the
 // Real release, so a passing case is a real chain and each refusal is a real difference.
 const commit = '83f0459ade40283c63c35478b69600ae0464351c';

@@ -27,6 +27,12 @@ jobs:
 
       - name: Run DevSkim scanner
         uses: microsoft/DevSkim-Action@v1
+        with:
+          # tests/release-proof.test.ts is excluded on purpose: its fixtures are the digests and
+          # token-shaped values the file exists to pin, and DevSkim cannot tell a fixture from a
+          # value. The reason is written at the top of that file. Every other suppression in this
+          # tree is a `DevSkim: ignore` comment on the finding's own line with the reason beside it.
+          ignore-globs: '**/.git/**,**/bin/**,**/tests/release-proof.test.ts'
 
       - name: Upload DevSkim scan results to GitHub Security tab
         uses: github/codeql-action/upload-sarif@v3
