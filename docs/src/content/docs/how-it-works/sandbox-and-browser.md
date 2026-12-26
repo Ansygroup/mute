@@ -54,7 +54,7 @@ The tools use the thread's Linux workspace path on every host, including Windows
 - No workspace file is loaded as instructions.
 - `mute-ready` reports which tools and Python packages are installed, free disk space in the workspace and `/home/node`, the container's limits and whether the npm and PyPI registries are reachable, with next steps for anything missing. It changes nothing; `--offline` skips the internet check and `--json` prints JSON.
 
-Without Docker, a task's commands run as processes in the app's own container: they share its filesystem and its network, and the per-task folders are a convention rather than a boundary.
+Without Docker, a task's commands run as processes in the app's own container: they share its filesystem and its network, so the per-task folders are not a boundary. Their shape is a separate matter from their isolation, and it is a contract: each task's folder holds the same six entries, its state file is written from the rows at every transition, and a folder that does not match fails a check in CI and is repaired and recorded when a task starts. See [Task sessions](/how-it-works/task-sessions/#what-a-tasks-folder-holds).
 
 Both the workspace and browser containers drop all capabilities, set `no-new-privileges` and have these limits:
 

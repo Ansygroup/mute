@@ -15,6 +15,11 @@ import { replyLanguageLine } from '../shared/language.ts';
 import { alwaysTaskTools, mcpToolNames } from './tools.ts';
 import { userFormat } from './time-context.ts';
 import { detectReplyLanguage } from '../shared/language.ts';
+import {
+  taskStateBlock,
+  taskStateBlockMaxChars,
+  type TaskState,
+} from '../shared/task-workspace.ts';
 
 export const coreSkills = ['connected-apps', 'schedules-and-watches', 'artifacts', 'video-links'];
 
@@ -512,8 +517,32 @@ function previousFailureText(error: string) {
 // The project's brief reaches the request as data: its entries are written by tasks and
 // Reflections, so it can never read as the owner's words.
 function taskForRequest(task: RuntimeContext['taskContext']) {
-  if (!task?.projectBrief) return task ?? null;
-  return { ...task, projectBrief: untrustedBlock('project brief', task.projectBrief) };
+  if (!task) return null;
+  return {
+    ...task,
+    ...(task.projectBrief
+      ? { projectBrief: untrustedBlock('project brief', task.projectBrief) }
+      : {}),
+    ...(task.state ? { state: taskStateForRequest(task.state) } : {}),
+  };
+}
+
+function taskCarriesFailure(task: RuntimeContext['taskContext']) {
+  return Boolean(task?.state && task.state.verdict === 'failed' && task.state.reason);
+}
+
+/**
+ * Where the work got to, as one line, plus the reason it cannot be trusted when there is one.
+ *
+ * This is the whole cost a task turn pays for reading its folder instead of the conversation: a
+ * bounded line, and on a turn that follows a failure it replaces the previous-error block, which
+ * carries the same `turns.error` at a 300-character cap. Measured on the fixtures in
+ * `tests/task-workspace.test.ts`, the worst line is shorter than that block.
+ */
+function taskStateForRequest(state: TaskState & { stale: string | null }) {
+  const line = taskStateBlock(state, { now: Date.now() });
+  if (!state.stale) return line;
+  return `${line}; stale: ${state.stale}`.slice(0, taskStateBlockMaxChars + 120);
 }
 
 /**
@@ -596,7 +625,9 @@ function requestParts(
     currentMessageId: context.currentMessageId ?? null,
     replyTo: context.replyTo ?? null,
     ...(context.historyOmitted ? { historyOmitted: context.historyOmitted } : {}),
-    ...(context.previousFailure
+    // A task turn that failed carries the failure in its state line, from the same row: sending both
+    // would be the same fact twice.
+    ...(context.previousFailure && !taskCarriesFailure(context.taskContext)
       ? {
           previousFailure: previousFailureForRequest(context.previousFailure, context.previousStop),
         }

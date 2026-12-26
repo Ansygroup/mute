@@ -17,6 +17,7 @@ import type { ReplyLanguage } from '../shared/language.ts';
 import type { ModelSelection } from '../shared/models.ts';
 import type { TurnUsage, TurnUsageEvent } from '../shared/turn-usage.ts';
 import type { MemoryBrief } from './memory-recall.ts';
+import type { TaskState } from '../shared/task-workspace.ts';
 
 export interface ModelUsageObservation {
   type: 'model_usage';
@@ -232,6 +233,11 @@ export interface RuntimeContext {
     project?: string;
     codeGraph?: boolean;
     projectBrief?: string;
+    /**
+     * Where the work got to, as the task's own folder recorded it before this turn, with the reason
+     * it cannot be trusted when the rows have moved past it.
+     */
+    state?: TaskState & { stale: string | null };
   };
   tasks?: import('../shared/contracts.ts').Task[];
   workspacePath: string;
