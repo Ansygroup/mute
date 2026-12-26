@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { pool } from './db.ts';
 import { ownerId } from './config.ts';
 import { moneyGate, privacyGate } from './gates.ts';
-import { commandActions } from '../shared/permission-rules.ts';
+import { commandActions, compositeRuleQualifier } from '../shared/permission-rules.ts';
 import type { PermissionRule, PermissionRuleEffect } from '../shared/permission-rules.ts';
 
 export interface ActivePermissionRule {
@@ -173,6 +173,13 @@ export function allowRuleNamesNoCommand(rule: {
 
 export async function createPermissionRule(input: unknown): Promise<PermissionRule> {
   const parsed = createRuleSchema.parse(input ?? {});
+  if (compositeRuleQualifier(parsed))
+    throw Object.assign(
+      new Error(
+        'A command with a pipe, a chain or a substitution cannot be governed by a rule: the approval would cover the text and not what the text fetches. Write a rule for the single command, or run this one yourself.',
+      ),
+      { statusCode: 400 },
+    );
   if (allowRuleNamesNoCommand(parsed))
     throw Object.assign(
       new Error(
