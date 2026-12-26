@@ -688,6 +688,10 @@ export async function openBrowser({
   // (`src/web/pages/chat.tsx:2995`: `composerOpen` false renders `.composer-circle`). Typing into
   // That circle types into a button, which takes no text at all, so a check that stopped at
   // `composer()` said "message sent" while nothing had been sent (measured 2026-12-21).
+  // A page with no circle is dumped once per run rather than once per retry: the first-run runner
+  // asks for a composer every 500 ms for a minute, and a hundred identical dumps say less than one.
+  let dumpedNoComposer = false;
+
   async function openComposer(timeoutMs = 15_000) {
     /*
      * Presence is not readiness: the editor stays mounted at zero size behind the resting circle, so
@@ -733,7 +737,70 @@ export async function openBrowser({
         route: (location.hash || location.pathname || '').slice(0, 80),
       };
     })()`);
-    if (!circle) throw new Error('no composer on screen');
+    if (!circle) {
+      /*
+       * "No composer on screen" was the whole answer for a day of runs and it says nothing about
+       * what is on screen instead: a composer that is in the markup and invisible is a styling
+       * defect, one that is absent from the markup is a condition that never became true, and the
+       * message could not tell them apart (first-run 51939298064: ready at 33,388 ms, then this
+       * throw for 60 s with the app's log silent). So dump the page itself, once, and keep a frame.
+       */
+      if (!dumpedNoComposer) {
+        dumpedNoComposer = true;
+        let state;
+        try {
+          state = await evaluate(`(() => {
+            const boxOf = (node) => {
+              const box = node.getBoundingClientRect();
+              return [Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)];
+            };
+            const text = (node) => (node?.textContent ?? '').replace(/\\s+/g, ' ').trim().slice(0, 160);
+            const roots = ['#root', '#app', 'main', 'body']
+              .map((selector) => ({ selector, node: document.querySelector(selector) }))
+              .filter((entry) => entry.node)
+              .map(({ selector, node }) => ({
+                selector,
+                children: node.children.length,
+                box: boxOf(node),
+                kids: [...node.children].slice(0, 8).map((kid) => ({
+                  tag: kid.tagName.toLowerCase(),
+                  class: String(kid.className ?? '').slice(0, 80),
+                  box: boxOf(kid),
+                  text: text(kid),
+                })),
+              }));
+            const count = (selector) => document.querySelectorAll(selector).length;
+            const bodyText = (document.body?.innerText ?? '').replace(/\\s+/g, ' ').trim();
+            return {
+              route: (location.hash || location.pathname || '').slice(0, 120),
+              readyState: document.readyState,
+              bodyChars: bodyText.length,
+              bodyText: bodyText.slice(0, 400),
+              counts: {
+                'contenteditable': count('[contenteditable="true"]'),
+                textarea: count('textarea'),
+                composerCircle: count('.composer-circle'),
+                composerBar: count('.composer-bar'),
+                buttons: count('button'),
+                dialogs: count('[role="dialog"]'),
+                alerts: count('[role="alert"]'),
+              },
+              roots,
+            };
+          })()`);
+        } catch (error) {
+          state = { error: String(error?.message || error) };
+        }
+        console.log(JSON.stringify({ step: 'no-composer-on-screen', ...state }));
+        try {
+          await captureFrame('no-composer-on-screen.png');
+          console.log('kept the frame as no-composer-on-screen.png');
+        } catch (error) {
+          console.log(`could not keep the frame: ${error.message}`);
+        }
+      }
+      throw new Error('no composer on screen');
+    }
     if (!circle.connected || circle.hidden || circle.width === 0 || circle.height === 0)
       throw new Error(
         `the composer circle is on ${circle.route} at ${circle.width}x${circle.height}, so there is no composer to open on this page: a route that is not on screen still holds one at zero size`,
