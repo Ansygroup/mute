@@ -15,8 +15,15 @@ export class ReplyNotVerified extends Error {
 
 export const RECORD_LIMIT_CHARS = 65_536;
 
-export function createReplyGate(maxExtraRounds = MAX_EXTRA_ROUNDS) {
+export function createReplyGate(
+  maxExtraRounds = MAX_EXTRA_ROUNDS,
+  initialRequestedLocale?: string,
+) {
   const results: ToolResult[] = [];
+  // The locale this turn's reply was requested in, when known. The gate is built
+  // before the turn context is loaded, so callers set it once the detected reply
+  // language is known; undefined clears it and the locale check fails open.
+  let requestedLocale = initialRequestedLocale;
   let rounds = 0;
   let previous: string | undefined;
   /*
@@ -33,6 +40,9 @@ export function createReplyGate(maxExtraRounds = MAX_EXTRA_ROUNDS) {
     return undefined;
   };
   return {
+    setRequestedLocale(locale: string | undefined) {
+      requestedLocale = locale;
+    },
     record(tool: string, output: unknown) {
       if (output instanceof Uint8Array)
         output = new TextDecoder('utf-8', { fatal: false }).decode(
@@ -55,6 +65,7 @@ export function createReplyGate(maxExtraRounds = MAX_EXTRA_ROUNDS) {
       const result = verifyReply({
         toolResults: results,
         draft: text,
+        ...(requestedLocale ? { requestedLocale } : {}),
         extraRoundsUsed: retryable ? rounds : maxExtraRounds,
         maxExtraRounds,
       });

@@ -320,6 +320,12 @@ export interface AppDependencies {
    * that waits for its model and one that throws the message away.
    */
   localModel?: () => { state: string; message?: string } | undefined;
+  /**
+   * Whether the owner has a model connection of their own, which is a narrower question than
+   * `llmReady`: that one now also answers yes for a local model that is ready, and a hold or a
+   * refusal keyed on it would change meaning the moment the interface widened again.
+   */
+  providerConfigured?: () => boolean;
   onboard?: (timeZone?: string, threadId?: string) => Promise<unknown>;
   forgetLearned?: () => Promise<void>;
   taskLedger?: () => Promise<import('../shared/contracts.ts').Task[]>;
@@ -700,7 +706,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
         channels,
       };
     });
-  const turnFields = `u.id,u.status,u.source,u.error,u.created_at AS "createdAt",u.finished_at AS "finishedAt",
+  const turnFields = `u.id,u.status,u.waiting_reason AS "waitingReason",u.source,u.error,u.created_at AS "createdAt",u.finished_at AS "finishedAt",u.answered_at AS "answeredAt",
     CASE WHEN ${activeHandoffSql}
       THEN (SELECT m.id FROM messages m WHERE m.turn_id=u.id AND m.owner_id=u.owner_id AND m.role='assistant' ORDER BY m.created_at DESC,m.id DESC LIMIT 1) END AS "handoffMessageId"`;
   async function messageTurns(threadId: string, ids: string[]): Promise<Turn[]> {
@@ -1044,7 +1050,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
      * its own words because that sentence is the only clue the person has.
      */
     const refusal = refusalFor({
-      configured: publicConfiguration().llmReady,
+      configured: dependencies.providerConfigured?.() ?? publicConfiguration().llmReady,
       local: localModelState(),
     });
     if (refusal)

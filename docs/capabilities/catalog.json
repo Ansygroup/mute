@@ -47,7 +47,7 @@
       "test": "browser, browser-live, browser-sign-in, browser-neko, browser-idle.sh",
       "measurement": "5 test files green",
       "spec": null,
-      "testCount": 154,
+      "testCount": 155,
       "tools": ["browser", "browser_run"]
     },
     {
@@ -96,7 +96,7 @@
       "test": "approvals (4), permission-rules",
       "measurement": "5 test files green",
       "spec": null,
-      "testCount": 57
+      "testCount": 58
     },
     {
       "name": "Spend limits",
@@ -173,9 +173,9 @@
     {
       "name": "Per-task limits",
       "status": "partial",
-      "path": "src/shared/task-limits.ts, src/server/sandbox/sandbox-run.sh, src/runtime/index.ts",
+      "path": "src/shared/task-limits.ts, src/shared/container-per-task.ts, src/runtime/index.ts",
       "test": "sandbox-limits",
-      "measurement": "7 tests over real bwrap; the container keeps its own network and mounts",
+      "measurement": "7 tests; the per-task container keeps its own network and mounts, and the bwrap supervisor is a fixture nothing calls",
       "spec": "sandbox-limits.md",
       "testCount": 7
     },
@@ -307,7 +307,7 @@
       "test": "approvals, accounts",
       "measurement": "87 trust references in approvals.test.ts (33 tests) and 65 tests in accounts.test.ts",
       "spec": null,
-      "testCount": 153
+      "testCount": 154
     },
     {
       "name": "Learned skills",
@@ -363,7 +363,7 @@
       "test": "output-rules, reply-gate-rules, agent-guard",
       "measurement": "17 tests green; every bad case refused and every good case accepted; a refused message is one the model can rewrite, and the body sent is the result alone unless details were asked for",
       "spec": "output-rules.md",
-      "testCount": 113
+      "testCount": 115
     },
     {
       "item": 1,

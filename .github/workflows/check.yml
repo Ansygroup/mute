@@ -67,6 +67,17 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/ci-code-scope.mjs "$BASE"
+      # A TypeScript file that imports a repository .mjs with no declaration beside it is TS7016 in
+      # the typecheck, and the typecheck runs before the build, so the failure lands in whichever
+      # job starts the app rather than in this one. Three of those on 2026-12-25 cost three runs;
+      # this is the second it takes to refuse them here instead. Seconds, no dependencies, no
+      # install - it reads the tree it was given.
+      - run: node scripts/check-module-declarations.mjs
+      # The Markdown that instructs: `.agents/skills/` and AGENTS.md are read as orders, and a
+      # skill that cites a file which does not exist sends an agent somewhere that cannot answer.
+      # It lives in this job because this is the one job a Markdown-only pull request still runs;
+      # every other job is gated on `code`. Seconds, no dependencies, no install.
+      - run: node scripts/check-skill-citations.mjs
       # And which heavy jobs this change can actually fail. `code` above is one answer for the whole
       # workflow; this is one answer per job, because a change that reaches no test file cannot fail
       # the database suite and a change to a workflow cannot fail the live one either.
@@ -370,7 +381,7 @@ jobs:
       # artifacts alone. It failed on #1366 with MODULE_NOT_FOUND for exactly that reason: the guard
       # was right and the job had nothing to run it from.
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4.3.0
         if: always()
         with:
           pattern: test-results-*

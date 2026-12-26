@@ -18,6 +18,8 @@ import { untrustedBlock } from '../shared/untrusted.ts';
 import { localTimestamp } from '../shared/date-locale.ts';
 import { lockKey, locksTable } from './locks.ts';
 import { approvalCardText, cardPayload } from '../shared/autonomy.ts';
+import { commandApproval, commandApprovalAction } from '../shared/command-approval.ts';
+import { commandLine } from '../shared/permission-rules.ts';
 import { argsDigest } from '../shared/args-digest.ts';
 import { withdrawnSql } from './turn-chain.ts';
 import { afterCommit, transaction } from './transaction.ts';
@@ -1455,4 +1457,111 @@ export async function grantToolApproval(options: {
     id: row.id,
     expiresAt: row.expires_at ? new Date(row.expires_at).getTime() : Date.now() + 60_000,
   };
+}
+
+/*
+ * The yes a shell command was waiting for.
+ *
+ * A command approval is an ordinary row: the action is the tool the runtime really has and the
+ * arguments are the command and its directory. What it needs beyond that is a yes that is spent
+ * once, in the same statement that reads it, so two calls in one turn cannot both ride on it. The
+ * matching rule itself is pure and lives in shared/command-approval.ts; this is only the read and
+ * the spending.
+ */
+export async function consumeCommandApproval(options: {
+  pool: import('pg').Pool;
+  ownerId: string;
+  turnId: string;
+  command: string;
+}): Promise<boolean> {
+  const { rows } = await options.pool.query<{
+    id: string;
+    action: string;
+    turn_id: string;
+    command: string | null;
+    status: string;
+    consumed_at: Date | null;
+  }>(
+    `SELECT id,action,turn_id,args->>'command' AS command,status,consumed_at
+     FROM approvals
+     WHERE owner_id=$1 AND turn_id=$2 AND action=$3 AND status='approved' AND consumed_at IS NULL
+     ORDER BY created_at`,
+    [options.ownerId, options.turnId, commandApprovalAction],
+  );
+  const covered = commandApproval({
+    turnId: options.turnId,
+    command: options.command,
+    approvals: rows.map((row) => ({
+      id: row.id,
+      action: row.action,
+      turnId: row.turn_id,
+      command: row.command ?? '',
+      status: row.status,
+      consumedAt: row.consumed_at ? row.consumed_at.toISOString() : null,
+    })),
+  });
+  if (!covered) return false;
+  const spent = await options.pool.query(
+    "UPDATE approvals SET status='used',consumed_at=now() WHERE id=$1 AND owner_id=$2 AND status='approved' RETURNING id",
+    [covered.id, options.ownerId],
+  );
+  return spent.rowCount === 1;
+}
+
+/*
+ * The card for a command an owner rule asks about.
+ *
+ * Raised against the turn that wanted the command, so the yes answers that question in that
+ * conversation and not a later one. The payload is the whole command line: this card is the only
+ * place the owner can read what he is approving, and a clipped line would be a different command.
+ */
+export async function askCommandApproval(options: {
+  pool: import('pg').Pool;
+  ownerId: string;
+  turnId: string;
+  command: string;
+  directory: string;
+  /* The owner's zone, because the card states when the yes expires and a time in a zone he is not
+     in is a different time. */
+  timeZone: string;
+}): Promise<boolean> {
+  const thread = (
+    await options.pool.query<{ thread_id: string }>(
+      'SELECT thread_id FROM turns WHERE id=$1 AND owner_id=$2',
+      [options.turnId, options.ownerId],
+    )
+  ).rows[0];
+  if (!thread) return false;
+  /*
+   * One open card per command per turn. A model that tries the same command three times has already
+   * been told no three times; a second card would ask the owner the same question again and turn one
+   * refusal into a wall of them.
+   *
+   * "Open" is the whole of it: a row that has been answered or spent is not a question still
+   * standing, and counting it made the refusal say a card had been raised for the command when the
+   * card had already been answered. A spent yes and no card at all are the same thing here.
+   */
+  const existing = await options.pool.query(
+    `SELECT 1 FROM approvals
+     WHERE owner_id=$1 AND turn_id=$2 AND action=$3 AND args->>'command'=$4
+       AND status='approved' AND consumed_at IS NULL
+     LIMIT 1`,
+    [options.ownerId, options.turnId, commandApprovalAction, options.command],
+  );
+  if (existing.rowCount) return true;
+  await raiseToolApproval({
+    pool: options.pool,
+    ownerId: options.ownerId,
+    threadId: thread.thread_id,
+    turnId: options.turnId,
+    initiativeId: null,
+    action: commandApprovalAction,
+    target: commandLine(options.command),
+    args: { command: options.command, directory: options.directory },
+    timeZone: options.timeZone,
+    ttlMinutes: 30,
+    reason: 'An owner rule asks before this command.',
+    payload: `command: ${commandLine(options.command)}`,
+  });
+  return true;
 }

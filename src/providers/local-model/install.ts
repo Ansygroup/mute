@@ -7,8 +7,9 @@
 
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
-import { homedir, totalmem } from 'node:os';
+import { totalmem } from 'node:os';
 import { join } from 'node:path';
+import { muteHome } from '../home.ts';
 import {
   localModelContextTokens,
   localModelId,
@@ -63,7 +64,7 @@ export function localModelEnabled(environment: Record<string, string | undefined
 export function localModelDirectory(environment: Record<string, string | undefined> = process.env) {
   const configured = environment.MUTE_LOCAL_MODEL_DIR?.trim();
   if (configured) return configured;
-  return join(homedir(), '.nod', 'local-model');
+  return muteHome('local-model');
 }
 
 interface Manifest {
