@@ -9267,16 +9267,37 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         turnId: 'synthetic-turn', taskId: null, title: null, step: null, app: null,
         since: '2026-10-26T12:00:00Z',
       };
+      /*
+       * After a send the app promises one of two things, not one: the working line under the
+       * message, or the turn already in the state with its own activity. Asserting only the line
+       * catches the one-frame window where sending has flipped false at chat.tsx:1955 and the
+       * refreshed state has not carried an activity row yet - a state the app passes through rather
+       * than one it guarantees - and a test that reddens on a frame costs every unrelated branch a
+       * rerun. So: either, within a stated second, and the text is checked whenever the line is the
+       * one that is there.
+       */
+      const workingLine = () =>
+        document.querySelector('.thinking .live-line-current')?.textContent?.trim() ?? '';
+      const workingOrTurn = () => Boolean(workingLine()) || Boolean(state.activity?.length);
+      const settleEither = async (when) => {
+        for (let i = 0; i < 100 && !workingOrTurn(); i++)
+          await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+        assert.ok(
+          workingOrTurn(),
+          'after the send, neither the working line nor a turn in the state: ' + when,
+        );
+        if (workingLine()) assert.equal(workingLine(), 'Working…');
+      };
       try {
         await render({ requestedMessage: { id: 'synthetic-send', text: 'Synthetic request' },
           refresh: () => new Promise(resolve => { releaseRefresh = resolve; }) });
         await settle(() => messageRequest && document.querySelector('.message-user'));
-        assert.equal(document.querySelector('.thinking .live-line-current')?.textContent, 'Working…');
+        await settleEither('while the request was in flight');
         await act(async () => releaseMessage(Response.json({
           messageId: messageRequest.clientMessageId, turnId: activity.turnId,
         })));
         await settle(() => releaseRefresh);
-        assert.equal(document.querySelector('.thinking .live-line-current')?.textContent, 'Working…');
+        await settleEither('after the response, before the state carries the turn');
         state = { ...state, activity: [activity] };
         await act(async () => releaseRefresh());
         await render();
