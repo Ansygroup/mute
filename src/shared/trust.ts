@@ -64,6 +64,13 @@ export interface TrustEntry {
   source: TrustSource;
   channel: string;
   error: string | null;
+  /*
+   * What became of the turn's ending when it was not a delivery: an answer dropped because the turn
+   * stopped, or a background run that ended without sending anything. The words are never carried,
+   * only the fact, so a reader can tell a turn that did nothing from one that did something nobody
+   * saw.
+   */
+  note?: string;
   costUsd: number | null;
   models: TrustModel[];
   pricing?: 'plan' | 'unpriced';
