@@ -96,6 +96,11 @@ export async function initializeDatabase() {
     -- Why a turn stopped when it was not a provider failure and not the owner's work: the
     -- same call failing in a row is 'circles'. The sentence the owner reads is in error.
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS stop_cause text;
+    -- Why something other than the turn's own work stopped it, written by whatever knew at the
+    -- moment it stopped the turn: 'runtime_limit' when the wall clock fired. The lease sweep reads
+    -- this rather than inferring a reason from an expired lease, which is how a turn the clock
+    -- stopped came to be recorded as interrupted. Null when the turn ended on its own.
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS stop_reason text;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS outside_action_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS lease_expires_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS fence_token integer NOT NULL DEFAULT 0;

@@ -26,6 +26,7 @@ import { admittedFailures, judgeReply, writtenPaths } from '../shared/action-cla
 import { splitQuestion } from '../shared/answer-choices.ts';
 import type { OutputEvidence } from '../shared/output-rules.ts';
 import { claimsCompletion } from '../shared/output-rules.ts';
+import { requestedLocaleForReplyLanguage } from '../shared/reply-locale.ts';
 import type { Claim } from '../shared/corrections.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
@@ -348,6 +349,8 @@ function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
 export interface ReplyGate {
   record(tool: string, output: unknown): void;
   check(text: string, plain: boolean, retryable?: boolean): string;
+  /** The locale this turn's reply was requested in; undefined clears it (fail open). */
+  setRequestedLocale?(locale: string | undefined): void;
 }
 
 const MEMORY_SELECT_BOX_MS = 2_000;
@@ -380,6 +383,16 @@ export function createAgentRuntime(dependencies: {
   pageReader?: PageReader;
   redactError?(text: string): string;
   redactCommand?(text: string): string;
+  /*
+   * What an owner rule that asks before a command needs from the server: the rule's verdict, the card
+   * that lets the owner say yes, and the yes itself, spent once. The runtime asks and obeys; it never
+   * reads the rules or the approvals table itself.
+   */
+  commandAsk?(input: {
+    command: string;
+    directory: string;
+    turnId: string;
+  }): Promise<{ refusal?: string } | undefined>;
   observe?(turnId: string, event: RuntimeObservation): void;
   /*
    * The reply gate, built by the caller: the runtime may not import from the server layer. One gate
@@ -1399,6 +1412,17 @@ export function createAgentRuntime(dependencies: {
                   (typeof input.timeout !== 'number' || !Number.isFinite(input.timeout)))
               )
                 throw new Error('The workspace command or timeout is invalid.');
+              /*
+               * An owner rule that asks before a command is decided before the command runs. With no
+               * such rule this returns nothing and the call runs exactly as it did before the rule
+               * could reach a command at all.
+               */
+              const asked = await dependencies.commandAsk?.({
+                command: input.command,
+                directory: cwd,
+                turnId: context.turnId,
+              });
+              if (asked?.refusal) throw new Error(asked.refusal);
               return untilAborted(run(signal), signal);
             },
             { ...options, execution: source },
@@ -1671,6 +1695,7 @@ export function createAgentRuntime(dependencies: {
           if (memory.note) text = `${withoutSaveClaim(text)}\n\n${memory.note}`;
           const gate = gateFor(context.threadId);
           if (!gate) return text;
+          gate.setRequestedLocale?.(requestedLocaleForReplyLanguage(context.replyLanguage));
           try {
             return gate.check(text, true, true);
           } catch (error) {

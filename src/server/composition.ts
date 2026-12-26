@@ -63,7 +63,13 @@ import {
 import { clearConversationAnalytics } from './conversation-analytics.ts';
 import { createTaskClassification } from './task-classification.ts';
 import { createPendingCalls } from './pending-calls.ts';
-import { grantToolApproval, raiseToolApproval, toolApprovalOutstanding } from './approvals.ts';
+import {
+  askCommandApproval,
+  consumeCommandApproval,
+  grantToolApproval,
+  raiseToolApproval,
+  toolApprovalOutstanding,
+} from './approvals.ts';
 import { captureConnectionInventory } from './analytics-connections.ts';
 import {
   BrowserActionError,
@@ -173,6 +179,8 @@ import { createApiAnything } from '../providers/api-anything.ts';
 import type { FlightSearch } from '../ports/flights.ts';
 import type { SiteReads } from '../ports/site-reads.ts';
 import { createAgentRuntime } from '../runtime/index.ts';
+import { holdForModel, turnCanStart } from '../shared/model-hold.ts';
+import { releaseHeldTurns } from './thread.ts';
 import { coreSkills } from '../runtime/prompt.ts';
 import { cardStats } from '../runtime/card-stats.ts';
 import { createApp } from './app.ts';
@@ -209,6 +217,7 @@ import {
   resumeIntervalMinutes,
 } from './project-resume.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
+import { cappedTimeout, taskSandbox } from '../shared/task-limits.ts';
 import { createProactivity } from './proactivity.ts';
 import {
   connectionSources,
@@ -306,7 +315,9 @@ import { createTriage, getPreferences } from './triage.ts';
 import { registerFreeTierGateway } from './free-tier/gateway.ts';
 import { freeTierChain } from './free-tier/providers.ts';
 import { createPostgresStore } from './free-tier/state-store.ts';
-import { registerPermissionRuleRoutes } from './permission-rules.ts';
+import { activePermissionRules, registerPermissionRuleRoutes } from './permission-rules.ts';
+import { askRuleForCommand, commandAskedRefusal } from '../shared/permission-rules.ts';
+import { commandTooLongRefusal, fitsOnCard } from '../shared/command-approval.ts';
 import { createTasks } from './tasks.ts';
 import { originSentence } from './owner-started.ts';
 import { createActivity, createActivityLine } from './activity.ts';
@@ -504,7 +515,28 @@ export function createDefaultAdapters(
   const localRefusal = localWorkspaceRefusal(env);
   if (localRefusal) throw new Error(localRefusal);
   const browserProjects = new Map<string, string>();
-  const localModel = createLocalModel();
+  /*
+   * The model on this computer announces its own phase changes: one refresh for the screens that read
+   * the phase, and one settle for the turns held on it. A terminal phase ends them with the phase's
+   * own sentence rather than leaving a wait over a road that stopped trying.
+   */
+  const localModel = createLocalModel({
+    onChange: (status) => {
+      if (status.state === 'ready') {
+        // `prepare()` reloads the model service on ready, and that reload is what refreshes the app,
+        // so announcing it here as well would be the same transition firing twice.
+        void releaseHeldTurns({ ready: true });
+        return;
+      }
+      refresh();
+      if (status.state === 'failed' || status.state === 'cannot-run')
+        void releaseHeldTurns({
+          message:
+            status.message ??
+            'The model for this computer could not be set up, so this message was not answered.',
+        });
+    },
+  });
   const { keyStore, models } = createModels(env, {
     changed: refresh,
     localModel: () => localModelReport(localModel.status()),
@@ -1310,6 +1342,28 @@ async function initializeApplication(
     workspace,
     redactError: createErrorRedactor(secrets),
     redactCommand,
+    /*
+     * An owner rule that asks before a command, decided here because this is where the rules and the
+     * approvals live. The order is the rule's: a command too long for a card is refused and never
+     * approved; an approved yes that is unspent covers this call and is spent by the read; anything
+     * else raises the card and stops the command with the reason.
+     */
+    commandAsk: async ({ command, directory, turnId }) => {
+      const rule = askRuleForCommand(await activePermissionRules(), command);
+      if (!rule) return undefined;
+      if (!fitsOnCard(command)) return { refusal: commandTooLongRefusal(command) };
+      if (await consumeCommandApproval({ pool, ownerId, turnId, command })) return undefined;
+      const asked = await askCommandApproval({
+        pool,
+        ownerId,
+        turnId,
+        command,
+        directory,
+        timeZone:
+          (await getPreferences()).timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone,
+      }).catch(() => false);
+      return { refusal: commandAskedRefusal(command, { rule, asked }) };
+    },
     keepWarm: async (threadId) =>
       !(await ledger.reachedLimit()) && (await activeThread(pool, ownerId)).id === threadId,
     observe: (turnId, event) => {
@@ -2197,6 +2251,70 @@ async function initializeApplication(
     ledger,
     safeIntegrationFailure,
   });
+  /*
+   * The re-run of a command the owner approved.
+   *
+   * It runs in the workspace session the turn's own shell uses, with the directory and the command
+   * line the card showed, and never through the integrations path: that executor reads the action
+   * name and would run something else. It also does not pass through the model-facing shell's
+   * rewriting or its log file, because the owner approved a command line and that line is what runs.
+   */
+  async function runApprovedCommand(
+    args: Record<string, unknown>,
+    provenance: { threadId: string; turnId: string; signal?: AbortSignal },
+  ) {
+    const command = typeof args.command === 'string' ? args.command : '';
+    if (!command.trim())
+      throw Object.assign(new Error('This approval carries no command, so nothing ran.'), {
+        notRun: true,
+      });
+    const directory =
+      typeof args.directory === 'string' && args.directory.trim()
+        ? args.directory
+        : join(dataRoot, 'workspaces', provenance.threadId);
+    const signal = provenance.signal ?? new AbortController().signal;
+    /*
+     * The same sandbox environment the tool path builds. An approved re-run that ran with different
+     * limits from the call it approves is not the same command: sandbox-run.sh defaults the network
+     * to off when the variable is unset, so a task whose box does have a network would fail here on
+     * a command the tool would have run, and an unset paths list is the whole workspace rather than
+     * the task's folders. The container path needs nothing here - there the limits are the
+     * container's at launch.
+     */
+    const task = await tasks
+      .context({ threadId: provenance.threadId, turnId: provenance.turnId })
+      .catch(() => undefined);
+    const sandbox = taskSandbox(task?.tools);
+    const session = workspace.open({
+      threadId: provenance.threadId,
+      workspacePath: directory,
+      signal,
+    });
+    const chunks: Buffer[] = [];
+    let bytes = 0;
+    const { exitCode } = await session.exec(command, {
+      signal,
+      timeoutMs: cappedTimeout(130_000, sandbox.timeoutMs),
+      sandboxSeconds: 120,
+      environment: sandbox.environment,
+      onData: (chunk) => {
+        if (bytes > 200_000) return;
+        bytes += chunk.length;
+        chunks.push(chunk);
+      },
+    });
+    const output = Buffer.concat(chunks).toString('utf8');
+    return {
+      command,
+      directory,
+      exitCode,
+      output:
+        output.length > 4_000
+          ? `${output.slice(0, 2_000)}\n\n[... ${output.length - 4_000} characters omitted ...]\n\n${output.slice(-2_000)}`
+          : output,
+    };
+  }
+
   const approvals = await createApprovals(
     async (action, args, provenance) => {
       if (
@@ -2214,6 +2332,20 @@ async function initializeApplication(
           ),
           { notRun: true },
         );
+      /*
+       * A command the owner approved: beside the app branch, never through it. The row already
+       * holds the command line and the directory the card showed.
+       */
+      if (action === 'NOD_workspace_command') {
+        const ran = await runApprovedCommand(args, provenance);
+        await ledger.action(
+          provenance.turnId,
+          action,
+          provenance.basis ?? { kind: 'approved' },
+          actionTarget(action, args, provenance.details),
+        );
+        return withReceiptNote(ran, recordReceipt(action, args, provenance, ran));
+      }
       if (action === 'NOD_voice_call') {
         const call = await voiceCalls.execute(args, provenance);
         await ledger.action(provenance.turnId, action, provenance.basis ?? { kind: 'approved' });
@@ -2931,6 +3063,23 @@ async function initializeApplication(
       reactToMessage: reactions.react,
       proactivity: proactivity.context,
       runTurn: async (context) => {
+        /*
+         * A message that arrives before the road can carry it is held, not refused: the owner typed
+         * something and an answer is coming, so the turn waits on the model with the phase's own
+         * words. The hold is the existing waiting state, so the turn is recorded waiting and its
+         * execution ends here: no lease, no wall clock, and no card that says something is broken.
+         * `releaseHeldTurns` resumes it when the phase flips.
+         */
+        const hold = holdForModel({
+          configured: adapters.model.configured,
+          local: adapters.localModel ? adapters.localModel.status() : undefined,
+        });
+        if (hold)
+          return {
+            status: 'waiting_user' as const,
+            waitingFor: 'model' as const,
+            message: hold.message,
+          };
         const automaticWork =
           !context.currentMessageId &&
           (Boolean(context.proactivity) ||
@@ -3769,12 +3918,21 @@ async function initializeApplication(
     cardStats,
     computer,
     saveLogin: (login) => vault.saveLogin(login),
+    localModel: () => adapters.localModel?.status(),
+    providerConfigured: () => adapters.model.configured,
     configuration: () => {
       const alternative = alternativeModel(adapters.models);
+      // A turn may start when the owner has a provider, or when the road on this computer has not
+      // given up: that rule lives in `turnCanStart`, where a test can hold it. The narrower
+      // question, whether the owner has a provider of their own, is `providerConfigured` below.
+      const localPhase = adapters.localModel?.status().state;
       return configuration({
         provider: adapters.model.provider,
         model: adapters.model.name,
-        llmReady: adapters.model.configured,
+        llmReady: turnCanStart({
+          configured: adapters.model.configured,
+          local: localPhase === undefined ? undefined : { phase: localPhase },
+        }),
         modelReconnect: adapters.model.reconnect === true,
         ...(adapters.models?.current.checking ? { modelChecking: true } : {}),
         ...(adapters.model.issue ? { modelIssue: adapters.model.issue } : {}),
@@ -4141,11 +4299,14 @@ async function initializeApplication(
     if (localModel && !adapters.model.configured)
       void localModel
         .prepare()
-        // The row that makes the install answerable is built from this status, so the read is
-        // refreshed the moment the model is up: otherwise the first screen keeps its banner until
-        // the app is restarted, which is the failure this road exists to remove.
-        .then((status) => {
-          if (status.ready) void adapters.models?.reload();
+        // Every settled phase reloads, not only a ready one. The row that makes the install
+        // answerable is built from this status, and the models service takes the road's report into
+        // its snapshot, so a phase that never reloads is a phase the screen never sees: a machine
+        // that cannot run the model said so once and then showed "setting up a model" for the rest
+        // of the session, which is the one state a keyless person is stuck in and the one sentence
+        // that would tell them why. A reload also tells the client.
+        .then(() => {
+          void adapters.models?.reload();
         })
         .catch((error) => logFailure('local_model_prepare', error));
     return activity.start();
