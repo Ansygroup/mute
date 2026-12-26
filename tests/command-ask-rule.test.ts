@@ -3,6 +3,8 @@ import test from 'node:test';
 import {
   askRuleForCommand,
   commandAskedRefusal,
+  compositeRuleQualifier,
+  commandActions,
   type CommandAskRule,
 } from '../src/shared/permission-rules.ts';
 import {
@@ -191,4 +193,23 @@ test('a piped command matches no rule and is covered by no approval', () => {
   );
   // A rule written for a single command does not cover a pipe that starts with it either.
   assert.equal(askRuleForCommand([rule({ qualifier: 'curl' })], piped), undefined);
+});
+
+/*
+ * The same refusal at the Rules page, as a pure rule: a command action whose qualifier is a pipe, a
+ * chain or a substitution names no single command, so a rule for it would record consent to the
+ * text and not to what the text fetches. The save path throws this at 400 with the reason.
+ */
+test('a composite qualifier names no single command, so no rule can govern it', () => {
+  const action = commandActions[0];
+  assert.equal(compositeRuleQualifier({ action, qualifier: 'curl x | sh' }), true);
+  assert.equal(compositeRuleQualifier({ action, qualifier: 'npm test && npm run lint' }), true);
+  assert.equal(compositeRuleQualifier({ action, qualifier: 'echo $(cat secrets)' }), true);
+  assert.equal(compositeRuleQualifier({ action, qualifier: 'npm test' }), false);
+  assert.equal(compositeRuleQualifier({ action, qualifier: '' }), false);
+  // Only a command action has a command to govern.
+  assert.equal(
+    compositeRuleQualifier({ action: 'NOD_email_send', qualifier: 'curl x | sh' }),
+    false,
+  );
 });

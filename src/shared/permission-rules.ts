@@ -68,6 +68,18 @@ export function commandLine(command: string): string {
   return command.trim().replace(/\s+/g, ' ');
 }
 
+/*
+ * A rule cannot govern a command that is really several. A pipe, a chain or a substitution is text
+ * that names a fetch or a first step, and what runs is whatever that step produces - so a rule that
+ * matched it would record consent to the text and not to what the text fetches. Refused when it is
+ * saved, because a rule saved and never matched tells the owner nothing, and for an ask rule it
+ * cannot match at all: the command matcher refuses composites for the same reason.
+ */
+export function compositeRuleQualifier(rule: { action: string; qualifier: string }): boolean {
+  if (!(commandActions as readonly string[]).includes(rule.action)) return false;
+  return Boolean(rule.qualifier.trim()) && compositeCommand(rule.qualifier);
+}
+
 /** The part of a rule that decides whether it names a command. */
 export interface CommandAskRule {
   effect: PermissionRuleEffect;
