@@ -121,22 +121,39 @@ test('the empty road is recorded as a failure, with its own reason and a cooldow
   delete process.env.B_KEY;
 });
 
-test('a first token past the shared ceiling is not a failover when the road allows it', async (t) => {
+test('when the model on this computer reasons and stops, the sentence names that and not a busy service', async () => {
+  const local: FreeProvider = { ...A, local: true };
+  const fetchFn = (async () =>
+    streamOf([
+      line({ reasoning_content: 'thinking, and nothing else' }),
+      'data: [DONE]\n\n',
+    ])) as unknown as typeof fetch;
+  const { app } = gateway([local], fetchFn);
+  const response = await ask(app);
+  const said = response.json() as { error: { message: string; code: string } };
+  assert.equal(said.error.code, 'local-model-no-answer', JSON.stringify(said));
+  assert.doesNotMatch(
+    said.error.message,
+    /Every provider that can answer is busy/i,
+    'nothing was busy, and the sentence must not say the service was',
+  );
+  await app.close();
+});
+
+test('a road on this computer that keeps writing is not abandoned for being slow', async (t) => {
   /*
-   * The defect, measured 2026-12-26 on run 51971840621: the local 4B model's first token arrived at
-   * 30,012 ms and the chain failed it over at 8,005 ms, 22 seconds before it would have answered.
-   * The road declares its own attempt ceiling; the first-content wait has to use that ceiling and
-   * not the shared eight-second one.
+   * Measured 2026-12-26 on run 51971840621: the local 4B model's first token arrived at 30,012 ms
+   * and the chain failed it over at 8,005 ms. A total ceiling cannot tell a model that is thinking
+   * from one that is stalled, so the wait is about silence instead: a road that keeps writing is
+   * working however long it takes.
    *
-   * Time is mocked here because the point is a wait longer than eight seconds and a real one would
-   * cost the suite eight seconds to prove a constant. The stream carries reasoning at once and its
-   * first content only after the clock has passed the shared ceiling, which is the shape that made
-   * the keyless turn fail.
+   * The stream here writes reasoning at once and its content only after the clock has passed the
+   * old eight-second ceiling, so a total ceiling abandons it and a silence window does not.
    */
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   process.env.B_KEY = 'key-b';
   const startedAt = Date.now();
-  const slow: FreeProvider = { ...A, attemptTimeoutMs: 150_000 };
+  const local: FreeProvider = { ...A, local: true };
   const fetchFn = (async () =>
     new Response(
       new ReadableStream<Uint8Array>({
@@ -157,7 +174,7 @@ test('a first token past the shared ceiling is not a failover when the road allo
       { status: 200, headers: { 'content-type': 'text/event-stream' } },
     )) as unknown as typeof fetch;
 
-  const { app } = gateway([slow], fetchFn);
+  const { app } = gateway([local], fetchFn);
   const pending = ask(app);
   for (let tick = 0; tick < 20; tick++) {
     await new Promise((resolve) => setImmediate(resolve));
@@ -166,9 +183,44 @@ test('a first token past the shared ceiling is not a failover when the road allo
   const response = await pending;
   t.mock.timers.reset();
   assert.equal(response.statusCode, 200);
-  assert.ok(response.body.includes('Tripoli'), 'the answer after the shared ceiling arrived');
+  assert.ok(response.body.includes('Tripoli'), 'the answer after the old ceiling arrived');
   await app.close();
   delete process.env.B_KEY;
+});
+
+test('a road on this computer that goes silent is abandoned', async (t) => {
+  /*
+   * The other side of the same rule, and the reason a silence window is safe where a long total is
+   * not: a road that says nothing for longer than the window is stalled, and the person waits the
+   * window rather than a hundred and fifty seconds.
+   */
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const local: FreeProvider = { ...A, local: true };
+  let pulls = 0;
+  const fetchFn = (async () =>
+    new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(encoder.encode(line({ reasoning_content: 'starting' })));
+        },
+        pull() {
+          pulls++;
+        },
+      }),
+      { status: 200, headers: { 'content-type': 'text/event-stream' } },
+    )) as unknown as typeof fetch;
+
+  const { app } = gateway([local], fetchFn);
+  const pending = ask(app);
+  for (let tick = 0; tick < 60; tick++) {
+    await new Promise((resolve) => setImmediate(resolve));
+    t.mock.timers.tick(1_000);
+  }
+  const response = await pending;
+  t.mock.timers.reset();
+  assert.ok(response.statusCode >= 400, 'a silent road is a failed call, not a reply');
+  assert.ok(pulls > 0, 'the stream was read before it was given up on');
+  await app.close();
 });
 
 test('reasoning that is followed by content passes through, and is not called empty', async () => {
