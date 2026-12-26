@@ -1331,6 +1331,11 @@
     "reason": "stored action name: a stored approval or the standing grant is filed under it"
   },
   {
+    "path": "src/shared/action-spelling.ts",
+    "count": 1,
+    "reason": "names both product prefixes, because the module's whole job is to compare an action across the rename; the list is the one place the old spelling has to stay"
+  },
+  {
     "path": "src/shared/app-definitions.ts",
     "count": 2,
     "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
@@ -1554,6 +1559,11 @@
     "path": "tests/loaded-tools.test.ts",
     "count": 2,
     "reason": "wire name: a test pins it against the runtime, so both spellings move together"
+  },
+  {
+    "path": "tests/money-gate-spellings.test.ts",
+    "count": 16,
+    "reason": "the fixture is the pairs themselves: it asserts that the old and new spellings of the same money action are the same action, including the off-list pay_invoice cases, so it cannot be written without both"
   },
   {
     "path": "tests/permission-rules.test.ts",
