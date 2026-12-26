@@ -45,18 +45,27 @@ test(
 
     // The clock the turn arms its wall-clock timer with. Firing it is what thirty minutes would do.
     const wallClockLimitMs = 30 * 60_000;
-    const armed: Array<{ afterMs: number; fire: () => void }> = [];
+    const armed: Array<{ afterMs: number; fire: () => void; handle: NodeJS.Timeout }> = [];
     const fakeClock = {
       setTimeout: ((callback: () => void, ms?: number) => {
-        armed.push({ afterMs: Number(ms), fire: callback });
-        return {
+        const handle = {
           unref() {},
           ref() {},
           hasRef: () => false,
           refresh: () => {},
           [Symbol.toPrimitive]: () => 0,
         } as unknown as NodeJS.Timeout;
+        armed.push({ afterMs: Number(ms), fire: callback, handle });
+        return handle;
       }) as typeof setTimeout,
+      // The turn disarms its timer when it settles, so the stub carries the other half of the pair:
+      // disarming takes the timer out of the list, which is what stops a later fire from reaching a
+      // turn that has already ended. A no-op here left the fired timer in the list and the clock case
+      // failed on a row the sweep had already settled.
+      clearTimeout: ((handle?: NodeJS.Timeout) => {
+        const at = armed.findIndex((timer) => timer.handle === handle);
+        if (at !== -1) armed.splice(at, 1);
+      }) as typeof clearTimeout,
     };
 
     // What the turn's work does when the abort reaches it: one case rejects, the other never settles.
