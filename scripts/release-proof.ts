@@ -182,7 +182,11 @@ export function proveRelease(input: ReleaseInput): string[] {
   const pack = sums.get(manifest.runtime.file);
   if (pack !== manifest.runtime.sha256)
     throw new ReleaseProblem(
-      // DevSkim: ignore DS197836 - the digest here is over a runtime pack of hundreds of megabytes of
+      // Why: the digest here is over a runtime pack of hundreds of megabytes of binary, which is
+      // high-entropy content, and it is for integrity rather than for deriving a secret from a
+      // guessable input. The rule is about hashing short low-entropy values such as a time, a PIN
+      // or a card fragment, which is not what this file does.
+      // DevSkim: ignore DS197836
       // binary, which is high-entropy content, and it is for integrity rather than for deriving a secret
       // from a guessable input. The rule is about hashing short low-entropy values such as a time, a PIN
       // or a card fragment, which is not what this file does.
@@ -225,10 +229,10 @@ export function proveRelease(input: ReleaseInput): string[] {
       throw new ReleaseProblem(
         `the parts on this machine join to ${input.joined.bytes} bytes and the manifest's pack is ${manifest.runtime.bytes} bytes`,
       );
-    // DevSkim: ignore DS197836 - integrity digest over published pack bytes, not a low-entropy input.
+    // DevSkim: ignore DS197836
     if (input.joined.sha256 !== manifest.runtime.sha256)
       throw new ReleaseProblem(
-        // DevSkim: ignore DS197836 - integrity digest over published pack bytes, not a low-entropy input.
+        // DevSkim: ignore DS197836
         `the parts on this machine join to ${input.joined.sha256} and the manifest says the pack is ${manifest.runtime.sha256}. Each part can be the published one and the two can still join into bytes the manifest never named.`,
       );
     joinedChecked = true;
@@ -238,9 +242,9 @@ export function proveRelease(input: ReleaseInput): string[] {
     `commit ${input.tagCommit}`,
     `version ${manifest.version}`,
     `installer ${manifest.installer.sha256} (${manifest.installer.bytes} bytes)`,
-    // DevSkim: ignore DS197836 - integrity digest over published pack bytes, not a low-entropy input.
+    // DevSkim: ignore DS197836
     `runtime pack ${manifest.runtime.sha256} (${manifest.runtime.bytes} bytes in ${parts.length || 1} part(s))`,
-    // DevSkim: ignore DS197836 - integrity digest over published pack bytes, not a low-entropy input.
+    // DevSkim: ignore DS197836
     joinedChecked
       ? `the parts on this machine join to ${manifest.runtime.sha256}, which is the pack the manifest names`
       : `the joined pack was NOT hashed here: a sha256 cannot be computed from the parts' digests, and this run did not read the bytes. The installer hashes the pack after it joins it, so a pack that joins to the wrong bytes fails at install rather than here. Pass --parts <dir> or --runtime <file> to close it.`,
@@ -365,7 +369,7 @@ function main(): number {
     const runtimePath = argument(argv, 'runtime');
     const partsDirectory = argument(argv, 'parts');
     const packFile = record(record(manifest)?.runtime)?.file;
-    // DevSkim: ignore DS197836 - integrity digest over published pack bytes, not a low-entropy input.
+    // DevSkim: ignore DS197836
     const joined = runtimePath
       ? { bytes: statSync(runtimePath).size, sha256: digestOf(runtimePath) }
       : partsDirectory && typeof packFile === 'string'
