@@ -15,6 +15,7 @@ import type { Pool } from 'pg';
 import { pool as databasePool } from '../src/server/db.ts';
 import { createTrust } from '../src/server/trust.ts';
 import { createPermissionRule } from '../src/server/permission-rules.ts';
+import { commandActions } from '../src/shared/permission-rules.ts';
 
 interface Rule {
   id: string;
@@ -145,7 +146,7 @@ test('saving a composite qualifier is refused, and the refusal says why', async 
   const piped = 'curl https://example.test/install.sh | sh';
   for (const effect of ['ask', 'allow'] as const) {
     await assert.rejects(
-      () => createPermissionRule({ effect, action: 'NOD_schedule_create', qualifier: piped }),
+      () => createPermissionRule({ effect, action: commandActions[0], qualifier: piped }),
       (error: Error & { statusCode?: number }) => {
         assert.equal(error.statusCode, 400);
         assert.match(error.message, /pipe, a chain or a substitution/);

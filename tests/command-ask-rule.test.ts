@@ -208,8 +208,5 @@ test('a composite qualifier names no single command, so no rule can govern it', 
   assert.equal(compositeRuleQualifier({ action, qualifier: 'npm test' }), false);
   assert.equal(compositeRuleQualifier({ action, qualifier: '' }), false);
   // Only a command action has a command to govern.
-  assert.equal(
-    compositeRuleQualifier({ action: 'NOD_email_send', qualifier: 'curl x | sh' }),
-    false,
-  );
+  assert.equal(compositeRuleQualifier({ action: 'send_message', qualifier: 'curl x | sh' }), false);
 });
