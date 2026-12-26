@@ -40,11 +40,6 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+1 other)"
   },
   {
-    "path": ".env.example",
-    "count": 1,
-    "reason": "data path on the user machine or in the workspace: needs a migration"
-  },
-  {
     "path": ".github/pull_request_template.md",
     "count": 2,
     "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
