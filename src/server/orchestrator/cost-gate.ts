@@ -287,6 +287,14 @@ function namesEvent(event: TurnActivity, named: string): boolean {
  * gate names rather than papers over.
  */
 function eventSucceeded(event: TurnActivity, did: readonly TurnActivity[]): boolean {
+  /*
+   * A row whose own type says it failed is not a success, whatever else it carries. A non-command
+   * tool writes no command record, so without this a tool_failed browser row - a click that found no
+   * control, detail "https://app.example/settings", outcome the sentence saying so - was presence-only
+   * and certified the opposite of what it recorded. The type is the structured fact; it costs one
+   * line and it is the difference between "the turn touched this" and "this worked".
+   */
+  if (event.type === 'tool_failed') return false;
   if (!event.command) return true;
   return exitCodeOf(event, did) === 0;
 }

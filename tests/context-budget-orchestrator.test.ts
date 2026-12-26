@@ -155,6 +155,31 @@ test('a reference that names a recorded step is evidence', () => {
   );
 });
 
+test('a recorded failure is not evidence of done, even when it is not a command', () => {
+  /*
+   * The probe: a browser click that found no control. Its row is tool_failed, its detail is the page,
+   * its outcome is the sentence saying it failed, and it carries no command record - so a check that
+   * asked only "is there a command with a non-zero exit" found nothing to refuse and certified the
+   * opposite of what the row recorded. The row's own type is the structured fact.
+   */
+  const failedClick = [
+    {
+      type: 'tool_failed',
+      summary: 'browser',
+      detail: 'https://app.example/settings',
+      outcome: 'the click found no control',
+      at: '2026-12-26T10:00:00.000Z',
+    },
+  ];
+  const verdict = evidenceGate({
+    summary: 'did it',
+    evidence: ['https://app.example/settings'],
+    did: failedClick,
+  });
+  assert.equal(verdict.status, 'unverified');
+  assert.match(verdict.reason ?? '', /https:\/\/app\.example\/settings/);
+});
+
 test('one unresolved reference is enough to withhold done, and the reason names it', () => {
   const verdict = evidenceGate({
     summary: 'did it',
