@@ -4,6 +4,7 @@ import { pool } from './db.ts';
 import { ownerId } from './config.ts';
 import { moneyGate, privacyGate } from './gates.ts';
 import { commandActions, compositeRuleQualifier } from '../shared/permission-rules.ts';
+import { isAnyOf } from '../shared/action-spelling.ts';
 import type { PermissionRule, PermissionRuleEffect } from '../shared/permission-rules.ts';
 
 export interface ActivePermissionRule {
@@ -28,6 +29,14 @@ export const allowExcludedActions = Object.freeze([
 ]);
 
 const excluded = new Set<string>(allowExcludedActions);
+
+/*
+ * The excluded list is compared by action rather than by string, because the product prefix is
+ * changing from NOD_ to MUTE_ and an allow rule must not become able to cover MUTE_pay merely
+ * because the list happens to spell it NOD_pay.
+ */
+const isExcluded = (action: string) =>
+  excluded.has(action) || isAnyOf(action, allowExcludedActions);
 
 /** Stable, case-folded serialization so qualifier matching does not depend on key order. */
 export function canonicalArgs(args: Record<string, unknown>): string {
@@ -101,8 +110,7 @@ export function matchPermissionRule(
   if (ask) return ask;
   // The gates run before an allow rule is honoured, so a standing rule cannot wave through a call
   // That spends money or sends workspace data out.
-  if (excluded.has(action) || moneyGate(action, args) || privacyGate(action, args))
-    return undefined;
+  if (isExcluded(action) || moneyGate(action, args) || privacyGate(action, args)) return undefined;
   return matches.find((rule) => rule.effect === 'allow');
 }
 
