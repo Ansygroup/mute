@@ -954,6 +954,60 @@ test(
       let firstThreadId = '';
       let firstUserTurnId = '';
       const firstClientMessageId = randomUUID();
+      /*
+       * A turn stopped for repeating itself leaves two records, and neither was ever shown: the row
+       * says why it stopped, and the next turn is told, so the model does not walk back into the same
+       * call. The guard itself is unit-tested in tests/repeated-failure.test.ts; what no test produced
+       * is the record it leaves behind.
+       */
+      await t.test(
+        'a turn stopped for repeating a failure records the cause and warns the next turn',
+        async () => {
+          const { RepeatedFailureError } = await import('../src/ports/agent.ts');
+          const previousObserver = inspectObserver;
+          const prompts: string[] = [];
+          const prompt = 'Synthetic turn that repeats the same failure';
+          inspectObserver = async (context) => {
+            prompts.push(context.prompt);
+            if (context.prompt === prompt)
+              throw new RepeatedFailureError(
+                'The same call kept failing in a row, so the turn was stopped. Say go on to try again.',
+              );
+            return previousObserver?.(context);
+          };
+          t.after(() => {
+            inspectObserver = previousObserver;
+          });
+          const { turnId } = await thread.submitUserMessage(prompt);
+          await waitFor(async () => {
+            const status = (await db.pool.query('SELECT status FROM turns WHERE id=$1', [turnId]))
+              .rows[0]?.status;
+            return ['succeeded', 'failed', 'cancelled', 'waiting'].includes(status);
+          }, 20_000);
+          const row = (
+            await db.pool.query('SELECT status,stop_cause FROM turns WHERE id=$1', [turnId])
+          ).rows[0];
+          assert.equal(row.status, 'failed', 'a turn stopped for repeating itself did not fail');
+          assert.equal(
+            row.stop_cause,
+            'circles',
+            'the row does not say the turn was stopped for a loop',
+          );
+          // The next turn carries the warning, which is the half the model reads.
+          await thread.submitUserMessage('Synthetic follow-up after the stop');
+          await waitFor(
+            async () => prompts.some((line) => line.includes('Synthetic follow-up after the stop')),
+            20_000,
+          );
+          const followUp =
+            prompts.find((line) => line.includes('Synthetic follow-up after the stop')) ?? '';
+          assert.match(
+            followUp,
+            /The same call kept failing in a row/,
+            'the next turn was not told why the previous one stopped',
+          );
+        },
+      );
 
       await t.test('web message limits apply after access and only to text and audio', async () => {
         const isolated = await createApp();
