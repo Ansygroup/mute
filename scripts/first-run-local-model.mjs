@@ -67,13 +67,35 @@ try {
   // existed, because the page was the welcome screen. The same walk the first-run chat check uses,
   // so the two cannot disagree about what "the chat" is; it clicks the control itself rather than
   // its position, so a button below the fold is still pressed.
+  // A composer that exists with no box is not a chat: the app keeps the chat mounted at zero size
+  // behind other routes, so asking whether the element exists answers true on a page nobody can type
+  // into. The stricter question is the one worth asking - a run that passes on a zero-size element on
+  // the wrong page would report a keyless answer that never happened.
+  const chatComposer = async () => {
+    const shape = await browser.evaluate(`(() => {
+      const node =
+        document.querySelector('[contenteditable="true"]') ||
+        document.querySelector('textarea') ||
+        document.querySelector('.composer-circle');
+      if (!node) return null;
+      const box = node.getBoundingClientRect();
+      return {
+        width: Math.round(box.width),
+        height: Math.round(box.height),
+        route: (location.hash || location.pathname || '').slice(0, 80),
+      };
+    })()`);
+    return shape && shape.width > 0 && shape.height > 0 ? shape : null;
+  };
   const walk = await browser.walkSteps({
-    until: () => browser.composer().then(Boolean),
+    until: async () => Boolean(await chatComposer()),
     timeoutMs: 240_000,
   });
-  if (!(await browser.composer()))
+  const shape = await chatComposer();
+  if (!shape)
     throw new Error(
-      `the chat never opened: steps ${JSON.stringify(walk.steps)} presses ${JSON.stringify(walk.presses)}`,
+      `the chat never opened: steps ${JSON.stringify(walk.steps)} presses ` +
+        `${JSON.stringify(walk.presses)}, and the page has no composer with a box on it`,
     );
   say(
     `walked ${walk.presses.length} onboarding step(s): ` +
