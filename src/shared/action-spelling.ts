@@ -35,7 +35,9 @@ export function bareAction(action: string): string {
 
 /** Whether the name carries one of the product's own prefixes, in either spelling. */
 export function isOwnAction(action: string): boolean {
-  return bareAction(action) !== action || prefixes.some((prefix) => action.toUpperCase() === prefix);
+  return (
+    bareAction(action) !== action || prefixes.some((prefix) => action.toUpperCase() === prefix)
+  );
 }
 
 /** The same action name in the current spelling. Anything without a prefix is returned as it is. */

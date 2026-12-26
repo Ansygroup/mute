@@ -144,7 +144,9 @@ export function moneyGate(action: string, args: Record<string, unknown>): GateHi
     ('currency' in args || 'card' in args)
   )
     return { gate: 'money', reason: 'The action carries an amount with a currency or card.' };
-  const haystack = sameAction(action, 'NOD_browser') ? browserText(args) : `${action} ${text(args)}`;
+  const haystack = sameAction(action, 'NOD_browser')
+    ? browserText(args)
+    : `${action} ${text(args)}`;
   if (moneyWords.some((pattern) => pattern.test(haystack)))
     return {
       gate: 'money',
