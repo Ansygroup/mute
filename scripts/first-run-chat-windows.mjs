@@ -934,25 +934,51 @@ try {
   let reply = '';
   let lastCapture = Date.now();
   let runningShots = 0;
-  while (Date.now() - started < replyDeadlineMs && !reply) {
-    await wait(2000);
-    const latest = await browser.evaluate(
-      "(() => { const bubbles = [...document.querySelectorAll('.message-assistant')]; const last = bubbles.at(-1); return last ? last.innerText.trim() : ''; })()",
-    );
-    // A bubble that says the turn has started is not an answer either: the frame from run
-    // 51602321161 shows "Chasing a hunch... Got your message. Starting now." and that is the app
-    // talking about the work, not the work. Keep waiting through it.
-    const stillStarting = /^(Chasing a hunch|Got your message\. Starting now\.)/i.test(
-      latest ?? '',
-    );
-    reply = latest && latest !== baselineReply && !stillStarting ? latest : '';
-    // A turn is a few seconds to a few minutes; one frame every four seconds while it works is
-    // enough to show the rail filling and a step appearing, and it stays inside the run's budget.
-    if (capture && !reply && runningShots < 30 && Date.now() - lastCapture >= 4000) {
-      lastCapture = Date.now();
-      runningShots += 1;
-      await snapshot('running');
+  const readReply = async () => {
+    const startedAt = Date.now();
+    while (Date.now() - startedAt < replyDeadlineMs && !reply) {
+      await wait(2000);
+      const latest = await browser.evaluate(
+        "(() => { const bubbles = [...document.querySelectorAll('.message-assistant')]; const last = bubbles.at(-1); return last ? last.innerText.trim() : ''; })()",
+      );
+      // A bubble that says the turn has started is not an answer either: the frame from run
+      // 51602321161 shows "Chasing a hunch... Got your message. Starting now." and that is the app
+      // talking about the work, not the work. Keep waiting through it.
+      const stillStarting = /^(Chasing a hunch|Got your message\. Starting now\.)/i.test(
+        latest ?? '',
+      );
+      reply = latest && latest !== baselineReply && !stillStarting ? latest : '';
+      // A turn is a few seconds to a few minutes; one frame every four seconds while it works is
+      // enough to show the rail filling and a step appearing, and it stays inside the run's budget.
+      if (capture && !reply && runningShots < 30 && Date.now() - lastCapture >= 4000) {
+        lastCapture = Date.now();
+        runningShots += 1;
+        await snapshot('running');
+      }
     }
+  };
+  await readReply();
+  /*
+   * The shared free tier on a runner is rate-limited, and the app says so plainly rather than
+   * pretending. A retry the app made on its own would change what a person sees and would hide
+   * provider trouble, which is the opposite of what this app is for, so the app does not retry - the
+   * check does, once. It decides from the turn's own record: the failure kind the app puts on the
+   * reply's streamId (`model-failure:`), never from the sentence, which is copy and copy changes.
+   * Anything else the turn says is a failure the check reports.
+   */
+  const failedAtProvider = String(
+    await browser
+      .evaluate(
+        `(async () => { try { const s = await (await fetch('/api/state')).json(); const m = [...((s && s.messages) || [])].reverse().find((one) => one.role === 'assistant'); return String((m && m.streamId) || ''); } catch { return ''; } })()`,
+      )
+      .catch(() => ''),
+  ).startsWith('model-failure:');
+  if (reply && failedAtProvider) {
+    say('first run: the turn failed at the provider, so the check resends once');
+    reply = '';
+    await browser.typeMessage(prompt);
+    await browser.submitMessage();
+    await readReply();
   }
   if (capture) {
     await snapshot('finished');
