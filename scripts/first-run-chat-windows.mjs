@@ -589,19 +589,23 @@ try {
   };
   /*
    * The key is registered by the workflow's own step before this script runs, so on this road the
-   * chat opens with a model already chosen and no setup card to press: release-verify #60 failed
-   * looking for that card on a chat that did not need one. Ask the app what it has, and skip the
-   * key screens when it says it already has a model - the composer check after them still runs,
-   * because that is what the road is for.
+   * chat opens with a provider already chosen and no setup card to press: release-verify #60 failed
+   * looking for that card on a chat that did not need one.
+   *
+   * #61 then skipped the key screens on the existence of a model field while the page itself said
+   * "no model provider is set" - the field held a local model still being set up, and the turn never
+   * answered. So the question is the app's own: `configuration.llmReady`, the field
+   * src/web/pages/chat.tsx:3118 hands the composer to decide whether a send is allowed at all. It is
+   * state the app reads, not a sentence it prints.
    */
   const configured = Boolean(
     await browser
       .evaluate(
-        `(async () => { try { const s = await (await fetch('/api/state')).json(); return Boolean(s && s.configuration && s.configuration.model); } catch { return false; } })()`,
+        `(async () => { try { const s = await (await fetch('/api/state')).json(); return Boolean(s && s.configuration && s.configuration.llmReady); } catch { return false; } })()`,
       )
       .catch(() => false),
   );
-  if (configured) say('first run: the app already has a model, so the key screens are skipped');
+  if (configured) say('first run: the app reports llmReady, so the key screens are skipped');
   const keyScreens = new Set([
     'the key screen opens Settings > Models',
     'Settings > Models offers a connection',
