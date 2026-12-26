@@ -395,6 +395,17 @@ export async function openBrowser({
       Number.isFinite(column) ? `:${column + 1}` : ''
     })`;
   };
+  /*
+   * Every execution context the page creates, counted. An evaluate issued between a navigation and
+   * the context that replaces it is the fault that cost live-turn its clear-composer step twice: the
+   * call goes out against a context the renderer has already thrown away, and the answer never
+   * arrives, so it reads as a timeout rather than as a stale context. Counting them lets the call
+   * wait for one to exist instead of guessing.
+   */
+  let contexts = 0;
+  cdp.on('Runtime.executionContextCreated', () => {
+    contexts += 1;
+  });
   cdp.on('Runtime.consoleAPICalled', (params) => {
     const line = `${params.type}: ${(params.args ?? [])
       .map((arg) => arg.value ?? arg.description ?? arg.type)
@@ -446,6 +457,13 @@ export async function openBrowser({
   async function evaluate(expression) {
     const run = () =>
       send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    /*
+     * A page that has just navigated has no context to evaluate against yet, and the call that goes
+     * out in that window is the one that never comes back. Waiting for the page to have one costs
+     * nothing when it already does and closes the window when it does not.
+     */
+    for (let waited = 0; contexts === 0 && waited < 2_000; waited += 50)
+      await new Promise((resolve) => setTimeout(resolve, 50));
     let result;
     try {
       result = await run();
@@ -464,7 +482,7 @@ export async function openBrowser({
        */
       const said = String(error?.message);
       const replaced = /Session with given id not found/.test(said) || /timed out/.test(said);
-      if (!attachTo || !replaced) throw error;
+      if (!replaced) throw error;
       /*
        * One re-attach, one retry, and no loop: the retry is not wrapped in this recovery, so a second
        * failure ends the call. The 250 ms is a guess rather than a measurement - a short pause so the
@@ -910,6 +928,9 @@ export async function openBrowser({
       // renderer answered five seconds before, no crash, no dialog, and the answer never came.
       // So the command is issued, its answer kept if it arrives, and the page itself decides.
       lastNavigation = { url: redact(url), answered: false };
+      // A navigation throws its context away, so the count starts again: the next evaluate waits for
+      // the one this page creates rather than using the one the last page had.
+      contexts = 0;
       await send('Page.navigate', { url })
         .then((answer) => {
           lastNavigation = {
