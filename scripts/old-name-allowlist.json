@@ -791,6 +791,11 @@
     "reason": "data path on the user machine or in the workspace: needs a migration"
   },
   {
+    "path": "scripts/first-run-chat-windows.mjs",
+    "count": 2,
+    "reason": "the local Postgres role and database the desktop app creates and connects as; stored identity rather than copy, so renaming them here would connect to nothing until the app's own migration moves them"
+  },
+  {
     "path": "scripts/first-run-voice.mjs",
     "count": 4,
     "reason": "the failure survey has to look for the product's former name as well as its own, so it can report a directory or variable left by an earlier install: one in the match, one in the sentence it prints, and one in the comment that explains both. Legitimate only because the name is what is searched for; a new use of the former name in product code is not covered by this and belongs in a rename"
