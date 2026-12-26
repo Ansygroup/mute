@@ -81,6 +81,11 @@ test(
 
     await db.initializeDatabase();
     await thread.initializeThreads();
+    // failTurn reads the tasks table when it settles, so it has to exist in this schema.
+    const { ownerId } = await import('../src/server/config.ts');
+    const { createTasks } = await import('../src/server/tasks.ts');
+    const tasksService = createTasks({ pool: db.pool, ownerId });
+    await tasksService.initialize();
     await thread.startThreadWorkers({
       clock: fakeClock,
       browserStep: async () => 'run',
@@ -143,6 +148,16 @@ test(
           async () => (await row(noticingTurn)).status !== 'running',
           'the body did not settle its own row after the clock fired and the work rejected.',
         );
+        /*
+         * Cleanup, not an assertion: the skipped case leaves its row running, and a thread runs one turn
+         * at a time, so the next case could never start. This settles it the way production would and
+         * asserts nothing about it.
+         */
+        await db.pool.query(
+          `UPDATE turns SET lease_expires_at=now()-interval '1 second' WHERE id=$1`,
+          [noticingTurn],
+        );
+        await thread.sweepExpiredTurns({});
         const noticed = await row(noticingTurn);
         assert.equal(noticed.status, 'failed');
         assert.ok(
@@ -186,7 +201,6 @@ test(
      * so it is checked rather than assumed: a run the clock stopped must not be described there as
      * one that stopped partway because Mute was closed, one column over from the row.
      */
-    const { ownerId } = await import('../src/server/config.ts');
     const { createSchedules } = await import('../src/server/schedules.ts');
     const schedules = createSchedules({
       pool: db.pool,

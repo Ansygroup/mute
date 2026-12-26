@@ -41,8 +41,13 @@ test(
       await admin.end();
     });
     await db.initializeDatabase();
-    // enqueueTurn sends a drain job, so the queue has to be started before a turn exists.
+    // enqueueTurn sends a drain job, so the queue has to be started before a turn exists, and
+    // failTurn reads the tasks table when it settles, so that has to exist too.
     await thread.initializeThreads();
+    const { ownerId } = await import('../src/server/config.ts');
+    const { createTasks } = await import('../src/server/tasks.ts');
+    const tasks = createTasks({ pool: db.pool, ownerId });
+    await tasks.initialize();
     const threadId = (await thread.activeThread()).id;
 
     // A turn whose lease ran out with the clock's reason already on it.
