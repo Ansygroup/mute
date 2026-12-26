@@ -129,12 +129,23 @@ export async function runGatedOrchestration(options: GatedRunOptions): Promise<G
               },
         );
         if (outcome.status === 'succeeded') {
+          /*
+           * The worker's own words are the candidate list, never the verdict: each reference is
+           * resolved against what the turn recorded it did, so a worker that writes the word
+           * Evidence and nothing else is unverified rather than done.
+           */
           const verdict = evidenceGate({
             summary: outcome.text,
             evidence: options.evidenceOf?.(task, outcome) ?? [],
+            did: outcome.did ?? [],
           });
           if (verdict.status !== 'done') unverified.push(task.id);
+          // Returned, not dropped: the verdict and the events it resolved against are what the
+          // report file prints under the summary, so the reader sees the outcome beside the claim
+          // and a refusal keeps the reason it was given.
+          return verdict;
         }
+        return undefined;
       },
     });
     return { ...result, spent: gate.spent(), unverified };

@@ -28,7 +28,7 @@ test('a wait that throws releases its reservation so the retry can reserve', asy
     env: { MUTE_ORCHESTRATOR: 'on' },
     ceilings: { dollars: 0, calls: 1, tokens: 9_000 },
     estimatePerWorker: { dollars: 0, calls: 1, tokens: 9_000 },
-    evidenceOf: () => ['tests/orchestrator-caller.test.ts: pass'],
+    evidenceOf: () => ['tests/orchestrator-caller.test.ts'],
     enqueue: async (_task, attempt) => {
       enqueued.push(`attempt-${attempt}`);
       return `turn-${attempt}`;
@@ -40,6 +40,16 @@ test('a wait that throws releases its reservation so the retry can reserve', asy
         promptTokens: 100,
         completionTokens: 50,
         text: 'done, with evidence',
+        // The reference it names is one the turn actually recorded, so it resolves.
+        did: [
+          {
+            type: 'tool',
+            summary: 'Ran the test',
+            detail: 'node --test tests/orchestrator-caller.test.ts',
+            outcome: 'passed',
+            at: '2026-12-26T00:00:00.000Z',
+          },
+        ],
       };
     },
   });
@@ -72,4 +82,56 @@ test('done without evidence is listed unverified; the report status is unchanged
   // Consumers must check `unverified`: the dispatcher report alone says done.
   assert.equal(result.reports[0]?.status, 'done');
   assert.deepEqual(result.unverified, ['one']);
+});
+
+test('the evidence verdict reaches the report instead of stopping at a task id', async (t) => {
+  const runRoot = await mkdtemp(join(tmpdir(), 'mute-orch-caller-'));
+  t.after(() => rm(runRoot, { recursive: true, force: true }));
+  const result = await runGatedOrchestration({
+    runId: 'run-cited-failure',
+    tasks: [task],
+    runRoot,
+    lanes: freeLanes,
+    env: { MUTE_ORCHESTRATOR: 'on' },
+    ceilings: { dollars: 0, calls: 1, tokens: 9_000 },
+    estimatePerWorker: { dollars: 0, calls: 1, tokens: 9_000 },
+    evidenceOf: () => ['npm test'],
+    enqueue: async () => 'turn-1',
+    awaitTurn: async () => ({
+      status: 'succeeded',
+      promptTokens: 100,
+      completionTokens: 50,
+      text: 'All tests pass',
+      // The rows a shell call leaves: the command line on the start row, exit 1 on the completion.
+      did: [
+        {
+          type: 'tool_start',
+          summary: 'bash',
+          detail: null,
+          outcome: null,
+          command: { command: 'npm test' },
+          callId: 'call-1',
+          at: '2026-12-26T00:00:00.000Z',
+        },
+        {
+          type: 'tool_complete',
+          summary: 'bash',
+          detail: null,
+          outcome: '1 failing',
+          command: { exitCode: 1, output: '1 failing' },
+          callId: 'call-1',
+          at: '2026-12-26T00:00:01.000Z',
+        },
+      ],
+    }),
+  });
+  // The dispatcher's status is unchanged - that is the contract - but the verdict and the pair it
+  // checked are on the report, so a consumer reading the file sees what the gate saw.
+  assert.equal(result.reports[0]?.status, 'done');
+  assert.deepEqual(result.unverified, ['one']);
+  assert.equal(result.reports[0]?.evidence?.status, 'unverified');
+  assert.match(result.reports[0]?.evidence?.reason ?? '', /npm test - exit 1/);
+  assert.deepEqual(result.reports[0]?.evidence?.resolved, [
+    { reference: 'npm test', detail: 'npm test', outcome: 'exit 1', succeeded: false },
+  ]);
 });
