@@ -1215,6 +1215,12 @@ export function createAgentRuntime(dependencies: {
                       redactCommand,
                       error instanceof Error ? error.message : String(error),
                     ),
+                    // The exit code travels on the failure too: a refusal that says the command did
+                    // not succeed but not what it exited with is half the sentence, and the half it
+                    // drops is the number a reader checks the claim against.
+                    ...(typeof (error as { exitCode?: unknown }).exitCode === 'number'
+                      ? { exitCode: (error as { exitCode: number }).exitCode }
+                      : {}),
                   },
                   outcomeText(error instanceof Error ? error.message : String(error)),
                 ),
