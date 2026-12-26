@@ -1,126 +1,169 @@
-# The old name: what can never move, and what needs a migration
+# The old name: what stays, what becomes Mute, and what needs a migration
 
-`scripts/nod-sweep.mjs` counts one thing: occurrences of the old name under its written rule. That number is a
-ceiling, not a work queue. This page is the work queue. It classifies every occurrence the counter still finds, so
-the next person does not spend a night rediscovering that "movable" and "safe to rename" are different sets.
+The counter (`scripts/nod-sweep.mjs`) counts one thing: occurrences of the old name under a rule it
+writes down. That number is a ceiling, not a work queue. This page is the work queue. It classifies
+every occurrence the counter still finds, so the next person does not spend a night rediscovering
+that "movable" and "safe to rename" are different sets.
 
-The counter sees the word only where the source gives it a boundary. One shape escapes that: an escape that
-renders as whitespace in front of the word, as in a string that opens with an escaped newline, where the character
-before the word is the escape's own letter. `scripts/old-name-escaped.mjs` counts that shape on its own list, so the
-ceiling's number does not move when that rule widens. Neither counter can see a name assembled at run time from
-data: an environment variable, a config file, a release manifest or a database row.
+Measured on `main` at `9ca08d73a`, with the repository's own counters and no other method:
 
-Measured with the counter's own rule, no other counting method:
+| measure                                   | occurrences | files |
+| ----------------------------------------- | ----------- | ----- |
+| the counter's total                       | 2,836       | 329   |
+| of which the counter calls _required_     | 1,171       |       |
+| of which the counter calls _action names_ | 436         |       |
+| of which the counter calls _movable_      | 1,229       |       |
 
-| tree                               | count | required | action names | movable |
-| ---------------------------------- | ----- | -------- | ------------ | ------- |
-| `main` at `0383fe2d`               | 3,232 | 1,167    | 432          | 1,633   |
-| `chore/evals-call-it-mute` (#1185) | 3,052 | 1,167    | 432          | 1,453   |
+`scripts/old-name-ceiling.mjs` permits 2,865 across 332 files. Three files it still lists now hold
+nothing, so the list can shrink by three. The ceiling falls freely; it only refuses to rise without a
+reason, and every entry carries one.
 
-The three kinds of occurrence, classified one at a time on the 3,052 that remain:
+The counter sees the word only where the source gives it a boundary. One shape escapes that: an
+escape that renders as whitespace in front of the word, where the character before it is the escape's
+own letter. `scripts/old-name-escaped.mjs` counts that shape on its own list, 2 of 2 permitted across
+2 files, so the ceiling's number does not move when that rule widens. Neither counter can see a name
+assembled at run time from data: an environment variable, a config file, a release manifest or a
+database row.
 
-|                                                     | occurrences | files |
-| --------------------------------------------------- | ----------- | ----- |
-| **permanent** - renaming it makes the tree wrong    | 1,780       | 148   |
-| **migration** - stored identity; a rename breaks it | 270         | 103   |
-| **rename** - copy that can change                   | 1,002       | 229   |
+## The five classes
 
-So the number nobody can reach is not the movable count. On today's tree it is **2,050 occurrences** (permanent plus
-migration) that no rename pull request will ever take, and **1,002** that are rename work.
+The counter's three columns are a measurement. These five classes are the decision, and they cut
+across the columns: the legal lines sit inside _required_, and the migration sits inside _movable_.
 
-## Permanent: 1,780
+### 1. Legal, 21 occurrences: stays
 
-| occurrences | what it is                                                                                                                                                                                                        | where                                                                                                                     |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| 1,167       | The six files the counter's rule calls required: upstream's changelog and notices, the provenance files, the README. Apache-2.0 requires the notices; `desktop/CHANGELOG.md` alone holds 1,148.                   | `desktop/CHANGELOG.md`, `README.md`, `THIRD-PARTY-NOTICES.md`, `UPSTREAM.md`, `docs/upstream.md`, `docs/upstream-sync.md` |
-| 432         | Uppercase `NOD_*` action names, which stored approvals and the standing grant are filed under.                                                                                                                    | `.github/workflows/check.yml`, `tests/approvals.test.ts`, `src/server/composition.ts`                                     |
-| 85          | Wire names a test pins: the `nod_browser` tool name, the `X-nod-Desktop-Token` header, `nod-runtime` message types, `nod-settings` partitions. `tests/wire-names.test.ts` fails if the two spellings drift apart. | `tests/wire-names.test.ts`, `desktop/test/settings.test.mjs`, `tests/approvals.test.ts`, `evals/src/decisions.ts`         |
-| 61          | `nod.n8n.io`: upstream's docs site and the `$schema` URLs under it. The site is live and not ours to move; those URLs are what every app's `$schema` points at.                                                   | `docs/src/content/docs/contribute/apps/*`, `docs/public/schemas/**`, `.claude/skills/feature-video/templates/*`           |
-| 11          | Comments that explain why the old name is still there, including the one-release URL scheme note in the Flatpak desktop file.                                                                                     | `tests/approval-titles.test.ts`, `desktop/flatpak/io.mute.mute.desktop`, `docs/code-map.md`                               |
-| 12          | Upstream repository references: `n8n-io/nod` as a place to read from, never a place to write to.                                                                                                                  | `ARCHITECTURE.md`, `SECURITY.md`, `docs/code-map.md`, `docs/plans/upstream-vs-mute.md`, `scripts/upstream-sync.sh`        |
-| 12          | External systems we do not own: the LangSmith project, the n8n credential, the Cloudflare Pages project, the n8n webhook.                                                                                         | `deployment/release/README.md`, `deployment/release/traces.mjs`, `docs/src/content/docs/contribute/write-docs.mdx`        |
+`LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES.md`, and the attribution line in `README.md`. Apache-2.0
+requires the notices; a fork that removes them is not a fork any more. Nothing here is a task.
 
-`docs/plans/upstream-vs-mute.md` is the one to be careful with: 27 of its occurrences are a comparison _against_
-upstream Nod. Renaming them turns a correct document into a false one.
+The vendor's own token is a separate matter and not our old name at all: `n8n` appears 1,720 times
+in 171 files, of which `desktop/CHANGELOG.md` holds 1,002 and the docs-domain and `$schema` URLs hold 33. It stays where the licence and the provenance need it and where the URLs are the vendor's.
 
-## Migration: 270
+### 2. History, 1,152 occurrences: stays
 
-Each of these is a value something outside this repository already holds. A rename needs a migration, a plan for the
-data that exists, and a way back if it goes wrong. None of them is a find-and-replace.
+`desktop/CHANGELOG.md` alone. A changelog is a record of what shipped under the name it shipped
+under. Rewriting it does not tidy the repository, it falsifies a record, and the owner decided that.
+Nothing in this class is swept.
 
-| occurrences | what moves                                                                                                                                                             | what breaks if it is renamed without a migration                                                                                                                               |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 98          | Data paths: `~/.nod-desktop`, `.nod/outputs/`, `.nod/runs/`, `~/.nod/models`, `~/.nod-habits.json`, `~/.nod-reminders.json`                                            | An existing install's data becomes invisible: a user's threads, outputs, habits and reminders all sit under the old root                                                       |
-| 87          | Stored cache and lock keys: `nod:vault` origins, `nod-vault-v1`, `nod-vault-card-v1`, `nod-app-grant-v1`, `nod-channel-settings-v1`, the `nod-vault-items:` lock names | Every stored entry becomes a miss. Vault entries, app grants and channel settings are keyed by these strings, and the lock names are what stops two turns writing the same row |
-| 27          | Stored settings and analytics keys: `nod_updates_email_consent` and its siblings, `nod_onboarding_step`, `nod_synthetic`, `nod_website_visited`                        | Consent state and onboarding progress read as unset; a user who opted out is asked again                                                                                       |
-| 28          | Container, image and local database identity: `nod-postgres-<id>`, the `nod` WSL distribution, `POSTGRES_USER=nod`, `postgres://nod@/nod_test`                         | Running containers are orphaned; the CI database and the desktop's bundled Postgres stop matching what the code asks for                                                       |
-| 14          | The `nod_locks` table                                                                                                                                                  | Rows stay behind in a table the code no longer reads                                                                                                                           |
-| 8           | Release artifacts: `nod-Setup-x64.exe`, `nod-Runtime-win32-x64.tar.gz`, the `nod-setup` URL scheme                                                                     | The Windows in-app updater looks for the old names while every release publishes `mute-*`; a registered scheme is what old links use                                           |
-| 7           | Identity the operating system holds: `pgrep -x nod`, `Contents/MacOS/nod`                                                                                              | The installer's "quit Mute first" check stops finding the running app                                                                                                          |
-| 1           | `io.n8n.nod`, the bundle identifier                                                                                                                                    | A new identifier is a different app to macOS and Windows: no update path, and a second entry in the app list                                                                   |
+### 3. Upstream documentation links, 52 occurrences: decided one at a time
 
-The migrations worth planning first are the data root and the `nod_locks` table: they hold the most occurrences and
-the only real user data. Both need a read of the old name, a write of the new one, and a release that keeps the old
-path working while installs catch up. That is a project, not a pull request.
+Every one is a link to the vendor's docs site. Two kinds live inside, and they are not the same
+decision:
 
-## Rename: 1,002 in 229 files
+- The `$schema` URLs (`docs/public/schemas/**`, `src/shared/app-definitions.ts`) cannot move until we
+  host the schema ourselves. Repointing them at a page that does not exist yet breaks validation for
+  every app that carries one. This is the last piece of work on this page, and it is separate.
+- The prose links in `docs/` convert where they explain _our_ product, and stay where they say where
+  this came from. There is no blanket rule in either direction, and a find-and-replace here turns a
+  correct document into a false one.
 
-By line shape, the 1,002 are: 280 sentence-like strings and copy, 249 temporary-directory prefixes in tests
-(`nod-eval-`, `nod-startup-`), 88 fixture hosts and URLs (`nod.example.test`, `https://nod.fixture.invalid`), 47 local
-constants and build intermediates (`nod.iconset`, CDP object groups), 8 format and schema ids, and 330 bare
-identifiers. The last group is the one to read before touching it: an identifier in a test that mirrors a constant in
-the code has to move with the code, or the test stops testing anything.
+### 4. Migration, 598 occurrences: not a rename
 
-Copy, comments in tests, fixture strings and prose that names the product. `chore/evals-call-it-mute` (#1185) took
-184 of these out of `evals/` and is the shape to follow: one directory, one rule, the counter before and after in the
-body.
+Each of these is a value something outside this repository already holds, or a row this product
+already wrote. A rename without a migration breaks it, and the break is silent.
 
-The largest remaining files are `desktop/test/runtime-assets.test.mjs` (74), `desktop/test/settings.test.mjs` (65)
-and `tests/approvals.test.ts` (47). Those three are test files whose fixtures mirror the runtime's own names, so
-each needs its suite run rather than a blind substitution: a fixture that stops matching the code it stands in for
-turns a passing test into a test of nothing.
+| occurrences | what it is                                                                                                                    | what breaks without a migration                                                                                                                        |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 436         | Stored action names. An approval or a standing rule is filed under the action name as it was written when the owner said yes. | Every standing grant stops applying, and the owner is asked again for what they already allowed. For an excluded action, a rule could cover a payment. |
+| 162         | Stored identities: vault cache and lock keys, analytics keys, database table names, container identity, and the data path.    | Vault entries and app grants read as misses, consent state reads as unset, and an existing install's data becomes invisible.                           |
 
-"Rename" here means no structural reason was found for the occurrence to stay. It does not mean proven safe: run the
-suite for the files a batch touches, and put the counter's before and after in the pull request.
+**How a stored action name migrates.** Writes use the new spelling; every comparison of a stored name
+to a live one accepts either. `src/shared/action-name.ts` is the only file that knows the previous
+prefix, and the lookups that match a stored row ask it: the approval store, the rule matcher, the
+command-bearing action check, the memory-save check and the vault sign-in check. That half comes
+first, and it is what makes the rename itself safe.
 
-## The Windows update path: what the names cost, and what checks the bytes
+**The rename of the action names is one batch and cannot be split.** `src/server/composition.ts`
+builds the names, and `gates.ts`, `trust-basis.ts`, `trust-jev.ts` and `action-presentation.ts`
+classify them. Flip the builder without the classifiers in the same patch and the money gate stops
+recognising the action it exists to stop: a standing allow rule could cover a payment. That batch
+carries its own test.
 
-The release artifacts row above is the one that had already gone wrong. The updater looked for
-the installer under the old name while every release published `mute-Setup-x64.exe`, so no published
-release could be staged; both names now come from `src/shared/windows-release.mjs`, and so does the executable the
-updater starts after installing. That last one was a live defect: it installed `mute.exe` and then
-started the executable under the old name, in a detached PowerShell nobody watches, so a successful
-update closed the app and never opened it again.
+**The data path** ships in the same series as the action-name half: the desktop moves its
+profile from the folder it used to name to the one it names now, once, and the three model trees move
+with it by rename rather than by copy, so no existing install re-downloads a multi-gigabyte tree or
+opens on an empty profile.
 
-Every published Windows build is also unsigned. `desktop/scripts/build-windows.mjs` signs only when
-`MUTE_RELEASE_BUILD=true`, and nothing in `windows-build.yml`, the package scripts or the release
-path sets it, so the manifest each release publishes carries `"signing": { "mode": "unsigned" }`.
-The updater used to require a signature by `n8n GmbH` regardless, which rejected every release this
-project has ever published: staging deleted the verified installer and threw, and the app offered an
-update it could never install.
+### 5. Becomes Mute, 1,229 occurrences: the sweep
 
-The manifest now says how a release is signed and the updater follows it. `artifact-signing` means
-the installer must carry the publisher certificate and is checked as before. `unsigned` means there
-is no publisher to check, and what integrity rests on is exactly this: the installer's sha256 and
-size must match the manifest, and that manifest arrived over TLS from the release in the pinned
-repository, `Ansygroup/mute`. Nothing binds those bytes to a publisher, so a compromised release
-account can publish anything. A build that says neither is refused rather than falling through to a
-check that can never pass.
+The counter's _movable_ column, and the number the sweep exists to lower. The allowlist already
+files 936 of them as "copy: can be renamed". The rest are identifiers, fixture strings, temporary
+directory prefixes and local constants.
+
+Sweep it in batches small enough that a reviewer can hold one in their head, and put the counter's
+before and after in each patch. A single 1,229-occurrence patch will be reviewed by nobody and merged
+on faith, and that is the failure mode for this kind of change. The three largest files
+(`desktop/test/runtime-assets.test.mjs`, `desktop/test/settings.test.mjs`, `tests/approvals.test.ts`)
+are test files whose fixtures mirror the runtime's own names, so each needs its suite run rather than
+a blind substitution: a fixture that stops matching the code it stands in for turns a passing test
+into a test of nothing.
+
+## The residue
+
+After a full sweep, what is left is the sum of four rows on this page and nothing else:
+
+| class         | occurrences |
+| ------------- | ----------- |
+| history       | 1,152       |
+| migration     | 598         |
+| upstream URLs | 52          |
+| legal         | 21          |
+| **residue**   | **1,823**   |
+
+Only the 598 is the old name as identity, each occurrence staying because something is filed under
+it. The rest is a record of what shipped, a link to someone else's site, and a licence. If a row
+above moves, this total moves with it: it is the sum of the table, never a figure of its own.
 
 ## Telling copy from a key
 
-A copy occurrence is safe when nothing outside its own file reads it and no person is meant to believe it; attribution sentences and upstream URLs fail the second test, keys and fixtures fail the first.
+A copy occurrence is safe when nothing outside its own file reads it and no person is meant to believe
+it. Attribution sentences and upstream URLs fail the second test; keys, paths and fixtures fail the
+first. When a line is both - a fixture that mirrors a runtime constant - it moves with the constant or
+it stops testing anything.
+
+## The Windows update path: what the names cost, and what checks the bytes
+
+This one had already gone wrong once. The updater looked for the installer under the old name while
+every release published `mute-Setup-x64.exe`, so no published release could be staged; both names now
+come from `src/shared/windows-release.mjs`, and so does the executable the updater starts after
+installing. That last one was a live defect: it installed `mute.exe` and then started the executable
+under the old name, in a detached PowerShell nobody watches, so a successful update closed the app and
+never opened it again.
+
+Every published Windows build is also unsigned. `desktop/scripts/build-windows.mjs` signs only when
+`MUTE_RELEASE_BUILD=true`, and nothing in `windows-build.yml`, the package scripts or the release path
+sets it, so the manifest each release publishes carries `"signing": { "mode": "unsigned" }`. The
+updater used to require a signature by `n8n GmbH` regardless, which rejected every release this
+project has ever published: staging deleted the verified installer and threw, and the app offered an
+update it could never install.
+
+The manifest now says how a release is signed and the updater follows it. `artifact-signing` means the
+installer must carry the publisher certificate and is checked as before. `unsigned` means there is no
+publisher to check, and what integrity rests on is exactly this: the installer's sha256 and size must
+match the manifest, and that manifest arrived over TLS from the release in the pinned repository,
+`Ansygroup/mute`. Nothing binds those bytes to a publisher, so a compromised release account can
+publish anything. A build that says neither is refused rather than falling through to a check that can
+never pass.
+
+## The order of work
+
+1. The migration: stored action names matched under either spelling, and the data path moved once.
+   Landed before anything else, because a path rename without it is a re-download.
+2. This page, so the numbers are legible to whoever picks the work up next.
+3. The movable sweep, in batches, so a failure names one batch.
+4. The doc prose links, decided line by line.
+5. The action-name rename as one atomic batch, with its test.
+6. `$schema` last and separate, once a Mute-hosted schema exists.
 
 ## How this was classified
 
-Every occurrence on `chore/evals-call-it-mute` was sorted by the token that matched and the line it sat on: required
-file, upstream reference, upstream domain, wire name, stored key, path, container, artifact, operating-system
-identity, external service, comment, or none of those. The largest buckets were then read line by line, which is
-where the 27 upstream comparisons in `docs/plans/upstream-vs-mute.md` and the 13 history comments came from. The
-counts above are what the rule produced; the reasons are what the lines say.
+Every occurrence was sorted by the token that matched and the line it sat on: required file, upstream
+reference, upstream domain, wire name, stored key, path, container, artifact, operating-system
+identity, external service, comment, or none of those. The largest buckets were then read line by
+line. The counts above are what the rule produced; the reasons are what the lines say.
 
-One thing the counter's rule does not say out loud: `NOD_[A-Za-z0-9_]+` is matched case-insensitively when it counts
-occurrences but case-sensitively when it sorts them, so the 432 in the action-name column are all uppercase. A further
-132 lowercase `nod_*` identifiers match the same pattern and are counted as movable - `nod_locks`, `nod_ci`,
-`nod_vault` - and they are stored keys and wire names, not copy. They appear above in the migration and wire-name
-rows, which is where a reader looking for work should find them rather than in the rename bucket.
+One thing the counter's rule does not say out loud: it matches action names case-insensitively when it
+counts occurrences but case-sensitively when it sorts them, so the 436 in the action-name column are
+all uppercase. A lowercase `nod_*` identifier matches the same pattern and is counted as movable -
+`nod_locks`, `nod_ci`, `nod_vault` - and those are stored keys and wire names, not copy. They appear
+in the migration rows above, which is where a reader looking for work should find them rather than in
+the sweep bucket.

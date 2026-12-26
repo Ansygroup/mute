@@ -2,6 +2,7 @@ import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { shorten } from '../shared/text.ts';
+import { canonicalAction, sameAction } from '../shared/action-spelling.ts';
 
 const apps: Record<string, string> = {
   GMAIL: 'Gmail',
@@ -16,16 +17,17 @@ const apps: Record<string, string> = {
 };
 
 export function actionTitle(action: string) {
-  if (action === 'NOD_read_source') return { app: '', label: 'Read source observations' };
+  const name = canonicalAction(action);
+  if (name === 'MUTE_read_source') return { app: '', label: 'Read source observations' };
   if (action === 'CONNECTED_HTTP') return { app: '', label: 'Call a connected API' };
   if (action === 'CONNECTED_MCP_CALL') return { app: '', label: 'Run a tool on a connected app' };
   if (action === 'CONNECTED_CLI') return { app: '', label: 'Run a connected command line tool' };
-  if (action.startsWith('LOCAL_FILES_'))
+  if (name.startsWith('LOCAL_FILES_'))
     return {
       app: 'Local files',
-      label: action.slice('LOCAL_FILES_'.length).replaceAll('_', ' ').toLowerCase(),
+      label: name.slice('LOCAL_FILES_'.length).replaceAll('_', ' ').toLowerCase(),
     };
-  const [app, ...words] = action.split('_');
+  const [app, ...words] = name.split('_');
   return {
     app: apps[app!] ?? `${app![0]}${app!.slice(1).toLowerCase()}`,
     label: words.join(' ').toLowerCase(),
@@ -33,27 +35,28 @@ export function actionTitle(action: string) {
 }
 
 const muteActions: Array<[string, string]> = [
-  ['NOD_browser', 'Continue in the browser'],
-  ['NOD_vault_allow', 'Use a saved sign-in'],
-  ['NOD_limits_update', 'Change spending limits'],
-  ['NOD_bug_report_send', 'Send a bug report'],
-  ['NOD_model_select', 'Change the model'],
-  ['NOD_notification_preferences_update', 'Change Mute settings'],
-  ['NOD_schedule_pause', 'Pause a schedule'],
-  ['NOD_schedule_cancel', 'Pause a schedule'],
-  ['NOD_schedule_create', 'Create a schedule'],
-  ['NOD_schedule_', 'Change a schedule'],
-  ['NOD_memory_', 'Change memory'],
-  ['NOD_rules', 'Change your rules'],
-  ['NOD_', 'Change a Mute setting'],
+  ['MUTE_browser', 'Continue in the browser'],
+  ['MUTE_vault_allow', 'Use a saved sign-in'],
+  ['MUTE_limits_update', 'Change spending limits'],
+  ['MUTE_bug_report_send', 'Send a bug report'],
+  ['MUTE_model_select', 'Change the model'],
+  ['MUTE_notification_preferences_update', 'Change Mute settings'],
+  ['MUTE_schedule_pause', 'Pause a schedule'],
+  ['MUTE_schedule_cancel', 'Pause a schedule'],
+  ['MUTE_schedule_create', 'Create a schedule'],
+  ['MUTE_schedule_', 'Change a schedule'],
+  ['MUTE_memory_', 'Change memory'],
+  ['MUTE_rules', 'Change your rules'],
+  ['MUTE_', 'Change a Mute setting'],
 ];
 
 export function approvalTitle(action: string) {
-  if (action === 'GMAIL_DELETE_MESSAGE')
+  const name = canonicalAction(action);
+  if (name === 'GMAIL_DELETE_MESSAGE')
     return { title: 'Delete an email permanently', app: 'Gmail', slug: 'gmail' };
-  if (action === 'GMAIL_DELETE_DRAFT')
+  if (name === 'GMAIL_DELETE_DRAFT')
     return { title: 'Delete an unsent draft permanently', app: 'Gmail', slug: 'gmail' };
-  const nod = muteActions.find(([prefix]) => action.startsWith(prefix));
+  const nod = muteActions.find(([prefix]) => name.startsWith(prefix));
   if (nod) return { title: nod[1], app: '', slug: '' };
   const mcp = action.startsWith('mcp__');
   const { app, label } = mcp
@@ -358,12 +361,16 @@ export function approvalContent(
   action: string,
   args: unknown,
 ): { fields?: Array<{ label: string; value: string }>; body?: string; bodyCut?: true } {
+  const name = canonicalAction(action);
   /*
    * A command is approved as a line, so the card shows the line whole. Every other field on this
    * card is cut to keep a long message readable; a cut command is not the thing being approved, and
    * the caller refuses a command too long to show rather than letting the card clip it.
+   *
+   * Compared under either spelling: a card raised before the rename carries the previous one, and
+   * this is the branch that decides whether the owner sees the command they are approving.
    */
-  if (action === 'NOD_workspace_command') {
+  if (sameAction(action, 'NOD_workspace_command')) {
     const command =
       args &&
       typeof args === 'object' &&
@@ -373,7 +380,7 @@ export function approvalContent(
     return command ? { fields: [{ label: 'Command', value: command }] } : {};
   }
   if (
-    /^(NOD_|CONNECTED_|mcp__)/.test(action) ||
+    /^(MUTE_|CONNECTED_|mcp__)/.test(name) ||
     !args ||
     typeof args !== 'object' ||
     Array.isArray(args)
@@ -511,16 +518,18 @@ export function objectIds(value: unknown, key = 'id') {
 }
 
 export function recordedTitle(action: string) {
-  if (action === 'NOD_browser') return 'Browser';
-  if (action === 'NOD_workspace_command') return 'Run a workspace command';
-  if (action === 'NOD_notification_preferences_update') return 'Change settings';
-  if (action.startsWith('NOD_') && action !== 'NOD_read_source') return approvalTitle(action).title;
+  const name = canonicalAction(action);
+  if (name === 'MUTE_browser') return 'Browser';
+  if (name === 'MUTE_workspace_command') return 'Run a workspace command';
+  if (name === 'MUTE_notification_preferences_update') return 'Change settings';
+  if (name.startsWith('MUTE_') && name !== 'MUTE_read_source') return approvalTitle(action).title;
   const { app, label } = actionTitle(action);
   return app ? `${app}: ${label}` : label;
 }
 
 export function recordedAction(action: string, target?: string | null) {
-  if (action === 'NOD_browser' && target) return { label: `Browser: ${target}` };
+  const name = canonicalAction(action);
+  if (name === 'MUTE_browser' && target) return { label: `Browser: ${target}` };
   return { label: recordedTitle(action), ...(target ? { target } : {}) };
 }
 
@@ -529,10 +538,11 @@ export function actionTarget(
   args: Record<string, unknown>,
   details?: Record<string, unknown>,
 ) {
+  const name = canonicalAction(action);
   const target = (() => {
-    if (action === 'NOD_bug_report_send')
+    if (name === 'MUTE_bug_report_send')
       return args.includeReport === true ? 'with a diagnostic report' : 'summary only';
-    if (action === 'NOD_browser') {
+    if (name === 'MUTE_browser') {
       const step = String(args.step ?? '');
       const control = Array.isArray(args.control)
         ? (args.control as Array<{ name?: unknown }>).find(
@@ -550,9 +560,9 @@ export function actionTarget(
       const site = host(args.website);
       return [browserVerbs[step] ?? step, what, site && `on ${site}`].filter(Boolean).join(' ');
     }
-    if (action.startsWith('NOD_schedule_'))
+    if (name.startsWith('MUTE_schedule_'))
       return words(args.title ?? (details?.schedule as { title?: unknown } | undefined)?.title)[0];
-    if (action === 'NOD_model_select') {
+    if (name === 'MUTE_model_select') {
       const target = details?.targetModel as { model?: unknown; for?: unknown } | undefined;
       const model = words(target?.model)[0];
       const work = words(target?.for)[0];
@@ -560,14 +570,14 @@ export function actionTarget(
         ? `${model} for ${work}`
         : model;
     }
-    if (action === 'NOD_limits_update')
+    if (name === 'MUTE_limits_update')
       return [
         'monthlyUsd' in args && dollarsOrNone(args.monthlyUsd, 'monthly limit'),
         'taskUsd' in args && dollarsOrNone(args.taskUsd, 'task check-in'),
       ]
         .filter(Boolean)
         .join(', ');
-    if (action === 'NOD_notification_preferences_update')
+    if (name === 'MUTE_notification_preferences_update')
       return [...new Set(Object.keys(args).map((key) => settingNames[key] ?? key))].join(', ');
     if (action.startsWith('COMPUTER_')) {
       const app = (args.app as { name?: unknown } | undefined)?.name;

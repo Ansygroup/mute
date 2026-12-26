@@ -254,6 +254,11 @@
     "reason": "data path on the user machine or in the workspace: needs a migration"
   },
   {
+    "path": "desktop/main/data-root.mjs",
+    "count": 2,
+    "reason": "the profile folder the desktop kept its data in before the rename: the data path a person's threads, schedules, keys and local database are already under, and the one this file moves into the current name on the first run"
+  },
+  {
     "path": "desktop/main/engine.mjs",
     "count": 1,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
@@ -470,8 +475,8 @@
   },
   {
     "path": "docs/nod-name-boundary.md",
-    "count": 45,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+37 other)"
+    "count": 4,
+    "reason": "the page that classifies the old name: the counter's own filename, and the three lowercase identifiers it quotes as examples of stored keys rather than copy"
   },
   {
     "path": "docs/plans/upstream-vs-mute.md",
@@ -1346,6 +1351,11 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+1 other)"
   },
   {
+    "path": "src/shared/action-name.ts",
+    "count": 3,
+    "reason": "the one module that holds the previous prefix, so that no other file has to spell it again: the constant itself and the two examples in its comment that say which names it is about"
+  },
+  {
     "path": "src/shared/app-links.ts",
     "count": 1,
     "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
@@ -1702,7 +1712,7 @@
   },
   {
     "path": "tests/wire-names.test.ts",
-    "count": 14,
+    "count": 15,
     "reason": "wire name: a test pins it against the runtime, so both spellings move together (+5 other)"
   }
 ]

@@ -21,6 +21,7 @@ import { approvalCardText, cardPayload } from '../shared/autonomy.ts';
 import { commandApproval, commandApprovalAction } from '../shared/command-approval.ts';
 import { commandLine } from '../shared/permission-rules.ts';
 import { argsDigest } from '../shared/args-digest.ts';
+import { actionSpellings, sameAction, sameActionSql } from '../shared/action-spelling.ts';
 import { withdrawnSql } from './turn-chain.ts';
 import { afterCommit, transaction } from './transaction.ts';
 import { computerRequestArgs, isComputerAction } from './computer-use.ts';
@@ -35,6 +36,17 @@ import {
   type InstructionChange,
   type OwnerInstructions,
 } from './owner-instructions.ts';
+
+/**
+ * The schedule actions a pending confirmation card is retired for, in both spellings, because a card
+ * raised before the rename is filed under the previous one and is still the card on screen. Written
+ * in the current spelling: this list is compared, never displayed or dispatched on.
+ */
+const scheduleActionSpellings = [
+  'MUTE_schedule_pause',
+  'MUTE_schedule_cancel',
+  'MUTE_schedule_update',
+].flatMap((name) => actionSpellings(name));
 
 export interface ApprovalExecutionContext {
   threadId: string;
@@ -529,8 +541,8 @@ export async function createApprovals(
       if (checkedRepeat) {
         const previous = (
           await client.query<{ id: string }>(
-            "SELECT id FROM approvals WHERE id=$1 AND owner_id=$2 AND thread_id=$3 AND action=$4 AND args=$5::jsonb AND status='completed'",
-            [checkedRepeat.id, ownerId, turn.threadId, action, snapshot],
+            "SELECT id FROM approvals WHERE id=$1 AND owner_id=$2 AND thread_id=$3 AND action = ANY($4::text[]) AND args=$5::jsonb AND status='completed'",
+            [checkedRepeat.id, ownerId, turn.threadId, actionSpellings(action), snapshot],
           )
         ).rows[0];
         const candidate = previous && (await repeatCandidate(previous));
@@ -543,7 +555,7 @@ export async function createApprovals(
           (
             await client.query(
               `SELECT 1 FROM approvals a JOIN approvals original ON original.id=$1 AND original.owner_id=a.owner_id AND original.thread_id=a.thread_id
-               WHERE a.owner_id=$2 AND a.source_message_id=original.source_message_id AND a.action=original.action AND a.args=original.args
+               WHERE a.owner_id=$2 AND a.source_message_id=original.source_message_id AND ${sameActionSql('a.action', 'original.action')} AND a.args=original.args
                  AND a.status NOT IN ('completed','expired') LIMIT 1`,
               [renewal.id, ownerId],
             )
@@ -559,9 +571,16 @@ export async function createApprovals(
         const scope = (
           await client.query<{ source_message_id: string | null }>(
             `SELECT source_message_id FROM approvals WHERE thread_id=$1 AND owner_id=$2
-               AND (source_message_id=ANY($3::uuid[]) OR (source_message_id IS NULL AND turn_id=ANY($6::uuid[]))) AND action=$4 AND args=$5::jsonb
+               AND (source_message_id=ANY($3::uuid[]) OR (source_message_id IS NULL AND turn_id=ANY($6::uuid[]))) AND action = ANY($4::text[]) AND args=$5::jsonb
              ORDER BY array_position($3::uuid[],source_message_id) NULLS FIRST,id LIMIT 1`,
-            [turn.threadId, ownerId, messageIds, action, snapshot, chain.map((item) => item.id)],
+            [
+              turn.threadId,
+              ownerId,
+              messageIds,
+              actionSpellings(action),
+              snapshot,
+              chain.map((item) => item.id),
+            ],
           )
         ).rows[0];
         if (scope && scope.source_message_id !== authorMessageId) {
@@ -582,11 +601,18 @@ export async function createApprovals(
       const previousAction = async () =>
         (background
           ? await client.query(
-              "SELECT * FROM approvals WHERE turn_id=ANY($1::uuid[]) AND owner_id=$2 AND action=$3 AND (args=$4::jsonb OR ($5::boolean AND status<>'completed' AND args-$6::text[]=$4::jsonb-$6::text[])) AND status<>'expired' ORDER BY ($5::boolean AND status='completed'),id LIMIT 1",
-              [chain.map((item) => item.id), ownerId, action, snapshot, loose, ignored],
+              "SELECT * FROM approvals WHERE turn_id=ANY($1::uuid[]) AND owner_id=$2 AND action = ANY($3::text[]) AND (args=$4::jsonb OR ($5::boolean AND status<>'completed' AND args-$6::text[]=$4::jsonb-$6::text[])) AND status<>'expired' ORDER BY ($5::boolean AND status='completed'),id LIMIT 1",
+              [
+                chain.map((item) => item.id),
+                ownerId,
+                actionSpellings(action),
+                snapshot,
+                loose,
+                ignored,
+              ],
             )
           : await client.query(
-              `SELECT * FROM approvals WHERE thread_id=$1 AND owner_id=$2 AND action=$4
+              `SELECT * FROM approvals WHERE thread_id=$1 AND owner_id=$2 AND action = ANY($4::text[])
                AND ((source_message_id=$3 AND args=$5::jsonb)
                  OR ($6::boolean AND status<>'completed' AND args-$9::text[]=$5::jsonb-$9::text[]
                    AND (source_message_id=$3 OR source_message_id=ANY($7::uuid[])
@@ -596,7 +622,7 @@ export async function createApprovals(
                 turn.threadId,
                 ownerId,
                 authorMessageId,
-                action,
+                actionSpellings(action),
                 snapshot,
                 loose,
                 steering
@@ -659,14 +685,14 @@ export async function createApprovals(
             `SELECT a.*,m.text AS question FROM approvals a
              JOIN turns u ON u.id=a.turn_id AND u.owner_id=a.owner_id AND u.thread_id=a.thread_id
              JOIN messages m ON m.id=a.confirmation_message_id AND m.owner_id=a.owner_id AND m.thread_id=a.thread_id AND m.role='assistant'
-             WHERE a.owner_id=$1 AND a.thread_id=$2 AND a.action=$3 AND (a.args=$4::jsonb OR ($7::boolean AND a.args-'version'=$4::jsonb-'version'))
+             WHERE a.owner_id=$1 AND a.thread_id=$2 AND a.action = ANY($3::text[]) AND (a.args=$4::jsonb OR ($7::boolean AND a.args-'version'=$4::jsonb-'version'))
                AND a.status='pending' AND u.status IN ('running','waiting') AND u.channel=$5
                AND a.expected_revision IS NOT DISTINCT FROM $6::integer
              ORDER BY a.id LIMIT 1`,
             [
               ownerId,
               turn.threadId,
-              action,
+              actionSpellings(action),
               snapshot,
               current.channel,
               expectedRevision ?? null,
@@ -822,9 +848,9 @@ export async function createApprovals(
         const closed = await client.query(
           `UPDATE approvals a SET status='expired' FROM turns u
            WHERE u.id=a.turn_id AND u.owner_id=a.owner_id AND u.session_id=(SELECT session_id FROM turns WHERE id=$5)
-             AND a.owner_id=$1 AND a.thread_id=$2 AND a.action=$3 AND a.args=$4::jsonb AND a.status='pending'
+             AND a.owner_id=$1 AND a.thread_id=$2 AND a.action = ANY($3::text[]) AND a.args=$4::jsonb AND a.status='pending'
            RETURNING a.id`,
-          [ownerId, turn.threadId, action, snapshot, turn.turnId],
+          [ownerId, turn.threadId, actionSpellings(action), snapshot, turn.turnId],
         );
         for (const _ of closed.rows)
           afterCommit(client, () => changed('expired', action, inspected.source));
@@ -1110,12 +1136,12 @@ export async function createApprovals(
                 instructionChange: {
                   ...approval.instruction_change,
                   replaceInstruction:
-                    approval.action === 'NOD_schedule_create' ||
-                    (approval.action === 'NOD_schedule_update' &&
+                    sameAction(approval.action, 'NOD_schedule_create') ||
+                    (sameAction(approval.action, 'NOD_schedule_update') &&
                       typeof approval.instruction_change.changes.prompt === 'string'),
                   evidence:
-                    approval.action === 'NOD_schedule_create' ||
-                    (approval.action === 'NOD_schedule_update' &&
+                    sameAction(approval.action, 'NOD_schedule_create') ||
+                    (sameAction(approval.action, 'NOD_schedule_update') &&
                       typeof approval.instruction_change.changes.prompt === 'string')
                       ? {
                           messages: [],
@@ -1206,10 +1232,10 @@ export async function createApprovals(
       }>(
         `SELECT a.id,a.action,a.turn_id,a.confirmation_message_id,u.source
          FROM approvals a JOIN turns u ON u.id=a.turn_id AND u.owner_id=a.owner_id
-         WHERE a.owner_id=$1 AND a.action IN ('NOD_schedule_pause','NOD_schedule_cancel','NOD_schedule_update')
+         WHERE a.owner_id=$1 AND a.action = ANY($3::text[])
            AND lower(a.args->>'id')=lower($2::text) AND a.status='pending'
          FOR UPDATE OF a`,
-        [ownerId, id],
+        [ownerId, id, scheduleActionSpellings],
       )
     ).rows;
     if (!pending.length) return;
@@ -1309,8 +1335,8 @@ export async function createApprovals(
 
   async function isRetirableScheduleConfirmation(messageId: string) {
     const result = await pool.query(
-      "SELECT 1 FROM approvals WHERE owner_id=$1 AND confirmation_message_id=$2 AND action IN ('NOD_schedule_pause','NOD_schedule_cancel','NOD_schedule_update') LIMIT 1",
-      [ownerId, messageId],
+      'SELECT 1 FROM approvals WHERE owner_id=$1 AND confirmation_message_id=$2 AND action = ANY($3::text[]) LIMIT 1',
+      [ownerId, messageId, scheduleActionSpellings],
     );
     return Boolean(result.rowCount);
   }
@@ -1443,13 +1469,13 @@ export async function grantToolApproval(options: {
     `UPDATE approvals SET status='used', consumed_at=now()
      WHERE id = (
        SELECT id FROM approvals
-       WHERE owner_id=$1 AND action=$2 AND target=$3 AND args_digest=$4 AND status='approved'
+       WHERE owner_id=$1 AND action = ANY($2::text[]) AND target=$3 AND args_digest=$4 AND status='approved'
          AND (expires_at IS NULL OR expires_at > now())
        ORDER BY created_at
        LIMIT 1
        FOR UPDATE SKIP LOCKED)
      RETURNING id, expires_at`,
-    [options.ownerId, options.action, options.target, argsDigest(options.args)],
+    [options.ownerId, actionSpellings(options.action), options.target, argsDigest(options.args)],
   );
   const row = granted.rows[0];
   if (!row) return null;

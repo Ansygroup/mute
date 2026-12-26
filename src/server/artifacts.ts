@@ -3,13 +3,14 @@ import { constants, type Dir } from 'node:fs';
 import { lstat, mkdir, open, opendir, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, posix, resolve } from 'node:path';
 import { pool } from './db.ts';
-import { dataRoot, ownerId } from './config.ts';
+import { dataRoot, ownerId, previousDataRoot } from './config.ts';
 import { transaction } from './transaction.ts';
 import type { Artifact } from '../shared/contracts.ts';
 import { sniffMimeType } from '../shared/file-type.ts';
 import { fileBytes, fileMimeType, fileName } from '../shared/files.ts';
 import type { MessagingAttachment } from '../ports/messaging.ts';
 import { z } from 'zod';
+import { artifactDirectories, ownedArtifactPath } from '../shared/artifact-path.ts';
 import type { Pool, PoolClient } from 'pg';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
@@ -103,6 +104,8 @@ export function createArtifactService(options: {
   database: Pool;
   ownerId: string;
   localRoot: string;
+  /** Roots this install stored files under before a rename. Read from, never written to. */
+  previousRoots?: readonly string[];
 }) {
   if (!options.ownerId) throw new Error('Private file storage is unavailable.');
   const root = resolve(options.localRoot);
@@ -128,17 +131,8 @@ export function createArtifactService(options: {
     }
   }
   const versionLocation = (id: string, version: number) => join(directory, `${id}.${version}`);
-  const ownedPath = (id: string, value: unknown) => {
-    if (typeof value !== 'string') return undefined;
-    for (const base of [location(id), join(legacyDirectory, id)]) {
-      if (value === base) return { path: value, version: 1 };
-      if (value.startsWith(base + '.')) {
-        const suffix = value.slice(base.length + 1);
-        if (/^[1-9][0-9]{0,6}$/.test(suffix)) return { path: value, version: Number(suffix) };
-      }
-    }
-    return undefined;
-  };
+  const ownedDirectories = artifactDirectories(options);
+  const ownedPath = (id: string, value: unknown) => ownedArtifactPath(id, value, ownedDirectories);
   function storagePath(row: Record<string, any>) {
     if (
       !z.uuid().safeParse(row.id).success ||
@@ -741,4 +735,7 @@ export const localArtifacts = createArtifactService({
   database: pool,
   ownerId,
   localRoot: dataRoot,
+  ...(previousDataRoot && previousDataRoot !== dataRoot
+    ? { previousRoots: [previousDataRoot] }
+    : {}),
 });

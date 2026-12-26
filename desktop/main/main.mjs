@@ -88,6 +88,7 @@ import { createChatReadCursorStore } from './chat-read-cursors.mjs';
 import { chromiumFetch } from './chromium-fetch.mjs';
 import { registerArtifactFileHandlers } from './artifact-file-handlers.mjs';
 import { saveArtifactDownload } from './downloads.mjs';
+import { adoptDataRoot, previousDataRoot } from './data-root.mjs';
 import {
   createDesktopLifecycle,
   startRuntimeWakeMonitor,
@@ -194,9 +195,14 @@ if (developmentDataRoot && !isAbsolute(developmentDataRoot))
   throw new Error('The development profile path must be absolute.');
 app.setPath(
   'userData',
-  developmentDataRoot || join(app.getPath('appData'), testInstall ? 'mute Setup Test' : 'Mute'),
+  developmentDataRoot || adoptDataRoot({ appData: app.getPath('appData'), testInstall }),
 );
 const profileRoot = join(app.getPath('userData'), 'profiles', 'local');
+// Told to the runtime so a row written before the rename still opens: the move renames the folder,
+// it does not rewrite the absolute paths those rows hold.
+const previousProfileRoot = developmentDataRoot
+  ? undefined
+  : previousDataRoot({ appData: app.getPath('appData'), testInstall });
 const agentDesktop = app.isPackaged
   ? process.platform === 'darwin'
     ? join(process.resourcesPath, '..', 'Helpers')
@@ -3524,6 +3530,9 @@ async function startEngine({ database, signal }) {
     MUTE_ANALYTICS_ENVIRONMENT: analyticsEnvironment(muteBuild),
     MUTE_PUBLIC_URL: engineOrigin,
     MUTE_DATA_ROOT: profileRoot,
+    ...(previousProfileRoot && previousProfileRoot !== profileRoot
+      ? { MUTE_PREVIOUS_DATA_ROOT: previousProfileRoot }
+      : {}),
     MUTE_WEB_ROOT: join(engineRoot, 'dist', 'web'),
     ...(process.env.MUTE_FEEDBACK_URL === '' ? { MUTE_FEEDBACK_ENABLED: 'false' } : {}),
     ...(tracesToken ? { MUTE_TRACES_TOKEN: tracesToken } : {}),
