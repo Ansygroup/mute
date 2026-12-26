@@ -1127,7 +1127,7 @@
   },
   {
     "path": "src/server/action-presentation.ts",
-    "count": 28,
+    "count": 29,
     "reason": "stored action name: a stored approval or the standing grant is filed under it (+3 other); the command card's branch names the action a command approval is filed as, so the file gains one and the ceiling allows it here rather than in a second entry"
   },
   {
@@ -1419,6 +1419,11 @@
     "path": "tests/approval-card.test.ts",
     "count": 2,
     "reason": "stored action name: the cases name the action the card is raised under"
+  },
+  {
+    "path": "tests/approval-target.test.ts",
+    "count": 2,
+    "reason": "action names the runtime still spells with the old prefix: the mapping is what turns them into a target, so the cases name them as they arrive"
   },
   {
     "path": "tests/approval-titles.test.ts",

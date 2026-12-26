@@ -4324,6 +4324,42 @@ test(
         assert.doesNotMatch(local.presentation.summary, /127\.0\.0\.1|59024/);
       });
 
+      await t.test(
+        'a turn the clock stopped records the stop when its work ignores the abort',
+        async (t) => {
+          /*
+           * The clock is the seam, not an env knob: dependencies.clock exists so a test advances it
+           * instead of waiting out a wall clock, and this case needs the timer to fire while the work
+           * is still parked. Fifty milliseconds is below the gate below, so the clock wins.
+           */
+          const previousClock = dependencies.clock;
+          dependencies.clock = {
+            setTimeout: ((handler: () => void) => setTimeout(handler, 50)) as typeof setTimeout,
+            // The stub carries both halves of the seam: the turn clears this timer in its finally,
+            // and a stub without clearTimeout would leave a real handle behind a fake clock.
+            clearTimeout: ((handle: Parameters<typeof clearTimeout>[0]) =>
+              clearTimeout(handle)) as typeof clearTimeout,
+          };
+          t.after(() => {
+            dependencies.clock = previousClock;
+            release('clock-swallow-abort');
+          });
+          // This prompt's work waits on its gate alone: the abort neither returns it nor throws, so
+          // nothing in the turn can settle the row. Only the clock's own settle can.
+          block('clock-swallow-abort');
+          const stopped = await thread.submitUserMessage('clock-swallow-abort', [], {
+            channel: 'web',
+          });
+          await waitFor(() => Boolean(ran(stopped.turnId)));
+          await waitFor(async () => (await turnStatus(stopped.turnId)) === 'failed', 10_000);
+          const row = (
+            await db.pool.query('SELECT status,stop_cause FROM turns WHERE id=$1', [stopped.turnId])
+          ).rows[0];
+          assert.equal(row.status, 'failed');
+          assert.equal(row.stop_cause, 'limit');
+        },
+      );
+
       await t.test('a queued chat turn sees no message sent after it', async (t) => {
         const approvalId = randomUUID();
         t.after(async () => {
