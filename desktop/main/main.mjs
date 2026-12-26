@@ -24,6 +24,7 @@ import {
 import { createEngineLog } from './engine-log.mjs';
 import { pastWelcome, shouldOpenChatWindow, welcomeTransferStep } from './startup-gate.mjs';
 import { spawn } from 'node:child_process';
+import { watchEventLoop } from './event-loop-watch.mjs';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import {
@@ -378,6 +379,23 @@ let status = {
     needsRuntimeArchive: false,
   },
 };
+
+// The loop is watched from here, where the app's own phase is available to name in the record. A gap
+// means the window did not repaint and clicks did not land while it lasted, which looks like a hang to
+// the person in front of it and looks like nothing in the log. The line names the length and the phase
+// the gap started in, because the phase is what says which call was running. Shutdown diagnostics go
+// to startup.log, not stderr, so an empty stderr is not silence - two attributions went wrong on that
+// reading in one night.
+watchEventLoop({
+  onGap: ({ lateMs, phase, stage }) => {
+    void writeDiagnostic(
+      `The main process was blocked for ${(lateMs / 1000).toFixed(1)}s, so the window could not repaint ` +
+        `or take a click. phase=${phase} stage=${stage}.`,
+      { event: 'event_loop_gap', ms: lateMs },
+    ).catch(() => {});
+  },
+  describe: () => ({ phase: status?.phase ?? 'unknown', stage: status?.stage ?? 'unknown' }),
+});
 const { environmentSecrets } = await import(
   pathToFileURL(join(engineRoot, 'src/shared/environment-secrets.mjs')).href
 );
