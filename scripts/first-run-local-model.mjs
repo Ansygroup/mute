@@ -28,6 +28,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { accessKeyFrom, openBrowser, redactor } from './lib/browser-driver.mjs';
+import { servedModelProblem } from './lib/local-model-answer.mjs';
 
 const argOf = (name, fallback) => {
   const at = process.argv.indexOf(`--${name}`);
@@ -129,9 +130,10 @@ try {
   // The provider that answered, from the server's own call log: the local road's id, not a stub and
   // not a keyed provider.
   const served = await report();
-  say(`reply from ${served.id ?? 'unknown'} in ${repliedAt} ms: ${JSON.stringify(bubble.text)}`);
-  if (served.id && !/mute-local/.test(served.id))
-    throw new Error(`the reply came from ${served.id}, not the model on this computer`);
+  say(`reply from ${served.id ?? '(no model named)'} in ${repliedAt} ms: ${JSON.stringify(bubble.text)}`);
+  // A missing id is a failure, not a pass: the run has to be able to say which provider answered.
+  const answeredBy = servedModelProblem(served.id);
+  if (answeredBy) throw new Error(answeredBy);
 
   writeFileSync(
     path.join(outDir, 'report.json'),
