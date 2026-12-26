@@ -415,7 +415,10 @@ export function stableRequestCache(
       // Whole turn - but doing it silently is not: the request goes out looking normal, is cached
       // On breakpoints this code did not choose, and nothing anywhere records that it happened.
       // One line, with the reason and enough of the request to find it again.
-      if (Array.isArray(request.system) && request.system.filter((b) => b.cache_control).length > 1) {
+      if (
+        Array.isArray(request.system) &&
+        request.system.filter((b) => b.cache_control).length > 1
+      ) {
         const marked = request.system.filter((b) => b.cache_control).length;
         console.log(
           `[cache] skipped turn=${context.turnId ?? '-'} thread=${context.threadId ?? '-'} reason=system-breakpoints system_marked=${marked} system_blocks=${request.system.length} stable_prefixes=${cached.stable?.length ?? 0} owner=${cached.owner ? 'yes' : 'no'} messages=${request.messages.length} retention=${retention}`,

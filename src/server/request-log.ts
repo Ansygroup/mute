@@ -743,7 +743,13 @@ export async function watchCall(
             cache_read_input_tokens?: number;
             cache_creation_input_tokens?: number;
           };
-          message?: { usage?: { input_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number } };
+          message?: {
+            usage?: {
+              input_tokens?: number;
+              cache_read_input_tokens?: number;
+              cache_creation_input_tokens?: number;
+            };
+          };
           candidates?: Array<{
             content?: {
               parts?: Array<{ text?: string; thought?: boolean; functionCall?: { name?: string } }>;
@@ -815,7 +821,15 @@ export async function watchCall(
     callLine(
       host,
       facts,
-      { firstDelta, total: Date.now() - startedAt, outTokens, outChars, inTokens, cacheRead, cacheWrite },
+      {
+        firstDelta,
+        total: Date.now() - startedAt,
+        outTokens,
+        outChars,
+        inTokens,
+        cacheRead,
+        cacheWrite,
+      },
       idx,
     ),
   );

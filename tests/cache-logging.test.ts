@@ -35,8 +35,13 @@ async function callLineFor(body: string): Promise<string> {
     status: 200,
     headers: { 'content-type': 'text/event-stream' },
   });
-  await watchCall(response as never, facts as never, 'host', Date.now(), 1, (line: string) =>
-    void lines.push(line),
+  await watchCall(
+    response as never,
+    facts as never,
+    'host',
+    Date.now(),
+    1,
+    (line: string) => void lines.push(line),
   );
   const line = lines.find((entry) => entry.startsWith('[call]'));
   assert.ok(line, 'the call was never logged');
