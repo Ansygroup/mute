@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   RENDER_CAP_MS,
+  RENDER_GRACE_CEILING_MS,
   RENDER_GRACE_MS,
+  renderGraceMs,
   renderFailureMessage,
   renderVerdict,
   startupRecordLine,
@@ -24,13 +26,13 @@ test('a slow start is waited out while the service has not answered', () => {
 
 test('the grace period starts when the service answers, not when the window opened', () => {
   const openedAt = 0;
-  const listeningAt = 26_300;
+  const listeningAt = 7_000;
   assert.equal(
-    renderVerdict({ listened: true, listeningAt, openedAt, now: 26_300 }).verdict,
+    renderVerdict({ listened: true, listeningAt, openedAt, now: listeningAt }).verdict,
     'wait',
   );
   assert.equal(
-    renderVerdict({ listened: true, listeningAt, openedAt, now: 26_300 + RENDER_GRACE_MS - 1 })
+    renderVerdict({ listened: true, listeningAt, openedAt, now: listeningAt + RENDER_GRACE_MS - 1 })
       .verdict,
     'wait',
   );
@@ -38,11 +40,48 @@ test('the grace period starts when the service answers, not when the window open
     listened: true,
     listeningAt,
     openedAt,
-    now: 26_300 + RENDER_GRACE_MS,
+    now: listeningAt + RENDER_GRACE_MS,
   });
   assert.equal(late.verdict, 'fail');
   assert.equal(late.listened, true);
   assert.equal(late.sinceListeningMs, RENDER_GRACE_MS);
+});
+
+test('a fast machine gets the floor, not two times a short listen', () => {
+  // Seven seconds to listen is a green run; twice that is 14, which would be shorter than the floor.
+  assert.equal(renderGraceMs({ listeningAt: 7_000, openedAt: 0 }), RENDER_GRACE_MS);
+});
+
+test('a slow machine gets twice its own time to listen', () => {
+  // The red run above: 26.3 seconds to listen. Twice it is 52.6, which is what the renderer gets.
+  assert.equal(renderGraceMs({ listeningAt: 26_300, openedAt: 0 }), 52_600);
+  const openedAt = 0;
+  const listeningAt = 26_300;
+  assert.equal(
+    renderVerdict({ listened: true, listeningAt, openedAt, now: listeningAt + 52_599 }).verdict,
+    'wait',
+  );
+  assert.equal(
+    renderVerdict({ listened: true, listeningAt, openedAt, now: listeningAt + 52_600 }).verdict,
+    'fail',
+  );
+});
+
+test('the grace stops scaling at two minutes, however long the listen took', () => {
+  // Nobody tests a nine-minute listen, which is why this case is written down: without the ceiling
+  // that machine would be given eighteen minutes of grace and no verdict at all.
+  assert.equal(renderGraceMs({ listeningAt: 9 * 60_000, openedAt: 0 }), RENDER_GRACE_CEILING_MS);
+  assert.equal(RENDER_GRACE_CEILING_MS, 120_000);
+  const openedAt = 0;
+  const listeningAt = 9 * 60_000;
+  assert.equal(
+    renderVerdict({ listened: true, listeningAt, openedAt, now: listeningAt + 119_999 }).verdict,
+    'wait',
+  );
+  assert.equal(
+    renderVerdict({ listened: true, listeningAt, openedAt, now: listeningAt + 120_000 }).verdict,
+    'fail',
+  );
 });
 
 test('a machine that never answers still fails rather than waiting for ever', () => {
@@ -94,14 +133,21 @@ test('a service that answers late still gets its whole grace period', () => {
     renderVerdict({ listened: true, listeningAt, openedAt, now: 600_000 }).verdict,
     'wait',
   );
+  // A nine-minute listen scales to eighteen, which the ceiling cuts to two minutes: the point of
+  // this case is that the grace starts at the answer and is not shortened by the cap, not that it is
+  // thirty seconds, because the grace now follows the machine.
+  assert.equal(
+    renderVerdict({ listened: true, listeningAt, openedAt, now: listeningAt + 119_999 }).verdict,
+    'wait',
+  );
   const late = renderVerdict({
     listened: true,
     listeningAt,
     openedAt,
-    now: listeningAt + RENDER_GRACE_MS,
+    now: listeningAt + RENDER_GRACE_CEILING_MS,
   });
   assert.equal(late.verdict, 'fail');
-  assert.equal(late.sinceListeningMs, RENDER_GRACE_MS);
+  assert.equal(late.sinceListeningMs, RENDER_GRACE_CEILING_MS);
 });
 
 test('each failure states the interval it is about', () => {
