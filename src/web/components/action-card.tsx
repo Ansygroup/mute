@@ -151,7 +151,49 @@ function ApprovalStatus({
   );
 }
 
-function UncertainNote({ app }: { app: string }) {
+/* What the owner found when he checked an action Mute could not confirm, in his own act. */
+function ResolvedNote({ resolution }: { resolution: NonNullable<MessageApproval['resolution']> }) {
+  return (
+    <div className="action-card-note" role="status">
+      <p className="action-card-note-title">
+        <AlertCircle size={16} aria-hidden="true" />
+        {resolution.outcome === 'ran' ? 'It ran' : 'It did not run'}
+      </p>
+      <p>
+        {resolution.outcome === 'ran'
+          ? 'You checked, and it went out. Mute will not ask for it again.'
+          : 'You checked, and it did not happen. Ask for it again when you want it, and Mute will ask you first.'}
+        {resolution.note ? ` You noted: ${resolution.note}` : ''}
+      </p>
+    </div>
+  );
+}
+
+function UncertainNote({
+  app,
+  onResolve,
+  disabled = false,
+}: {
+  app: string;
+  onResolve?: ResolveAnswer;
+  disabled?: boolean;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [written, setWritten] = useState<'ran' | 'did_not_run' | null>(null);
+  async function record(outcome: 'ran' | 'did_not_run') {
+    if (!onResolve || busy || disabled) return;
+    setBusy(true);
+    setError('');
+    try {
+      if (await onResolve(outcome)) setWritten(outcome);
+      else setError('That could not be saved. Try again.');
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <div className="action-card-note" role="status">
       <p className="action-card-note-title">
@@ -162,14 +204,60 @@ function UncertainNote({ app }: { app: string }) {
         {app || 'The app'} didn’t confirm it, and Mute won’t retry it. Check {app || 'the app'}{' '}
         before trying again.
       </p>
+      {onResolve && !written && (
+        <>
+          <div className="action-card-actions">
+            <Button
+              type="button"
+              variant="ghost"
+              aria-disabled={busy || disabled}
+              onClick={() => void record('did_not_run')}
+            >
+              It did not run
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              aria-disabled={busy || disabled}
+              onClick={() => void record('ran')}
+            >
+              It ran
+            </Button>
+          </div>
+          {/*
+            The one thing this must not read as: a yes. Saying it did not run records what he found
+            and nothing else, and the next attempt still asks him first.
+          */}
+          <p className="action-card-hint">
+            This only records what you found. It does not approve the action again: Mute asks you
+            first.
+          </p>
+        </>
+      )}
+      {written && (
+        <p className="action-card-hint">
+          {written === 'ran'
+            ? 'Recorded: it ran. Mute will not ask for it again.'
+            : 'Recorded: it did not run. Ask for it again when you want it.'}
+        </p>
+      )}
+      {error && (
+        <p className="action-card-error" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
+
+/** What the owner found when he checked: the only two facts a card may write. */
+export type ResolveAnswer = (outcome: 'ran' | 'did_not_run') => Promise<boolean>;
 
 interface ApprovalProps {
   approval: MessageApproval;
   disabled?: boolean;
   onAnswer?: Answer;
+  onResolve?: ResolveAnswer;
   onStopTask?(): Promise<void>;
   taskStopped?: boolean;
   children: ReactNode;
@@ -183,6 +271,7 @@ export function ApprovalChoiceCard({
   approval,
   disabled = false,
   onAnswer,
+  onResolve,
   onStopTask,
   taskStopped = false,
   children,
@@ -271,7 +360,12 @@ export function ApprovalChoiceCard({
           </p>
         </div>
       )}
-      {state === 'uncertain' && <UncertainNote app={approval.app} />}
+      {state === 'uncertain' && (
+        <UncertainNote app={approval.app} onResolve={onResolve} disabled={disabled} />
+      )}
+      {state === 'resolved' && approval.resolution && (
+        <ResolvedNote resolution={approval.resolution} />
+      )}
       {approval.failure && (
         <div className="choice-card-footer">
           <p className="choice-card-error" role="alert">
@@ -290,7 +384,13 @@ export function ApprovalChoiceCard({
   );
 }
 
-export function ApprovalCard({ approval, disabled = false, onAnswer, children }: ApprovalProps) {
+export function ApprovalCard({
+  approval,
+  disabled = false,
+  onAnswer,
+  onResolve,
+  children,
+}: ApprovalProps) {
   const { state, locked, error, answer } = useApproval(approval, disabled, onAnswer);
   const verb = approval.title.split(' ')[0] || 'Approve';
   const refusal = declineLabel(approval);
@@ -326,7 +426,7 @@ export function ApprovalCard({ approval, disabled = false, onAnswer, children }:
             </Button>
           </div>
         ) : state === 'uncertain' ? (
-          <UncertainNote app={approval.app} />
+          <UncertainNote app={approval.app} onResolve={onResolve} disabled={disabled} />
         ) : (
           <div className="action-card-footer">
             <ApprovalStatus

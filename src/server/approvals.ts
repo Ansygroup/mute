@@ -14,6 +14,7 @@ import {
   type TurnSource,
 } from './thread.ts';
 import { appConfirmation } from '../ports/agent.ts';
+import type { ResolutionOutcome } from '../shared/approval-resolution.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
 import { localTimestamp } from '../shared/date-locale.ts';
 import { lockKey, locksTable } from './locks.ts';
@@ -544,7 +545,8 @@ export async function createApprovals(
             await client.query(
               `SELECT 1 FROM approvals a JOIN approvals original ON original.id=$1 AND original.owner_id=a.owner_id AND original.thread_id=a.thread_id
                WHERE a.owner_id=$2 AND a.source_message_id=original.source_message_id AND a.action=original.action AND a.args=original.args
-                 AND a.status NOT IN ('completed','expired') LIMIT 1`,
+                 AND a.status NOT IN ('completed','expired')
+                 AND NOT (a.status='resolved' AND a.resolved_outcome='did_not_run') LIMIT 1`,
               [renewal.id, ownerId],
             )
           ).rowCount
@@ -1564,4 +1566,27 @@ export async function askCommandApproval(options: {
     payload: `command: ${commandLine(options.command)}`,
   });
   return true;
+}
+
+/*
+ * What the owner found when he checked an action whose outcome Mute could not confirm.
+ *
+ * Only an `uncertain` row can be resolved: the other states are facts Mute already has. The row is
+ * never granted afterwards whatever he says - `grantToolApproval` only matches `approved` - so a
+ * resolution that says it did not run allows the action to be asked for again, and the next attempt
+ * still needs a fresh yes.
+ */
+export async function resolveUncertainApproval(options: {
+  pool: import('pg').Pool;
+  ownerId: string;
+  id: string;
+  outcome: ResolutionOutcome;
+  note?: string;
+}): Promise<boolean> {
+  const resolved = await options.pool.query(
+    `UPDATE approvals SET status='resolved',resolved_at=now(),resolved_outcome=$3,resolved_note=$4
+      WHERE id=$1 AND owner_id=$2 AND status='uncertain'`,
+    [options.id, options.ownerId, options.outcome, options.note?.trim() || null],
+  );
+  return (resolved.rowCount ?? 0) > 0;
 }
