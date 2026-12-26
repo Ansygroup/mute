@@ -305,6 +305,16 @@ export async function openBrowser({
 
   const cdp = await Cdp.open(port, browserPath);
 
+  /*
+   * The document the page is showing, from the browser's own navigation events, declared before the
+   * page chooser that reads it: a `let` below the closure is a ReferenceError at the first
+   * openBrowser({ attachTo }), which is every Windows run, not a guard that reads false.
+   */
+  let documentUrl = '';
+  cdp.on('Page.frameNavigated', (params) => {
+    if (params?.frame?.parentId) return;
+    documentUrl = String(params?.frame?.url ?? '');
+  });
   // The page can go away under the session: run 50688172756 lost it five seconds after the runtime
   // Was ready. Wait for a page to exist, and let evaluate re-attach once if the session vanishes.
   const appPage = async () => {
@@ -418,18 +428,6 @@ export async function openBrowser({
   let contexts = 0;
   cdp.on('Runtime.executionContextCreated', () => {
     contexts += 1;
-  });
-  /*
-   * The document the page is showing, from the browser's own navigation events. A context that exists
-   * in an `about:blank` document has no base URL, so anything the page does with a relative path -
-   * `fetch('/api/state')` among them - fails there with `Failed to parse URL`. Measured 2026-12-26 in
-   * live-turn: clear-composer reported the right circle and editor, then the page's own fetch failed
-   * thirty seconds later, and the line named the fetch rather than the document it ran in.
-   */
-  let documentUrl = '';
-  cdp.on('Page.frameNavigated', (params) => {
-    if (params?.frame?.parentId) return;
-    documentUrl = String(params?.frame?.url ?? '');
   });
   cdp.on('Runtime.consoleAPICalled', (params) => {
     const line = `${params.type}: ${(params.args ?? [])
