@@ -7,6 +7,7 @@ import {
   speaksEnglish,
 } from '../src/providers/local-tts/english.ts';
 import { resample, toWav } from '../src/providers/local-tts/engine.ts';
+import { voiceFor } from '../src/providers/local-tts/index.ts';
 
 test('a reply is spoken by the voice that can say it', () => {
   // Arabic stays with the Arabic voice, which already rewrites a Latin word inside it.
@@ -56,4 +57,20 @@ test('a voice trained at another rate still speaks in the one format a reply is 
   const wav = toWav(up, 24_000);
   assert.equal(wav.readUInt32LE(24), 24_000);
   assert.equal(wav.length, 44 + up.length * 2);
+});
+
+test('the voice a person picked is the voice that speaks, whatever the script says', () => {
+  // The defect this closes: the caller passed the choice and the receiver ignored it, so picking
+  // Standard Arabic read a mixed reply's English sentences in a second voice, and picking English
+  // produced audio identical to picking Arabic. The two choices must route differently on the same
+  // text, which is the only assertion that catches a picker that does nothing.
+  const englishSentence = 'I will call you tomorrow.';
+  const arabicSentence = 'هكلمك بكرة الصبح.';
+  assert.equal(voiceFor(englishSentence, { voice: 'local:ar-msa' }), 'arabic');
+  assert.equal(voiceFor(englishSentence, { voice: 'local:en-us' }), 'english');
+  assert.equal(voiceFor(arabicSentence, { voice: 'local:ar-msa' }), 'arabic');
+  assert.equal(voiceFor(arabicSentence, { voice: 'local:en-us' }), 'english');
+  // With no choice made, the script decides - the default path, unchanged.
+  assert.equal(voiceFor(englishSentence), 'english');
+  assert.equal(voiceFor(arabicSentence), 'arabic');
 });

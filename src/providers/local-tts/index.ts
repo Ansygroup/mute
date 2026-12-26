@@ -30,6 +30,19 @@ export interface LocalVoiceOptions {
   transcription?: SpeechProvider & Partial<LocalSpeechControls>;
 }
 
+/*
+ * Which voice says one piece of a reply. The owner's choice comes first: `voice` is what the caller
+ * passes when a person picked a voice in the settings, and ignoring it made the picker do nothing -
+ * Standard Arabic read a mixed reply's English sentences in a second voice, and picking English
+ * produced the same audio as picking Arabic. The script decides only when nobody chose, which is the
+ * default path.
+ */
+export function voiceFor(piece: string, options?: SpeechSynthesisOptions): 'arabic' | 'english' {
+  if (options?.voice === ENGLISH_VOICE_ID) return 'english';
+  if (options?.voice === VOICE_ID) return 'arabic';
+  return speaksEnglish(piece) ? 'english' : 'arabic';
+}
+
 export function createLocalVoice(options: LocalVoiceOptions = {}): SpeechProvider &
   LocalSpeechControls & {
     synthesizeStream(
@@ -120,15 +133,21 @@ export function createLocalVoice(options: LocalVoiceOptions = {}): SpeechProvide
     text: string,
     signal?: AbortSignal,
     _report?: (usage: ProviderUsageEvent) => void,
-    _options?: SpeechSynthesisOptions,
+    options?: SpeechSynthesisOptions,
   ): AsyncGenerator<SpeechStreamChunk> {
-    // One reply can hold both languages: an Arabic sentence with an English name in it, then
-    // A sentence that is English. The voice is chosen per piece by the script that carries
-    // It, so the listener hears each in the voice that can actually say it, and the pieces
-    // Arrive in the one format a reply is joined in.
+    /*
+     * The owner's choice comes first. `SpeechSynthesisOptions.voice` is what the caller passes when
+     * a person picked a voice in the settings, and it used to be ignored here - so picking Standard
+     * Arabic read the English sentences of a mixed reply in a second voice, and picking English
+     * produced the same audio as picking Arabic. A picker that does nothing is worse than no
+     * picker: it looks like a setting and it is not one.
+     *
+     * The script decides only when there is no choice to honour, which is the default path: one
+     * reply can hold both languages, and then the listener hears each in the voice that can say it.
+     */
     for (const piece of speechChunks(text)) {
       signal?.throwIfAborted();
-      if (speaksEnglish(piece)) {
+      if (voiceFor(piece, options) === 'english') {
         const voice = await englishReady(signal);
         yield {
           bytes: await voice.say(piece, signal),
