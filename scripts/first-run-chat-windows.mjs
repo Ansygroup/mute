@@ -489,11 +489,29 @@ try {
    * window's reader cannot name these screens. Press the same controls the Linux first-run check
    * presses, in the same order, and wait for the composer after each one.
    */
-  for (const label of ['Get started', 'Skip for now', 'Not now']) {
-    if (await browser.composer()) break;
-    await browser.clickText(label).catch(() => {});
-    for (let attempt = 0; attempt < 50 && !(await browser.composer()); attempt += 1)
-      await new Promise((resolve) => setTimeout(resolve, 100));
+  /*
+   * #63 reached the app's own onboarding and stopped there: the page read "I need a key to answer"
+   * with "Connected to Free tier" under it, which is the model step with the free tier connected and
+   * its Continue button live (src/web/pages/onboarding/steps/brain.tsx:845-863 - the skip is
+   * "Continue without a model" only while nothing is connected, and the footer's own next label is
+   * "Continue", or "Start chatting" on the last step). The three presses above are the welcome
+   * steps; these are the step after them.
+   */
+  const onboardingPresses = [
+    'Get started',
+    'Skip for now',
+    'Not now',
+    'Continue',
+    'Continue without a model',
+    'Start chatting',
+  ];
+  for (let pass = 0; pass < 2 && !(await browser.composer()); pass += 1) {
+    for (const label of onboardingPresses) {
+      if (await browser.composer()) break;
+      await browser.clickText(label).catch(() => {});
+      for (let attempt = 0; attempt < 30 && !(await browser.composer()); attempt += 1)
+        await new Promise((resolve) => setTimeout(resolve, 100));
+    }
   }
   if (await browser.composer()) say('the app walked its own onboarding to the chat');
   if (!(await browser.composer())) {
