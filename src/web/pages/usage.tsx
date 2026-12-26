@@ -632,7 +632,7 @@ function TrustRow({
         <span className="vault-use-text">
           <b>{entry.title}</b>
           <span className={entry.error ? 'is-error' : undefined}>
-            {[formatTime(entry.at, format), label, entry.error ?? changes.join(', ')]
+            {[formatTime(entry.at, format), label, entry.error ?? entry.note ?? changes.join(', ')]
               .filter(Boolean)
               .join(' · ')}
           </span>
