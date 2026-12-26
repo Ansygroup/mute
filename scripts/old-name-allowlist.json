@@ -1132,8 +1132,8 @@
   },
   {
     "path": "src/server/action-presentation.ts",
-    "count": 27,
-    "reason": "stored action name: a stored approval or the standing grant is filed under it (+3 other)"
+    "count": 28,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it (+3 other); the command card's branch names the action a command approval is filed as, so the file gains one and the ceiling allows it here rather than in a second entry"
   },
   {
     "path": "src/server/activity-log.ts",
@@ -1192,7 +1192,7 @@
   },
   {
     "path": "src/server/composition.ts",
-    "count": 42,
+    "count": 43,
     "reason": "stored action name: a stored approval or the standing grant is filed under it"
   },
   {
@@ -1346,6 +1346,11 @@
     "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
   },
   {
+    "path": "src/shared/command-approval.ts",
+    "count": 2,
+    "reason": "stored action name: the approval row for a command is filed under the same action the rules page uses, so the two cannot drift"
+  },
+  {
     "path": "src/shared/conversation-style.ts",
     "count": 1,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
@@ -1411,6 +1416,11 @@
     "reason": "stored settings or analytics key: needs a migration (+10 other)"
   },
   {
+    "path": "tests/approval-card.test.ts",
+    "count": 2,
+    "reason": "stored action name: the cases name the action the card is raised under"
+  },
+  {
     "path": "tests/approval-titles.test.ts",
     "count": 11,
     "reason": "stored action name: a stored approval or the standing grant is filed under it (+4 other)"
@@ -1459,6 +1469,21 @@
     "path": "tests/channels.test.ts",
     "count": 34,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+12 other)"
+  },
+  {
+    "path": "tests/command-approval-card.test.ts",
+    "count": 3,
+    "reason": "stored action name: the card case names the action it reads"
+  },
+  {
+    "path": "tests/command-approval.test.ts",
+    "count": 1,
+    "reason": "stored action name: the row helper files its fixture under the same action the app stores"
+  },
+  {
+    "path": "tests/command-ask-rule.test.ts",
+    "count": 1,
+    "reason": "the case asserts the old tool name cannot come back into the owner-facing sentence, so it has to write the old name once to look for it; renaming it would delete the guard"
   },
   {
     "path": "tests/computer-readiness.test.ts",
