@@ -24,7 +24,7 @@ jobs:
 
       - name: Scan the local filesystem with Grype
         id: scan
-        uses: anchore/scan-action@2ff90634206ec3a0d55ccff45a04e25b0d0da5cb
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6
         with:
           path: '.'
           # Fail only on a vulnerability somebody can actually fix, at high or worse. A scanner
