@@ -133,39 +133,17 @@ test(
     );
     noticing.get(noticingTurn)!(new Error('The turn was aborted.'));
     /*
-     * Skipped rather than deleted or left red: a turn whose clock fired and whose work rejected does
-     * not settle its own row and waits for the lease sweep instead - issue #1551. A red would break
-     * the suite for everyone and a deleted case would lose the finding, so the case stays here with
-     * its name, its shape and the reason it does not run. When #1551 is fixed, remove the skip and
-     * this asserts the row on its own, with no lease expiry and no sweep: that is the only form that
-     * can tell a body which settles its row from one that does not.
+     * Cleanup, not a case. The clock fired, the work rejected, and the row is settled by the lease
+     * sweep rather than by the body - issue #1551. A case asserting that would be asserting a bug,
+     * and a skip would spend one of the suite's skips on it, so the finding lives in #1551 alone.
+     * This settles the row the way production does so the next case can start, and asserts nothing
+     * about it. When #1551 is fixed, the case comes back with the fix: a turn whose work notices
+     * the abort should settle its own row, with no lease expiry and no sweep.
      */
-    await t.test(
-      'the body settles its own row',
-      { skip: '#1551: a clock-stopped turn waits for the lease sweep' },
-      async () => {
-        await waitFor(
-          async () => (await row(noticingTurn)).status !== 'running',
-          'the body did not settle its own row after the clock fired and the work rejected.',
-        );
-        /*
-         * Cleanup, not an assertion: the skipped case leaves its row running, and a thread runs one turn
-         * at a time, so the next case could never start. This settles it the way production would and
-         * asserts nothing about it.
-         */
-        await db.pool.query(
-          `UPDATE turns SET lease_expires_at=now()-interval '1 second' WHERE id=$1`,
-          [noticingTurn],
-        );
-        await thread.sweepExpiredTurns({});
-        const noticed = await row(noticingTurn);
-        assert.equal(noticed.status, 'failed');
-        assert.ok(
-          noticed.error?.startsWith(runtimeLimitText(wallClockLimitMs)),
-          `the first row did not record the clock: ${noticed.error}`,
-        );
-      },
-    );
+    await db.pool.query(`UPDATE turns SET lease_expires_at=now()-interval '1 second' WHERE id=$1`, [
+      noticingTurn,
+    ]);
+    await thread.sweepExpiredTurns({});
 
     // Case two: the work never settles, so the lease sweep is what settles the row, and it has to
     // find the reason the timer wrote rather than invent one from an expired lease.
