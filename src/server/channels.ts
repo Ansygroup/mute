@@ -39,6 +39,32 @@ import { pendingAnswerChoicesSql } from './answer-choices.ts';
 const replyCommand = /^\/(memory|context|usage)(?:@[A-Za-z0-9_]+)?$/i;
 const taskCommand = /^\/(tasks|status|stop|clear)(?:@[A-Za-z0-9_]+)?$/i;
 
+export type TaskCommand = 'tasks' | 'status' | 'stop' | 'clear';
+
+// Arabic whole-message aliases for the task commands above, so the owner can
+// type ورّيني / وقّف / الحالة instead of a slash command. Exact match only,
+// after dropping diacritics/tatweel and folding hamza/ة spellings: a sentence
+// that merely contains one of these words stays an ordinary message.
+const arabicTaskCommands: Record<string, TaskCommand> = {
+  وريني: 'tasks',
+  وقف: 'stop',
+  الحاله: 'status',
+};
+
+export function taskCommandOf(text: string): TaskCommand | undefined {
+  const trimmed = text.trim();
+  const slash = taskCommand.exec(trimmed)?.[1]?.toLowerCase();
+  if (slash) return slash as TaskCommand;
+  const folded = trimmed
+    .replace(/^\//, '')
+    .replace(/[ً-ٰٟـ]/g, '')
+    .replace(/[إأآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/[.؟?!…]+$/, '')
+    .trim();
+  return arabicTaskCommands[folded];
+}
+
 export type ChannelPresentation =
   | {
       kind: 'delivery';
@@ -1218,8 +1244,7 @@ export async function createChannels(pool: Pool, options: ChannelOptions) {
         : false;
     const command =
       !pending.attachments?.length && options.taskCommand
-        ? (taskCommand.exec(pending.text.trim())?.[1]?.toLowerCase() as
-            'tasks' | 'status' | 'stop' | 'clear' | undefined)
+        ? taskCommandOf(pending.text)
         : undefined;
     const retiredAnswer =
       permittedBeforeAnswer && retiredBeforeAnswer && hiddenBeforeAnswer && !command
