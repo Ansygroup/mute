@@ -465,10 +465,22 @@ export async function openBrowser({
       const said = String(error?.message);
       const replaced = /Session with given id not found/.test(said) || /timed out/.test(said);
       if (!attachTo || !replaced) throw error;
+      /*
+       * One re-attach, one retry, and no loop: the retry is not wrapped in this recovery, so a second
+       * failure ends the call. The 250 ms is a guess rather than a measurement - a short pause so the
+       * page that replaced the context has one to attach to - and the retry against a fresh context is
+       * what does the work, not the pause.
+       */
       await new Promise((resolve) => setTimeout(resolve, 250));
-      await attach(await appPage());
-      await enable();
-      result = await run();
+      try {
+        await attach(await appPage());
+        await enable();
+        result = await run();
+      } catch {
+        // The first error describes the fault; the retry's is a symptom of it, so it is the first one
+        // that is reported.
+        throw error;
+      }
     }
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.text ?? 'evaluate failed');
     return result.result.value;
