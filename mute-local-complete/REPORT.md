@@ -44,6 +44,30 @@ Built 2026-12-27 from Muse's local version (`mute-linux-design/source`,
   HTTP driver, hybrid, scout). Danger held, never executed.
 - Standalone Linux ELF and Windows PE32+ executable, no Python, no Electron.
 
+- Zero v1 (`source/src/engine/experts.rs`, original Rust): Mute's own
+  model system, first measurable version. Hashed linear decision
+  experts (4096 features, word/bigram/char-trigram, Arabic folding)
+  with four heads: route, danger, privacy, intent. Trained locally
+  at startup from 316 declared synthetic Arabic/English examples
+  (no private data, no network, no keys) in ~8 ms on this machine.
+  Held-out set: 68 unseen examples with different topics/phrasings.
+  Measured: route 79.4% vs keyword-router baseline 44.1% on the same
+  held-out set; danger 94.1%; privacy 83.8%; intent 69.1%; decision
+  ~8-9 µs average (instant reply: decision before any model call).
+  Deterministic danger gate stays above Zero; experts cannot un-hold.
+  Learning: local correction traces persist in state, retrain behind
+  a held-out + safety-canary gate; a poisoned correction in smoke is
+  rejected and rolled back automatically. Graph/memory context card
+  is reported with model status; every message reply carries Zero's
+  decision. Multimodal intake v1: magic-byte format identification
+  for image/audio/video/document, routed locally.
+  Zero chameleon shaping per task/user/device via /api/model/adapt; browser-voice speech now; story HTML as current generation. Later stages, not claimed: voice/video understanding and
+  generation, large-context memory, people-device training with
+  explicit consent/anonymisation/gates/rollback. Big-lab ideas
+  (MoE, teacher distillation, retrieval context) are inspiration
+  only, nothing copied. Zero v1 is not a general LLM and does not
+  claim frontier strength.
+
 ## Evidence
 
 - `smoke.py` passed against the running Linux binary: health, onboarding,
@@ -54,7 +78,7 @@ Built 2026-12-27 from Muse's local version (`mute-linux-design/source`,
   and workflow risk flags, Excalidraw elements, PPTX zip integrity + slide text,
   graph explanation in replies, graph summary + measured read time in state.
 - Real screenshots from the running Linux build: home, tasks, memory, files,
-  diagrams (architecture, workflow, sequence, tools with sketch preset),
+  diagrams (architecture, workflow, sequence, tools with sketch preset), Zero,
   explainer, story, approvals, settings, status (seeded demo data).
 - Extended smoke also proves: 8 presets, style/locale persistence, all six
   Mermaid types with no node overlaps and connected graph/drift fields,

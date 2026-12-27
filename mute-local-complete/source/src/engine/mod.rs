@@ -4,6 +4,7 @@
 
 pub mod cache;
 pub mod diagram;
+pub mod experts;
 pub mod diagram_extra;
 pub mod graph;
 pub mod channel;

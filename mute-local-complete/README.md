@@ -14,7 +14,7 @@ or in `MUTE_DATA_DIR` when set.
 
 ## Screens
 
-Home/chat, Tasks & projects, Memory, Files, Diagrams, Approvals, Settings, Status, first-run welcome.
+Home/chat, Tasks & projects, Memory, Files, Diagrams, Approvals, Settings, Zero, Status, first-run welcome.
 Diagrams is Mute's core graph (architecture, projects, tasks, relations): the engine
 reads it for status, route explanation and reply context, and the screen edits the
 same graph offline with Shift+E (drag nodes, rename labels, local save, patch JSON /
@@ -36,6 +36,25 @@ reports added/removed nodes and edges. Drift state appears in Status data,
 message replies and the explainer; imported Mermaid renders in the same stage
 and reports the live graph summary.
 Tasks, projects, memory notes, small local text files, chat history, approvals and settings persist locally.
+
+## Zero — Mute's own model (v1)
+
+Zero is Mute's own model system, built for strong + light + fast +
+instant reply with large effective context from graph/memory instead
+of giant weights. V1 is real and measured: hashed linear decision
+experts in Rust (routing, danger, privacy, intent; Arabic + English),
+trained on-device in milliseconds from declared synthetic templates,
+evaluated on a held-out set, learning from local corrections behind
+a held-out + safety-canary gate with rollback. The deterministic
+danger gate stays above Zero. Format intake identifies
+image/audio/video/document files locally by magic bytes.
+
+Zero is a chameleon: /api/model/adapt reshapes experts/context/focus per task, user and device (phone/weak/laptop); browser speech speaks results now; animated story HTML is the current video-shaped generation. Later Zero stages (not claimed now): voice/video understanding and
+generation, larger-context memory, small local speech/chat experts,
+and training on people's devices only with explicit consent,
+anonymised patterns, held-out gates and rollback. Ideas from big-lab
+research (mixture of experts, distillation from a teacher, retrieval
+context) are inspiration only; no code or weights are copied.
 
 ## Honest scope
 

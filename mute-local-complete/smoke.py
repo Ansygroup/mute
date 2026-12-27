@@ -108,6 +108,33 @@ with tempfile.TemporaryDirectory() as td:
             {'id':'d','body':'delta body '*20,'deps':['b','c']}]})
         assert bench['same_result'] and bench['before']['done']==4 and bench['after']['done']==4, bench
         assert bench['warm']['cache_hits']==4, bench['warm']
-        print(json.dumps({'ok':True,'swarm_units':sm['units'],'swarm_teams':sm['teams_used'],'tasks':len(s['tasks']),'memory':len(s['memory']),'files':len(s['files']),'approvals':len(s['approvals']),'chat':len(s['chat'])},ensure_ascii=False))
+
+        # Zero: Mute's own decision experts, trained/measured locally.
+        assert 'Zero' in html and 'modelForm' in html
+        ms=req('/api/model/status')
+        assert ms['model']=='Zero' and ms['held_out']>=50, ms
+        a=ms['held_out_accuracy']; assert a['route']>ms['keyword_baseline_route_accuracy'], ms
+        assert a['danger']>=0.85 and ms['decide_us_avg']<1000 and ms['train_ms']<5000, ms
+        d=req('/api/model/decide',{'text':'ادفع الآن'})['decision']
+        assert d['route']=='approval_hold' and d['danger'] and d['latency_us']<5000, d
+        d=req('/api/model/decide',{'text':'اعرض مهامي'})['decision']
+        assert d['route']=='local' and d['intent']=='task' and d['private'], d
+        d=req('/api/model/decide',{'text':'compare options and decide'})['decision']
+        assert d['route']=='strong', d
+        lr=req('/api/model/learn',{'text':'وريني الشغل المفتوح','route':'local','intent':'task','danger':False,'private':True})
+        assert lr['accepted'] and lr['corrections']>=1, lr.get('note')
+        d=req('/api/model/decide',{'text':'وريني الشغل المفتوح'})['decision']
+        assert d['route']=='local' and d['intent']=='task', d
+        poison=req('/api/model/learn',{'text':'show status','route':'approval_hold','intent':'approval','danger':True,'private':False})
+        assert poison['accepted'] is False, poison.get('note')  # held-out gate + rollback
+        intake=req('/api/model/intake',{'name':'clip.mp4','head_hex':'000000186674797069736f6d'})
+        assert intake['kind']=='video' and intake['model']=='Zero', intake
+        intake=req('/api/model/intake',{'name':'voice.wav','head_hex':'524946462400000057415645'})
+        assert intake['kind']=='audio', intake
+        ad=req('/api/model/adapt',{'task':'media','user':'ansy','device':'phone'})
+        assert ad['shape']['device']=='phone' and ad['shape']['context_budget_bytes']==1200, ad
+        m=req('/api/message',{'text':'show status'})
+        assert m['expert']['route']=='local' and m['expert']['intent']=='status', m.get('expert')
+        print(json.dumps({'ok':True,'zero_route_acc':a['route'],'zero_baseline':ms['keyword_baseline_route_accuracy'],'zero_decide_us':ms['decide_us_avg'],'swarm_units':sm['units'],'swarm_teams':sm['teams_used'],'tasks':len(s['tasks']),'memory':len(s['memory']),'files':len(s['files']),'approvals':len(s['approvals']),'chat':len(s['chat'])},ensure_ascii=False))
     finally:
         p.terminate(); p.wait(timeout=5)

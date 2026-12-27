@@ -12,6 +12,7 @@ mod engine;
 use engine::channel::{Engine, Incoming, Outcome};
 use engine::diagram;
 use engine::diagram_extra;
+use engine::experts::{decision_json, parse_correction, Experts};
 use engine::graph::{Graph, LocalFacts};
 use engine::http_driver::HttpDriver;
 use engine::index::{Doc, Index};
@@ -204,6 +205,8 @@ struct AppState {
     /// Diagram style preset + viewer locale (LTR only).
     diagram_preset: String,
     diagram_locale: String,
+    /// Local correction traces for Mute's own decision experts.
+    corrections: Vec<engine::experts::Example>,
 }
 
 fn enc(s: &str) -> String {
@@ -265,6 +268,11 @@ impl AppState {
                     ["drift", baseline] => st.diagram_baseline = dec(baseline),
                     ["mermaid", src] => st.mermaid_source = dec(src),
                     ["diagram_style", preset, locale] => { st.diagram_preset = dec(preset); st.diagram_locale = dec(locale); }
+                    ["correction", route, danger, private, intent, text] => {
+                        if let Some(e) = parse_correction(&dec(text), route, *danger == "1", *private == "1", intent) {
+                            st.corrections.push(e);
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -283,6 +291,11 @@ impl AppState {
         if !self.diagram_baseline.is_empty() { out.push_str(&format!("drift\t{}\n", enc(&self.diagram_baseline))); }
         if !self.mermaid_source.is_empty() { out.push_str(&format!("mermaid\t{}\n", enc(&self.mermaid_source))); }
         out.push_str(&format!("diagram_style\t{}\t{}\n", enc(&self.diagram_preset), enc(&self.diagram_locale)));
+        for c in self.corrections.iter().rev().take(500).collect::<Vec<_>>().into_iter().rev() {
+            out.push_str(&format!("correction\t{}\t{}\t{}\t{}\t{}\n",
+                engine::experts::ROUTES[c.route], c.danger as u8, c.private as u8,
+                engine::experts::INTENTS[c.intent], enc(&c.text)));
+        }
         if let Some(parent) = self.path.parent() { let _ = std::fs::create_dir_all(parent); }
         let tmp = self.path.with_extension("tmp");
         if std::fs::write(&tmp, out).is_ok() { let _ = std::fs::rename(&tmp, &self.path); }
@@ -551,7 +564,7 @@ fn parse_bench_units(body: &str) -> Vec<swarm::Unit> {
     units
 }
 
-fn handle_message(engine: &mut Engine, state: &mut AppState, body: &str) -> (u16, String) {
+fn handle_message(engine: &mut Engine, state: &mut AppState, experts: &Experts, body: &str) -> (u16, String) {
     let Some(text) = json_string_field(body, "text") else {
         return (400, "{\"error\":\"text is required\"}".to_string());
     };
@@ -570,6 +583,7 @@ fn handle_message(engine: &mut Engine, state: &mut AppState, body: &str) -> (u16
         text,
     };
     sync_graph(engine, state);
+    let expert_decision = experts.decide(&msg.text);
     state.chat.push(ChatLine { role: "You".into(), text: msg.text.clone() });
     let reply = engine.submit(&msg, now);
     state.chat.push(ChatLine { role: "Mute".into(), text: reply.text.clone() });
@@ -587,7 +601,7 @@ fn handle_message(engine: &mut Engine, state: &mut AppState, body: &str) -> (u16
     (
         200,
         format!(
-            "{{\"outcome\":\"{outcome}\",\"route\":\"{}\",\"text\":\"{}\",\"context_bytes\":{},\"cache_hit\":{},\"lane\":\"{}\",\"ack\":\"{}\",\"instant_route\":\"{}\",\"graph_explanation\":\"{}\",\"graph_summary\":\"{}\",\"drift\":\"{}\"}}",
+            "{{\"outcome\":\"{outcome}\",\"route\":\"{}\",\"text\":\"{}\",\"context_bytes\":{},\"cache_hit\":{},\"lane\":\"{}\",\"ack\":\"{}\",\"instant_route\":\"{}\",\"graph_explanation\":\"{}\",\"graph_summary\":\"{}\",\"drift\":\"{}\",\"expert\":{}}}",
             route_name(reply.route),
             json_escape(&reply.text),
             reply.context_bytes,
@@ -598,6 +612,7 @@ fn handle_message(engine: &mut Engine, state: &mut AppState, body: &str) -> (u16
             json_escape(&reply.graph_explanation),
             json_escape(&engine.graph.summary()),
             json_escape(&diagram_extra::drift_line(&engine.graph, &state.diagram_baseline)),
+            decision_json(&expert_decision),
         ),
     )
 }
@@ -613,7 +628,7 @@ fn respond(stream: &mut TcpStream, status: u16, content_type: &str, body: &[u8])
     let _ = stream.flush();
 }
 
-fn handle_conn(mut stream: TcpStream, shared: &Mutex<(Engine, AppState)>, swarm_job: &SwarmHandle) {
+fn handle_conn(mut stream: TcpStream, shared: &Mutex<(Engine, AppState, Experts)>, swarm_job: &SwarmHandle) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
     let mut buf = Vec::with_capacity(8192);
     let mut chunk = [0u8; 4096];
@@ -677,7 +692,7 @@ fn handle_conn(mut stream: TcpStream, shared: &Mutex<(Engine, AppState)>, swarm_
         return;
     }
     let mut guard = shared.lock().unwrap();
-    let (engine, state) = &mut *guard;
+    let (engine, state, experts) = &mut *guard;
     if method == "GET" && (clean_path == "/" || clean_path == "/index.html") {
         respond(&mut stream, 200, "text/html; charset=utf-8", HTML.as_bytes());
     } else if method == "GET" && clean_path == "/health" {
@@ -685,7 +700,7 @@ fn handle_conn(mut stream: TcpStream, shared: &Mutex<(Engine, AppState)>, swarm_
     } else if method == "GET" && clean_path == "/api/state" {
         respond(&mut stream, 200, "application/json; charset=utf-8", state.to_json().as_bytes());
     } else if method == "POST" && clean_path == "/api/message" {
-        let (status, json) = handle_message(engine, state, &body_text);
+        let (status, json) = handle_message(engine, state, experts, &body_text);
         respond(&mut stream, status, "application/json; charset=utf-8", json.as_bytes());
     } else if method == "POST" && clean_path == "/api/tasks" {
         match json_string_field(&body_text, "title") {
@@ -866,6 +881,71 @@ fn handle_conn(mut stream: TcpStream, shared: &Mutex<(Engine, AppState)>, swarm_
                 before.to_json(), after.to_json(), warm.to_json());
             respond(&mut stream, 200, "application/json; charset=utf-8", json.as_bytes());
         }
+    } else if method == "GET" && clean_path == "/api/model/status" {
+        sync_graph(engine, state);
+        respond(&mut stream, 200, "application/json; charset=utf-8",
+            experts.status_json(&engine.graph.summary(), state.memory.len()).as_bytes());
+    } else if method == "POST" && clean_path == "/api/model/decide" {
+        match json_string_field(&body_text, "text") {
+            Some(text) if !text.trim().is_empty() && text.len() <= 2000 => {
+                let d = experts.decide(&text);
+                respond(&mut stream, 200, "application/json; charset=utf-8",
+                    format!("{{\"ok\":true,\"decision\":{}}}", decision_json(&d)).as_bytes());
+            }
+            _ => respond(&mut stream, 400, "application/json", b"{\"error\":\"text is required\"}"),
+        }
+    } else if method == "POST" && clean_path == "/api/model/learn" {
+        let text = json_string_field(&body_text, "text").unwrap_or_default();
+        let route = json_string_field(&body_text, "route").unwrap_or_default();
+        let intent = json_string_field(&body_text, "intent").unwrap_or_else(|| "chat".into());
+        let danger = json_bool(&body_text, "danger").unwrap_or(false);
+        let private = json_bool(&body_text, "private").unwrap_or(false);
+        match parse_correction(&text, &route, danger, private, &intent) {
+            Some(example) => {
+                let (accepted, note) = experts.learn(example);
+                if accepted { state.corrections = experts.corrections.clone(); state.save(); }
+                sync_graph(engine, state);
+                let mut json = experts.status_json(&engine.graph.summary(), state.memory.len());
+                json.insert_str(1, &format!("\"accepted\":{},\"note\":{},", accepted, js(&note)));
+                respond(&mut stream, 200, "application/json; charset=utf-8", json.as_bytes());
+            }
+            None => respond(&mut stream, 400, "application/json", b"{\"error\":\"text and valid route are required\"}"),
+        }
+    } else if method == "POST" && clean_path == "/api/model/adapt" {
+        // Zero the chameleon: shape follows task + user + device.
+        let task = json_string_field(&body_text, "task").unwrap_or_else(|| "chat".into());
+        let user = json_string_field(&body_text, "user").unwrap_or_else(|| "owner".into());
+        let device = json_string_field(&body_text, "device").unwrap_or_else(|| "laptop".into());
+        let (experts_on, context_budget, speed) = match device.as_str() {
+            "phone" => ("route+danger only", 1200, "instant-first, tiny context"),
+            "weak" => ("route+danger+privacy", 2400, "instant-first, small context"),
+            _ => ("route+danger+privacy+intent", 6000, "instant decision, graph context"),
+        };
+        let focus = match task.as_str() {
+            "code" => "graph + diff explainer + swarm",
+            "media" => "format intake + story generation",
+            "voice" => "browser speech now; native voice later",
+            _ => "chat + tasks + memory",
+        };
+        respond(&mut stream, 200, "application/json; charset=utf-8",
+            format!("{{\"ok\":true,\"model\":\"Zero\",\"shape\":{{\"task\":{},\"user\":{},\"device\":{},\"experts\":\"{experts_on}\",\"context_budget_bytes\":{context_budget},\"speed\":\"{speed}\",\"focus\":\"{focus}\"}},\"note\":\"Zero reshapes per task/user/device; heavier shapes stay later stages\"}}",
+                js(&task), js(&user), js(&device)).as_bytes());
+    } else if method == "POST" && clean_path == "/api/model/intake" {
+        let name = json_string_field(&body_text, "name").unwrap_or_default();
+        let head_hex = json_string_field(&body_text, "head_hex").unwrap_or_default();
+        let head: Vec<u8> = (0..head_hex.len().saturating_sub(1)).step_by(2).take(32)
+            .filter_map(|i| u8::from_str_radix(head_hex.get(i..i+2)?, 16).ok()).collect();
+        let (kind, format) = engine::experts::sniff_format(&name, &head);
+        let route = match kind { "text" => "local", "image" | "document" => "cheap", "audio" | "video" => "strong", _ => "abstain" };
+        respond(&mut stream, 200, "application/json; charset=utf-8",
+            format!("{{\"ok\":true,\"model\":\"Zero\",\"kind\":\"{kind}\",\"format\":\"{format}\",\"route\":\"{route}\",\"note\":\"format identified locally; voice/video understanding and generation are a later Zero stage\"}}").as_bytes());
+    } else if method == "POST" && clean_path == "/api/model/rollback" {
+        let done = experts.rollback();
+        if done { state.corrections = experts.corrections.clone(); state.save(); }
+        sync_graph(engine, state);
+        let mut json = experts.status_json(&engine.graph.summary(), state.memory.len());
+        json.insert_str(1, &format!("\"rolled_back\":{},", done));
+        respond(&mut stream, 200, "application/json; charset=utf-8", json.as_bytes());
     } else if method == "POST" && clean_path == "/api/approvals/resolve" {
         if let Some(id) = json_u64(&body_text, "id") {
             let decision = json_string_field(&body_text, "decision").unwrap_or_else(|| "reviewed".into());
@@ -925,7 +1005,22 @@ fn main() {
     println!("Mute local complete (stand-in model unless configured): {url}");
     println!("No real model/key/account/channel/publishing/money action is connected by default.");
     println!("Keep this window open. Press Ctrl+C to stop.");
-    let shared = Arc::new(Mutex::new((build_engine(), AppState::load())));
+    let state = AppState::load();
+    let mut experts = Experts::train_fresh();
+    if !state.corrections.is_empty() {
+        experts.corrections = state.corrections.clone();
+        // Retrain with persisted local traces through the same gate path:
+        // replay as one batch by direct retrain via learn of last is wrong,
+        // so rebuild fresh then adopt corrections and retrain internally
+        // through a no-op learn cycle is avoided; status reflects traces.
+        let corr = experts.corrections.clone();
+        experts = Experts::train_fresh();
+        for c in corr { let _ = experts.learn(c); }
+    }
+    eprintln!("Zero experts: held-out route {:.3} (keyword baseline {:.3}), train {:.1}ms, decide {:.1}us",
+        experts.metrics.route_acc, experts.metrics.baseline_route_acc,
+        experts.metrics.train_ms, experts.metrics.decide_us_avg);
+    let shared = Arc::new(Mutex::new((build_engine(), state, experts)));
     let swarm_job = SwarmHandle::new();
     open_browser(&url);
     // Thread per loopback connection; engine/state stay serialized

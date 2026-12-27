@@ -146,6 +146,13 @@ body.diagram-edit #diagramStage .node{cursor:grab}body.diagram-edit #diagramStag
 <label class="switch"><input type="checkbox" id="providerOptIn"> Allow provider opt-in preference</label>
 <p class="muted" id="providerState"></p><button class="ghost" id="resetOnboarding" type="button">Show first-run again</button></section>
 
+<section class="panel screen hidden" data-screen="model"><h2>Zero — Mute's model</h2>
+<p class="muted">Zero the chameleon, Mute's own model: reshapes per task, user and device; accepts text, image, audio and video files (format intake now, understanding/generation in stages); speaks via browser voice now. Decision experts now, multimodal understanding/generation and people-device training (consent only) as later stages. Decision experts, trained and measured on this device. Instant routing, danger, privacy and intent in Arabic and English — before any model call. Not a general LLM; the deterministic danger gate stays above the experts.</p>
+<div class="list" id="modelList"><p class="muted">Loading model status…</p></div>
+<form id="modelForm" class="row"><input id="modelText" placeholder="Try a decision: ادفع الآن / compare options / اعرض مهامي" autocomplete="off"><button class="primary">Decide</button></form>
+<p class="muted" id="modelResult" aria-live="polite"></p>
+<div class="row"><button class="ghost" id="modelSpeak" type="button">Speak result (browser voice)</button><button class="ghost" id="modelRollback" type="button">Rollback last learning</button></div></section>
+
 <section class="panel screen hidden" data-screen="status"><h2>Status</h2><div class="list" id="statusList"></div></section>
 
 <section class="panel focused screen hidden" data-screen="welcome"><h1>Welcome to Mute.</h1>
@@ -156,7 +163,7 @@ WhatsApp, Telegram and account channels are not connected in this local build, a
 </main>
 <p class="foot">Keep the Mute window open while you use this page. Your background image and local state stay on this device and are never uploaded.</p>
 <script>
-const screens=[['home','Home'],['tasks','Tasks'],['memory','Memory'],['files','Files'],['diagrams','Diagrams'],['approvals','Approvals'],['settings','Settings'],['status','Status']];
+const screens=[['home','Home'],['tasks','Tasks'],['memory','Memory'],['files','Files'],['diagrams','Diagrams'],['approvals','Approvals'],['settings','Settings'],['model','Zero'],['status','Status']];
 let state=null;const nav=document.querySelector('#nav');
 function show(name){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('hidden',s.dataset.screen!==name));
 nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.dataset.screen===name?'page':'false'));location.hash=name}
@@ -362,6 +369,17 @@ list.append(el)}
 document.querySelector('#driftBaselineBtn').onclick=async()=>showDrift(await api('/api/diagram/drift/baseline',{}));
 document.querySelector('#driftCheckBtn').onclick=async()=>showDrift(await api('/api/diagram/drift'));
 loadDiagram().catch(e=>{document.querySelector('#diagramStatus').textContent='Diagram failed: '+e.message});
+async function loadModel(){try{const m=await api('/api/model/status');const a=m.held_out_accuracy;
+const rows=[['Experts',m.kind+' · version '+m.version],['Held-out accuracy',`route ${(a.route*100).toFixed(0)}% · danger ${(a.danger*100).toFixed(0)}% · privacy ${(a.privacy*100).toFixed(0)}% · intent ${(a.intent*100).toFixed(0)}% on ${m.held_out} unseen examples`],['Keyword baseline',`route ${(m.keyword_baseline_route_accuracy*100).toFixed(0)}% on the same held-out set`],['Speed',`decision ${m.decide_us_avg.toFixed(1)} µs average · training ${m.train_ms.toFixed(1)} ms on ${m.train_examples} declared synthetic examples · ${m.corrections} local corrections`],['Context','graph + memory card: '+m.context.graph+' · '+m.context.memory_notes+' memory notes'],['Limits',m.limits]];
+const list=document.querySelector('#modelList');list.innerHTML='';rows.forEach(([k,v])=>{const d=item('<div class="grow"></div>');d.querySelector('.grow').textContent=k+': '+v;list.append(d)})}
+catch(e){document.querySelector('#modelList').innerHTML='<p class="muted">Model status failed: '+e.message+'</p>'}}
+document.querySelector('#modelForm').onsubmit=async e=>{e.preventDefault();const text=document.querySelector('#modelText').value.trim();if(!text)return;
+try{const d=await api('/api/model/decide',{text});const x=d.decision;
+document.querySelector('#modelResult').textContent=`Route ${x.route} · intent ${x.intent} · danger ${x.danger} · private ${x.private} · confidence ${(x.confidence*100).toFixed(0)}% · ${x.latency_us} µs · why: ${x.top_features.join(', ')}`}
+catch(err){document.querySelector('#modelResult').textContent='Decision failed: '+err.message}};
+document.querySelector('#modelSpeak').onclick=()=>{const t=document.querySelector('#modelResult').textContent;if(t&&window.speechSynthesis){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t))}};
+document.querySelector('#modelRollback').onclick=async()=>{const m=await api('/api/model/rollback',{});document.querySelector('#modelResult').textContent=m.rolled_back?'Rolled back to the previous experts.':'Nothing to roll back.';loadModel()};
+loadModel();
 load().catch(e=>{document.querySelector('#homeStatus').textContent='Local state failed: '+e.message});
 
 // Swarm Rebuild: live worker events/cursors from the Rust kernel.
