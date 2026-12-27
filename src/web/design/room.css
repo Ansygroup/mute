@@ -1097,3 +1097,38 @@ html[data-surface='room'] .chat-page .conversation-scroll {
     transparent 100%
   );
 }
+
+/* ---- the pill clears the page, not just the chat ----------------------
+   The pill hangs in the shell at the top right. On chat it lands on empty
+   room; on a content page it landed on the first card. A page that puts
+   content there gives it the lane. */
+html[data-surface='room'] body:has(.computer-pill) .content-page {
+  padding-right: 248px;
+}
+html[data-surface='room'] body:has(.desktop-update-toast) .content-page {
+  padding-right: 408px;
+}
+
+/* ---- the wizard centres in what is left, not in the whole window ------
+   The status card hangs at the top right and the onboarding panel centres
+   itself in the window, so on every step of the first run the card covered the
+   last words of the line beside it. The wizard gives the card the same lane a
+   content page gives it, and centres its panel in what remains.
+   Only where the two would actually meet: at 1488 or wider the centred panel
+   ends before the card begins, and shifting it there would cost the
+   composition to fix a collision that is not happening. */
+@media (max-width: 1487px) {
+  html[data-surface='room'] body:has(.desktop-update-toast) .ob {
+    padding-right: 408px;
+  }
+}
+@media (max-width: 1201px) {
+  html[data-surface='room'] body:has(.computer-pill) .ob {
+    padding-right: 248px;
+  }
+}
+@media (max-width: 1040px) {
+  html[data-surface='room'] body:has(.desktop-update-toast) .ob {
+    padding-right: min(408px, 40%);
+  }
+}
