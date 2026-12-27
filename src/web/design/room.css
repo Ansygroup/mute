@@ -735,15 +735,86 @@ html[data-surface='room'] .shell > .page {
    was 605 in a 785 row and everything sized to the row (rail included) ended
    short. minmax(0, 1fr) is the part that matters: a bare 1fr refuses to shrink
    below its content. */
-html[data-surface='room'] .shell {
-  /* The shell is a named grid: mark 64, page, voice 116. Only the page row is
-     the one that must fill; overriding the whole template keeps the three
-     areas in place and makes the page row take the rest of the window. The
-     !important is because the desktop rule that sets this template is more
-     specific than the surface attribute and was winning. */
-  grid-template-rows: 64px minmax(0, 1fr) 116px !important;
-}
+/* The row was never the problem: the page was always 605 = 785 - 64 - 116, and
+   the rail was simply in the wrong box. See the rail-as-column rule below. */
 html[data-surface='room'] .shell > .page {
   min-height: 0;
   height: 100%;
+}
+
+/* ---- the rail is a column of the shell, not a passenger in the page -----
+   The frame's grid is mark / page+live / voice, and the app's own rail is
+   rendered inside the page, so the rail could never be taller than the middle
+   row (605 of an 833 window) and it ended in mid-air with ground under it.
+   On the room the app's rail IS the first column: the page takes the whole
+   grid, the frame's own mark gives way to the app's header in the rail, and
+   the voice region moves into the content column beside the rail. The rail is
+   then as tall as the window by construction and nothing is told a height. */
+html[data-surface='room'] .shell:has(> .page > .page-body > .app-shell:not(.startup-shell)) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: 'page';
+}
+html[data-surface='room'] .shell:has(> .page > .page-body > .app-shell:not(.startup-shell)) > .page {
+  grid-area: page;
+  overflow: hidden;
+}
+html[data-surface='room'] .shell:has(> .page > .page-body > .app-shell:not(.startup-shell)) > .mark {
+  display: none;
+}
+/* The app draws its own composer and its own mic; the frame's voice region is
+   the same object in the older shell, so on a room screen that holds the app
+   it would be a second mic under the first. The app's is the real one. */
+html[data-surface='room'] .shell:has(> .page > .page-body > .app-shell:not(.startup-shell)) > .voice {
+  display: none;
+}
+
+/* Onboarding is its own shell (.ob) and sizes itself to the window, so inside
+   the frame's page region it was 785 tall in a 605 box: the bottom 180 pixels,
+   Get started among them, fell under the voice bar. It takes the region it is
+   given and scrolls inside it, which is what the frame's pages do. */
+html[data-surface='room'] .shell > .page > .page-body > .ob {
+  height: 100%;
+  min-height: 0;
+}
+
+/* The page region's own padding is the frame's, for pages the frame lays out.
+   A room screen that holds the app hands the app the whole window: the rail
+   runs to the top and the bottom edge instead of stopping 24px short of each. */
+html[data-surface='room'] .shell:has(> .page > .page-body > .app-shell:not(.startup-shell)) > .page > .page-body {
+  padding: 0;
+}
+
+/* ---- the pills are room objects, not stickers --------------------------
+   The Work chip and the notice both draw their own light surface from the old
+   theme: a pale chip and a lavender card on a dark room, the brightest things
+   in the frame. They are the same object as the Reconnecting pill, so they get
+   the same treatment: the quiet glass, a hairline, and ink. */
+html[data-surface='room'] .work-toggle {
+  background: var(--glass-fill-quiet);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border: 0;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  color: var(--ink-quiet);
+}
+html[data-surface='room'] .work-toggle:is(:hover, :focus-visible) {
+  background: var(--glass-fill);
+  color: var(--ink);
+}
+html[data-surface='room'] .work-toggle-count {
+  background: var(--accent);
+  color: #17110a;
+}
+html[data-surface='room'] .notice {
+  background: var(--glass-fill-quiet);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border: 0;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  color: var(--ink-quiet);
+  border-radius: 12px;
+}
+html[data-surface='room'] .notice :is(strong, b, a) {
+  color: var(--ink);
 }
