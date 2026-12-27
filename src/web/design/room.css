@@ -510,6 +510,10 @@ html[data-surface='room']
    Same items, same icons, room surfaces: a clear rail on the ground, the
    active item marked with amber light rather than a blue chip. */
 html[data-surface='room'] .sidebar {
+  /* A rail is the full height of the window or it is not a rail: it was
+     sizing to its items and leaving 188px of ground under its own hard edge. */
+  align-self: stretch;
+  height: 100%;
   background: rgba(8, 9, 11, 0.55);
   backdrop-filter: blur(18px) saturate(120%);
   -webkit-backdrop-filter: blur(18px) saturate(120%);
@@ -711,4 +715,18 @@ html[data-surface='room'] body {
 html[data-surface='room'] .page-body:has(> .app-shell) {
   max-width: none;
   padding-inline: 0;
+  /* the wrapper was sizing to its content, so the shell inside it stopped at
+     645 and the rail ended in mid-air with ground under it */
+  height: 100%;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The shell is a 785px grid row; the page inside it was sizing to its content,
+   so everything below (page-body, app-shell, rail) stopped at 605 and the rail
+   ended in mid-air. The page takes the row it is given. */
+html[data-surface='room'] .shell > .page {
+  height: 100%;
+  min-height: 0;
 }
