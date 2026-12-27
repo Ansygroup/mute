@@ -160,7 +160,6 @@ assert.equal(failed.cards, 0, 'a failed download drew a failure card');
 const cannot = await render(
   { llmReady: false, providerConfigured: false },
   { localModel: { phase: 'cannot-run', message: 'Needs 16GB of memory, this computer has 8.' } },
-  [],
 );
 assert.match(cannot.text, /Needs 16GB of memory, this computer has 8\./);
 assert.equal(cannot.retry, false, 'cannot-run offered a retry');
