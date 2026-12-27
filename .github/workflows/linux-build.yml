@@ -195,7 +195,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p dist/linux
-          df -h . | tee dist/linux/build.log
+          df -h . | tee -a dist/linux/build.log
           pnpm run desktop:linux:build -- --full 2>&1 | tee -a dist/linux/build.log
       - name: Keep the build's own words, whatever happened
         if: always()
