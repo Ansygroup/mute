@@ -142,7 +142,6 @@ html[data-surface='room'] {
   border-radius: var(--r-glass);
   background: var(--glass-fill);
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   box-shadow:
     0 44px 64px -42px rgba(0, 0, 0, 0.9),
     0 12px 26px -18px rgba(0, 0, 0, 0.7),
@@ -358,7 +357,6 @@ html[data-surface='room'] .ob-welcome-content {
   border-radius: 26px;
   background: var(--glass-fill);
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   box-shadow:
     0 44px 64px -42px rgba(0, 0, 0, 0.9),
     0 12px 26px -18px rgba(0, 0, 0, 0.7),
@@ -516,7 +514,6 @@ html[data-surface='room'] .sidebar {
   height: 100%;
   background: rgba(8, 9, 11, 0.55);
   backdrop-filter: blur(18px) saturate(120%);
-  -webkit-backdrop-filter: blur(18px) saturate(120%);
   border-right: 1px solid rgba(255, 255, 255, 0.06);
   color: var(--ink-quiet);
 }
@@ -567,7 +564,6 @@ html[data-surface='room'] .settings-page {
 html[data-surface='room'] .settings-sidebar {
   background: rgba(8, 9, 11, 0.6);
   backdrop-filter: blur(18px) saturate(120%);
-  -webkit-backdrop-filter: blur(18px) saturate(120%);
   border-right: 1px solid rgba(255, 255, 255, 0.06);
 }
 
@@ -619,7 +615,6 @@ html[data-surface='room'] .credential-page {
 html[data-surface='room'] .credential-card {
   background: var(--glass-fill);
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   border-radius: var(--r-glass);
   box-shadow:
     0 44px 64px -42px rgba(0, 0, 0, 0.9),
@@ -793,7 +788,6 @@ html[data-surface='room'] .shell:has(> .page > .page-body > .app-shell:not(.star
 html[data-surface='room'] .work-toggle {
   background: var(--glass-fill-quiet);
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   border: 0;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
   color: var(--ink-quiet);
@@ -809,7 +803,6 @@ html[data-surface='room'] .work-toggle-count {
 html[data-surface='room'] .notice {
   background: var(--glass-fill-quiet);
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   border: 0;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
   color: var(--ink-quiet);
@@ -859,12 +852,10 @@ html[data-surface='room'] .account-region {
    type, and the accent kept for the count and for what actually needs a
    person. Rows stay rows. */
 html[data-surface='room'] .work-panel {
-  /* Denser than the room's other glass on purpose: this panel sits over live
-     text, and backdrop blur does not render in a headless capture (no GPU), so
-     the fill has to hold the words back on its own. */
-  background: rgba(11, 13, 16, 0.95);
+  /* The room's own glass fill. The blur is what holds the words behind it
+     back, which is the whole reason the fill does not have to be opaque. */
+  background: var(--glass-fill);
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   border: 0;
   border-radius: var(--r-glass);
   box-shadow:
