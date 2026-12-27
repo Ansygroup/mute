@@ -331,6 +331,11 @@ jobs:
             const total = parts.reduce((sum, part) => sum + part.bytes, 0);
             if (parts.length && total !== release.runtime.bytes)
               throw new Error(`The runtime parts are ${total} bytes and the pack is ${release.runtime.bytes}, so the parts are not the pack.`);
+            // The installer joins part1 and part2 by name and has no third branch: a split into one
+            // part or three would publish something the installer cannot assemble, and the person who
+            // downloaded it would find that out at install time. Fail the build instead.
+            if (parts.length !== 2)
+              throw new Error(`The runtime split into ${parts.length} parts, and the installer joins exactly two.`);
             const descriptor = {
               version: 1,
               platform: "win32-x64",
@@ -348,9 +353,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # The build writes SHA256SUMS; the release publishes it under the platform's own name,
+          # because a release asset name is unique and the Linux job has its own checksum file.
+          mv dist/windows/SHA256SUMS dist/windows/windows-SHA256SUMS
           files=(
             "dist/windows/$(node -p 'require("./dist/windows/release-win32-x64.json").installer.file')"
-            dist/windows/SHA256SUMS
+            dist/windows/windows-SHA256SUMS
             dist/windows/release-win32-x64.json
             dist/windows/runtime-release.json
           )
@@ -381,7 +389,7 @@ jobs:
             printf 'Mute for Windows x64, built from %s.\n\n' "$GITHUB_SHA"
             printf 'Run `mute-Setup-x64.exe`. It installs for the current user and starts Mute.\n\n'
             printf 'The runtime is 3 GB, and GitHub caps one release file at 2 GB, so it comes in two parts: `mute-Runtime-win32-x64.tar.gz.part1` and `.part2`. Download the installer and both parts into the same folder, then run the installer. It joins the parts itself and deletes nothing you downloaded.\n\n'
-            printf 'The build is unsigned, so Windows SmartScreen shows "Windows protected your PC" the first time: choose More info, then Run anyway. `SHA256SUMS` carries the checksums of the installer and the runtime pack.\n\n'
+            printf 'The build is unsigned, so Windows SmartScreen shows "Windows protected your PC" the first time: choose More info, then Run anyway. `windows-SHA256SUMS` carries the checksums of the installer, the runtime pack and each part.\n\n'
             cat release-notes.md
           } > release-body.md
           head -60 release-body.md

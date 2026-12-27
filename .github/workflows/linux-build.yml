@@ -225,7 +225,9 @@ jobs:
               install: "Extract the archive and run Mute-linux-x64/mute. The private computer needs /dev/kvm; on a machine without hardware virtualization the app opens and says so." };
             fs.writeFileSync("dist/linux/release-linux-x64.json", JSON.stringify(manifest, null, 2) + "\n");
           ' mute-linux-x64.tar.gz "$version" "$source" "$bytes" "$sha"
-          ( cd dist/linux && sha256sum mute-linux-x64.tar.gz > SHA256SUMS )
+          # The checksum file is named for its platform: a release asset name is unique, so two
+          # jobs both writing SHA256SUMS means whichever finishes last documents one platform only.
+          ( cd dist/linux && sha256sum mute-linux-x64.tar.gz > linux-SHA256SUMS )
           cat dist/linux/release-linux-x64.json
       - name: Show what was built
         run: ls -l dist/linux dist/desktop
@@ -235,7 +237,7 @@ jobs:
           path: |
             dist/linux/mute-linux-x64.tar.gz
             dist/linux/release-linux-x64.json
-            dist/linux/SHA256SUMS
+            dist/linux/linux-SHA256SUMS
           retention-days: 14
 
   launch:
@@ -439,7 +441,9 @@ jobs:
           node scripts/release-notes.mjs --version "${tag#mute-v}" --source "$GITHUB_SHA" --date "$(date -u +%F)" > release-notes.md
           {
             printf 'Mute for Linux x64, built from %s.\n\n' "$GITHUB_SHA"
-            printf 'Download `mute-linux-x64.tar.gz`, extract it, and run `Mute-linux-x64/mute`. `SHA256SUMS` carries its checksum and `release-linux-x64.json` names the commit it came from.\n\n'
+            printf 'The app is one tarball of about 2.8 GB, and GitHub caps one release file at 2 GB, so it comes in parts: `mute-linux-x64.tar.gz.part1`, `.part2`, and as many more as it takes. Download every part into one folder, then join and check them:\n\n'
+            printf '```\ncat mute-linux-x64.tar.gz.part* > mute-linux-x64.tar.gz\nsha256sum -c linux-SHA256SUMS\ntar -xzf mute-linux-x64.tar.gz\n```\n\n'
+            printf 'Then run `Mute-linux-x64/mute`. `linux-SHA256SUMS` is the checksum of the joined file, which is what you have after the cat, and `release-linux-x64.json` names the commit it came from.\n\n'
             printf '**Your machine needs hardware virtualization.** The private computer Mute runs tasks in is a virtual machine, so Mute needs `/dev/kvm`: turn on virtualization in your firmware settings (called VT-x, AMD-V, SVM or "virtualization technology") and make sure your user can open `/dev/kvm`. Without it Mute still opens and its chat works, and it says plainly that its private computer cannot start rather than failing silently.\n\n'
             printf '**A Linux machine with no key store cannot start Mute at all.** Mute keeps its secrets in the desktop key store (gnome-keyring, or KWallet on KDE). On a machine with neither, and on a headless session where no keyring is unlocked, it stops at startup with `MUTE_KEY_STORE_UNAVAILABLE` and opens no window. A desktop session normally supplies one; a server or a bare X session may not, and running `gnome-keyring-daemon --unlock` inside a `dbus-run-session` is the workaround we use in CI. This release does not solve it.\n\n'
             printf '**Windows has its own first-run step.** The Windows build needs Windows Subsystem for Linux 2. If it is missing, Mute asks to install it, Windows asks for administrator approval, and you restart once; after the restart Mute continues where it left off. Nothing you have already done is lost.\n\n'
@@ -448,11 +452,41 @@ jobs:
             cat release-notes.md
           } > release-body.md
           head -40 release-body.md
+      # The split happens before the release exists, and the whole tarball is removed, so what the
+      # release carries is the parts and nothing else. Splitting after the upload would leave the
+      # archive and its parts on one release: 4.5 GB of assets for a single download.
+      - name: Split the archive under the release asset ceiling
+        run: |
+          set -euo pipefail
+          cd dist/linux
+          # One number in the repo, not two: this reads the constant the Windows build splits its
+          # runtime pack with, so a part is the same size on both platforms and moving it in one
+          # place moves it in both. It fails loudly if that declaration is gone.
+          part_bytes="$(node -e '
+            const fs = require("node:fs");
+            const source = fs.readFileSync("../../desktop/scripts/runtime-pack.mjs", "utf8");
+            const found = source.match(/const RUNTIME_ASSET_BYTES = ([\d_]+);/);
+            if (!found) throw new Error("runtime-pack.mjs no longer declares RUNTIME_ASSET_BYTES.");
+            process.stdout.write(found[1].replaceAll("_", ""));
+          ')"
+          echo "Splitting at $part_bytes bytes per part."
+          split -b "$part_bytes" -d --numeric-suffixes=1 -a 1 mute-linux-x64.tar.gz mute-linux-x64.tar.gz.part
+          parts="$(ls -1 mute-linux-x64.tar.gz.part* | wc -l)"
+          joined="$(stat -c %s mute-linux-x64.tar.gz)"
+          total="$(stat -c %s mute-linux-x64.tar.gz.part* | awk '{sum += $1} END {print sum}')"
+          # -a 1 keeps the names part1 and part2 and stops being enough at part10. The archive is
+          # 2.8 GB, so two parts; this fails rather than naming part10 and part11 out of order.
+          [ "$parts" -lt 10 ] || { echo "The archive split into $parts parts, past what a one-digit suffix can name."; exit 1; }
+          [ "$parts" -ge 2 ] || { echo "The archive fitted in $parts part, so it did not need splitting and this release is wrong."; exit 1; }
+          [ "$total" = "$joined" ] || { echo "The parts total $total bytes and the archive is $joined, so the parts are not the archive."; exit 1; }
+          rm mute-linux-x64.tar.gz
+          ls -l
+          cat linux-SHA256SUMS
       - uses: softprops/action-gh-release@v2
         with:
           body_path: release-body.md
           files: |
-            dist/linux/mute-linux-x64.tar.gz
-            dist/linux/SHA256SUMS
+            dist/linux/mute-linux-x64.tar.gz.part*
+            dist/linux/linux-SHA256SUMS
             dist/linux/release-linux-x64.json
           fail_on_unmatched_files: true
