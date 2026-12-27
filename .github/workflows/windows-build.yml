@@ -4,7 +4,8 @@ name: windows-build
 # A real Arabic clip into the app's own push-to-talk control, then the same again with every
 # Firewall profile set to block outbound. Read a green against scripts/first-run-voice.mjs: it
 # Proves the installed package dictated on this runner with the network off, and nothing about
-# A signed installer or about another platform.
+# A signed installer or about another platform. The dispatch's `check` input asks for the open check
+# instead, which drives the same installed app to its composer and keeps that screenshot.
 
 # Builds the Windows installer for a person who wants to click once and run it, without a terminal
 # or a toolchain. Two machines are needed and only one of them is Windows: the runtime guest is a
@@ -33,6 +34,19 @@ on:
       - 'desktop/scripts/build-ui.mjs'
       - '.github/workflows/windows-build.yml'
   workflow_dispatch:
+    inputs:
+      check:
+        # A dispatch used to run the voice checks and nothing else, so the open check - the one that
+        # proves the installed app reaches its composer - could only be run from a pull request or a
+        # tag. This chooses it instead. It defaults to the voice checks so a dispatch that names
+        # nothing behaves exactly as it did before.
+        description: 'Which installed check to run: the voice checks, or the open check that drives the app to its composer'
+        required: false
+        default: voice
+        type: choice
+        options:
+          - voice
+          - open
 
 permissions:
   contents: write
@@ -139,6 +153,7 @@ jobs:
         shell: pwsh
         env:
           VOICE_SMOKE_OUT: ${{ runner.temp }}/first-run-voice
+          MUTE_FIRST_RUN_CHECK: ${{ inputs.check }}
         run: |
           $ErrorActionPreference = 'Stop'
           $setup = Join-Path $PWD 'dist/windows/mute-Setup-x64.exe'
@@ -157,7 +172,11 @@ jobs:
           if ($values.Publisher -ne 'Ansy Group') { throw "The publisher reads '$($values.Publisher)'." }
           if (Test-Path $legacy) { throw 'The installer left the old nod uninstall key behind.' }
           Write-Host "Installed $($values.DisplayName) $($values.DisplayVersion) by $($values.Publisher) at $install."
-          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+          # A dispatch picks its check with an input, and every other event keeps choosing by event
+          # name exactly as it did before: a push or a pull request runs the open check.
+          $check = if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') { $env:MUTE_FIRST_RUN_CHECK } else { 'open' }
+          if (-not $check) { $check = 'voice' }
+          if ($check -eq 'voice') {
             $env:MUTE_APPLICATION = $application
             node scripts/first-run-voice.mjs fresh
             if ($LASTEXITCODE -ne 0) { throw 'Fresh no-key voice check failed.' }
@@ -271,10 +290,11 @@ jobs:
 
       # The open phase writes its own folder and no step published it, so on a tag or a pull request
       # the proof that chat opened - the marker, the timings and the screenshot - lived only in the
-      # job log, which expires. This is the same folder rule as the voice evidence above, with the
-      # event inverted, so exactly one of the two uploads runs on any event.
+      # job log, which expires. Which of the two uploads runs is now decided by the check the run
+      # performed rather than by the event alone, so a dispatch that asked for the open check keeps
+      # its screenshot too.
       - name: Keep the open check evidence
-        if: always() && github.event_name != 'workflow_dispatch'
+        if: always() && (github.event_name != 'workflow_dispatch' || inputs.check == 'open')
         uses: actions/upload-artifact@v4
         with:
           name: windows-first-run-open
@@ -283,7 +303,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Keep the installed voice check evidence
-        if: always() && github.event_name == 'workflow_dispatch'
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.check != 'open'
         uses: actions/upload-artifact@v4
         with:
           name: windows-first-run-voice
