@@ -3,6 +3,7 @@
 //! zero dependencies. Danger is held for approval, never executed.
 
 pub mod cache;
+pub mod graph;
 pub mod channel;
 pub mod http_driver;
 pub mod hybrid;

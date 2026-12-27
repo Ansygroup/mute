@@ -7,8 +7,14 @@ Built 2026-12-27 from Muse's local version (`mute-linux-design/source`,
 
 - Black-room design: near-black ground, one warm light, amber Orbit edge,
   dashed route in room colours, English LTR, optional local background, reduced motion.
-- Screens: first-run welcome, Home/chat, Tasks & projects, Memory, Files,
+- Screens: first-run welcome, Home/chat, Tasks & projects, Memory, Files, Diagrams,
   Approvals, Settings/provider opt-in, Status/diagnostics.
+- Core graph (`source/src/engine/graph.rs`, original): structured architecture +
+  project/task/relation graph. Engine reads it for status summary, route explanation
+  (graph path in every reply) and reply context card; Diagrams screen renders/edits
+  the same graph (Shift+E drag/rename, local patch save, patch JSON + offline HTML
+  export). Measured graph read on this machine: ~2 µs/read (summary+explanation+
+  context card, averaged over 500 reads; data-structure read only, not model speed).
 - Persistent local state (`.mute-local/state.txt` or `MUTE_DATA_DIR`):
   onboarding, projects, tasks, memory notes, small text files, chat, approvals, settings.
 - Engine: existing Rust kernel (router, instant, index, cache, ledger, providers,
@@ -19,9 +25,11 @@ Built 2026-12-27 from Muse's local version (`mute-linux-design/source`,
 
 - `smoke.py` passed against the running Linux binary: health, onboarding,
   project, task add/toggle, memory, file, known-status answer, danger hold,
-  approval review without execution, channels reported not connected.
+  approval review without execution, channels reported not connected, diagram graph
+  nodes/patch persistence/offline export/reset, graph explanation in replies,
+  graph summary + measured read time in state.
 - Real screenshots from the running Linux build: home, tasks, memory, files,
-  approvals, settings, status (seeded demo data, labelled in the data itself).
+  diagrams, approvals, settings, status (seeded demo data, labelled in the data itself).
 - Windows executable verified as PE32+ x86-64. Actual Windows execution was
   not tested here (no Windows/Wine on this machine); first run on Ansy's
   Windows machine is the real test. The build is unsigned; SmartScreen will warn.

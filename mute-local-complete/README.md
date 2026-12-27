@@ -14,7 +14,11 @@ or in `MUTE_DATA_DIR` when set.
 
 ## Screens
 
-Home/chat, Tasks & projects, Memory, Files, Approvals, Settings, Status, first-run welcome.
+Home/chat, Tasks & projects, Memory, Files, Diagrams, Approvals, Settings, Status, first-run welcome.
+Diagrams is Mute's core graph (architecture, projects, tasks, relations): the engine
+reads it for status, route explanation and reply context, and the screen edits the
+same graph offline with Shift+E (drag nodes, rename labels, local save, patch JSON /
+standalone HTML export). Original implementation; no external diagram tool, no network.
 Tasks, projects, memory notes, small local text files, chat history, approvals and settings persist locally.
 
 ## Honest scope

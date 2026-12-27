@@ -10,6 +10,7 @@
 mod engine;
 
 use engine::channel::{Engine, Incoming, Outcome};
+use engine::graph::{Graph, LocalFacts};
 use engine::http_driver::HttpDriver;
 use engine::index::{Doc, Index};
 use engine::local_free::{json_escape, json_string_field, LocalFreeModel};
@@ -20,7 +21,7 @@ use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 struct BoxModel(Box<dyn Model>);
 impl Model for BoxModel {
@@ -186,6 +187,9 @@ struct AppState {
     files: Vec<LocalFile>,
     approvals: Vec<Approval>,
     chat: Vec<ChatLine>,
+    /// Diagram edit patch (JSON text): node positions/labels edited
+    /// offline in the Diagrams screen. Empty = default layout.
+    diagram_patch: String,
 }
 
 fn enc(s: &str) -> String {
@@ -243,6 +247,7 @@ impl AppState {
                     ["file", id, name, content] => st.files.push(LocalFile { id: id.parse().unwrap_or(0), name: dec(name), content: dec(content) }),
                     ["approval", id, status, text] => st.approvals.push(Approval { id: id.parse().unwrap_or(0), status: dec(status), text: dec(text) }),
                     ["chat", role, text] => st.chat.push(ChatLine { role: dec(role), text: dec(text) }),
+                    ["diagram", patch] => st.diagram_patch = dec(patch),
                     _ => {}
                 }
             }
@@ -257,11 +262,27 @@ impl AppState {
         for f in &self.files { out.push_str(&format!("file\t{}\t{}\t{}\n", f.id, enc(&f.name), enc(&f.content))); }
         for a in &self.approvals { out.push_str(&format!("approval\t{}\t{}\t{}\n", a.id, enc(&a.status), enc(&a.text))); }
         for c in self.chat.iter().rev().take(100).collect::<Vec<_>>().into_iter().rev() { out.push_str(&format!("chat\t{}\t{}\n", enc(&c.role), enc(&c.text))); }
+        if !self.diagram_patch.is_empty() { out.push_str(&format!("diagram\t{}\n", enc(&self.diagram_patch))); }
         if let Some(parent) = self.path.parent() { let _ = std::fs::create_dir_all(parent); }
         let tmp = self.path.with_extension("tmp");
         if std::fs::write(&tmp, out).is_ok() { let _ = std::fs::rename(&tmp, &self.path); }
     }
     fn id(&mut self) -> u64 { let id = self.next_id; self.next_id += 1; id }
+    /// The core graph for current local state, with UI edits applied.
+    fn build_graph(&self) -> Graph {
+        let tasks: Vec<(u64, String, String, bool)> = self.tasks.iter()
+            .map(|t| (t.id, t.title.clone(), t.project.clone(), t.done)).collect();
+        let mut g = Graph::from_local(&LocalFacts {
+            tasks: &tasks, projects: &self.projects,
+            memory_notes: self.memory.len(), files: self.files.len(),
+            approvals: self.approvals.len(),
+            model_label: if std::env::var_os("MUTE_LOCAL_MODEL_PORT").is_some() {
+                "local model port configured" } else { "stand-in unless configured" },
+            provider_configured: std::env::var("MUTE_PROVIDER_HTTP").as_deref() == Ok("1"),
+        });
+        g.apply_patch(&self.diagram_patch);
+        g
+    }
     fn to_json(&self) -> String {
         let projects = self.projects.iter().map(|p| js(p)).collect::<Vec<_>>().join(",");
         let tasks = self.tasks.iter().map(|t| format!("{{\"id\":{},\"title\":{},\"project\":{},\"done\":{}}}", t.id, js(&t.title), js(&t.project), t.done)).collect::<Vec<_>>().join(",");
@@ -270,10 +291,85 @@ impl AppState {
         let approvals = self.approvals.iter().map(|a| format!("{{\"id\":{},\"text\":{},\"status\":{}}}", a.id, js(&a.text), js(&a.status))).collect::<Vec<_>>().join(",");
         let chat = self.chat.iter().map(|c| format!("{{\"role\":{},\"text\":{}}}", js(&c.role), js(&c.text))).collect::<Vec<_>>().join(",");
         let provider_env = std::env::var("MUTE_PROVIDER_HTTP").as_deref() == Ok("1");
+        let graph = self.build_graph();
+        let graph_read_us = measure_graph_read_us(&graph);
         let local_model = std::env::var_os("MUTE_LOCAL_MODEL_PORT").is_some();
-        format!("{{\"ok\":true,\"scope\":\"local-complete\",\"model\":{},\"provider_http_env\":{},\"provider_opt_in\":{},\"channels\":{{\"whatsapp\":\"not connected\",\"telegram\":\"not connected\",\"browser\":\"local page only\"}},\"onboarded\":{},\"background_name\":{},\"data_path\":{},\"projects\":[{}],\"tasks\":[{}],\"memory\":[{}],\"files\":[{}],\"approvals\":[{}],\"chat\":[{}]}}",
-            js(if local_model {"local model port configured"} else {"deterministic stand-in"}), provider_env, self.provider_opt_in, self.onboarded, js(&self.background_name), js(&self.path.display().to_string()), projects, tasks, memory, files, approvals, chat)
+        format!("{{\"ok\":true,\"scope\":\"local-complete\",\"model\":{},\"provider_http_env\":{},\"provider_opt_in\":{},\"channels\":{{\"whatsapp\":\"not connected\",\"telegram\":\"not connected\",\"browser\":\"local page only\"}},\"onboarded\":{},\"background_name\":{},\"data_path\":{},\"projects\":[{}],\"tasks\":[{}],\"memory\":[{}],\"files\":[{}],\"approvals\":[{}],\"chat\":[{}],\"diagram_patch\":{},\"graph\":{{\"summary\":{},\"nodes\":{},\"edges\":{},\"read_us_per_read\":{}}}}}",
+            js(if local_model {"local model port configured"} else {"deterministic stand-in"}), provider_env, self.provider_opt_in, self.onboarded, js(&self.background_name), js(&self.path.display().to_string()), projects, tasks, memory, files, approvals, chat,
+            if self.diagram_patch.trim_start().starts_with('{') { self.diagram_patch.clone() } else { "null".to_string() },
+            js(&graph.summary()), graph.nodes.len(), graph.edges.len(), graph_read_us)
     }
+}
+
+/// Diagrams screen renders/edits the core graph (engine::graph):
+/// architecture + projects/tasks/relations from local state. Edits
+/// are a patch kept in local state; export is standalone offline
+/// HTML. No network, no account, no external diagram tool.
+fn sync_graph(engine: &mut Engine, state: &AppState) {
+    engine.graph = state.build_graph();
+}
+
+/// Measured local graph read: summary + route explanation + context
+/// card, averaged over 500 reads on this machine. Data-structure
+/// read only; it says nothing about model speed.
+fn measure_graph_read_us(graph: &Graph) -> u64 {
+    let start = Instant::now();
+    let mut sink = 0usize;
+    for _ in 0..500 {
+        sink += graph.summary().len();
+        sink += graph.explain_route(Route::Local).len();
+        sink += graph.context_card(Route::Local).len();
+    }
+    std::hint::black_box(sink);
+    (start.elapsed().as_micros() as u64) / 500
+}
+
+fn diagram_json(state: &AppState, engine: &Engine) -> String {
+    let patch = if state.diagram_patch.trim_start().starts_with('{') {
+        state.diagram_patch.clone()
+    } else { "null".to_string() };
+    format!("{{\"ok\":true,\"title\":\"Mute graph (architecture, tasks, relations)\",\"graph\":{},\"patch\":{},\"read_us_per_read\":{},\"counts\":{{\"tasks\":{},\"memory\":{},\"files\":{},\"approvals\":{}}}}}",
+        engine.graph.to_json(), patch, measure_graph_read_us(&engine.graph),
+        state.tasks.len(), state.memory.len(), state.files.len(), state.approvals.len())
+}
+
+fn html_escape(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+/// Standalone offline export of the same core graph: one HTML file,
+/// inline SVG, Shift+E drag/label editing, patch download.
+fn diagram_export_html(engine: &Engine) -> String {
+    let g = &engine.graph;
+    let mut edges = String::new();
+    for e in &g.edges {
+        let (Some(a), Some(b)) = (g.node(&e.from), g.node(&e.to)) else { continue };
+        edges.push_str(&format!(
+            "<line x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" stroke=\"#ffb648\" stroke-width=\"2\" stroke-dasharray=\"6 8\" opacity=\".75\"/><text x=\"{}\" y=\"{}\" fill=\"#c9beb0\" font-size=\"12\" text-anchor=\"middle\">{}</text>",
+            a.x + 170, a.y + 34, b.x, b.y + 34, (a.x + 170 + b.x) / 2, (a.y + b.y) / 2 + 26, html_escape(&e.label)));
+    }
+    let mut nodes = String::new();
+    for n in &g.nodes {
+        nodes.push_str(&format!(
+            "<g class=\"node\" data-id=\"{}\" transform=\"translate({},{})\"><rect width=\"170\" height=\"68\" rx=\"16\" fill=\"rgba(32,27,22,.92)\" stroke=\"rgba(255,214,170,.35)\"/><text class=\"lbl\" x=\"16\" y=\"30\" fill=\"#f5efe6\" font-size=\"17\" font-weight=\"700\">{}</text><text x=\"16\" y=\"52\" fill=\"#c9beb0\" font-size=\"12\">{}</text></g>",
+            html_escape(&n.id), n.x, n.y, html_escape(&n.label), html_escape(&n.sub)));
+    }
+    format!("<!doctype html><html lang=\"en\" dir=\"ltr\"><head><meta charset=\"utf-8\"><title>Mute graph</title>\
+<style>body{{margin:0;font-family:system-ui,sans-serif;background:#070605;color:#f5efe6;padding:24px}}h1{{font-size:1.5rem}}p{{color:#c9beb0}}svg{{width:100%;height:auto;background:radial-gradient(700px 420px at 72% 8%,rgba(255,166,66,.16),transparent 62%),#0b0908;border:1px solid rgba(255,214,170,.22);border-radius:24px}}body.edit .node{{cursor:grab}}button{{border:1px solid rgba(255,214,170,.35);background:rgba(255,182,72,.12);color:#f5efe6;border-radius:999px;padding:9px 16px;cursor:pointer}}</style></head><body>\
+<h1>Mute graph — architecture, tasks, relations</h1><p>{}</p><p>Offline file exported from Mute. Press <b>Shift+E</b> to edit: drag nodes, click a node to rename it, then download the patch JSON. Nothing leaves this device.</p>\
+<p><button id=\"editBtn\">Direct Edit (Shift+E)</button> <button id=\"patchBtn\">Download patch JSON</button></p>\
+<svg id=\"stage\" viewBox=\"0 0 1010 920\" role=\"img\" aria-label=\"Mute graph\">{edges}{nodes}</svg>\
+<script>const patch={{nodes:{{}}}};let edit=false,drag=null;\
+function setEdit(v){{edit=v;document.body.classList.toggle('edit',v);document.querySelector('#editBtn').textContent=v?'Done editing':'Direct Edit (Shift+E)'}}\
+document.querySelector('#editBtn').onclick=()=>setEdit(!edit);\
+addEventListener('keydown',e=>{{if(e.shiftKey&&(e.key==='E'||e.key==='e'))setEdit(!edit)}});\
+const svg=document.querySelector('#stage');\
+function pt(e){{const r=svg.getBoundingClientRect();return{{x:(e.clientX-r.left)*1010/r.width,y:(e.clientY-r.top)*920/r.height}}}}\
+svg.addEventListener('pointerdown',e=>{{if(!edit)return;const g=e.target.closest('.node');if(!g)return;const m=/translate\\((-?[\\d.]+)[ ,]+(-?[\\d.]+)\\)/.exec(g.getAttribute('transform'));drag={{g,id:g.dataset.id,dx:pt(e).x-+m[1],dy:pt(e).y-+m[2],moved:false}};g.setPointerCapture(e.pointerId)}});\
+svg.addEventListener('pointermove',e=>{{if(!drag)return;const p=pt(e);const x=Math.max(0,Math.min(840,p.x-drag.dx)),y=Math.max(0,Math.min(852,p.y-drag.dy));drag.g.setAttribute('transform',`translate(${{x}},${{y}})`);drag.moved=true;(patch.nodes[drag.id]??={{}}).x=Math.round(x);patch.nodes[drag.id].y=Math.round(y)}});\
+svg.addEventListener('pointerup',e=>{{if(!drag)return;if(edit&&!drag.moved){{const t=drag.g.querySelector('.lbl');const v=prompt('Node label',t.textContent);if(v){{t.textContent=v;(patch.nodes[drag.id]??={{}}).label=v}}}}drag=null}});\
+document.querySelector('#patchBtn').onclick=()=>{{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(patch,null,2)],{{type:'application/json'}}));a.download='mute-diagram-patch.json';a.click()}};\
+</script></body></html>", html_escape(&g.summary()))
 }
 
 fn handle_message(engine: &mut Engine, state: &mut AppState, body: &str) -> (u16, String) {
@@ -294,6 +390,7 @@ fn handle_message(engine: &mut Engine, state: &mut AppState, body: &str) -> (u16
         message_id: format!("local-{}-{}", now, SEQ.fetch_add(1, Ordering::Relaxed)),
         text,
     };
+    sync_graph(engine, state);
     state.chat.push(ChatLine { role: "You".into(), text: msg.text.clone() });
     let reply = engine.submit(&msg, now);
     state.chat.push(ChatLine { role: "Mute".into(), text: reply.text.clone() });
@@ -311,7 +408,7 @@ fn handle_message(engine: &mut Engine, state: &mut AppState, body: &str) -> (u16
     (
         200,
         format!(
-            "{{\"outcome\":\"{outcome}\",\"route\":\"{}\",\"text\":\"{}\",\"context_bytes\":{},\"cache_hit\":{},\"lane\":\"{}\",\"ack\":\"{}\",\"instant_route\":\"{}\"}}",
+            "{{\"outcome\":\"{outcome}\",\"route\":\"{}\",\"text\":\"{}\",\"context_bytes\":{},\"cache_hit\":{},\"lane\":\"{}\",\"ack\":\"{}\",\"instant_route\":\"{}\",\"graph_explanation\":\"{}\",\"graph_summary\":\"{}\"}}",
             route_name(reply.route),
             json_escape(&reply.text),
             reply.context_bytes,
@@ -319,6 +416,8 @@ fn handle_message(engine: &mut Engine, state: &mut AppState, body: &str) -> (u16
             reply.usage.lane,
             json_escape(reply.ack),
             reply.instant_route,
+            json_escape(&reply.graph_explanation),
+            json_escape(&engine.graph.summary()),
         ),
     )
 }
@@ -426,6 +525,21 @@ fn handle_conn(mut stream: TcpStream, engine: &mut Engine, state: &mut AppState)
         if let Some(v) = json_bool(&body_text, "onboarded") { state.onboarded = v; }
         if let Some(v) = json_string_field(&body_text, "background_name") { state.background_name = v; }
         state.save(); respond(&mut stream, 200, "application/json", state.to_json().as_bytes());
+    } else if method == "GET" && clean_path == "/api/diagram" {
+        sync_graph(engine, state); respond(&mut stream, 200, "application/json; charset=utf-8", diagram_json(state, engine).as_bytes());
+    } else if method == "GET" && clean_path == "/api/diagram/export.html" {
+        sync_graph(engine, state); respond(&mut stream, 200, "text/html; charset=utf-8", diagram_export_html(engine).as_bytes());
+    } else if method == "POST" && clean_path == "/api/diagram/patch" {
+        match json_string_field(&body_text, "patch") {
+            Some(patch) if patch.trim_start().starts_with('{') && patch.len() <= 20_000 => {
+                state.diagram_patch = patch; state.save();
+                sync_graph(engine, state); respond(&mut stream, 200, "application/json", diagram_json(state, engine).as_bytes());
+            }
+            _ => respond(&mut stream, 400, "application/json", b"{\"error\":\"patch JSON object is required (max 20000 bytes)\"}"),
+        }
+    } else if method == "POST" && clean_path == "/api/diagram/reset" {
+        state.diagram_patch.clear(); state.save();
+        sync_graph(engine, state); respond(&mut stream, 200, "application/json", diagram_json(state, engine).as_bytes());
     } else if method == "POST" && clean_path == "/api/approvals/resolve" {
         if let Some(id) = json_u64(&body_text, "id") {
             let decision = json_string_field(&body_text, "decision").unwrap_or_else(|| "reviewed".into());

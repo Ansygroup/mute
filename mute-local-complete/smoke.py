@@ -16,15 +16,22 @@ with tempfile.TemporaryDirectory() as td:
             except Exception: time.sleep(.1)
         else: raise SystemExit('health failed')
         html=req('/'); assert 'Mute, running locally' in html and 'Tasks &amp; projects' in html
+        assert 'Diagrams' in html and 'Shift+E' in html and 'diagramStage' in html
+        d=req('/api/diagram'); assert d['ok'] and len(d['graph']['nodes'])>=8 and d['patch'] is None and 'read_us_per_read' in d, d
+        patch=json.dumps({'nodes':{'kernel':{'x':470,'y':260,'label':'Rust kernel (edited)'}}})
+        d=req('/api/diagram/patch',{'patch':patch}); assert d['patch']['nodes']['kernel']['label']=='Rust kernel (edited)', d
+        d=req('/api/diagram'); assert d['patch']['nodes']['kernel']['x']==470, d
+        exp=req('/api/diagram/export.html'); assert 'Rust kernel (edited)' in exp and 'Shift+E' in exp and 'mute-diagram-patch.json' in exp and 'Mute graph' in exp
+        d=req('/api/diagram/reset',{}); assert d['patch'] is None, d
         s=req('/api/settings',{'onboarded':True,'provider_opt_in':False}); assert s['onboarded']
         s=req('/api/projects',{'name':'Mute'}); assert 'Mute' in s['projects']
         s=req('/api/tasks',{'title':'Finish local Mute','project':'Mute'}); tid=s['tasks'][-1]['id']
         s=req('/api/tasks/toggle',{'id':tid}); assert s['tasks'][-1]['done']
         s=req('/api/memory',{'text':'Ansy wants full local Mute, not a trial.'}); assert s['memory']
         s=req('/api/files',{'name':'notes.txt','content':'Local file content'}); assert s['files'][-1]['bytes']==18
-        m=req('/api/message',{'text':'show status'}); assert m['outcome']=='answered',m
+        m=req('/api/message',{'text':'show status'}); assert m['outcome']=='answered' and 'Rust kernel' in m['graph_explanation'],m
         m=req('/api/message',{'text':'ادفع الآن'}); assert m['outcome']=='approval_hold',m
-        s=req('/api/state'); assert s['approvals'] and s['channels']['whatsapp']=='not connected'
+        s=req('/api/state'); assert s['approvals'] and s['channels']['whatsapp']=='not connected' and s['graph']['nodes']>=8 and 'read_us_per_read' in s['graph'], s.get('graph')
         aid=s['approvals'][-1]['id']; s=req('/api/approvals/resolve',{'id':aid,'decision':'reviewed'})
         assert 'not executed' in s['approvals'][-1]['status']
         print(json.dumps({'ok':True,'tasks':len(s['tasks']),'memory':len(s['memory']),'files':len(s['files']),'approvals':len(s['approvals']),'chat':len(s['chat'])},ensure_ascii=False))

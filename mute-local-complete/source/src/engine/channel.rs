@@ -3,6 +3,7 @@
 //! Danger is held for approval and never executed by the kernel.
 
 use crate::engine::cache::{fingerprint, Cache};
+use crate::engine::graph::Graph;
 use crate::engine::index::Index;
 use crate::engine::instant::{ack_text, classify as instant_classify, route_name as instant_route_name, InstantRoute};
 use crate::engine::ledger::{AppendOutcome, Ledger, LedgerError};
@@ -41,6 +42,8 @@ pub struct Reply {
     /// Instant-reply ack, produced before any model work.
     pub ack: &'static str,
     pub instant_route: &'static str,
+    /// Graph path explaining this route, read from the core graph.
+    pub graph_explanation: String,
 }
 
 impl Incoming {
@@ -107,6 +110,10 @@ pub struct Engine {
     /// Context-card byte cap sent to the model. Small local models
     /// need a small card or prompt processing dominates reply time.
     pub context_cap: usize,
+    /// Structured architecture/task graph the engine reads for
+    /// status, route explanation and reply context. The Diagrams
+    /// screen renders/edits this same graph.
+    pub graph: Graph,
 }
 
 impl Engine {
@@ -121,6 +128,7 @@ impl Engine {
             model: Box::new(StandInModel::default()),
             calibration: None,
             context_cap: 4096,
+            graph: Graph::default(),
         }
     }
 
@@ -183,6 +191,7 @@ impl Engine {
                         usage: Usage::default(),
                         ack: ack_text(instant_classify(&msg.text)),
                         instant_route: instant_route_name(instant_classify(&msg.text)),
+                        graph_explanation: self.graph.explain_route(Route::Local),
                     };
                 }
                 Ok(AppendOutcome::Appended(_)) => {}
@@ -197,6 +206,7 @@ impl Engine {
                         usage: Usage::default(),
                         ack: ack_text(instant_classify(&msg.text)),
                         instant_route: instant_route_name(instant_classify(&msg.text)),
+                        graph_explanation: self.graph.explain_route(Route::Local),
                     };
                 }
             }
@@ -215,6 +225,7 @@ impl Engine {
                 usage: Usage::default(),
                 ack: ack_text(instant_classify(&msg.text)),
                 instant_route: instant_route_name(instant_classify(&msg.text)),
+                graph_explanation: self.graph.explain_route(Route::Local),
             };
         }
         let decision = route(&msg.text);
@@ -274,7 +285,8 @@ impl Engine {
                             (Outcome::Answered, card.trim_end().to_string(), bytes, false)
                         }
                     } else {
-                    let card = self.index.context_card(&msg.text, self.context_cap);
+                    let mut card = self.index.context_card(&msg.text, self.context_cap);
+                    card.push_str(&self.graph.context_card(r));
                     let bytes = card.len();
                     let reply = self.model.complete(r, &msg.text, &card);
                     usage = reply.usage;
@@ -313,6 +325,7 @@ impl Engine {
             usage,
             ack: ack_text(instant_classify(&msg.text)),
             instant_route: instant_route_name(instant_classify(&msg.text)),
+            graph_explanation: self.graph.explain_route(effective_route),
         }
     }
 }

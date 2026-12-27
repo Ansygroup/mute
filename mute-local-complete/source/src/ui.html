@@ -28,6 +28,14 @@ textarea{min-height:110px;width:100%;margin-top:12px}::placeholder{color:var(--f
 .msg.hold,.item.hold{background:rgba(255,182,72,.13)}.item{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}.grow{flex:1}.done{text-decoration:line-through;color:var(--faint)}
 .hidden{display:none!important}.foot{margin-top:24px;color:var(--faint);line-height:1.6;font-size:.92rem}
 .switch{display:flex;gap:12px;align-items:center;margin:18px 0}.switch input{width:22px;height:22px;accent-color:var(--amber)}
+.diagram-tools{display:flex;gap:9px;flex-wrap:wrap;margin:16px 0}.diagram-tools button{border:1px solid var(--edge);border-radius:999px;padding:9px 15px;background:rgba(255,182,72,.10);color:var(--ink)}
+.diagram-tools button[aria-pressed="true"]{background:var(--amber);color:#1a1208;font-weight:750}
+#diagramStage{width:100%;height:auto;display:block;background:radial-gradient(700px 420px at 72% 8%,rgba(255,166,66,.14),transparent 62%),rgba(0,0,0,.38);border:1px solid var(--edge);border-radius:22px}
+#diagramStage .node rect{fill:rgba(32,27,22,.92);stroke:rgba(255,214,170,.35)}
+#diagramStage .node.selected rect{stroke:var(--amber);stroke-width:2.5}
+body.diagram-edit #diagramStage .node{cursor:grab}body.diagram-edit #diagramStage .node:active{cursor:grabbing}
+#diagramStage text{pointer-events:none}
+.diagram-edit-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
 @media(max-width:760px){.panel{padding:22px}form.row{flex-direction:column}.bg{margin-inline-start:0}}
 @media(prefers-reduced-motion:reduce){.route path,.panel.focused::before{animation:none}}
 </style></head><body>
@@ -63,6 +71,22 @@ textarea{min-height:110px;width:100%;margin-top:12px}::placeholder{color:var(--f
 <textarea id="fileContent" placeholder="File content" aria-label="File content"></textarea>
 <button class="primary" style="margin-top:12px">Save file</button></form><div class="list" id="fileList"></div></section>
 
+<section class="panel screen hidden" data-screen="diagrams"><h2>Diagrams</h2>
+<p class="muted">Mute's core graph — architecture, projects, tasks and relations — the same graph the engine reads for status, route explanation and reply context. Press <b>Shift+E</b> for Direct Edit: drag nodes, select one to rename it. Edits save on this device; export a patch JSON or a standalone offline HTML. No network, no account.</p>
+<div class="diagram-tools">
+<button id="diagramEditBtn" type="button" aria-pressed="false">Direct Edit (Shift+E)</button>
+<button id="diagramSaveBtn" type="button">Save layout</button>
+<button id="diagramPatchBtn" type="button">Export patch JSON</button>
+<button id="diagramHtmlBtn" type="button">Export offline HTML</button>
+<button id="diagramResetBtn" type="button">Reset layout</button>
+</div>
+<svg id="diagramStage" viewBox="0 0 1010 920" role="img" aria-label="Mute architecture diagram"></svg>
+<form class="row diagram-edit-row" id="diagramLabelForm">
+<input id="diagramLabel" type="text" placeholder="Select a node in Direct Edit, then rename it…" aria-label="Selected node label" disabled>
+<button class="primary" id="diagramLabelBtn" disabled>Rename node</button>
+</form>
+<p class="muted" id="diagramStatus" aria-live="polite"></p></section>
+
 <section class="panel screen hidden" data-screen="approvals"><h2>Approvals</h2>
 <p class="muted">Held danger requests appear here. Reviewing one does not execute it.</p><div class="list" id="approvalList"></div></section>
 
@@ -81,7 +105,7 @@ WhatsApp, Telegram and account channels are not connected in this local build, a
 </main>
 <p class="foot">Keep the Mute window open while you use this page. Your background image and local state stay on this device and are never uploaded.</p>
 <script>
-const screens=[['home','Home'],['tasks','Tasks'],['memory','Memory'],['files','Files'],['approvals','Approvals'],['settings','Settings'],['status','Status']];
+const screens=[['home','Home'],['tasks','Tasks'],['memory','Memory'],['files','Files'],['diagrams','Diagrams'],['approvals','Approvals'],['settings','Settings'],['status','Status']];
 let state=null;const nav=document.querySelector('#nav');
 function show(name){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('hidden',s.dataset.screen!==name));
 nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.dataset.screen===name?'page':'false'));location.hash=name}
@@ -108,7 +132,7 @@ d.querySelector('.grow').textContent=`${a.text}\n${a.status}`;d.querySelector('b
 document.querySelector('#providerOptIn').checked=!!state.provider_opt_in;
 document.querySelector('#providerState').textContent=state.provider_http_env?'Provider HTTP environment is configured for this launch.':'Provider HTTP is off for this launch.';
 const sl=document.querySelector('#statusList');sl.innerHTML='';
-[['Scope',state.scope],['Model',state.model],['Data file',state.data_path],['WhatsApp',state.channels.whatsapp],['Telegram',state.channels.telegram],['Browser',state.channels.browser],['Provider HTTP env',state.provider_http_env?'configured':'off'],['Tasks',state.tasks.length],['Memory notes',state.memory.length],['Files',state.files.length],['Approvals',state.approvals.length]]
+[['Scope',state.scope],['Model',state.model],['Data file',state.data_path],['WhatsApp',state.channels.whatsapp],['Telegram',state.channels.telegram],['Browser',state.channels.browser],['Provider HTTP env',state.provider_http_env?'configured':'off'],['Tasks',state.tasks.length],['Memory notes',state.memory.length],['Files',state.files.length],['Approvals',state.approvals.length],['Graph',state.graph.summary],['Graph read',state.graph.read_us_per_read+' µs/read (measured locally, 500 reads)']]
 .forEach(([k,v])=>{const d=item('<div class="grow"></div>');d.querySelector('.grow').textContent=`${k}: ${v}`;sl.append(d)});
 const log=document.querySelector('#log');log.innerHTML='';
 [...state.chat].reverse().forEach(c=>{const d=document.createElement('article');d.className='msg';d.textContent=`${c.role}: ${c.text}`;log.append(d)})}
@@ -117,7 +141,7 @@ document.querySelector('#welcomeForm').onsubmit=async e=>{e.preventDefault();sta
 document.querySelector('#chatForm').onsubmit=async e=>{e.preventDefault();const input=document.querySelector('#prompt');const text=input.value.trim();if(!text)return;input.value='';
 const log=document.querySelector('#log');const ack=document.createElement('article');ack.className='msg';ack.textContent='تمام، بدأت.';log.prepend(ack);
 try{const d=await api('/api/message',{text});state=await api('/api/state');render();
-const meta=document.createElement('article');meta.className='msg '+(d.outcome==='approval_hold'?'hold':'');meta.textContent=`outcome=${d.outcome} · route=${d.route} · lane=${d.lane} · cache=${d.cache_hit}`;log.prepend(meta)}
+const meta=document.createElement('article');meta.className='msg '+(d.outcome==='approval_hold'?'hold':'');meta.textContent=`outcome=${d.outcome} · route=${d.route} · lane=${d.lane} · cache=${d.cache_hit}\ngraph: ${d.graph_explanation}`;log.prepend(meta)}
 catch(err){ack.textContent='Error: '+err.message}};
 document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{document.querySelector('#prompt').value=b.dataset.prompt;document.querySelector('#chatForm').requestSubmit()});
 document.querySelector('#projectForm').onsubmit=async e=>{e.preventDefault();state=await api('/api/projects',{name:document.querySelector('#projectName').value});e.target.reset();render()};
@@ -128,5 +152,58 @@ document.querySelector('#providerOptIn').onchange=async e=>{state=await api('/ap
 document.querySelector('#resetOnboarding').onclick=async()=>{state=await api('/api/settings',{onboarded:false});render();show('welcome')};
 document.querySelector('#bg').onchange=e=>{const f=e.target.files[0];if(!f)return;document.body.style.setProperty('--photo',`url("${URL.createObjectURL(f)}")`);document.body.classList.add('has-photo');
 api('/api/settings',{background_name:f.name}).then(s=>{state=s;render()})};
+// Diagrams: original editable architecture diagram. Data comes from
+// /api/diagram (local state only); Shift+E toggles Direct Edit; drag
+// moves nodes, rename edits labels, Save persists the patch locally
+// (server state + localStorage draft), export downloads patch/HTML.
+let diagram=null,diagramEdit=false,diagramSelected=null,diagramDrag=null;
+const diagramPatch=()=>{try{return JSON.parse(localStorage.getItem('mute-diagram-patch')||'null')}catch{return null}};
+function currentPatch(){return diagram?.patch||diagramPatch()||{nodes:{}}}
+function nodePos(n,patch){const o=(patch.nodes||{})[n.id]||{};return{x:o.x??n.x,y:o.y??n.y,label:o.label||n.label}}
+function renderDiagram(){if(!diagram)return;const svg=document.querySelector('#diagramStage');const patch=currentPatch();
+const byId={};diagram.graph.nodes.forEach(n=>byId[n.id]={...n,...nodePos(n,patch)});
+let h='';
+diagram.graph.edges.forEach(e=>{const a=byId[e.from],b=byId[e.to];
+h+=`<line x1="${a.x+170}" y1="${a.y+34}" x2="${b.x}" y2="${b.y+34}" stroke="#ffb648" stroke-width="2" stroke-dasharray="6 8" opacity=".75"/><text x="${(a.x+170+b.x)/2}" y="${(a.y+b.y)/2+26}" fill="#c9beb0" font-size="12" text-anchor="middle">${e.label}</text>`});
+diagram.graph.nodes.forEach(n=>{const p=byId[n.id];
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+h+=`<g class="node${diagramSelected===n.id?' selected':''}" data-id="${n.id}" transform="translate(${p.x},${p.y})"><rect width="170" height="68" rx="16"/><text x="16" y="30" fill="#f5efe6" font-size="17" font-weight="700">${esc(p.label)}</text><text x="16" y="52" fill="#c9beb0" font-size="12">${esc(n.sub)}</text></g>`});
+svg.innerHTML=h;
+document.querySelector('#diagramStatus').textContent=`${diagram.graph.summary} · graph read ${diagram.read_us_per_read} µs/read measured locally · ${diagramEdit?'Direct Edit on: drag nodes, rename the selected one.':'Press Shift+E to edit offline.'}`}
+async function loadDiagram(){diagram=await api('/api/diagram');renderDiagram()}
+function setDiagramEdit(v){diagramEdit=v;document.body.classList.toggle('diagram-edit',v);
+const b=document.querySelector('#diagramEditBtn');b.setAttribute('aria-pressed',String(v));b.textContent=v?'Done editing (Shift+E)':'Direct Edit (Shift+E)';
+if(!v)saveDiagramPatch();renderDiagram()}
+async function saveDiagramPatch(){if(!diagram)return;const patch=currentPatch();
+try{localStorage.setItem('mute-diagram-patch',JSON.stringify(patch))}catch{}
+diagram=await api('/api/diagram/patch',{patch:JSON.stringify(patch)});renderDiagram();
+document.querySelector('#diagramStatus').textContent='Layout saved on this device.'}
+function mutatePatch(fn){const patch=currentPatch();patch.nodes=patch.nodes||{};fn(patch);diagram.patch=patch;
+try{localStorage.setItem('mute-diagram-patch',JSON.stringify(patch))}catch{}renderDiagram()}
+document.querySelector('#diagramEditBtn').onclick=()=>setDiagramEdit(!diagramEdit);
+addEventListener('keydown',e=>{if(e.shiftKey&&(e.key==='E'||e.key==='e')&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName||'')){e.preventDefault();if(document.querySelector('[data-screen="diagrams"]').classList.contains('hidden'))show('diagrams');setDiagramEdit(!diagramEdit)}});
+const diagramSvg=document.querySelector('#diagramStage');
+function diagramPoint(e){const r=diagramSvg.getBoundingClientRect();return{x:(e.clientX-r.left)*1010/r.width,y:(e.clientY-r.top)*920/r.height}}
+diagramSvg.addEventListener('pointerdown',e=>{const g=e.target.closest('.node');if(!g)return;
+diagramSelected=g.dataset.id;const patch=currentPatch();const n=diagram.graph.nodes.find(v=>v.id===diagramSelected);const p=nodePos(n,patch);
+const input=document.querySelector('#diagramLabel');input.disabled=!diagramEdit;input.value=p.label;
+document.querySelector('#diagramLabelBtn').disabled=!diagramEdit;renderDiagram();
+if(!diagramEdit)return;const pt=diagramPoint(e);diagramDrag={id:diagramSelected,dx:pt.x-p.x,dy:pt.y-p.y};
+g.setPointerCapture?.(e.pointerId)});
+diagramSvg.addEventListener('pointermove',e=>{if(!diagramDrag)return;const pt=diagramPoint(e);
+const x=Math.round(Math.max(0,Math.min(840,pt.x-diagramDrag.dx))),y=Math.round(Math.max(0,Math.min(852,pt.y-diagramDrag.dy)));
+mutatePatch(patch=>{patch.nodes[diagramDrag.id]={...(patch.nodes[diagramDrag.id]||{}),x,y}})});
+diagramSvg.addEventListener('pointerup',()=>{if(diagramDrag){diagramDrag=null;saveDiagramPatch()}});
+document.querySelector('#diagramLabelForm').onsubmit=e=>{e.preventDefault();if(!diagramSelected)return;
+const label=document.querySelector('#diagramLabel').value.trim();if(!label)return;
+mutatePatch(patch=>{patch.nodes[diagramSelected]={...(patch.nodes[diagramSelected]||{}),label}});saveDiagramPatch()};
+document.querySelector('#diagramSaveBtn').onclick=()=>saveDiagramPatch();
+document.querySelector('#diagramResetBtn').onclick=async()=>{try{localStorage.removeItem('mute-diagram-patch')}catch{}
+diagram=await api('/api/diagram/reset',{});diagramSelected=null;renderDiagram()};
+function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+document.querySelector('#diagramPatchBtn').onclick=()=>download('mute-diagram-patch.json',new Blob([JSON.stringify(currentPatch(),null,2)],{type:'application/json'}));
+document.querySelector('#diagramHtmlBtn').onclick=async()=>{await saveDiagramPatch();
+const r=await fetch('/api/diagram/export.html');download('mute-architecture.html',await r.blob())};
+loadDiagram().catch(e=>{document.querySelector('#diagramStatus').textContent='Diagram failed: '+e.message});
 load().catch(e=>{document.querySelector('#homeStatus').textContent='Local state failed: '+e.message});
 </script></body></html>
