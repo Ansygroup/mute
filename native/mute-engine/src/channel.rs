@@ -258,8 +258,21 @@ impl Engine {
                     (Outcome::Answered, hit, 0, true)
                 } else {
                     if instant_classify(&msg.text) == InstantRoute::Known {
-                        // Known lane never calls a model: cache miss = abstain.
-                        (Outcome::Abstained, "Not in known memory yet.".to_string(), 0, false)
+                        // Known lane never calls a model. A deterministic
+                        // index hit answers with provenance; a miss abstains
+                        // instead of inventing an answer.
+                        let card = self.index.context_card(&msg.text, self.context_cap);
+                        if card.is_empty() {
+                            (Outcome::Abstained, "Not in known memory yet.".to_string(), 0, false)
+                        } else {
+                            usage = Usage {
+                                route: Some(r),
+                                lane: "known-index",
+                                ..Usage::default()
+                            };
+                            let bytes = card.len();
+                            (Outcome::Answered, card.trim_end().to_string(), bytes, false)
+                        }
                     } else {
                     let card = self.index.context_card(&msg.text, self.context_cap);
                     let bytes = card.len();
