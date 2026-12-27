@@ -209,7 +209,19 @@ jobs:
           set -euo pipefail
           out="$RUNNER_TEMP/linux-first-run"
           log="$out/startup.log"
-          fail() { echo "$1" > "$out/failure.txt"; echo "$1"; exit 1; }
+          # A red run has to say which kind of red it is. Everything this step fails on is the build:
+          # no screenshot, not a packaged run, no database, no window. A machine without /dev/kvm or
+          # without a keyring is not a build failure - it is recorded in marker.txt instead - so a red
+          # here never reads as "the build is broken" when the machine is what could not do the work.
+          fail() {
+            printf 'kind=build\nreason=%s\n' "$1" > "$out/failure.txt"
+            printf '\nWhat this is not: a missing /dev/kvm or a missing keyring is recorded in marker.txt and is not a failure here.\n' >> "$out/failure.txt"
+            printf '\nThe app log, last 15 lines:\n' >> "$out/failure.txt"
+            tail -15 "$out/app.log" >> "$out/failure.txt" 2>/dev/null || true
+            echo "$1"
+            echo 'This is a build failure, not a machine limit. See failure.txt.'
+            exit 1
+          }
           [ -s "$out/window.png" ] || fail 'The run captured no screenshot, so it does not prove a window opened.'
           grep -q 'mode=packaged' "$log" || fail "The startup log does not read as a packaged run. Last lines: $(tail -5 "$log" | tr '\n' ' ')"
           grep -q 'Database opened\.' "$log" || fail "The app never opened its database. Last lines: $(tail -5 "$log" | tr '\n' ' ')"
@@ -229,6 +241,19 @@ jobs:
           printf 'reached=%s\n' "$reached" > "$out/marker.txt"
           echo "reached=$reached"
           echo 'This proves the packaged build installs and opens its window on a clean runner. It does not prove a task runs: a runner has no /dev/kvm and no keyring.'
+      - name: Say what this evidence means, beside it
+        if: always()
+        run: |
+          out="$RUNNER_TEMP/linux-first-run"
+          {
+            printf 'A green run means: the packaged Linux build was unpacked on a clean runner, launched,\n'
+            printf 'opened its database, put a window on screen, and that window is in window.png.\n\n'
+            printf 'It does not mean a task ran. A runner has no /dev/kvm and no OS keyring, so the private\n'
+            printf 'computer cannot start there; marker.txt records which of those limits it reached.\n\n'
+            printf 'A red run means the build did not open its window. failure.txt starts with kind=build and\n'
+            printf 'carries the reason. A machine limit is never reported as a build failure.\n'
+          } > "$out/read-me.txt"
+          cat "$out/read-me.txt"
       - name: Keep the evidence, whatever happened
         if: always()
         uses: actions/upload-artifact@v4
