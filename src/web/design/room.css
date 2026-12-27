@@ -56,6 +56,27 @@ html[data-surface='room'] {
   color-scheme: dark;
   background: var(--room-base);
   color: var(--ink);
+  /* The Tailwind bridge lives in the app's stylesheet, which the first-run
+     window does not load: without these, every utility-classed control in that
+     window falls back to the pre-room defaults, which is why its Get started
+     came out grey. Defined here so any room document gets the room's colours. */
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-pressed: var(--primary-pressed);
+  --color-ring: var(--ring);
+  --color-foreground: var(--ink);
+  --color-muted-foreground: var(--ink-quiet);
+  --color-background: transparent;
+}
+
+/* The first-run window's own controls, on the room. */
+html[data-surface='room'] .server-entry {
+  color: var(--ink-quiet);
+  text-decoration-color: rgba(255, 255, 255, 0.28);
+}
+html[data-surface='room'] .server-entry:hover {
+  color: var(--ink);
 }
 
 /* ---- the ground ---------------------------------------------------------
@@ -905,4 +926,37 @@ html[data-surface='room'] .work-dot[data-state='scheduled'],
 html[data-surface='room'] .work-dot[data-state='needs_you'] {
   background: var(--accent);
   box-shadow: 0 0 0 3px rgba(255, 176, 84, 0.16);
+}
+
+/* The first-run window is its own document: no shell, no page. Its content sits
+   above the ground by one layer, and the ground is the same one the app draws. */
+html[data-surface='room'] #root {
+  position: relative;
+  z-index: 1;
+  min-height: 100%;
+}
+
+/* The first-run window builds its own stylesheet, which does not carry the
+   app's button variants: its primary action came out as the platform's grey
+   button. On the room the primary action is the amber, everywhere. */
+html[data-surface='room'] .button-primary {
+  background: var(--accent);
+  color: #17110a;
+  border: 0;
+  /* The utility that would round and size it is generated from the app's
+     stylesheet, which this window does not carry. */
+  border-radius: 999px;
+  padding: 10px 24px;
+  font-weight: 500;
+}
+html[data-surface='room'] .button-primary:is(:hover, :focus-visible) {
+  background: var(--link);
+}
+html[data-surface='room'] .button-primary:active {
+  background: #f0a24a;
+}
+/* That window also draws a 1px border round the whole body. On the room the
+   ground is the surface, so the window edge is not a drawn line. */
+html[data-surface='room'] body {
+  border: 0;
 }
