@@ -485,9 +485,10 @@ try {
   for (let waited = 0; waited < 30_000; waited += 500) {
     const ready = await browser
       .evaluate(`(() => {
-        const wanted = 'open mute';
-        const control = [...document.querySelectorAll('button, a, [role="button"]')].find(
-          (node) => (node.textContent || '').trim().toLowerCase() === wanted && !node.disabled,
+        const labels = ['get started', 'open mute'];
+        const controls = [...document.querySelectorAll('button, a, [role="button"]')];
+        const control = controls.find((node) =>
+          labels.includes((node.textContent || '').trim().toLowerCase()) && !node.disabled,
         );
         return Boolean(control) || Boolean(document.querySelector('[contenteditable="true"], .composer-circle'));
       })()`)
@@ -495,19 +496,34 @@ try {
     if (ready) break;
     await wait(500);
   }
+  /*
+   * The control that starts the computer on a fresh install is Get started, on the welcome step:
+   * desktop/ui/setup.tsx:449-462 saves the choice, moves the step to waiting and calls prepare, and
+   * the main process starts the computer on that call. Open Mute is the last screen of the setup
+   * document (setup.tsx:576) and is only there once setup has finished, so pressing it on a fresh
+   * install pressed nothing and measured the app's own fallback instead. Get started first, Open Mute
+   * second, and say which one it found.
+   */
   const opened = await browser
     .evaluate(`(() => {
-      const wanted = 'open mute';
-      const control = [...document.querySelectorAll('button, a, [role="button"]')].find(
-        (node) => (node.textContent || '').trim().toLowerCase() === wanted && !node.disabled,
-      );
-      if (!control) return '';
-      control.click();
-      return (control.textContent || '').trim();
+      const labels = ['get started', 'open mute'];
+      const controls = [...document.querySelectorAll('button, a, [role="button"]')];
+      for (const wanted of labels) {
+        const control = controls.find(
+          (node) => (node.textContent || '').trim().toLowerCase() === wanted && !node.disabled,
+        );
+        if (!control) continue;
+        control.click();
+        return (control.textContent || '').trim();
+      }
+      return '';
     })()`)
     .catch(() => '');
-  if (opened) say(`pressed ${JSON.stringify(opened)} on the setup window, which is the only control it has`);
-  else say('the setup window offered no Open Mute, so the app is already on its chat document');
+  if (opened) say(`pressed ${JSON.stringify(opened)} on the setup window, which is the app's own way in`);
+  else
+    say(
+      'the setup window offered neither Get started nor Open Mute, so the app asked for itself or is already on its chat document',
+    );
   say(`timing press=${elapsed()}s, the person's ask is in`);
   /*
    * The page is replaced when the runtime finishes, so the session that pressed dies with it. Wait
