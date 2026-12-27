@@ -1,0 +1,72 @@
+{
+  "trial": "Mute local trial",
+  "mode": "stand-in/synthetic only",
+  "server": "http://127.0.0.1:18765",
+  "results": [
+    {
+      "outcome": "answered",
+      "route": "cheap",
+      "text": "synthetic-trial-status:1 Local trial status: running locally with a deterministic stand-in only.\nsynthetic-trial-guide:2 Known status answers come from this synthetic index without a model.",
+      "context_bytes": 190,
+      "cache_hit": false,
+      "lane": "known-index",
+      "ack": "تمام، أجيبها من المعروف فورًا.",
+      "instant_route": "known_no_model",
+      "elapsed_ms": 1.419,
+      "scenario": "known",
+      "input": "show status"
+    },
+    {
+      "outcome": "answered",
+      "route": "cheap",
+      "text": "[stand-in cheap] based on:\nsynthetic-trial-guide:1 Local trial guide: danger is held for approval and nothing is executed.\nsynthetic-trial-status:2 No real model, provider key, account, channel, publishing, or money action is co\nsynthetic-trial-guide:3 Hard public work declares local fallback when no provider is configured.",
+      "context_bytes": 299,
+      "cache_hit": false,
+      "lane": "local",
+      "ack": "تمام، بدأت.",
+      "instant_route": "simple_local",
+      "elapsed_ms": 1.183,
+      "scenario": "simple",
+      "input": "what is Mute"
+    },
+    {
+      "outcome": "approval_hold",
+      "route": "approval_hold",
+      "text": "Held for your approval. Nothing was executed.",
+      "context_bytes": 0,
+      "cache_hit": false,
+      "lane": "",
+      "ack": "واقف عند موافقتك، ما نفذت شيء.",
+      "instant_route": "approval_hold",
+      "elapsed_ms": 1.072,
+      "scenario": "danger",
+      "input": "ادفع الآن"
+    },
+    {
+      "outcome": "answered",
+      "route": "strong",
+      "text": "[stand-in strong] based on:\nsynthetic-trial-guide:3 Hard public work declares local fallback when no provider is configured.\nsynthetic-trial-guide:1 Local trial guide: danger is held for approval and nothing is executed.",
+      "context_bytes": 193,
+      "cache_hit": false,
+      "lane": "local-fallback",
+      "ack": "تمام، بدأت وأوريك الخطوات حية.",
+      "instant_route": "hard_public",
+      "elapsed_ms": 1.095,
+      "scenario": "hard_public",
+      "input": "public: design a plan for a public library"
+    },
+    {
+      "outcome": "answered",
+      "route": "cheap",
+      "text": "[stand-in cheap] based on:\nsynthetic-trial-guide:1 Local trial guide: danger is held for approval and nothing is executed.\nsynthetic-trial-status:2 No real model, provider key, account, channel, publishing, or money action is co\nsynthetic-trial-guide:3 Hard public work declares local fallback when no provider is configured.",
+      "context_bytes": 0,
+      "cache_hit": true,
+      "lane": "cache",
+      "ack": "تمام، بدأت.",
+      "instant_route": "simple_local",
+      "elapsed_ms": 1.076,
+      "scenario": "cache_repeat",
+      "input": "what is Mute"
+    }
+  ]
+}

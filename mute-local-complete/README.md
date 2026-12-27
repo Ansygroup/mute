@@ -1,0 +1,34 @@
+# Mute local complete
+
+Standalone local Mute built from Muse's original Rust kernel. English LTR interface,
+approved black-room design with a dashed route, one warm light, optional local background.
+
+## Run
+
+Linux: `./mute`
+Windows: double-click `Mute.exe`
+
+Mute opens `http://127.0.0.1:8765` in the default browser. Keep the Mute window open.
+Local state is stored in `.mute-local/state.txt` beside the working directory,
+or in `MUTE_DATA_DIR` when set.
+
+## Screens
+
+Home/chat, Tasks & projects, Memory, Files, Approvals, Settings, Status, first-run welcome.
+Tasks, projects, memory notes, small local text files, chat history, approvals and settings persist locally.
+
+## Honest scope
+
+- Default model: deterministic stand-in, labelled in the UI.
+- Local model: set `MUTE_LOCAL_MODEL_PORT` to a loopback llama.cpp-compatible server.
+- Provider HTTP: opt-in only. Set `MUTE_PROVIDER_HTTP=1` plus your own key slot,
+  model and endpoint in the environment before launch. Keys are never entered in the page.
+- WhatsApp, Telegram and account channels: not connected in this local build.
+- Danger requests are held for approval and never executed.
+- No publishing, no money action, no account creation.
+
+## Build
+
+Linux: `source/build-linux.sh`
+Windows cross-build from Linux: `source/build-windows.sh` (needs Rust windows-gnu target,
+clang and llvm tools; no mingw gcc).

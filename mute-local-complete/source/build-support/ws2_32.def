@@ -1,0 +1,18 @@
+LIBRARY ws2_32.dll
+EXPORTS
+WSAGetLastError
+WSASocketW
+WSAStartup
+accept
+bind
+closesocket
+connect
+freeaddrinfo
+getaddrinfo
+getsockopt
+ioctlsocket
+listen
+recv
+select
+send
+setsockopt

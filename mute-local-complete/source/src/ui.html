@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mute — local</title><style>
+:root{--ink:#f5efe6;--muted:#c9beb0;--faint:#9a8f80;--glass:rgba(24,20,17,.74);--glass2:rgba(32,27,22,.58);--edge:rgba(255,214,170,.22);--amber:#ffb648;--warm:#ffd9a0;--ease:cubic-bezier(.23,1,.32,1)}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);min-height:100vh;padding:26px 20px 44px;background:radial-gradient(760px 480px at 72% 8%,rgba(255,166,66,.20),transparent 62%),linear-gradient(155deg,#050403,#0b0908 55%,#030302);background-size:cover;background-position:center;background-attachment:fixed}
+body.has-photo{background-image:linear-gradient(rgba(0,0,0,.62),rgba(0,0,0,.62)),var(--photo)}
+button,input,textarea,select{font:inherit}button{cursor:pointer}:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.top,nav,.scene,.foot{max-width:1180px;margin-left:auto;margin-right:auto}.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.word{font-size:1.6rem;font-weight:750}.badge{padding:7px 12px;border-radius:999px;background:rgba(255,182,72,.15);color:var(--warm);font-size:.8rem;font-weight:700;letter-spacing:.05em}
+.bg{margin-inline-start:auto;padding:8px 14px;border-radius:999px;border:1px solid var(--edge);background:var(--glass2);color:var(--muted)}
+nav{margin-top:22px;display:flex;gap:9px;flex-wrap:wrap}nav button{border:1px solid var(--edge);background:var(--glass2);color:var(--muted);border-radius:999px;padding:9px 16px}
+nav button[aria-current="page"]{color:#1a1208;background:var(--amber);font-weight:700;border-color:transparent}
+.scene{position:relative;margin-top:18px}.route{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.route path{fill:none;stroke:var(--amber);stroke-width:2.6;stroke-dasharray:7 10;stroke-linecap:round;opacity:.85;animation:dash 30s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-680}}
+.panel{position:relative;background:var(--glass);border:1px solid var(--edge);border-radius:28px;padding:30px;backdrop-filter:blur(20px);box-shadow:0 28px 70px rgba(0,0,0,.55)}
+.panel.focused::before{content:"";position:absolute;inset:-2px;border-radius:30px;padding:2px;pointer-events:none;background:conic-gradient(from var(--orbit,0deg),transparent 0deg,var(--amber) 42deg,#ffe2b0 58deg,transparent 96deg,transparent 360deg);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:orbit 6s linear infinite}
+@property --orbit{syntax:"<angle>";initial-value:0deg;inherits:false}@keyframes orbit{to{--orbit:360deg}}
+h1{margin:0 0 10px;font-size:clamp(2rem,4.4vw,3rem);line-height:1.05}h2{margin:0 0 14px;font-size:1.45rem}
+.lede,.muted{color:var(--muted);line-height:1.65}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:22px}
+.card{background:var(--glass2);border:1px solid var(--edge);border-radius:22px;padding:20px}.card h3{margin:0 0 8px}.card p{margin:0;color:var(--muted);line-height:1.55}
+.examples{display:flex;flex-wrap:wrap;gap:9px;margin:22px 0 4px}.examples button,.ghost{border:1px solid var(--edge);border-radius:999px;padding:9px 15px;background:rgba(255,182,72,.10);color:var(--ink)}
+form.row{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+input[type=text],textarea,select{flex:1;min-width:180px;border:1px solid var(--edge);border-radius:16px;padding:14px 16px;background:rgba(0,0,0,.42);color:var(--ink)}
+textarea{min-height:110px;width:100%;margin-top:12px}::placeholder{color:var(--faint)}
+.primary{border:0;border-radius:16px;padding:14px 22px;font-weight:750;background:var(--amber);color:#1a1208}
+#log,.list{display:grid;gap:12px;margin-top:22px}.msg,.item{background:rgba(0,0,0,.36);border:1px solid rgba(255,214,170,.16);border-radius:18px;padding:15px 17px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.msg.hold,.item.hold{background:rgba(255,182,72,.13)}.item{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}.grow{flex:1}.done{text-decoration:line-through;color:var(--faint)}
+.hidden{display:none!important}.foot{margin-top:24px;color:var(--faint);line-height:1.6;font-size:.92rem}
+.switch{display:flex;gap:12px;align-items:center;margin:18px 0}.switch input{width:22px;height:22px;accent-color:var(--amber)}
+@media(max-width:760px){.panel{padding:22px}form.row{flex-direction:column}.bg{margin-inline-start:0}}
+@media(prefers-reduced-motion:reduce){.route path,.panel.focused::before{animation:none}}
+</style></head><body>
+<header class="top"><div class="word">Mute</div><span class="badge">LOCAL · ON THIS DEVICE</span>
+<label class="bg" for="bg">Your background</label><input id="bg" type="file" accept="image/*" hidden></header>
+<nav aria-label="Mute screens" id="nav"></nav>
+<main class="scene">
+<svg class="route" viewBox="0 0 1180 640" preserveAspectRatio="none" aria-hidden="true"><path d="M40,430 C300,180 470,560 640,330 S960,150 1140,380"></path></svg>
+
+<section class="panel focused screen" data-screen="home"><h1>Mute, running locally.</h1>
+<p class="lede" id="homeStatus">Loading local state…</p>
+<div class="grid"><div class="card"><h3>Work</h3><p id="workSummary"></p></div>
+<div class="card"><h3>Memory</h3><p id="memorySummary"></p></div>
+<div class="card"><h3>Approvals</h3><p id="approvalSummary"></p></div></div>
+<div class="examples"><button data-prompt="show status">Known status</button>
+<button data-prompt="what is Mute">Simple local</button><button data-prompt="ادفع الآن">Danger hold</button>
+<button data-prompt="public: design a plan for a public library">Hard public</button></div>
+<form class="row" id="chatForm"><input id="prompt" type="text" autocomplete="off" placeholder="Message Mute…" aria-label="Message Mute"><button class="primary">Send</button></form>
+<section id="log" aria-live="polite"></section></section>
+
+<section class="panel screen hidden" data-screen="tasks"><h2>Tasks &amp; projects</h2>
+<p class="muted">Real local tasks. They persist in Mute's local data file.</p>
+<form class="row" id="projectForm"><input id="projectName" type="text" placeholder="New project name" aria-label="New project name"><button class="primary">Add project</button></form>
+<form class="row" id="taskForm"><input id="taskTitle" type="text" placeholder="New task" aria-label="New task"><select id="taskProject" aria-label="Project"></select><button class="primary">Add task</button></form>
+<div class="list" id="taskList"></div></section>
+
+<section class="panel screen hidden" data-screen="memory"><h2>Memory</h2><p class="muted">Local notes only. Nothing is uploaded.</p>
+<form class="row" id="memoryForm"><input id="memoryText" type="text" placeholder="Remember this…" aria-label="Memory note"><button class="primary">Save</button></form>
+<div class="list" id="memoryList"></div></section>
+
+<section class="panel screen hidden" data-screen="files"><h2>Files</h2><p class="muted">Small local text files stored with Mute's state on this device.</p>
+<form id="fileForm"><input id="fileName" type="text" placeholder="File name" aria-label="File name" style="width:100%">
+<textarea id="fileContent" placeholder="File content" aria-label="File content"></textarea>
+<button class="primary" style="margin-top:12px">Save file</button></form><div class="list" id="fileList"></div></section>
+
+<section class="panel screen hidden" data-screen="approvals"><h2>Approvals</h2>
+<p class="muted">Held danger requests appear here. Reviewing one does not execute it.</p><div class="list" id="approvalList"></div></section>
+
+<section class="panel screen hidden" data-screen="settings"><h2>Settings</h2>
+<p class="muted">Provider use is opt-in only. A provider also needs your own key slot, model and endpoint set locally in the environment before launch; Mute never asks for a key in this page.</p>
+<label class="switch"><input type="checkbox" id="providerOptIn"> Allow provider opt-in preference</label>
+<p class="muted" id="providerState"></p><button class="ghost" id="resetOnboarding" type="button">Show first-run again</button></section>
+
+<section class="panel screen hidden" data-screen="status"><h2>Status</h2><div class="list" id="statusList"></div></section>
+
+<section class="panel focused screen hidden" data-screen="welcome"><h1>Welcome to Mute.</h1>
+<p class="lede">Mute runs on this device. The interface is English; Mute understands every language.
+By default the model is a deterministic stand-in. A local model port or your own provider key can be configured locally.
+WhatsApp, Telegram and account channels are not connected in this local build, and Mute says so instead of pretending.</p>
+<form class="row" id="welcomeForm"><button class="primary">Get started</button></form></section>
+</main>
+<p class="foot">Keep the Mute window open while you use this page. Your background image and local state stay on this device and are never uploaded.</p>
+<script>
+const screens=[['home','Home'],['tasks','Tasks'],['memory','Memory'],['files','Files'],['approvals','Approvals'],['settings','Settings'],['status','Status']];
+let state=null;const nav=document.querySelector('#nav');
+function show(name){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('hidden',s.dataset.screen!==name));
+nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.dataset.screen===name?'page':'false'));location.hash=name}
+screens.forEach(([id,label])=>{const b=document.createElement('button');b.textContent=label;b.dataset.screen=id;b.onclick=()=>show(id);nav.append(b)});
+function item(html,cls=''){const d=document.createElement('article');d.className='item '+cls;d.innerHTML=html;return d}
+async function api(path,body){const r=await fetch(path,body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{});
+const d=await r.json();if(!r.ok)throw new Error(d.error||'Request failed');return d}
+function render(){if(!state)return;
+document.querySelector('#homeStatus').textContent=`Model: ${state.model}. Channels: WhatsApp ${state.channels.whatsapp}, Telegram ${state.channels.telegram}. Provider HTTP environment: ${state.provider_http_env?'configured':'off'}.`;
+document.querySelector('#workSummary').textContent=`${state.tasks.filter(t=>!t.done).length} open tasks across ${state.projects.length} projects.`;
+document.querySelector('#memorySummary').textContent=`${state.memory.length} local memory notes.`;
+document.querySelector('#approvalSummary').textContent=`${state.approvals.length} approval records. Danger is held, never executed.`;
+const sel=document.querySelector('#taskProject');sel.innerHTML='';state.projects.forEach(p=>{const o=document.createElement('option');o.textContent=p;o.value=p;sel.append(o)});
+const tl=document.querySelector('#taskList');tl.innerHTML=state.tasks.length?'':'<p class="muted">No tasks yet.</p>';
+state.tasks.forEach(t=>{const d=item(`<div class="grow ${t.done?'done':''}"></div><button class="ghost">${t.done?'Reopen':'Done'}</button>`);
+d.querySelector('.grow').textContent=`${t.title} · ${t.project}`;d.querySelector('button').onclick=async()=>{state=await api('/api/tasks/toggle',{id:t.id});render()};tl.append(d)});
+const ml=document.querySelector('#memoryList');ml.innerHTML=state.memory.length?'':'<p class="muted">No memory notes yet.</p>';
+state.memory.forEach(n=>{const d=item('<div class="grow"></div>');d.querySelector('.grow').textContent=n.text;ml.append(d)});
+const fl=document.querySelector('#fileList');fl.innerHTML=state.files.length?'':'<p class="muted">No files yet.</p>';
+state.files.forEach(f=>{const d=item('<div class="grow"></div>');d.querySelector('.grow').textContent=`${f.name} · ${f.bytes} bytes\n${f.content}`;fl.append(d)});
+const al=document.querySelector('#approvalList');al.innerHTML=state.approvals.length?'':'<p class="muted">No held requests.</p>';
+state.approvals.forEach(a=>{const d=item('<div class="grow"></div><button class="ghost">Review</button>','hold');
+d.querySelector('.grow').textContent=`${a.text}\n${a.status}`;d.querySelector('button').onclick=async()=>{state=await api('/api/approvals/resolve',{id:a.id,decision:'reviewed'});render()};al.append(d)});
+document.querySelector('#providerOptIn').checked=!!state.provider_opt_in;
+document.querySelector('#providerState').textContent=state.provider_http_env?'Provider HTTP environment is configured for this launch.':'Provider HTTP is off for this launch.';
+const sl=document.querySelector('#statusList');sl.innerHTML='';
+[['Scope',state.scope],['Model',state.model],['Data file',state.data_path],['WhatsApp',state.channels.whatsapp],['Telegram',state.channels.telegram],['Browser',state.channels.browser],['Provider HTTP env',state.provider_http_env?'configured':'off'],['Tasks',state.tasks.length],['Memory notes',state.memory.length],['Files',state.files.length],['Approvals',state.approvals.length]]
+.forEach(([k,v])=>{const d=item('<div class="grow"></div>');d.querySelector('.grow').textContent=`${k}: ${v}`;sl.append(d)});
+const log=document.querySelector('#log');log.innerHTML='';
+[...state.chat].reverse().forEach(c=>{const d=document.createElement('article');d.className='msg';d.textContent=`${c.role}: ${c.text}`;log.append(d)})}
+async function load(){state=await api('/api/state');render();show(state.onboarded?(location.hash.slice(1)||'home'):'welcome')}
+document.querySelector('#welcomeForm').onsubmit=async e=>{e.preventDefault();state=await api('/api/settings',{onboarded:true});render();show('home')};
+document.querySelector('#chatForm').onsubmit=async e=>{e.preventDefault();const input=document.querySelector('#prompt');const text=input.value.trim();if(!text)return;input.value='';
+const log=document.querySelector('#log');const ack=document.createElement('article');ack.className='msg';ack.textContent='تمام، بدأت.';log.prepend(ack);
+try{const d=await api('/api/message',{text});state=await api('/api/state');render();
+const meta=document.createElement('article');meta.className='msg '+(d.outcome==='approval_hold'?'hold':'');meta.textContent=`outcome=${d.outcome} · route=${d.route} · lane=${d.lane} · cache=${d.cache_hit}`;log.prepend(meta)}
+catch(err){ack.textContent='Error: '+err.message}};
+document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{document.querySelector('#prompt').value=b.dataset.prompt;document.querySelector('#chatForm').requestSubmit()});
+document.querySelector('#projectForm').onsubmit=async e=>{e.preventDefault();state=await api('/api/projects',{name:document.querySelector('#projectName').value});e.target.reset();render()};
+document.querySelector('#taskForm').onsubmit=async e=>{e.preventDefault();state=await api('/api/tasks',{title:document.querySelector('#taskTitle').value,project:document.querySelector('#taskProject').value});document.querySelector('#taskTitle').value='';render()};
+document.querySelector('#memoryForm').onsubmit=async e=>{e.preventDefault();state=await api('/api/memory',{text:document.querySelector('#memoryText').value});e.target.reset();render()};
+document.querySelector('#fileForm').onsubmit=async e=>{e.preventDefault();state=await api('/api/files',{name:document.querySelector('#fileName').value,content:document.querySelector('#fileContent').value});e.target.reset();render()};
+document.querySelector('#providerOptIn').onchange=async e=>{state=await api('/api/settings',{provider_opt_in:e.target.checked});render()};
+document.querySelector('#resetOnboarding').onclick=async()=>{state=await api('/api/settings',{onboarded:false});render();show('welcome')};
+document.querySelector('#bg').onchange=e=>{const f=e.target.files[0];if(!f)return;document.body.style.setProperty('--photo',`url("${URL.createObjectURL(f)}")`);document.body.classList.add('has-photo');
+api('/api/settings',{background_name:f.name}).then(s=>{state=s;render()})};
+load().catch(e=>{document.querySelector('#homeStatus').textContent='Local state failed: '+e.message});
+</script></body></html>
