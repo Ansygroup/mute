@@ -1,0 +1,7 @@
+{
+  "tasks_public": 200,
+  "before_single_provider": {"routing_micros": 1539, "provider_success": 20, "local_fallback": 180, "provider_requests": 23},
+  "after_registry": {"routing_micros": 1473, "provider_success": 200, "local_fallback": 0, "provider_requests": 203},
+  "real_report_lines": 64,
+  "leakage_round": {"routing_micros": 1321, "provider_payloads": 6, "leaked_payloads": 0, "private_kept_local": 33, "unknown_kept_local": 25}
+}

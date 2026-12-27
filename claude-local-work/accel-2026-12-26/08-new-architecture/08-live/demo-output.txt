@@ -1,0 +1,27 @@
+#1 task.started — بدأت مهمة صناعية من 4 شرائح  [notify: send · task started]
+#2 slice.started — بدأت s1  [notify: digest · queued for digest]
+#3 slice.started — بدأت s2  [notify: digest · queued for digest]
+#4 slice.started — بدأت s3  [notify: digest · queued for digest]
+#5 slice.started — بدأت s4  [notify: digest · queued for digest]
+#6 slice.done — انتهت s1  [notify: digest · queued for digest]
+#6 slice.done — انتهت s1  [notify: suppress · replay]
+#7 slice.failed — فشلت s3 (عمدًا في العرض الصناعي)  [notify: digest · queued for digest]
+#8 slice.done — انتهت s2  [notify: digest · queued for digest]
+#9 slice.blocked — s4 محجوبة بانتظار قرار  [notify: digest · queued for digest]
+
+Swarm: 2/4 done · 0 running · 1 blocked · 1 failed · 0 pending
+Status (honest): partial
+
+انتهى: 2/4
+يعمل الآن: 0 · بالانتظار: 0
+محجوب/فشل: 1 محجوب · 1 فشل
+التالي: قرار أنسي في s4
+دليل: عرض صناعي [المصدر: demo.mjs · صناعي/stand-in]
+
+Delivery gate: { allowed: true, reasons: [] }
+Delivery plan: {
+  mode: 'preview',
+  caption: 'REPORT.md · 2048 bytes · sha256 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+  localPathShown: false
+}
+Path-only fallback refused: attachment failed and no own-storage link: never fall back to a local path Ansy cannot open

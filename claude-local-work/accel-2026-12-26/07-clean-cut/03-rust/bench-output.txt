@@ -1,0 +1,6 @@
+corpus: 13498334 bytes, synthetic, seed 20261226
+rust    median=0.205s min=0.202s  total=1500000 distinct=22 checksum=f29270b4d923b303
+python  median=2.102s min=2.013s  total=1500000 distinct=22 checksum=f29270b4d923b303
+node    median=1.780s min=1.359s  total=1500000 distinct=22 checksum=f29270b4d923b303
+rust vs python: 10.24x (median)
+rust vs node: 8.68x (median)

@@ -1,0 +1,6 @@
+$ ps snapshot x2 (10s apart) — live 1000-task local model process, observed only, not touched
+# source: ps on this machine — real process, Qwen2.5-0.5B llama-server on 127.0.0.1
+# snapshot1: 2026-12-26 08:27:15 EET
+  40588       06:51 00:06:59  101  7.5 618024 llama-server   /home/hatch/workspace/local-llm/bin/llama-b13709/llama-server -m /home/hatch/workspace/local-llm/models/qwen2.5-0.5b-instruct-q4_k_m.gguf -t 4 -tb 4 -c 2048 --host 127.0.0.1 --port 18099 -np 1 --no-webui
+# snapshot2: 2026-12-26 08:27:25 EET  (CPU time advancing = working on the tasks)
+  40588       07:01 00:07:12  102  7.6 623288 llama-server   /home/hatch/workspace/local-llm/bin/llama-b13709/llama-server -m /home/hatch/workspace/local-llm/models/qwen2.5-0.5b-instruct-q4_k_m.gguf -t 4 -tb 4 -c 2048 --host 127.0.0.1 --port 18099 -np 1 --no-webui

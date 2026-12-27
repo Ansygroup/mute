@@ -1,0 +1,12 @@
+{
+ "corpus_files": 337,
+ "corpus_bytes": 6748458,
+ "en_vocab_pool": 3285,
+ "ar_vocab_pool": 4060,
+ "duplicate_files": 18,
+ "duplicate_groups": 7,
+ "risk_lines_pool": 2402,
+ "tasks": 10000,
+ "tasks_sha256": "c3d67091d4d3dae97176e9ed9a1ffc8823286cc5eba8854a821ad1bcd2a3c1c2",
+ "manifest_sha256": "646c3555d70cb7b7cb6f06e6685d361a54fff0a847844d4dad861c0263466a43"
+}

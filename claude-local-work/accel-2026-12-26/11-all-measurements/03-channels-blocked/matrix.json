@@ -1,0 +1,192 @@
+{
+  "date": "2026-12-26",
+  "scope": "local only; sources: 08-new-architecture reports/tests; original tests re-run 2026-12-26 (07:20/20, 08-live:14/14, 09:23/23, 10:29/29, 11:15/15); no flagged repo code run; no accounts/publishing/GitHub write; no Instinct result invented",
+  "categories": [
+    {
+      "id": "browser",
+      "category_ar": "المتصفح",
+      "status": "spec_only_plus_synthetic_logic",
+      "measured_locally": [
+        "مواصفة متصفح حي داخل الصفحة البيضاء مع Take Control/Give back ونقاط توقف (04-presence/PRESENCE.md §6) واختبار قبول AT-P4 مكتوب غير منفذ",
+        "منطق أحداث لايف وتحكم مختبر صناعيًا: 08-live اختبارات 14/14 أُعيد تشغيلها 2026-12-26 (ترقيم/منع تكرار، pause/takeover يمنعان الوكيل، handback يهبط موقوفًا، stop نهائي) — منطق أحداث فقط، لا متصفح"
+      ],
+      "not_measurable_now": [
+        "زمن خطوة متصفح حقيقية، تجميد Take Control بالمللي ثانية أثناء فعل جارٍ، LCP/INP/CLS للوحة، نجاح مهمة متصفح حقيقية"
+      ],
+      "blocker": "لا كود واجهة/متصفح إنتاج ولا مشغّل متصفح موصول؛ اتجاه التصميم بقيادة Instinct ولم يعتمده أنسي بعد، وملف/جلسة المتصفح (منفصلة أم جلسة أنسي) غير محسوم (08-live/REPORT.md، 04-presence/REPORT.md)",
+      "exact_next_step": "1) أنسي يعتمد اتجاه التصميم ويحسم ملف المتصفح. 2) بناء شريحة لوحة حية بمشغّل متصفح محلي. 3) تنفيذ AT-P4 بمهمة صناعية/بإذنه وتسجيل: زمن تجميد Take Control (ms)، زمن كل browser.step، LCP/INP/CLS مع توثيق الجهاز والشبكة",
+      "sources": [
+        "08-new-architecture/04-presence/REPORT.md",
+        "08-new-architecture/04-presence/PRESENCE.md §6,§10,§11",
+        "08-new-architecture/08-live/REPORT.md",
+        "08-new-architecture/08-live/test-output.txt"
+      ]
+    },
+    {
+      "id": "voice",
+      "category_ar": "الصوت",
+      "status": "spec_only_plus_synthetic_logic",
+      "measured_locally": [
+        "مواصفة صوت ثنائي الاتجاه بلا ضغط للتحدث، barge-in، ميكروفون بجلسة أنسي فقط (04-presence/PRESENCE.md §8) وAT-P6 مكتوب غير منفذ",
+        "تصنيف وسائط صوتية في القنوات مختبر صناعيًا ضمن 07-whatsapp 20/20 و10-telegram 29/29 (أُعيد تشغيلهما 2026-12-26)؛ صوت Telegram بلا تفريغ يُرفض fail-closed وبلا sha256 يُرفض — تصنيف ورفض فقط، لا تفريغ ولا نطق"
+      ],
+      "not_measurable_now": [
+        "زمن أول رد صوتي، زمن إيقاف الرد عند المقاطعة، دقة التفريغ باللهجة، جودة النطق، أي قياس ميكروفون/سماعة"
+      ],
+      "blocker": "لا نموذج تفريغ/نطق موصول ولا جلسة صوت حقيقية؛ قرار محلي أم مزوّد وبوابة الخصوصية وصوت Mute الافتراضي وسرعته وحفظ التفريغ كلها بانتظار أنسي (04-presence/REPORT.md، 07-whatsapp/REPORT.md)",
+      "exact_next_step": "1) أنسي يحسم: تفريغ/نطق محلي أم مزوّد، الصوت الافتراضي، حفظ التفريغ. 2) توصيل جلسة على لابه. 3) تنفيذ AT-P6 وتسجيل زمن المقاطعة (ms من بدء كلامه حتى سكوت الرد) وزمن أول رد ودقة تفريغ عينة لهجة معلنة الحجم",
+      "sources": [
+        "08-new-architecture/04-presence/PRESENCE.md §8,§10,§11",
+        "08-new-architecture/07-whatsapp/test-output.txt",
+        "08-new-architecture/10-telegram/test-output.txt"
+      ]
+    },
+    {
+      "id": "whatsapp_telegram",
+      "category_ar": "واتساب/تيليغرام",
+      "status": "measured_synthetic_only",
+      "measured_locally": [
+        "WhatsApp: شريحة قناة أصلية transport وهمي، 20/20 أُعيد تشغيلها 2026-12-26 (هوية 1:1، رفض محادثة أخرى، dedup، بوابات/موافقات مبصومة، ذاكرة/forget، idempotency وunknown بلا إعادة تلقائية، حارس أسرار)",
+        "Telegram: نواة قنوات مشتركة + محوّل، 29/29 أُعيد تشغيلها 2026-12-26 (أزرار موافقة callback ≤64 بايت، درجة 3 وحيدة أحادية منتهية، لايف/Take Control، مرفق ببايت+sha256، مشاركة نواة WhatsApp بلا ازدواج)"
+      ],
+      "not_measurable_now": [
+        "إرسال/استقبال حقيقي، زمن أول رد على الشبكة، حدود المنصتين الفعلية (حجم/طول/معدل/بث — فرضيات موسومة في TELEGRAM.md §10 وWHATSAPP.md)، صفر تكرار في الإنتاج"
+      ],
+      "blocker": "لا ربط حساب/بوت/جهاز مرتبط؛ طريق الربط ورقم/اسم الظهور وحفظ الجلسة/التوكن مشفرًا قرارات أنسي، ومجاني فقط ولا حساب دون أمره (07-whatsapp/REPORT.md، 10-telegram/REPORT.md)",
+      "exact_next_step": "1) عرض شروط/مخاطر/كلفة الطرق من مصادر رسمية. 2) أنسي يختار الطريق ويأمر بالربط. 3) قياس قبل/بعد على حسابه: زمن أول رد، بطاقات/مهمة، تكرار إرسال = 0، أخطاء ذاكرة، والتحقق الرسمي من الحدود",
+      "sources": [
+        "08-new-architecture/07-whatsapp/REPORT.md",
+        "08-new-architecture/10-telegram/REPORT.md"
+      ]
+    },
+    {
+      "id": "device",
+      "category_ar": "الجهاز",
+      "status": "measured_synthetic_only",
+      "measured_locally": [
+        "آلة حالات جلسة/تحكم/حجب/بوابات/انقطاع + قناة أوامر بعدم تكرار: 09-device-live اختبارات 23/23 أُعيد تشغيلها 2026-12-26 (python3 -m unittest، بيانات صناعية)",
+        "جدول جودة تكيفية كأهداف تصميم موسومة لا قياسات (DEVICE-LIVE.md §10: حتى 30fps/6Mbps عند تأخير ≤150ms)"
+      ],
+      "not_measurable_now": [
+        "التقاط شاشة وترميز فيديو فعليان، fps/تأخير حقيقيان على لاب أنسي، استهلاك CPU/RAM أثناء البث، حجب خصوصية على إطارات حقيقية"
+      ],
+      "blocker": "لا جهاز فعلي موصول ولا التقاط/ترميز/شبكة/واجهة مبنية؛ مسار العرض داخل WhatsApp ومدة موافقة الجلسة وحد نبضة القلب والتسجيل وقائمة الحجب قرارات أنسي (09-device-live/REPORT.md)",
+      "exact_next_step": "1) أنسي يحسم مسار العرض والموافقة والتسجيل والحجب. 2) تثبيت الشريحة على لابه Linux وجلسة بموافقته الصريحة. 3) قياس fps والتأخير وCPU/RAM مقابل جدول §10 وتسجيل الشروط",
+      "sources": [
+        "08-new-architecture/09-device-live/REPORT.md",
+        "08-new-architecture/09-device-live/DEVICE-LIVE.md §10-§12"
+      ]
+    },
+    {
+      "id": "accessibility_design",
+      "category_ar": "الإتاحة والتصميم",
+      "status": "spec_only",
+      "measured_locally": [
+        "معايير قبول مكتوبة فقط: WCAG 2.2 AA مفصلة (تباين ≥4.5:1، لوحة مفاتيح كاملة، أهداف ≥24×24 وهدف تصميم 40+، قارئ شاشة، reduced-motion، تكبير 200%) وأهداف أداء LCP ≤2.5s وINP ≤200ms وCLS ≤0.1 وأول رد وسيط ≤2s كفرضية (04-presence/PRESENCE.md §10) وAT-P8 مكتوب غير منفذ",
+        "صفر كود تصميم/واجهة إنتاج، صفر لقطات، صفر قياس أداء (04-presence/REPORT.md صراحة)"
+      ],
+      "not_measurable_now": [
+        "تباين فعلي، تشغيل لوحة مفاتيح/قارئ شاشة، LCP/INP/CLS، أي حكم بصري على تصميم"
+      ],
+      "blocker": "قيادة التصميم عند Instinct والاتجاه غير معتمد من أنسي؛ لا كود إنتاج قبل الاعتماد (04-presence/REPORT.md، 05-plan/GOLDFISH.md HOLD)",
+      "exact_next_step": "1) اعتماد أنسي الاتجاه عبر Instinct. 2) بناء الواجهة. 3) تنفيذ AT-P8: فحص تباين ولوحة مفاتيح وقارئ شاشة AA + قياس LCP/INP/CLS بالأرقام والشروط؛ أي بند بلا قياس = غير منجز",
+      "sources": [
+        "08-new-architecture/04-presence/REPORT.md",
+        "08-new-architecture/04-presence/PRESENCE.md §10-§11",
+        "08-new-architecture/05-plan/REPORT.md"
+      ]
+    },
+    {
+      "id": "update",
+      "category_ar": "التحديث",
+      "status": "not_measured",
+      "measured_locally": [
+        "لا شيء مقاس: الذكر الوحيد في 08 هو غياب الميزة — «لا توقيع/تحديث» ضمن حدود الشريحة الحالية (05-plan/GOLDFISH.md)؛ لا قناة تحديث ولا توقيع ولا رجوع لإصدار سابق مختبر"
+      ],
+      "not_measurable_now": [
+        "زمن/حجم تحديث، تحقق توقيع، رجوع آمن عند فشل، تحديث من قناة Mute الخاصة فقط"
+      ],
+      "blocker": "لا إصدار موقّع ولا قناة تحديث خاصة بـMute ولا تثبيت على جهاز أنسي أصلًا؛ النشر/الإصدار قرار أنسي",
+      "exact_next_step": "1) أنسي يقرر قناة إصدار Mute الخاصة وسياسة التوقيع. 2) بناء محدّث يتحقق من التوقيع قبل التثبيت مع رجوع تلقائي عند فشل الإقلاع. 3) قياس على لابه: حجم/زمن تحديث حقيقي، رفض حزمة معدّلة، نجاح الرجوع",
+      "sources": [
+        "08-new-architecture/05-plan/GOLDFISH.md",
+        "08-new-architecture/REPORT.md"
+      ]
+    },
+    {
+      "id": "model_cost",
+      "category_ar": "تكلفة النموذج",
+      "status": "measured_synthetic_only",
+      "measured_locally": [
+        "أداة قياس أصلية mute-measure مختبرة 15/15 أُعيد تشغيلها 2026-12-26: وسيط/p95، تكلفة مخزّن مؤقتًا، تحميل الفاشلة على تكلفة الناجحة، رفض غياب model_usage ووسم synthetic، fail-closed، أكواد خروج 0/1/2",
+        "فيكستشر صناعي 40 مهمة مقترنة: PASS خروج 0 ونسخة خرق FAIL خروج 1 بثلاثة خروق مسماة؛ أرقام «بعد» مخترعة لتمرين الأداة ولا تثبت وفورات (11-speed-cost/REPORT.md صراحة)",
+        "سقوف ابتدائية معلنة المصدر في CRITERIA.md/ceilings.json (تكلفة/ناجحة ≤$0.25، توكنات وسيط ≤60k) — سقوف لا نتائج"
+      ],
+      "not_measurable_now": [
+        "توكنات/مهمة حقيقية من model_usage، تكلفة/ناجحة بأسعار مزوّد فعلية بتاريخها، خط أساس «قبل»، أي ادعاء أرخص/أسرع"
+      ],
+      "blocker": "لا درايفر نموذج يصدّر model_usage ولا ربط بنواة 01-core ولا مهام حقيقية على لاب أنسي؛ الأسعار غير متحقق منها والأداة لا تتحقق من صدقها (11-speed-cost/REPORT.md)",
+      "exact_next_step": "1) توصيل درايفر نموذج يصدّر model_usage لكل مهمة. 2) تجميد مجموعة مهام وأسبوع خط أساس حقيقي بأسعار موثقة التاريخ. 3) تشغيل mute-measure قبل/بعد ومعايرة واحدة موثقة ثم تثبيت السقوف",
+      "sources": [
+        "08-new-architecture/11-speed-cost/REPORT.md",
+        "08-new-architecture/11-speed-cost/CRITERIA.md",
+        "08-new-architecture/11-speed-cost/demo-output.txt"
+      ]
+    },
+    {
+      "id": "battery_power",
+      "category_ar": "البطارية/الطاقة",
+      "status": "not_measured",
+      "measured_locally": [
+        "لا شيء: أداة القياس v1 تنص صراحة «لا قياس طاقة/بطارية ولا شبكة في v1» (11-speed-cost/CRITERIA.md)؛ لا واط ولا نسبة بطارية في أي تقرير من 08"
+      ],
+      "not_measurable_now": [
+        "استهلاك خامل/أثناء مهمة (W)، طاقة/مهمة، أثر البث اللايف والصوت على بطارية اللاب"
+      ],
+      "blocker": "الأداة لا تجمع طاقة أصلًا، ولا قياس على لاب أنسي؛ أرقام آلة مشتركة لا تنتقل (11-speed-cost/REPORT.md)",
+      "exact_next_step": "1) إضافة حقل طاقة لعقد القياس (واط خامل + جول/مهمة) بطريقة موثقة على لاب أنسي. 2) قياس خامل ومهمة نموذجية وبث لايف بنفس الشروط قبل/بعد. 3) سقف طاقة بقرار أنسي بعد خط الأساس",
+      "sources": [
+        "08-new-architecture/11-speed-cost/CRITERIA.md",
+        "08-new-architecture/11-speed-cost/REPORT.md"
+      ]
+    },
+    {
+      "id": "real_network",
+      "category_ar": "الشبكة الحقيقية",
+      "status": "measured_synthetic_only",
+      "measured_locally": [
+        "منطق انقطاع/إعادة اتصال مختبر صناعيًا ضمن 09-device-live 23/23 (تجميد عند سكون نبضة القلب، لقطة حالة بلا استئناف تلقائي، صندوق صادر بإقرار وبلا تكرار) وbackoff/unknown في قنوات 07/10",
+        "عتبات جودة تكيفية كأهداف (تأخير/نطاق/fps في DEVICE-LIVE.md §10) — أهداف لا قياسات شبكة"
+      ],
+      "not_measurable_now": [
+        "RTT ونطاق فعليان بين لاب أنسي وهاتفه، سلوك إعادة اتصال حقيقي، فقد/تذبذب، زمن أول رد عبر شبكة حقيقية"
+      ],
+      "blocker": "لا قناة/جهاز موصولين فعليًا، وأداة القياس v1 بلا قياس شبكة (CRITERIA.md)؛ الربط قرار أنسي",
+      "exact_next_step": "1) بعد ربط القناة والجهاز بقرار أنسي: قياس RTT/نطاق/فقد على شبكته الفعلية في أوقات معلنة. 2) اختبار قطع/عودة اتصال حقيقي والتحقق من التجميد وعدم التكرار. 3) ضبط عتبات §10 على الأرقام المقاسة",
+      "sources": [
+        "08-new-architecture/09-device-live/REPORT.md",
+        "08-new-architecture/09-device-live/DEVICE-LIVE.md §10",
+        "08-new-architecture/11-speed-cost/CRITERIA.md"
+      ]
+    },
+    {
+      "id": "instinct",
+      "category_ar": "Instinct",
+      "status": "blocked_no_result",
+      "measured_locally": [
+        "لا نتيجة مراجعة Instinct في 08 إطلاقًا: التقرير الجامع و04 و05 و07 تنص «لا مراجعة Instinct بعد»؛ الخطة تشترط مراجعته بالتوازي على نفس diff ببصمته قبل البطاقة (05-plan/PLAN.md) — شرط مكتوب، لا نتيجة"
+      ],
+      "not_measurable_now": [
+        "حكم Instinct على التصميم أو أي diff، blockers منه، تحقق سطح مكتب عنده، أي مقارنة تفوق معه"
+      ],
+      "blocker": "المراجعة لم تُسجَّل في هذه الملفات؛ لا يُخترع رأي له ولا تُنسب إليه نتيجة",
+      "exact_next_step": "إرسال diff الدفعة الكامل مع بصمته إلى Instinct للمراجعة بالتوازي، تسجيل blockers/غير blockers على نفس البصمة وحسمها قبل بطاقة الموافقة؛ أي تغيير بصمة يعيد المراجعة للمتغير",
+      "sources": [
+        "08-new-architecture/REPORT.md",
+        "08-new-architecture/05-plan/REPORT.md",
+        "08-new-architecture/05-plan/PLAN.md",
+        "08-new-architecture/04-presence/REPORT.md"
+      ]
+    }
+  ]
+}

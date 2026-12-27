@@ -1,0 +1,42 @@
+{
+  "blood-example": {
+    "rc": 0,
+    "seconds": 0.924,
+    "peak_rss_kb": 22672,
+    "peak_processes": 4,
+    "bytes": 1343,
+    "err": ""
+  },
+  "blood-wikipedia-en": {
+    "rc": 124,
+    "seconds": 40.042,
+    "peak_rss_kb": 35168,
+    "peak_processes": 4,
+    "bytes": 65536,
+    "err": "blood-browser: page did not settle"
+  },
+  "blood-github": {
+    "rc": 0,
+    "seconds": 6.803,
+    "peak_rss_kb": 187444,
+    "peak_processes": 4,
+    "bytes": 47242,
+    "err": ""
+  },
+  "chrome-local": {
+    "rc": 0,
+    "seconds": 0.573,
+    "peak_rss_kb": 497316,
+    "peak_processes": 7,
+    "bytes": 1699,
+    "err": "29:WARNING:net/extras/sqlite/sqlite_persistent_store_backend_base.cc:182] Failed to post task from operator()@net/extras/sqlite/sqlite_persistent_shared_dictionary_store.cc:258 to client_task_runner_."
+  },
+  "blood-local": {
+    "rc": 0,
+    "seconds": 0.064,
+    "peak_rss_kb": 10128,
+    "peak_processes": 1,
+    "bytes": 46,
+    "err": ""
+  }
+}
