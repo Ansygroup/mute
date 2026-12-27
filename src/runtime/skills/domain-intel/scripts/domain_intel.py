@@ -89,6 +89,12 @@ def check_ssl(host, port=443, timeout=10):
                 cert, cipher, proto = s.getpeercert(), s.cipher(), s.version()
     except ssl.SSLCertVerificationError as e:
         warning = str(e)
+        # Deliberate, and accepted: reporting why a certificate fails is the
+        # point of this skill, so the handshake is retried without verification
+        # and only certificate metadata (issuer, dates, cipher, protocol) is
+        # read. No content from the connection is trusted. Code scanning reports
+        # this as py/insecure-protocol; that finding is accepted, not fixed, and
+        # it is dismissed in code scanning with this same reason.
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
@@ -269,7 +275,9 @@ def check_available(domain):
     signals["dns_ns"] = ns
     dns_exists = bool(a or ns)
 
-    # SSL
+    # SSL: reachability probe only, so a broken or self-signed certificate still
+    # counts as "TLS is listening". Same accepted risk as the certificate read
+    # above; nothing from this connection is used beyond the fact that it opened.
     ssl_up = False
     try:
         ctx = ssl.create_default_context()

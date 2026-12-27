@@ -14,6 +14,11 @@ on:
     paths:
       - 'windows-client/**'
 
+# Nothing here needs more than the checkout: the default token would carry
+# write access a build and test job has no use for.
+permissions:
+  contents: read
+
 # The ref on a pull request, the commit on main: a merged commit's own run must finish even when
 # the next merge lands seconds later.
 concurrency:
