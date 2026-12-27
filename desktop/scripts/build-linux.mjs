@@ -109,9 +109,9 @@ await mkdir(licenses, { recursive: true });
 for (const name of ['LICENSE', 'LICENSES.chromium.html'])
   await copy(join(packaged, name), join(licenses, name));
 await copyAgentDesktop(packaged, 'linux', process.arch);
-await hardenElectron(join(packaged, 'nod'));
+await hardenElectron(join(packaged, 'mute'));
 await verifyApplicationRuntime(packaged, electronVersion, {
   engine: join(resources, 'engine'),
-  executable: join(packaged, 'nod'),
+  executable: join(packaged, 'mute'),
 });
 console.log(`Application ready: ${packaged}`);
