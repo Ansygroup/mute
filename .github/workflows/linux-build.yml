@@ -117,8 +117,12 @@ jobs:
       # Whether sharp survives the two runtimes decides where a fix belongs: under plain Node there
       # is one GLib, under Electron there are two, and the packaged engine runs under Electron. The
       # answer goes into the build log with everything else, so a red names which of the two broke.
+      #
+      # This step is a probe, not a gate: a sharp that fails to load is a finding it writes down,
+      # and every command below that expects failure is allowed to fail. It carries no
+      # continue-on-error, so the step fails when it cannot produce that record at all - which is
+      # the one thing here worth stopping a build for.
       - name: Ask sharp which runtime breaks it
-        continue-on-error: true
         run: |
           set -o pipefail
           mkdir -p dist/linux
@@ -135,7 +139,8 @@ jobs:
             console.log('electron sharp ok', (await sharp(png).metadata()).width);
           " 2>&1 | tee -a dist/linux/build.log || echo "electron sharp FAILED ($?)" | tee -a dist/linux/build.log
           echo '== glib the process would see ==' | tee -a dist/linux/build.log
-          ls node_modules/@img/sharp-libvips-linux-x64/lib/glib-2.0 2>/dev/null | head -3 | tee -a dist/linux/build.log
+          ls node_modules/@img/sharp-libvips-linux-x64/lib/glib-2.0 2>/dev/null | head -3 | tee -a dist/linux/build.log \
+            || echo 'no sharp-libvips-linux-x64 glib directory in this tree' | tee -a dist/linux/build.log
       # The newest sharp is the one in the tree, so the sweep starts below it. Each candidate is
       # installed on its own and driven by the same Electron binary the app ships, on the same
       # runner, so a version that survives here is the only kind worth pinning.
@@ -144,8 +149,9 @@ jobs:
       # exit 0 on one machine, which is exactly the corruption that segfaults on another. So each
       # version is reported as clean (no assertion, exit 0), corrupt (exit 0 but the assertion), or
       # died. Only a clean one is a candidate to pin.
+      # The same rule as the probe above: a version that dies is a verdict in the file, not a red,
+      # and the step fails only if the sweep cannot run at all.
       - name: Ask which sharp version survives Electron on this runner
-        continue-on-error: true
         run: |
           set -o pipefail
           mkdir -p dist/linux "$RUNNER_TEMP/sharp-sweep"
