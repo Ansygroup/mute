@@ -84,10 +84,26 @@ await import(pathToFileURL(resolve('src/server/composition.ts')).href);
 step('db');
 const { pool } = await import(pathToFileURL(resolve('src/server/db.ts')).href);
 await pool.end();
-step('sharp');
-const sharp = (await import('sharp')).default;
-const image = await sharp({ create: { width: 2, height: 2, channels: 4, background: '#ff0000' } }).png().toBuffer();
-assert.equal((await sharp(image).metadata()).width, 2);
+if (process.platform === 'linux') {
+  // The Linux package ships without sharp on purpose: its libvips brings a second GLib into the
+  // Electron process and the first encode takes the process down. Absence is the contract, so sharp
+  // coming back fails the build instead of crashing later on a WhatsApp image.
+  step('sharp absent');
+  const { existsSync } = await import('node:fs');
+  // The packaged tree itself, not what import() would find: a package built inside the repository
+  // can still resolve the repository's own sharp from a parent directory.
+  for (const name of ['sharp', '@img'])
+    assert.equal(
+      existsSync(resolve('node_modules', name)),
+      false,
+      'the Linux package must ship without node_modules/' + name,
+    );
+} else {
+  step('sharp');
+  const sharp = (await import('sharp')).default;
+  const image = await sharp({ create: { width: 2, height: 2, channels: 4, background: '#ff0000' } }).png().toBuffer();
+  assert.equal((await sharp(image).metadata()).width, 2);
+}
 if (process.platform === 'linux') {
   step('clipboard');
   const { createRequire } = await import('node:module');
