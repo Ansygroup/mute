@@ -227,7 +227,8 @@ jobs:
           ' mute-linux-x64.tar.gz "$version" "$source" "$bytes" "$sha"
           # The checksum file is named for its platform: a release asset name is unique, so two
           # jobs both writing SHA256SUMS means whichever finishes last documents one platform only.
-          ( cd dist/linux && sha256sum mute-linux-x64.tar.gz > linux-SHA256SUMS )
+          # SHA256SUMS-linux-x64 is the repo's own name for it, from linux-release.mjs.
+          ( cd dist/linux && sha256sum mute-linux-x64.tar.gz > SHA256SUMS-linux-x64 )
           cat dist/linux/release-linux-x64.json
       - name: Show what was built
         run: ls -l dist/linux dist/desktop
@@ -237,7 +238,7 @@ jobs:
           path: |
             dist/linux/mute-linux-x64.tar.gz
             dist/linux/release-linux-x64.json
-            dist/linux/linux-SHA256SUMS
+            dist/linux/SHA256SUMS-linux-x64
           retention-days: 14
 
   launch:
@@ -442,8 +443,8 @@ jobs:
           {
             printf 'Mute for Linux x64, built from %s.\n\n' "$GITHUB_SHA"
             printf 'The app is one tarball of about 2.8 GB, and GitHub caps one release file at 2 GB, so it comes in parts: `mute-linux-x64.tar.gz.part1`, `.part2`, and as many more as it takes. Download every part into one folder, then join and check them:\n\n'
-            printf '```\ncat mute-linux-x64.tar.gz.part* > mute-linux-x64.tar.gz\nsha256sum -c linux-SHA256SUMS\ntar -xzf mute-linux-x64.tar.gz\n```\n\n'
-            printf 'Then run `Mute-linux-x64/mute`. `linux-SHA256SUMS` is the checksum of the joined file, which is what you have after the cat, and `release-linux-x64.json` names the commit it came from.\n\n'
+            printf '```\ncat mute-linux-x64.tar.gz.part* > mute-linux-x64.tar.gz\nsha256sum -c SHA256SUMS-linux-x64\ntar -xzf mute-linux-x64.tar.gz\n```\n\n'
+            printf 'Then run `Mute-linux-x64/mute`. `SHA256SUMS-linux-x64` is the checksum of the joined file, which is what you have after the cat, and `release-linux-x64.json` names the commit it came from.\n\n'
             printf '**Your machine needs hardware virtualization.** The private computer Mute runs tasks in is a virtual machine, so Mute needs `/dev/kvm`: turn on virtualization in your firmware settings (called VT-x, AMD-V, SVM or "virtualization technology") and make sure your user can open `/dev/kvm`. Without it Mute still opens and its chat works, and it says plainly that its private computer cannot start rather than failing silently.\n\n'
             printf '**A Linux machine with no key store cannot start Mute at all.** Mute keeps its secrets in the desktop key store (gnome-keyring, or KWallet on KDE). On a machine with neither, and on a headless session where no keyring is unlocked, it stops at startup with `MUTE_KEY_STORE_UNAVAILABLE` and opens no window. A desktop session normally supplies one; a server or a bare X session may not, and running `gnome-keyring-daemon --unlock` inside a `dbus-run-session` is the workaround we use in CI. This release does not solve it.\n\n'
             printf '**Windows has its own first-run step.** The Windows build needs Windows Subsystem for Linux 2. If it is missing, Mute asks to install it, Windows asks for administrator approval, and you restart once; after the restart Mute continues where it left off. Nothing you have already done is lost.\n\n'
@@ -481,12 +482,12 @@ jobs:
           [ "$total" = "$joined" ] || { echo "The parts total $total bytes and the archive is $joined, so the parts are not the archive."; exit 1; }
           rm mute-linux-x64.tar.gz
           ls -l
-          cat linux-SHA256SUMS
+          cat SHA256SUMS-linux-x64
       - uses: softprops/action-gh-release@v2
         with:
           body_path: release-body.md
           files: |
             dist/linux/mute-linux-x64.tar.gz.part*
-            dist/linux/linux-SHA256SUMS
+            dist/linux/SHA256SUMS-linux-x64
             dist/linux/release-linux-x64.json
           fail_on_unmatched_files: true
