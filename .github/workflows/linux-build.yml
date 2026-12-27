@@ -108,6 +108,15 @@ jobs:
           if [ "${{ github.ref_type }}" = "tag" ]; then
             echo "MUTE_DESKTOP_VERSION=${GITHUB_REF_NAME#mute-v}" >> "$GITHUB_ENV"
           fi
+      # This build holds the runtime twice on disk - once as the downloaded artifact and once inside
+      # the packaged app - and a runner image carries several gigabytes of toolchains this job never
+      # uses. Freeing them is cheaper than failing on a full disk with a message that says ENOSPC and
+      # nothing about which copy ran out of room. The df line in the build log says whether it was
+      # ever needed.
+      - name: Make room for a runtime that is copied twice
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h /
       # The build's own output goes to a file as well as the log, because the log needs a token to
       # read and the artifact does not. A red here then carries its reason instead of its exit code.
       - name: Build the app
