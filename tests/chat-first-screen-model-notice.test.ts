@@ -65,7 +65,7 @@ const failedReply = {
   attachments: [],
 };
 
-async function render(configuration, models = {}, messages = [failedReply]) {
+async function render(configuration, models = {}, messages = [failedReply], options = {}) {
   globalThis.__models = models;
   const host = document.createElement('div');
   document.getElementById('root').append(host);
@@ -127,6 +127,36 @@ async function render(configuration, models = {}, messages = [failedReply]) {
         await new Promise((resolve) => setTimeout(resolve, 40));
       });
     }
+  }
+  /*
+   * A send that is refused is the one thing a conversation with no model still says out loud, and the
+   * only way to reach it is the page's own path: open the resting composer, put text in the editor,
+   * then submit the form. A synthetic paste does not reach the editor here - the composer is resting
+   * until its circle is clicked - which is why this opens it first.
+   */
+  if (options.refuseSend) {
+    const circle = document.querySelector('.composer-circle');
+    if (circle)
+      await act(async () => {
+        circle.click();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+    for (let attempt = 0; attempt < 100 && !document.querySelector('[contenteditable]'); attempt++)
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+    const field = document.querySelector('[contenteditable]');
+    if (field)
+      await act(async () => {
+        field.focus();
+        field.innerHTML = '<p>What is on my plate today?</p>';
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+    await act(async () => {
+      document
+        .querySelector('form')
+        ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    });
   }
   const read = {
     text: document.getElementById('root').textContent || '',
@@ -216,6 +246,22 @@ assert.match(
   noModelWithMessages.text,
   /Needs 16GB of memory, this computer has 8\./,
   'a conversation with no model lost the only line that says what is missing',
+);
+
+// 11. The refused send itself: the sentence has to reach the page, not just come back from the
+// function that builds it. This case is new with this PR because the branch created the state - a
+// conversation with no model, where the composer's refusal is the only line that says what is
+// missing - and nothing proved the line was rendered.
+const refused = await render(
+  { llmReady: false, providerConfigured: false },
+  {},
+  [failedReply],
+  { refuseSend: true },
+);
+assert.match(
+  refused.text,
+  /Mute can’t send this yet: no model provider is set\. Open Settings > Models, add one, then send it again\. Your text stays here\./,
+  'the refusal never reached the page',
 );
 
 // 7. A turn held while the model is set up: the message is accepted, and the line under it says what
