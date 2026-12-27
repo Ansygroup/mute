@@ -35,6 +35,10 @@ const title = (html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] ?? '').trim();
 // Readability-lite extraction (idea from kepano/defuddle, MIT): keep the main
 // Content block, drop boilerplate, skip junk sentences. Dependency-free.
 const BLOCK = /<(article|main)[^>]*>([\s\S]*?)<\/\1>/i;
+// The named entities this file decodes. Anything else is left as it stands,
+// which is the honest thing for a summarizer: an unknown entity is text a
+// person typed, not something to guess at.
+const NAMED_ENTITIES = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: "'", apos: "'" };
 function textOf(fragment) {
   return (
     fragment
@@ -49,12 +53,17 @@ function textOf(fragment) {
       // Decode once, then strip: decoding after stripping re-introduces a tag
       // that was escaped in the source, which is the double-unescape CodeQL
       // flags (js/double-escaping).
-      .replace(/&nbsp;/g, ' ')
-      .replace(/&amp;/g, '&')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&#39;|&quot;/g, "'")
-      .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+      //
+      // Once means one pass, not one after another. Sequential replaces turn
+      // `&amp;lt;` into `&lt;` and then into `<`, which is the same double
+      // unescape from the other side - CodeQL said so on the first version of
+      // this fix (js/double-escaping, line 40). A single pass reads each entity
+      // where it stands and never re-examines what it produced.
+      .replace(/&(#\d+|[a-z]+);/gi, (entity, name) =>
+        name[0] === '#'
+          ? String.fromCharCode(Number(name.slice(1)))
+          : (NAMED_ENTITIES[name.toLowerCase()] ?? entity),
+      )
       .replace(/<[^>]+>/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()
