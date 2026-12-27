@@ -613,6 +613,13 @@ export function AccountSettings({
                       )}
                     </Notice>
                   )}
+                  <section className="settings-category" aria-labelledby={`${id}-general`}>
+                    <h2 id={`${id}-general`} tabIndex={-1}>
+                      General
+                    </h2>
+                    <GeneralPreferences account={account} native={native} desktop={desktop} />
+                    <LanguageSettings />
+                  </section>
                   <section className="settings-category" aria-labelledby={`${id}-agents`}>
                     <h2 id={`${id}-agents`} tabIndex={-1}>
                       Agents
@@ -629,13 +636,6 @@ export function AccountSettings({
                       onViewChange={(view) => keepView('skills', view)}
                       initialView={heldView('skills')}
                     />
-                  </section>
-                  <section className="settings-category" aria-labelledby={`${id}-general`}>
-                    <h2 id={`${id}-general`} tabIndex={-1}>
-                      General
-                    </h2>
-                    <GeneralPreferences account={account} native={native} desktop={desktop} />
-                    <LanguageSettings />
                   </section>
                   <section className="settings-category" aria-labelledby={`${id}-notifications`}>
                     <h2 id={`${id}-notifications`} tabIndex={-1}>
