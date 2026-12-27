@@ -243,6 +243,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # The walk that drives the first run lives in the repository, so this job needs the tree and a
+      # node. It needs no install: the driver and the walk use nothing but node's own modules.
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
       - uses: actions/download-artifact@v4.3.0
         with:
           name: linux-app
@@ -308,50 +314,32 @@ jobs:
           # needs its own. So the app runs inside a private session bus with a keyring created and
           # unlocked with a throwaway password generated in this step, which is what the design lane's
           # runbook records. Nothing persists: the profile lives in $XDG_CONFIG_HOME for this run only.
+          #
+          # The first run itself is driven by scripts/first-run-voice.mjs open - the same walk the
+          # Windows job uses, with the same selectors, so there is one description of the first run
+          # rather than two that drift. It presses the welcome screen through to the composer and
+          # keeps a frame of every step, including the chat window at the end.
           keyring_password="$(head -c 18 /dev/urandom | base64)"
           app_path="$install/Mute-linux-x64/mute"
+          log="$XDG_CONFIG_HOME/Mute/profiles/local/logs/startup.log"
+          set +e
           dbus-run-session -- bash -c '
             eval "$(printf "%s" "$1" | gnome-keyring-daemon --unlock --components=secrets)"
             export GNOME_KEYRING_CONTROL SSH_AUTH_SOCK
-            exec "$2" --no-sandbox --disable-gpu --password-store=gnome-libsecret
-          ' _ "$keyring_password" "$app_path" > "$out/app.log" 2>&1 &
-          app=$!
-          log="$XDG_CONFIG_HOME/Mute/profiles/local/logs/startup.log"
-          # What this waits for is the app's own record that it is up, or a window it put on screen.
-          # Either is the build running, and which comes first differs by machine.
-          deadline=$((SECONDS + 180))
-          while [ $SECONDS -lt $deadline ]; do
-            kill -0 "$app" 2>/dev/null || break
-            if { [ -f "$log" ] && grep -q 'Database opened\.' "$log"; } || xdotool search --name '^Mute$' >/dev/null 2>&1; then break; fi
-            sleep 2
-          done
-          sleep 8
-          echo "pid $app alive: $(kill -0 "$app" 2>/dev/null && echo yes || echo no)"
+            export MUTE_APPLICATION="$2" VOICE_SMOKE_OUT="$3" MUTE_DEBUG_PORT=9237
+            node scripts/first-run-voice.mjs open
+          ' _ "$keyring_password" "$app_path" "$out" > "$out/walk.log" 2>&1
+          walk_status=$?
+          set -e
+          echo "== the walk (exit $walk_status)"; tail -60 "$out/walk.log" || true
           cp "$log" "$out/startup.log" 2>/dev/null || echo 'the app wrote no startup log' > "$out/startup.log"
+          # Two frames from one run: the welcome screen the walk started on, and the chat window it
+          # reached. window.png is what a person sees first; window-room.png is the room.
+          if [ -f "$out/01-welcome.png" ]; then cp "$out/01-welcome.png" "$out/window.png"; fi
+          if [ -f "$out/open.png" ]; then cp "$out/open.png" "$out/window-room.png"; fi
           xdotool search --name '^Mute$' getwindowgeometry %@ > "$out/windows.txt" 2>&1 || true
-          import -window root "$out/window.png" 2>/dev/null || scrot -o "$out/window.png" 2>/dev/null || { xwd -root -display :99 -out "$out/root.xwd" && convert "$out/root.xwd" "$out/window.png"; } || true
           echo '== the window'; cat "$out/windows.txt" || true
-          echo '== the app log'; tail -40 "$out/app.log" || true
           echo '== the startup log'; cat "$out/startup.log" || true
-          # The setup window is what a person sees before storage opens; the chat window is what they
-          # see after. Keep both from the same run when the second one arrives, and say so plainly
-          # when it does not rather than implying the room was photographed.
-          chat_deadline=$((SECONDS + 150))
-          while [ $SECONDS -lt $chat_deadline ]; do
-            if ! kill -0 "$app" 2>/dev/null; then break; fi
-            if grep -q 'Chat window opened\.' "$log" 2>/dev/null; then break; fi
-            sleep 3
-          done
-          sleep 6
-          if grep -q 'Chat window opened\.' "$log" 2>/dev/null; then
-            cp "$log" "$out/startup-after-chat.log" 2>/dev/null || true
-            xdotool search --name '^Mute$' getwindowgeometry %@ > "$out/windows-after-chat.txt" 2>&1 || true
-            import -window root "$out/window-room.png" 2>/dev/null || scrot -o "$out/window-room.png" 2>/dev/null || true
-            echo '== the room'; cat "$out/windows-after-chat.txt" || true
-            echo '== the startup log after chat'; cat "$out/startup-after-chat.log" || true
-          else
-            echo 'the chat window never opened on this runner; window.png is the only frame this run has'
-          fi
       - name: Say what this run proves
         env:
           XDG_CONFIG_HOME: ${{ runner.temp }}/config
@@ -366,6 +354,8 @@ jobs:
           fail() {
             printf 'kind=build\nreason=%s\n' "$1" > "$out/failure.txt"
             printf '\nWhat this is not: a missing /dev/kvm or a missing keyring is recorded in marker.txt and is not a failure here.\n' >> "$out/failure.txt"
+            printf '\nThe walk, last 20 lines:\n' >> "$out/failure.txt"
+            tail -20 "$out/walk.log" >> "$out/failure.txt" 2>/dev/null || true
             printf '\nThe app log, last 15 lines:\n' >> "$out/failure.txt"
             tail -15 "$out/app.log" >> "$out/failure.txt" 2>/dev/null || true
             echo "$1"
@@ -375,11 +365,11 @@ jobs:
           [ -s "$out/window.png" ] || fail 'The run captured no screenshot, so it does not prove a window opened.'
           grep -q 'mode=packaged' "$log" || fail "The startup log does not read as a packaged run. Last lines: $(tail -5 "$log" | tr '\n' ' ')"
           grep -q 'Database opened\.' "$log" || fail "The app never opened its database. Last lines: $(tail -5 "$log" | tr '\n' ' ')"
-          grep -q 'Chat window opened\.' "$log" || grep -q '^Window ' "$out/windows.txt" || fail 'The app opened no window, so this build does not run.'
+          grep -q 'Chat window opened\.' "$log" || grep -q '^Window ' "$out/windows.txt" || [ -s "$out/open-reached-chat.txt" ] || fail 'The app opened no window, so this build does not run.'
           # A runner has no /dev/kvm and no OS keyring, so the private computer cannot start here.
           # What is asserted is that the app says so in its own words instead of dying or waiting.
           reached='window'
-          if grep -q 'Chat window opened\.' "$log"; then reached='chat-window'; fi
+          if grep -q 'Chat window opened\.' "$log" || [ -s "$out/open-reached-chat.txt" ]; then reached='chat-window'; fi
           if grep -q 'MUTE_KVM_UNAVAILABLE' "$log"; then
             grep -q 'hardware virtualization' "$log" || fail 'The app reported MUTE_KVM_UNAVAILABLE without the sentence that explains it.'
             reached="$reached, computer=kvm-required"
@@ -398,7 +388,12 @@ jobs:
           {
             printf 'A green run means: the packaged Linux build was unpacked on a clean runner, launched,\n'
             printf 'opened its database, put a window on screen, and that window is in window.png.\n'
-            printf 'When the app got past storage, the chat window it then opened is in window-room.png.\n\n'
+            if [ -f "$out/window-room.png" ]; then
+              printf 'The first-run walk then reached the chat window, and that frame is in window-room.png.\n\n'
+            else
+              printf 'The first-run walk did not reach the chat window, so there is no frame of it: window.png is\n'
+              printf 'the welcome screen it stopped on, and walk.log says where it stopped.\n\n'
+            fi
             printf 'It does not mean a task ran. A runner has no /dev/kvm and no OS keyring, so the private\n'
             printf 'computer cannot start there; marker.txt records which of those limits it reached.\n\n'
             printf 'A red run means the build did not open its window. failure.txt starts with kind=build and\n'

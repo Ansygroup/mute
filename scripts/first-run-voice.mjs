@@ -36,7 +36,13 @@ import { run } from '../desktop/scripts/release-tools.mjs';
 const phase = process.argv[2];
 assert.ok(['fresh', 'cached', 'open'].includes(phase), 'Use fresh, cached or open.');
 const mac = process.platform === 'darwin';
-assert.ok(mac || process.platform === 'win32', 'This smoke needs installed Windows or macOS Mute.');
+const linux = process.platform === 'linux';
+// One description of the first run for every platform: the Linux pipeline runs this same walk rather
+// than keeping a second click path that drifts from it.
+assert.ok(
+  mac || process.platform === 'win32' || linux,
+  'This smoke needs an installed Mute on Windows, macOS or Linux.',
+);
 const application = process.env.MUTE_APPLICATION;
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const powershell = join(
@@ -46,7 +52,11 @@ const powershell = join(
 assert.ok(application, 'Point MUTE_APPLICATION at the installed executable.');
 const port = Number(process.env.MUTE_DEBUG_PORT ?? 9237);
 const outDir = resolve(process.env.VOICE_SMOKE_OUT ?? join(tmpdir(), 'first-run-voice'));
-const appData = mac ? join(homedir(), 'Library', 'Application Support') : process.env.APPDATA;
+const appData = mac
+  ? join(homedir(), 'Library', 'Application Support')
+  : linux
+    ? (process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config'))
+    : process.env.APPDATA;
 assert.ok(appData, 'The installed app needs its regular profile root.');
 const profile = join(appData, 'Mute', 'profiles', 'local');
 const cache = join(profile, 'models', 'whisper-base-int8');
@@ -81,6 +91,11 @@ const audio = (await readFile(new URL('../tests/fixtures/audio/ar.wav', import.m
   'base64',
 );
 const appArgs = ['--autoplay-policy=no-user-gesture-required'];
+if (linux) {
+  // What a desktop session would otherwise supply: no sandbox and no GPU on a runner, and the keyring
+  // backend named so safeStorage finds the session's keyring instead of failing at startup.
+  appArgs.push('--no-sandbox', '--disable-gpu', '--password-store=gnome-libsecret');
+}
 let command = application;
 if (mac && phase === 'cached') {
   // The app's engine is a child process, so the same restriction must cover the desktop and engine.
