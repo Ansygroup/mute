@@ -54,11 +54,15 @@ test('cheap answer replies, duplicate is refused, danger and strong go legacy', 
       { outcome: 'answered', route: 'strong', text: 'deep', lane: 'local' },
     ]),
   });
+  // EngineDirectReply declares ack and instantRoute as required fields, and
+  // the adapter fills them on every reply; this expectation predates that.
   assert.deepEqual(await engine.directReply(msg), {
     kind: 'reply',
     text: 'تمام',
     route: 'cheap',
     lane: 'local',
+    ack: 'تمام، بدأت.',
+    instantRoute: 'cheap',
   });
   assert.deepEqual(await engine.directReply(msg), { kind: 'duplicate' });
   assert.equal(await engine.directReply({ ...msg, text: 'ادفع وانشر' }), null);
