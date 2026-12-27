@@ -3852,6 +3852,7 @@ async function prepare(options = {}) {
         details: startupErrorDetails(error),
         needsRuntimeArchive: error.code === 'RUNTIME_ARCHIVE_REQUIRED',
         needsWsl: error.code === 'MUTE_WSL_REQUIRED',
+        needsKvm: error.code === 'MUTE_KVM_UNAVAILABLE',
         needsStorage: error.code === 'MUTE_COMPUTER_STORAGE_FULL',
         needsServerConnection: error.code === 'MUTE_SERVER_TOKEN_UNAVAILABLE',
       });

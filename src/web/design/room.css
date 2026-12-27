@@ -1,0 +1,908 @@
+/* The approved Mute surface: one glass system for every screen.
+   Dark room, no sun and no default light source, an optional user background
+   behind the glass, light type on the glass, and the Orbit as the only warm
+   light in the frame. Screen styles opt in with data-surface="room" on <html>;
+   nothing here changes a token an unported screen already reads. */
+
+:root {
+  /* the room itself. No lamp, no sun: the ground is a deep field with the
+     floor falling away from the viewer and nothing else lit. */
+  --room-base: #08090b;
+  --room-mid: #0b0d10;
+  --room-floor: #06070800;
+  --room-floor-solid: #060708;
+  --room-image: none;
+  /* the ground scrim only has to keep the room readable, not to carry the
+     type: at 0.22 the picture is still the picture. The contrast guarantee
+     belongs to the surface, and the surface derives it per card. */
+  --room-image-scrim: 0.22;
+  --room-vignette: 0.5;
+
+  /* the glass. The fill is a scrim, not a tint: it has to hold type over an
+     image nobody chose for it. Derivation in glass-surface.tsx. */
+  /* The fill is derived per surface from the ground behind it, between the
+     floor and the ceiling. The ceiling is the worst case over pure white and
+     it is never exceeded; the floor keeps a dark ground reading as glass
+     rather than as a hole. See lib/glass-scrim.ts for the derivation and the
+     measured cases. */
+  --glass-fill-floor: 0.12;
+  --glass-fill-ceiling: 0.62;
+  --glass-fill: rgba(13, 15, 18, 0.44);
+  --glass-fill-strong: rgba(11, 13, 16, 0.52);
+  --glass-fill-quiet: rgba(13, 15, 18, 0.34);
+  --glass-blur: 30px;
+  --glass-saturate: 150%;
+  --r-glass: 18px;
+
+  /* light type on glass. Ink is 0.90 relative luminance, so a composite
+     ground at or below 0.161 luminance keeps 4.5:1; the scrim above holds
+     every background under that, measured in glass-surface.tsx. */
+  --ink: #f5f6f8;
+  --ink-quiet: #b6bcc4;
+  --ink-dim: #9ba2aa;
+
+  /* the only warm light in the room */
+  --orbit-light: #ffb055;
+  --orbit-ember: #ffc07c;
+  --orbit-glow: rgba(255, 176, 84, 0.55);
+  --orbit-glow-ember: rgba(255, 196, 126, 0.34);
+
+  /* the route: one blue, Mute's own accent */
+  --route: #0071e3;
+  --route-glow: rgba(0, 113, 227, 0.45);
+}
+
+html[data-surface='room'] {
+  color-scheme: dark;
+  background: var(--room-base);
+  color: var(--ink);
+}
+
+/* ---- the ground ---------------------------------------------------------
+   Two layers: the user's image (if set) under a scrim, and the room drawn
+   over it. With no image the room is the whole ground, which is the default.
+   No sun, no lamp, no warm pool: the only light in the frame is the Orbit. */
+.room-ground {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      120% 90% at 50% 8%,
+      rgba(255, 255, 255, calc(0.055 * var(--room-vignette))) 0%,
+      transparent 62%
+    ),
+    linear-gradient(
+      180deg,
+      #171b22 0%,
+      #12151b 30%,
+      #0e1116 52%,
+      #0b0d11 66%,
+      #08090c 78%,
+      #060709 90%,
+      #040507 100%
+    );
+}
+
+.room-ground__image {
+  position: absolute;
+  inset: 0;
+  background-image: var(--room-image);
+  background-size: cover;
+  background-position: center;
+}
+
+.room-ground__scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(6, 7, 8, calc(var(--room-image-scrim) + 0.04)) 0%,
+    rgba(6, 7, 8, var(--room-image-scrim)) 100%
+  );
+}
+
+/* the wall meets the floor: a real return, not a hard step */
+.room-ground__floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 70.5%;
+  bottom: 0;
+  /* the floor recedes; it does not start at a line across the composition */
+  background: linear-gradient(180deg, rgba(4, 5, 7, 0) 0%, rgba(4, 5, 7, 0.35) 22%, rgba(3, 4, 6, 0.6) 100%);
+}
+
+/* The join is the whole of the room on a field this dark: without a line of
+   light where the wall meets the floor the two tones are a vignette and the
+   room reads as dark mode. Light, not a stroke: it fades out at both ends and
+   it is the only thing at the horizon. */
+.room-ground__floor::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.09) 16%,
+    rgba(255, 255, 255, 0.14) 50%,
+    rgba(255, 255, 255, 0.09) 84%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+/* ---- the one glass surface ---------------------------------------------
+   Every card, panel, sheet and composer is this. Nothing draws its own. */
+.glass {
+  position: relative;
+  border-radius: var(--r-glass);
+  background: var(--glass-fill);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  box-shadow:
+    0 44px 64px -42px rgba(0, 0, 0, 0.9),
+    0 12px 26px -18px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.16),
+    inset 1px 0 0 0 rgba(255, 255, 255, 0.22),
+    inset -1px 0 0 0 rgba(255, 255, 255, 0.22);
+  color: var(--ink);
+}
+
+.glass--focus {
+  background: var(--glass-fill-strong);
+  box-shadow:
+    0 44px 64px -42px rgba(0, 0, 0, 0.9),
+    0 12px 26px -18px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.4),
+    inset 1px 0 0 0 rgba(255, 255, 255, 0.72),
+    inset -1px 0 0 0 rgba(255, 255, 255, 0.72);
+}
+
+.glass--quiet {
+  background: var(--glass-fill-quiet);
+}
+
+/* ---- the Orbit ----------------------------------------------------------
+   Light travelling the edge of a focused surface. One continuous band on the
+   surface's own rounded rectangle, shaped by a rotating conic mask, so it has
+   no cap and no seam: a place where it is brightest and a long fade either
+   side. It ramps into the white hairline over tens of pixels at both ends and
+   the peak stops short of blowing out, so the edge stays an edge where the
+   light is brightest. */
+@property --orbit-angle {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+
+.orbit {
+  --orbit-angle: 18deg;
+  --orbit-lap: 4.4s;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  filter: drop-shadow(1.5px 2.5px 7px var(--orbit-glow)) drop-shadow(0 0 2px var(--orbit-ember));
+  animation: orbit-turn var(--orbit-lap) linear infinite;
+}
+
+.orbit__band {
+  position: absolute;
+  inset: -14px;
+  mask-image: conic-gradient(
+    from var(--orbit-angle),
+    rgba(255, 255, 255, 0) 0deg,
+    rgba(255, 255, 255, 0.02) 6deg,
+    rgba(255, 255, 255, 0.05) 10deg,
+    rgba(255, 255, 255, 0.1) 13.5deg,
+    rgba(255, 255, 255, 0.18) 16.5deg,
+    rgba(255, 255, 255, 0.28) 19deg,
+    rgba(255, 255, 255, 0.4) 21.5deg,
+    rgba(255, 255, 255, 0.53) 24deg,
+    rgba(255, 255, 255, 0.65) 26deg,
+    rgba(255, 255, 255, 0.76) 28deg,
+    rgba(255, 255, 255, 0.84) 30deg,
+    rgba(255, 255, 255, 0.88) 32deg,
+    rgba(255, 255, 255, 0.88) 34deg,
+    rgba(255, 255, 255, 0.84) 36deg,
+    rgba(255, 255, 255, 0.76) 38deg,
+    rgba(255, 255, 255, 0.65) 40deg,
+    rgba(255, 255, 255, 0.53) 42deg,
+    rgba(255, 255, 255, 0.4) 44.5deg,
+    rgba(255, 255, 255, 0.28) 47deg,
+    rgba(255, 255, 255, 0.18) 49.5deg,
+    rgba(255, 255, 255, 0.1) 52.5deg,
+    rgba(255, 255, 255, 0.05) 56deg,
+    rgba(255, 255, 255, 0.02) 60deg,
+    rgba(255, 255, 255, 0) 64deg,
+    rgba(255, 255, 255, 0) 360deg
+  );
+  mask-mode: alpha;
+  mask-repeat: no-repeat;
+}
+
+.orbit__wrap {
+  position: absolute;
+  inset: 14px;
+  filter: blur(1.1px);
+}
+
+.orbit__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-glass);
+  box-shadow:
+    0 0 0 2.2px var(--orbit-light),
+    inset 0 0 0 2.2px var(--orbit-light);
+}
+
+@keyframes orbit-turn {
+  from {
+    --orbit-angle: 0deg;
+  }
+  to {
+    --orbit-angle: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit {
+    animation: none;
+  }
+}
+
+/* ---- the route ----------------------------------------------------------
+   The dashed connector, drawn once in the room behind the glass. It travels:
+   the dashes move, not the glow. Behind a pane it dims and desaturates; in
+   the gaps it comes back up. */
+.route {
+  stroke: var(--route);
+  stroke-width: 1.8;
+  stroke-dasharray: 3.5 5;
+  stroke-linecap: round;
+  animation: route-flow 0.75s linear infinite;
+}
+
+@keyframes route-flow {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -8.5;
+  }
+}
+
+/* ---- the mark -----------------------------------------------------------
+   The liquid loader, in the identity's own artwork. The five bars are ONE
+   path in brand.tsx and the comment there forbids redrawing them by hand, so
+   the wave cannot be a per-bar transform yet. Two honest routes, in order of
+   preference: take the five bar shapes from the official artwork as separate
+   paths (same geometry, not redrawn), or deform a masked copy of the single
+   path. Until one of those lands the mark stays still, because scaling the
+   whole glyph would read as a pulse, not as a liquid.
+   The motion, once it exists, is the same as the lab's: each bar scales about
+   its base, 0.72 to 1, out of phase by 0.26s, 2.6s a cycle. */
+
+/* ---- the token flip -----------------------------------------------------
+   theme.css carries the light values every existing screen reads. On the
+   room, the same names carry the dark ones, so a screen ports by being on the
+   room rather than by being rewritten. Nothing here changes a name. */
+html[data-surface='room'] {
+  --white: #0a0b0d;
+  --black: #f5f6f8;
+  --gray-0: #12151a;
+  --gray-10: #14171c;
+  --gray-15: #16191f;
+  --gray-20: #1b1f25;
+  --gray-25: #22262d;
+  --gray-30: #2b3038;
+  --gray-40: #3a4048;
+  --gray-50: #6f757d;
+  --gray-60: #8b9199;
+  --gray-70: #a8aeb6;
+  --gray-80: #c8cdd4;
+  --gray-85: #dadee3;
+  --gray-90: #f5f6f8;
+  --pink-10: rgba(0, 113, 227, 0.14);
+  --pink-20: rgba(0, 113, 227, 0.22);
+  --pink-30: rgba(0, 113, 227, 0.34);
+  --background: var(--room-base);
+  --canvas: var(--room-base);
+  --sidebar: #0c0e11;
+  --surface: #12151a;
+  --surface-overlay: #14171c;
+  --surface-subtle: #16191f;
+  --surface-inset: #1b1f25;
+  --hover: rgba(255, 255, 255, 0.08);
+  --nav-hover: rgba(255, 255, 255, 0.06);
+  --foreground: var(--ink);
+  --text-secondary: var(--ink-quiet);
+  --muted-foreground: var(--ink-dim);
+  --placeholder: #7f858d;
+  --accent-soft: rgba(0, 113, 227, 0.18);
+  --accent-border: rgba(0, 113, 227, 0.42);
+  --control: rgba(255, 255, 255, 0.10);
+  --control-hover: rgba(255, 255, 255, 0.14);
+  --control-active: rgba(255, 255, 255, 0.18);
+  --input-background: #12151a;
+  --input: rgba(255, 255, 255, 0.16);
+  --input-hover: rgba(255, 255, 255, 0.26);
+  --switch-off: #3a4048;
+  --secondary: #1b1f25;
+  --muted: #16191f;
+  --border: rgba(255, 255, 255, 0.10);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --hairline: rgba(255, 255, 255, 0.10);
+  --glass: rgba(13, 15, 18, 0.62);
+  --glass-strong: rgba(11, 13, 16, 0.74);
+  --ring: #0071e3;
+  --focus-border: rgba(0, 113, 227, 0.6);
+  --focus-halo: 0 0 0 4px rgba(0, 113, 227, 0.24);
+  --selection: rgba(0, 113, 227, 0.34);
+  --chat-sent: #0071e3;
+  --chat-sent-foreground: #fff;
+}
+
+/* ---- the welcome screen on the room ------------------------------------
+   The first screen a person sees is the one that has to carry the idea: the
+   glass, the room behind it, and light type that holds. The content sits on
+   the one surface rather than on the bare ground. */
+html[data-surface='room'] .ob-welcome-content {
+  padding: 40px 44px 36px;
+  border-radius: 26px;
+  background: var(--glass-fill);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  box-shadow:
+    0 44px 64px -42px rgba(0, 0, 0, 0.9),
+    0 12px 26px -18px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.42),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.16),
+    inset 1px 0 0 0 rgba(255, 255, 255, 0.26),
+    inset -1px 0 0 0 rgba(255, 255, 255, 0.26);
+}
+
+html[data-surface='room'] .ob-welcome-wordmark,
+html[data-surface='room'] .ob-welcome-copy {
+  color: var(--ink);
+}
+
+html[data-surface='room'] .ob-welcome-point span {
+  color: var(--ink-quiet);
+}
+
+html[data-surface='room'] .ob-welcome-point strong {
+  color: var(--ink);
+}
+
+
+/* ---- the room shows through the shell ----------------------------------
+   The shell paints its own opaque base on several wrappers, which hid the
+   ground entirely and left the app flat black. Under the room those wrappers
+   are transparent, and the ground is the only thing behind the glass. */
+html[data-surface='room']
+  :is(.shell, .page, .page-body, .app-shell, .workspace-frame, .workspace-body, .main-workspace,
+    .conversation-frame, .conversation-body, .chat-route, .chat-page, .private-entry-workspace,
+    .private-entry-chat) {
+  background: transparent;
+}
+
+/* the chat fills the window instead of sitting in a narrow band with a dead
+   column beside it, and the conversation is centred in what it is given */
+
+/* The narrow workspace is the empty-state width; it was pinned to the left of
+   a much wider shell, which left a dead column beside the scrollbar and made
+   the scrollbar look stranded mid-page. It is allowed to fill now, and the
+   conversation column centres itself inside it. */
+html[data-surface='room'] .private-entry-workspace.is-narrow {
+  max-width: none;
+  width: 100%;
+}
+
+
+
+/* The shell reserves two explicit columns, the second of them 552px wide
+   whether or not anything is in it. That is the dead column beside the
+   scrollbar: the conversation sits in column one and column two holds nothing
+   but its own width. Sized to its content, the column exists only when a
+   panel does, and the chat gets the rest of the window. */
+/* The empty panel. The shell renders an aside for the live view and reserves
+   its column whether or not there is anything in it, which is the dead column
+   beside the scrollbar. An aside with nothing inside it is not rendered, and
+   the column it was holding goes with it; when the panel has content the
+   column is there and the chat gives the width back. */
+html[data-surface='room'] aside.live:not(:has(*:not(:empty))) {
+  display: none;
+}
+
+html[data-surface='room'] .shell:has(> aside.live:not(:has(*:not(:empty)))) {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+/* ---- the frame does not overflow ---------------------------------------
+   The shell was as tall as the window and then started below the titlebar, so
+   the frame was titlebar + window tall and scrolled a second time on every
+   route, past the voice block at its bottom. Its height is the window minus
+   the titlebar it sits under, and nothing inside it is allowed to push past. */
+html[data-surface='room'] .shell {
+  height: calc(100dvh - var(--desktop-titlebar-height, 0px));
+  /* The frame is never shorter than the window either. A page that sets its
+     own height, or a grid whose rows are sized to content, otherwise leaves a
+     dead band under the rail on routes with little content. */
+  min-height: calc(100dvh - var(--desktop-titlebar-height, 0px));
+  max-height: calc(100dvh - var(--desktop-titlebar-height, 0px));
+  overflow: hidden;
+}
+
+html[data-surface='room'] .shell > .page {
+  min-height: 0;
+}
+
+html[data-surface='room'] .shell > .voice {
+  max-height: 100%;
+  min-height: 0;
+}
+
+html[data-surface='room'] .page {
+  min-height: 0;
+}
+
+/* ---- the accent is the room's amber ------------------------------------
+   One token flip, so every ported page inherits it instead of being patched.
+   Amber is light, so anything filled with it takes dark type rather than
+   white: the same rule the edge follows. */
+html[data-surface='room'] {
+  --accent: #ffb055;
+  --link: #ffc07c;
+  --link-hover: #ffd2a6;
+  --primary: #ffb055;
+  --primary-hover: #ffc07c;
+  --primary-pressed: #f0a24a;
+  --primary-foreground: #17110a;
+  --ring: #ffb055;
+  --focus-border: rgba(255, 176, 84, 0.6);
+  --focus-halo: 0 0 0 4px rgba(255, 176, 84, 0.18);
+  --chat-sent: #ffb055;
+  --chat-sent-foreground: #17110a;
+  --accent-soft: rgba(255, 176, 84, 0.14);
+  --accent-border: rgba(255, 176, 84, 0.4);
+  --pink-10: rgba(255, 176, 84, 0.12);
+  --pink-20: rgba(255, 176, 84, 0.2);
+  --pink-30: rgba(255, 176, 84, 0.3);
+  --brand-pink: #ffb055;
+  --pink-70: #ffb055;
+  --pink-80: #f0a24a;
+  --selection: rgba(255, 176, 84, 0.3);
+}
+
+/* ---- the ground belongs to the shell -----------------------------------
+   Every route paints its own opaque page background over the ground, which is
+   why only the chat showed a room. Under the room those containers are clear
+   and the one ground behind the shell shows through on every route. */
+html[data-surface='room']
+  :is(
+    .secondary-page,
+    .settings-page,
+    .usage-page,
+    .apps-page,
+    .channels-page,
+    .templates-page,
+    .tasks-page,
+    .memory-page,
+    .vault-page,
+    .schedule-page,
+    .prepared-page,
+    .main-workspace,
+    .workspace-frame,
+    .workspace-body,
+    .conversation-frame
+  ) {
+  background: transparent;
+}
+
+/* ---- the sidebar is part of the room -----------------------------------
+   Same items, same icons, room surfaces: a clear rail on the ground, the
+   active item marked with amber light rather than a blue chip. */
+html[data-surface='room'] .sidebar {
+  /* A rail is the full height of the window or it is not a rail: it was
+     sizing to its items and leaving 188px of ground under its own hard edge. */
+  align-self: stretch;
+  height: 100%;
+  background: rgba(8, 9, 11, 0.55);
+  backdrop-filter: blur(18px) saturate(120%);
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  color: var(--ink-quiet);
+}
+
+html[data-surface='room'] .sidebar :is(a, button) {
+  color: var(--ink-quiet);
+  border-radius: 10px;
+}
+
+html[data-surface='room'] .sidebar :is(a, button):hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink);
+}
+
+html[data-surface='room'] .sidebar :is(a, button)[aria-current='page'],
+html[data-surface='room'] .sidebar :is(a, button).is-active,
+html[data-surface='room'] .sidebar :is(a, button)[data-active='true'] {
+  background: rgba(255, 176, 84, 0.12);
+  color: var(--ink);
+  box-shadow: inset 2px 0 0 0 var(--orbit-light);
+}
+
+html[data-surface='room'] .sidebar :is(a, button)[aria-current='page'] svg {
+  color: var(--orbit-light);
+}
+
+/* Numbers in a statement are not links. The dotted rule under every value is
+   the app's "this opens something" cue, and on the room it made the usage
+   figures read as links. The cue moves to hover, where it belongs. */
+html[data-surface='room'] .statement-value {
+  border-bottom-color: transparent;
+}
+
+html[data-surface='room'] .statement-value:hover,
+html[data-surface='room'] .statement-value[data-state='open'] {
+  border-bottom-color: rgba(255, 255, 255, 0.22);
+}
+
+/* ---- settings on the room ----------------------------------------------
+   Settings is a full-screen panel with its own opaque canvas and a two-column
+   layout. On the room it stops painting its own ground, the rail becomes the
+   same glass rail as the shell's, and the content column sits on the room. */
+html[data-surface='room'] .settings-page {
+  background: transparent;
+  color: var(--ink);
+}
+
+html[data-surface='room'] .settings-sidebar {
+  background: rgba(8, 9, 11, 0.6);
+  backdrop-filter: blur(18px) saturate(120%);
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+html[data-surface='room'] .settings-sidebar :is(a, button) {
+  color: var(--ink-quiet);
+  border-radius: 10px;
+}
+
+html[data-surface='room'] .settings-sidebar :is(a, button):hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink);
+}
+
+html[data-surface='room'] .settings-sidebar [aria-current='page'],
+html[data-surface='room'] .settings-sidebar [aria-selected='true'] {
+  background: rgba(255, 176, 84, 0.12);
+  color: var(--ink);
+  box-shadow: inset 2px 0 0 0 var(--orbit-light);
+}
+
+html[data-surface='room'] .account-settings-body {
+  background: transparent;
+}
+
+html[data-surface='room'] .settings-category > h2 {
+  color: var(--ink);
+}
+
+/* ---- pages that render their own root ----------------------------------
+   The ground is fixed and painted first, so a page that renders its own <main>
+   outside the frame's content column came out blank: the element was there and
+   the ground covered it. Rather than patch each page, anything the app mounts
+   beside the ground sits above it. Payment and onboarding both did this. */
+html[data-surface='room'] .credential-page,
+html[data-surface='room'] .credential-embedded,
+html[data-surface='room'] .ob,
+html[data-surface='room'] .privacy-page {
+  position: relative;
+  z-index: 1;
+}
+
+/* The payment and credential pages draw their own canvas and their own card.
+   On the room the canvas is clear and the card is the one glass surface, so a
+   payment reads as glass over the room rather than a panel on a slab. */
+html[data-surface='room'] .credential-page {
+  background: transparent;
+}
+
+html[data-surface='room'] .credential-card {
+  background: var(--glass-fill);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border-radius: var(--r-glass);
+  box-shadow:
+    0 44px 64px -42px rgba(0, 0, 0, 0.9),
+    0 12px 26px -18px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.14),
+    inset 1px 0 0 0 rgba(255, 255, 255, 0.2),
+    inset -1px 0 0 0 rgba(255, 255, 255, 0.2);
+  border: 0;
+  color: var(--ink);
+}
+
+/* ---- a secondary control is a hairline, not the accent ------------------
+   variant="secondary" resolves to accent-soft fill with accent type, so on the
+   room it comes out as an amber pill with amber words. Models and Connections
+   both use it. On the room the accent belongs to the primary action and the
+   Orbit; a secondary control is a hairline, a light fill and ink type. */
+html[data-surface='room'] :is(.account-region, .settings-section) .button-secondary {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+html[data-surface='room']
+  :is(.account-region, .settings-section)
+  .button-secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.11);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+html[data-surface='room']
+  :is(.account-region, .settings-section)
+  .button-secondary:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* ---- scrollbars belong to the room, not to the desktop ------------------
+   The chat scroller drew the platform scrollbar: a light trough and a hard
+   grey thumb over a dark ground, which is the brightest thing in the frame.
+   On the room a scrollbar is a hairline of light with no trough. */
+html[data-surface='room'] ::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+html[data-surface='room'] ::-webkit-scrollbar-track,
+html[data-surface='room'] ::-webkit-scrollbar-corner {
+  background: transparent;
+}
+html[data-surface='room'] ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.13);
+  background-clip: content-box;
+  border: 3px solid transparent;
+  border-radius: 999px;
+}
+html[data-surface='room'] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.22);
+  background-clip: content-box;
+}
+
+/* ---- the ground covers the window, not just the shell -------------------
+   The ground is a child of the shell, so anything outside it (the 48px
+   desktop titlebar strip, and the rail gutter on a route that draws no rail)
+   fell through to the raw body colour and read as a hard black rectangle.
+   The same gradient on the body, fixed to the viewport, closes that gap
+   without moving the room by a pixel. */
+html[data-surface='room'] body {
+  background:
+    radial-gradient(
+        120% 90% at 50% 8%,
+        rgba(255, 255, 255, calc(0.055 * var(--room-vignette))) 0%,
+        transparent 62%
+      )
+      fixed,
+    linear-gradient(
+        180deg,
+        #171b22 0%,
+        #12151b 30%,
+        #0e1116 52%,
+        #0b0d11 66%,
+        #08090c 78%,
+        #060709 90%,
+        #040507 100%
+      )
+      fixed;
+  background-color: #040507;
+}
+
+/* ---- the shell fills the window, not a page column ----------------------
+   The app shell is nested inside the page wrapper the secondary pages use,
+   which caps its body at 880px with 48px of padding. That is why chat ended
+   at 985 in a 1200 window with the scrollbar on its edge: the horizontal
+   version of the 697 band. The shell is not page content; it takes the full
+   width and the rail starts at the window edge. */
+html[data-surface='room'] .page-body:has(> .app-shell) {
+  max-width: none;
+  padding-inline: 0;
+  /* the wrapper was sizing to its content, so the shell inside it stopped at
+     645 and the rail ended in mid-air with ground under it */
+  height: 100%;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The shell is a 785px grid row; the page inside it was sizing to its content,
+   so everything below (page-body, app-shell, rail) stopped at 605 and the rail
+   ended in mid-air. The page takes the row it is given. */
+html[data-surface='room'] .shell > .page {
+  height: 100%;
+  min-height: 0;
+}
+
+/* The shell's grid was distributing its row by content, so the page inside it
+   was 605 in a 785 row and everything sized to the row (rail included) ended
+   short. minmax(0, 1fr) is the part that matters: a bare 1fr refuses to shrink
+   below its content. */
+/* The row was never the problem: the page was always 605 = 785 - 64 - 116, and
+   the rail was simply in the wrong box. See the rail-as-column rule below. */
+html[data-surface='room'] .shell > .page {
+  min-height: 0;
+  height: 100%;
+}
+
+/* ---- the rail is a column of the shell, not a passenger in the page -----
+   The frame's grid is mark / page+live / voice, and the app's own rail is
+   rendered inside the page, so the rail could never be taller than the middle
+   row (605 of an 833 window) and it ended in mid-air with ground under it.
+   On the room the app's rail IS the first column: the page takes the whole
+   grid, the frame's own mark gives way to the app's header in the rail, and
+   the voice region moves into the content column beside the rail. The rail is
+   then as tall as the window by construction and nothing is told a height. */
+html[data-surface='room'] .shell:has(> .page > .page-body > .app-shell:not(.startup-shell)) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: 'page';
+}
+html[data-surface='room'] .shell:has(> .page > .page-body > .app-shell:not(.startup-shell)) > .page {
+  grid-area: page;
+  overflow: hidden;
+}
+html[data-surface='room'] .shell:has(> .page > .page-body > .app-shell:not(.startup-shell)) > .mark {
+  display: none;
+}
+/* The app draws its own composer and its own mic; the frame's voice region is
+   the same object in the older shell, so on a room screen that holds the app
+   it would be a second mic under the first. The app's is the real one. */
+html[data-surface='room'] .shell:has(> .page > .page-body > .app-shell:not(.startup-shell)) > .voice {
+  display: none;
+}
+
+/* Onboarding is its own shell (.ob) and sizes itself to the window, so inside
+   the frame's page region it was 785 tall in a 605 box: the bottom 180 pixels,
+   Get started among them, fell under the voice bar. It takes the region it is
+   given and scrolls inside it, which is what the frame's pages do. */
+html[data-surface='room'] .shell > .page > .page-body > .ob {
+  height: 100%;
+  min-height: 0;
+}
+
+/* The page region's own padding is the frame's, for pages the frame lays out.
+   A room screen that holds the app hands the app the whole window: the rail
+   runs to the top and the bottom edge instead of stopping 24px short of each. */
+html[data-surface='room'] .shell:has(> .page > .page-body > .app-shell:not(.startup-shell)) > .page > .page-body {
+  padding: 0;
+}
+
+/* ---- the pills are room objects, not stickers --------------------------
+   The Work chip and the notice both draw their own light surface from the old
+   theme: a pale chip and a lavender card on a dark room, the brightest things
+   in the frame. They are the same object as the Reconnecting pill, so they get
+   the same treatment: the quiet glass, a hairline, and ink. */
+html[data-surface='room'] .work-toggle {
+  background: var(--glass-fill-quiet);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border: 0;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  color: var(--ink-quiet);
+}
+html[data-surface='room'] .work-toggle:is(:hover, :focus-visible) {
+  background: var(--glass-fill);
+  color: var(--ink);
+}
+html[data-surface='room'] .work-toggle-count {
+  background: var(--accent);
+  color: #17110a;
+}
+html[data-surface='room'] .notice {
+  background: var(--glass-fill-quiet);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border: 0;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  color: var(--ink-quiet);
+  border-radius: 12px;
+}
+html[data-surface='room'] .notice :is(strong, b, a) {
+  color: var(--ink);
+}
+
+/* ---- a screen the app owns shows the room, not a panel -----------------
+   Onboarding is its own shell and paints its own canvas, so inside the frame
+   it drew a hard-edged rectangle on the ground: the one thing that makes a
+   room read as a box placed on it. The ground is behind it on this surface. */
+html[data-surface='room'] .ob {
+  background: transparent;
+}
+
+/* The conversation footer is the app's own control (conversation-frame.tsx),
+   a bare "Settings" under the composer. The rail already carries Settings, so
+   on the room it read as a stray label in the middle of the ground. */
+html[data-surface='room'] .conversation-settings {
+  display: none;
+}
+
+/* ---- settings rows are separated by light, not by a rule ---------------
+   Each region drew a 1px border across the page. On the room an edge is light
+   or a gradient, never a stroke that does layout work, so the rule becomes a
+   line that fades out at both ends. */
+html[data-surface='room'] .account-region {
+  border-bottom: 0;
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.07) 10%,
+    rgba(255, 255, 255, 0.07) 90%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  background-size: 100% 1px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+}
+
+/* ---- the work panel is a surface in the room, not a panel on it --------
+   It was the old docked card: an opaque --surface fill with its own 1px
+   border and its own shadow, which on the ground reads as a box laid on top.
+   Same rules as every other surface here: the glass fill, the hairline, ink
+   type, and the accent kept for the count and for what actually needs a
+   person. Rows stay rows. */
+html[data-surface='room'] .work-panel {
+  /* The room's own glass fill. The blur is what holds the words behind it
+     back, which is the whole reason the fill does not have to be opaque. */
+  background: var(--glass-fill);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border: 0;
+  border-radius: var(--r-glass);
+  box-shadow:
+    0 32px 48px -36px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.12),
+    inset 1px 0 0 0 rgba(255, 255, 255, 0.16),
+    inset -1px 0 0 0 rgba(255, 255, 255, 0.16);
+  color: var(--ink);
+}
+html[data-surface='room'] .work-panel-head h2 {
+  color: var(--ink);
+}
+html[data-surface='room'] .work-panel-live,
+html[data-surface='room'] .work-empty,
+html[data-surface='room'] .work-meta {
+  color: var(--ink-dim);
+}
+html[data-surface='room'] .work-group h3 {
+  color: var(--ink-quiet);
+}
+html[data-surface='room'] .work-count {
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+html[data-surface='room'] .work-panel-head button {
+  color: var(--ink-quiet);
+}
+html[data-surface='room'] .work-panel-head button:is(:hover, :focus-visible) {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink);
+}
+html[data-surface='room'] :is(.work-group li button, .work-memory) {
+  color: var(--ink);
+}
+html[data-surface='room'] :is(.work-group li button, .work-memory):is(:hover, :focus-visible) {
+  background: rgba(255, 255, 255, 0.07);
+}
+/* A dot is a state, and only two states earn the accent: something running,
+   and something waiting on the person. Everything else stays quiet. */
+html[data-surface='room'] .work-dot {
+  background: rgba(255, 255, 255, 0.22);
+}
+html[data-surface='room'] .work-dot[data-state='Working'],
+html[data-surface='room'] .work-dot[data-state='waiting'],
+html[data-surface='room'] .work-dot[data-state='scheduled'],
+html[data-surface='room'] .work-dot[data-state='needs_you'] {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(255, 176, 84, 0.16);
+}

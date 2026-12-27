@@ -1199,24 +1199,6 @@ export function Chat({
       ).length
     : 0;
   useLayoutEffect(() => {
-    const element = scroll.current;
-    const page = element?.parentElement;
-    if (!element || !page) return;
-    const update = () =>
-      page.style.setProperty(
-        '--chat-scrollbar-width',
-        `${Math.max(0, element.offsetWidth - element.clientWidth)}px`,
-      );
-    update();
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
-    observer?.observe(element);
-    window.addEventListener('resize', update);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', update);
-    };
-  }, [visible]);
-  useLayoutEffect(() => {
     const anchor = historyAnchor.current;
     const element = scroll.current;
     historyAnchor.current = null;
