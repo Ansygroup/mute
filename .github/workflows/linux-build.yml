@@ -108,10 +108,24 @@ jobs:
           if [ "${{ github.ref_type }}" = "tag" ]; then
             echo "MUTE_DESKTOP_VERSION=${GITHUB_REF_NAME#mute-v}" >> "$GITHUB_ENV"
           fi
+      # The build's own output goes to a file as well as the log, because the log needs a token to
+      # read and the artifact does not. A red here then carries its reason instead of its exit code.
       - name: Build the app
         env:
           MUTE_RUNTIME_ASSETS: ${{ github.workspace }}/.local/desktop-runtime-assets
-        run: pnpm run desktop:linux:build -- --full
+        run: |
+          set -o pipefail
+          mkdir -p dist/linux
+          df -h . | tee dist/linux/build.log
+          pnpm run desktop:linux:build -- --full 2>&1 | tee -a dist/linux/build.log
+      - name: Keep the build's own words, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-build-log
+          path: dist/linux/build.log
+          retention-days: 5
+          if-no-files-found: warn
       - name: Package it as one file, with its checksums and the commit it came from
         run: |
           set -euo pipefail
