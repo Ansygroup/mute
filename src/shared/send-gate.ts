@@ -10,7 +10,7 @@
 export type SendGate =
   /** The message goes now. */
   | 'send'
-  /** The greeting is still being written; hold the message and send it when that clears. */
+  /** A greeting or a restart is running; hold the message and send it when that clears. */
   | 'wait'
   /** Nothing can go, and the notice says why. */
   | 'refuse';
@@ -22,13 +22,13 @@ export function sendGate(input: {
   clear: boolean;
   /** The account's greeting is being written on an empty thread. */
   welcoming: boolean;
-  /** The chat is being restarted, so there is no conversation to send into yet. */
+  /** A context restart is running: the thread is marked, not replaced, so the message waits for it. */
   recovering: boolean;
 }): SendGate {
   if (!input.llmReady && !input.clear) return 'refuse';
-  // Checked before `recovering`: a greeting that starts while a restart is finishing is still a
-  // wait, and the message is held for it rather than refused.
-  if (input.welcoming) return 'wait';
-  if (input.recovering) return 'refuse';
+  // Both windows are waits: the greeting is a request that ends by itself, and a restart marks the
+  // thread and returns without replacing it. A message typed in either goes afterwards, which is
+  // where the person meant it to go.
+  if (input.welcoming || input.recovering) return 'wait';
   return 'send';
 }

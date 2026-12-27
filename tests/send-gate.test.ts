@@ -29,6 +29,12 @@ test('the command that runs without a model is not held behind a missing one', (
   assert.equal(sendGate({ ...base, llmReady: false, clear: true, welcoming: true }), 'wait');
 });
 
-test('a restart refuses, because there is no conversation to send into yet', () => {
-  assert.equal(sendGate({ ...base, recovering: true }), 'refuse');
+// A restart marks the thread and returns; it does not replace it. A message typed while it runs
+// therefore has somewhere to go, and the booted app showed it landing in the same conversation.
+test('a restart is a wait, because the message has somewhere to go afterwards', () => {
+  assert.equal(sendGate({ ...base, recovering: true }), 'wait');
+});
+
+test('no model and none coming still refuses during a restart', () => {
+  assert.equal(sendGate({ ...base, llmReady: false, recovering: true }), 'refuse');
 });
