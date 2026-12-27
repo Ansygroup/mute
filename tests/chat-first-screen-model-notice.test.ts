@@ -88,9 +88,19 @@ async function render(configuration, models = {}, messages = [failedReply]) {
   })));
   for (let attempt = 0; attempt < 200 && !document.querySelector('[contenteditable]'); attempt++)
     await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
-  // The models read lands on its own schedule; give it the same window the page gets.
+  // The models read lands on its own schedule; give it the same window the page gets. On an empty
+  // conversation the card paints before that read arrives, so wait for the state's own words rather
+  // than for a fixed number of ticks.
   for (let attempt = 0; attempt < 20; attempt++)
     await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  if (models.localModel?.message)
+    for (
+      let attempt = 0;
+      attempt < 100 &&
+      !(document.getElementById('root').textContent || '').includes(models.localModel.message);
+      attempt++
+    )
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
   // The state the branch created: a conversation with no model keeps its messages, and the only
   // thing that says what is missing is the composer's own refusal. Type into the editor the way the
   // app receives text, press Enter, and read what the page says back.
