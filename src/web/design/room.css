@@ -114,6 +114,27 @@ html[data-surface='room'] {
   background: linear-gradient(180deg, rgba(4, 5, 7, 0) 0%, rgba(4, 5, 7, 0.35) 22%, rgba(3, 4, 6, 0.6) 100%);
 }
 
+/* The join is the whole of the room on a field this dark: without a line of
+   light where the wall meets the floor the two tones are a vignette and the
+   room reads as dark mode. Light, not a stroke: it fades out at both ends and
+   it is the only thing at the horizon. */
+.room-ground__floor::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.09) 16%,
+    rgba(255, 255, 255, 0.14) 50%,
+    rgba(255, 255, 255, 0.09) 84%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
 /* ---- the one glass surface ---------------------------------------------
    Every card, panel, sheet and composer is this. Nothing draws its own. */
 .glass {
