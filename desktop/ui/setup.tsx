@@ -25,6 +25,7 @@ type RuntimeStatus = {
   progress?: number;
   secondsLeft?: number;
   needsWsl?: boolean;
+  needsKvm?: boolean;
   needsStorage?: boolean;
   needsRuntimeArchive?: boolean;
   needsServerConnection?: boolean;
@@ -597,6 +598,13 @@ function Startup() {
               >
                 Report bug
               </button>
+            )}
+            {(failure.needsKvm || runtime?.needsKvm) && (
+              <p className="recovery-note">
+                Mute’s private computer needs hardware virtualization. Turn it on in your firmware
+                settings (it is called VT-x, AMD-V or SVM there), then open Mute again. Chat works
+                without it.
+              </p>
             )}
             <button
               type="button"

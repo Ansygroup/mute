@@ -411,9 +411,16 @@ html[data-surface='room'] .shell:has(> aside.live:not(:has(*:not(:empty)))) {
    the titlebar it sits under, and nothing inside it is allowed to push past. */
 html[data-surface='room'] .shell {
   height: calc(100dvh - var(--desktop-titlebar-height, 0px));
+  /* The frame is never shorter than the window either. A page that sets its
+     own height, or a grid whose rows are sized to content, otherwise leaves a
+     dead band under the rail on routes with little content. */
+  min-height: calc(100dvh - var(--desktop-titlebar-height, 0px));
   max-height: calc(100dvh - var(--desktop-titlebar-height, 0px));
-  min-height: 0;
   overflow: hidden;
+}
+
+html[data-surface='room'] .shell > .page {
+  min-height: 0;
 }
 
 html[data-surface='room'] .shell > .voice {
@@ -521,4 +528,81 @@ html[data-surface='room'] .statement-value {
 html[data-surface='room'] .statement-value:hover,
 html[data-surface='room'] .statement-value[data-state='open'] {
   border-bottom-color: rgba(255, 255, 255, 0.22);
+}
+
+/* ---- settings on the room ----------------------------------------------
+   Settings is a full-screen panel with its own opaque canvas and a two-column
+   layout. On the room it stops painting its own ground, the rail becomes the
+   same glass rail as the shell's, and the content column sits on the room. */
+html[data-surface='room'] .settings-page {
+  background: transparent;
+  color: var(--ink);
+}
+
+html[data-surface='room'] .settings-sidebar {
+  background: rgba(8, 9, 11, 0.6);
+  backdrop-filter: blur(18px) saturate(120%);
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+html[data-surface='room'] .settings-sidebar :is(a, button) {
+  color: var(--ink-quiet);
+  border-radius: 10px;
+}
+
+html[data-surface='room'] .settings-sidebar :is(a, button):hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink);
+}
+
+html[data-surface='room'] .settings-sidebar [aria-current='page'],
+html[data-surface='room'] .settings-sidebar [aria-selected='true'] {
+  background: rgba(255, 176, 84, 0.12);
+  color: var(--ink);
+  box-shadow: inset 2px 0 0 0 var(--orbit-light);
+}
+
+html[data-surface='room'] .account-settings-body {
+  background: transparent;
+}
+
+html[data-surface='room'] .settings-category > h2 {
+  color: var(--ink);
+}
+
+/* ---- pages that render their own root ----------------------------------
+   The ground is fixed and painted first, so a page that renders its own <main>
+   outside the frame's content column came out blank: the element was there and
+   the ground covered it. Rather than patch each page, anything the app mounts
+   beside the ground sits above it. Payment and onboarding both did this. */
+html[data-surface='room'] .credential-page,
+html[data-surface='room'] .credential-embedded,
+html[data-surface='room'] .ob,
+html[data-surface='room'] .privacy-page {
+  position: relative;
+  z-index: 1;
+}
+
+/* The payment and credential pages draw their own canvas and their own card.
+   On the room the canvas is clear and the card is the one glass surface, so a
+   payment reads as glass over the room rather than a panel on a slab. */
+html[data-surface='room'] .credential-page {
+  background: transparent;
+}
+
+html[data-surface='room'] .credential-card {
+  background: var(--glass-fill);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border-radius: var(--r-glass);
+  box-shadow:
+    0 44px 64px -42px rgba(0, 0, 0, 0.9),
+    0 12px 26px -18px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.14),
+    inset 1px 0 0 0 rgba(255, 255, 255, 0.2),
+    inset -1px 0 0 0 rgba(255, 255, 255, 0.2);
+  border: 0;
+  color: var(--ink);
 }

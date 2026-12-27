@@ -66,6 +66,7 @@ export function createDesktopLifecycle({
       secondsLeft: undefined,
       needsRuntimeArchive: false,
       needsWsl: false,
+      needsKvm: false,
       needsStorage: false,
       ...value,
     });
@@ -80,6 +81,7 @@ export function createDesktopLifecycle({
       failure: error,
       needsRuntimeArchive: error.code === 'RUNTIME_ARCHIVE_REQUIRED',
       needsWsl: error.code === 'MUTE_WSL_REQUIRED',
+      needsKvm: error.code === 'MUTE_KVM_UNAVAILABLE',
       needsStorage: error.code === 'MUTE_COMPUTER_STORAGE_FULL',
     });
     if (!closed) onRuntime?.({ error });
