@@ -11,6 +11,7 @@ mod engine;
 
 use engine::channel::{Engine, Incoming, Outcome};
 use engine::diagram;
+use engine::diagram_extra;
 use engine::graph::{Graph, LocalFacts};
 use engine::http_driver::HttpDriver;
 use engine::index::{Doc, Index};
@@ -191,6 +192,14 @@ struct AppState {
     /// Diagram edit patch (JSON text): node positions/labels edited
     /// offline in the Diagrams screen. Empty = default layout.
     diagram_patch: String,
+    /// Drift-guard baseline snapshot of the core graph (local).
+    diagram_baseline: String,
+    /// Last imported Mermaid source (local), so import is state,
+    /// not an island: it feeds explainer/context summaries.
+    mermaid_source: String,
+    /// Diagram style preset + viewer locale (LTR only).
+    diagram_preset: String,
+    diagram_locale: String,
 }
 
 fn enc(s: &str) -> String {
@@ -249,6 +258,9 @@ impl AppState {
                     ["approval", id, status, text] => st.approvals.push(Approval { id: id.parse().unwrap_or(0), status: dec(status), text: dec(text) }),
                     ["chat", role, text] => st.chat.push(ChatLine { role: dec(role), text: dec(text) }),
                     ["diagram", patch] => st.diagram_patch = dec(patch),
+                    ["drift", baseline] => st.diagram_baseline = dec(baseline),
+                    ["mermaid", src] => st.mermaid_source = dec(src),
+                    ["diagram_style", preset, locale] => { st.diagram_preset = dec(preset); st.diagram_locale = dec(locale); }
                     _ => {}
                 }
             }
@@ -264,6 +276,9 @@ impl AppState {
         for a in &self.approvals { out.push_str(&format!("approval\t{}\t{}\t{}\n", a.id, enc(&a.status), enc(&a.text))); }
         for c in self.chat.iter().rev().take(100).collect::<Vec<_>>().into_iter().rev() { out.push_str(&format!("chat\t{}\t{}\n", enc(&c.role), enc(&c.text))); }
         if !self.diagram_patch.is_empty() { out.push_str(&format!("diagram\t{}\n", enc(&self.diagram_patch))); }
+        if !self.diagram_baseline.is_empty() { out.push_str(&format!("drift\t{}\n", enc(&self.diagram_baseline))); }
+        if !self.mermaid_source.is_empty() { out.push_str(&format!("mermaid\t{}\n", enc(&self.mermaid_source))); }
+        out.push_str(&format!("diagram_style\t{}\t{}\n", enc(&self.diagram_preset), enc(&self.diagram_locale)));
         if let Some(parent) = self.path.parent() { let _ = std::fs::create_dir_all(parent); }
         let tmp = self.path.with_extension("tmp");
         if std::fs::write(&tmp, out).is_ok() { let _ = std::fs::rename(&tmp, &self.path); }
@@ -295,10 +310,14 @@ impl AppState {
         let graph = self.build_graph();
         let graph_read_us = measure_graph_read_us(&graph);
         let local_model = std::env::var_os("MUTE_LOCAL_MODEL_PORT").is_some();
-        format!("{{\"ok\":true,\"scope\":\"local-complete\",\"model\":{},\"provider_http_env\":{},\"provider_opt_in\":{},\"channels\":{{\"whatsapp\":\"not connected\",\"telegram\":\"not connected\",\"browser\":\"local page only\"}},\"onboarded\":{},\"background_name\":{},\"data_path\":{},\"projects\":[{}],\"tasks\":[{}],\"memory\":[{}],\"files\":[{}],\"approvals\":[{}],\"chat\":[{}],\"diagram_patch\":{},\"graph\":{{\"summary\":{},\"nodes\":{},\"edges\":{},\"read_us_per_read\":{}}}}}",
+        format!("{{\"ok\":true,\"scope\":\"local-complete\",\"model\":{},\"provider_http_env\":{},\"provider_opt_in\":{},\"channels\":{{\"whatsapp\":\"not connected\",\"telegram\":\"not connected\",\"browser\":\"local page only\"}},\"onboarded\":{},\"background_name\":{},\"data_path\":{},\"projects\":[{}],\"tasks\":[{}],\"memory\":[{}],\"files\":[{}],\"approvals\":[{}],\"chat\":[{}],\"diagram_patch\":{},\"graph\":{{\"summary\":{},\"nodes\":{},\"edges\":{},\"read_us_per_read\":{},\"drift\":{},\"preset\":{},\"locale\":{},\"mermaid_imported\":{}}}}}",
             js(if local_model {"local model port configured"} else {"deterministic stand-in"}), provider_env, self.provider_opt_in, self.onboarded, js(&self.background_name), js(&self.path.display().to_string()), projects, tasks, memory, files, approvals, chat,
             if self.diagram_patch.trim_start().starts_with('{') { self.diagram_patch.clone() } else { "null".to_string() },
-            js(&graph.summary()), graph.nodes.len(), graph.edges.len(), graph_read_us)
+            js(&graph.summary()), graph.nodes.len(), graph.edges.len(), graph_read_us,
+            js(&diagram_extra::drift_line(&graph, &self.diagram_baseline)),
+            js(diagram_extra::valid_preset(&self.diagram_preset)),
+            js(if self.diagram_locale.is_empty() { "en" } else { &self.diagram_locale }),
+            !self.mermaid_source.is_empty())
     }
 }
 
@@ -329,9 +348,12 @@ fn diagram_json(state: &AppState, engine: &Engine) -> String {
     let patch = if state.diagram_patch.trim_start().starts_with('{') {
         state.diagram_patch.clone()
     } else { "null".to_string() };
-    format!("{{\"ok\":true,\"title\":\"Mute graph (architecture, tasks, relations)\",\"graph\":{},\"patch\":{},\"read_us_per_read\":{},\"counts\":{{\"tasks\":{},\"memory\":{},\"files\":{},\"approvals\":{}}}}}",
+    format!("{{\"ok\":true,\"title\":\"Mute graph (architecture, tasks, relations)\",\"graph\":{},\"patch\":{},\"read_us_per_read\":{},\"counts\":{{\"tasks\":{},\"memory\":{},\"files\":{},\"approvals\":{}}},\"drift\":{},\"preset\":{},\"locale\":{}}}",
         engine.graph.to_json(), patch, measure_graph_read_us(&engine.graph),
-        state.tasks.len(), state.memory.len(), state.files.len(), state.approvals.len())
+        state.tasks.len(), state.memory.len(), state.files.len(), state.approvals.len(),
+        diagram_extra::drift_report(&engine.graph, &state.diagram_baseline),
+        js(diagram_extra::valid_preset(&state.diagram_preset)),
+        js(if state.diagram_locale.is_empty() { "en" } else { &state.diagram_locale }))
 }
 
 fn html_escape(s: &str) -> String {
@@ -489,7 +511,7 @@ fn handle_message(engine: &mut Engine, state: &mut AppState, body: &str) -> (u16
     (
         200,
         format!(
-            "{{\"outcome\":\"{outcome}\",\"route\":\"{}\",\"text\":\"{}\",\"context_bytes\":{},\"cache_hit\":{},\"lane\":\"{}\",\"ack\":\"{}\",\"instant_route\":\"{}\",\"graph_explanation\":\"{}\",\"graph_summary\":\"{}\"}}",
+            "{{\"outcome\":\"{outcome}\",\"route\":\"{}\",\"text\":\"{}\",\"context_bytes\":{},\"cache_hit\":{},\"lane\":\"{}\",\"ack\":\"{}\",\"instant_route\":\"{}\",\"graph_explanation\":\"{}\",\"graph_summary\":\"{}\",\"drift\":\"{}\"}}",
             route_name(reply.route),
             json_escape(&reply.text),
             reply.context_bytes,
@@ -499,6 +521,7 @@ fn handle_message(engine: &mut Engine, state: &mut AppState, body: &str) -> (u16
             reply.instant_route,
             json_escape(&reply.graph_explanation),
             json_escape(&engine.graph.summary()),
+            json_escape(&diagram_extra::drift_line(&engine.graph, &state.diagram_baseline)),
         ),
     )
 }
@@ -642,6 +665,65 @@ fn handle_conn(mut stream: TcpStream, engine: &mut Engine, state: &mut AppState)
     } else if method == "POST" && clean_path == "/api/diagram/reset" {
         state.diagram_patch.clear(); state.save();
         sync_graph(engine, state); respond(&mut stream, 200, "application/json", diagram_json(state, engine).as_bytes());
+    } else if method == "POST" && clean_path == "/api/diagram/mermaid" {
+        match json_string_field(&body_text, "text") {
+            Some(text) if text.len() <= 60_000 => match diagram_extra::parse_mermaid(&text) {
+                Ok(view) => {
+                    state.mermaid_source = text; state.save();
+                    sync_graph(engine, state);
+                    let mut json = view.to_json();
+                    json.insert_str(1, &format!("\"connected\":{{\"graph_summary\":{},\"drift\":{}}},",
+                        js(&engine.graph.summary()),
+                        js(&diagram_extra::drift_line(&engine.graph, &state.diagram_baseline))));
+                    respond(&mut stream, 200, "application/json; charset=utf-8", json.as_bytes());
+                }
+                Err(e) => respond(&mut stream, 400, "application/json",
+                    format!("{{\"error\":{}}}", js(&e)).as_bytes()),
+            },
+            _ => respond(&mut stream, 400, "application/json", b"{\"error\":\"Mermaid text is required (max 60000 bytes)\"}"),
+        }
+    } else if method == "GET" && clean_path == "/api/diagram/presets" {
+        respond(&mut stream, 200, "application/json; charset=utf-8", diagram_extra::presets_json().as_bytes());
+    } else if method == "POST" && clean_path == "/api/diagram/style" {
+        if let Some(p) = json_string_field(&body_text, "preset") {
+            state.diagram_preset = diagram_extra::valid_preset(&p).to_string();
+        }
+        if let Some(l) = json_string_field(&body_text, "locale") {
+            // Viewer locales are LTR only in Mute (no RTL layout).
+            state.diagram_locale = match l.as_str() { "fr" => "fr", "de" => "de", "es" => "es", _ => "en" }.to_string();
+        }
+        state.save(); sync_graph(engine, state);
+        respond(&mut stream, 200, "application/json", diagram_json(state, engine).as_bytes());
+    } else if method == "GET" && clean_path == "/api/diagram/explainer.html" {
+        sync_graph(engine, state);
+        let preset = path.split("preset=").nth(1).map(|v| v.split('&').next().unwrap_or("")).unwrap_or("");
+        let preset = if preset.is_empty() { state.diagram_preset.clone() } else { preset.to_string() };
+        let tasks: Vec<(String, String, bool)> = state.tasks.iter()
+            .map(|t| (t.title.clone(), t.project.clone(), t.done)).collect();
+        let memory: Vec<String> = state.memory.iter().map(|n| n.text.clone()).collect();
+        let html = diagram_extra::explainer_html(&engine.graph, &diagram_extra::ExplainerFacts {
+            summary: &engine.graph.summary(),
+            route: &engine.graph.explain_route(Route::Local),
+            drift: &diagram_extra::drift_line(&engine.graph, &state.diagram_baseline),
+            tasks: &tasks, memory: &memory, preset: &preset,
+        });
+        respond(&mut stream, 200, "text/html; charset=utf-8", html.as_bytes());
+    } else if method == "GET" && clean_path == "/api/diagram/story.html" {
+        sync_graph(engine, state);
+        let preset = path.split("preset=").nth(1).map(|v| v.split('&').next().unwrap_or("")).unwrap_or("");
+        let preset = if preset.is_empty() { state.diagram_preset.clone() } else { preset.to_string() };
+        respond(&mut stream, 200, "text/html; charset=utf-8",
+            diagram_extra::story_html(&engine.graph, &preset).as_bytes());
+    } else if method == "POST" && clean_path == "/api/diagram/drift/baseline" {
+        sync_graph(engine, state);
+        state.diagram_baseline = diagram_extra::baseline_text(&engine.graph);
+        state.save();
+        respond(&mut stream, 200, "application/json; charset=utf-8",
+            diagram_extra::drift_report(&engine.graph, &state.diagram_baseline).as_bytes());
+    } else if method == "GET" && clean_path == "/api/diagram/drift" {
+        sync_graph(engine, state);
+        respond(&mut stream, 200, "application/json; charset=utf-8",
+            diagram_extra::drift_report(&engine.graph, &state.diagram_baseline).as_bytes());
     } else if method == "POST" && clean_path == "/api/approvals/resolve" {
         if let Some(id) = json_u64(&body_text, "id") {
             let decision = json_string_field(&body_text, "decision").unwrap_or_else(|| "reviewed".into());

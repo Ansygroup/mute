@@ -47,6 +47,15 @@ body.diagram-edit #diagramStage .node{cursor:grab}body.diagram-edit #diagramStag
 #diagramStage .item-line{stroke:rgba(255,214,170,.35);stroke-width:2;stroke-dasharray:4 7}
 #diagramStage .item-axis{stroke:var(--amber);stroke-width:2.5;stroke-linecap:round}
 .diagram-tools button[aria-current="true"]{background:var(--amber);color:#1a1208;font-weight:750}
+
+.diagram-scroll[data-preset="sketch"]{background:#f7f2e7}.diagram-scroll[data-preset="sketch"] #diagramStage .node rect{fill:#fffdf6;stroke:#8a7a63;stroke-dasharray:5 3}.diagram-scroll[data-preset="sketch"] #diagramStage .node text{fill:#2b2620!important;font-family:"Comic Sans MS","Segoe Print",cursive}.diagram-scroll[data-preset="sketch"] #diagramStage .edge{stroke:#b3541e}
+.diagram-scroll[data-preset="pastel"]{background:#fdf3f0}.diagram-scroll[data-preset="pastel"] #diagramStage .node rect{fill:#fff;stroke:#e8c4cf}.diagram-scroll[data-preset="pastel"] #diagramStage .node text{fill:#43303a!important}.diagram-scroll[data-preset="pastel"] #diagramStage .edge{stroke:#d96c85}
+.diagram-scroll[data-preset="notebook"]{background:repeating-linear-gradient(#f4f7fb 0 27px,#dbe7f5 28px)}.diagram-scroll[data-preset="notebook"] #diagramStage .node rect{fill:#fff;stroke:#b9cbe4}.diagram-scroll[data-preset="notebook"] #diagramStage .node text{fill:#1d2b45!important}.diagram-scroll[data-preset="notebook"] #diagramStage .edge{stroke:#2456a6}
+.diagram-scroll[data-preset="playbook"]{background:#14201a}.diagram-scroll[data-preset="playbook"] #diagramStage .node rect{fill:#1c2c23;stroke:#3d5a47}.diagram-scroll[data-preset="playbook"] #diagramStage .edge{stroke:#ffd166}
+.diagram-scroll[data-preset="blueprint"]{background:#103a6b}.diagram-scroll[data-preset="blueprint"] #diagramStage .node rect{fill:#16457c;stroke:#7fb0e0}.diagram-scroll[data-preset="blueprint"] #diagramStage .edge{stroke:#fff}
+.diagram-scroll[data-preset="mono"]{background:#111}.diagram-scroll[data-preset="mono"] #diagramStage .node rect{fill:#1c1c1c;stroke:#666}.diagram-scroll[data-preset="mono"] #diagramStage .edge{stroke:#fff}
+.diagram-scroll[data-preset="contrast"]{background:#000}.diagram-scroll[data-preset="contrast"] #diagramStage .node rect{fill:#000;stroke:#fff;stroke-width:2.5}.diagram-scroll[data-preset="contrast"] #diagramStage .node text{fill:#fff!important}.diagram-scroll[data-preset="contrast"] #diagramStage .edge{stroke:#ffff00}
+.diagram-tools select{border:1px solid var(--edge);border-radius:999px;padding:9px 13px;background:rgba(255,182,72,.10);color:var(--ink)}
 .diagram-edit-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
 @media(max-width:760px){.panel{padding:22px}form.row{flex-direction:column}.bg{margin-inline-start:0}}
 @media(prefers-reduced-motion:reduce){.route path,.panel.focused::before{animation:none}}
@@ -83,7 +92,7 @@ body.diagram-edit #diagramStage .node{cursor:grab}body.diagram-edit #diagramStag
 <textarea id="fileContent" placeholder="File content" aria-label="File content"></textarea>
 <button class="primary" style="margin-top:12px">Save file</button></form><div class="list" id="fileList"></div></section>
 
-<section class="panel screen hidden" data-screen="diagrams"><h2>Diagrams</h2>
+<section class="panel screen hidden" data-screen="diagrams"><h2 id="diagramTitle">Diagrams</h2>
 <p class="muted">Mute's core graph — architecture, projects, tasks and relations — the same graph the engine reads for status, route explanation and reply context. Press <b>Shift+E</b> for Direct Edit: drag nodes, select one to rename it. Edits save on this device; export a patch JSON or a standalone offline HTML. No network, no account.</p>
 <div class="diagram-tools" id="diagramTypes" role="group" aria-label="Diagram type"></div>
 <div class="diagram-tools">
@@ -95,6 +104,12 @@ body.diagram-edit #diagramStage .node{cursor:grab}body.diagram-edit #diagramStag
 <button id="diagramExcalidrawBtn" type="button">Export Excalidraw</button>
 <button id="diagramPptxBtn" type="button">Export PPTX</button>
 <button id="diagramDiagnosisBtn" type="button">Diagnose architecture</button>
+<button id="diagramExplainerBtn" type="button">One-page explainer</button>
+<button id="diagramStoryBtn" type="button">Animated story</button>
+<button id="driftBaselineBtn" type="button">Save drift baseline</button>
+<button id="driftCheckBtn" type="button">Check drift</button>
+<label class="muted">Style <select id="diagramPreset" aria-label="Diagram style preset"></select></label>
+<label class="muted">Viewer <select id="diagramLocale" aria-label="Diagram viewer language"><option value="en">English</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="es">Español</option></select></label>
 </div>
 <div class="diagram-scroll"><svg id="diagramStage" viewBox="0 0 1120 760" role="img" aria-label="Mute architecture diagram"></svg></div>
 <form class="row diagram-edit-row" id="diagramLabelForm">
@@ -107,7 +122,12 @@ body.diagram-edit #diagramStage .node{cursor:grab}body.diagram-edit #diagramStag
 <p class="muted">Paste a unified diff. Mute explains it locally — files, areas and risk flags. Nothing is uploaded.</p>
 <form id="diffForm"><textarea id="diffText" placeholder="diff --git a/src/main.rs b/src/main.rs&#10;+..." aria-label="Unified diff"></textarea>
 <button class="primary" style="margin-top:12px">Explain diff</button></form>
-<div class="list" id="diffList"></div></section>
+<div class="list" id="diffList"></div>
+<h3 style="margin:26px 0 8px" id="mermaidTitle">Import Mermaid</h3>
+<p class="muted">Paste Mermaid (flowchart, sequenceDiagram, stateDiagram, erDiagram, classDiagram, timeline). Parsed locally in Rust, saved with Mute state, rendered in the same stage. Nothing is uploaded.</p>
+<form id="mermaidForm"><textarea id="mermaidText" placeholder="flowchart TD&#10;  A[Ask] --&gt; B[Route] --&gt; C[Answer]" aria-label="Mermaid source"></textarea>
+<button class="primary" style="margin-top:12px">Import Mermaid</button></form>
+<div class="list" id="driftList"></div></section>
 
 <section class="panel screen hidden" data-screen="approvals"><h2>Approvals</h2>
 <p class="muted">Held danger requests appear here. Reviewing one does not execute it.</p><div class="list" id="approvalList"></div></section>
@@ -250,7 +270,7 @@ sub.forEach((line,i)=>{t+=`<text x="18" y="${(label.length>1?66:56)+i*16}" fill=
 h+=`<g class="node" data-id="${escSvg(n.id)}" transform="translate(${n.x},${n.y})"><title>${escSvg(n.label)} — ${escSvg(n.sub)}</title><rect width="${NW}" height="${NH}" rx="16"/>${t}</g>`});
 svg.innerHTML=h+edgeLabels;
 document.querySelector('#diagramStatus').textContent=v.title+' · same core graph, read locally · Shift+E editing applies to Architecture.'}
-async function loadDiagram(){diagram=await api('/api/diagram');renderDiagram();const t=(location.hash.split(':')[1]||'');if(diagramTypes.some(([id])=>id===t)&&t!=='architecture')setDiagramType(t)}
+async function loadDiagram(){diagram=await api('/api/diagram');if(diagram.preset)applyPreset(diagram.preset);if(diagram.locale)applyLocale(diagram.locale);renderDiagram();const t=(location.hash.split(':')[1]||'');if(diagramTypes.some(([id])=>id===t)&&t!=='architecture')setDiagramType(t)}
 function setDiagramEdit(v){if(diagramType!=='architecture'){document.querySelector('#diagramStatus').textContent='Direct Edit applies to Architecture; this view is read-only.';return}diagramEdit=v;document.body.classList.toggle('diagram-edit',v);
 const b=document.querySelector('#diagramEditBtn');b.setAttribute('aria-pressed',String(v));b.textContent=v?'Done editing (Shift+E)':'Direct Edit (Shift+E)';
 if(!v)saveDiagramPatch();renderDiagram()}
@@ -296,6 +316,42 @@ try{const d=await api('/api/diagram/diff',{diff:document.querySelector('#diffTex
 d.notes.forEach(n=>{const el=item('<div class="grow"></div>');el.querySelector('.grow').textContent=n;list.append(el)});
 d.files.forEach(f=>{const el=item('<div class="grow"></div>');el.querySelector('.grow').textContent=`${f.path} · ${f.area} · +${f.adds} / -${f.dels}`;list.append(el)})}
 catch(err){const el=item('<div class="grow"></div>');el.querySelector('.grow').textContent='Error: '+err.message;list.append(el)}};
+
+// Presets, viewer locales (LTR only), Mermaid import, explainer,
+// animated story and drift guard: all connected to the same graph,
+// tasks, memory, state and route explanation. No islands.
+const presetNames=[['room','Black room'],['sketch','Sketch'],['pastel','Pastel'],['notebook','Notebook'],['playbook','Playbook'],['blueprint','Blueprint'],['mono','Mono'],['contrast','High contrast']];
+const presetSel=document.querySelector('#diagramPreset');
+presetNames.forEach(([id,name])=>{const o=document.createElement('option');o.value=id;o.textContent=name;presetSel.append(o)});
+let diagramPreset=localStorage.getItem('mute-diagram-preset')||'room';
+function applyPreset(p,save=true){diagramPreset=p;presetSel.value=p;
+document.querySelector('.diagram-scroll').dataset.preset=p;
+try{localStorage.setItem('mute-diagram-preset',p)}catch{}
+if(save)api('/api/diagram/style',{preset:p}).catch(()=>{})}
+presetSel.onchange=()=>applyPreset(presetSel.value);
+const viewerText={en:{title:'Diagrams',mermaid:'Import Mermaid'},fr:{title:'Diagrammes',mermaid:'Importer Mermaid'},de:{title:'Diagramme',mermaid:'Mermaid importieren'},es:{title:'Diagramas',mermaid:'Importar Mermaid'}};
+const localeSel=document.querySelector('#diagramLocale');
+function applyLocale(l,save=true){const t=viewerText[l]||viewerText.en;localeSel.value=l;
+document.querySelector('#diagramTitle').textContent=t.title;
+document.querySelector('#mermaidTitle').textContent=t.mermaid;
+try{localStorage.setItem('mute-diagram-locale',l)}catch{}
+if(save)api('/api/diagram/style',{locale:l}).catch(()=>{})}
+localeSel.onchange=()=>applyLocale(localeSel.value);
+applyPreset(diagramPreset,false);applyLocale(localStorage.getItem('mute-diagram-locale')||'en',false);
+document.querySelector('#mermaidForm').onsubmit=async e=>{e.preventDefault();
+try{viewData=await api('/api/diagram/mermaid',{text:document.querySelector('#mermaidText').value});
+diagramType='mermaid';typeRow.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current','false'));
+renderDiagram();
+document.querySelector('#diagramStatus').textContent=viewData.title+' · connected to core graph: '+viewData.connected.graph_summary+' · '+viewData.connected.drift}
+catch(err){document.querySelector('#diagramStatus').textContent='Mermaid import failed: '+err.message}};
+document.querySelector('#diagramExplainerBtn').onclick=async()=>{const r=await fetch('/api/diagram/explainer.html?preset='+diagramPreset);download('mute-explainer.html',await r.blob())};
+document.querySelector('#diagramStoryBtn').onclick=async()=>{const r=await fetch('/api/diagram/story.html?preset='+diagramPreset);download('mute-story.html',await r.blob())};
+function showDrift(d){const list=document.querySelector('#driftList');list.innerHTML='';
+const el=item('<div class="grow"></div>',d.drift?'hold':'');
+el.querySelector('.grow').textContent='Drift guard · '+d.summary+(d.added_nodes?.length?'\nAdded: '+d.added_nodes.join(', '):'')+(d.removed_nodes?.length?'\nRemoved: '+d.removed_nodes.join(', '):'');
+list.append(el)}
+document.querySelector('#driftBaselineBtn').onclick=async()=>showDrift(await api('/api/diagram/drift/baseline',{}));
+document.querySelector('#driftCheckBtn').onclick=async()=>showDrift(await api('/api/diagram/drift'));
 loadDiagram().catch(e=>{document.querySelector('#diagramStatus').textContent='Diagram failed: '+e.message});
 load().catch(e=>{document.querySelector('#homeStatus').textContent='Local state failed: '+e.message});
 </script></body></html>

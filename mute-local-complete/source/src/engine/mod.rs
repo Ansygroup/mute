@@ -4,6 +4,7 @@
 
 pub mod cache;
 pub mod diagram;
+pub mod diagram_extra;
 pub mod graph;
 pub mod channel;
 pub mod http_driver;

@@ -25,6 +25,16 @@ channels, provider/model warnings, held approvals); Explain a change parses a
 unified PR diff you paste locally (files, areas, risk flags). Exports also include
 Excalidraw JSON and a one-slide PPTX, both generated in Rust with no library.
 Original implementation; no external diagram tool, no network.
+Remaining Archify-style benefits are built in and connected, not islands:
+local Mermaid import (flowchart, sequence, state, ER, class, timeline) parsed
+in Rust and saved with Mute state; eight style presets (black room, sketch,
+pastel, notebook, playbook, blueprint, mono, high contrast); viewer locales
+English/French/German/Spanish (LTR only); a one-page offline explainer and an
+animated story page (animated HTML, not a video file) generated from live
+graph/tasks/memory; and a drift guard that snapshots the graph baseline and
+reports added/removed nodes and edges. Drift state appears in Status data,
+message replies and the explainer; imported Mermaid renders in the same stage
+and reports the live graph summary.
 Tasks, projects, memory notes, small local text files, chat history, approvals and settings persist locally.
 
 ## Honest scope

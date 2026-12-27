@@ -16,7 +16,7 @@ with tempfile.TemporaryDirectory() as td:
             except Exception: time.sleep(.1)
         else: raise SystemExit('health failed')
         html=req('/'); assert 'Mute, running locally' in html and 'Tasks &amp; projects' in html
-        assert 'Diagrams' in html and 'Shift+E' in html and 'diagramStage' in html
+        assert 'Diagrams' in html and 'Shift+E' in html and 'diagramStage' in html and 'mermaidForm' in html and 'diagramPreset' in html and 'driftBaselineBtn' in html
         d=req('/api/diagram'); assert d['ok'] and len(d['graph']['nodes'])>=8 and d['patch'] is None and 'read_us_per_read' in d, d
         nodes=d['graph']['nodes']
         assert all(16<=n['x']<=884 and n['y']>=16 for n in nodes), nodes
@@ -49,6 +49,33 @@ with tempfile.TemporaryDirectory() as td:
         s=req('/api/tasks/toggle',{'id':tid}); assert s['tasks'][-1]['done']
         s=req('/api/memory',{'text':'Ansy wants full local Mute, not a trial.'}); assert s['memory']
         s=req('/api/files',{'name':'notes.txt','content':'Local file content'}); assert s['files'][-1]['bytes']==18
+        # Archify remainder, connected to graph/tasks/memory/state/route
+        presets=req('/api/diagram/presets'); assert len(presets['presets'])==8, presets
+        st=req('/api/diagram/style',{'preset':'sketch','locale':'fr'}); assert st['preset']=='sketch' and st['locale']=='fr', st
+        st=req('/api/diagram/style',{'preset':'room','locale':'en'}); assert st['preset']=='room' and st['locale']=='en', st
+        mermaids={
+         'flowchart':'flowchart TD\n A[Ask] --> B{Route} -->|local| C[Answer]\n B --> D[Provider]',
+         'sequence':'sequenceDiagram\n participant U as User\n U->>M: hello\n M-->>U: answer',
+         'state':'stateDiagram-v2\n [*] --> Idle\n Idle --> Working: ask\n Working --> [*]',
+         'er':'erDiagram\n PROJECT ||--o{ TASK : contains\n TASK {\n string title\n }',
+         'class':'classDiagram\n class Graph\n Graph --> Node : has many',
+         'timeline':'timeline\n title Plan\n 2026 : Build : Test\n 2027 : Ship'}
+        for name,src in mermaids.items():
+            v=req('/api/diagram/mermaid',{'text':src})
+            assert v['ok'] and v['type'].startswith('mermaid-') and (v['nodes'] or v['items']), (name,v)
+            assert 'nodes' in v['connected']['graph_summary'] and 'drift guard' in v['connected']['drift'], v['connected']
+            for i,a in enumerate(v['nodes']):
+                for b in v['nodes'][i+1:]:
+                    assert a['x']+220<=b['x'] or b['x']+220<=a['x'] or a['y']+80<=b['y'] or b['y']+80<=a['y'], (name,a,b)
+        exp2=req('/api/diagram/explainer.html?preset=blueprint')
+        assert 'one-page explainer' in exp2 and 'Finish local Mute' in exp2 and 'Ansy wants full local Mute' in exp2 and 'drift guard' in exp2 and 'Rust kernel' in exp2, exp2[:300]
+        story=req('/api/diagram/story.html?preset=sketch')
+        assert 'animated HTML, not a video file' in story and 'Danger held' in story and 'Pause' in story, story[:300]
+        driftbase=req('/api/diagram/drift/baseline',{}); assert driftbase['has_baseline'] and not driftbase['drift'], driftbase
+        s=req('/api/tasks',{'title':'Drift probe task','project':'Mute'})
+        drift=req('/api/diagram/drift'); assert drift['drift'] and any('Drift probe' in n for n in drift['added_nodes']), drift
+        m=req('/api/message',{'text':'show status'}); assert 'drift guard' in m['drift'] and 'Rust kernel' in m['graph_explanation'], m
+        s=req('/api/state'); assert s['graph']['preset']=='room' and s['graph']['locale']=='en' and s['graph']['mermaid_imported'] and 'drift guard' in s['graph']['drift'], s['graph']
         m=req('/api/message',{'text':'show status'}); assert m['outcome']=='answered' and 'Rust kernel' in m['graph_explanation'],m
         m=req('/api/message',{'text':'ادفع الآن'}); assert m['outcome']=='approval_hold',m
         s=req('/api/state'); assert s['approvals'] and s['channels']['whatsapp']=='not connected' and s['graph']['nodes']>=8 and 'read_us_per_read' in s['graph'], s.get('graph')

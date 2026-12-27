@@ -26,6 +26,18 @@ Built 2026-12-27 from Muse's local version (`mute-linux-design/source`,
   local PR-diff explanation (files/areas/risk flags, max 60000 bytes pasted),
   Excalidraw JSON export and one-slide PPTX export (stored-entry ZIP + XML,
   no library). Shift+E editing applies to Architecture; other views are read-only.
+- Archify remainder (`source/src/engine/diagram_extra.rs`, original Rust),
+  all connected to graph/tasks/memory/state/routing, no islands: local
+  Mermaid import (flowchart, sequence, state, ER, class, timeline; unknown
+  lines ignored, caps 60 nodes/60000 bytes) saved in state and rendered in
+  the same stage with live graph summary + drift line; eight style presets
+  (room, sketch, pastel, notebook, playbook, blueprint, mono, contrast)
+  persisted in state and applied to stage/explainer/story; viewer locales
+  en/fr/de/es, LTR only, persisted; one-page offline explainer from live
+  graph/route/drift/tasks/memory; animated story HTML with play/pause
+  (declared: not a video file); drift guard baseline snapshot in state,
+  report of added/removed nodes/edges, drift line in state JSON, message
+  replies and explainer.
 - Persistent local state (`.mute-local/state.txt` or `MUTE_DATA_DIR`):
   onboarding, projects, tasks, memory notes, small text files, chat, approvals, settings.
 - Engine: existing Rust kernel (router, instant, index, cache, ledger, providers,
@@ -42,7 +54,14 @@ Built 2026-12-27 from Muse's local version (`mute-linux-design/source`,
   and workflow risk flags, Excalidraw elements, PPTX zip integrity + slide text,
   graph explanation in replies, graph summary + measured read time in state.
 - Real screenshots from the running Linux build: home, tasks, memory, files,
-  diagrams (architecture, workflow, sequence), approvals, settings, status (seeded demo data).
+  diagrams (architecture, workflow, sequence, tools with sketch preset),
+  explainer, story, approvals, settings, status (seeded demo data).
+- Extended smoke also proves: 8 presets, style/locale persistence, all six
+  Mermaid types with no node overlaps and connected graph/drift fields,
+  explainer containing live task + memory + drift + route, story declaring
+  animated HTML, drift baseline then a new task reported as added node,
+  message reply carrying drift + graph explanation, state graph carrying
+  preset/locale/mermaid/drift.
 - Windows executable verified as PE32+ x86-64. Actual Windows execution was
   not tested here (no Windows/Wine on this machine); first run on Ansy's
   Windows machine is the real test. The build is unsigned; SmartScreen will warn.
@@ -54,4 +73,10 @@ Built 2026-12-27 from Muse's local version (`mute-linux-design/source`,
 - WhatsApp, Telegram and account channels are not connected; UI says so.
 - Files are small local text files in state, not a full filesystem browser.
 - No voice, no computer control, no publishing, no money action.
+- Mermaid import is a local subset parser, not full Mermaid: exotic syntax
+  is ignored rather than rendered; imported views are read-only (Shift+E
+  edits Architecture). Story is animated HTML, not a video file. Viewer
+  locales translate diagram headings only; the Mute interface stays English
+  LTR. Drift guard compares against a locally saved baseline, not a remote
+  repository or CI.
 - This is the complete local scope possible now, not the full multi-channel product.
