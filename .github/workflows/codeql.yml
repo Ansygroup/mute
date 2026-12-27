@@ -79,7 +79,15 @@ jobs:
           # surface. 43 of the 54 CodeQL alerts came from test harnesses that
           # echo their own URL or interpolate a value on purpose; scanning them
           # costs attention that belongs to src, scripts and skills.
+          # The AlertSuppression pack is what lets a `codeql[rule-id]` comment
+          # suppress a finding: code scanning does not read those comments on
+          # its own. It is added for Python only, which is where the accepted
+          # finding lives (domain-intel reads a certificate that fails
+          # validation, on purpose), so no other language's results move.
           config: |
+            packs:
+              python:
+                - advanced-security-demo/python-alert-suppression
             paths-ignore:
               - '**/tests/**'
               - '**/test/**'

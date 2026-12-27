@@ -94,6 +94,7 @@ def check_ssl(host, port=443, timeout=10):
         # and only certificate metadata (issuer, dates, cipher, protocol) is
         # read. No content from the connection is trusted. Code scanning reports
         # this as py/insecure-protocol; that finding is accepted, not fixed.
+        # codeql[py/insecure-protocol]
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
@@ -277,6 +278,7 @@ def check_available(domain):
     # SSL: reachability probe only, so a broken or self-signed certificate still
     # counts as "TLS is listening". Same accepted risk as the certificate read
     # above; nothing from this connection is used beyond the fact that it opened.
+    # codeql[py/insecure-protocol]
     ssl_up = False
     try:
         ctx = ssl.create_default_context()
