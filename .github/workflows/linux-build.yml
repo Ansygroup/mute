@@ -28,6 +28,9 @@ on:
     # before merge; the dispatch trigger below stays.
     branches:
       - linux-build
+      # The integration branch needs the same temporary route, because the product
+      # he ordered is linux-build plus the room and neither branch alone is it.
+      - integration/room-build
     tags:
       - 'mute-v*'
   pull_request:
