@@ -673,3 +673,42 @@ html[data-surface='room'] ::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.22);
   background-clip: content-box;
 }
+
+/* ---- the ground covers the window, not just the shell -------------------
+   The ground is a child of the shell, so anything outside it (the 48px
+   desktop titlebar strip, and the rail gutter on a route that draws no rail)
+   fell through to the raw body colour and read as a hard black rectangle.
+   The same gradient on the body, fixed to the viewport, closes that gap
+   without moving the room by a pixel. */
+html[data-surface='room'] body {
+  background:
+    radial-gradient(
+        120% 90% at 50% 8%,
+        rgba(255, 255, 255, calc(0.055 * var(--room-vignette))) 0%,
+        transparent 62%
+      )
+      fixed,
+    linear-gradient(
+        180deg,
+        #171b22 0%,
+        #12151b 30%,
+        #0e1116 52%,
+        #0b0d11 66%,
+        #08090c 78%,
+        #060709 90%,
+        #040507 100%
+      )
+      fixed;
+  background-color: #040507;
+}
+
+/* ---- the shell fills the window, not a page column ----------------------
+   The app shell is nested inside the page wrapper the secondary pages use,
+   which caps its body at 880px with 48px of padding. That is why chat ended
+   at 985 in a 1200 window with the scrollbar on its edge: the horizontal
+   version of the 697 band. The shell is not page content; it takes the full
+   width and the rail starts at the window edge. */
+html[data-surface='room'] .page-body:has(> .app-shell) {
+  max-width: none;
+  padding-inline: 0;
+}

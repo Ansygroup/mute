@@ -271,7 +271,9 @@ function Workspace({
         Skip to content
       </a>
       {desktopSettingsAvailable() && <DesktopToolbar actionsRef={setToolbarActions} />}
-      {!settingsPage(path) && path !== '/' && (
+      {/* Chat is the home screen, not an exception: it gets the same rail as
+          every other route. */}
+      {!settingsPage(path) && (
         <Sidebar
           path={path}
           collapsed={collapsed}
