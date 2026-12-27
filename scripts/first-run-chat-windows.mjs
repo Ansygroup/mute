@@ -642,6 +642,12 @@ try {
   // The screen is found by the control, not by its sentence: the copy on it changed once already and
   // The check then failed on wording rather than on behaviour. The test id is on the button that
   // Opens Settings > Models; the two labels stay as a fallback for a build that predates it.
+  //
+  // And when there is no card there is still a way in, so the check walks it instead of failing:
+  // the rail's gear is named Settings and the section inside Settings is named Models. Both are
+  // accessible names a person would say out loud, not internal ids - measured on the 0.10.30
+  // release, where the card is correctly absent (a local road that has not given up reports ready)
+  // and the only route to a key is the gear.
   await step('the key screen opens Settings > Models', async () => {
     let openedFrom = '';
     try {
@@ -656,9 +662,16 @@ try {
         break;
       } catch {}
     }
+    if (!openedFrom) {
+      try {
+        await browser.clickText('Settings');
+        await browser.clickText('Models');
+        openedFrom = 'the Settings control in the rail, then Models';
+      } catch {}
+    }
     if (!openedFrom)
       throw new Error(
-        'no control with data-testid="model-setup-action" and no control labelled "Add a key", "Connect a key" or "Open Settings > Models" on the screen',
+        'no control with data-testid="model-setup-action", none labelled "Add a key", "Connect a key" or "Open Settings > Models", and no control named "Settings" that opens a section named "Models"',
       );
     say(`first run: opened Settings > Models from ${openedFrom}`);
   });

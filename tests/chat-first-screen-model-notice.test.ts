@@ -129,8 +129,12 @@ assert.equal(cannot.retry, false, 'cannot-run offered a retry');
 assert.equal(cannot.cards, 0);
 
 // 4. The trap: a machine with a key carries "waiting" forever, because the download never starts.
-// Readiness wins, so this screen says nothing at all about a model being set up.
-const keyed = await render({ llmReady: true }, { localModel: { phase: 'waiting' } });
+// Readiness wins, so this screen says nothing at all about a model being set up. The provider is
+// what makes it keyed: `llmReady` is true for a keyless machine too, which is the next case.
+const keyed = await render(
+  { llmReady: true, providerConfigured: true },
+  { localModel: { phase: 'waiting' } },
+);
 assert.doesNotMatch(keyed.text, /setting up a model/);
 assert.equal(keyed.cards, 1, 'a real failure on a configured model lost its card');
 
@@ -143,6 +147,25 @@ const settingUp = await render(
 assert.match(settingUp.text, /Mute is setting up a model on this computer/);
 assert.doesNotMatch(settingUp.text, /Add a key/);
 assert.doesNotMatch(settingUp.text, /Choose a model to start chatting/);
+
+// 8. The keyless machine that says it is ready. `llmReady` answers for the local road too, so a
+// profile with no provider and nothing installed reports ready and then cannot answer a word. The
+// card has to be there anyway, saying what is missing and linking to where it is fixed.
+const keylessReady = await render(
+  { llmReady: true, providerConfigured: false },
+  { localModel: { phase: 'not-installed' } },
+);
+assert.match(keylessReady.text, /Choose a model to start chatting/);
+assert.match(keylessReady.text, /Add a key/);
+assert.equal(keylessReady.cards, 0, 'a keyless first run drew a failure card');
+
+// 9. And the other side of it: a local model that is ready answers without a key, so the card stays
+// out of the way rather than asking for something the person does not need.
+const localReady = await render(
+  { llmReady: true, providerConfigured: false },
+  { localModel: { phase: 'ready' } },
+);
+assert.doesNotMatch(localReady.text, /Add a key/);
 
 // 7. A turn held while the model is set up: the message is accepted, and the line under it says what
 // is happening in the phase's own words rather than a spinner that means nothing.

@@ -454,6 +454,15 @@ export function Chat({
   const { data: trust, refresh: refreshTrust } = usePageData<TrustView>('/api/trust');
   const trustRefreshKey = state.turns.map((turn) => `${turn.id}:${turn.status}`).join(',');
   const spendingPaused = trust?.limit?.reached === true;
+  /* The first screen's question is whether anything can answer, and `llmReady` alone does not answer
+     it: the server reports ready for a local road that has not given up (`turnCanStart` counts
+     `not-installed` as carrying), so a keyless machine with nothing installed says it is ready and
+     then cannot answer a word. The card is drawn only when the state says there is no provider and
+     no ready local model, and it says what is missing with the one link that fixes it. An absent
+     `providerConfigured` is not read as "no provider": a state that does not say so keeps the
+     screen it had, so the only machines that change are the ones the server has told us about. */
+  const answerable =
+    state.configuration.providerConfigured !== false || localModel?.phase === 'ready';
   /* The card is the only thing on a first screen with no model, so it has to be true: while Mute is
      setting up its own model there is nothing to choose and no key to add, and asking for one would
      send someone to fix a problem they do not have. */
@@ -2552,7 +2561,7 @@ export function Chat({
               !welcoming &&
               !working &&
               !sending &&
-              (state.configuration.llmReady ? <Welcome /> : modelSetup)}
+              (answerable ? <Welcome /> : modelSetup)}
             <div
               className="messages"
               role="log"
