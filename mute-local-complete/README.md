@@ -52,3 +52,14 @@ Tasks, projects, memory notes, small local text files, chat history, approvals a
 Linux: `source/build-linux.sh`
 Windows cross-build from Linux: `source/build-windows.sh` (needs Rust windows-gnu target,
 clang and llvm tools; no mingw gcc).
+
+## Swarm Rebuild
+
+Diagrams screen: **Run swarm** rebuilds the core graph (architecture,
+projects, tasks, local files) with parallel Rust worker teams (cap 10),
+graph dependencies, a cache shared across runs, fallen-worker retry and
+immediate cancel. Live events/cursors come from real worker events and
+nodes light up on the diagram. `swarm_bench.py` measures before/after on
+this build's real source files against a running Mute. Work is a declared
+deterministic hash burn proportional to body size: it measures the swarm
+machinery, not semantic rebuilding or compiling.

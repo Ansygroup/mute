@@ -80,3 +80,26 @@ Built 2026-12-27 from Muse's local version (`mute-linux-design/source`,
   LTR. Drift guard compares against a locally saved baseline, not a remote
   repository or CI.
 - This is the complete local scope possible now, not the full multi-channel product.
+
+## Swarm Rebuild in the core (2026-12-27)
+
+Original Rust `engine/swarm.rs`, adapted from Muse's own local slice
+(accel-2026-12-26/15-swarm-evolve), no external code. Parallel teams
+(cap 10, dynamic by ready width), dependencies from the core graph
+(task after project after state; model after kernel after UI), shared
+content-hash cache across runs, fallen-worker requeue/retry, immediate
+cancel (stop checked inside the work loop), live start/done/cache/retry/
+abort events with team/worker/cursor lighting diagram nodes. Server is
+now thread-per-connection with engine/state serialized; swarm status and
+cancel bypass that lock.
+
+Measured on this build's real source files (`swarm_bench.py`, 19 files,
+~299,000 bytes, 61 inferred deps, declared hash burn, 5 runs): before
+sequential 87-91 ms, after swarm 46-86 ms (1.0-2.0x, typically ~1.9x;
+3 teams, max 5 concurrent, same result hash every run), warm rerun
+1.9-3.2 ms with 19/19 cache hits.
+Smoke covers retry (attempts = units+1), warm cache identity, cancel
+mid-run, and before/after bench equality. Limits: work is a declared
+hash burn, not semantic rebuild/compile; graph units are capped as the
+diagram is; Windows run untested here, unsigned; model stand-in and
+channels not connected as before.

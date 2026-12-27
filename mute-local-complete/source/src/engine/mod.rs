@@ -17,3 +17,4 @@ pub mod model;
 pub mod providers;
 pub mod router;
 pub mod scout;
+pub mod swarm;

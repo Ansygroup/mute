@@ -19,6 +19,10 @@ use engine::local_free::{json_escape, json_string_field, LocalFreeModel};
 use engine::model::{Model, ModelReply, StandInModel};
 use engine::providers::{default_catalog, ProviderRegistry};
 use engine::router::Route;
+use engine::swarm;
+use std::collections::HashMap;
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
@@ -475,6 +479,78 @@ document.querySelector('#patchBtn').onclick=()=>{{const a=document.createElement
 </script></body></html>", html_escape(&g.summary()))
 }
 
+
+/// Swarm Rebuild job: runs in background threads (teams), UI polls
+/// live events/cursors and can cancel immediately. Cache is shared
+/// across runs, so a warm rerun hits instead of rebuilding.
+#[derive(Clone)]
+struct SwarmHandle {
+    inner: Arc<Mutex<SwarmInner>>,
+    stop: Arc<Mutex<Arc<AtomicBool>>>,
+    cache: swarm::Cache,
+}
+struct SwarmInner {
+    running: bool,
+    label: String,
+    events: swarm::EventSink,
+    summary: Option<swarm::Summary>,
+}
+impl SwarmHandle {
+    fn new() -> Self {
+        SwarmHandle {
+            inner: Arc::new(Mutex::new(SwarmInner {
+                running: false, label: String::new(),
+                events: Arc::new(Mutex::new(Vec::new())), summary: None,
+            })),
+            stop: Arc::new(Mutex::new(Arc::new(AtomicBool::new(false)))),
+            cache: Arc::new(Mutex::new(HashMap::new())),
+        }
+    }
+    fn status_json(&self) -> String {
+        let inner = self.inner.lock().unwrap();
+        let events = inner.events.lock().unwrap().iter().map(swarm::event_json).collect::<Vec<_>>().join(",");
+        format!("{{\"ok\":true,\"running\":{},\"label\":{},\"events\":[{}],\"summary\":{}}}",
+            inner.running, js(&inner.label), events,
+            inner.summary.as_ref().map(|s| s.to_json()).unwrap_or_else(|| "null".into()))
+    }
+}
+
+fn swarm_units(state: &AppState) -> Vec<swarm::Unit> {
+    let mut units = swarm::units_from_graph(&state.build_graph());
+    // Local files are real work units too, hanging off Local state.
+    for (i, f) in state.files.iter().enumerate() {
+        units.push(swarm::Unit {
+            id: format!("file:{}", f.id), label: f.name.clone(), kind: "file".into(),
+            body: f.content.clone(), deps: vec!["state".into()],
+            x: 40 + (i as i64 % 4) * 270, y: 426,
+        });
+    }
+    units
+}
+
+/// Parse bench units [{id,body,deps:[..]}] from a JSON body (local,
+/// size-capped by the server). Bodies are JSON strings.
+fn parse_bench_units(body: &str) -> Vec<swarm::Unit> {
+    let mut units = Vec::new();
+    for chunk in body.split("\"id\"").skip(1).take(400) {
+        let Some(id) = json_string_field(&format!("\"id\"{chunk}"), "id") else { continue };
+        let content = json_string_field(chunk, "body").unwrap_or_default();
+        let mut deps = Vec::new();
+        if let Some(at) = chunk.find("\"deps\"") {
+            let tail = &chunk[at..];
+            if let (Some(a), Some(b)) = (tail.find('['), tail.find(']')) {
+                for part in tail[a + 1..b].split(',') {
+                    let d = part.trim().trim_matches('"').to_string();
+                    if !d.is_empty() { deps.push(d); }
+                }
+            }
+        }
+        units.push(swarm::Unit { label: id.clone(), kind: "file".into(),
+            body: content, deps, x: 40, y: 78, id });
+    }
+    units
+}
+
 fn handle_message(engine: &mut Engine, state: &mut AppState, body: &str) -> (u16, String) {
     let Some(text) = json_string_field(body, "text") else {
         return (400, "{\"error\":\"text is required\"}".to_string());
@@ -537,7 +613,7 @@ fn respond(stream: &mut TcpStream, status: u16, content_type: &str, body: &[u8])
     let _ = stream.flush();
 }
 
-fn handle_conn(mut stream: TcpStream, engine: &mut Engine, state: &mut AppState) {
+fn handle_conn(mut stream: TcpStream, shared: &Mutex<(Engine, AppState)>, swarm_job: &SwarmHandle) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
     let mut buf = Vec::with_capacity(8192);
     let mut chunk = [0u8; 4096];
@@ -551,7 +627,7 @@ fn handle_conn(mut stream: TcpStream, engine: &mut Engine, state: &mut AppState)
                     header_end = pos + 4;
                     break;
                 }
-                if buf.len() > 65_536 {
+                if buf.len() > 4_000_000 {
                     return;
                 }
             }
@@ -573,7 +649,7 @@ fn handle_conn(mut stream: TcpStream, engine: &mut Engine, state: &mut AppState)
             }
         })
         .unwrap_or(0);
-    if content_length > 65_536 {
+    if content_length > 4_000_000 {
         respond(&mut stream, 400, "application/json", b"{\"error\":\"too large\"}");
         return;
     }
@@ -589,6 +665,19 @@ fn handle_conn(mut stream: TcpStream, engine: &mut Engine, state: &mut AppState)
 
     let body_text = String::from_utf8_lossy(&body).to_string();
     let clean_path = path.split('?').next().unwrap_or("/").to_string();
+    // Swarm status/cancel never wait behind the engine/state lock:
+    // live cursors and immediate cancel must stay responsive.
+    if method == "GET" && clean_path == "/api/swarm/status" {
+        respond(&mut stream, 200, "application/json; charset=utf-8", swarm_job.status_json().as_bytes());
+        return;
+    }
+    if method == "POST" && clean_path == "/api/swarm/cancel" {
+        swarm_job.stop.lock().unwrap().store(true, Ordering::SeqCst);
+        respond(&mut stream, 200, "application/json", swarm_job.status_json().as_bytes());
+        return;
+    }
+    let mut guard = shared.lock().unwrap();
+    let (engine, state) = &mut *guard;
     if method == "GET" && (clean_path == "/" || clean_path == "/index.html") {
         respond(&mut stream, 200, "text/html; charset=utf-8", HTML.as_bytes());
     } else if method == "GET" && clean_path == "/health" {
@@ -724,6 +813,59 @@ fn handle_conn(mut stream: TcpStream, engine: &mut Engine, state: &mut AppState)
         sync_graph(engine, state);
         respond(&mut stream, 200, "application/json; charset=utf-8",
             diagram_extra::drift_report(&engine.graph, &state.diagram_baseline).as_bytes());
+    } else if method == "POST" && clean_path == "/api/swarm/run" {
+        let burn = json_u64(&body_text, "burn").unwrap_or(30_000).clamp(1, 2_000_000) as usize;
+        let fail_first = if json_bool(&body_text, "fail_first") == Some(true) {
+            Some("kernel".to_string())
+        } else { json_string_field(&body_text, "fail_first") };
+        if json_bool(&body_text, "fresh_cache") == Some(true) { swarm_job.cache.lock().unwrap().clear(); }
+        let units = swarm_units(state);
+        let stop = Arc::new(AtomicBool::new(false));
+        *swarm_job.stop.lock().unwrap() = Arc::clone(&stop);
+        let events: swarm::EventSink = Arc::new(Mutex::new(Vec::new()));
+        {
+            let mut inner = swarm_job.inner.lock().unwrap();
+            inner.running = true;
+            inner.label = format!("Swarm Rebuild over {} graph/file units", units.len());
+            inner.events = Arc::clone(&events);
+            inner.summary = None;
+        }
+        let job = swarm_job.clone();
+        std::thread::spawn(move || {
+            let summary = swarm::run_after(&units, burn, fail_first, stop, job.cache.clone(), events);
+            let mut inner = job.inner.lock().unwrap();
+            inner.running = false;
+            inner.summary = Some(summary);
+        });
+        respond(&mut stream, 200, "application/json", swarm_job.status_json().as_bytes());
+    } else if method == "POST" && clean_path == "/api/swarm/cancel" {
+        swarm_job.stop.lock().unwrap().store(true, Ordering::SeqCst);
+        respond(&mut stream, 200, "application/json", swarm_job.status_json().as_bytes());
+    } else if method == "GET" && clean_path == "/api/swarm/status" {
+        respond(&mut stream, 200, "application/json; charset=utf-8", swarm_job.status_json().as_bytes());
+    } else if method == "POST" && clean_path == "/api/swarm/bench" {
+        // Before/after on caller-supplied real local units (files),
+        // plus a warm rerun proving the shared cache.
+        let units = parse_bench_units(&body_text);
+        if units.is_empty() {
+            respond(&mut stream, 400, "application/json", b"{\"error\":\"units are required\"}");
+        } else {
+            let burn = json_u64(&body_text, "burn").unwrap_or(20).clamp(1, 100_000) as usize;
+            let sink: swarm::EventSink = Arc::new(Mutex::new(Vec::new()));
+            let stop = AtomicBool::new(false);
+            let before = swarm::run_before(&units, burn, &stop, &sink);
+            let cache: swarm::Cache = Arc::new(Mutex::new(HashMap::new()));
+            let after = swarm::run_after(&units, burn, None,
+                Arc::new(AtomicBool::new(false)), cache.clone(), sink.clone());
+            let warm = swarm::run_after(&units, burn, None,
+                Arc::new(AtomicBool::new(false)), cache, sink);
+            let speedup = if after.elapsed_ms > 0.0 { before.elapsed_ms / after.elapsed_ms } else { 0.0 };
+            let json = format!("{{\"ok\":true,\"units\":{},\"body_bytes\":{},\"burn\":{},\"speedup\":{:.2},\"same_result\":{},\"before\":{},\"after\":{},\"warm\":{}}}",
+                units.len(), units.iter().map(|u| u.body.len()).sum::<usize>(), burn, speedup,
+                before.result_hash == after.result_hash,
+                before.to_json(), after.to_json(), warm.to_json());
+            respond(&mut stream, 200, "application/json; charset=utf-8", json.as_bytes());
+        }
     } else if method == "POST" && clean_path == "/api/approvals/resolve" {
         if let Some(id) = json_u64(&body_text, "id") {
             let decision = json_string_field(&body_text, "decision").unwrap_or_else(|| "reviewed".into());
@@ -783,14 +925,18 @@ fn main() {
     println!("Mute local complete (stand-in model unless configured): {url}");
     println!("No real model/key/account/channel/publishing/money action is connected by default.");
     println!("Keep this window open. Press Ctrl+C to stop.");
-    let mut engine = build_engine();
-    let mut state = AppState::load();
+    let shared = Arc::new(Mutex::new((build_engine(), AppState::load())));
+    let swarm_job = SwarmHandle::new();
     open_browser(&url);
-    // Sequential loopback server: one local user, engine stays on one
-    // thread exactly like the original trial process.
+    // Thread per loopback connection; engine/state stay serialized
+    // behind one lock, swarm status/cancel bypass it.
     for stream in listener.incoming() {
         match stream {
-            Ok(s) => handle_conn(s, &mut engine, &mut state),
+            Ok(s) => {
+                let shared = Arc::clone(&shared);
+                let swarm_job = swarm_job.clone();
+                std::thread::spawn(move || handle_conn(s, &shared, &swarm_job));
+            }
             Err(_) => continue,
         }
     }

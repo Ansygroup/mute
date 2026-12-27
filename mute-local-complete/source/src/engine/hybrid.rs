@@ -197,7 +197,7 @@ pub enum ProviderError {
     Timeout,
 }
 
-pub trait Provider {
+pub trait Provider: Send {
     fn complete(&mut self, prompt: &str, context_card: &str) -> Result<ModelReply, ProviderError>;
     fn name(&self) -> &'static str;
 }

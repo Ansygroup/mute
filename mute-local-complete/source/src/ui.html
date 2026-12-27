@@ -117,6 +117,15 @@ body.diagram-edit #diagramStage .node{cursor:grab}body.diagram-edit #diagramStag
 <button class="primary" id="diagramLabelBtn" disabled>Rename node</button>
 </form>
 <p class="muted" id="diagramStatus" aria-live="polite"></p>
+<h3 style="margin:26px 0 8px">Swarm Rebuild</h3>
+<p class="muted">Many worker teams rebuild the graph (architecture, projects, tasks, files) in parallel in Rust, respecting graph dependencies, with a shared cache, retry for a fallen worker and immediate cancel. Live cursors below come from real worker events. Work is a declared hash burn that measures the swarm machinery.</p>
+<div class="diagram-tools">
+<button id="swarmRunBtn" type="button">Run swarm</button>
+<button id="swarmCancelBtn" type="button">Cancel now</button>
+<label class="muted"><input type="checkbox" id="swarmFailFirst"> Simulate a fallen worker (kernel)</label>
+</div>
+<p class="muted" id="swarmStatus" aria-live="polite">Swarm idle.</p>
+<div class="list" id="swarmEvents"></div>
 <div class="list" id="diagnosisList"></div>
 <h3 style="margin:26px 0 8px">Explain a change (PR diff)</h3>
 <p class="muted">Paste a unified diff. Mute explains it locally — files, areas and risk flags. Nothing is uploaded.</p>
@@ -354,4 +363,34 @@ document.querySelector('#driftBaselineBtn').onclick=async()=>showDrift(await api
 document.querySelector('#driftCheckBtn').onclick=async()=>showDrift(await api('/api/diagram/drift'));
 loadDiagram().catch(e=>{document.querySelector('#diagramStatus').textContent='Diagram failed: '+e.message});
 load().catch(e=>{document.querySelector('#homeStatus').textContent='Local state failed: '+e.message});
+
+// Swarm Rebuild: live worker events/cursors from the Rust kernel.
+let swarmTimer=null;
+function renderSwarm(d){
+ const st=document.querySelector('#swarmStatus');
+ const marks={start:'▶',done:'✓',cache:'⚡ cache',retry:'✗ fell, requeued',abort:'■ aborted'};
+ document.querySelector('#swarmEvents').replaceChildren(...d.events.slice(-30).map(e=>
+  item(`<span><b>${marks[e.kind]||e.kind}</b> ${e.label}</span> <span class="muted">team ${e.team} · worker ${e.worker} · cursor ${e.x},${e.y}</span>`)));
+ document.querySelectorAll('#diagramStage .node').forEach(g=>{
+  const ev=[...d.events].reverse().find(e=>e.unit===g.dataset.id);
+  const r=g.querySelector('rect'); if(!r)return;
+  r.style.stroke=!ev?'':ev.kind==='start'?'#ffb648':ev.kind==='retry'?'#ff7a59':ev.kind==='abort'?'#ff7a59':'#7ee2a0';
+  r.style.strokeWidth=ev?'3':'';
+ });
+ if(d.running){st.textContent=`${d.label} — running, ${d.events.length} live events…`}
+ else if(d.summary){const s=d.summary;
+  st.textContent=`Swarm ${s.cancelled?'cancelled':'done'}: ${s.done}/${s.units} units, ${s.teams_used} teams, max ${s.max_concurrent} concurrent, cache ${s.cache_hits} hits/${s.cache_misses} misses, attempts ${s.attempts}, ${s.elapsed_ms.toFixed(1)} ms, result ${s.result_hash}.`}
+}
+async function pollSwarm(){
+ try{const d=await api('/api/swarm/status');renderSwarm(d);
+  if(!d.running&&swarmTimer){clearInterval(swarmTimer);swarmTimer=null}
+ }catch(e){document.querySelector('#swarmStatus').textContent='Swarm status failed: '+e.message}
+}
+document.querySelector('#swarmRunBtn').onclick=async()=>{
+ const fail=document.querySelector('#swarmFailFirst').checked;
+ const d=await api('/api/swarm/run',{burn:60000,fail_first:fail});renderSwarm(d);
+ if(swarmTimer)clearInterval(swarmTimer);swarmTimer=setInterval(pollSwarm,200)};
+document.querySelector('#swarmCancelBtn').onclick=async()=>{
+ await api('/api/swarm/cancel',{});pollSwarm()};
+setTimeout(pollSwarm,800);
 </script></body></html>

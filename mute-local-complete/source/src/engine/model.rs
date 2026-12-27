@@ -27,7 +27,7 @@ pub struct ModelReply {
     pub usage: Usage,
 }
 
-pub trait Model {
+pub trait Model: Send {
     fn complete(&mut self, route: Route, prompt: &str, context_card: &str) -> ModelReply;
     fn name(&self) -> &'static str;
 }

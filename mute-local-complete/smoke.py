@@ -16,6 +16,7 @@ with tempfile.TemporaryDirectory() as td:
             except Exception: time.sleep(.1)
         else: raise SystemExit('health failed')
         html=req('/'); assert 'Mute, running locally' in html and 'Tasks &amp; projects' in html
+        assert 'Swarm Rebuild' in html and 'swarmRunBtn' in html
         assert 'Diagrams' in html and 'Shift+E' in html and 'diagramStage' in html and 'mermaidForm' in html and 'diagramPreset' in html and 'driftBaselineBtn' in html
         d=req('/api/diagram'); assert d['ok'] and len(d['graph']['nodes'])>=8 and d['patch'] is None and 'read_us_per_read' in d, d
         nodes=d['graph']['nodes']
@@ -81,6 +82,32 @@ with tempfile.TemporaryDirectory() as td:
         s=req('/api/state'); assert s['approvals'] and s['channels']['whatsapp']=='not connected' and s['graph']['nodes']>=8 and 'read_us_per_read' in s['graph'], s.get('graph')
         aid=s['approvals'][-1]['id']; s=req('/api/approvals/resolve',{'id':aid,'decision':'reviewed'})
         assert 'not executed' in s['approvals'][-1]['status']
-        print(json.dumps({'ok':True,'tasks':len(s['tasks']),'memory':len(s['memory']),'files':len(s['files']),'approvals':len(s['approvals']),'chat':len(s['chat'])},ensure_ascii=False))
+
+        # Swarm Rebuild in the core: parallel teams, graph deps, cache,
+        # fallen-worker retry, immediate cancel, before/after bench.
+        def swarm_wait():
+            for _ in range(100):
+                d=req('/api/swarm/status')
+                if not d['running']: return d
+                time.sleep(.1)
+            raise SystemExit('swarm did not finish')
+        req('/api/swarm/run',{'burn':20000,'fail_first':True}); d=swarm_wait()
+        sm=d['summary']; assert sm['done']==sm['units'] and sm['units']>=10, sm
+        assert sm['attempts']==sm['units']+1, sm  # kernel fell once, retried
+        assert any(e['kind']=='retry' and e['unit']=='kernel' for e in d['events']), d['events']
+        assert any(e['kind']=='start' and e['team']>=1 and 'x' in e for e in d['events'])
+        order=sm['order']; assert order.index('you')<order.index('ui')<order.index('kernel')<order.index('model'), order
+        req('/api/swarm/run',{'burn':20000}); d=swarm_wait(); sm2=d['summary']
+        assert sm2['cache_hits']==sm2['units'] and sm2['result_hash']==sm['result_hash'], sm2
+        req('/api/swarm/run',{'burn':2000000,'fresh_cache':True}); time.sleep(.05); req('/api/swarm/cancel',{}); d=swarm_wait()
+        assert d['summary']['cancelled'] and d['summary']['done']<d['summary']['units'], d['summary']
+        bench=req('/api/swarm/bench',{'burn':4000,'units':[
+            {'id':'a','body':'alpha body '*20,'deps':[]},
+            {'id':'b','body':'bravo body '*20,'deps':['a']},
+            {'id':'c','body':'charlie body '*20,'deps':[]},
+            {'id':'d','body':'delta body '*20,'deps':['b','c']}]})
+        assert bench['same_result'] and bench['before']['done']==4 and bench['after']['done']==4, bench
+        assert bench['warm']['cache_hits']==4, bench['warm']
+        print(json.dumps({'ok':True,'swarm_units':sm['units'],'swarm_teams':sm['teams_used'],'tasks':len(s['tasks']),'memory':len(s['memory']),'files':len(s['files']),'approvals':len(s['approvals']),'chat':len(s['chat'])},ensure_ascii=False))
     finally:
         p.terminate(); p.wait(timeout=5)
