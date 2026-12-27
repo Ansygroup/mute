@@ -22,7 +22,12 @@ import {
   utilityProcess,
 } from 'electron';
 import { createEngineLog } from './engine-log.mjs';
-import { pastWelcome, shouldOpenChatWindow, welcomeTransferStep } from './startup-gate.mjs';
+import {
+  pastWelcome,
+  shouldOpenChatWindow,
+  waitForFirstScreen,
+  welcomeTransferStep,
+} from './startup-gate.mjs';
 import { spawn } from 'node:child_process';
 import { watchEventLoop } from './event-loop-watch.mjs';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -325,6 +330,13 @@ let firstChatWindowPresented;
 const chatWindowPresented = new Promise((resolve) => {
   firstChatWindowPresented = resolve;
 });
+// The person asking for the app: pressing Get started. On a fresh profile this is the only first
+// screen that can happen before the chat window, because the window itself waits for the handoff
+// that the press begins.
+let firstAskForApp;
+const askedForApp = new Promise((resolve) => {
+  firstAskForApp = resolve;
+});
 const PRESENT_BEFORE_COMPUTER_MS = 120_000;
 let presentedForComputer;
 function afterFirstScreen() {
@@ -342,15 +354,20 @@ function afterFirstScreen() {
        */
       if (reason !== 'opened')
         void writeDiagnostic(
-          reason === 'timeout'
-            ? `Preparing the local runtime without a window: ${PRESENT_BEFORE_COMPUTER_MS / 1000}s passed after the background service answered and no chat window presented.`
-            : 'Preparing the local runtime after the chat window failed to present.',
-          { event: 'computer_without_window', reason },
+          reason === 'asked'
+            ? 'Preparing the local runtime because the person asked for the app, before any chat window presented.'
+            : reason === 'timeout'
+              ? `Preparing the local runtime without a window: ${PRESENT_BEFORE_COMPUTER_MS / 1000}s passed after the background service answered and no chat window presented.`
+              : 'Preparing the local runtime after the chat window failed to present.',
+          { event: 'computer_first_screen', reason },
         ).catch(() => {});
       resolve(reason);
     };
-    void chatWindowPresented.then(done);
-    setTimeout(() => done('timeout'), PRESENT_BEFORE_COMPUTER_MS).unref?.();
+    void waitForFirstScreen({
+      chatWindowPresented,
+      askedForApp,
+      timeoutMs: PRESENT_BEFORE_COMPUTER_MS,
+    }).then(done);
   });
   return presentedForComputer;
 }
@@ -4512,6 +4529,9 @@ else {
       ipcMain.handle('mute:prepare', async (event, options) => {
         if (!isSetup(event) && !isEngine(event)) throw new Error('This action is unavailable.');
         if (isEngine(event) && remoteConnection) throw new Error('Local setup is unavailable.');
+        // Get started is the person asking for the app, so the computer starts here rather than
+        // waiting for a chat window that cannot exist until this press has been recorded.
+        firstAskForApp?.('asked');
         if (options?.retry === true && !enginePreferencesReady) welcomeTransferError = undefined;
         if (options?.retry === true) pendingFeedback = false;
         await transferWelcome();

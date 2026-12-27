@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createDesktopLifecycle } from '../main/lifecycle.mjs';
+import { waitForFirstScreen } from '../main/startup-gate.mjs';
 
 function harness() {
   const calls = [];
@@ -86,4 +87,65 @@ test('warmup brings the service up at once and holds the computer until the firs
   await warmed;
   await settle();
   assert.deepEqual(calls, ['engine', 'computer']);
+});
+
+test('the computer starts when the person asks, before any chat window exists', async () => {
+  /*
+   * The bug this test exists for: on a fresh profile the chat window is gated on the welcome
+   * handoff, and the handoff begins with the person pressing Get started. So waiting for that window
+   * before starting the computer waits on something the gate itself forbids, and the two sides
+   * deadlock until the 120 second timer. The clock here is never advanced: if this test can only
+   * pass by running the timer forward, it is testing the timer and not the ordering.
+   */
+  const { lifecycle, calls } = harness();
+  let asked;
+  const askedForApp = new Promise((resolve) => {
+    asked = resolve;
+  });
+  const neverPresents = new Promise(() => {});
+  const started = lifecycle.start({
+    afterPresent: waitForFirstScreen({
+      chatWindowPresented: neverPresents,
+      askedForApp,
+      timeoutMs: 60_000,
+    }),
+  });
+  await settle();
+  assert.deepEqual(calls, ['engine'], 'the computer waits until the person asks');
+  asked();
+  await started;
+  await settle();
+  assert.deepEqual(
+    calls,
+    ['engine', 'computer'],
+    'the ask is a first screen, so the computer starts on it with no window in sight',
+  );
+});
+
+test('the first screen names which of the four things happened', async () => {
+  const windowFirst = await waitForFirstScreen({
+    chatWindowPresented: Promise.resolve('opened'),
+    askedForApp: new Promise(() => {}),
+    timeoutMs: 60_000,
+  });
+  assert.equal(windowFirst, 'opened', 'a window that presents is still the design');
+
+  let ask;
+  const askedForApp = new Promise((resolve) => {
+    ask = resolve;
+  });
+  const askFirst = waitForFirstScreen({
+    chatWindowPresented: new Promise(() => {}),
+    askedForApp,
+    timeoutMs: 60_000,
+  });
+  ask();
+  assert.equal(await askFirst, 'asked', 'the ask answers on its own, without the window');
+
+  const timedOut = await waitForFirstScreen({
+    chatWindowPresented: new Promise(() => {}),
+    askedForApp: new Promise(() => {}),
+    timeoutMs: 5,
+  });
+  assert.equal(timedOut, 'timeout', 'a machine that can show nothing still gets a computer');
 });

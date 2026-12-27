@@ -61,6 +61,10 @@ mkdirSync(outDir, { recursive: true });
 const redact = (value) => String(value);
 const carries = () => false;
 const say = (line) => console.log(redact(line).slice(0, 400));
+// The check prints its own clock, so a before and after live in the job log and not only in a step's
+// duration: a slow step says which of its parts was slow, or it says nothing worth reading.
+const checkStartedAt = Date.now();
+const elapsed = () => Math.round((Date.now() - checkStartedAt) / 1000);
 // A failure is the one line the run exists to produce, so it is printed whole. `say` cuts at 400
 // Characters, and every failure this check reported was cut there: run 50929112368 lost the
 // "Regions:" and "Tail:" dump that was added to name the page, so the log looked like a check
@@ -448,11 +452,17 @@ if (!(await debuggingPortAnswers())) {
 }
 say(`the debugging port answered on ${port}`);
 
-// The page is replaced when the runtime finishes, so attaching before then takes a session that
-// Dies with the page it was opened on. Wait for the app's own word first, then attach.
-const runtime = await waitForRuntimePrepared();
-if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
-say('the app says its runtime is prepared, so its window can be walked');
+/*
+ * The press comes before the runtime wait, and that order is the point of this check.
+ *
+ * The app starts its runtime when the person asks for it (desktop/main/main.mjs, waitForFirstScreen),
+ * and on a fresh profile the only way to ask before a chat window exists is the setup document's own
+ * button. Waiting for "Local runtime prepared." first therefore waited for the thing the press was
+ * supposed to start, and the check measured its own deadlock: on the 0.10.29 release run nothing was
+ * pressed, the app waited out its 120 second fallback, prepared the runtime in 116 seconds, and only
+ * then showed a window at 262 seconds.
+ */
+say(`timing start=${elapsed()}s, the app has been launched and the check begins`);
 
 let browser;
 try {
@@ -469,6 +479,22 @@ try {
   // have - measured on the 0.10.29 release: 02-chat.png is that screen with Open Mute on it, and the
   // walk expired beside it. Press the app's own button, then wait for the composer with the first
   // run's runtime preparation allowed for, because that preparation is what the window waits on.
+  // The setup document needs a moment to render the one control it has. Waiting for it is the
+  // difference between asking in the first seconds and pressing nothing, then measuring the app's
+  // own fallback as though it were the app's speed.
+  for (let waited = 0; waited < 30_000; waited += 500) {
+    const ready = await browser
+      .evaluate(`(() => {
+        const wanted = 'open mute';
+        const control = [...document.querySelectorAll('button, a, [role="button"]')].find(
+          (node) => (node.textContent || '').trim().toLowerCase() === wanted && !node.disabled,
+        );
+        return Boolean(control) || Boolean(document.querySelector('[contenteditable="true"], .composer-circle'));
+      })()`)
+      .catch(() => false);
+    if (ready) break;
+    await wait(500);
+  }
   const opened = await browser
     .evaluate(`(() => {
       const wanted = 'open mute';
@@ -482,6 +508,16 @@ try {
     .catch(() => '');
   if (opened) say(`pressed ${JSON.stringify(opened)} on the setup window, which is the only control it has`);
   else say('the setup window offered no Open Mute, so the app is already on its chat document');
+  say(`timing press=${elapsed()}s, the person's ask is in`);
+  /*
+   * The page is replaced when the runtime finishes, so the session that pressed dies with it. Wait
+   * for the app's own word, then attach to the page it leaves behind: the walk drives that one.
+   */
+  browser.close?.();
+  const runtime = await waitForRuntimePrepared();
+  if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
+  say(`timing runtime-prepared=${elapsed()}s, the app says its runtime is ready`);
+  browser = await openBrowser({ attachTo: port, outDir, redact, carries });
 
   // A fresh install opens onboarding before the thread, so the walk presses onward until the
   // Composer is on screen: the same journey the Linux check walks, on the app's own window.
@@ -489,6 +525,7 @@ try {
     until: () => browser.composer().then(Boolean),
     timeoutMs: walkDeadlineMs,
   });
+  say(`timing composer=${elapsed()}s, the walk reached the composer`);
   if (!(await browser.composer())) {
     /*
      * A packaged page that never mounts says nothing about why. The 0.10.28 run reported only "the

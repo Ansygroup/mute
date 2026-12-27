@@ -6,6 +6,19 @@ The entries from 0.10.7 to 0.10.25 were reconstructed after the fact. Those rele
 
 The entries from 0.10.3 down are the history of the project Mute started from, unchanged; releases from before its rename to Nod are its `desktop-v*` [releases](https://github.com/n8n-io/nod/releases).
 
+## 0.10.30 - 2026-12-27
+
+A first launch starts setting itself up as soon as you press Get started, instead of waiting two minutes on the setup screen first.
+
+### Fixes
+
+- **first launch:** Pressing Get started is what starts the computer. A fresh install no longer sits on the setup screen for two minutes before anything begins, on Windows or anywhere else.
+- **first launch:** The Windows first-run check presses Get started itself before it waits for the computer, so the stall it reports can no longer be its own.
+
+### What this release does not prove
+
+The two minutes are gone from the app's own ordering; that the Windows first run now reaches the composer in seconds rather than minutes is measured by the release check against this build's published files, so the number arrives with that run rather than before it.
+
 ## 0.10.29 - 2026-12-25
 
 A fresh install no longer stops on 'Mute is running on your computer' with nothing to click.
