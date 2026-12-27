@@ -3157,11 +3157,9 @@ export function Chat({
               {blockedSend}
             </p>
           )}
-          {!state.configuration.llmReady &&
-            !working &&
-            !sending &&
-            visibleMessages.length > 0 &&
-            modelSetup}
+          {/* The setup card is the state of an empty conversation, not of an unset model. Under a
+              conversation it read as the app asking the person to start over. With messages and no
+              model, the composer's own blocked-send line says what is missing. */}
         </div>
       </ArtifactWorkspace>
     </PrivateEntryWorkspace>

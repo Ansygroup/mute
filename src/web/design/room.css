@@ -498,6 +498,16 @@ html[data-surface='room'] {
   --pink-70: #ffb055;
   --pink-80: #f0a24a;
   --selection: rgba(255, 176, 84, 0.3);
+  /* Status chips come from the old theme's light pills: near-white fills with dark coloured text.
+     On the room a status is a quiet fill and the state in the text. */
+  --error-soft: rgba(255, 96, 96, 0.14);
+  --warning-soft: rgba(255, 176, 84, 0.14);
+  --success-soft: rgba(122, 214, 160, 0.14);
+  --info-soft: rgba(255, 255, 255, 0.08);
+  --error: #ff9a9a;
+  --warning: var(--accent);
+  --success: #8fe3b0;
+  --info: var(--ink-quiet);
 }
 
 /* ---- the ground belongs to the shell -----------------------------------
@@ -833,6 +843,76 @@ html[data-surface='room'] .notice :is(strong, b, a) {
   color: var(--ink);
 }
 
+/* ---- the failure reads, it does not shout ------------------------------
+   The runtime writes one message: what failed, then what to do about it.
+   In one colour the fix reads as part of the alarm, and "chat keeps working"
+   reads as bad news. The failure keeps the error tone; the rest is the note,
+   the way the first-run window already says it. */
+/* ---- a missing capability is a pill, not a card ------------------------
+   A card at the top right is for what blocks the page's own question. Losing
+   the private computer blocks nothing on this screen: chat, apps and
+   schedules keep working. So it arrives as a pill in the status column, in
+   words rather than a dot, and opens to the reason when someone asks. A
+   person who never opens it still knows Mute cannot drive their computer. */
+html[data-surface='room'] .computer-pill {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 13px;
+  background: var(--glass-fill-quiet);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  color: var(--ink-quiet);
+  cursor: pointer;
+}
+html[data-surface='room'] .computer-pill:is(:hover, :focus-visible) {
+  background: var(--glass-fill);
+  color: var(--ink);
+}
+
+html[data-surface='room'] .desktop-update-toast-content .desktop-update-toast-recovery {
+  color: var(--ink-quiet);
+}
+
+/* ---- a status card gets a gutter, not a page underneath it -------------
+   The card hangs at the top right of the room. The conversation column ran
+   under it, so the card covered the question the page was asking. The column
+   gives it the width instead: the card is the room's, and the page keeps its
+   measure beside it. */
+html[data-surface='room'] body:has(.desktop-update-toast) .conversation-column {
+  padding-right: min(300px, 34%);
+}
+/* Settings is a page of its own that spans the window, so it gives the card
+   the same gutter rather than running controls underneath it. */
+html[data-surface='room'] body:has(.desktop-update-toast) .account-settings-body {
+  /* The card is 360 wide with a 24px margin: the page clears it by the card's
+     own width plus the gap it keeps from the edge, so nothing runs under it. */
+  padding-right: 408px;
+}
+@media (max-width: 1040px) {
+  html[data-surface='room'] body:has(.desktop-update-toast) .account-settings-body {
+    padding-right: min(408px, 40%);
+  }
+}
+
+/* ---- two states, not one control ---------------------------------------
+   The connection notice and the Work chip both hang at the top right. They
+   are different facts about different things, so they do not touch: the
+   notice sits under the chip with a real gap, and the card column starts
+   below both of them. */
+html[data-surface='room'] .main-workspace .connection-notice {
+  /* The Work chip ends at 90; the notice starts below it with a gap a person can see, so two
+     different states never read as one control. */
+  top: 102px;
+}
+html[data-surface='room'] body:has(.connection-notice) .desktop-toasts {
+  --toast-top: calc(
+    var(--desktop-titlebar-height) + var(--page-top) + var(--shell-heading-height) + 56px
+  );
+}
+
 /* ---- a screen the app owns shows the room, not a panel -----------------
    Onboarding is its own shell and paints its own canvas, so inside the frame
    it drew a hard-edged rectangle on the ground: the one thing that makes a
@@ -959,4 +1039,61 @@ html[data-surface='room'] .button-primary:active {
    ground is the surface, so the window edge is not a drawn line. */
 html[data-surface='room'] body {
   border: 0;
+}
+
+
+/* ---- the conversation scrolls, the shell does not -----------------------
+   With a real conversation in it the chat page grew to its content instead of
+   holding the window, so the composer and the Work chip travelled with the
+   scroll: at the bottom of a twenty-two message chat the chip measured 1784
+   pixels above the viewport. The frame gives the chat a definite height and the
+   conversation the only scrollbar. */
+html[data-surface='room'] .chat-route {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+html[data-surface='room'] .conversation-frame,
+html[data-surface='room'] .conversation-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+html[data-surface='room'] .private-entry-workspace,
+html[data-surface='room'] .private-entry-chat {
+  flex: 1;
+  min-height: 0;
+}
+html[data-surface='room'] .private-entry-chat {
+  display: flex;
+  flex-direction: column;
+}
+html[data-surface='room'] .chat-page {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+html[data-surface='room'] .chat-page .conversation-scroll {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* ---- the conversation fades, it does not get a lid ---------------------
+   The composer's fade painted a band across the column, and on the room it
+   read as a second surface with two edges of its own. The room has no surface
+   there: the conversation itself fades out before it reaches the composer. */
+html[data-surface='room'] .chat-bottom-fade {
+  display: none;
+}
+html[data-surface='room'] .chat-page .conversation-scroll {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent var(--chat-edge-offset, 0px),
+    black calc(var(--chat-edge-offset, 0px) + 24px),
+    black calc(100% - 32px),
+    transparent 100%
+  );
 }
