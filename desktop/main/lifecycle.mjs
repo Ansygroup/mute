@@ -100,12 +100,21 @@ export function createDesktopLifecycle({
     for (const resolve of movedWaiters.splice(0)) resolve();
   }
 
-  function warmup({ retry = false } = {}) {
+  function warmup({ retry = false, afterPresent } = {}) {
     checkOpen();
     void serve().catch((error) => {
       if (!closed) runtimeFailure(error);
     });
-    return computer({ retry });
+    /*
+     * The setup window asks for warmup before the chat window exists, so the computer used to start
+     * here and compete with the window it was preparing for. With `afterPresent` the service still
+     * comes up at once and only the computer waits for the first screen.
+     */
+    if (!afterPresent) return computer({ retry });
+    return afterPresent.then(() => {
+      if (closed) return undefined;
+      return computer({ retry });
+    });
   }
 
   function computer({ retry = false } = {}) {
@@ -206,7 +215,14 @@ export function createDesktopLifecycle({
     choose();
     return validateStart()
       .then(() => serve(options))
-      .then(() => {
+      .then(async () => {
+        /*
+         * The first screen comes first. Preparing the computer is the work that starves it on a
+         * fresh profile - a 3 GB guest archive to gunzip and import - so a caller that has a window
+         * to wait for passes `afterPresent` and the computer is prepared behind it.
+         */
+        if (options?.afterPresent) await options.afterPresent;
+        if (closed) return;
         if (!runtime && !warming && !installing && (!failure || options?.retry))
           void computer(options).catch(() => {});
       });

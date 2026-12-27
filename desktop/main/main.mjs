@@ -109,7 +109,14 @@ import {
 } from './flatpak-update.mjs';
 import { clearInstalledWindowsUpdates, startWindowsInstall } from './windows-update.mjs';
 import { appOpenPath } from './app-links.mjs';
-import { renderFailureMessage, renderVerdict, startupRecordLine } from './render-deadline.mjs';
+import {
+  RENDER_TICK_MS,
+  rearmAfterBlock,
+  renderFailureMessage,
+  renderVerdict,
+  startupRecordLine,
+  tickCanJudge,
+} from './render-deadline.mjs';
 import { trustSystemCertificates } from './system-certificates.mjs';
 import {
   launchedInBackground,
@@ -306,6 +313,47 @@ let welcomeTransferError;
 let engineReady = false;
 // The app's own record that the background service answered: what the render deadline follows.
 let engineListening = false;
+/*
+ * The app's own record that the chat window has presented, which is what the private computer waits
+ * for. Preparing that computer on a fresh profile gunzips a 3 GB guest archive and hands it to
+ * `wsl --import`, and issue 1608 is the run where that work began before the chat window could
+ * present and starved the loop the window needed: the setup window was up, asked for warmup, and the
+ * chat window behind it was called late. It resolves on the chat window presenting, on that window
+ * failing, or after the bound below, so a machine whose window never presents still gets a computer.
+ */
+let firstChatWindowPresented;
+const chatWindowPresented = new Promise((resolve) => {
+  firstChatWindowPresented = resolve;
+});
+const PRESENT_BEFORE_COMPUTER_MS = 120_000;
+let presentedForComputer;
+function afterFirstScreen() {
+  if (presentedForComputer) return presentedForComputer;
+  presentedForComputer = new Promise((resolve) => {
+    let settled = false;
+    const done = (reason) => {
+      if (settled) return;
+      settled = true;
+      /*
+       * A first-run log has to say which path it took: the computer starting behind an open window is
+       * the design, and the computer starting with no window at all is the fallback. Without this line
+       * the two are the same log, and the next person reading a first-run failure cannot tell them
+       * apart. The normal path writes nothing, because it is the normal path.
+       */
+      if (reason !== 'opened')
+        void writeDiagnostic(
+          reason === 'timeout'
+            ? `Preparing the local runtime without a window: ${PRESENT_BEFORE_COMPUTER_MS / 1000}s passed after the background service answered and no chat window presented.`
+            : 'Preparing the local runtime after the chat window failed to present.',
+          { event: 'computer_without_window', reason },
+        ).catch(() => {});
+      resolve(reason);
+    };
+    void chatWindowPresented.then(done);
+    setTimeout(() => done('timeout'), PRESENT_BEFORE_COMPUTER_MS).unref?.();
+  });
+  return presentedForComputer;
+}
 let computerState;
 let enginePreferencesReady = false;
 let preparing;
@@ -387,14 +435,20 @@ let status = {
 // to startup.log, not stderr, so an empty stderr is not silence - two attributions went wrong on that
 // reading in one night.
 watchEventLoop({
-  onGap: ({ lateMs, phase, stage }) => {
+  onGap: ({ lateMs, phase, stage, runtime }) => {
     void writeDiagnostic(
       `The main process was blocked for ${(lateMs / 1000).toFixed(1)}s, so the window could not repaint ` +
-        `or take a click. phase=${phase} stage=${stage}.`,
+        `or take a click. phase=${phase} stage=${stage} runtime=${runtime}.`,
       { event: 'event_loop_gap', ms: lateMs },
     ).catch(() => {});
   },
-  describe: () => ({ phase: status?.phase ?? 'unknown', stage: status?.stage ?? 'unknown' }),
+  describe: () => ({
+    phase: status?.phase ?? 'unknown',
+    stage: status?.stage ?? 'unknown',
+    // Which step of the private computer was running, because that is the work that blocks on a
+    // fresh profile and a duration alone named nothing: issue 1608 asked for the operation.
+    runtime: status?.runtime?.phase ?? 'unknown',
+  }),
 });
 const { environmentSecrets } = await import(
   pathToFileURL(join(engineRoot, 'src/shared/environment-secrets.mjs')).href
@@ -1258,15 +1312,33 @@ function waitForRenderer(window, present, failed) {
   // The deadline follows the app's own startup record rather than the clock on the wall: see
   // render-deadline.mjs for the run that made a flat 30 seconds take the first screen away from a
   // machine that was slow rather than broken.
-  const openedAt = Date.now();
+  let openedAt = Date.now();
   let listeningAt;
+  let dueAt = openedAt + RENDER_TICK_MS;
   const timer = setInterval(() => {
-    if (engineListening && listeningAt === undefined) listeningAt = Date.now();
+    const now = Date.now();
+    if (!tickCanJudge({ now, dueAt })) {
+      /*
+       * The loop was blocked, so this tick cannot tell a window that was slow from one nobody could
+       * have seen present: the callback that records a present was queued behind the same block. So
+       * it re-arms from here rather than failing on a measurement taken while it was not running.
+       */
+      const blockedMs = now - dueAt;
+      ({ openedAt, listeningAt } = rearmAfterBlock({ openedAt, listeningAt, blockedMs }));
+      dueAt = now + RENDER_TICK_MS;
+      void writeDiagnostic(
+        `The window deadline moved by ${(blockedMs / 1000).toFixed(1)}s because the main process was blocked for it.`,
+        { event: 'render_deadline_rearmed', ms: blockedMs },
+      ).catch(() => {});
+      return;
+    }
+    dueAt = now + RENDER_TICK_MS;
+    if (engineListening && listeningAt === undefined) listeningAt = now;
     const verdict = renderVerdict({
       listened: engineListening,
       listeningAt,
       openedAt,
-      now: Date.now(),
+      now,
     });
     if (verdict.verdict !== 'fail') return;
     clearInterval(timer);
@@ -1526,6 +1598,7 @@ async function showEngine({ focus = true } = {}) {
   });
   const failed = (cause, detail) => {
     if (quitting || window.isDestroyed() || !pendingRenderers.has(window)) return;
+    firstChatWindowPresented('failed');
     // The person sees a recovery screen, so the reason has to survive somewhere a run can read:
     // the startup log is what tells "still opening" from "could not open" after the fact.
     const reason = cause instanceof Error ? cause.message : 'the window closed before it presented';
@@ -1551,6 +1624,7 @@ async function showEngine({ focus = true } = {}) {
     window,
     () => {
       if (quitting || window.isDestroyed()) return;
+      firstChatWindowPresented('opened');
       void writeDiagnostic('Chat window opened.', { event: 'chat_window_opened' }).catch(() => {});
       const startup = setupWindow;
       if (startup && !startup.isDestroyed()) {
@@ -3741,7 +3815,16 @@ async function prepare(options = {}) {
       needsRuntimeArchive: false,
       needsStorage: false,
     });
-    await lifecycle.start({ retry: options?.retry === true });
+    await lifecycle.start({
+      retry: options?.retry === true,
+      /*
+       * The private computer is prepared behind the first screen, not in front of it. On a fresh
+       * profile that work gunzips a 3 GB guest archive and hands it to `wsl --import`; started before
+       * the chat window can present it competes with the window on the same machine, which is what
+       * issue 1608 recorded. Bounded, so a window that never presents still gets a computer.
+       */
+      afterPresent: afterFirstScreen(),
+    });
     return status;
   })()
     .catch((error) => {
@@ -4426,7 +4509,7 @@ else {
           if (enginePreferencesReady && status.runtime.phase !== 'error') return status;
         }
         if (engineReady && options?.retry === true && status.runtime.phase === 'error') {
-          void lifecycle.warmup({ retry: true }).catch(() => {});
+          void lifecycle.warmup({ retry: true, afterPresent: afterFirstScreen() }).catch(() => {});
           return status;
         }
         if (engineReady || (!options?.retry && enginePreferencesReady && preparing)) return status;
@@ -4437,7 +4520,7 @@ else {
         const saved = await settings.get();
         if (onboardingCompleted || status.remote || quitting || saved.serverUrl) return;
         if (!(await settings.hasSavedKeys())) lifecycle.allowEngine();
-        void lifecycle.warmup().catch(() => {});
+        void lifecycle.warmup({ afterPresent: afterFirstScreen() }).catch(() => {});
       });
       ipcMain.handle('mute:runtime:import', (event) => {
         allowLocalRuntime(event);
