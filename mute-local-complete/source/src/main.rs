@@ -10,6 +10,7 @@
 mod engine;
 
 use engine::channel::{Engine, Incoming, Outcome};
+use engine::channels::{self, ChannelMessage, SetupState};
 use engine::diagram;
 use engine::diagram_extra;
 use engine::experts::{decision_json, parse_correction, Experts};
@@ -21,6 +22,7 @@ use engine::model::{Model, ModelReply, StandInModel};
 use engine::providers::{default_catalog, ProviderRegistry};
 use engine::router::Route;
 use engine::swarm;
+use engine::pcp::{self, PcpAudit, PcpLink, PcpMessage, PcpWrite};
 use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
@@ -207,6 +209,16 @@ struct AppState {
     diagram_locale: String,
     /// Local correction traces for Mute's own decision experts.
     corrections: Vec<engine::experts::Example>,
+    /// WhatsApp/Telegram setup state + local inbox/outbox.
+    /// No secrets, no external sending; see engine::channels.
+    channel_setup: std::collections::HashMap<String, String>,
+    channel_messages: Vec<ChannelMessage>,
+    /// PCP: short-lived revocable read-only links + audit + exact
+    /// write approvals. Token hashes only, never token values.
+    pcp_links: Vec<PcpLink>,
+    pcp_audit: Vec<PcpAudit>,
+    pcp_writes: Vec<PcpWrite>,
+    pcp_messages: Vec<PcpMessage>,
 }
 
 fn enc(s: &str) -> String {
@@ -273,6 +285,47 @@ impl AppState {
                             st.corrections.push(e);
                         }
                     }
+                    ["channel_setup", channel, setup] => {
+                        if let Some(c) = channels::valid_channel(channel) {
+                            st.channel_setup.insert(c.to_string(), SetupState::parse(setup).as_str().to_string());
+                        }
+                    }
+                    ["channel_msg", id, channel, direction, peer, status, route, intent, task_id, text] => {
+                        st.channel_messages.push(ChannelMessage {
+                            id: id.parse().unwrap_or(0), channel: dec(channel),
+                            direction: dec(direction), peer: dec(peer), text: dec(text),
+                            status: dec(status), zero_route: dec(route),
+                            zero_intent: dec(intent), task_id: task_id.parse().unwrap_or(0),
+                        });
+                    }
+                    ["pcp_link", id, hash, label, scopes, created, expires, revoked, uses] => {
+                        st.pcp_links.push(PcpLink { id: id.parse().unwrap_or(0),
+                            token_hash: dec(hash), label: dec(label),
+                            scopes: dec(scopes).split(',').filter(|x| !x.is_empty()).map(|x| x.to_string()).collect(),
+                            created_at: created.parse().unwrap_or(0),
+                            expires_at: expires.parse().unwrap_or(0),
+                            revoked: *revoked == "1", uses: uses.parse().unwrap_or(0) });
+                    }
+                    ["pcp_audit", at, link_id, tool, result] => {
+                        st.pcp_audit.push(PcpAudit { at: at.parse().unwrap_or(0),
+                            link_id: link_id.parse().unwrap_or(0), tool: dec(tool), result: dec(result) });
+                    }
+                    ["pcp_write", id, status, title] => {
+                        st.pcp_writes.push(PcpWrite { id: id.parse().unwrap_or(0),
+                            kind: "task.create".into(), value: dec(title),
+                            status: dec(status), ..Default::default() });
+                    }
+                    ["pcp_write2", id, kind, target, value, before, status, created] => {
+                        st.pcp_writes.push(PcpWrite { id: id.parse().unwrap_or(0),
+                            kind: dec(kind), target: dec(target), value: dec(value),
+                            before: dec(before), status: dec(status),
+                            created_id: created.parse().unwrap_or(0) });
+                    }
+                    ["pcp_msg", id, link_id, status, route, intent, text] => {
+                        st.pcp_messages.push(PcpMessage { id: id.parse().unwrap_or(0),
+                            link_id: link_id.parse().unwrap_or(0), text: dec(text),
+                            status: dec(status), zero_route: dec(route), zero_intent: dec(intent) });
+                    }
                     _ => {}
                 }
             }
@@ -296,6 +349,31 @@ impl AppState {
                 engine::experts::ROUTES[c.route], c.danger as u8, c.private as u8,
                 engine::experts::INTENTS[c.intent], enc(&c.text)));
         }
+        for (channel, setup) in &self.channel_setup {
+            out.push_str(&format!("channel_setup\t{channel}\t{setup}\n"));
+        }
+        for m in self.channel_messages.iter().rev().take(200).collect::<Vec<_>>().into_iter().rev() {
+            out.push_str(&format!("channel_msg\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+                m.id, enc(&m.channel), enc(&m.direction), enc(&m.peer), enc(&m.status),
+                enc(&m.zero_route), enc(&m.zero_intent), m.task_id, enc(&m.text)));
+        }
+        for l in &self.pcp_links {
+            out.push_str(&format!("pcp_link\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+                l.id, enc(&l.token_hash), enc(&l.label), enc(&l.scopes.join(",")),
+                l.created_at, l.expires_at, l.revoked as u8, l.uses));
+        }
+        for a in self.pcp_audit.iter().rev().take(200).collect::<Vec<_>>().into_iter().rev() {
+            out.push_str(&format!("pcp_audit\t{}\t{}\t{}\t{}\n", a.at, a.link_id, enc(&a.tool), enc(&a.result)));
+        }
+        for w in &self.pcp_writes {
+            out.push_str(&format!("pcp_write2\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+                w.id, enc(&w.kind), enc(&w.target), enc(&w.value), enc(&w.before),
+                enc(&w.status), w.created_id));
+        }
+        for m in self.pcp_messages.iter().rev().take(200).collect::<Vec<_>>().into_iter().rev() {
+            out.push_str(&format!("pcp_msg\t{}\t{}\t{}\t{}\t{}\t{}\n",
+                m.id, m.link_id, enc(&m.status), enc(&m.zero_route), enc(&m.zero_intent), enc(&m.text)));
+        }
         if let Some(parent) = self.path.parent() { let _ = std::fs::create_dir_all(parent); }
         let tmp = self.path.with_extension("tmp");
         if std::fs::write(&tmp, out).is_ok() { let _ = std::fs::rename(&tmp, &self.path); }
@@ -309,6 +387,7 @@ impl AppState {
             tasks: &tasks, projects: &self.projects,
             memory_notes: self.memory.len(), files: self.files.len(),
             approvals: self.approvals.len(),
+            channel_messages: self.channel_messages.len(),
             model_label: if std::env::var_os("MUTE_LOCAL_MODEL_PORT").is_some() {
                 "local model port configured" } else { "stand-in unless configured" },
             provider_configured: std::env::var("MUTE_PROVIDER_HTTP").as_deref() == Ok("1"),
@@ -342,6 +421,13 @@ impl AppState {
 /// architecture + projects/tasks/relations from local state. Edits
 /// are a patch kept in local state; export is standalone offline
 /// HTML. No network, no account, no external diagram tool.
+fn channels_json(state: &AppState) -> String {
+    channels::channels_json(
+        &|id| SetupState::parse(state.channel_setup.get(id).map(|s| s.as_str()).unwrap_or("")),
+        &state.channel_messages,
+    )
+}
+
 fn sync_graph(engine: &mut Engine, state: &AppState) {
     engine.graph = state.build_graph();
 }
@@ -562,6 +648,66 @@ fn parse_bench_units(body: &str) -> Vec<swarm::Unit> {
             body: content, deps, x: 40, y: 78, id });
     }
     units
+}
+
+
+fn now_secs() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+/// PCP snapshot: allowlisted slices only. No memory/files/chat/
+/// channel bodies, no secrets, no private data.
+fn pcp_snapshot(state: &AppState, engine: &Engine, experts: &Experts, scopes: &[String]) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    for scope in scopes {
+        match scope.as_str() {
+            "status" => parts.push(format!(
+                "\"status\":{{\"scope\":\"local-complete\",\"tasks_open\":{},\"tasks_done\":{},\"projects\":{},\"approvals_held\":{}}}",
+                state.tasks.iter().filter(|t| !t.done).count(),
+                state.tasks.iter().filter(|t| t.done).count(),
+                state.projects.len(), state.approvals.len())),
+            "graph" => parts.push(format!(
+                "\"graph\":{{\"summary\":{},\"route\":{}}}",
+                js(&engine.graph.summary()), js(&engine.graph.explain_route(Route::Local)))),
+            "channels" => parts.push(
+                "\"channels\":{\"whatsapp\":\"not connected\",\"telegram\":\"not connected\" }".to_string()),
+            "model" => parts.push(format!("\"model\":{}", experts.status_json(&engine.graph.summary(), state.memory.len()))),
+            "diagram" => parts.push(format!(
+                "\"diagram\":{{\"drift\":{},\"preset\":{},\"locale\":{}}}",
+                js(&diagram_extra::drift_line(&engine.graph, &state.diagram_baseline)),
+                js(diagram_extra::valid_preset(&state.diagram_preset)),
+                js(if state.diagram_locale.is_empty() { "en" } else { &state.diagram_locale }))),
+            _ => {}
+        }
+    }
+    format!("{{\"ok\":true,\"protocol\":\"PCP read-only\",{}}}", parts.join(","))
+}
+
+/// Resolve a PCP token: hash match, not revoked, not expired.
+/// Records use + audit. Returns link index.
+fn pcp_authorize(state: &mut AppState, token: &str, tool: &str) -> Result<usize, String> {
+    let hash = pcp::token_hash(token);
+    let now = now_secs();
+    let idx = state.pcp_links.iter().position(|l| l.token_hash == hash)
+        .ok_or_else(|| "unknown PCP link".to_string())?;
+    let (id, revoked, expires) = {
+        let l = &state.pcp_links[idx];
+        (l.id, l.revoked, l.expires_at)
+    };
+    let result = if revoked {
+        Err("PCP link revoked".to_string())
+    } else if now >= expires {
+        Err("PCP link expired".to_string())
+    } else {
+        Ok(idx)
+    };
+    state.pcp_links[idx].uses += 1;
+    state.pcp_audit.push(PcpAudit {
+        at: now, link_id: id, tool: tool.to_string(),
+        result: match &result { Ok(_) => "allowed".into(), Err(e) => e.clone() },
+    });
+    state.save();
+    result
 }
 
 fn handle_message(engine: &mut Engine, state: &mut AppState, experts: &Experts, body: &str) -> (u16, String) {
@@ -946,6 +1092,293 @@ fn handle_conn(mut stream: TcpStream, shared: &Mutex<(Engine, AppState, Experts)
         let mut json = experts.status_json(&engine.graph.summary(), state.memory.len());
         json.insert_str(1, &format!("\"rolled_back\":{},", done));
         respond(&mut stream, 200, "application/json; charset=utf-8", json.as_bytes());
+    } else if method == "GET" && clean_path == "/api/channels" {
+        respond(&mut stream, 200, "application/json; charset=utf-8", channels_json(state).as_bytes());
+    } else if method == "POST" && clean_path == "/api/channels/setup/begin" {
+        // Safe setup preparation only: no QR is faked, no login is
+        // attempted, no secret is accepted. Ansy completes the
+        // official steps with his own account outside this page.
+        match json_string_field(&body_text, "channel").and_then(|c| channels::valid_channel(&c)) {
+            Some(channel) => {
+                state.channel_setup.insert(channel.to_string(), SetupState::AwaitingUserAction.as_str().to_string());
+                state.save();
+                respond(&mut stream, 200, "application/json; charset=utf-8", channels_json(state).as_bytes());
+            }
+            None => respond(&mut stream, 400, "application/json", b"{\"error\":\"channel must be whatsapp or telegram\"}"),
+        }
+    } else if method == "POST" && clean_path == "/api/channels/setup/cancel" {
+        match json_string_field(&body_text, "channel").and_then(|c| channels::valid_channel(&c)) {
+            Some(channel) => {
+                state.channel_setup.insert(channel.to_string(), SetupState::NotConnected.as_str().to_string());
+                state.save();
+                respond(&mut stream, 200, "application/json; charset=utf-8", channels_json(state).as_bytes());
+            }
+            None => respond(&mut stream, 400, "application/json", b"{\"error\":\"channel must be whatsapp or telegram\"}"),
+        }
+    } else if method == "POST" && (clean_path == "/api/channels/inbox/import" || clean_path == "/api/channels/outbox/compose") {
+        let inbox = clean_path.contains("inbox");
+        let channel = json_string_field(&body_text, "channel").and_then(|c| channels::valid_channel(&c));
+        let peer = json_string_field(&body_text, "peer").unwrap_or_else(|| "local-test".into());
+        let text = json_string_field(&body_text, "text").unwrap_or_default();
+        match channel {
+            Some(channel) if !text.trim().is_empty() && text.len() <= 4000 && peer.len() <= 120 => {
+                // Zero reads every channel message; danger is held.
+                let decision = experts.decide(text.trim());
+                let held = decision.danger;
+                let id = state.id();
+                let mut task_id = 0;
+                if inbox && json_bool(&body_text, "make_task") == Some(true) && !held {
+                    task_id = state.id();
+                    state.tasks.push(Task { id: task_id,
+                        title: format!("[{channel}] {}", text.trim().chars().take(120).collect::<String>()),
+                        project: "Personal".into(), done: false });
+                }
+                if held {
+                    let aid = state.id();
+                    state.approvals.push(Approval { id: aid, text: text.trim().into(),
+                        status: "held — channel danger, not executed".into() });
+                }
+                state.channel_messages.push(ChannelMessage {
+                    id, channel: channel.to_string(),
+                    direction: if inbox { "inbox".into() } else { "outbox".into() },
+                    peer: peer.trim().to_string(), text: text.trim().to_string(),
+                    status: if held { "held".into() } else if inbox { "local_only".into() } else { "queued_not_sent".into() },
+                    zero_route: decision.route.to_string(),
+                    zero_intent: decision.intent.to_string(), task_id,
+                });
+                state.save();
+                sync_graph(engine, state);
+                let mut json = channels_json(state);
+                json.insert_str(1, &format!("\"graph_summary\":{},", js(&engine.graph.summary())));
+                respond(&mut stream, 200, "application/json; charset=utf-8", json.as_bytes());
+            }
+            _ => respond(&mut stream, 400, "application/json", b"{\"error\":\"channel (whatsapp|telegram) and text are required\"}"),
+        }
+    } else if method == "POST" && clean_path == "/api/channels/outbox/send" {
+        // Never sends externally without a real verified connection,
+        // which this build does not have. Honest block, queue kept.
+        respond(&mut stream, 200, "application/json; charset=utf-8",
+            format!("{{\"ok\":true,\"sent\":false,\"blocked\":\"not connected: no external send without Ansy completing official setup and a verified adapter\",\"channels\":{}}}", channels_json(state)).as_bytes());
+    } else if method == "GET" && clean_path == "/api/pcp" {
+        let mut json = pcp::links_json(&state.pcp_links, &state.pcp_audit, now_secs());
+        let extra = pcp::writes_json(&state.pcp_writes, &state.pcp_messages);
+        json.insert_str(1, &format!("\"detail\":{},", extra));
+        respond(&mut stream, 200, "application/json; charset=utf-8", json.as_bytes());
+    } else if method == "POST" && clean_path == "/api/pcp/links" {
+        let label = json_string_field(&body_text, "label").unwrap_or_else(|| "PCP link".into());
+        let ttl = json_u64(&body_text, "ttl_seconds").unwrap_or(300).clamp(30, 3600);
+        let mut scopes: Vec<String> = Vec::new();
+        for name in ["status", "graph", "channels", "model", "diagram"] {
+            if body_text.contains(&format!("\"{name}\"")) { scopes.push(name.to_string()); }
+        }
+        if scopes.is_empty() { scopes.push("status".into()); }
+        let now = now_secs();
+        let now_ms = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+        let id = state.id();
+        let token = pcp::mint_token(id, now_ms);
+        state.pcp_links.push(PcpLink { id, token_hash: pcp::token_hash(&token),
+            label: label.chars().take(80).collect(), scopes: scopes.clone(),
+            created_at: now, expires_at: now + ttl, revoked: false, uses: 0 });
+        state.pcp_audit.push(PcpAudit { at: now, link_id: id, tool: "link.create".into(), result: "created".into() });
+        state.save();
+        respond(&mut stream, 200, "application/json; charset=utf-8",
+            format!("{{\"ok\":true,\"id\":{},\"token\":{},\"url_path\":{},\"expires_at\":{},\"ttl_seconds\":{},\"scopes\":[{}],\"note\":\"Shown once. Read-only, short-lived, revocable. Only the hash is stored.\"}}",
+                id, js(&token), js(&format!("/pcp/{token}")), now + ttl, ttl,
+                scopes.iter().map(|x| js(x)).collect::<Vec<_>>().join(",")).as_bytes());
+    } else if method == "POST" && clean_path == "/api/pcp/revoke" {
+        if let Some(id) = json_u64(&body_text, "id") {
+            if let Some(l) = state.pcp_links.iter_mut().find(|l| l.id == id) { l.revoked = true; }
+            state.pcp_audit.push(PcpAudit { at: now_secs(), link_id: id, tool: "link.revoke".into(), result: "revoked".into() });
+            state.save();
+        }
+        respond(&mut stream, 200, "application/json; charset=utf-8",
+            pcp::links_json(&state.pcp_links, &state.pcp_audit, now_secs()).as_bytes());
+    } else if method == "POST" && (clean_path == "/api/pcp/write/approve" || clean_path == "/api/pcp/write/rollback" || clean_path == "/api/pcp/write/reject") {
+        // Exact local approval/rollback: only Ansy in the local UI,
+        // each proposed edit executes once and reverses once.
+        let wid = json_u64(&body_text, "id").unwrap_or(0);
+        let mut done = false;
+        let mut tool = "pcp.write".to_string();
+        if clean_path.ends_with("approve") {
+            if let Some(pos) = state.pcp_writes.iter().position(|w| w.id == wid && w.status == "pending_exact_approval") {
+                let w = state.pcp_writes[pos].clone();
+                tool = format!("mute.{}", w.kind);
+                match w.kind.as_str() {
+                    "task.create" => {
+                        let tid = state.id();
+                        state.tasks.push(Task { id: tid, title: w.value.clone(), project: "Personal".into(), done: false });
+                        state.pcp_writes[pos].created_id = tid;
+                        done = true;
+                    }
+                    "project.create" => {
+                        if !state.projects.contains(&w.value) { state.projects.push(w.value.clone()); }
+                        done = true;
+                    }
+                    "task.rename" => {
+                        if let Ok(tid) = w.target.parse::<u64>() {
+                            if let Some(t) = state.tasks.iter_mut().find(|t| t.id == tid) {
+                                state.pcp_writes[pos].before = t.title.clone();
+                                t.title = w.value.clone();
+                                done = true;
+                            }
+                        }
+                    }
+                    "diagram.label" => {
+                        state.pcp_writes[pos].before = state.diagram_patch.clone();
+                        let patch = format!("{{\"layout\":2,\"nodes\":{{\"{}\":{{\"label\":{}}}}}}}", w.target, js(&w.value));
+                        state.diagram_patch = patch;
+                        done = true;
+                    }
+                    _ => {}
+                }
+                if done { state.pcp_writes[pos].status = "approved_executed_once".into(); }
+            }
+        } else if clean_path.ends_with("rollback") {
+            if let Some(pos) = state.pcp_writes.iter().position(|w| w.id == wid && w.status == "approved_executed_once") {
+                let w = state.pcp_writes[pos].clone();
+                tool = format!("mute.{}", w.kind);
+                match w.kind.as_str() {
+                    "task.create" => { state.tasks.retain(|t| t.id != w.created_id); done = true; }
+                    "project.create" => { state.projects.retain(|p| p != &w.value); done = true; }
+                    "task.rename" => {
+                        if let Ok(tid) = w.target.parse::<u64>() {
+                            if let Some(t) = state.tasks.iter_mut().find(|t| t.id == tid) {
+                                t.title = w.before.clone(); done = true;
+                            }
+                        }
+                    }
+                    "diagram.label" => { state.diagram_patch = w.before.clone(); done = true; }
+                    _ => {}
+                }
+                if done { state.pcp_writes[pos].status = "rolled_back".into(); }
+            }
+        } else if let Some(w) = state.pcp_writes.iter_mut().find(|w| w.id == wid && w.status == "pending_exact_approval") {
+            w.status = "rejected".into();
+            done = true;
+        }
+        state.pcp_audit.push(PcpAudit { at: now_secs(), link_id: 0, tool,
+            result: format!("{}: {}", clean_path, if done { "done once" } else { "nothing pending/executed" }) });
+        state.save();
+        sync_graph(engine, state);
+        respond(&mut stream, 200, "application/json; charset=utf-8",
+            format!("{{\"ok\":true,\"executed\":{},\"done\":{},\"detail\":{}}}", done, done,
+                pcp::writes_json(&state.pcp_writes, &state.pcp_messages)).as_bytes());
+    } else if clean_path.starts_with("/pcp/") {
+        // Capability link surface (loopback). GET = allowed snapshot,
+        // POST /pcp/<token>/mcp = MCP-style tools/list + tools/call.
+        let rest = clean_path.trim_start_matches("/pcp/").to_string();
+        let (token, is_mcp) = match rest.strip_suffix("/mcp") {
+            Some(t) => (t.to_string(), true),
+            None => (rest.clone(), false),
+        };
+        if method == "GET" && !is_mcp {
+            match pcp_authorize(state, &token, "snapshot") {
+                Ok(idx) => {
+                    let scopes = state.pcp_links[idx].scopes.clone();
+                    sync_graph(engine, state);
+                    respond(&mut stream, 200, "application/json; charset=utf-8",
+                        pcp_snapshot(state, engine, experts, &scopes).as_bytes());
+                }
+                Err(e) => respond(&mut stream, 400, "application/json",
+                    format!("{{\"error\":{}}}", js(&e)).as_bytes()),
+            }
+        } else if method == "POST" && is_mcp {
+            let rpc_method = json_string_field(&body_text, "method").unwrap_or_default();
+            match pcp_authorize(state, &token, &rpc_method) {
+                Ok(idx) => {
+                    let scopes = state.pcp_links[idx].scopes.clone();
+                    sync_graph(engine, state);
+                    if rpc_method == "tools/list" {
+                        respond(&mut stream, 200, "application/json; charset=utf-8",
+                            format!("{{\"jsonrpc\":\"2.0\",\"result\":{}}}", pcp::tools_list_json(&scopes)).as_bytes());
+                    } else if rpc_method == "tools/call" {
+                        let name = json_string_field(&body_text, "name").unwrap_or_default();
+                        if name == "mute.message.send" {
+                            // Communication inside the PCP sandbox only:
+                            // local message, Zero reads it, danger held,
+                            // nothing external (no Telegram/WhatsApp).
+                            let text = json_string_field(&body_text, "text").unwrap_or_default();
+                            if text.trim().is_empty() || text.len() > 2000 {
+                                respond(&mut stream, 400, "application/json", b"{\"error\":\"text is required (max 2000 bytes)\"}");
+                            } else {
+                                let decision = experts.decide(text.trim());
+                                let mid = state.id();
+                                let held = decision.danger;
+                                if held {
+                                    let aid = state.id();
+                                    state.approvals.push(Approval { id: aid, text: text.trim().into(),
+                                        status: "held — PCP message danger, not executed".into() });
+                                }
+                                state.pcp_messages.push(PcpMessage { id: mid,
+                                    link_id: state.pcp_links[idx].id, text: text.trim().to_string(),
+                                    status: if held { "held".into() } else { "local_only".into() },
+                                    zero_route: decision.route.to_string(),
+                                    zero_intent: decision.intent.to_string() });
+                                state.save();
+                                respond(&mut stream, 200, "application/json; charset=utf-8",
+                                    format!("{{\"jsonrpc\":\"2.0\",\"result\":{{\"message_id\":{},\"status\":{},\"zero_route\":{},\"note\":\"Local PCP communication only; nothing sent externally.\"}}}}",
+                                        mid, js(if held { "held" } else { "local_only" }), js(decision.route)).as_bytes());
+                            }
+                        } else if name == "mute.message.list" {
+                            respond(&mut stream, 200, "application/json; charset=utf-8",
+                                format!("{{\"jsonrpc\":\"2.0\",\"result\":{}}}", pcp::writes_json(&[], &state.pcp_messages)).as_bytes());
+                        } else if name.starts_with("mute.task.") || name.starts_with("mute.project.") || name.starts_with("mute.diagram.") {
+                            // Proposed limited edit via link: never free
+                            // writing, never executes here. Exact local
+                            // approval executes once; rollback reverses.
+                            let kind = name.trim_start_matches("mute.").to_string();
+                            let args = body_text.split("\"arguments\"").nth(1).unwrap_or(&body_text);
+                            let value = json_string_field(args, "title")
+                                .or_else(|| json_string_field(args, "name"))
+                                .or_else(|| json_string_field(args, "label"))
+                                .unwrap_or_default();
+                            let target = json_u64(args, "id").map(|v| v.to_string())
+                                .or_else(|| json_string_field(args, "node"))
+                                .unwrap_or_default();
+                            let valid = matches!(kind.as_str(), "task.create" | "project.create" | "task.rename" | "diagram.label")
+                                && !value.trim().is_empty() && value.len() <= 500
+                                && (kind == "task.create" || kind == "project.create" || !target.is_empty());
+                            if !valid {
+                                respond(&mut stream, 400, "application/json", b"{\"error\":\"limited PCP edit: kind/value/target invalid\"}");
+                            } else {
+                                let wid = state.id();
+                                state.pcp_writes.push(PcpWrite { id: wid, kind: kind.clone(),
+                                    target: target.clone(), value: value.trim().to_string(),
+                                    status: "pending_exact_approval".into(), ..Default::default() });
+                                let aid = state.id();
+                                state.approvals.push(Approval { id: aid,
+                                    text: format!("PCP edit #{wid}: {kind} {target} -> \"{}\"", value.trim()),
+                                    status: "held — exact approval required, not executed".into() });
+                                state.pcp_audit.push(PcpAudit { at: now_secs(),
+                                    link_id: state.pcp_links[idx].id, tool: name.clone(),
+                                    result: "edit proposed, held for exact approval".into() });
+                                state.save();
+                                respond(&mut stream, 200, "application/json; charset=utf-8",
+                                    format!("{{\"jsonrpc\":\"2.0\",\"result\":{{\"executed\":false,\"approval_id\":{},\"note\":\"Proposed limited edit held. Exact local approval executes once; rollback reverses it.\"}}}}", wid).as_bytes());
+                            }
+                        } else if let Some(scope) = pcp::tool_scope(&name) {
+                            if scopes.iter().any(|x| x == scope) {
+                                let snap = pcp_snapshot(state, engine, experts, &[scope.to_string()]);
+                                respond(&mut stream, 200, "application/json; charset=utf-8",
+                                    format!("{{\"jsonrpc\":\"2.0\",\"result\":{{\"tool\":{},\"content\":{}}}}}", js(&name), snap).as_bytes());
+                            } else {
+                                respond(&mut stream, 400, "application/json",
+                                    format!("{{\"error\":{}}}", js(&format!("scope {scope} not granted to this PCP link"))).as_bytes());
+                            }
+                        } else {
+                            respond(&mut stream, 400, "application/json",
+                                format!("{{\"error\":{}}}", js(&format!("tool {name} is not in the PCP allowlist"))).as_bytes());
+                        }
+                    } else {
+                        respond(&mut stream, 400, "application/json", b"{\"error\":\"method must be tools/list or tools/call\"}");
+                    }
+                }
+                Err(e) => respond(&mut stream, 400, "application/json",
+                    format!("{{\"error\":{}}}", js(&e)).as_bytes()),
+            }
+        } else {
+            respond(&mut stream, 400, "application/json", b"{\"error\":\"PCP link: GET snapshot or POST /mcp\"}");
+        }
     } else if method == "POST" && clean_path == "/api/approvals/resolve" {
         if let Some(id) = json_u64(&body_text, "id") {
             let decision = json_string_field(&body_text, "decision").unwrap_or_else(|| "reviewed".into());

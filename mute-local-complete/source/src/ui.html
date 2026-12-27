@@ -138,6 +138,21 @@ body.diagram-edit #diagramStage .node{cursor:grab}body.diagram-edit #diagramStag
 <button class="primary" style="margin-top:12px">Import Mermaid</button></form>
 <div class="list" id="driftList"></div></section>
 
+<section class="panel screen hidden" data-screen="channels"><h2>Channels — WhatsApp &amp; Telegram</h2>
+<p class="muted">Real channel structure, honest state: <b>neither channel is connected in this build</b>, and Mute says so instead of pretending. No fake accounts, no secrets in this page, nothing is sent externally. Inbox/outbox below are local only; Zero reads every message, danger is held, and a message can become a task.</p>
+<div class="grid" id="channelCards"></div>
+<h3 style="margin:26px 0 8px">Local inbox / outbox</h3>
+<form class="row" id="channelForm">
+<select id="channelPick" aria-label="Channel"><option value="whatsapp">WhatsApp</option><option value="telegram">Telegram</option></select>
+<select id="channelDir" aria-label="Direction"><option value="inbox">Inbox (import local test)</option><option value="outbox">Outbox (draft, not sent)</option></select>
+<input id="channelPeer" type="text" placeholder="Peer label (local only)" aria-label="Peer label">
+<input id="channelText" type="text" placeholder="Message text" aria-label="Channel message text">
+<label class="muted"><input type="checkbox" id="channelTask"> Make task</label>
+<button class="primary">Save locally</button></form>
+<div class="diagram-tools"><button id="channelSendBtn" type="button">Try send outbox</button></div>
+<p class="muted" id="channelStatus" aria-live="polite"></p>
+<div class="list" id="channelList"></div></section>
+
 <section class="panel screen hidden" data-screen="approvals"><h2>Approvals</h2>
 <p class="muted">Held danger requests appear here. Reviewing one does not execute it.</p><div class="list" id="approvalList"></div></section>
 
@@ -153,6 +168,18 @@ body.diagram-edit #diagramStage .node{cursor:grab}body.diagram-edit #diagramStag
 <p class="muted" id="modelResult" aria-live="polite"></p>
 <div class="row"><button class="ghost" id="modelSpeak" type="button">Speak result (browser voice)</button><button class="ghost" id="modelRollback" type="button">Rollback last learning</button></div></section>
 
+<section class="panel screen hidden" data-screen="pcp"><h2>PCP — Pirate Context Protocol</h2>
+<p class="muted">Short-lived, revocable links for communication and proposed limited edits inside a sandbox, MCP-style (tools/list, tools/call). Reads are allowlisted only. No memory, files, chat or channel bodies. No secrets. Edits through a link never run freely: they become an exact approval only you can execute here, once, with rollback. PCP communication is local only — no Telegram, nothing external.</p>
+<form class="row" id="pcpForm">
+<input id="pcpLabel" type="text" placeholder="Link label" aria-label="PCP link label">
+<select id="pcpScope" aria-label="PCP scope"><option value="status">status</option><option value="graph">graph</option><option value="channels">channels</option><option value="model">model</option><option value="diagram">diagram</option></select>
+<select id="pcpTtl" aria-label="PCP lifetime"><option value="300">5 minutes</option><option value="900">15 minutes</option><option value="3600">1 hour</option></select>
+<button class="primary">Create read-only link</button></form>
+<p class="muted" id="pcpStatus" aria-live="polite"></p>
+<div class="list" id="pcpList"></div>
+<h3 style="margin:26px 0 8px">Proposed edits &amp; PCP messages</h3><div class="list" id="pcpWrites"></div>
+<h3 style="margin:26px 0 8px">Audit</h3><div class="list" id="pcpAudit"></div></section>
+
 <section class="panel screen hidden" data-screen="status"><h2>Status</h2><div class="list" id="statusList"></div></section>
 
 <section class="panel focused screen hidden" data-screen="welcome"><h1>Welcome to Mute.</h1>
@@ -163,7 +190,7 @@ WhatsApp, Telegram and account channels are not connected in this local build, a
 </main>
 <p class="foot">Keep the Mute window open while you use this page. Your background image and local state stay on this device and are never uploaded.</p>
 <script>
-const screens=[['home','Home'],['tasks','Tasks'],['memory','Memory'],['files','Files'],['diagrams','Diagrams'],['approvals','Approvals'],['settings','Settings'],['model','Zero'],['status','Status']];
+const screens=[['home','Home'],['tasks','Tasks'],['memory','Memory'],['files','Files'],['diagrams','Diagrams'],['channels','Channels'],['approvals','Approvals'],['settings','Settings'],['model','Zero'],['pcp','PCP'],['status','Status']];
 let state=null;const nav=document.querySelector('#nav');
 function show(name){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('hidden',s.dataset.screen!==name));
 nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.dataset.screen===name?'page':'false'));location.hash=name}
@@ -380,6 +407,69 @@ catch(err){document.querySelector('#modelResult').textContent='Decision failed: 
 document.querySelector('#modelSpeak').onclick=()=>{const t=document.querySelector('#modelResult').textContent;if(t&&window.speechSynthesis){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t))}};
 document.querySelector('#modelRollback').onclick=async()=>{const m=await api('/api/model/rollback',{});document.querySelector('#modelResult').textContent=m.rolled_back?'Rolled back to the previous experts.':'Nothing to roll back.';loadModel()};
 loadModel();
+
+// Channels: WhatsApp/Telegram structure, honest not-connected state.
+let channelsData=null;
+function renderChannels(){if(!channelsData)return;
+const cards=document.querySelector('#channelCards');cards.innerHTML='';
+channelsData.channels.forEach(c=>{const d=document.createElement('div');d.className='card';
+const h=document.createElement('h3');h.textContent=c.name+' — '+c.status;d.append(h);
+const p=document.createElement('p');p.textContent=c.note+' Setup: '+c.setup_state+'. Inbox '+c.inbox+' · Outbox '+c.outbox+'. Credential slots: '+c.credential_slots.join(', ')+' (present: '+c.credential_present+'; presence is not a verified connection).';d.append(p);
+const ol=document.createElement('ol');ol.className='muted';c.steps.forEach(step=>{const li=document.createElement('li');li.textContent=step;ol.append(li)});d.append(ol);
+const row=document.createElement('div');row.className='diagram-tools';
+const begin=document.createElement('button');begin.type='button';begin.textContent='Prepare official setup';
+begin.onclick=async()=>{channelsData=await api('/api/channels/setup/begin',{channel:c.id});renderChannels();
+document.querySelector('#channelStatus').textContent=c.name+': setup prepared. Complete the official steps with your own account outside this page; Mute still reports not connected until a verified adapter exists.'};
+const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancel setup';
+cancel.onclick=async()=>{channelsData=await api('/api/channels/setup/cancel',{channel:c.id});renderChannels()};
+row.append(begin,cancel);d.append(row);cards.append(d)});
+const list=document.querySelector('#channelList');list.innerHTML=channelsData.messages.length?'':'<p class="muted">No local channel messages yet.</p>';
+[...channelsData.messages].reverse().forEach(m=>{const d=item('<div class="grow"></div>',m.status==='held'?'hold':'');
+d.querySelector('.grow').textContent=`${m.channel} · ${m.direction} · ${m.peer} · ${m.status}\n${m.text}\nZero: ${m.zero_route}/${m.zero_intent}${m.task_id?' · task #'+m.task_id:''}`;list.append(d)})}
+async function loadChannels(){try{channelsData=await api('/api/channels');renderChannels()}catch(e){document.querySelector('#channelStatus').textContent='Channels failed: '+e.message}}
+document.querySelector('#channelForm').onsubmit=async e=>{e.preventDefault();
+const dir=document.querySelector('#channelDir').value;
+try{channelsData=await api('/api/channels/'+dir+'/'+(dir==='inbox'?'import':'compose'),
+{channel:document.querySelector('#channelPick').value,peer:document.querySelector('#channelPeer').value||'local-test',
+text:document.querySelector('#channelText').value,make_task:document.querySelector('#channelTask').checked});
+document.querySelector('#channelText').value='';renderChannels();
+state=await api('/api/state');render();
+document.querySelector('#channelStatus').textContent='Saved locally only. '+(channelsData.graph_summary||'')}
+catch(err){document.querySelector('#channelStatus').textContent='Channel save failed: '+err.message}};
+document.querySelector('#channelSendBtn').onclick=async()=>{const d=await api('/api/channels/outbox/send',{});
+channelsData=d.channels;renderChannels();
+document.querySelector('#channelStatus').textContent='Sent: '+d.sent+'. '+d.blocked};
+loadChannels();
+
+// PCP: revocable read-only capability links, MCP-style tool gate.
+async function loadPcp(){try{const d=await api('/api/pcp');
+const list=document.querySelector('#pcpList');list.innerHTML=d.links.length?'':'<p class="muted">No PCP links yet.</p>';
+d.links.forEach(l=>{const el=item('<div class="grow"></div><button class="ghost">Revoke</button>',l.revoked||l.expired?'hold':'');
+el.querySelector('.grow').textContent=`#${l.id} ${l.label} · scopes ${l.scopes.join(',')} · expires ${new Date(l.expires_at*1000).toLocaleTimeString()} · uses ${l.uses}${l.revoked?' · REVOKED':l.expired?' · EXPIRED':''}\n${l.token}`;
+el.querySelector('button').onclick=async()=>{await api('/api/pcp/revoke',{id:l.id});loadPcp()};list.append(el)});
+const wl=document.querySelector('#pcpWrites');wl.innerHTML='';
+(d.detail?.writes||[]).forEach(w=>{const el=item('<div class="grow"></div>',w.status==='pending_exact_approval'?'hold':'');
+el.querySelector('.grow').textContent=`Edit #${w.id} ${w.kind} ${w.target} -> "${w.value}" · ${w.status}`;
+if(w.status==='pending_exact_approval'){const b=document.createElement('button');b.className='ghost';b.textContent='Approve exactly';
+b.onclick=async()=>{await api('/api/pcp/write/approve',{id:w.id});loadPcp();state=await api('/api/state');render()};el.append(b)}
+if(w.status==='approved_executed_once'){const b=document.createElement('button');b.className='ghost';b.textContent='Rollback';
+b.onclick=async()=>{await api('/api/pcp/write/rollback',{id:w.id});loadPcp();state=await api('/api/state');render()};el.append(b)}
+wl.append(el)});
+(d.detail?.messages||[]).forEach(m=>{const el=item('<div class="grow"></div>',m.status==='held'?'hold':'');
+el.querySelector('.grow').textContent=`PCP message #${m.id} · ${m.status} · Zero ${m.zero_route}/${m.zero_intent}\n${m.text}`;wl.append(el)});
+if(!wl.children.length)wl.innerHTML='<p class="muted">No proposed edits or PCP messages yet.</p>';
+const au=document.querySelector('#pcpAudit');au.innerHTML=d.audit.length?'':'<p class="muted">No PCP audit events yet.</p>';
+d.audit.forEach(a=>{const el=item('<div class="grow"></div>');
+el.querySelector('.grow').textContent=`${new Date(a.at*1000).toLocaleTimeString()} · link #${a.link_id} · ${a.tool} · ${a.result}`;au.append(el)})}
+catch(e){document.querySelector('#pcpStatus').textContent='PCP failed: '+e.message}}
+document.querySelector('#pcpForm').onsubmit=async e=>{e.preventDefault();
+try{const d=await api('/api/pcp/links',{label:document.querySelector('#pcpLabel').value||'PCP link',
+scopes:[document.querySelector('#pcpScope').value],ttl_seconds:Number(document.querySelector('#pcpTtl').value)});
+document.querySelector('#pcpStatus').textContent='Link (shown once, read-only, expires in '+d.ttl_seconds+'s): '+location.origin+d.url_path+' · MCP: POST '+d.url_path+'/mcp';
+loadPcp()}catch(err){document.querySelector('#pcpStatus').textContent='PCP create failed: '+err.message}};
+loadPcp();
+
+
 load().catch(e=>{document.querySelector('#homeStatus').textContent='Local state failed: '+e.message});
 
 // Swarm Rebuild: live worker events/cursors from the Rust kernel.

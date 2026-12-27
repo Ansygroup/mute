@@ -39,6 +39,7 @@ pub struct LocalFacts<'a> {
     pub memory_notes: usize,
     pub files: usize,
     pub approvals: usize,
+    pub channel_messages: usize,
     pub model_label: &'a str,
     pub provider_configured: bool,
 }
@@ -65,7 +66,8 @@ impl Graph {
                 node("ui", "Mute UI", "ui", "black room · English LTR".into(), 310, 78),
                 node("kernel", "Rust kernel", "kernel", "router · instant · graph".into(), 580, 78),
                 node("model", "Local model", "model", f.model_label.into(), 850, 78),
-                node("channels", "Channels", "channel", "not connected".into(), 40, 252),
+                node("channels", "Channels", "channel",
+                     format!("WhatsApp/Telegram not connected · {} local msgs", f.channel_messages), 40, 252),
                 node("approvals", "Approvals", "gate",
                      format!("{} held · danger never run", f.approvals), 310, 252),
                 node("state", "Local state", "state",
@@ -118,8 +120,10 @@ impl Graph {
     pub fn summary(&self) -> String {
         let projects = self.nodes.iter().filter(|n| n.kind == "project").count();
         let tasks = self.nodes.iter().filter(|n| n.kind == "task").count();
-        format!("{} nodes ({} projects, {} tasks shown), {} edges; channels not connected; danger held at {}",
-                self.nodes.len(), projects, tasks, self.edges.len(), self.label("approvals"))
+        format!("{} nodes ({} projects, {} tasks shown), {} edges; {}; danger held at {}",
+                self.nodes.len(), projects, tasks, self.edges.len(),
+                self.node("channels").map(|n| n.sub.clone()).unwrap_or_else(|| "channels not connected".into()),
+                self.label("approvals"))
     }
 
     /// Route explanation as a graph path, e.g.

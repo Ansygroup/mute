@@ -127,3 +127,19 @@ mid-run, and before/after bench equality. Limits: work is a declared
 hash burn, not semantic rebuild/compile; graph units are capped as the
 diagram is; Windows run untested here, unsigned; model stand-in and
 channels not connected as before.
+
+## Channels + PCP (2026-12-28)
+
+- Channels: WhatsApp/Telegram cards, setup state machine
+  (not_connected / awaiting_user_action), official setup steps,
+  local inbox/outbox persisted in state, Zero decision per message,
+  danger held into Approvals, message→task, send blocked honestly.
+  Neither channel is connected; no official free personal-account
+  adapter is wired in, and Mute says so.
+- PCP: revocable short-lived links (hash-only storage), MCP-style
+  tool gate with allowlisted read scopes, local PCP communication,
+  proposed limited edits with exact approval + rollback, audit.
+- Smoke covers channels + PCP end to end (scope gate, revoke,
+  token not leaked in listing, write held→approved once→rollback,
+  message local_only). Screenshots: screenshot-channels.png,
+  screenshot-pcp.png (real running Linux build, demo data declared).

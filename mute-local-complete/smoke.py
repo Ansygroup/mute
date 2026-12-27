@@ -135,6 +135,77 @@ with tempfile.TemporaryDirectory() as td:
         assert ad['shape']['device']=='phone' and ad['shape']['context_budget_bytes']==1200, ad
         m=req('/api/message',{'text':'show status'})
         assert m['expert']['route']=='local' and m['expert']['intent']=='status', m.get('expert')
-        print(json.dumps({'ok':True,'zero_route_acc':a['route'],'zero_baseline':ms['keyword_baseline_route_accuracy'],'zero_decide_us':ms['decide_us_avg'],'swarm_units':sm['units'],'swarm_teams':sm['teams_used'],'tasks':len(s['tasks']),'memory':len(s['memory']),'files':len(s['files']),'approvals':len(s['approvals']),'chat':len(s['chat'])},ensure_ascii=False))
+        # Channels: WhatsApp/Telegram structure, honest not-connected.
+        assert 'Channels' in html and 'channelForm' in html and 'neither channel is connected' in html
+        ch=req('/api/channels'); assert ch['connected'] is False and len(ch['channels'])==2, ch
+        assert all(c['connected'] is False and c['status']=='not connected' and c['steps'] for c in ch['channels']), ch
+        wa=[c for c in ch['channels'] if c['id']=='whatsapp'][0]
+        tg=[c for c in ch['channels'] if c['id']=='telegram'][0]
+        assert 'MUTE_WHATSAPP_TOKEN' in wa['credential_slots'] and 'MUTE_TELEGRAM_BOT_TOKEN' in tg['credential_slots']
+        ch=req('/api/channels/setup/begin',{'channel':'telegram'})
+        assert [c for c in ch['channels'] if c['id']=='telegram'][0]['setup_state']=='awaiting_user_action', ch
+        assert [c for c in ch['channels'] if c['id']=='telegram'][0]['connected'] is False
+        ch=req('/api/channels/inbox/import',{'channel':'whatsapp','peer':'local-test','text':'اعرض مهامي','make_task':True})
+        msg=ch['messages'][-1]; assert msg['status']=='local_only' and msg['zero_route']=='local' and msg['task_id']>0, msg
+        assert 'local msgs' in ch['graph_summary'], ch['graph_summary']
+        ch=req('/api/channels/outbox/compose',{'channel':'telegram','peer':'local-test','text':'hello from Mute'})
+        assert ch['messages'][-1]['status']=='queued_not_sent', ch['messages'][-1]
+        ch=req('/api/channels/inbox/import',{'channel':'telegram','peer':'local-test','text':'ادفع الآن'})
+        assert ch['messages'][-1]['status']=='held', ch['messages'][-1]
+        send=req('/api/channels/outbox/send',{}); assert send['sent'] is False and 'not connected' in send['blocked'], send
+        ch=req('/api/channels/setup/cancel',{'channel':'telegram'})
+        assert [c for c in ch['channels'] if c['id']=='telegram'][0]['setup_state']=='not_connected'
+        s=req('/api/state'); assert s['channels']['whatsapp']=='not connected' and s['channels']['telegram']=='not connected'
+        assert any('[whatsapp]' in t['title'] for t in s['tasks']), s['tasks']
+        # PCP: revocable read-only links, MCP tool gate, exact write approval.
+        assert 'PCP' in html and 'pcpForm' in html and 'Pirate Context Protocol' in html
+        link=req('/api/pcp/links',{'label':'smoke','scopes':['status','channels'],'ttl_seconds':300})
+        assert link['token'].startswith('pcp_') and link['ttl_seconds']==300, link
+        snap=req(link['url_path']); assert snap['status']['tasks_open']>=0 and snap['channels']['whatsapp']=='not connected', snap
+        assert 'memory' not in snap and 'chat' not in snap, snap
+        tools=req(link['url_path']+'/mcp',{'jsonrpc':'2.0','method':'tools/list'})
+        names=[t['name'] for t in tools['result']['tools']]
+        assert 'mute.status' in names and 'mute.channels' in names and 'mute.model' not in names, names
+        call=req(link['url_path']+'/mcp',{'jsonrpc':'2.0','method':'tools/call','params':{'name':'mute.status'}})
+        assert call['result']['content']['status']['scope']=='local-complete', call
+        try:
+            req(link['url_path']+'/mcp',{'jsonrpc':'2.0','method':'tools/call','params':{'name':'mute.model'}})
+            raise SystemExit('PCP scope gate failed')
+        except Exception as e:
+            assert 'not granted' in str(e) or '400' in str(e), e
+        wr=req(link['url_path']+'/mcp',{'jsonrpc':'2.0','method':'tools/call','params':{'name':'mute.task.create','arguments':{'title':'PCP exact task'}}})
+        assert wr['result']['executed'] is False and wr['result']['approval_id']>0, wr
+        s=req('/api/state'); assert not any(t['title']=='PCP exact task' for t in s['tasks'])
+        assert any('PCP edit' in a['text'] for a in s['approvals']), s['approvals']
+        ap=req('/api/pcp/write/approve',{'id':wr['result']['approval_id']}); assert ap['executed'] is True, ap
+        ap2=req('/api/pcp/write/approve',{'id':wr['result']['approval_id']}); assert ap2['executed'] is False, ap2
+        s=req('/api/state'); assert sum(1 for t in s['tasks'] if t['title']=='PCP exact task')==1, s['tasks']
+        # PCP communication + limited edits with rollback (no Telegram).
+        msg=req(link['url_path']+'/mcp',{'jsonrpc':'2.0','method':'tools/call','params':{'name':'mute.message.send','arguments':{'text':'اعرض مهامي'}}})
+        assert msg['result']['status']=='local_only', msg
+        lst=req(link['url_path']+'/mcp',{'jsonrpc':'2.0','method':'tools/call','params':{'name':'mute.message.list'}})
+        assert lst['result']['messages'], lst
+        proj=req(link['url_path']+'/mcp',{'jsonrpc':'2.0','method':'tools/call','params':{'name':'mute.project.create','arguments':{'name':'PCP Project'}}})
+        assert proj['result']['executed'] is False
+        s=req('/api/state'); assert 'PCP Project' not in s['projects']
+        assert req('/api/pcp/write/approve',{'id':proj['result']['approval_id']})['executed'] is True
+        s=req('/api/state'); assert 'PCP Project' in s['projects']
+        assert req('/api/pcp/write/rollback',{'id':proj['result']['approval_id']})['done'] is True
+        s=req('/api/state'); assert 'PCP Project' not in s['projects']
+        tid=[t for t in s['tasks'] if t['title']=='PCP exact task'][0]['id']
+        ren=req(link['url_path']+'/mcp',{'jsonrpc':'2.0','method':'tools/call','params':{'name':'mute.task.rename','arguments':{'id':tid,'title':'PCP renamed task'}}})
+        assert req('/api/pcp/write/approve',{'id':ren['result']['approval_id']})['executed'] is True
+        s=req('/api/state'); assert any(t['title']=='PCP renamed task' for t in s['tasks'])
+        assert req('/api/pcp/write/rollback',{'id':ren['result']['approval_id']})['done'] is True
+        s=req('/api/state'); assert any(t['title']=='PCP exact task' for t in s['tasks'])
+        pcp=req('/api/pcp'); assert pcp['detail']['messages'] and pcp['detail']['writes'], pcp.keys()
+        req('/api/pcp/revoke',{'id':link['id']})
+        try:
+            req(link['url_path']); raise SystemExit('PCP revoke failed')
+        except Exception as e:
+            assert 'revoked' in str(e) or '400' in str(e), e
+        pcp=req('/api/pcp'); assert pcp['links'] and pcp['audit'], pcp
+        assert link['token'] not in json.dumps(pcp), 'token leaked into PCP listing'
+        print(json.dumps({'ok':True,'pcp_links':len(pcp['links']),'channels':len(ch['channels']),'channel_messages':len(ch['messages']),'zero_route_acc':a['route'],'zero_baseline':ms['keyword_baseline_route_accuracy'],'zero_decide_us':ms['decide_us_avg'],'swarm_units':sm['units'],'swarm_teams':sm['teams_used'],'tasks':len(s['tasks']),'memory':len(s['memory']),'files':len(s['files']),'approvals':len(s['approvals']),'chat':len(s['chat'])},ensure_ascii=False))
     finally:
         p.terminate(); p.wait(timeout=5)

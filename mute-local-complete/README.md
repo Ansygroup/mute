@@ -82,3 +82,25 @@ nodes light up on the diagram. `swarm_bench.py` measures before/after on
 this build's real source files against a running Mute. Work is a declared
 deterministic hash burn proportional to body size: it measures the swarm
 machinery, not semantic rebuilding or compiling.
+
+## Channels (WhatsApp / Telegram) + PCP
+
+- **Channels screen**: real WhatsApp/Telegram structure with honest
+  state — neither channel is connected in this build. Local
+  inbox/outbox only; Zero reads every message, danger is held, a
+  message can become a task, and sending is blocked until Ansy
+  completes official setup (WhatsApp Cloud API / Telegram BotFather)
+  with his own account and a verified adapter exists. No fake
+  accounts, no secrets in the page, credential slots are env names
+  only (presence checked, values never read or shown).
+- **PCP (Pirate Context Protocol)**: short-lived (max 1h), revocable
+  capability links, MCP-style `tools/list` + `tools/call` at
+  `POST /pcp/<token>/mcp`, snapshot at `GET /pcp/<token>`. Reads are
+  allowlisted slices only (status/graph/channels/model/diagram);
+  no memory/files/chat/channel bodies, no secrets/private data.
+  Communication is local PCP messages only (no Telegram, nothing
+  external; Zero reads them, danger held). Edits are proposed and
+  limited (task/project create, task rename, diagram label): they
+  never run via link, exact local approval executes once, and
+  rollback reverses once. Only token hashes are stored; audit log
+  is kept locally.
