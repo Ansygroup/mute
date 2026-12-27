@@ -130,7 +130,7 @@ assert.equal(cannot.cards, 0);
 
 // 4. The trap: a machine with a key carries "waiting" forever, because the download never starts.
 // Readiness wins, so this screen says nothing at all about a model being set up. The provider is
-// what makes it keyed: `llmReady` is true for a keyless machine too, which is the next case.
+// what makes it keyed: llmReady is true for a keyless machine too, which is the next case.
 const keyed = await render(
   { llmReady: true, providerConfigured: true },
   { localModel: { phase: 'waiting' } },
@@ -148,7 +148,7 @@ assert.match(settingUp.text, /Mute is setting up a model on this computer/);
 assert.doesNotMatch(settingUp.text, /Add a key/);
 assert.doesNotMatch(settingUp.text, /Choose a model to start chatting/);
 
-// 8. The keyless machine that says it is ready. `llmReady` answers for the local road too, so a
+// 8. The keyless machine that says it is ready. llmReady answers for the local road too, so a
 // profile with no provider and nothing installed reports ready and then cannot answer a word. The
 // card has to be there anyway, saying what is missing and linking to where it is fixed.
 const keylessReady = await render(
