@@ -235,6 +235,7 @@ import {
 import { localArtifacts } from './artifacts.ts';
 import { memoryFileName, memoryMarkdown } from '../shared/memory-export.ts';
 import { createChannels } from './channels.ts';
+import { createEngineConnect } from './engine-connect.ts';
 import { channelConnected, createPhoneOffer } from './phone-offer.ts';
 import { createChannelSettings, managedChannelEnvironment } from './channel-settings.ts';
 import { createChannelMedia } from './channel-media.ts';
@@ -2891,6 +2892,12 @@ async function initializeApplication(
       return submittedMessages.submit(...args);
     },
   };
+  // New engine kernel behind the existing doors. Flag off by default
+  // (MUTE_NEW_ENGINE=1 enables, MUTE_NEW_ENGINE_KILL=1 kills): with
+  // the flag off every path below is the existing one, literally.
+  const engineConnect = createEngineConnect({
+    log: (event, detail) => logFailure(event, null, detail),
+  });
   const reactToMessage = (
     messageId: string,
     reaction: Parameters<typeof reactToAssistantMessage>[1],
@@ -3269,6 +3276,12 @@ async function initializeApplication(
       browserStep: async (turn, request, signal, admit) => {
         const args = browserStepArgs(request);
         const verdict = await trust.check(turn, 'NOD_browser', args, signal);
+        // New-engine gate: danger wording in the step forces the
+        // existing approval path. Flag off: no opinion, literal legacy.
+        const engineForceConfirm =
+          engineConnect.browserGate(
+            `${request.step.action} ${request.step.text ?? ''} ${request.page.controls?.[0]?.name ?? ''}`,
+          ) === 'confirm';
         const prepareConfirmation = async () => {
           const control = request.page.controls?.[0];
           const namedControl =
@@ -3325,7 +3338,7 @@ async function initializeApplication(
             ? { pageText: publicText(visible.slice(0, 20_000)) }
             : {};
         };
-        if (!verdict.confirm) {
+        if (!verdict.confirm && !engineForceConfirm) {
           if (verdict.basis.kind === 'read') return 'run';
           const basis = verdict.basis;
           const allowed = {
@@ -4142,6 +4155,7 @@ async function initializeApplication(
       attributeMediaUsage: ledger.attributeMediaUsage,
       ...(channelSettings ? { pair: channelSettings.pair } : {}),
       transport: messaging,
+      directReply: (input) => engineConnect.directReply(input),
       isRetirableScheduleConfirmation: approvals.isRetirableScheduleConfirmation,
       classifyRetiredReply: (reply, expired) =>
         ledger.forOwner(() => trust.classifyRetiredReply(reply, expired)),

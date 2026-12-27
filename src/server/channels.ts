@@ -166,6 +166,16 @@ interface ChannelOptions {
     replies: Array<{ text: string; replyToMessageId?: string; presentation?: ChannelPresentation }>;
     afterCommit?: () => Promise<void>;
   }>;
+  // New-engine direct reply (flag-gated in engine-connect.ts). Null
+  // means the existing submit path runs exactly as before. A reply
+  // is saved through the same saveReply/outbox path as task commands;
+  // a duplicate is marked submitted with nothing sent.
+  directReply?: (input: {
+    channel: string;
+    sender: string;
+    messageId: string;
+    text: string;
+  }) => Promise<{ kind: 'reply'; text: string } | { kind: 'duplicate' } | null>;
 }
 interface ChannelIdentity {
   provider: string;
@@ -1235,6 +1245,24 @@ export async function createChannels(pool: Pool, options: ChannelOptions) {
       (pending.provider_reply_id && !replyToMessageId)
         ? undefined
         : await options.answer?.(pending.text, channel, replyToMessageId).catch(() => undefined);
+    // Ask the new engine before the transaction so a slow local model
+    // never holds the inbox row lock. Only plain messages qualify:
+    // answers, attachments, replies and commands keep existing paths.
+    const engineReply =
+      options.directReply &&
+      !command &&
+      !answer &&
+      !pending.attachments?.length &&
+      !pending.provider_reply_id
+        ? await options
+            .directReply({
+              channel,
+              sender: pending.sender_id,
+              messageId: pending.source_id,
+              text: pending.text,
+            })
+            .catch(() => null)
+        : null;
     let afterCommit: (() => Promise<void>) | undefined;
     const replyTargetChanged = Symbol('reply target changed');
     const submitted = await transaction(async (client) => {
@@ -1310,6 +1338,26 @@ export async function createChannels(pool: Pool, options: ChannelOptions) {
           [row.source_id, ownerId, channel],
         );
         afterCommit = reply.afterCommit;
+        return true;
+      }
+      if (engineReply) {
+        if (engineReply.kind === 'reply') {
+          const threadId =
+            currentThread?.id ??
+            (options.activeThread
+              ? (await options.activeThread(client)).id
+              : ((
+                  await client.query(
+                    'SELECT id FROM threads WHERE owner_id=$1 AND archived_at IS NULL',
+                    [ownerId],
+                  )
+                ).rows[0]?.id ?? null));
+          await saveReply(client, row.source_id, threadId, { text: engineReply.text });
+        }
+        await client.query(
+          "UPDATE channel_inbox SET state='submitted',channel=$3 WHERE source_id=$1 AND owner_id=$2",
+          [row.source_id, ownerId, channel],
+        );
         return true;
       }
       const messageId = row.message_id ?? randomUUID();
