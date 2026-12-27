@@ -3,10 +3,18 @@
 # separate terms of service, privacy policy, and support
 # documentation.
 
-# This workflow checks out code, builds an image, performs a container image
-# scan with Anchore's Syft tool, and uploads the results to the GitHub Dependency
-# submission API.
-
+# This workflow checks out the code, builds an SBOM of the tree with Anchore's
+# Syft, keeps that SBOM as a build artifact, and submits the same inventory to
+# the GitHub Dependency submission API.
+#
+# What was wrong, because it decides what to check when this breaks again: this
+# workflow was pinned at sbom-action v0.11.0 and failed all 29 runs it ever had,
+# one per push to main. v0.11.0 installs no syft binary on a Node 24 runner, so
+# the scan died on ENOENT before it scanned anything, and the runs before that
+# uploaded an artifact the artifact service refused because of its name. No SBOM
+# and no dependency snapshot ever came out of it. The pin is now v0.24.4, which
+# declares node24, and the artifact name carries no file extension.
+#
 # For more information on the Anchore sbom-action usage
 # and parameters, see https://github.com/anchore/sbom-action. For more
 # information about the Anchore SBOM tool, Syft, see
@@ -16,6 +24,9 @@ name: Anchore Syft SBOM scan
 on:
   push:
     branches: ['main']
+  # A workflow that only a push to main can start cannot be tried, re-run or
+  # compared against a fix, which is part of how it stayed broken for 29 runs.
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -31,8 +42,28 @@ jobs:
       # Directory mode generates the SBOM from the tree. Building an image first would cost minutes
       # per run and produce an SBOM of the build rather than of what this repository declares.
       - name: Scan the directory and upload dependency results
-        uses: anchore/sbom-action@bb716408e75840bbb01e839347cd213767269d4a
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           path: '.'
-          artifact-name: image.spdx.json
+          format: spdx-json
+          # No dots in the name: the artifact service rejected the old one, and an artifact name is
+          # not a file name.
+          artifact-name: sbom-spdx-json
+          # The same document, written where the step below can read it. The action still uploads
+          # its own copy; this is the one this job checks.
+          output-file: sbom.spdx.json
           dependency-snapshot: true
+      # A green run has to mean something. An SBOM with no packages in it uploads and submits just
+      # as happily as a real one, and "success" would then say the scan ran when it did not.
+      - name: Say what the SBOM contains, and fail if it is empty
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const doc = JSON.parse(fs.readFileSync("sbom.spdx.json", "utf8"));
+            const packages = doc.packages || [];
+            if (!doc.spdxVersion) throw new Error("no spdxVersion: this is not an SPDX document");
+            if (packages.length === 0) throw new Error("the SBOM lists no packages, so nothing was scanned");
+            const line = `spdxVersion ${doc.spdxVersion}, ${packages.length} packages, ${(doc.relationships || []).length} relationships`;
+            console.log(line);
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `SBOM: ${line}\n`);
+          '
