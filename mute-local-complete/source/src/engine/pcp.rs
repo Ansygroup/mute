@@ -1,24 +1,36 @@
 //! Pirate Context Protocol (PCP) — original idea inside local Mute.
 //!
-//! Short-lived, revocable, read-only capability links into an
-//! allowlisted slice of Mute state, spoken MCP-style (tools/list,
-//! tools/call JSON-RPC). Sandbox/tool gate rules:
-//! - only allowlisted read tools; no memory/files/chat/channel
-//!   message bodies, no secrets, no private data;
-//! - links expire (max 1h) and can be revoked instantly; only a
-//!   hash of the token is stored, the token is shown once;
-//! - writes never run through a link: a write request becomes an
-//!   exact approval record, and only Ansy's local approval of that
-//!   exact action can execute it, once.
+//! Short-lived, revocable capability links into an allowlisted slice
+//! of Mute, spoken MCP-style (tools/list, tools/call JSON-RPC), so a
+//! partner agent (Instinct) and many worker agents can read, write
+//! (limited) and share one task queue without Telegram.
+//! Sandbox/tool gate rules:
+//! - read scopes: status/graph/channels/model/diagram/tasks —
+//!   allowlisted slices only; no memory/files/chat/channel bodies,
+//!   no secrets, no private data;
+//! - write scope: proposed limited edits + local messages. Edits
+//!   never run through a link: they become an exact approval record
+//!   and only Ansy's local approval executes them, once, with
+//!   rollback. Danger (Zero) is held, never executed;
+//! - queue scope: registered agents enqueue/claim/heartbeat/result
+//!   work items. One running item per agent, lease + heartbeat,
+//!   expired leases requeue, dependencies unlock only on done,
+//!   failed items requeue (bounded attempts). Queue writes touch
+//!   only the queue — never files, accounts, money or publishing;
+//! - links expire (max 1h) and revoke instantly; only a hash of
+//!   the token is stored, the token is shown once. Every use,
+//!   claim, result and edit is audited locally.
 
 use crate::engine::local_free::json_escape;
 
-pub const READ_TOOLS: &[(&str, &str)] = &[
-    ("mute.status", "Counts and scope only; no private bodies."),
-    ("mute.graph", "Core graph summary and route explanation."),
-    ("mute.channels", "WhatsApp/Telegram connection status only; no messages."),
-    ("mute.model", "Zero model status and measured accuracy."),
-    ("mute.diagram", "Diagram counts, drift line, preset/locale."),
+pub const READ_TOOLS: &[(&str, &str, &str)] = &[
+    ("mute.status", "status", "Counts and scope only; no private bodies."),
+    ("mute.graph", "graph", "Core graph summary and route explanation."),
+    ("mute.channels", "channels", "WhatsApp/Telegram connection status only; no messages."),
+    ("mute.model", "model", "Zero model status and measured accuracy."),
+    ("mute.diagram", "diagram", "Diagram counts, drift line, preset/locale."),
+    ("mute.tasks", "tasks", "PCP task queue + registered agents (shared work titles/results only)."),
+    ("mute.agents", "tasks", "Registered PCP agents, roles, heartbeat and current item."),
 ];
 pub const WRITE_TOOLS: &[(&str, &str)] = &[
     ("mute.task.create", "Propose creating one task. Never runs via link; exact local approval required, rollback available."),
@@ -27,6 +39,20 @@ pub const WRITE_TOOLS: &[(&str, &str)] = &[
     ("mute.diagram.label", "Propose renaming one diagram node label. Exact local approval required, rollback restores the prior patch."),
     ("mute.message.send", "Send a local PCP message to Mute (communication inside the sandbox only; nothing external, danger held)."),
     ("mute.message.list", "List local PCP messages only; no chat/channel/memory bodies."),
+];
+pub const QUEUE_TOOLS: &[(&str, &str)] = &[
+    ("mute.agent.register", "Register one worker agent on this link {name, role, capabilities}. Returns agent_id."),
+    ("mute.agent.heartbeat", "Agent heartbeat {agent_id, status}; keeps the agent visibly alive."),
+    ("mute.queue.enqueue", "Enqueue one shared work item {title, detail, role, depends_on, graph_node}. Zero reads it; danger/private held for approval."),
+    ("mute.queue.distribute", "Distribute many work items at once {titles:[...], role}; each becomes one queue item for a different agent."),
+    ("mute.queue.claim", "Claim the next ready item for {agent_id} (role-matched, dependencies done, one running per agent, lease)."),
+    ("mute.queue.heartbeat", "Extend the lease on a claimed item {agent_id, task_id}."),
+    ("mute.queue.result", "Report a result {agent_id, task_id, result, status:done|failed}; done unlocks dependents, failed requeues (bounded)."),
+    ("mute.queue.release", "Release a claimed item back to the queue {agent_id, task_id}."),
+];
+
+pub const SCOPES: &[&str] = &[
+    "status", "graph", "channels", "model", "diagram", "tasks", "write", "queue",
 ];
 
 /// A proposed limited edit. Never free writing: allowlisted kinds,
@@ -72,26 +98,64 @@ pub struct PcpAudit {
     pub result: String,
 }
 
+/// One registered worker agent, bound to the link that created it.
+/// Many agents share the queue; each holds at most one running item.
+#[derive(Clone, Debug, Default)]
+pub struct PcpAgent {
+    pub id: u64,
+    pub link_id: u64,
+    pub name: String,
+    pub role: String,
+    pub capabilities: String,
+    pub status: String, // idle|working|stale (derived on read)
+    pub current_task: u64,
+    pub done_count: u64,
+    pub registered_at: u64,
+    pub last_heartbeat: u64,
+}
+
+/// One shared work item in the PCP queue. Dependencies are queue
+/// ids; graph_node ties the item to the core graph / Swarm unit.
+#[derive(Clone, Debug, Default)]
+pub struct PcpQueueItem {
+    pub id: u64,
+    pub title: String,
+    pub detail: String,
+    pub role: String,
+    pub graph_node: String,
+    pub depends_on: Vec<u64>,
+    pub status: String, // queued|claimed|done|failed|held|cancelled
+    pub claimed_by: u64,
+    pub lease_expires: u64,
+    pub attempts: u64,
+    pub result: String,
+    pub zero_route: String,
+    pub zero_intent: String,
+    pub created_by_link: u64,
+    pub created_at: u64,
+    pub updated_at: u64,
+}
+
 pub fn valid_scope(s: &str) -> Option<&'static str> {
-    match s {
-        "status" => Some("status"),
-        "graph" => Some("graph"),
-        "channels" => Some("channels"),
-        "model" => Some("model"),
-        "diagram" => Some("diagram"),
-        _ => None,
-    }
+    SCOPES.iter().copied().find(|x| *x == s)
 }
 
 pub fn tool_scope(tool: &str) -> Option<&'static str> {
-    match tool {
-        "mute.status" => Some("status"),
-        "mute.graph" => Some("graph"),
-        "mute.channels" => Some("channels"),
-        "mute.model" => Some("model"),
-        "mute.diagram" => Some("diagram"),
-        _ => None,
+    READ_TOOLS.iter().find(|(n, _, _)| *n == tool).map(|(_, s, _)| *s)
+}
+
+/// Scope a tool needs: read slice, "write", or "queue".
+pub fn required_scope(tool: &str) -> Option<&'static str> {
+    if let Some(s) = tool_scope(tool) {
+        return Some(s);
     }
+    if WRITE_TOOLS.iter().any(|(n, _)| *n == tool) {
+        return Some("write");
+    }
+    if QUEUE_TOOLS.iter().any(|(n, _)| *n == tool) {
+        return Some("queue");
+    }
+    None
 }
 
 /// FNV-1a 64 over token + salt label. Storage hash only; the link
@@ -125,17 +189,27 @@ fn js(s: &str) -> String {
 }
 
 pub fn tools_list_json(scopes: &[String]) -> String {
+    let has = |s: &str| scopes.iter().any(|x| x == s);
     let mut tools: Vec<String> = READ_TOOLS
         .iter()
-        .filter(|(name, _)| tool_scope(name).map(|s| scopes.iter().any(|x| x == s)).unwrap_or(false))
-        .map(|(name, desc)| format!(
-            "{{\"name\":{},\"description\":{},\"readOnly\":true,\"inputSchema\":{{\"type\":\"object\",\"properties\":{{}}}}}}",
-            js(name), js(desc)))
+        .filter(|(_, scope, _)| has(scope))
+        .map(|(name, scope, desc)| format!(
+            "{{\"name\":{},\"description\":{},\"scope\":{},\"readOnly\":true,\"inputSchema\":{{\"type\":\"object\",\"properties\":{{}}}}}}",
+            js(name), js(desc), js(scope)))
         .collect();
-    for (name, desc) in WRITE_TOOLS {
-        tools.push(format!(
-            "{{\"name\":{},\"description\":{},\"readOnly\":false,\"approvalRequired\":true,\"inputSchema\":{{\"type\":\"object\",\"properties\":{{\"title\":{{\"type\":\"string\"}}}},\"required\":[\"title\"]}}}}",
-            js(name), js(desc)));
+    if has("write") {
+        for (name, desc) in WRITE_TOOLS {
+            tools.push(format!(
+                "{{\"name\":{},\"description\":{},\"scope\":\"write\",\"readOnly\":false,\"approvalRequired\":true,\"inputSchema\":{{\"type\":\"object\",\"properties\":{{\"title\":{{\"type\":\"string\"}}}},\"required\":[\"title\"]}}}}",
+                js(name), js(desc)));
+        }
+    }
+    if has("queue") {
+        for (name, desc) in QUEUE_TOOLS {
+            tools.push(format!(
+                "{{\"name\":{},\"description\":{},\"scope\":\"queue\",\"readOnly\":false,\"inputSchema\":{{\"type\":\"object\",\"properties\":{{\"agent_id\":{{\"type\":\"integer\"}},\"task_id\":{{\"type\":\"integer\"}},\"title\":{{\"type\":\"string\"}}}}}}}}",
+                js(name), js(desc)));
+        }
     }
     format!("{{\"tools\":[{}]}}", tools.join(","))
 }
@@ -150,6 +224,36 @@ pub fn writes_json(writes: &[PcpWrite], messages: &[PcpMessage]) -> String {
     format!("{{\"writes\":[{}],\"messages\":[{}]}}", ws.join(","), ms.join(","))
 }
 
+pub fn agent_json(a: &PcpAgent, now: u64) -> String {
+    let stale = now.saturating_sub(a.last_heartbeat) > 180;
+    format!(
+        "{{\"id\":{},\"link_id\":{},\"name\":{},\"role\":{},\"capabilities\":{},\"status\":{},\"current_task\":{},\"done_count\":{},\"registered_at\":{},\"last_heartbeat\":{},\"stale\":{}}}",
+        a.id, a.link_id, js(&a.name), js(&a.role), js(&a.capabilities),
+        js(if stale && a.current_task == 0 { "stale" } else { &a.status }),
+        a.current_task, a.done_count, a.registered_at, a.last_heartbeat, stale)
+}
+
+pub fn queue_item_json(q: &PcpQueueItem) -> String {
+    format!(
+        "{{\"id\":{},\"title\":{},\"detail\":{},\"role\":{},\"graph_node\":{},\"depends_on\":[{}],\"status\":{},\"claimed_by\":{},\"lease_expires\":{},\"attempts\":{},\"result\":{},\"zero_route\":{},\"zero_intent\":{},\"created_by_link\":{},\"created_at\":{},\"updated_at\":{}}}",
+        q.id, js(&q.title), js(&q.detail), js(&q.role), js(&q.graph_node),
+        q.depends_on.iter().map(|d| d.to_string()).collect::<Vec<_>>().join(","),
+        js(&q.status), q.claimed_by, q.lease_expires, q.attempts, js(&q.result),
+        js(&q.zero_route), js(&q.zero_intent), q.created_by_link, q.created_at, q.updated_at)
+}
+
+/// Queue + agents snapshot: shared work only (titles/results agents
+/// put in the queue), never memory/files/chat/channel bodies.
+pub fn queue_json(items: &[PcpQueueItem], agents: &[PcpAgent], now: u64) -> String {
+    let count = |s: &str| items.iter().filter(|q| q.status == s).count();
+    format!(
+        "{{\"queue\":[{}],\"agents\":[{}],\"counts\":{{\"queued\":{},\"claimed\":{},\"done\":{},\"failed\":{},\"held\":{},\"cancelled\":{},\"agents\":{}}}}}",
+        items.iter().map(queue_item_json).collect::<Vec<_>>().join(","),
+        agents.iter().map(|a| agent_json(a, now)).collect::<Vec<_>>().join(","),
+        count("queued"), count("claimed"), count("done"), count("failed"),
+        count("held"), count("cancelled"), agents.len())
+}
+
 pub fn links_json(links: &[PcpLink], audit: &[PcpAudit], now: u64) -> String {
     let ls: Vec<String> = links.iter().map(|l| format!(
         "{{\"id\":{},\"label\":{},\"scopes\":[{}],\"created_at\":{},\"expires_at\":{},\"expired\":{},\"revoked\":{},\"uses\":{},\"token\":\"shown once at creation; only hash stored\"}}",
@@ -160,6 +264,6 @@ pub fn links_json(links: &[PcpLink], audit: &[PcpAudit], now: u64) -> String {
         "{{\"at\":{},\"link_id\":{},\"tool\":{},\"result\":{}}}",
         a.at, a.link_id, js(&a.tool), js(&a.result))).collect();
     format!(
-        "{{\"ok\":true,\"protocol\":\"PCP (Pirate Context Protocol), MCP-style tools over short-lived revocable read-only links\",\"rules\":[\"allowlisted read tools only\",\"no memory/files/chat/channel bodies\",\"no secrets or private data\",\"writes become exact approvals and never run via link\",\"links expire within 1 hour and revoke instantly\"],\"links\":[{}],\"audit\":[{}]}}",
+        "{{\"ok\":true,\"protocol\":\"PCP (Pirate Context Protocol), MCP-style tools over short-lived revocable scoped links\",\"rules\":[\"read scopes are allowlisted slices only\",\"no memory/files/chat/channel bodies\",\"no secrets or private data\",\"write scope proposes limited edits; exact local approval executes once, rollback reverses\",\"queue scope: registered agents claim one item each with lease+heartbeat; danger held\",\"links expire within 1 hour and revoke instantly\"],\"links\":[{}],\"audit\":[{}]}}",
         ls.join(","), au.join(","))
 }

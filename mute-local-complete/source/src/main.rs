@@ -22,7 +22,7 @@ use engine::model::{Model, ModelReply, StandInModel};
 use engine::providers::{default_catalog, ProviderRegistry};
 use engine::router::Route;
 use engine::swarm;
-use engine::pcp::{self, PcpAudit, PcpLink, PcpMessage, PcpWrite};
+use engine::pcp::{self, PcpAgent, PcpAudit, PcpLink, PcpMessage, PcpQueueItem, PcpWrite};
 use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
@@ -213,12 +213,15 @@ struct AppState {
     /// No secrets, no external sending; see engine::channels.
     channel_setup: std::collections::HashMap<String, String>,
     channel_messages: Vec<ChannelMessage>,
-    /// PCP: short-lived revocable read-only links + audit + exact
-    /// write approvals. Token hashes only, never token values.
+    /// PCP: short-lived revocable scoped links (read/write/queue)
+    /// + audit + exact write approvals + registered agents + shared
+    /// task queue. Token hashes only, never token values.
     pcp_links: Vec<PcpLink>,
     pcp_audit: Vec<PcpAudit>,
     pcp_writes: Vec<PcpWrite>,
     pcp_messages: Vec<PcpMessage>,
+    pcp_agents: Vec<PcpAgent>,
+    pcp_queue: Vec<PcpQueueItem>,
 }
 
 fn enc(s: &str) -> String {
@@ -252,6 +255,37 @@ fn json_u64(body: &str, field: &str) -> Option<u64> {
     let rest = body[body.find(&needle)? + needle.len()..].trim_start().strip_prefix(':')?.trim_start();
     let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
     digits.parse().ok()
+}
+/// String array field, e.g. "titles":["a","b"] (bounded, local JSON).
+fn json_string_array(body: &str, field: &str) -> Vec<String> {
+    let needle = format!("\"{field}\"");
+    let Some(at) = body.find(&needle) else { return Vec::new() };
+    let rest = &body[at + needle.len()..];
+    let (Some(a), Some(b)) = (rest.find('['), rest.find(']')) else { return Vec::new() };
+    if b < a { return Vec::new() }
+    let inner = &rest[a + 1..b];
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut in_str = false;
+    let mut esc = false;
+    for c in inner.chars() {
+        if in_str {
+            if esc { cur.push(match c { 'n' => '\n', 't' => '\t', 'r' => '\r', other => other }); esc = false; }
+            else if c == '\\' { esc = true; }
+            else if c == '"' { in_str = false; out.push(std::mem::take(&mut cur)); if out.len() >= 100 { break } }
+            else { cur.push(c); }
+        } else if c == '"' { in_str = true; }
+    }
+    out
+}
+/// Integer array field, e.g. "depends_on":[3,4] (bounded).
+fn json_u64_array(body: &str, field: &str) -> Vec<u64> {
+    let needle = format!("\"{field}\"");
+    let Some(at) = body.find(&needle) else { return Vec::new() };
+    let rest = &body[at + needle.len()..];
+    let (Some(a), Some(b)) = (rest.find('['), rest.find(']')) else { return Vec::new() };
+    if b < a { return Vec::new() }
+    rest[a + 1..b].split(',').filter_map(|x| x.trim().parse().ok()).take(50).collect()
 }
 
 impl AppState {
@@ -326,6 +360,28 @@ impl AppState {
                             link_id: link_id.parse().unwrap_or(0), text: dec(text),
                             status: dec(status), zero_route: dec(route), zero_intent: dec(intent) });
                     }
+                    ["pcp_agent", id, link_id, name, role, caps, status, current, done, registered, heartbeat] => {
+                        st.pcp_agents.push(PcpAgent { id: id.parse().unwrap_or(0),
+                            link_id: link_id.parse().unwrap_or(0), name: dec(name),
+                            role: dec(role), capabilities: dec(caps), status: dec(status),
+                            current_task: current.parse().unwrap_or(0),
+                            done_count: done.parse().unwrap_or(0),
+                            registered_at: registered.parse().unwrap_or(0),
+                            last_heartbeat: heartbeat.parse().unwrap_or(0) });
+                    }
+                    ["pcp_queue", id, title, detail, role, node, deps, status, claimed, lease, attempts, result, route, intent, link, created, updated] => {
+                        st.pcp_queue.push(PcpQueueItem { id: id.parse().unwrap_or(0),
+                            title: dec(title), detail: dec(detail), role: dec(role),
+                            graph_node: dec(node),
+                            depends_on: dec(deps).split(',').filter_map(|x| x.parse().ok()).collect(),
+                            status: dec(status), claimed_by: claimed.parse().unwrap_or(0),
+                            lease_expires: lease.parse().unwrap_or(0),
+                            attempts: attempts.parse().unwrap_or(0), result: dec(result),
+                            zero_route: dec(route), zero_intent: dec(intent),
+                            created_by_link: link.parse().unwrap_or(0),
+                            created_at: created.parse().unwrap_or(0),
+                            updated_at: updated.parse().unwrap_or(0) });
+                    }
                     _ => {}
                 }
             }
@@ -373,6 +429,18 @@ impl AppState {
         for m in self.pcp_messages.iter().rev().take(200).collect::<Vec<_>>().into_iter().rev() {
             out.push_str(&format!("pcp_msg\t{}\t{}\t{}\t{}\t{}\t{}\n",
                 m.id, m.link_id, enc(&m.status), enc(&m.zero_route), enc(&m.zero_intent), enc(&m.text)));
+        }
+        for a in &self.pcp_agents {
+            out.push_str(&format!("pcp_agent\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+                a.id, a.link_id, enc(&a.name), enc(&a.role), enc(&a.capabilities),
+                enc(&a.status), a.current_task, a.done_count, a.registered_at, a.last_heartbeat));
+        }
+        for q in &self.pcp_queue {
+            out.push_str(&format!("pcp_queue\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+                q.id, enc(&q.title), enc(&q.detail), enc(&q.role), enc(&q.graph_node),
+                enc(&q.depends_on.iter().map(|d| d.to_string()).collect::<Vec<_>>().join(",")),
+                enc(&q.status), q.claimed_by, q.lease_expires, q.attempts, enc(&q.result),
+                enc(&q.zero_route), enc(&q.zero_intent), q.created_by_link, q.created_at, q.updated_at));
         }
         if let Some(parent) = self.path.parent() { let _ = std::fs::create_dir_all(parent); }
         let tmp = self.path.with_extension("tmp");
@@ -677,10 +745,14 @@ fn pcp_snapshot(state: &AppState, engine: &Engine, experts: &Experts, scopes: &[
                 js(&diagram_extra::drift_line(&engine.graph, &state.diagram_baseline)),
                 js(diagram_extra::valid_preset(&state.diagram_preset)),
                 js(if state.diagram_locale.is_empty() { "en" } else { &state.diagram_locale }))),
+            "tasks" => parts.push(format!(
+                "\"tasks\":{{\"graph_summary\":{},\"work\":{}}}",
+                js(&engine.graph.summary()),
+                pcp::queue_json(&state.pcp_queue, &state.pcp_agents, now_secs()))),
             _ => {}
         }
     }
-    format!("{{\"ok\":true,\"protocol\":\"PCP read-only\",{}}}", parts.join(","))
+    format!("{{\"ok\":true,\"protocol\":\"PCP scoped read/write/queue\",{}}}", parts.join(","))
 }
 
 /// Resolve a PCP token: hash match, not revoked, not expired.
@@ -708,6 +780,59 @@ fn pcp_authorize(state: &mut AppState, token: &str, tool: &str) -> Result<usize,
     });
     state.save();
     result
+}
+
+/// Requeue items whose lease expired (fallen/silent agent): the
+/// item returns to the queue, the agent frees up, audit records it.
+fn pcp_requeue_expired(state: &mut AppState) {
+    let now = now_secs();
+    let expired: Vec<(u64, u64)> = state.pcp_queue.iter()
+        .filter(|q| q.status == "claimed" && q.lease_expires > 0 && now >= q.lease_expires)
+        .map(|q| (q.id, q.claimed_by)).collect();
+    for (qid, agent_id) in expired {
+        if let Some(q) = state.pcp_queue.iter_mut().find(|q| q.id == qid) {
+            q.status = "queued".into(); q.claimed_by = 0; q.lease_expires = 0; q.updated_at = now;
+        }
+        if let Some(a) = state.pcp_agents.iter_mut().find(|a| a.id == agent_id && a.current_task == qid) {
+            a.current_task = 0; a.status = "idle".into();
+        }
+        state.pcp_audit.push(PcpAudit { at: now, link_id: 0,
+            tool: "mute.queue.claim".into(),
+            result: format!("lease expired, item #{qid} requeued") });
+    }
+}
+
+/// Enqueue one shared work item. Zero reads it first: danger or
+/// private work is held for exact approval, never queued freely.
+/// Returns the item id.
+fn pcp_enqueue(state: &mut AppState, experts: &Experts, link_id: u64,
+               title: &str, detail: &str, role: &str, graph_node: &str,
+               depends_on: Vec<u64>) -> u64 {
+    let decision = experts.decide(title);
+    let held = decision.danger || decision.private;
+    let id = state.id();
+    let now = now_secs();
+    if held {
+        let aid = state.id();
+        state.approvals.push(Approval { id: aid, text: title.trim().into(),
+            status: "held — PCP queue danger/private, not queued".into() });
+    }
+    state.pcp_queue.push(PcpQueueItem {
+        id, title: title.trim().chars().take(300).collect(),
+        detail: detail.trim().chars().take(2000).collect(),
+        role: if role.trim().is_empty() { "any".into() } else { role.trim().chars().take(60).collect() },
+        graph_node: if graph_node.trim().is_empty() { "kernel".into() } else { graph_node.trim().chars().take(80).collect() },
+        depends_on,
+        status: if held { "held".into() } else { "queued".into() },
+        zero_route: decision.route.to_string(),
+        zero_intent: decision.intent.to_string(),
+        created_by_link: link_id, created_at: now, updated_at: now,
+        ..Default::default()
+    });
+    state.pcp_audit.push(PcpAudit { at: now, link_id,
+        tool: "mute.queue.enqueue".into(),
+        result: format!("item #{id} {}", if held { "held for exact approval" } else { "queued" }) });
+    id
 }
 
 fn handle_message(engine: &mut Engine, state: &mut AppState, experts: &Experts, body: &str) -> (u16, String) {
@@ -1160,15 +1285,17 @@ fn handle_conn(mut stream: TcpStream, shared: &Mutex<(Engine, AppState, Experts)
         respond(&mut stream, 200, "application/json; charset=utf-8",
             format!("{{\"ok\":true,\"sent\":false,\"blocked\":\"not connected: no external send without Ansy completing official setup and a verified adapter\",\"channels\":{}}}", channels_json(state)).as_bytes());
     } else if method == "GET" && clean_path == "/api/pcp" {
+        pcp_requeue_expired(state);
         let mut json = pcp::links_json(&state.pcp_links, &state.pcp_audit, now_secs());
         let extra = pcp::writes_json(&state.pcp_writes, &state.pcp_messages);
-        json.insert_str(1, &format!("\"detail\":{},", extra));
+        let work = pcp::queue_json(&state.pcp_queue, &state.pcp_agents, now_secs());
+        json.insert_str(1, &format!("\"detail\":{},\"work\":{},", extra, work));
         respond(&mut stream, 200, "application/json; charset=utf-8", json.as_bytes());
     } else if method == "POST" && clean_path == "/api/pcp/links" {
         let label = json_string_field(&body_text, "label").unwrap_or_else(|| "PCP link".into());
         let ttl = json_u64(&body_text, "ttl_seconds").unwrap_or(300).clamp(30, 3600);
         let mut scopes: Vec<String> = Vec::new();
-        for name in ["status", "graph", "channels", "model", "diagram"] {
+        for name in pcp::SCOPES {
             if body_text.contains(&format!("\"{name}\"")) { scopes.push(name.to_string()); }
         }
         if scopes.is_empty() { scopes.push("status".into()); }
@@ -1182,7 +1309,7 @@ fn handle_conn(mut stream: TcpStream, shared: &Mutex<(Engine, AppState, Experts)
         state.pcp_audit.push(PcpAudit { at: now, link_id: id, tool: "link.create".into(), result: "created".into() });
         state.save();
         respond(&mut stream, 200, "application/json; charset=utf-8",
-            format!("{{\"ok\":true,\"id\":{},\"token\":{},\"url_path\":{},\"expires_at\":{},\"ttl_seconds\":{},\"scopes\":[{}],\"note\":\"Shown once. Read-only, short-lived, revocable. Only the hash is stored.\"}}",
+            format!("{{\"ok\":true,\"id\":{},\"token\":{},\"url_path\":{},\"expires_at\":{},\"ttl_seconds\":{},\"scopes\":[{}],\"note\":\"Shown once. Scoped read/write/queue, short-lived, revocable. Only the hash is stored.\"}}",
                 id, js(&token), js(&format!("/pcp/{token}")), now + ttl, ttl,
                 scopes.iter().map(|x| js(x)).collect::<Vec<_>>().join(",")).as_bytes());
     } else if method == "POST" && clean_path == "/api/pcp/revoke" {
@@ -1193,6 +1320,84 @@ fn handle_conn(mut stream: TcpStream, shared: &Mutex<(Engine, AppState, Experts)
         }
         respond(&mut stream, 200, "application/json; charset=utf-8",
             pcp::links_json(&state.pcp_links, &state.pcp_audit, now_secs()).as_bytes());
+    } else if method == "POST" && clean_path.starts_with("/api/pcp/queue/") {
+        // Local queue management: enqueue/distribute work for many
+        // agents, approve held items exactly, cancel, or roll a
+        // result back to queued. Queue only; nothing external.
+        pcp_requeue_expired(state);
+        let action = clean_path.trim_start_matches("/api/pcp/queue/").to_string();
+        let mut note = String::new();
+        match action.as_str() {
+            "enqueue" => {
+                let title = json_string_field(&body_text, "title").unwrap_or_default();
+                if title.trim().is_empty() || title.len() > 500 {
+                    respond(&mut stream, 400, "application/json", b"{\"error\":\"title is required\"}");
+                    return;
+                }
+                let role = json_string_field(&body_text, "role").unwrap_or_else(|| "any".into());
+                let id = pcp_enqueue(state, experts, 0, &title, "", &role, "kernel",
+                    json_u64_array(&body_text, "depends_on"));
+                note = format!("enqueued item #{id}");
+            }
+            "distribute" => {
+                // Swarm/graph units become queue items with the same
+                // dependencies, so many agents each take one unit.
+                let units = swarm_units(state);
+                let mut ids: std::collections::HashMap<String, u64> = std::collections::HashMap::new();
+                let mut made = 0usize;
+                for u in &units {
+                    let deps: Vec<u64> = u.deps.iter().filter_map(|d| ids.get(d).copied()).collect();
+                    let title = format!("Swarm work: {} ({})", u.label, u.kind);
+                    let detail = format!("graph unit {} deps [{}]", u.id, u.deps.join(","));
+                    let id = pcp_enqueue(state, experts, 0, &title, &detail, "any", &u.id, deps);
+                    ids.insert(u.id.clone(), id);
+                    made += 1;
+                }
+                note = format!("distributed {made} swarm/graph units to the PCP queue");
+            }
+            "approve" | "cancel" | "requeue" => {
+                let qid = json_u64(&body_text, "id").unwrap_or(0);
+                let now = now_secs();
+                let mut done = false;
+                if let Some(q) = state.pcp_queue.iter_mut().find(|q| q.id == qid) {
+                    match action.as_str() {
+                        "approve" if q.status == "held" => { q.status = "queued".into(); done = true; }
+                        "cancel" if matches!(q.status.as_str(), "queued" | "held" | "claimed") => {
+                            let agent_id = q.claimed_by;
+                            q.status = "cancelled".into(); q.claimed_by = 0; q.lease_expires = 0; done = true;
+                            if let Some(a) = state.pcp_agents.iter_mut().find(|a| a.id == agent_id && a.current_task == qid) {
+                                a.current_task = 0; a.status = "idle".into();
+                            }
+                        }
+                        // Rollback: a done/failed result returns to queued.
+                        "requeue" if matches!(q.status.as_str(), "done" | "failed" | "claimed") => {
+                            let agent_id = q.claimed_by;
+                            q.status = "queued".into(); q.claimed_by = 0; q.lease_expires = 0;
+                            q.result.clear(); done = true;
+                            if let Some(a) = state.pcp_agents.iter_mut().find(|a| a.id == agent_id && a.current_task == qid) {
+                                a.current_task = 0; a.status = "idle".into();
+                            }
+                        }
+                        _ => {}
+                    }
+                    if done { q.updated_at = now; }
+                }
+                state.pcp_audit.push(PcpAudit { at: now, link_id: 0,
+                    tool: format!("queue.{action}"),
+                    result: format!("item #{qid} {}", if done { "done" } else { "no-op" }) });
+                note = format!("{action} item #{qid}: {}", if done { "done" } else { "no-op" });
+            }
+            _ => {
+                respond(&mut stream, 400, "application/json", b"{\"error\":\"queue action must be enqueue|distribute|approve|cancel|requeue\"}");
+                return;
+            }
+        }
+        state.save();
+        sync_graph(engine, state);
+        respond(&mut stream, 200, "application/json; charset=utf-8",
+            format!("{{\"ok\":true,\"note\":{},\"graph_summary\":{},\"work\":{}}}",
+                js(&note), js(&engine.graph.summary()),
+                pcp::queue_json(&state.pcp_queue, &state.pcp_agents, now_secs())).as_bytes());
     } else if method == "POST" && (clean_path == "/api/pcp/write/approve" || clean_path == "/api/pcp/write/rollback" || clean_path == "/api/pcp/write/reject") {
         // Exact local approval/rollback: only Ansy in the local UI,
         // each proposed edit executes once and reverses once.
@@ -1293,7 +1498,18 @@ fn handle_conn(mut stream: TcpStream, shared: &Mutex<(Engine, AppState, Experts)
                             format!("{{\"jsonrpc\":\"2.0\",\"result\":{}}}", pcp::tools_list_json(&scopes)).as_bytes());
                     } else if rpc_method == "tools/call" {
                         let name = json_string_field(&body_text, "name").unwrap_or_default();
-                        if name == "mute.message.send" {
+                        if pcp::required_scope(&name).is_none() {
+                            respond(&mut stream, 400, "application/json",
+                                format!("{{\"error\":{}}}", js(&format!("tool {name} is not in the PCP allowlist"))).as_bytes());
+                        } else if !scopes.iter().any(|x| x == pcp::required_scope(&name).unwrap()) {
+                            let scope = pcp::required_scope(&name).unwrap();
+                            state.pcp_audit.push(PcpAudit { at: now_secs(),
+                                link_id: state.pcp_links[idx].id, tool: name.clone(),
+                                result: format!("scope {scope} not granted") });
+                            state.save();
+                            respond(&mut stream, 400, "application/json",
+                                format!("{{\"error\":{}}}", js(&format!("scope {scope} not granted to this PCP link"))).as_bytes());
+                        } else if name == "mute.message.send" {
                             // Communication inside the PCP sandbox only:
                             // local message, Zero reads it, danger held,
                             // nothing external (no Telegram/WhatsApp).
@@ -1322,6 +1538,218 @@ fn handle_conn(mut stream: TcpStream, shared: &Mutex<(Engine, AppState, Experts)
                         } else if name == "mute.message.list" {
                             respond(&mut stream, 200, "application/json; charset=utf-8",
                                 format!("{{\"jsonrpc\":\"2.0\",\"result\":{}}}", pcp::writes_json(&[], &state.pcp_messages)).as_bytes());
+                        } else if name.starts_with("mute.agent.") || name.starts_with("mute.queue.") {
+                            // Shared task queue for many agents: register,
+                            // distribute, claim (lease), heartbeat, result.
+                            // Queue scope only; one running item per agent;
+                            // danger/private held by Zero at enqueue.
+                            pcp_requeue_expired(state);
+                            let link_id = state.pcp_links[idx].id;
+                            let args = body_text.split("\"arguments\"").nth(1).unwrap_or(&body_text).to_string();
+                            let now = now_secs();
+                            let mut reply = String::new();
+                            let mut error = String::new();
+                            match name.as_str() {
+                                "mute.agent.register" => {
+                                    let aname = json_string_field(&args, "name").unwrap_or_default();
+                                    let role = json_string_field(&args, "role").unwrap_or_else(|| "any".into());
+                                    let caps = json_string_field(&args, "capabilities").unwrap_or_default();
+                                    if aname.trim().is_empty() || aname.len() > 80 {
+                                        error = "agent name is required (max 80 bytes)".into();
+                                    } else if state.pcp_agents.iter().filter(|a| a.link_id == link_id).count() >= 64 {
+                                        error = "agent limit for this link (64)".into();
+                                    } else {
+                                        let aid = state.id();
+                                        state.pcp_agents.push(PcpAgent {
+                                            id: aid, link_id,
+                                            name: aname.trim().to_string(),
+                                            role: if role.trim().is_empty() { "any".into() } else { role.trim().chars().take(60).collect() },
+                                            capabilities: caps.trim().chars().take(300).collect(),
+                                            status: "idle".into(),
+                                            registered_at: now, last_heartbeat: now,
+                                            ..Default::default() });
+                                        state.pcp_audit.push(PcpAudit { at: now, link_id,
+                                            tool: name.clone(), result: format!("agent #{aid} registered") });
+                                        reply = format!("{{\"agent_id\":{},\"note\":\"Registered. Claim one item at a time; heartbeat keeps you alive.\"}}", aid);
+                                    }
+                                }
+                                "mute.agent.heartbeat" => {
+                                    let aid = json_u64(&args, "agent_id").unwrap_or(0);
+                                    let st = json_string_field(&args, "status").unwrap_or_else(|| "idle".into());
+                                    match state.pcp_agents.iter_mut().find(|a| a.id == aid && a.link_id == link_id) {
+                                        Some(a) => {
+                                            a.last_heartbeat = now;
+                                            if a.current_task == 0 && matches!(st.as_str(), "idle" | "working") {
+                                                a.status = st.clone();
+                                            }
+                                            reply = format!("{{\"agent\":{}}}", pcp::agent_json(a, now));
+                                        }
+                                        None => error = "agent_id not registered on this link".into(),
+                                    }
+                                }
+                                "mute.queue.enqueue" => {
+                                    let title = json_string_field(&args, "title").unwrap_or_default();
+                                    if title.trim().is_empty() || title.len() > 500 {
+                                        error = "title is required (max 500 bytes)".into();
+                                    } else {
+                                        let detail = json_string_field(&args, "detail").unwrap_or_default();
+                                        let role = json_string_field(&args, "role").unwrap_or_else(|| "any".into());
+                                        let node = json_string_field(&args, "graph_node").unwrap_or_else(|| "kernel".into());
+                                        let qid = pcp_enqueue(state, experts, link_id, &title, &detail, &role, &node,
+                                            json_u64_array(&args, "depends_on"));
+                                        let q = state.pcp_queue.iter().find(|q| q.id == qid).unwrap();
+                                        reply = format!("{{\"item\":{}}}", pcp::queue_item_json(q));
+                                    }
+                                }
+                                "mute.queue.distribute" => {
+                                    let titles = json_string_array(&args, "titles");
+                                    let role = json_string_field(&args, "role").unwrap_or_else(|| "any".into());
+                                    if titles.is_empty() || titles.len() > 50 {
+                                        error = "titles array is required (1-50 items)".into();
+                                    } else {
+                                        let mut ids = Vec::new();
+                                        for t in &titles {
+                                            if !t.trim().is_empty() && t.len() <= 500 {
+                                                ids.push(pcp_enqueue(state, experts, link_id, t, "", &role, "kernel", Vec::new()));
+                                            }
+                                        }
+                                        reply = format!("{{\"distributed\":{},\"item_ids\":[{}],\"note\":\"Each item is claimable by a different agent.\"}}",
+                                            ids.len(), ids.iter().map(|i| i.to_string()).collect::<Vec<_>>().join(","));
+                                    }
+                                }
+                                "mute.queue.claim" => {
+                                    let aid = json_u64(&args, "agent_id").unwrap_or(0);
+                                    let lease = json_u64(&args, "lease_seconds").unwrap_or(120).clamp(1, 600);
+                                    let agent = state.pcp_agents.iter().find(|a| a.id == aid && a.link_id == link_id).cloned();
+                                    match agent {
+                                        None => error = "agent_id not registered on this link".into(),
+                                        Some(a) if a.current_task != 0 => {
+                                            error = format!("agent already holds item #{}; finish or release it first", a.current_task);
+                                        }
+                                        Some(a) => {
+                                            let done_ids: std::collections::HashSet<u64> = state.pcp_queue.iter()
+                                                .filter(|q| q.status == "done").map(|q| q.id).collect();
+                                            let ready = state.pcp_queue.iter().position(|q|
+                                                q.status == "queued"
+                                                && q.depends_on.iter().all(|d| done_ids.contains(d))
+                                                && (q.role == "any" || q.role == a.role
+                                                    || a.capabilities.split(|c: char| c == ',' || c.is_whitespace()).any(|c| c == q.role)));
+                                            match ready {
+                                                Some(pos) => {
+                                                    let qid = state.pcp_queue[pos].id;
+                                                    {
+                                                        let q = &mut state.pcp_queue[pos];
+                                                        q.status = "claimed".into();
+                                                        q.claimed_by = aid;
+                                                        q.lease_expires = now + lease;
+                                                        q.attempts += 1;
+                                                        q.updated_at = now;
+                                                    }
+                                                    if let Some(ag) = state.pcp_agents.iter_mut().find(|x| x.id == aid) {
+                                                        ag.current_task = qid;
+                                                        ag.status = "working".into();
+                                                        ag.last_heartbeat = now;
+                                                    }
+                                                    state.pcp_audit.push(PcpAudit { at: now, link_id,
+                                                        tool: name.clone(),
+                                                        result: format!("agent #{aid} claimed item #{qid} (lease {lease}s)") });
+                                                    let q = state.pcp_queue.iter().find(|q| q.id == qid).unwrap();
+                                                    reply = format!("{{\"claimed\":true,\"item\":{},\"graph_summary\":{}}}",
+                                                        pcp::queue_item_json(q), js(&engine.graph.summary()));
+                                                }
+                                                None => reply = "{\"claimed\":false,\"note\":\"No ready item for this agent role (dependencies or role).\"}".into(),
+                                            }
+                                        }
+                                    }
+                                }
+                                "mute.queue.heartbeat" => {
+                                    let aid = json_u64(&args, "agent_id").unwrap_or(0);
+                                    let qid = json_u64(&args, "task_id").unwrap_or(0);
+                                    let lease = json_u64(&args, "lease_seconds").unwrap_or(120).clamp(1, 600);
+                                    match state.pcp_queue.iter_mut().find(|q| q.id == qid && q.status == "claimed" && q.claimed_by == aid) {
+                                        Some(q) => {
+                                            q.lease_expires = now + lease;
+                                            q.updated_at = now;
+                                            if let Some(ag) = state.pcp_agents.iter_mut().find(|x| x.id == aid && x.link_id == link_id) {
+                                                ag.last_heartbeat = now;
+                                            }
+                                            reply = format!("{{\"ok\":true,\"task_id\":{},\"lease_expires\":{}}}", qid, now + lease);
+                                        }
+                                        None => error = "task_id is not claimed by this agent".into(),
+                                    }
+                                }
+                                "mute.queue.result" => {
+                                    let aid = json_u64(&args, "agent_id").unwrap_or(0);
+                                    let qid = json_u64(&args, "task_id").unwrap_or(0);
+                                    let result = json_string_field(&args, "result").unwrap_or_default();
+                                    let status = json_string_field(&args, "status").unwrap_or_else(|| "done".into());
+                                    if result.len() > 2000 || !matches!(status.as_str(), "done" | "failed") {
+                                        error = "result max 2000 bytes; status must be done|failed".into();
+                                    } else {
+                                        let pos = state.pcp_queue.iter().position(|q|
+                                            q.id == qid && q.status == "claimed" && q.claimed_by == aid);
+                                        match pos {
+                                            Some(pos) => {
+                                                let attempts = state.pcp_queue[pos].attempts;
+                                                let final_status = if status == "done" { "done" }
+                                                    else if attempts >= 3 { "failed" } else { "queued" };
+                                                {
+                                                    let q = &mut state.pcp_queue[pos];
+                                                    q.status = final_status.into();
+                                                    q.result = result.trim().to_string();
+                                                    q.claimed_by = 0;
+                                                    q.lease_expires = 0;
+                                                    q.updated_at = now;
+                                                }
+                                                if let Some(ag) = state.pcp_agents.iter_mut().find(|x| x.id == aid && x.link_id == link_id) {
+                                                    ag.current_task = 0;
+                                                    ag.status = "idle".into();
+                                                    ag.last_heartbeat = now;
+                                                    if final_status == "done" { ag.done_count += 1; }
+                                                }
+                                                state.pcp_audit.push(PcpAudit { at: now, link_id,
+                                                    tool: name.clone(),
+                                                    result: format!("agent #{aid} item #{qid} -> {final_status}") });
+                                                let q = state.pcp_queue.iter().find(|q| q.id == qid).unwrap();
+                                                reply = format!("{{\"item\":{},\"note\":\"Done unlocks dependents; failed requeues up to 3 attempts.\"}}",
+                                                    pcp::queue_item_json(q));
+                                            }
+                                            None => error = "task_id is not claimed by this agent".into(),
+                                        }
+                                    }
+                                }
+                                "mute.queue.release" => {
+                                    let aid = json_u64(&args, "agent_id").unwrap_or(0);
+                                    let qid = json_u64(&args, "task_id").unwrap_or(0);
+                                    match state.pcp_queue.iter_mut().find(|q| q.id == qid && q.status == "claimed" && q.claimed_by == aid) {
+                                        Some(q) => {
+                                            q.status = "queued".into();
+                                            q.claimed_by = 0;
+                                            q.lease_expires = 0;
+                                            q.updated_at = now;
+                                            if let Some(ag) = state.pcp_agents.iter_mut().find(|x| x.id == aid && x.link_id == link_id) {
+                                                ag.current_task = 0;
+                                                ag.status = "idle".into();
+                                                ag.last_heartbeat = now;
+                                            }
+                                            state.pcp_audit.push(PcpAudit { at: now, link_id,
+                                                tool: name.clone(),
+                                                result: format!("agent #{aid} released item #{qid}") });
+                                            reply = format!("{{\"ok\":true,\"task_id\":{},\"status\":\"queued\"}}", qid);
+                                        }
+                                        None => error = "task_id is not claimed by this agent".into(),
+                                    }
+                                }
+                                _ => error = "unknown queue tool".into(),
+                            }
+                            state.save();
+                            if error.is_empty() {
+                                respond(&mut stream, 200, "application/json; charset=utf-8",
+                                    format!("{{\"jsonrpc\":\"2.0\",\"result\":{}}}", reply).as_bytes());
+                            } else {
+                                respond(&mut stream, 400, "application/json",
+                                    format!("{{\"error\":{}}}", js(&error)).as_bytes());
+                            }
                         } else if name.starts_with("mute.task.") || name.starts_with("mute.project.") || name.starts_with("mute.diagram.") {
                             // Proposed limited edit via link: never free
                             // writing, never executes here. Exact local

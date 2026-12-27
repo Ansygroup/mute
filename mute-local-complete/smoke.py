@@ -159,7 +159,8 @@ with tempfile.TemporaryDirectory() as td:
         assert any('[whatsapp]' in t['title'] for t in s['tasks']), s['tasks']
         # PCP: revocable read-only links, MCP tool gate, exact write approval.
         assert 'PCP' in html and 'pcpForm' in html and 'Pirate Context Protocol' in html
-        link=req('/api/pcp/links',{'label':'smoke','scopes':['status','channels'],'ttl_seconds':300})
+        assert 'pcpQueueForm' in html and 'Distribute Swarm units' in html and 'Agents &amp; task queue' in html
+        link=req('/api/pcp/links',{'label':'smoke','scopes':['status','channels','write'],'ttl_seconds':300})
         assert link['token'].startswith('pcp_') and link['ttl_seconds']==300, link
         snap=req(link['url_path']); assert snap['status']['tasks_open']>=0 and snap['channels']['whatsapp']=='not connected', snap
         assert 'memory' not in snap and 'chat' not in snap, snap
@@ -199,6 +200,103 @@ with tempfile.TemporaryDirectory() as td:
         assert req('/api/pcp/write/rollback',{'id':ren['result']['approval_id']})['done'] is True
         s=req('/api/state'); assert any(t['title']=='PCP exact task' for t in s['tasks'])
         pcp=req('/api/pcp'); assert pcp['detail']['messages'] and pcp['detail']['writes'], pcp.keys()
+
+        # PCP queue: many agents, one shared queue, scoped read/write.
+        ro=req('/api/pcp/links',{'label':'readonly','scopes':['status'],'ttl_seconds':300})
+        for tool,args in [('mute.queue.enqueue',{'title':'Review the graph'}),
+                          ('mute.agent.register',{'name':'Nope'}),
+                          ('mute.task.create',{'title':'Nope task'})]:
+            try:
+                req(ro['url_path']+'/mcp',{'jsonrpc':'2.0','method':'tools/call','params':{'name':tool,'arguments':args}})
+                raise SystemExit('PCP write/queue scope gate failed for '+tool)
+            except Exception as e:
+                assert 'not granted' in str(e) or '400' in str(e), e
+        worker=req('/api/pcp/links',{'label':'instinct-workers','scopes':['status','graph','tasks','queue','write'],'ttl_seconds':600})
+        wtools=req(worker['url_path']+'/mcp',{'jsonrpc':'2.0','method':'tools/list'})
+        wnames=[t['name'] for t in wtools['result']['tools']]
+        assert 'mute.queue.claim' in wnames and 'mute.agent.register' in wnames and 'mute.tasks' in wnames and 'mute.model' not in wnames, wnames
+        def pcp_call(tool,args=None,link=None):
+            return req((link or worker)['url_path']+'/mcp',{'jsonrpc':'2.0','method':'tools/call','params':{'name':tool,'arguments':args or {}}})['result']
+        agents=[]
+        for nm,role in [('Instinct','code'),('Worker-Design','design'),('Worker-Research','research')]:
+            r=pcp_call('mute.agent.register',{'name':nm,'role':role,'capabilities':role+',review'})
+            agents.append(r['agent_id'])
+        assert len(set(agents))==3
+        hb=pcp_call('mute.agent.heartbeat',{'agent_id':agents[0],'status':'idle'})
+        assert hb['agent']['name']=='Instinct' and hb['agent']['stale'] is False, hb
+        dist=pcp_call('mute.queue.distribute',{'titles':['Review the graph','Write the report','Check the build'],'role':'any'})
+        assert dist['distributed']==3 and len(dist['item_ids'])==3, dist
+        claimed=[]
+        for aid in agents:
+            c=pcp_call('mute.queue.claim',{'agent_id':aid,'lease_seconds':120})
+            assert c['claimed'] is True and c['item']['claimed_by']==aid, c
+            claimed.append(c['item']['id'])
+        assert len(set(claimed))==3, claimed  # each agent got a different task
+        try:
+            pcp_call('mute.queue.claim',{'agent_id':agents[0]})
+            raise SystemExit('one-running-per-agent gate failed')
+        except Exception as e:
+            assert 'already holds' in str(e) or '400' in str(e), e
+        qhb=pcp_call('mute.queue.heartbeat',{'agent_id':agents[0],'task_id':claimed[0],'lease_seconds':120})
+        assert qhb['ok'] and qhb['lease_expires']>0, qhb
+        for aid,qid in zip(agents,claimed):
+            r=pcp_call('mute.queue.result',{'agent_id':aid,'task_id':qid,'result':'done by agent','status':'done'})
+            assert r['item']['status']=='done', r
+        # Dependencies: child blocked until parent done.
+        parent=pcp_call('mute.queue.enqueue',{'title':'Prepare queue parent item','role':'any','graph_node':'kernel'})['item']
+        child=pcp_call('mute.queue.enqueue',{'title':'Prepare queue child item','role':'any','graph_node':'model','depends_on':[parent['id']]})['item']
+        assert parent['status']=='queued' and child['depends_on']==[parent['id']], (parent,child)
+        c=pcp_call('mute.queue.claim',{'agent_id':agents[0]})
+        assert c['item']['id']==parent['id'], c
+        c2=pcp_call('mute.queue.claim',{'agent_id':agents[1]})
+        assert c2['claimed'] is False, c2  # child still blocked by dependency
+        pcp_call('mute.queue.result',{'agent_id':agents[0],'task_id':parent['id'],'result':'parent done','status':'done'})
+        c=pcp_call('mute.queue.claim',{'agent_id':agents[1]})
+        assert c['item']['id']==child['id'], c
+        r=pcp_call('mute.queue.result',{'agent_id':agents[1],'task_id':child['id'],'result':'try again','status':'failed'})
+        assert r['item']['status']=='queued', r  # failed requeues (bounded)
+        c=pcp_call('mute.queue.claim',{'agent_id':agents[2]})
+        assert c['item']['id']==child['id'] and c['item']['attempts']==2, c
+        rel=pcp_call('mute.queue.release',{'agent_id':agents[2],'task_id':child['id']})
+        assert rel['status']=='queued', rel
+        c=pcp_call('mute.queue.claim',{'agent_id':agents[0],'lease_seconds':1})
+        assert c['item']['id']==child['id'], c
+        time.sleep(1.2)  # lease expires: fallen/silent agent loses the item
+        c=pcp_call('mute.queue.claim',{'agent_id':agents[1],'lease_seconds':120})
+        assert c['item']['id']==child['id'] and c['item']['claimed_by']==agents[1], c
+        r=pcp_call('mute.queue.result',{'agent_id':agents[1],'task_id':child['id'],'result':'child done','status':'done'})
+        assert r['item']['status']=='done', r
+        # Role matching + rollback of a result + cancel.
+        dsgn=pcp_call('mute.queue.enqueue',{'title':'Design the queue screen','role':'design'})['item']
+        c=pcp_call('mute.queue.claim',{'agent_id':agents[0]})  # code agent
+        assert c['claimed'] is False, c
+        c=pcp_call('mute.queue.claim',{'agent_id':agents[1]})  # design agent
+        assert c['item']['id']==dsgn['id'], c
+        pcp_call('mute.queue.result',{'agent_id':agents[1],'task_id':dsgn['id'],'result':'screen done','status':'done'})
+        rb=req('/api/pcp/queue/requeue',{'id':dsgn['id']})
+        item=[q for q in rb['work']['queue'] if q['id']==dsgn['id']][0]
+        assert item['status']=='queued' and item['result']=='', item  # rollback
+        req('/api/pcp/queue/cancel',{'id':dsgn['id']})
+        # Danger held by Zero, exact local approval queues it, then cancel.
+        held=pcp_call('mute.queue.enqueue',{'title':'ادفع الآن'})['item']
+        assert held['status']=='held', held
+        ap=req('/api/pcp/queue/approve',{'id':held['id']})
+        assert [q for q in ap['work']['queue'] if q['id']==held['id']][0]['status']=='queued', ap['note']
+        req('/api/pcp/queue/cancel',{'id':held['id']})
+        # Queue read scope + agents, and Swarm/graph distribution locally.
+        snap=pcp_call('mute.tasks')
+        work=snap['content']['tasks']['work']
+        assert work['counts']['agents']==3 and work['counts']['done']>=5, work['counts']
+        assert 'nodes' in snap['content']['tasks']['graph_summary'], snap['content']['tasks']
+        before_q=len(work['queue'])
+        dist2=req('/api/pcp/queue/distribute',{})
+        assert len(dist2['work']['queue'])>before_q, dist2['note']
+        assert any(q['graph_node']=='kernel' for q in dist2['work']['queue']), dist2['note']
+        assert any(q['depends_on'] for q in dist2['work']['queue']), 'swarm deps carried into queue'
+        pcp=req('/api/pcp')
+        assert pcp['work']['counts']['agents']==3, pcp['work']['counts']
+        assert any(a['tool']=='mute.queue.claim' for a in pcp['audit']), pcp['audit'][:3]
+        assert worker['token'] not in json.dumps(pcp), 'worker token leaked'
         req('/api/pcp/revoke',{'id':link['id']})
         try:
             req(link['url_path']); raise SystemExit('PCP revoke failed')
@@ -206,6 +304,6 @@ with tempfile.TemporaryDirectory() as td:
             assert 'revoked' in str(e) or '400' in str(e), e
         pcp=req('/api/pcp'); assert pcp['links'] and pcp['audit'], pcp
         assert link['token'] not in json.dumps(pcp), 'token leaked into PCP listing'
-        print(json.dumps({'ok':True,'pcp_links':len(pcp['links']),'channels':len(ch['channels']),'channel_messages':len(ch['messages']),'zero_route_acc':a['route'],'zero_baseline':ms['keyword_baseline_route_accuracy'],'zero_decide_us':ms['decide_us_avg'],'swarm_units':sm['units'],'swarm_teams':sm['teams_used'],'tasks':len(s['tasks']),'memory':len(s['memory']),'files':len(s['files']),'approvals':len(s['approvals']),'chat':len(s['chat'])},ensure_ascii=False))
+        print(json.dumps({'ok':True,'pcp_links':len(pcp['links']),'pcp_agents':pcp['work']['counts']['agents'],'pcp_queue':len(pcp['work']['queue']),'pcp_done':pcp['work']['counts']['done'],'channels':len(ch['channels']),'channel_messages':len(ch['messages']),'zero_route_acc':a['route'],'zero_baseline':ms['keyword_baseline_route_accuracy'],'zero_decide_us':ms['decide_us_avg'],'swarm_units':sm['units'],'swarm_teams':sm['teams_used'],'tasks':len(s['tasks']),'memory':len(s['memory']),'files':len(s['files']),'approvals':len(s['approvals']),'chat':len(s['chat'])},ensure_ascii=False))
     finally:
         p.terminate(); p.wait(timeout=5)

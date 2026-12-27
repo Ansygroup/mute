@@ -143,3 +143,35 @@ channels not connected as before.
   token not leaked in listing, write held→approved once→rollback,
   message local_only). Screenshots: screenshot-channels.png,
   screenshot-pcp.png (real running Linux build, demo data declared).
+
+## PCP read/write + agent task queue (2026-12-28)
+
+- Scopes split into read slices (status/graph/channels/model/
+  diagram/tasks), `write` (proposed limited edits + local
+  messages) and `queue`; tools outside a link's scopes are
+  refused and audited. UI presets: worker (read+queue), partner
+  (read+write+queue), writer, single-read.
+- Registered agents (max 64 per link, bound to the link) with
+  role/capabilities and heartbeat; one shared queue with
+  enqueue/distribute, role-matched claim (one running item per
+  agent, lease 1-600s), queue heartbeat, expired-lease requeue,
+  dependencies unlocking only on done, failed requeue up to 3
+  attempts, release, and result rollback/cancel/held-approve in
+  the local UI. Zero reads enqueued titles; danger/private items
+  are held for exact local approval. Local distribute turns
+  Swarm/graph units into queue items carrying graph dependencies
+  and node ids; queue reads return the graph summary.
+- Smoke covers: read-only link refused queue/write tools, worker
+  tools/list, 3 agents claiming 3 different items, one-running
+  gate, heartbeats, dependency blocking/unlocking, failed
+  requeue, release, lease expiry reclaim, role matching, result
+  rollback, danger held -> approved -> cancelled, Swarm
+  distribution into the queue, audit, token not leaked.
+  Screenshot: screenshot-pcp.png (real running Linux build,
+  seeded demo agents/queue declared).
+- Limits: queue items are shared work titles/results only (no
+  memory/files/chat bodies); agents are identities on a link, not
+  authenticated people; the link is a loopback capability, so a
+  partner still needs the token Ansy hands over and network reach
+  to this machine. Windows run untested here, unsigned; model
+  stand-in and channels not connected as before.

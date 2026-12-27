@@ -169,14 +169,18 @@ body.diagram-edit #diagramStage .node{cursor:grab}body.diagram-edit #diagramStag
 <div class="row"><button class="ghost" id="modelSpeak" type="button">Speak result (browser voice)</button><button class="ghost" id="modelRollback" type="button">Rollback last learning</button></div></section>
 
 <section class="panel screen hidden" data-screen="pcp"><h2>PCP — Pirate Context Protocol</h2>
-<p class="muted">Short-lived, revocable links for communication and proposed limited edits inside a sandbox, MCP-style (tools/list, tools/call). Reads are allowlisted only. No memory, files, chat or channel bodies. No secrets. Edits through a link never run freely: they become an exact approval only you can execute here, once, with rollback. PCP communication is local only — no Telegram, nothing external.</p>
+<p class="muted">Short-lived, revocable scoped links (read / write / queue) for Instinct and many worker agents, MCP-style (tools/list, tools/call) — no Telegram needed. Reads are allowlisted only. No memory, files, chat or channel bodies. No secrets. Write scope proposes limited edits that only your exact approval executes, once, with rollback. Queue scope lets registered agents claim one shared task each (lease + heartbeat, results unlock dependents); Zero holds danger/private work. Everything is local and audited.</p>
 <form class="row" id="pcpForm">
 <input id="pcpLabel" type="text" placeholder="Link label" aria-label="PCP link label">
-<select id="pcpScope" aria-label="PCP scope"><option value="status">status</option><option value="graph">graph</option><option value="channels">channels</option><option value="model">model</option><option value="diagram">diagram</option></select>
+<select id="pcpScope" aria-label="PCP scopes"><option value="status,graph,tasks,queue">worker: read + queue</option><option value="status,graph,channels,model,diagram,tasks,write,queue">partner: read + write + queue</option><option value="status,tasks,write">writer: read + write</option><option value="status">read status only</option><option value="graph">read graph only</option><option value="model">read Zero only</option></select>
 <select id="pcpTtl" aria-label="PCP lifetime"><option value="300">5 minutes</option><option value="900">15 minutes</option><option value="3600">1 hour</option></select>
-<button class="primary">Create read-only link</button></form>
+<button class="primary">Create scoped link</button></form>
 <p class="muted" id="pcpStatus" aria-live="polite"></p>
 <div class="list" id="pcpList"></div>
+<h3 style="margin:26px 0 8px">Agents &amp; task queue</h3>
+<p class="muted">Distribute Swarm/graph units to the queue, or enqueue one item. Registered agents each claim one ready item; results unlock dependents.</p>
+<form class="row" id="pcpQueueForm"><input id="pcpQueueTitle" type="text" placeholder="Queue item title" aria-label="Queue item title"><input id="pcpQueueRole" type="text" placeholder="Role (any)" aria-label="Queue item role"><button class="ghost">Enqueue</button><button class="ghost" type="button" id="pcpDistributeBtn">Distribute Swarm units</button></form>
+<div class="list" id="pcpAgents"></div><div class="list" id="pcpQueue"></div>
 <h3 style="margin:26px 0 8px">Proposed edits &amp; PCP messages</h3><div class="list" id="pcpWrites"></div>
 <h3 style="margin:26px 0 8px">Audit</h3><div class="list" id="pcpAudit"></div></section>
 
@@ -447,6 +451,20 @@ const list=document.querySelector('#pcpList');list.innerHTML=d.links.length?'':'
 d.links.forEach(l=>{const el=item('<div class="grow"></div><button class="ghost">Revoke</button>',l.revoked||l.expired?'hold':'');
 el.querySelector('.grow').textContent=`#${l.id} ${l.label} · scopes ${l.scopes.join(',')} · expires ${new Date(l.expires_at*1000).toLocaleTimeString()} · uses ${l.uses}${l.revoked?' · REVOKED':l.expired?' · EXPIRED':''}\n${l.token}`;
 el.querySelector('button').onclick=async()=>{await api('/api/pcp/revoke',{id:l.id});loadPcp()};list.append(el)});
+const ag=document.querySelector('#pcpAgents');ag.innerHTML='';
+(d.work?.agents||[]).forEach(a=>{const el=item('<div class="grow"></div>',a.stale?'hold':'');
+el.querySelector('.grow').textContent=`Agent #${a.id} ${a.name} · role ${a.role} · ${a.status}${a.current_task?' · item #'+a.current_task:''} · done ${a.done_count} · heartbeat ${new Date(a.last_heartbeat*1000).toLocaleTimeString()}`;ag.append(el)});
+if(!ag.children.length)ag.innerHTML='<p class="muted">No agents registered yet. A queue-scope link registers them with mute.agent.register.</p>';
+const ql=document.querySelector('#pcpQueue');ql.innerHTML='';
+(d.work?.queue||[]).forEach(q=>{const el=item('<div class="grow"></div>',q.status==='held'?'hold':'');
+el.querySelector('.grow').textContent=`#${q.id} ${q.title} · ${q.status} · role ${q.role} · node ${q.graph_node}${q.depends_on.length?' · after '+q.depends_on.join(','):''}${q.claimed_by?' · agent #'+q.claimed_by:''} · attempts ${q.attempts} · Zero ${q.zero_route}/${q.zero_intent}${q.result?'\nResult: '+q.result:''}`;
+const addBtn=(label,action)=>{const b=document.createElement('button');b.className='ghost';b.textContent=label;
+b.onclick=async()=>{await api('/api/pcp/queue/'+action,{id:q.id});loadPcp()};el.append(b)};
+if(q.status==='held')addBtn('Approve exactly','approve');
+if(['queued','held','claimed'].includes(q.status))addBtn('Cancel','cancel');
+if(['done','failed','claimed'].includes(q.status))addBtn('Rollback to queue','requeue');
+ql.append(el)});
+if(!ql.children.length)ql.innerHTML='<p class="muted">Queue is empty.</p>';
 const wl=document.querySelector('#pcpWrites');wl.innerHTML='';
 (d.detail?.writes||[]).forEach(w=>{const el=item('<div class="grow"></div>',w.status==='pending_exact_approval'?'hold':'');
 el.querySelector('.grow').textContent=`Edit #${w.id} ${w.kind} ${w.target} -> "${w.value}" · ${w.status}`;
@@ -464,9 +482,18 @@ el.querySelector('.grow').textContent=`${new Date(a.at*1000).toLocaleTimeString(
 catch(e){document.querySelector('#pcpStatus').textContent='PCP failed: '+e.message}}
 document.querySelector('#pcpForm').onsubmit=async e=>{e.preventDefault();
 try{const d=await api('/api/pcp/links',{label:document.querySelector('#pcpLabel').value||'PCP link',
-scopes:[document.querySelector('#pcpScope').value],ttl_seconds:Number(document.querySelector('#pcpTtl').value)});
-document.querySelector('#pcpStatus').textContent='Link (shown once, read-only, expires in '+d.ttl_seconds+'s): '+location.origin+d.url_path+' · MCP: POST '+d.url_path+'/mcp';
+scopes:document.querySelector('#pcpScope').value.split(','),ttl_seconds:Number(document.querySelector('#pcpTtl').value)});
+document.querySelector('#pcpStatus').textContent='Link (shown once, scoped, expires in '+d.ttl_seconds+'s): '+location.origin+d.url_path+' · MCP: POST '+d.url_path+'/mcp';
 loadPcp()}catch(err){document.querySelector('#pcpStatus').textContent='PCP create failed: '+err.message}};
+document.querySelector('#pcpQueueForm').onsubmit=async e=>{e.preventDefault();
+try{const d=await api('/api/pcp/queue/enqueue',{title:document.querySelector('#pcpQueueTitle').value,
+role:document.querySelector('#pcpQueueRole').value||'any'});
+document.querySelector('#pcpStatus').textContent=d.note;document.querySelector('#pcpQueueTitle').value='';loadPcp()}
+catch(err){document.querySelector('#pcpStatus').textContent='Enqueue failed: '+err.message}};
+document.querySelector('#pcpDistributeBtn').onclick=async()=>{
+try{const d=await api('/api/pcp/queue/distribute',{});
+document.querySelector('#pcpStatus').textContent=d.note;loadPcp()}
+catch(err){document.querySelector('#pcpStatus').textContent='Distribute failed: '+err.message}};
 loadPcp();
 
 

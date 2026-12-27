@@ -94,13 +94,28 @@ machinery, not semantic rebuilding or compiling.
   accounts, no secrets in the page, credential slots are env names
   only (presence checked, values never read or shown).
 - **PCP (Pirate Context Protocol)**: short-lived (max 1h), revocable
-  capability links, MCP-style `tools/list` + `tools/call` at
-  `POST /pcp/<token>/mcp`, snapshot at `GET /pcp/<token>`. Reads are
-  allowlisted slices only (status/graph/channels/model/diagram);
-  no memory/files/chat/channel bodies, no secrets/private data.
-  Communication is local PCP messages only (no Telegram, nothing
-  external; Zero reads them, danger held). Edits are proposed and
-  limited (task/project create, task rename, diagram label): they
-  never run via link, exact local approval executes once, and
-  rollback reverses once. Only token hashes are stored; audit log
-  is kept locally.
+  scoped capability links for Instinct and many worker agents,
+  MCP-style `tools/list` + `tools/call` at `POST /pcp/<token>/mcp`,
+  snapshot at `GET /pcp/<token>` — no Telegram needed. Scopes:
+  read slices (status/graph/channels/model/diagram/tasks),
+  `write`, and `queue`; a tool outside the link's scopes is refused
+  and audited. No memory/files/chat/channel bodies, no
+  secrets/private data. Communication is local PCP messages only
+  (nothing external; Zero reads them, danger held). Write-scope
+  edits are proposed and limited (task/project create, task
+  rename, diagram label): they never run via link, exact local
+  approval executes once, and rollback reverses once.
+- **PCP task queue**: queue-scope agents register
+  (`mute.agent.register`, max 64 per link, bound to that link),
+  heartbeat, and share one queue: `mute.queue.enqueue` /
+  `distribute` (many items at once), `claim` (role-matched,
+  dependencies done, one running item per agent, lease),
+  `queue.heartbeat` (extend lease; expired leases requeue),
+  `result` (done unlocks dependents; failed requeues, max 3
+  attempts), `release`. Zero reads every enqueued title:
+  danger/private work is held for exact local approval. The PCP
+  screen distributes Swarm/graph units into the queue with their
+  graph dependencies, and can approve held items, cancel, or roll
+  a result back to queued. Queue writes touch only the queue —
+  never files, accounts, money or publishing. Only token hashes
+  are stored; every use/claim/result/edit is audited locally.
