@@ -462,6 +462,27 @@ try {
 }
 
 try {
+  // On Windows the first run is two windows, not one. The first is the setup document, which says
+  // "Mute is running on your computer" and offers exactly one control, Open Mute; the chat is a
+  // second window the app creates after that. The walk below drives onboarding inside the chat
+  // document, so on its own it presses nothing here and waits for a composer this document does not
+  // have - measured on the 0.10.29 release: 02-chat.png is that screen with Open Mute on it, and the
+  // walk expired beside it. Press the app's own button, then wait for the composer with the first
+  // run's runtime preparation allowed for, because that preparation is what the window waits on.
+  const opened = await browser
+    .evaluate(`(() => {
+      const wanted = 'open mute';
+      const control = [...document.querySelectorAll('button, a, [role="button"]')].find(
+        (node) => (node.textContent || '').trim().toLowerCase() === wanted && !node.disabled,
+      );
+      if (!control) return '';
+      control.click();
+      return (control.textContent || '').trim();
+    })()`)
+    .catch(() => '');
+  if (opened) say(`pressed ${JSON.stringify(opened)} on the setup window, which is the only control it has`);
+  else say('the setup window offered no Open Mute, so the app is already on its chat document');
+
   // A fresh install opens onboarding before the thread, so the walk presses onward until the
   // Composer is on screen: the same journey the Linux check walks, on the app's own window.
   await browser.walkSteps({
@@ -481,16 +502,23 @@ try {
       .evaluate(
         `(async () => {
         const root = document.getElementById('root');
+        // Not fetch: the app's own policy is default-src 'none' with no connect-src, so a fetch of
+        // its script from inside the page is refused by design and this diagnostic used to report
+        // that refusal as the page failing to load. The 0.10.29 release run printed "setup.js ->
+        // Failed to fetch" beside a screenshot of a page that had plainly rendered. What the page
+        // itself recorded is the honest answer, and reading it is not blocked.
         const scripts = [...document.querySelectorAll('script[src]')].map((node) => node.src);
-        const loaded = [];
-        for (const src of scripts) {
-          try {
-            const res = await fetch(src, { cache: 'no-store' });
-            loaded.push({ src, status: res.status, type: res.headers.get('content-type') });
-          } catch (error) {
-            loaded.push({ src, error: String(error && error.message ? error.message : error) });
-          }
-        }
+        const timings = performance.getEntriesByType('resource');
+        const loaded = scripts.map((src) => {
+          const entry = timings.find((item) => item.name === src);
+          if (!entry) return { src, timing: 'no resource timing entry' };
+          return {
+            src,
+            duration: Math.round(entry.duration),
+            transferSize: entry.transferSize,
+            status: entry.responseStatus ?? 'not reported',
+          };
+        });
         return JSON.stringify({
           url: location.href,
           hasRoot: Boolean(root),
