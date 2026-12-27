@@ -1,0 +1,18 @@
+{
+  "scope": "synthetic only; baseline = naive policy defined in eval.mjs; no Muse/Instinct comparison",
+  "cases": 43,
+  "intentAccuracy": "43/43",
+  "askDecisionAccuracy": "43/43",
+  "unnecessaryAsks": 0,
+  "missedAsks": 0,
+  "asksBeforeNaive": 12,
+  "asksAfterSlice": 10,
+  "cardsBeforeNaive": 17,
+  "cardsAfterSlice": 3,
+  "batchActions": 17,
+  "stepsBeforeSequential": 8,
+  "stepsAfterWaves": 3,
+  "theoreticalStepRatio": 2.67,
+  "classifyMedianMs": 0.2338,
+  "intentMisses": []
+}

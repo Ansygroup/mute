@@ -1,0 +1,75 @@
+{
+ "dataset": {
+  "files": 1200,
+  "bytes": 2154294,
+  "edges": 1200
+ },
+ "before": {
+  "median_ms": 578.416,
+  "range_ms": [
+   535.517,
+   1212.561
+  ],
+  "cpu_s": 0.4700590000000002,
+  "rss_kb": 12000,
+  "card_bytes": 32310,
+  "body_bytes": 2154294,
+  "done": 1200,
+  "verify": {
+   "topo_violations": 60,
+   "hash_ok": true,
+   "done": 1200
+  },
+  "drawing_bytes": 41600
+ },
+ "after": {
+  "median_ms": 277.966,
+  "range_ms": [
+   227.458,
+   407.257
+  ],
+  "cpu_s": 0.424836,
+  "rss_kb": 20764,
+  "card_bytes": 46400,
+  "body_bytes": 2154294,
+  "done": 1200,
+  "verify": {
+   "topo_violations": 0,
+   "hash_ok": true,
+   "done": 1200
+  },
+  "cache_hits": 240,
+  "cache_misses": 960,
+  "teams_used": 10,
+  "max_concurrent": 20,
+  "drawing_bytes": 53200,
+  "drawing_events": 2400
+ },
+ "after_nodraw_median_ms": 284.078,
+ "warm_pass": {
+  "pass1_ms": 308.747,
+  "pass2_ms": 17.888,
+  "pass2_hits": 1200,
+  "verify": {
+   "topo_violations": 0,
+   "hash_ok": true,
+   "done": 1200
+  }
+ },
+ "crash": {
+  "done": 1200,
+  "attempts": 1201,
+  "verify": {
+   "topo_violations": 0,
+   "hash_ok": true,
+   "done": 1200
+  }
+ },
+ "cancel": {
+  "done": 2,
+  "aborted": 13,
+  "blocked": 1185,
+  "cancel_latency_ms": 0.32
+ },
+ "speedup_median": 2.080887590568631
+}

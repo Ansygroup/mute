@@ -1,0 +1,14 @@
+[package]
+name = "mute-kernel"
+version = "0.1.0"
+edition = "2021"
+description = "Mute lightweight kernel: DAG scheduler with real thread workers, per-goal queue fairness, compact slice cards with evidence refs, cooperative cancellation. std-only, zero dependencies."
+license = "MIT"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

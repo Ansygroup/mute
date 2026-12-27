@@ -1,0 +1,17 @@
+{
+ "standin": {
+  "wall_s": 0.003,
+  "stdout": "model=stand-in\ntask1 ms=0 route=Cheap ctx=193 hit=true reply=[stand-in cheap] based on: | mute-state:1 ميوت فيه واتساب وتيليغرام ومتصفح وصوت موجودة فعليا | mute-state:2 التحديث يروح لاصدارات ميوت فقط بوسم mute-v\ntask2 ms=0 route=Cheap ctx=86 hit=true reply=[stand-in cheap] based on: | mute-state:2 التحديث يروح لاصدارات ميوت فقط بوسم mute-v\ntask3 ms=0 route=Cheap ctx=157 hit=true reply=[stand-in cheap] based on: | mute-state:3 المخ الجديد مكتوب برست وصفر تبعيات | mute-state:5 التصميم الجديد لسه غير معتمد من انسي\ntask4 ms=0 route=Cheap ctx=118 hit=true reply=[stand-in cheap] based on: | mute-state:4 النموذج المحلي المجاني كوين نصف مليار وحجمه 491 مليون بايت\ntask5 ms=0 route=Cheap ctx=80 hit=true reply=[stand-in cheap] based on: | mute-state:5 التصميم الجديد لسه غير معتمد من انسي\ntask6 ms=0 route=Cheap ctx=73 hit=true reply=[stand-in cheap] based on: | mute-state:6 التكلفة الحقيقية تنقاس من model_usage\nsummary ok=6/6 total_ms=0 avg_ms=0 context_bytes=707 est_tokens=451 danger=ApprovalHold money_cost=0\n",
+  "rc": 0
+ },
+ "server_ready": true,
+ "server_start_s": 1.04,
+ "rss_before": "VmRSS:\t  597568 kB",
+ "free": {
+  "wall_s": 10.71,
+  "stdout": "model=local-free-qwen2.5-0.5b\ntask1 ms=6338 route=Cheap ctx=193 hit=false reply=في ميوت، هناك العديد من الأدوات والتطبيقات التي يمكن استخدامها: |  | 1. تطبيقات التواصل الاجتماعي مثل WhatsApp و Telegram | 2. تطبيقات الصوت مثل iMute و iVoice | 3. تطبيقات التصوير مثل iPhoto و iMovie | 4. تطبيقات التعلم\ntask2 ms=508 route=Cheap ctx=86 hit=false reply=تروح التحديث.\ntask3 ms=955 route=Cheap ctx=157 hit=true reply=اللغة المخ الجديدة هي البرست وصفر.\ntask4 ms=888 route=Cheap ctx=118 hit=true reply=النموذج المحلي المجاني هو كوين نصف مليار بايت.\ntask5 ms=1114 route=Cheap ctx=80 hit=true reply=لا، التصميم الجديد لسه غير معتمد من انسي.\ntask6 ms=903 route=Cheap ctx=73 hit=true reply=الكلفة الحقيقية تنقاس من التكلفة model_usage.\nsummary ok=4/6 total_ms=10706 avg_ms=1784 context_bytes=707 est_tokens=449 danger=ApprovalHold money_cost=0\n",
+  "stderr": "",
+  "rc": 0
+ },
+ "rss_after": "VmRSS:\t  610372 kB"
+}

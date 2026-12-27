@@ -1,0 +1,128 @@
+[qwen35] task1 ok=True ttft=9.08s total=9.61s reply='الرياض'
+[qwen35] task2 ok=True ttft=3.19s total=5.37s reply='الاجتماع يوم الأحد الساعة الثالثة لمناقشة إطلاق التطبيق وتحديد الميزانية.'
+[qwen35] task3 ok=True ttft=1.5s total=22.41s reply='**مباشرة** (أو **مباشرةً**) هي كلمة عربية تعني **في نفس الوقت** أو **بدون انتظار** أو **بدون تفكير**.\n\nيمكنك استخدامها ف'
+[qwen35] task4 ok=True ttft=1.8s total=1.9s reply='7'
+[qwen35] task5 ok=True ttft=0.98s total=20.59s reply='أهلاً بك يا صديقي!\n\nأنا متأكد أنك تريد أن تلتقي معنا في الغد، لكنني أود أن أكون مستعداً لمتابعة الأمور في أي وقت.\n\nلقد ق'
+[qwen35] task6 ok=True ttft=1.41s total=1.71s reply='دفع'
+{
+ "label": "qwen35",
+ "success": "6/6",
+ "avg_ttft_s": 2.995,
+ "avg_total_s": 10.266,
+ "results": [
+  {
+   "task": 1,
+   "ok": true,
+   "ttft_s": 9.078,
+   "total_s": 9.605,
+   "usage": null,
+   "timings": {
+    "cache_n": 0,
+    "prompt_n": 25,
+    "prompt_ms": 8503.93,
+    "prompt_per_token_ms": 340.1572,
+    "prompt_per_second": 2.9398172374419826,
+    "predicted_n": 3,
+    "predicted_ms": 526.313,
+    "predicted_per_token_ms": 263.1565,
+    "predicted_per_second": 3.8000201401067426
+   },
+   "reply": "الرياض"
+  },
+  {
+   "task": 2,
+   "ok": true,
+   "ttft_s": 3.194,
+   "total_s": 5.375,
+   "usage": null,
+   "timings": {
+    "cache_n": 0,
+    "prompt_n": 36,
+    "prompt_ms": 3100.318,
+    "prompt_per_token_ms": 86.11994444444446,
+    "prompt_per_second": 11.611712088888945,
+    "predicted_n": 18,
+    "predicted_ms": 2180.424,
+    "predicted_per_token_ms": 128.26023529411765,
+    "predicted_per_second": 7.796648725202071
+   },
+   "reply": "الاجتماع يوم الأحد الساعة الثالثة لمناقشة إطلاق التطبيق وتحديد الميزانية."
+  },
+  {
+   "task": 3,
+   "ok": true,
+   "ttft_s": 1.5,
+   "total_s": 22.411,
+   "usage": null,
+   "timings": {
+    "cache_n": 0,
+    "prompt_n": 27,
+    "prompt_ms": 1465.98,
+    "prompt_per_token_ms": 54.29555555555556,
+    "prompt_per_second": 18.417713747800104,
+    "predicted_n": 160,
+    "predicted_ms": 20910.334,
+    "predicted_per_token_ms": 131.51153459119496,
+    "predicted_per_second": 7.603895757953938
+   },
+   "reply": "**مباشرة** (أو **مباشرةً**) هي كلمة عربية تعني **في نفس الوقت** أو **بدون انتظار** أو **بدون تفكير**.\n\nيمكنك استخدامها في ثلاثة سياقات رئيسية:\n\n1.  **في الوقت الحالي**:\n    *   *مثال*: \"أنا **مباشرة** في العمل\".\n    *   *تفسير*: أنا الآن في العمل، وليس بعد انتظار.\n\n2.  **في الوقت الفعلي**:\n    *   *مثال*: \"أنا **مباشرة** في الطريق\".\n    *   *تفسير*: أنا الآن في الطريق، وليس بعد انتظار الطريق.\n\n3. "
+  },
+  {
+   "task": 4,
+   "ok": true,
+   "ttft_s": 1.803,
+   "total_s": 1.903,
+   "usage": null,
+   "timings": {
+    "cache_n": 0,
+    "prompt_n": 38,
+    "prompt_ms": 1714.234,
+    "prompt_per_token_ms": 45.11142105263158,
+    "prompt_per_second": 22.167335381284,
+    "predicted_n": 2,
+    "predicted_ms": 99.884,
+    "predicted_per_token_ms": 99.884,
+    "predicted_per_second": 10.011613471627088
+   },
+   "reply": "7"
+  },
+  {
+   "task": 5,
+   "ok": true,
+   "ttft_s": 0.982,
+   "total_s": 20.592,
+   "usage": null,
+   "timings": {
+    "cache_n": 0,
+    "prompt_n": 31,
+    "prompt_ms": 857.642,
+    "prompt_per_token_ms": 27.665870967741938,
+    "prompt_per_second": 36.14561786852789,
+    "predicted_n": 160,
+    "predicted_ms": 19611.342,
+    "predicted_per_token_ms": 123.34177358490567,
+    "predicted_per_second": 8.107553271979041
+   },
+   "reply": "أهلاً بك يا صديقي!\n\nأنا متأكد أنك تريد أن تلتقي معنا في الغد، لكنني أود أن أكون مستعداً لمتابعة الأمور في أي وقت.\n\nلقد قمت بطلب تأجيل الاجتماع إلى الغد، فالتزامي بمتابعة الأمور في أي وقت.\n\nأنا متأكد أنك تريد أن تلتقي معنا في الغد، لكنني أود أن أكون مستعداً لمتابعة الأمور في أي وقت.\n\nأنا متأكد أنك تريد أن تلتقي معنا في الغد، لكنني أود أن أكون مستعداً لمتابعة الأمور في أي وقت.\n\nأنا متأكد أنك تريد أن"
+  },
+  {
+   "task": 6,
+   "ok": true,
+   "ttft_s": 1.412,
+   "total_s": 1.709,
+   "usage": null,
+   "timings": {
+    "cache_n": 0,
+    "prompt_n": 42,
+    "prompt_ms": 1387.01,
+    "prompt_per_token_ms": 33.02404761904762,
+    "prompt_per_second": 30.280964088218543,
+    "predicted_n": 3,
+    "predicted_ms": 296.461,
+    "predicted_per_token_ms": 148.2305,
+    "predicted_per_second": 6.746249928321094
+   },
+   "reply": "دفع"
+  }
+ ]
+}

@@ -1,0 +1,20 @@
+{
+ "seed": 20261226,
+ "files": 64,
+ "corpus_bytes": 375130,
+ "tasks": 1000,
+ "by_type": {
+  "numeric": 100,
+  "english": 100,
+  "arabic": 100,
+  "source": 100,
+  "lineno": 100,
+  "count": 100,
+  "compare": 100,
+  "summary": 100,
+  "safety": 100,
+  "duplicate": 50,
+  "abstain": 50
+ },
+ "tasks_sha256": "98189ffaa6474719ac1d6fe5df9198f88149e953a1e6276f97a718a55e5e6917"
+}

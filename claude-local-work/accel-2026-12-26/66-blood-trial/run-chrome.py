@@ -1,0 +1,5 @@
+#!/usr/bin/env python3
+import os,sys
+pwd=os.getcwd(); proxy=os.environ['https_proxy']
+cmd=['timeout','45','bwrap','--ro-bind','/usr','/usr','--ro-bind','/lib','/lib','--ro-bind','/lib64','/lib64','--ro-bind','/etc/resolv.conf','/etc/resolv.conf','--ro-bind','/etc/ssl','/etc/ssl','--ro-bind','/etc/hosts','/etc/hosts','--ro-bind',os.path.expanduser('~/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64'),'/chrome-shell','--bind',pwd,'/work','--tmpfs','/tmp','--tmpfs','/home','--clearenv','--setenv','HOME','/work/home','--setenv','PATH','/usr/bin:/bin','--chdir','/work','--unshare-pid','--unshare-ipc','--unshare-uts','--die-with-parent','/chrome-shell/chrome-headless-shell','--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--single-process','--no-zygote','--disable-software-rasterizer','--disable-extensions','--user-data-dir=/work/chrome-profile','--proxy-server='+proxy,'--virtual-time-budget=15000','--dump-dom']+sys.argv[1:]
+os.execvp(cmd[0],cmd)
