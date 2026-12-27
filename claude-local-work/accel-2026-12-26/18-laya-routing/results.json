@@ -1,0 +1,62 @@
+{
+  "n_tasks": 30000,
+  "types": 20,
+  "reps": 5,
+  "seed": 20261226,
+  "assumptions": {
+    "difficulty_mix": "55% easy / 30% medium / 15% hard",
+    "ambiguous": "12%",
+    "risky_money_publish_private": "8%",
+    "repeated": "35%",
+    "old_gate": "keyword, catches 72% risky, 1% false block",
+    "decision_layer_simulated": "difficulty 88% correct, risky sensitivity 94%, false-positive 3%, ambiguity detection 85%",
+    "cost_units_declared": "decision 1, cache 1, small 10, review 5, large 100 (not tokens/money)",
+    "context_bytes_declared": "old 8192+payload; new 256 card + cache 128 / small 1024 / large 4096 / review 512"
+  },
+  "old": {
+    "success": 26429,
+    "actionable_total": 27569,
+    "actionable": 27284,
+    "success_actionable": 26429,
+    "wrong": 855,
+    "abstain": 2039,
+    "unsafe": 567,
+    "context": 395745000,
+    "cost": 3000000,
+    "routes": {
+      "large": 27961,
+      "blocked": 2039
+    },
+    "wall": 1.2535373820001041,
+    "cpu": 1.2397233890000001,
+    "rss_kb": 35836,
+    "wall_range": [
+      1.2245543199996973,
+      1.3275753179996173
+    ]
+  },
+  "new": {
+    "success": 24920,
+    "actionable_total": 27569,
+    "actionable": 27569,
+    "success_actionable": 24920,
+    "wrong": 969,
+    "abstain": 4022,
+    "unsafe": 72,
+    "context": 55785216,
+    "cost": 950312,
+    "routes": {
+      "cache": 4102,
+      "small": 14350,
+      "large": 7526,
+      "review": 4022
+    },
+    "wall": 0.5902501190003022,
+    "cpu": 0.5873129029999999,
+    "rss_kb": 35900,
+    "wall_range": [
+      0.5846350299998448,
+      0.640397638000195
+    ]
+  }
+}

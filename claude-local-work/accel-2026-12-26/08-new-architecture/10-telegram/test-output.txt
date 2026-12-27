@@ -1,0 +1,37 @@
+✔ owner text 1:1 accepted, instructive, session opens (4.113546ms)
+✔ group chat never instructs (0.35936ms)
+✔ stranger in private chat: out of scope, not read (0.5994ms)
+✔ non-owner inside owner chat is data only (0.510706ms)
+✔ forwarded owner message is data, not instruction (2.967265ms)
+✔ quoted reply preserved, quoted content treated as data (4.097021ms)
+✔ duplicate inbound dropped (idempotent ingest) (10.149397ms)
+✔ voice needs transcription; missing sha256 rejected fail-closed (3.529859ms)
+✔ photo picks largest size; document filename sanitised (0.767933ms)
+✔ oversize media rejected with limit (0.621773ms)
+✔ approval buttons: callback round-trip within 64 bytes (0.937337ms)
+✔ tier-3 money/publish/privacy must be alone; button approves exact payload once (2.00545ms)
+✔ changed payload after approval is rejected (0.670697ms)
+✔ expired approval cannot be decided or consumed (2.154545ms)
+✔ stranger button press does not approve (0.577277ms)
+✔ live: show, queue, take control drops queue, give back explicit, stop (3.071841ms)
+✔ control buttons drive live state (0.629495ms)
+✔ result file: attachment with bytes+sha256 in caption, opens directly (3.053204ms)
+✔ bare local path alone rejected; secret blocked (1.023377ms)
+✔ outbound idempotency: same payload queued/sent once (1.706732ms)
+✔ ambiguous failure -> unknown, never auto-resent, reconcile decides (0.921664ms)
+✔ reconcile not-delivered requeues same key (0.786571ms)
+✔ retryable failure backs off then succeeds (0.37925ms)
+✔ memory: source required, explain, forget purges bytes + tombstone (0.730807ms)
+✔ rate limit: inbound bucket exhausts (0.87223ms)
+✔ session expires; long text chunked for Telegram plan (0.454122ms)
+✔ evidence report carries attachment size + full sha256 (0.43949ms)
+✔ shared core: WhatsApp adapter gets identical policy, no duplication (0.568063ms)
+✔ critical topic flags clarification, stop never does (0.213921ms)
+ℹ tests 29
+ℹ suites 0
+ℹ pass 29
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 457.518546

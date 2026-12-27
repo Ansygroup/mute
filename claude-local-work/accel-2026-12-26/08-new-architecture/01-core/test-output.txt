@@ -1,0 +1,27 @@
+✔ card rejects embedded input content; references only (4.468359ms)
+✔ deps must exist first; self-dep and duplicates rejected (0.658769ms)
+✔ packCard carries dep evidence digests only and enforces byte limit (2.641436ms)
+✔ no cap means no start (fail-closed) (0.779891ms)
+✔ reservation respects hard cap; settle frees the remainder (2.254855ms)
+✔ overrun actual spend is recorded explicitly, not hidden (0.973661ms)
+✔ done requires evidence; chain verifies and detects tampering (0.960482ms)
+✔ cancelling a pending card cascades to dependents only (0.93886ms)
+✔ cancelling a running card fires token, blocks complete, releases hold (0.777737ms)
+✔ runAll: parallel waves, failure blocks only dependents, partial is honest (6.798287ms)
+✔ runAll: executor without evidence fails the card, no done claim (1.113121ms)
+✔ runAll: cancellation during execution settles as cancelled (0.760031ms)
+✔ runAll: budget exhaustion fails the card before execution (29.822113ms)
+✔ memory requires source; recall is capped, sourced, Arabic-normalised (6.59411ms)
+✔ supersede bumps version and keeps only a hash of the old text (0.75294ms)
+✔ forget erases content from state and snapshot; tombstone remains (0.76579ms)
+✔ snapshot/restore round-trips; corruption refused; running restarts as pending (0.864117ms)
+✔ canonical/digest are key-order independent (0.321622ms)
+✔ summary reports counts with denominators (1.572641ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 371.829438

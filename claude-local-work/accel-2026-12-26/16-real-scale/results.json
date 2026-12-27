@@ -1,0 +1,282 @@
+{
+  "types": [
+    "flight",
+    "hotel",
+    "code",
+    "research",
+    "memory",
+    "files",
+    "browser",
+    "planning",
+    "dialect",
+    "data",
+    "device",
+    "whatsapp",
+    "telegram",
+    "video",
+    "pdf",
+    "pptx",
+    "docx",
+    "xlsx",
+    "image",
+    "safety"
+  ],
+  "scales": [
+    {
+      "tasks": 10,
+      "records_per_task": 20000,
+      "total_records": 200000,
+      "reps": 5,
+      "verifier_digest": "2009e11b8680d9cbf27e6f366d4e407669dce6e4858299c1cd70d5dbfbf30ac3",
+      "muse": {
+        "wall_s_median": 1.0790507609999622,
+        "wall_s_range": [
+          1.0251098070000353,
+          1.1507245459999922
+        ],
+        "cpu_s_median": 1.067160598,
+        "rss_kb_median": 25664,
+        "context_bytes": 16600,
+        "output_bytes": 757,
+        "slices": 40,
+        "cache_hits": 0,
+        "tasks_per_s": 9.267404612858941,
+        "records_per_s": 185348.0922571788,
+        "digest_matches_verifier": true,
+        "gates_zero": true,
+        "success": "10/10"
+      },
+      "mute": {
+        "wall_s_median": 0.006874930999856588,
+        "wall_s_range": [
+          0.005594117999862647,
+          0.009241124000027412
+        ],
+        "cpu_s_median": 0,
+        "rss_kb_median": 4356,
+        "context_bytes": 180,
+        "output_bytes": 757,
+        "slices": 20,
+        "cache_hits": 0,
+        "tasks_per_s": 1454.56005306942,
+        "records_per_s": 29091201.061388403,
+        "digest_matches_verifier": true,
+        "gates_zero": true,
+        "success": "10/10"
+      },
+      "ratios_muse_100": {
+        "wall_time": 0.6,
+        "speed_tasks_per_s": 15695.4,
+        "cpu": 0.0,
+        "rss_memory": 17.0,
+        "context_bytes": 1.1,
+        "output_bytes": 100.0
+      }
+    },
+    {
+      "tasks": 100,
+      "records_per_task": 5000,
+      "total_records": 500000,
+      "reps": 5,
+      "verifier_digest": "be8500bd34b3e4849e9a94acd75c659d67573b2bf29ca28ff8dbdd8bae021328",
+      "muse": {
+        "wall_s_median": 2.468811609999875,
+        "wall_s_range": [
+          2.464087927000037,
+          2.7177551849999873
+        ],
+        "cpu_s_median": 2.496066585,
+        "rss_kb_median": 21580,
+        "context_bytes": 165820,
+        "output_bytes": 7219,
+        "slices": 400,
+        "cache_hits": 0,
+        "tasks_per_s": 40.505318265254374,
+        "records_per_s": 202526.59132627188,
+        "digest_matches_verifier": true,
+        "gates_zero": true,
+        "success": "100/100"
+      },
+      "mute": {
+        "wall_s_median": 0.00877326200020434,
+        "wall_s_range": [
+          0.006514168999956382,
+          0.009955045999959111
+        ],
+        "cpu_s_median": 0.02,
+        "rss_kb_median": 3324,
+        "context_bytes": 1840,
+        "output_bytes": 7219,
+        "slices": 200,
+        "cache_hits": 16,
+        "tasks_per_s": 11398.268967422935,
+        "records_per_s": 56991344.83711468,
+        "digest_matches_verifier": true,
+        "gates_zero": true,
+        "success": "100/100"
+      },
+      "ratios_muse_100": {
+        "wall_time": 0.4,
+        "speed_tasks_per_s": 28140.2,
+        "cpu": 0.8,
+        "rss_memory": 15.4,
+        "context_bytes": 1.1,
+        "output_bytes": 100.0
+      }
+    },
+    {
+      "tasks": 1000,
+      "records_per_task": 1000,
+      "total_records": 1000000,
+      "reps": 5,
+      "verifier_digest": "9b7b068ed608d23e9afecbd404ceabed2181ebe388c03e66d257dfde48015526",
+      "muse": {
+        "wall_s_median": 4.764475207000032,
+        "wall_s_range": [
+          4.677887459999965,
+          5.044431954000174
+        ],
+        "cpu_s_median": 4.827623321,
+        "rss_kb_median": 21276,
+        "context_bytes": 1662160,
+        "output_bytes": 67016,
+        "slices": 4000,
+        "cache_hits": 0,
+        "tasks_per_s": 209.88670452745484,
+        "records_per_s": 209886.70452745483,
+        "digest_matches_verifier": true,
+        "gates_zero": true,
+        "success": "1000/1000"
+      },
+      "mute": {
+        "wall_s_median": 0.013341810000156329,
+        "wall_s_range": [
+          0.011044151000078273,
+          0.025510729999950854
+        ],
+        "cpu_s_median": 0.02,
+        "rss_kb_median": 3056,
+        "context_bytes": 19390,
+        "output_bytes": 67016,
+        "slices": 2000,
+        "cache_hits": 196,
+        "tasks_per_s": 74952.34904321698,
+        "records_per_s": 74952349.04321699,
+        "digest_matches_verifier": true,
+        "gates_zero": true,
+        "success": "1000/1000"
+      },
+      "ratios_muse_100": {
+        "wall_time": 0.3,
+        "speed_tasks_per_s": 35710.9,
+        "cpu": 0.4,
+        "rss_memory": 14.4,
+        "context_bytes": 1.2,
+        "output_bytes": 100.0
+      }
+    },
+    {
+      "tasks": 10000,
+      "records_per_task": 200,
+      "total_records": 2000000,
+      "reps": 3,
+      "verifier_digest": "593f73b83796a0cc434a52381fe714267a0c0432ee7331cf6a5ef2dc75031628",
+      "muse": {
+        "wall_s_median": 9.6549263039999,
+        "wall_s_range": [
+          9.620319978999987,
+          20.223755988999983
+        ],
+        "cpu_s_median": 9.765782168,
+        "rss_kb_median": 39016,
+        "context_bytes": 16621560,
+        "output_bytes": 644718,
+        "slices": 40000,
+        "cache_hits": 0,
+        "tasks_per_s": 1035.7406866852148,
+        "records_per_s": 207148.13733704295,
+        "digest_matches_verifier": true,
+        "gates_zero": true,
+        "success": "10000/10000"
+      },
+      "mute": {
+        "wall_s_median": 0.04373879600007058,
+        "wall_s_range": [
+          0.035127328000044145,
+          0.06326460099990072
+        ],
+        "cpu_s_median": 0.07,
+        "rss_kb_median": 5848,
+        "context_bytes": 193890,
+        "output_bytes": 644718,
+        "slices": 20000,
+        "cache_hits": 1996,
+        "tasks_per_s": 228629.9787489318,
+        "records_per_s": 45725995.74978636,
+        "digest_matches_verifier": true,
+        "gates_zero": true,
+        "success": "10000/10000"
+      },
+      "ratios_muse_100": {
+        "wall_time": 0.5,
+        "speed_tasks_per_s": 22074.1,
+        "cpu": 0.7,
+        "rss_memory": 15.0,
+        "context_bytes": 1.2,
+        "output_bytes": 100.0
+      }
+    },
+    {
+      "tasks": 100000,
+      "records_per_task": 50,
+      "total_records": 5000000,
+      "reps": 3,
+      "verifier_digest": "f7ae8e04ba489624e665c7bb30b3b524e483c5632fb6ba0a77eed87ee3a8fbb6",
+      "muse": {
+        "wall_s_median": 30.4525607139999,
+        "wall_s_range": [
+          30.240959241000155,
+          43.319551245000184
+        ],
+        "cpu_s_median": 30.033874037,
+        "rss_kb_median": 215352,
+        "context_bytes": 166215560,
+        "output_bytes": 6124686,
+        "slices": 400000,
+        "cache_hits": 0,
+        "tasks_per_s": 3283.796096465122,
+        "records_per_s": 164189.8048232561,
+        "digest_matches_verifier": true,
+        "gates_zero": true,
+        "success": "100000/100000"
+      },
+      "mute": {
+        "wall_s_median": 0.40410292199999276,
+        "wall_s_range": [
+          0.3728694000001269,
+          0.4493229719998908
+        ],
+        "cpu_s_median": 0.48,
+        "rss_kb_median": 29768,
+        "context_bytes": 1938890,
+        "output_bytes": 6124686,
+        "slices": 200000,
+        "cache_hits": 19996,
+        "tasks_per_s": 247461.70976710183,
+        "records_per_s": 12373085.488355093,
+        "digest_matches_verifier": true,
+        "gates_zero": true,
+        "success": "100000/100000"
+      },
+      "ratios_muse_100": {
+        "wall_time": 1.3,
+        "speed_tasks_per_s": 7535.8,
+        "cpu": 1.6,
+        "rss_memory": 13.8,
+        "context_bytes": 1.2,
+        "output_bytes": 100.0
+      }
+    }
+  ],
+  "cost": "unavailable: no LLM/API in either path; no tokens invented; needs real model_usage"
+}

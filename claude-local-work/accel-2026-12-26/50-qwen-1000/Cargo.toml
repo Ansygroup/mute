@@ -1,0 +1,10 @@
+[package]
+name = "qwen1000"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+mute-new = { path = "../33-mute-new" }
+
+[profile.release]
+opt-level = 3

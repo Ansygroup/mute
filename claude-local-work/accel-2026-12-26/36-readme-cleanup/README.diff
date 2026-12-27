@@ -1,0 +1,23 @@
+--- a/README.md
++++ b/README.md
+@@ -9,7 +9,7 @@
+ workspace of its own. It takes a task in plain language, plans it, and asks for your approval
+ before it sends, books, buys or changes anything on your behalf.
+ 
+-Mute started from [Nod](https://github.com/n8n-io/nod) and it is a research preview.
++Mute is a research preview.
+ 
+ ## Current state
+ 
+@@ -69,9 +69,9 @@
+ | `MUTE_AUTH_TOKEN`                              | Bearer token the HTTP API requires when it is set.                                               |
+ | `MUTE_BROWSER_MEMORY`, `MUTE_WORKSPACE_MEMORY` | Container ceilings in Docker.                                                                    |
+ 
+-Every setting is named `MUTE_*`. A `.env` that still uses the old `NOD_*` names keeps working: `src/server/env-namespace.mjs` publishes each old name under its new one before anything reads it, and prints one warning naming both. Compose reads the file itself, so an older `.env` needs its keys renamed once with `sed -i 's/^NOD_/MUTE_/' .env`.
++Every setting is named `MUTE_*`.
+ 
+-The full env contract is `src/server/config.ts`; the two names are mapped in `src/server/env-namespace.mjs`.
++The full env contract is `src/server/config.ts`.
+ 
+ ## Tests and checks
+ 

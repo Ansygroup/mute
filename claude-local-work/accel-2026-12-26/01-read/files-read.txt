@@ -1,0 +1,7 @@
+.claude/skills/feature-video/references/example-capture/linux/fixtures.json
+.claude/skills/feature-video/references/example-capture/linux/plan.json
+.claude/skills/feature-video/references/example-capture/release/fixtures.json
+.claude/skills/feature-video/references/example-capture/release/plan.json
+src/server/trust-jev-model.json
+src/shared/api-anything-read-set.json
+tests/skill-scan-baseline.json

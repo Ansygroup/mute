@@ -1,0 +1,16 @@
+{
+  "corpus_files": 2684,
+  "corpus_bytes": 10256337,
+  "corpus_tokens": 1919647,
+  "vocab": 122623,
+  "train_tasks": 500,
+  "heldout_tasks": 550,
+  "traces": 1050,
+  "baseline": {"correct": 550, "total": 550, "cost_bytes": 5640985350, "context_bytes": 5640985350, "median_us": 312540},
+  "candidate_index": {"correct": 550, "total": 550, "cost_bytes": 10309137, "context_bytes": 52800, "median_us": 2066, "index_size_bytes": 338666, "size_cap": 1048576},
+  "decisions": [{"id":"index-shortcut","accepted":true,"reason":"accepted: quality kept 550/550, cost -99.8%, time 312540us -> 2066us"},{"id":"wrong-learned-rule","accepted":false,"reason":"rejected: quality would drop 550/550 (100.0%) -> 544/550 (98.9%)"},{"id":"stale-cache","accepted":false,"reason":"rejected: quality would drop 550/550 (100.0%) -> 549/550 (99.8%)"},{"id":"speed-chaser","accepted":false,"reason":"rejected: quality would drop 550/550 (100.0%) -> 73/550 (13.3%)"},{"id":"bloated-index","accepted":false,"reason":"rejected: size 41025348B exceeds cap 1048576B (bloat)"}],
+  "cache": {"ttl_hit": 42, "expired_at_boundary_is_none": true, "stale_served_is_none": true, "bytes_after_flood": 9600, "cap": 10000, "hot_survived": true, "oversized_refused": true},
+  "rollback_ok": true,
+  "reaccepted_same_hash": true,
+  "final_active": ["index-shortcut"]
+}

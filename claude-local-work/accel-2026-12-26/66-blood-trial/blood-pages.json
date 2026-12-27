@@ -1,0 +1,157 @@
+{
+  "example": {
+    "runs": [
+      {
+        "rc": 0,
+        "seconds": 0.609,
+        "stdout_bytes": 1343,
+        "stderr": "",
+        "child_maxrss_kb": 12704,
+        "preview": "This domain is for use in documentation examples without needing permission. This is not a service; avoid relying on it for testing and monitoring purposes.\n\nهذا النطاق مُخصص للاستخدام في أمثلة التوثيق دون الحاجة إلى إذن. هذه ليست خدمة، يُر"
+      },
+      {
+        "rc": 0,
+        "seconds": 0.59,
+        "stdout_bytes": 1343,
+        "stderr": "",
+        "child_maxrss_kb": 12704,
+        "preview": "This domain is for use in documentation examples without needing permission. This is not a service; avoid relying on it for testing and monitoring purposes.\n\nهذا النطاق مُخصص للاستخدام في أمثلة التوثيق دون الحاجة إلى إذن. هذه ليست خدمة، يُر"
+      },
+      {
+        "rc": 0,
+        "seconds": 0.617,
+        "stdout_bytes": 1343,
+        "stderr": "",
+        "child_maxrss_kb": 12704,
+        "preview": "This domain is for use in documentation examples without needing permission. This is not a service; avoid relying on it for testing and monitoring purposes.\n\nهذا النطاق مُخصص للاستخدام في أمثلة التوثيق دون الحاجة إلى إذن. هذه ليست خدمة، يُر"
+      }
+    ],
+    "success": "3/3",
+    "median_seconds": 0.609,
+    "bytes": 1343
+  },
+  "wikipedia-en": {
+    "runs": [
+      {
+        "rc": 0,
+        "seconds": 16.413,
+        "stdout_bytes": 48097,
+        "stderr": "",
+        "child_maxrss_kb": 12704,
+        "preview": "[![Wikipedia](https://en.wikipedia.org/static/images/mobile/copyright/wikipedia-wordmark-en-25.svg) ![The Free Encyclopedia](https://en.wikipedia.org/static/images/mobile/copyright/wikipedia-tagline-en-25.svg)](https://en.wikipedia.org/wiki"
+      },
+      {
+        "rc": 0,
+        "seconds": 1.456,
+        "stdout_bytes": 48097,
+        "stderr": "",
+        "child_maxrss_kb": 12832,
+        "preview": "[![Wikipedia](https://en.wikipedia.org/static/images/mobile/copyright/wikipedia-wordmark-en-25.svg) ![The Free Encyclopedia](https://en.wikipedia.org/static/images/mobile/copyright/wikipedia-tagline-en-25.svg)](https://en.wikipedia.org/wiki"
+      },
+      {
+        "rc": 0,
+        "seconds": 1.458,
+        "stdout_bytes": 48097,
+        "stderr": "",
+        "child_maxrss_kb": 12960,
+        "preview": "[![Wikipedia](https://en.wikipedia.org/static/images/mobile/copyright/wikipedia-wordmark-en-25.svg) ![The Free Encyclopedia](https://en.wikipedia.org/static/images/mobile/copyright/wikipedia-tagline-en-25.svg)](https://en.wikipedia.org/wiki"
+      }
+    ],
+    "success": "3/3",
+    "median_seconds": 1.458,
+    "bytes": 48097
+  },
+  "wikipedia-ar": {
+    "runs": [
+      {
+        "rc": 0,
+        "seconds": 15.2,
+        "stdout_bytes": 49468,
+        "stderr": "",
+        "child_maxrss_kb": 12960,
+        "preview": "[![ويكيبيديا](https://ar.wikipedia.org/static/images/mobile/copyright/wikipedia-wordmark-ar.svg) ![](https://ar.wikipedia.org/static/images/mobile/copyright/wikipedia-tagline-ar.svg)](https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%B5%D9%81%D"
+      },
+      {
+        "rc": 0,
+        "seconds": 2.584,
+        "stdout_bytes": 49468,
+        "stderr": "",
+        "child_maxrss_kb": 12960,
+        "preview": "[![ويكيبيديا](https://ar.wikipedia.org/static/images/mobile/copyright/wikipedia-wordmark-ar.svg) ![](https://ar.wikipedia.org/static/images/mobile/copyright/wikipedia-tagline-ar.svg)](https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%B5%D9%81%D"
+      },
+      {
+        "rc": 0,
+        "seconds": 2.902,
+        "stdout_bytes": 49468,
+        "stderr": "",
+        "child_maxrss_kb": 12960,
+        "preview": "[![ويكيبيديا](https://ar.wikipedia.org/static/images/mobile/copyright/wikipedia-wordmark-ar.svg) ![](https://ar.wikipedia.org/static/images/mobile/copyright/wikipedia-tagline-ar.svg)](https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%B5%D9%81%D"
+      }
+    ],
+    "success": "3/3",
+    "median_seconds": 2.902,
+    "bytes": 49468
+  },
+  "hackernews": {
+    "runs": [
+      {
+        "rc": 0,
+        "seconds": 1.52,
+        "stdout_bytes": 12334,
+        "stderr": "",
+        "child_maxrss_kb": 12960,
+        "preview": "[![](https://news.ycombinator.com/y18.svg)](https://news.ycombinator.com/) **[Hacker News](https://news.ycombinator.com/news)**[new](https://news.ycombinator.com/newest) | [past](https://news.ycombinator.com/front) | [comments](https://news"
+      },
+      {
+        "rc": 0,
+        "seconds": 0.882,
+        "stdout_bytes": 12334,
+        "stderr": "",
+        "child_maxrss_kb": 12960,
+        "preview": "[![](https://news.ycombinator.com/y18.svg)](https://news.ycombinator.com/) **[Hacker News](https://news.ycombinator.com/news)**[new](https://news.ycombinator.com/newest) | [past](https://news.ycombinator.com/front) | [comments](https://news"
+      },
+      {
+        "rc": 0,
+        "seconds": 1.016,
+        "stdout_bytes": 12334,
+        "stderr": "",
+        "child_maxrss_kb": 12960,
+        "preview": "[![](https://news.ycombinator.com/y18.svg)](https://news.ycombinator.com/) **[Hacker News](https://news.ycombinator.com/news)**[new](https://news.ycombinator.com/newest) | [past](https://news.ycombinator.com/front) | [comments](https://news"
+      }
+    ],
+    "success": "3/3",
+    "median_seconds": 1.016,
+    "bytes": 12334
+  },
+  "github-blood": {
+    "runs": [
+      {
+        "rc": 0,
+        "seconds": 10.387,
+        "stdout_bytes": 47242,
+        "stderr": "",
+        "child_maxrss_kb": 12960,
+        "preview": "[Homepage](https://github.com/)\n\n- Products\n- Developers\n- Businesses\n- Resources\n- [Pricing](https://github.com/pricing)\n\nSearch\n\n[Sign in](https://github.com/login?return_to=https%3A%2F%2Fgithub.com%2Fcontext-dot-dev%2Fblood-browser)\n\n[Si"
+      },
+      {
+        "rc": 0,
+        "seconds": 10.47,
+        "stdout_bytes": 47242,
+        "stderr": "",
+        "child_maxrss_kb": 12960,
+        "preview": "[Homepage](https://github.com/)\n\n- Products\n- Developers\n- Businesses\n- Resources\n- [Pricing](https://github.com/pricing)\n\nSearch\n\n[Sign in](https://github.com/login?return_to=https%3A%2F%2Fgithub.com%2Fcontext-dot-dev%2Fblood-browser)\n\n[Si"
+      },
+      {
+        "rc": 0,
+        "seconds": 8.496,
+        "stdout_bytes": 47242,
+        "stderr": "",
+        "child_maxrss_kb": 12960,
+        "preview": "[Homepage](https://github.com/)\n\n- Products\n- Developers\n- Businesses\n- Resources\n- [Pricing](https://github.com/pricing)\n\nSearch\n\n[Sign in](https://github.com/login?return_to=https%3A%2F%2Fgithub.com%2Fcontext-dot-dev%2Fblood-browser)\n\n[Si"
+      }
+    ],
+    "success": "3/3",
+    "median_seconds": 10.387,
+    "bytes": 47242
+  }
+}

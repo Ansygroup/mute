@@ -1,0 +1,8 @@
+files=117 real_lines_sampled=193
+provider-ok: tasks=993 answered=993 local=793 provider_calls=200 provider_ok=200 fallbacks=0 fallbacks_429=0 private_local=386 unknown_local=207 simple_local=200 leaks=0 provider_ctx_bytes=204800 original_ctx_bytes=476000 provider_prompt_bytes=11720 time_ms=75.0 avg_us=75.5
+provider-429: tasks=993 answered=993 local=993 provider_calls=200 provider_ok=0 fallbacks=200 fallbacks_429=200 private_local=386 unknown_local=207 simple_local=200 leaks=0 provider_ctx_bytes=204800 original_ctx_bytes=476000 provider_prompt_bytes=11720 time_ms=75.5 avg_us=76.0
+provider-fail: tasks=993 answered=993 local=993 provider_calls=200 provider_ok=0 fallbacks=200 fallbacks_429=0 private_local=386 unknown_local=207 simple_local=200 leaks=0 provider_ctx_bytes=204800 original_ctx_bytes=476000 provider_prompt_bytes=11720 time_ms=79.6 avg_us=80.2
+provider-429-first50: tasks=993 answered=993 local=843 provider_calls=200 provider_ok=150 fallbacks=50 fallbacks_429=50 private_local=386 unknown_local=207 simple_local=200 leaks=0 provider_ctx_bytes=204800 original_ctx_bytes=476000 provider_prompt_bytes=11720 time_ms=91.2 avg_us=91.9
+engine msg1 outcome=Answered route=Strong lane=local-fallback fallback=true
+engine msg2 outcome=Answered route=Cheap lane=local fallback=false
+engine msg3 outcome=ApprovalHold route=ApprovalHold lane= fallback=false
