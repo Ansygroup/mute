@@ -20,6 +20,14 @@ name: linux-build
 
 on:
   push:
+    # TEMPORARY, calibration only. This branch filter exists for one reason: a push
+    # trigger runs the workflow file at the ref that received the push, while
+    # workflow_dispatch is refused for a file that is not on the default branch, so a
+    # push to this branch is the only way to fire the first Linux run before the file
+    # reaches main through the normal route. Remove these two lines and this comment
+    # before merge; the dispatch trigger below stays.
+    branches:
+      - linux-build
     tags:
       - 'mute-v*'
   pull_request:
