@@ -730,3 +730,18 @@ html[data-surface='room'] .shell > .page {
   height: 100%;
   min-height: 0;
 }
+
+/* The shell's grid was distributing its row by content, so the page inside it
+   was 605 in a 785 row and everything sized to the row (rail included) ended
+   short. minmax(0, 1fr) is the part that matters: a bare 1fr refuses to shrink
+   below its content. */
+html[data-surface='room'] .shell {
+  /* two rows, not one: the desktop toolbar is the first child and the page is
+     the second, so a single-row definition gave the toolbar the fill and left
+     the page on an implicit auto row sized to its content. */
+  grid-template-rows: auto minmax(0, 1fr);
+}
+html[data-surface='room'] .shell > .page {
+  min-height: 0;
+  height: 100%;
+}
