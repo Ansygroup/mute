@@ -23,7 +23,7 @@ name: Anchore Syft SBOM scan
 
 on:
   push:
-    branches: ['main', 'fix/sbom-syft']
+    branches: ['main']
   # A workflow that only a push to main can start cannot be tried, re-run or
   # compared against a fix, which is part of how it stayed broken for 29 runs.
   workflow_dispatch:
