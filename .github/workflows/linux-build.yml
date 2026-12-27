@@ -277,6 +277,9 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb xfwm4 x11-utils x11-apps xdotool scrot imagemagick libgtk-3-0 libnss3 libgbm1 libxss1
+          # The app will not start without a key store, so this run gives it a real one: a private
+          # session bus and a keyring created and unlocked with a throwaway password.
+          sudo apt-get install -y -qq dbus-x11 gnome-keyring
           # Ubuntu renamed libasound2 to libasound2t64 in 24.04; take whichever this image has.
           sudo apt-get install -y -qq libasound2t64 || sudo apt-get install -y -qq libasound2
       # A packaged build ignores MUTE_DESKTOP_USER_DATA - that variable is only read when the app is
@@ -298,7 +301,20 @@ jobs:
           sleep 2
           xfwm4 --daemon > "$out/xfwm4.log" 2>&1 || true
           sleep 2
-          "$install/Mute-linux-x64/mute" --no-sandbox --disable-gpu > "$out/app.log" 2>&1 &
+          # A runner has no OS key store, and the app refuses to start without one: settings.mjs asks
+          # Electron's safeStorage for the key that protects stored credentials and throws
+          # MUTE_KEY_STORE_UNAVAILABLE when it cannot get it. MUTE_VAULT_KEY is not an alternative here -
+          # that is the server's key store, read in src/server/composition.ts, and the desktop still
+          # needs its own. So the app runs inside a private session bus with a keyring created and
+          # unlocked with a throwaway password generated in this step, which is what the design lane's
+          # runbook records. Nothing persists: the profile lives in $XDG_CONFIG_HOME for this run only.
+          keyring_password="$(head -c 18 /dev/urandom | base64)"
+          app_path="$install/Mute-linux-x64/mute"
+          dbus-run-session -- bash -c '
+            eval "$(printf "%s" "$1" | gnome-keyring-daemon --unlock --components=secrets)"
+            export GNOME_KEYRING_CONTROL SSH_AUTH_SOCK
+            exec "$2" --no-sandbox --disable-gpu --password-store=gnome-libsecret
+          ' _ "$keyring_password" "$app_path" > "$out/app.log" 2>&1 &
           app=$!
           log="$XDG_CONFIG_HOME/Mute/profiles/local/logs/startup.log"
           # What this waits for is the app's own record that it is up, or a window it put on screen.
@@ -317,6 +333,25 @@ jobs:
           echo '== the window'; cat "$out/windows.txt" || true
           echo '== the app log'; tail -40 "$out/app.log" || true
           echo '== the startup log'; cat "$out/startup.log" || true
+          # The setup window is what a person sees before storage opens; the chat window is what they
+          # see after. Keep both from the same run when the second one arrives, and say so plainly
+          # when it does not rather than implying the room was photographed.
+          chat_deadline=$((SECONDS + 150))
+          while [ $SECONDS -lt $chat_deadline ]; do
+            if ! kill -0 "$app" 2>/dev/null; then break; fi
+            if grep -q 'Chat window opened\.' "$log" 2>/dev/null; then break; fi
+            sleep 3
+          done
+          sleep 6
+          if grep -q 'Chat window opened\.' "$log" 2>/dev/null; then
+            cp "$log" "$out/startup-after-chat.log" 2>/dev/null || true
+            xdotool search --name '^Mute$' getwindowgeometry %@ > "$out/windows-after-chat.txt" 2>&1 || true
+            import -window root "$out/window-room.png" 2>/dev/null || scrot -o "$out/window-room.png" 2>/dev/null || true
+            echo '== the room'; cat "$out/windows-after-chat.txt" || true
+            echo '== the startup log after chat'; cat "$out/startup-after-chat.log" || true
+          else
+            echo 'the chat window never opened on this runner; window.png is the only frame this run has'
+          fi
       - name: Say what this run proves
         env:
           XDG_CONFIG_HOME: ${{ runner.temp }}/config
@@ -362,7 +397,8 @@ jobs:
           out="$RUNNER_TEMP/linux-first-run"
           {
             printf 'A green run means: the packaged Linux build was unpacked on a clean runner, launched,\n'
-            printf 'opened its database, put a window on screen, and that window is in window.png.\n\n'
+            printf 'opened its database, put a window on screen, and that window is in window.png.\n'
+            printf 'When the app got past storage, the chat window it then opened is in window-room.png.\n\n'
             printf 'It does not mean a task ran. A runner has no /dev/kvm and no OS keyring, so the private\n'
             printf 'computer cannot start there; marker.txt records which of those limits it reached.\n\n'
             printf 'A red run means the build did not open its window. failure.txt starts with kind=build and\n'
