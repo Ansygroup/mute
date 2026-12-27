@@ -15,6 +15,7 @@ import '../../src/web/components/dialog.css';
 import '../../src/web/components/data-sharing.css';
 import '../../src/web/pages/onboarding/onboarding.css';
 import '../../src/web/pages/onboarding/steps/welcome.css';
+import '../../src/web/design/room.css';
 
 type RuntimeStatus = {
   phase?: string;
@@ -673,6 +674,13 @@ function Setup() {
     );
   return (
     <>
+      {/* The room behind the first-run window, the same ground the app draws:
+          the user's own image under a scrim, and the room over it. */}
+      <div className="room-ground" aria-hidden="true">
+        <div className="room-ground__image" />
+        <div className="room-ground__scrim" />
+        <div className="room-ground__floor" />
+      </div>
       {page}
       {feedbackOpen && desktop && (
         <StartupFeedback desktop={desktop} onClose={() => setFeedbackOpen(false)} />
