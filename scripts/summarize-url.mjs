@@ -30,8 +30,11 @@ function textOf(fragment) {
   return fragment
     .replace(/<(script|style|noscript|svg|nav|header|footer|aside|form|head)[\s\S]*?<\/\1>/gi, " ")
     .replace(/<[^>]+(class|id)=["'][^"']*(nav|menu|footer|header|sidebar|comment|cookie|banner|promo|social|share|ad-)["'][\s\S]*?<\/[^>]+>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
+    // Decode once, then strip: decoding after stripping re-introduces a tag
+    // that was escaped in the source, which is the double-unescape CodeQL
+    // flags (js/double-escaping).
     .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;|&quot;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
