@@ -91,6 +91,33 @@ async function render(configuration, models = {}, messages = [failedReply]) {
   // The models read lands on its own schedule; give it the same window the page gets.
   for (let attempt = 0; attempt < 20; attempt++)
     await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  // The state the branch created: a conversation with no model keeps its messages, and the only
+  // thing that says what is missing is the composer's own refusal. Type into the editor the way the
+  // app receives text, press Enter, and read what the page says back.
+  if (messages.length) {
+    const field = document.querySelector('[contenteditable]');
+    if (field) {
+      const paste = new Event('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(paste, 'clipboardData', {
+        value: { files: [], getData: () => 'What is on my plate today?' },
+      });
+      await act(async () => field.dispatchEvent(paste));
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+      await act(async () => {
+        field.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'Enter',
+            code: 'Enter',
+            keyCode: 13,
+            which: 13,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 40));
+      });
+    }
+  }
   const read = {
     text: document.getElementById('root').textContent || '',
     cards: document.querySelectorAll('.model-failure-card').length,
@@ -168,6 +195,20 @@ const localReady = await render(
   { localModel: { phase: 'ready' } },
 );
 assert.doesNotMatch(localReady.text, /Add a key/);
+
+// 10. A conversation with no model: the card is gone from under it on purpose, so the composer's
+// refusal is the only thing that says what is missing. This case is new with this PR, because the
+// branch created the state it covers.
+const noModelWithMessages = await render(
+  { llmReady: false, providerConfigured: false },
+  { localModel: { phase: 'cannot-run', message: 'Needs 16GB of memory, this computer has 8.' } },
+);
+assert.match(
+  noModelWithMessages.text,
+  /Mute can’t send this yet: no model provider is set\. Open Settings > Models, add one, then send it again\. Your text stays here\./,
+  'a conversation with no model lost the only line that says what is missing',
+);
+assert.doesNotMatch(noModelWithMessages.text, /Needs 16GB of memory/, 'the card came back under the conversation');
 
 // 7. A turn held while the model is set up: the message is accepted, and the line under it says what
 // is happening in the phase's own words rather than a spinner that means nothing.
