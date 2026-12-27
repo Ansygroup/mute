@@ -1,0 +1,275 @@
+name: linux-build
+
+# A dispatch builds the Linux app and then runs it: the packaged app is unpacked on a clean runner,
+# launched under Xvfb, and the run keeps a screenshot of its own window plus the startup log. Read a
+# green as "this build installs, opens its window, and says what its private computer needs on this
+# machine" - a runner has no /dev/kvm, so the last of those is the MUTE_KVM_UNAVAILABLE sentence and
+# not a hang or a crash. It proves nothing about a machine with virtualization on, and nothing about
+# Windows.
+
+# Builds the Linux desktop app for a person who wants to download one file and run it. The runtime is
+# a Linux guest - a Lima VM image, the Docker binaries and three workload images - so unlike Windows
+# the whole build runs on one machine. Two jobs: the runtime on a runner with a Docker daemon, then
+# the app, which packs those assets into the app itself, so nothing is downloaded at first run.
+#
+# No Linux release has ever been published, so this workflow is also the first pipeline for it. It
+# publishes a tarball rather than a Flatpak: desktop/scripts/linux-release.mjs packages a Flatpak
+# bundle, which needs flatpak-builder and the sources in desktop/flatpak, and that is a separate
+# piece of work with its own review. What ships here is the packaged app, checksummed, with the
+# manifest that says which commit it came from.
+
+on:
+  push:
+    tags:
+      - 'mute-v*'
+  pull_request:
+    paths:
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'desktop/package.json'
+      - 'desktop/pnpm-lock.yaml'
+      - 'desktop/scripts/build-linux.mjs'
+      - 'desktop/scripts/prepare-runtime.mjs'
+      - 'desktop/scripts/release-tools.mjs'
+      - 'desktop/scripts/engine-source.mjs'
+      - 'desktop/scripts/engine-dependencies.mjs'
+      - 'desktop/scripts/postgres-binaries.mjs'
+      - 'desktop/scripts/build-ui.mjs'
+      - 'desktop/runtime/**'
+      - '.github/workflows/linux-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: linux-build-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir desktop install --frozen-lockfile
+      # The same script the Windows runtime job runs: it drives the Docker daemon this runner has,
+      # builds the two workload images, pulls Postgres, and writes the Lima image and the Docker
+      # binaries into the manifest the app packs.
+      - name: Build the Linux runtime
+        run: pnpm run desktop:prepare
+      - name: Show what was built
+        run: ls -l .local/desktop-runtime-assets && cat .local/desktop-runtime-assets/manifest.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-runtime-assets
+          path: .local/desktop-runtime-assets
+          retention-days: 5
+
+  app:
+    needs: runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir desktop install --frozen-lockfile
+      - name: Build the web app the shell serves
+        run: pnpm exec vite build
+      - name: Check the web build the packager copies
+        run: test -f dist/web/index.html || { echo 'dist/web/index.html is missing, so the packager would fail.'; exit 1; }
+      - uses: actions/download-artifact@v4.3.0
+        with:
+          name: linux-runtime-assets
+          path: .local/desktop-runtime-assets
+      # --full packs the downloaded assets into the app instead of a descriptor that fetches them at
+      # first run. A person who downloads the tarball should not then wait on 3 GB more.
+      - name: Set the version this build carries
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "MUTE_DESKTOP_VERSION=${GITHUB_REF_NAME#mute-v}" >> "$GITHUB_ENV"
+          fi
+      - name: Build the app
+        env:
+          MUTE_RUNTIME_ASSETS: ${{ github.workspace }}/.local/desktop-runtime-assets
+        run: pnpm run desktop:linux:build -- --full
+      - name: Package it as one file, with its checksums and the commit it came from
+        run: |
+          set -euo pipefail
+          version="${MUTE_DESKTOP_VERSION:-$(node -p "require('./desktop/package.json').version")}"
+          source="$(git rev-parse HEAD)"
+          mkdir -p dist/linux
+          tar -C dist/desktop -czf dist/linux/mute-linux-x64.tar.gz Mute-linux-x64
+          bytes="$(stat -c %s dist/linux/mute-linux-x64.tar.gz)"
+          sha="$(sha256sum dist/linux/mute-linux-x64.tar.gz | cut -d' ' -f1)"
+          node -e '
+            const fs = require("node:fs");
+            const [file, version, source, bytes, sha] = process.argv.slice(1);
+            const manifest = { version: 1, platform: "linux-x64", release: version, source: source,
+              archive: { file: "mute-linux-x64.tar.gz", bytes: Number(bytes), sha256: sha },
+              install: "Extract the archive and run Mute-linux-x64/mute. The private computer needs /dev/kvm; on a machine without hardware virtualization the app opens and says so." };
+            fs.writeFileSync("dist/linux/release-linux-x64.json", JSON.stringify(manifest, null, 2) + "\n");
+          ' mute-linux-x64.tar.gz "$version" "$source" "$bytes" "$sha"
+          ( cd dist/linux && sha256sum mute-linux-x64.tar.gz > SHA256SUMS )
+          cat dist/linux/release-linux-x64.json
+      - name: Show what was built
+        run: ls -l dist/linux dist/desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-app
+          path: |
+            dist/linux/mute-linux-x64.tar.gz
+            dist/linux/release-linux-x64.json
+            dist/linux/SHA256SUMS
+          retention-days: 14
+
+  launch:
+    needs: app
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4.3.0
+        with:
+          name: linux-app
+          path: dist/linux
+      - name: Check the archive against its own manifest before running it
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("node:fs"), crypto = require("node:crypto");
+            const manifest = JSON.parse(fs.readFileSync("dist/linux/release-linux-x64.json", "utf8"));
+            const file = "dist/linux/" + manifest.archive.file;
+            const bytes = fs.statSync(file).size;
+            if (bytes !== manifest.archive.bytes) throw new Error(`The archive is ${bytes} bytes and its manifest says ${manifest.archive.bytes}.`);
+            const sha = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+            if (sha !== manifest.archive.sha256) throw new Error("The archive failed its checksum.");
+            console.log(`archive ok: ${bytes} bytes, ${sha}`);
+          '
+      # Electron's own dependencies, a display, a window manager, and three ways to photograph a
+      # window. None of this is in the app; it is what a desktop runner needs to show a window at all.
+      - name: Install what a window needs on a bare runner
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xfwm4 x11-utils x11-apps xdotool scrot imagemagick libgtk-3-0 libnss3 libgbm1 libxss1
+          # Ubuntu renamed libasound2 to libasound2t64 in 24.04; take whichever this image has.
+          sudo apt-get install -y -qq libasound2t64 || sudo apt-get install -y -qq libasound2
+      # A packaged build ignores MUTE_DESKTOP_USER_DATA - that variable is only read when the app is
+      # not packaged - so the profile follows XDG_CONFIG_HOME, which is where a person's own profile
+      # lives.
+      - name: Unpack it where a person would, and open it
+        env:
+          XDG_CONFIG_HOME: ${{ runner.temp }}/config
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/linux-first-run"
+          mkdir -p "$out" "$XDG_CONFIG_HOME"
+          install="$RUNNER_TEMP/mute-linux"
+          mkdir -p "$install"
+          tar -xzf dist/linux/mute-linux-x64.tar.gz -C "$install"
+          test -x "$install/Mute-linux-x64/mute" || { echo 'The archive has no runnable mute binary.' | tee "$out/failure.txt"; exit 1; }
+          export DISPLAY=:99
+          Xvfb :99 -screen 0 1280x900x24 > "$out/xvfb.log" 2>&1 &
+          sleep 2
+          xfwm4 --daemon > "$out/xfwm4.log" 2>&1 || true
+          sleep 2
+          "$install/Mute-linux-x64/mute" --no-sandbox --disable-gpu > "$out/app.log" 2>&1 &
+          app=$!
+          log="$XDG_CONFIG_HOME/Mute/profiles/local/logs/startup.log"
+          # What this waits for is the app's own record that it is up, or a window it put on screen.
+          # Either is the build running, and which comes first differs by machine.
+          deadline=$((SECONDS + 180))
+          while [ $SECONDS -lt $deadline ]; do
+            kill -0 "$app" 2>/dev/null || break
+            if { [ -f "$log" ] && grep -q 'Database opened\.' "$log"; } || xdotool search --name '^Mute$' >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          sleep 8
+          echo "pid $app alive: $(kill -0 "$app" 2>/dev/null && echo yes || echo no)"
+          cp "$log" "$out/startup.log" 2>/dev/null || echo 'the app wrote no startup log' > "$out/startup.log"
+          xdotool search --name '^Mute$' getwindowgeometry %@ > "$out/windows.txt" 2>&1 || true
+          import -window root "$out/window.png" 2>/dev/null || scrot -o "$out/window.png" 2>/dev/null || { xwd -root -display :99 -out "$out/root.xwd" && convert "$out/root.xwd" "$out/window.png"; } || true
+          echo '== the window'; cat "$out/windows.txt" || true
+          echo '== the app log'; tail -40 "$out/app.log" || true
+          echo '== the startup log'; cat "$out/startup.log" || true
+      - name: Say what this run proves
+        env:
+          XDG_CONFIG_HOME: ${{ runner.temp }}/config
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/linux-first-run"
+          log="$out/startup.log"
+          fail() { echo "$1" > "$out/failure.txt"; echo "$1"; exit 1; }
+          [ -s "$out/window.png" ] || fail 'The run captured no screenshot, so it does not prove a window opened.'
+          grep -q 'mode=packaged' "$log" || fail "The startup log does not read as a packaged run. Last lines: $(tail -5 "$log" | tr '\n' ' ')"
+          grep -q 'Database opened\.' "$log" || fail "The app never opened its database. Last lines: $(tail -5 "$log" | tr '\n' ' ')"
+          grep -q 'Chat window opened\.' "$log" || grep -q '^Window ' "$out/windows.txt" || fail 'The app opened no window, so this build does not run.'
+          # A runner has no /dev/kvm and no OS keyring, so the private computer cannot start here.
+          # What is asserted is that the app says so in its own words instead of dying or waiting.
+          reached='window'
+          if grep -q 'Chat window opened\.' "$log"; then reached='chat-window'; fi
+          if grep -q 'MUTE_KVM_UNAVAILABLE' "$log"; then
+            grep -q 'hardware virtualization' "$log" || fail 'The app reported MUTE_KVM_UNAVAILABLE without the sentence that explains it.'
+            reached="$reached, computer=kvm-required"
+          elif grep -q 'Local runtime prepared\.' "$log"; then
+            reached="$reached, computer=ready"
+          elif grep -q 'MUTE_KEY_STORE_UNAVAILABLE' "$log"; then
+            reached="$reached, key-store=unavailable"
+          fi
+          printf 'reached=%s\n' "$reached" > "$out/marker.txt"
+          echo "reached=$reached"
+          echo 'This proves the packaged build installs and opens its window on a clean runner. It does not prove a task runs: a runner has no /dev/kvm and no keyring.'
+      - name: Keep the evidence, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-first-run
+          path: ${{ runner.temp }}/linux-first-run
+          retention-days: 5
+          if-no-files-found: warn
+
+  publish:
+    needs: [app, launch]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - uses: actions/download-artifact@v4.3.0
+        with:
+          name: linux-app
+          path: dist/linux
+      - name: Write the release body from what changed since the last tag
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          tag='${{ github.ref_name }}'
+          node scripts/release-notes.mjs --version "${tag#mute-v}" --source "$GITHUB_SHA" --date "$(date -u +%F)" > release-notes.md
+          {
+            printf 'Mute for Linux x64, built from %s.\n\n' "$GITHUB_SHA"
+            printf 'Download `mute-linux-x64.tar.gz`, extract it, and run `Mute-linux-x64/mute`. `SHA256SUMS` carries its checksum and `release-linux-x64.json` names the commit it came from.\n\n'
+            printf '**Your machine needs hardware virtualization.** The private computer Mute runs tasks in is a virtual machine, so Mute needs `/dev/kvm`: turn on virtualization in your firmware settings (called VT-x, AMD-V, SVM or "virtualization technology") and make sure your user can open `/dev/kvm`. Without it Mute still opens and its chat works, and it says plainly that its private computer cannot start rather than failing silently.\n\n'
+            printf '**Windows has its own first-run step.** The Windows build needs Windows Subsystem for Linux 2. If it is missing, Mute asks to install it, Windows asks for administrator approval, and you restart once; after the restart Mute continues where it left off. Nothing you have already done is lost.\n\n'
+            cat release-notes.md
+          } > release-body.md
+          head -40 release-body.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          body_path: release-body.md
+          files: |
+            dist/linux/mute-linux-x64.tar.gz
+            dist/linux/SHA256SUMS
+            dist/linux/release-linux-x64.json
+          fail_on_unmatched_files: true
