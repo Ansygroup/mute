@@ -117,6 +117,28 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
           df -h /
+      # Whether sharp survives the two runtimes decides where a fix belongs: under plain Node there
+      # is one GLib, under Electron there are two, and the packaged engine runs under Electron. The
+      # answer goes into the build log with everything else, so a red names which of the two broke.
+      - name: Ask sharp which runtime breaks it
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          mkdir -p dist/linux
+          echo '== sharp under plain node ==' | tee -a dist/linux/build.log
+          node --input-type=module -e "
+            const sharp = (await import('sharp')).default;
+            const png = await sharp({ create: { width: 2, height: 2, channels: 4, background: '#00ff00' } }).png().toBuffer();
+            console.log('plain node sharp ok', (await sharp(png).metadata()).width);
+          " 2>&1 | tee -a dist/linux/build.log || echo "plain node sharp FAILED ($?)" | tee -a dist/linux/build.log
+          echo '== sharp under the Electron binary this app ships ==' | tee -a dist/linux/build.log
+          ELECTRON_RUN_AS_NODE=1 desktop/node_modules/.bin/electron --input-type=module -e "
+            const sharp = (await import('sharp')).default;
+            const png = await sharp({ create: { width: 2, height: 2, channels: 4, background: '#0000ff' } }).png().toBuffer();
+            console.log('electron sharp ok', (await sharp(png).metadata()).width);
+          " 2>&1 | tee -a dist/linux/build.log || echo "electron sharp FAILED ($?)" | tee -a dist/linux/build.log
+          echo '== glib the process would see ==' | tee -a dist/linux/build.log
+          ls node_modules/@img/sharp-libvips-linux-x64/lib/glib-2.0 2>/dev/null | head -3 | tee -a dist/linux/build.log
       # The build's own output goes to a file as well as the log, because the log needs a token to
       # read and the artifact does not. A red here then carries its reason instead of its exit code.
       - name: Build the app
