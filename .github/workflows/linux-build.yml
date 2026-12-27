@@ -333,9 +333,13 @@ jobs:
           set -e
           echo "== the walk (exit $walk_status)"; tail -60 "$out/walk.log" || true
           cp "$log" "$out/startup.log" 2>/dev/null || echo 'the app wrote no startup log' > "$out/startup.log"
-          # Two frames from one run: the welcome screen the walk started on, and the chat window it
-          # reached. window.png is what a person sees first; window-room.png is the room.
-          if [ -f "$out/01-welcome.png" ]; then cp "$out/01-welcome.png" "$out/window.png"; fi
+          # Two frames from one run: the screen the walk started on, and the chat window it reached.
+          # The walk names its frames after the step it is on, and the first screen is not the same
+          # step on every platform, so the first frame it recorded is the one that counts.
+          first_frame=$(head -1 "$out/open-frames.txt" 2>/dev/null || true)
+          if [ -n "$first_frame" ] && [ -f "$out/$first_frame" ]; then
+            cp "$out/$first_frame" "$out/window.png"
+          fi
           if [ -f "$out/open.png" ]; then cp "$out/open.png" "$out/window-room.png"; fi
           xdotool search --name '^Mute$' getwindowgeometry %@ > "$out/windows.txt" 2>&1 || true
           echo '== the window'; cat "$out/windows.txt" || true
@@ -357,12 +361,16 @@ jobs:
             printf '\nThe walk, last 20 lines:\n' >> "$out/failure.txt"
             tail -20 "$out/walk.log" >> "$out/failure.txt" 2>/dev/null || true
             printf '\nThe app log, last 15 lines:\n' >> "$out/failure.txt"
-            tail -15 "$out/app.log" >> "$out/failure.txt" 2>/dev/null || true
+            tail -15 "$out/startup.log" >> "$out/failure.txt" 2>/dev/null || true
+            printf '\nFrames this run wrote: %s\n' "$(cd "$out" && ls -1 *.png 2>/dev/null | tr '\n' ' ')" >> "$out/failure.txt"
             echo "$1"
             echo 'This is a build failure, not a machine limit. See failure.txt.'
             exit 1
           }
-          [ -s "$out/window.png" ] || fail 'The run captured no screenshot, so it does not prove a window opened.'
+          # The frames are recorded by step name, so a missing window.png means the copy missed, not that
+          # the app drew nothing. The message names the file this check reads and the ones that exist, so
+          # a red is not read as the window having failed to open.
+          [ -s "$out/window.png" ] || fail "window.png is missing. This check reads $out/window.png; the frames the walk wrote are: $(cd "$out" && ls -1 *.png 2>/dev/null | tr '\n' ' '). The window may well have opened - this says the frame was not published under the name the check reads."
           grep -q 'mode=packaged' "$log" || fail "The startup log does not read as a packaged run. Last lines: $(tail -5 "$log" | tr '\n' ' ')"
           grep -q 'Database opened\.' "$log" || fail "The app never opened its database. Last lines: $(tail -5 "$log" | tr '\n' ' ')"
           grep -q 'Chat window opened\.' "$log" || grep -q '^Window ' "$out/windows.txt" || [ -s "$out/open-reached-chat.txt" ] || fail 'The app opened no window, so this build does not run.'
@@ -387,12 +395,13 @@ jobs:
           out="$RUNNER_TEMP/linux-first-run"
           {
             printf 'A green run means: the packaged Linux build was unpacked on a clean runner, launched,\n'
-            printf 'opened its database, put a window on screen, and that window is in window.png.\n'
+            printf 'opened its database, put a window on screen, and that window is in window.png - the first\n'
+            printf 'frame the walk recorded, taken from open-frames.txt rather than a fixed file name.\n'
             if [ -f "$out/window-room.png" ]; then
               printf 'The first-run walk then reached the chat window, and that frame is in window-room.png.\n\n'
             else
               printf 'The first-run walk did not reach the chat window, so there is no frame of it: window.png is\n'
-              printf 'the welcome screen it stopped on, and walk.log says where it stopped.\n\n'
+              printf 'the first screen it recorded, and walk.log says where it stopped.\n\n'
             fi
             printf 'It does not mean a task ran. A runner has no /dev/kvm and no OS keyring, so the private\n'
             printf 'computer cannot start there; marker.txt records which of those limits it reached.\n\n'
@@ -432,6 +441,7 @@ jobs:
             printf 'Mute for Linux x64, built from %s.\n\n' "$GITHUB_SHA"
             printf 'Download `mute-linux-x64.tar.gz`, extract it, and run `Mute-linux-x64/mute`. `SHA256SUMS` carries its checksum and `release-linux-x64.json` names the commit it came from.\n\n'
             printf '**Your machine needs hardware virtualization.** The private computer Mute runs tasks in is a virtual machine, so Mute needs `/dev/kvm`: turn on virtualization in your firmware settings (called VT-x, AMD-V, SVM or "virtualization technology") and make sure your user can open `/dev/kvm`. Without it Mute still opens and its chat works, and it says plainly that its private computer cannot start rather than failing silently.\n\n'
+            printf '**A Linux machine with no key store cannot start Mute at all.** Mute keeps its secrets in the desktop key store (gnome-keyring, or KWallet on KDE). On a machine with neither, and on a headless session where no keyring is unlocked, it stops at startup with `MUTE_KEY_STORE_UNAVAILABLE` and opens no window. A desktop session normally supplies one; a server or a bare X session may not, and running `gnome-keyring-daemon --unlock` inside a `dbus-run-session` is the workaround we use in CI. This release does not solve it.\n\n'
             printf '**Windows has its own first-run step.** The Windows build needs Windows Subsystem for Linux 2. If it is missing, Mute asks to install it, Windows asks for administrator approval, and you restart once; after the restart Mute continues where it left off. Nothing you have already done is lost.\n\n'
             printf '**WhatsApp image handling is unavailable on Linux until image work moves out of the engine process.** '
             printf 'Sending and receiving WhatsApp messages works; images that need resizing do not.\n\n'

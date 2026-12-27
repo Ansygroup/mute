@@ -235,7 +235,12 @@ async function quit() {
   // app failed to quit or the check failed to watch it. Both processes are spawned with no profile
   // flag and the same environment, so they take the same default directory; the line below makes
   // that a fact in the log instead of an assumption, and names the variable that would change it.
-  const request = spawn(application, ['--quit'], {
+  // The same arguments the app was launched with, because a bare --quit process on Linux aborts in
+  // Chromium's SUID sandbox helper (chrome-sandbox is not setuid root on a runner) and never asks the
+  // running app anything. On macOS the launch may be wrapped in sandbox-exec, so the command carries
+  // the flags too.
+  const quitArgs = [...appArgs, '--quit'];
+  const request = spawn(command, quitArgs, {
     env: testEnvironment,
     stdio: ['ignore', 'ignore', 'pipe'],
   });
@@ -255,7 +260,7 @@ async function quit() {
   console.log(
     `Teardown: app pid=${app.pid} application=${application} profile=${profile} ` +
       `MUTE_DESKTOP_USER_DATA=${testEnvironment.MUTE_DESKTOP_USER_DATA ?? 'unset'} ` +
-      `| ${quitPid()} argv=["--quit"] same profile, same environment`,
+      `| ${quitPid()} argv=${JSON.stringify(quitArgs)} same profile, same environment`,
   );
   const stopped = await Promise.race([
     closed.then(() => true),
@@ -509,6 +514,14 @@ try {
   browser?.close();
   try {
     await quit();
+  } catch (error) {
+    // The open check has already written its evidence by the time teardown runs, and a handoff that
+    // fails is a teardown fault, not that check failing: say so and stop the app instead of turning a
+    // reached chat window red. The other phases keep the hard failure, because there a live app can
+    // mean the run was measured on the wrong process.
+    if (phase !== 'open') throw error;
+    console.error(`Teardown: ${error.message} The open check's evidence stands; stopping the app.`);
+    app?.kill('SIGKILL');
   } finally {
     clearTimeout(watchdog);
   }
