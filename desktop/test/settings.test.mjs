@@ -113,7 +113,9 @@ test('external app links can only open named screens without action data', () =>
 });
 import {
   createDesktopUpdater,
+  createManualUpdater,
   createNoticeUpdater,
+  manualUpdateDownloadUrl,
   createUpdateSource,
   startDesktopUpdateChecks,
 } from '../main/updates.mjs';
@@ -7943,6 +7945,31 @@ test('an RPM updater reports its checking and idle phases so the menu can show p
   assert.deepEqual(phases, ['checking', 'idle']);
 });
 
+test('a manual updater only checks Mute releases and never offers a restart', async (t) => {
+  assert.equal(
+    manualUpdateDownloadUrl('0.5.2'),
+    'https://github.com/Ansygroup/mute/releases/tag/mute-v0.5.2',
+  );
+  for (const version of [undefined, '', 'latest', '0.5', '0.5.2/../x', 'nod-v0.5.2'])
+    assert.equal(manualUpdateDownloadUrl(version), 'https://github.com/Ansygroup/mute/releases');
+  const phases = [];
+  const updater = createManualUpdater({
+    source: { latest: async () => ({ version: '0.5.2', source: 'a'.repeat(40) }) },
+    currentVersion: '0.5.0',
+    onStatus: (phase) => phases.push(phase),
+  });
+  t.after(() => updater.dispose());
+  const candidate = await updater.check();
+  assert.equal(candidate.manual, true);
+  assert.equal(
+    candidate.downloadUrl,
+    'https://github.com/Ansygroup/mute/releases/tag/mute-v0.5.2',
+  );
+  assert.equal(updater.ready, undefined);
+  assert.deepEqual(phases, ['checking', 'idle']);
+  await assert.rejects(updater.restart(), /Download Mute from https:\/\/github\.com\/Ansygroup\/mute/);
+});
+
 test(
   'manual update failures fence concurrent requests and keep the safe reason until an explicit retry',
   { timeout: 10_000 },
@@ -9939,7 +9966,7 @@ test('manual update failures offer only the official download page without anoth
     },
   });
   assert.equal(checks, 1);
-  assert.deepEqual(f.externalURLs, ['https://nod.n8n.io/docs/get-started/install-desktop/']);
+  assert.deepEqual(f.externalURLs, ['https://github.com/Ansygroup/mute/releases']);
 });
 
 test('update release lookup and metadata failures keep their HTTP status', async () => {
@@ -10140,7 +10167,7 @@ test('native update installation failures show the reason and retry or open the 
       assert.equal(exits, platform === 'win32' || choice !== 0 ? 1 : 0);
       assert.deepEqual(
         f.externalURLs,
-        choice === 1 ? ['https://nod.n8n.io/docs/get-started/install-desktop/'] : [],
+        choice === 1 ? ['https://github.com/Ansygroup/mute/releases'] : [],
       );
     }
 });
@@ -10207,7 +10234,7 @@ test('a failed browser open keeps an explicit retry and lets a stopped app quit'
           assert.match(options.detail, /EACCES/);
           assert.match(
             options.detail,
-            /https:\/\/nod\.n8n\.io\/docs\/get-started\/install-desktop\//,
+            /https:\/\/github\.com\/Ansygroup\/mute\/releases/
           );
           assert.equal(options.buttons[1], stopped ? 'Quit Mute' : 'Not now');
           return { response: openingPrompts === 1 ? 0 : 1 };
@@ -10305,7 +10332,7 @@ test('the update notice shows failure recovery and keeps newer status after a la
   assert.match(document.querySelector('[role="alert"]').textContent, /timed out/);
   assert.equal(
     document.querySelector('a').href,
-    'https://nod.n8n.io/docs/get-started/install-desktop/',
+    'https://github.com/Ansygroup/mute/releases',
   );
   view.flushSync(() => document.querySelector('a').click());
   assert.equal(downloads, 1);

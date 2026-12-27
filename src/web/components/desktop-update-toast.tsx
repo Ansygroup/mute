@@ -92,7 +92,7 @@ export function DesktopUpdateToast() {
           {failure && (
             <Button asChild variant="outline" size="sm">
               <a
-                href="https://github.com/Ansygroup/mute/blob/main/docs/src/content/docs/get-started/install-desktop.mdx"
+                href="https://github.com/Ansygroup/mute/releases"
                 target="_blank"
                 rel="noreferrer"
                 onClick={(event) => {

@@ -96,8 +96,10 @@ import {
 import { createMacEncryption } from './mac-encryption.mjs';
 import {
   createDesktopUpdater,
+  createManualUpdater,
   createNoticeUpdater,
   createUpdateSource,
+  manualUpdateDownloadUrl,
   trustedUpdateSource,
   macInstallerRunning,
   startDesktopUpdateChecks,
@@ -2803,10 +2805,11 @@ function updateFailureDetails(error) {
   return parts.join(' ').slice(0, 2000);
 }
 
-async function openUpdateDownload() {
+async function openUpdateDownload(version = updates?.ready?.version) {
+  const downloadUrl = manualUpdateDownloadUrl(version);
   while (!installingUpdate) {
     try {
-      await shell.openExternal('https://nod.n8n.io/docs/get-started/install-desktop/');
+      await shell.openExternal(downloadUrl);
       return;
     } catch (error) {
       const detail = updateFailureDetails(error);
@@ -2814,7 +2817,7 @@ async function openUpdateDownload() {
       const { response } = await dialog.showMessageBox({
         type: 'info',
         message: 'Mute could not open the download page.',
-        detail: `${detail}\n\nhttps://nod.n8n.io/docs/get-started/install-desktop/`,
+        detail: `${detail}\n\n${downloadUrl}`,
         buttons: ['Try again', quitting ? 'Quit Mute' : 'Not now'],
         defaultId: 1,
         cancelId: 1,
@@ -3003,6 +3006,23 @@ async function checkForUpdates(manual = true, restartReady = false, confirmed = 
           await announcePackageUpdate(candidate);
           return;
         }
+        if (candidate.manual) {
+          if (!updateRequestedManually) {
+            if (candidate.version !== previousVersion) await notifyUpdate(candidate);
+            return;
+          }
+          const { response } = await dialog.showMessageBox({
+            message: `Mute ${candidate.version} is available.`,
+            detail:
+              'This copy of Mute cannot update itself. Download the new version from Mute releases.',
+            buttons: ['Download Mute', 'Not now'],
+            defaultId: 1,
+            cancelId: 1,
+            noLink: true,
+          });
+          if (response === 0 && !quitting) await openUpdateDownload(candidate.version);
+          return;
+        }
         if (!updateRequestedManually) {
           if (candidate.version !== previousVersion) await notifyUpdate(candidate);
           if (!updateRequestedManually || quitting) return;
@@ -3089,11 +3109,13 @@ async function notifyUpdate(candidate) {
   if (quietTime || !notifications || quitting || focusedEngineWindow()) return 'quiet';
   const notification = new Notification({
     silent: !preferences.notificationSound,
-    title: `Mute ${candidate.version} is ${candidate.command ? 'available' : 'ready'}`,
+    title: `Mute ${candidate.version} is ${candidate.command || candidate.manual ? 'available' : 'ready'}`,
     icon: notificationIcon,
     body: candidate.command
       ? `Run ${candidate.command} in a terminal.`
-      : 'Restart Mute to use the new version.',
+      : candidate.manual
+        ? 'Download the new version from Mute releases.'
+        : 'Restart Mute to use the new version.',
   });
   displayedNotifications.add(notification);
   notification.on('show', () => {
@@ -3107,7 +3129,7 @@ async function notifyUpdate(candidate) {
   });
   notification.on('click', () => {
     if (quitting) return;
-    if (candidate.command) {
+    if (candidate.command || candidate.manual) {
       const current = checkingUpdates;
       void (current
         ? current.then(
@@ -4065,6 +4087,17 @@ else {
         stopUpdateChecks = startDesktopUpdateChecks({
           check: () => checkForUpdates(false),
           powerMonitor,
+        });
+      }
+      if (!updates && !testInstall && ['darwin', 'linux', 'win32'].includes(process.platform)) {
+        // No self-updater exists for this run (unpackaged source, or a Linux
+        // build that is neither Flatpak nor RPM). Checking still works and
+        // ends at a manual Mute download; nothing installs itself, and no
+        // automatic checks run from a source checkout.
+        updates = createManualUpdater({
+          source: createUpdateSource({ os: process.platform, fetch: chromiumFetch }),
+          currentVersion: app.getVersion(),
+          onStatus: reportUpdateStatus,
         });
       }
       nativeTheme.on('updated', publishPreferences);

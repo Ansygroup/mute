@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
 const defaultRepository = 'Ansygroup/mute';
+const releasesUrl = `https://github.com/${defaultRepository}/releases`;
 const hash = /^[a-f0-9]{64}$/;
 const sourceHash = /^[a-f0-9]{40}$/;
 const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -571,6 +572,60 @@ export function createDesktopUpdater({
       });
       return restarting;
     },
+    dispose() {
+      disposed = true;
+      controller.abort();
+      return checking?.catch(() => {});
+    },
+  };
+}
+
+/**
+ * The only page a manual download may open: Mute's own releases, pinned to the
+ * exact mute-v tag when a valid version is known. Anything else falls back to
+ * the releases list, never to an outside install page.
+ */
+export function manualUpdateDownloadUrl(version) {
+  return typeof version === 'string' && versionPattern.test(version)
+    ? `${releasesUrl}/tag/mute-v${version}`
+    : releasesUrl;
+}
+
+/**
+ * Check-only updater for runs that cannot replace themselves: an unpackaged
+ * source checkout, or a Linux build that is neither Flatpak nor RPM. It reads
+ * the same Mute-only release source, reports a newer version, and stops at a
+ * manual download; restart always refuses, so nothing installs itself.
+ */
+export function createManualUpdater({ source, currentVersion, onStatus = () => {} }) {
+  const controller = new AbortController();
+  let checking;
+  let disposed = false;
+  return {
+    ready: undefined,
+    check() {
+      if (disposed) return Promise.reject(new Error('Mute is closing.'));
+      if (!checking) onStatus('checking');
+      checking ??= source
+        .latest(currentVersion, controller.signal)
+        .then(
+          (candidate) =>
+            candidate && {
+              ...candidate,
+              manual: true,
+              downloadUrl: manualUpdateDownloadUrl(candidate.version),
+            },
+        )
+        .finally(() => {
+          checking = undefined;
+          onStatus('idle');
+        });
+      return checking;
+    },
+    restart: () =>
+      Promise.reject(
+        new Error(`Download Mute from ${manualUpdateDownloadUrl(currentVersion)}.`),
+      ),
     dispose() {
       disposed = true;
       controller.abort();
