@@ -249,13 +249,24 @@ jobs:
           set -euo pipefail
           node -e '
             const fs = require("node:fs"), crypto = require("node:crypto");
-            const manifest = JSON.parse(fs.readFileSync("dist/linux/release-linux-x64.json", "utf8"));
-            const file = "dist/linux/" + manifest.archive.file;
-            const bytes = fs.statSync(file).size;
-            if (bytes !== manifest.archive.bytes) throw new Error(`The archive is ${bytes} bytes and its manifest says ${manifest.archive.bytes}.`);
-            const sha = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
-            if (sha !== manifest.archive.sha256) throw new Error("The archive failed its checksum.");
-            console.log(`archive ok: ${bytes} bytes, ${sha}`);
+            (async () => {
+              const manifest = JSON.parse(fs.readFileSync("dist/linux/release-linux-x64.json", "utf8"));
+              const file = "dist/linux/" + manifest.archive.file;
+              const bytes = fs.statSync(file).size;
+              if (bytes !== manifest.archive.bytes) throw new Error(`The archive is ${bytes} bytes and its manifest says ${manifest.archive.bytes}.`);
+              // Streamed, not read into one buffer: the archive is ~2.9 GB and a buffer that size
+              // throws ERR_FS_FILE_TOO_LARGE on a runner with a 2 GiB heap.
+              const hash = crypto.createHash("sha256");
+              let streamed = 0;
+              for await (const chunk of fs.createReadStream(file, { highWaterMark: 4 * 1024 * 1024 })) {
+                streamed += chunk.length;
+                hash.update(chunk);
+              }
+              const sha = hash.digest("hex");
+              if (streamed !== bytes) throw new Error(`Read ${streamed} bytes of a ${bytes} byte archive.`);
+              if (sha !== manifest.archive.sha256) throw new Error("The archive failed its checksum.");
+              console.log(`archive ok: ${bytes} bytes read in chunks, ${sha}`);
+            })().catch((error) => { console.error(error.message); process.exit(1); });
           '
       # Electron's own dependencies, a display, a window manager, and three ways to photograph a
       # window. None of this is in the app; it is what a desktop runner needs to show a window at all.

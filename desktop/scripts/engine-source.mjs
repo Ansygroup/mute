@@ -98,6 +98,7 @@ if (process.platform === 'linux') {
       false,
       'the Linux package must ship without node_modules/' + name,
     );
+  console.log('sharp absent: the package carries neither node_modules/sharp nor node_modules/@img');
 } else {
   step('sharp');
   const sharp = (await import('sharp')).default;
@@ -123,6 +124,9 @@ console.log('Mute engine imports verified.');`;
   // The last line is the verdict; the lines before it are the steps it walked, which is how a binary
   // that dies inside one of them names where it stopped.
   const lines = result.split('\n').filter(Boolean);
+  // The steps are the evidence, so a passing build says which checks ran instead of only that none
+  // of them failed. A green run whose proof is the absence of a failure proves nothing.
+  for (const line of lines) console.log(`  ${line}`);
   if (lines.at(-1) !== 'Mute engine imports verified.')
     throw Object.assign(new Error('The signed Electron engine import check failed.'), {
       diagnostic: result.slice(-2048),
