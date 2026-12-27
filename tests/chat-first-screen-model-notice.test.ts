@@ -121,7 +121,7 @@ assert.equal(failed.cards, 0, 'a failed download drew a failure card');
 
 // 3. A computer that cannot run one: the reason, and the setup card carries the choice.
 const cannot = await render(
-  { llmReady: false },
+  { llmReady: false, providerConfigured: false },
   { localModel: { phase: 'cannot-run', message: 'Needs 16GB of memory, this computer has 8.' } },
 );
 assert.match(cannot.text, /Needs 16GB of memory, this computer has 8\./);

@@ -9461,7 +9461,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         const navigation = [...document.querySelectorAll('.settings-nav-item')];
         assert.deepEqual(navigation.map(item => item.textContent), sectionLabels);
         for (const item of navigation.slice(1)) await act(async () => item.click());
-        assert.deepEqual(settings(), ['general', 'skills', 'general', 'notifications', 'models', 'voice', 'memory', 'rules', 'computer', 'connections', 'privacy', 'about']);
+        assert.deepEqual(settings(), ['general', 'agents', 'skills', 'notifications', 'models', 'voice', 'memory', 'rules', 'computer', 'connections', 'privacy', 'about']);
         await act(async () => navigation.at(-1).click());
         assert.equal(settings().length, 12);
         const scroller = document.querySelector('.settings-scroll');
@@ -9473,14 +9473,14 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
           scroller.dispatchEvent(new Event('wheel'));
           scroller.dispatchEvent(new Event('scroll'));
         });
-        assert.equal(settings().at(-1), 'skills');
+        assert.equal(settings().at(-1), 'agents');
         const beforeDisabled = sent.length;
         consent(false);
         await act(async () => navigation[2].click());
         assert.equal(sent.length, beforeDisabled);
         consent(true);
         await act(async () => navigation[5].click());
-        assert.equal(settings().at(-1), 'voice');
+        assert.equal(settings().at(-1), 'models');
         for (const path of ['/settings', '/settings/notifications', '/settings/models', '/settings/voice', '/settings/memory', '/settings/computer-use', '/settings/privacy']) {
           window.history.replaceState(null, '', path);
           capturePageview(path);
