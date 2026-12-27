@@ -276,16 +276,20 @@ def check_available(domain):
     dns_exists = bool(a or ns)
 
     # SSL: reachability probe only, so a broken or self-signed certificate still
-    # counts as "TLS is listening". Same accepted risk as the certificate read
-    # above; nothing from this connection is used beyond the fact that it opened.
+    # counts as "TLS is listening". A verified context proves that as well as an
+    # unverified one: a certificate that fails verification still means the
+    # handshake started and the server spoke TLS, which is the whole question
+    # here. Nothing from this connection is read either way, and the verification
+    # stays on, so this probe no longer disables it to ask a question it can
+    # answer without.
     ssl_up = False
     try:
         ctx = ssl.create_default_context()
-        ctx.check_hostname = False
-        ctx.verify_mode = ssl.CERT_NONE
         with socket.create_connection((domain, 443), timeout=3) as s:
             with ctx.wrap_socket(s, server_hostname=domain):
                 ssl_up = True
+    except ssl.SSLCertVerificationError:
+        ssl_up = True
     except Exception:
         pass
     signals["ssl_reachable"] = ssl_up
