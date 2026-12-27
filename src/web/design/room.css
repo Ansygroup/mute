@@ -851,3 +851,67 @@ html[data-surface='room'] .account-region {
   background-position: 0 100%;
   background-repeat: no-repeat;
 }
+
+/* ---- the work panel is a surface in the room, not a panel on it --------
+   It was the old docked card: an opaque --surface fill with its own 1px
+   border and its own shadow, which on the ground reads as a box laid on top.
+   Same rules as every other surface here: the glass fill, the hairline, ink
+   type, and the accent kept for the count and for what actually needs a
+   person. Rows stay rows. */
+html[data-surface='room'] .work-panel {
+  /* Denser than the room's other glass on purpose: this panel sits over live
+     text, and backdrop blur does not render in a headless capture (no GPU), so
+     the fill has to hold the words back on its own. */
+  background: rgba(11, 13, 16, 0.95);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border: 0;
+  border-radius: var(--r-glass);
+  box-shadow:
+    0 32px 48px -36px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.12),
+    inset 1px 0 0 0 rgba(255, 255, 255, 0.16),
+    inset -1px 0 0 0 rgba(255, 255, 255, 0.16);
+  color: var(--ink);
+}
+html[data-surface='room'] .work-panel-head h2 {
+  color: var(--ink);
+}
+html[data-surface='room'] .work-panel-live,
+html[data-surface='room'] .work-empty,
+html[data-surface='room'] .work-meta {
+  color: var(--ink-dim);
+}
+html[data-surface='room'] .work-group h3 {
+  color: var(--ink-quiet);
+}
+html[data-surface='room'] .work-count {
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+html[data-surface='room'] .work-panel-head button {
+  color: var(--ink-quiet);
+}
+html[data-surface='room'] .work-panel-head button:is(:hover, :focus-visible) {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink);
+}
+html[data-surface='room'] :is(.work-group li button, .work-memory) {
+  color: var(--ink);
+}
+html[data-surface='room'] :is(.work-group li button, .work-memory):is(:hover, :focus-visible) {
+  background: rgba(255, 255, 255, 0.07);
+}
+/* A dot is a state, and only two states earn the accent: something running,
+   and something waiting on the person. Everything else stays quiet. */
+html[data-surface='room'] .work-dot {
+  background: rgba(255, 255, 255, 0.22);
+}
+html[data-surface='room'] .work-dot[data-state='Working'],
+html[data-surface='room'] .work-dot[data-state='waiting'],
+html[data-surface='room'] .work-dot[data-state='scheduled'],
+html[data-surface='room'] .work-dot[data-state='needs_you'] {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(255, 176, 84, 0.16);
+}
