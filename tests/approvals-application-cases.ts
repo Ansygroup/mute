@@ -6392,15 +6392,32 @@ export const approvalCases = inParts(
               throw new Error(`${(cause as Error).message} | last turns: ${dump}`);
             }
           };
+          /*
+           * An event or task turn has nobody in it, so the gate refuses the tool before the tool
+           * runs and the tool never speaks. Until 2026-12-27 these two cases asserted "work the
+           * owner started", which is the sentence the raising path uses when it opens a card, so
+           * the case asserted a promise this path does not make and could not pass under the batch
+           * gate: red by construction, which is what gets ignored.
+           *
+           * What the design guarantees for these turn kinds is a refusal with a sentence and no
+           * card, so that is what is asserted here: the gate's own sentence, the tool's sentence
+           * absent because the tool was never reached, and nothing to approve. The tool's sentence
+           * is still asserted where the tool does speak, on the owner's turn below.
+           */
+          const refusalOf = async (id: string) =>
+            text(id) ??
+            (await pool.query('SELECT error FROM turns WHERE id=$1', [id])).rows[0].error ??
+            '';
+          const gateRefusal =
+            /"files" reaches outside the turn\. Nobody is in this turn and it carries no approval\./;
+          const toolSentence = /in Settings, Privacy and data/;
           const eventPrompt = `Synthetic event ${randomUUID()}`;
           plans.set(eventPrompt, { tool: 'files', action: 'list', args: { path: folder } });
           const event = await enqueueTurn(eventPrompt, { source: 'event', background: true });
           await waitOrDump(event);
-          assert.match(
-            text(event) ??
-              (await pool.query('SELECT error FROM turns WHERE id=$1', [event])).rows[0].error,
-            /work the owner started/,
-          );
+          const eventOutcome = await refusalOf(event);
+          assert.match(eventOutcome, gateRefusal);
+          assert.doesNotMatch(eventOutcome, toolSentence);
           assert.deepEqual(await approvalsFor(event), []);
           const observer = await enqueueTurn(`Synthetic observer ${randomUUID()}`, {
             source: 'event',
@@ -6417,11 +6434,10 @@ export const approvalCases = inParts(
             proactive: false,
           });
           await waitOrDump(task);
-          assert.match(
-            text(task) ??
-              (await pool.query('SELECT error FROM turns WHERE id=$1', [task])).rows[0].error,
-            /work the owner started/,
-          );
+          const taskOutcome = await refusalOf(task);
+          assert.match(taskOutcome, gateRefusal);
+          assert.doesNotMatch(taskOutcome, toolSentence);
+          assert.deepEqual(await approvalsFor(task), []);
           const readText = `Summarize contract.txt ${randomUUID()}`;
           assert.equal((await request('GET', '/api/preferences')).json().localFilesEnabled, false);
           // The agent may not turn it on, not even when the request is the owner's own words. The
