@@ -84,7 +84,10 @@ export function sampleGroundPeak(
   if (!image.naturalWidth || !image.naturalHeight) return null;
 
   // cover-fit, the same geometry as background-size: cover / center
-  const scale = Math.max(viewport.width / image.naturalWidth, viewport.height / image.naturalHeight);
+  const scale = Math.max(
+    viewport.width / image.naturalWidth,
+    viewport.height / image.naturalHeight,
+  );
   const drawnW = image.naturalWidth * scale;
   const drawnH = image.naturalHeight * scale;
   const offsetX = (viewport.width - drawnW) / 2;

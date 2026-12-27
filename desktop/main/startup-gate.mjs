@@ -69,11 +69,7 @@ export function welcomeTransferStep({
  * - `timeout`: neither happened within the bound, which stays as the last resort for a machine that
  *   cannot show a window at all.
  */
-export function waitForFirstScreen({
-  chatWindowPresented,
-  askedForApp,
-  timeoutMs,
-}) {
+export function waitForFirstScreen({ chatWindowPresented, askedForApp, timeoutMs }) {
   return new Promise((resolve) => {
     let settled = false;
     const done = (reason) => {

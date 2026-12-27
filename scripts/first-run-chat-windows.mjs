@@ -484,14 +484,16 @@ try {
   // own fallback as though it were the app's speed.
   for (let waited = 0; waited < 30_000; waited += 500) {
     const ready = await browser
-      .evaluate(`(() => {
+      .evaluate(
+        `(() => {
         const labels = ['get started', 'open mute'];
         const controls = [...document.querySelectorAll('button, a, [role="button"]')];
         const control = controls.find((node) =>
           labels.includes((node.textContent || '').trim().toLowerCase()) && !node.disabled,
         );
         return Boolean(control) || Boolean(document.querySelector('[contenteditable="true"], .composer-circle'));
-      })()`)
+      })()`,
+      )
       .catch(() => false);
     if (ready) break;
     await wait(500);
@@ -505,7 +507,8 @@ try {
    * second, and say which one it found.
    */
   const opened = await browser
-    .evaluate(`(() => {
+    .evaluate(
+      `(() => {
       const labels = ['get started', 'open mute'];
       const controls = [...document.querySelectorAll('button, a, [role="button"]')];
       for (const wanted of labels) {
@@ -517,9 +520,11 @@ try {
         return (control.textContent || '').trim();
       }
       return '';
-    })()`)
+    })()`,
+    )
     .catch(() => '');
-  if (opened) say(`pressed ${JSON.stringify(opened)} on the setup window, which is the app's own way in`);
+  if (opened)
+    say(`pressed ${JSON.stringify(opened)} on the setup window, which is the app's own way in`);
   else
     say(
       'the setup window offered neither Get started nor Open Mute, so the app asked for itself or is already on its chat document',

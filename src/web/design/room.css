@@ -132,7 +132,12 @@ html[data-surface='room'] .server-entry:hover {
   top: 70.5%;
   bottom: 0;
   /* the floor recedes; it does not start at a line across the composition */
-  background: linear-gradient(180deg, rgba(4, 5, 7, 0) 0%, rgba(4, 5, 7, 0.35) 22%, rgba(3, 4, 6, 0.6) 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(4, 5, 7, 0) 0%,
+    rgba(4, 5, 7, 0.35) 22%,
+    rgba(3, 4, 6, 0.6) 100%
+  );
 }
 
 /* The join is the whole of the room on a field this dark: without a line of
@@ -347,7 +352,7 @@ html[data-surface='room'] {
   --placeholder: #7f858d;
   --accent-soft: rgba(0, 113, 227, 0.18);
   --accent-border: rgba(0, 113, 227, 0.42);
-  --control: rgba(255, 255, 255, 0.10);
+  --control: rgba(255, 255, 255, 0.1);
   --control-hover: rgba(255, 255, 255, 0.14);
   --control-active: rgba(255, 255, 255, 0.18);
   --input-background: #12151a;
@@ -356,9 +361,9 @@ html[data-surface='room'] {
   --switch-off: #3a4048;
   --secondary: #1b1f25;
   --muted: #16191f;
-  --border: rgba(255, 255, 255, 0.10);
+  --border: rgba(255, 255, 255, 0.1);
   --border-strong: rgba(255, 255, 255, 0.18);
-  --hairline: rgba(255, 255, 255, 0.10);
+  --hairline: rgba(255, 255, 255, 0.1);
   --glass: rgba(13, 15, 18, 0.62);
   --glass-strong: rgba(11, 13, 16, 0.74);
   --ring: #0071e3;
@@ -400,15 +405,26 @@ html[data-surface='room'] .ob-welcome-point strong {
   color: var(--ink);
 }
 
-
 /* ---- the room shows through the shell ----------------------------------
    The shell paints its own opaque base on several wrappers, which hid the
    ground entirely and left the app flat black. Under the room those wrappers
    are transparent, and the ground is the only thing behind the glass. */
 html[data-surface='room']
-  :is(.shell, .page, .page-body, .app-shell, .workspace-frame, .workspace-body, .main-workspace,
-    .conversation-frame, .conversation-body, .chat-route, .chat-page, .private-entry-workspace,
-    .private-entry-chat) {
+  :is(
+    .shell,
+    .page,
+    .page-body,
+    .app-shell,
+    .workspace-frame,
+    .workspace-body,
+    .main-workspace,
+    .conversation-frame,
+    .conversation-body,
+    .chat-route,
+    .chat-page,
+    .private-entry-workspace,
+    .private-entry-chat
+  ) {
   background: transparent;
 }
 
@@ -423,8 +439,6 @@ html[data-surface='room'] .private-entry-workspace.is-narrow {
   max-width: none;
   width: 100%;
 }
-
-
 
 /* The shell reserves two explicit columns, the second of them 552px wide
    whether or not anything is in it. That is the dead column beside the
@@ -781,17 +795,23 @@ html[data-surface='room'] .shell:has(> .page > .page-body > .app-shell:not(.star
   grid-template-rows: minmax(0, 1fr);
   grid-template-areas: 'page';
 }
-html[data-surface='room'] .shell:has(> .page > .page-body > .app-shell:not(.startup-shell)) > .page {
+html[data-surface='room']
+  .shell:has(> .page > .page-body > .app-shell:not(.startup-shell))
+  > .page {
   grid-area: page;
   overflow: hidden;
 }
-html[data-surface='room'] .shell:has(> .page > .page-body > .app-shell:not(.startup-shell)) > .mark {
+html[data-surface='room']
+  .shell:has(> .page > .page-body > .app-shell:not(.startup-shell))
+  > .mark {
   display: none;
 }
 /* The app draws its own composer and its own mic; the frame's voice region is
    the same object in the older shell, so on a room screen that holds the app
    it would be a second mic under the first. The app's is the real one. */
-html[data-surface='room'] .shell:has(> .page > .page-body > .app-shell:not(.startup-shell)) > .voice {
+html[data-surface='room']
+  .shell:has(> .page > .page-body > .app-shell:not(.startup-shell))
+  > .voice {
   display: none;
 }
 
@@ -807,7 +827,10 @@ html[data-surface='room'] .shell > .page > .page-body > .ob {
 /* The page region's own padding is the frame's, for pages the frame lays out.
    A room screen that holds the app hands the app the whole window: the rail
    runs to the top and the bottom edge instead of stopping 24px short of each. */
-html[data-surface='room'] .shell:has(> .page > .page-body > .app-shell:not(.startup-shell)) > .page > .page-body {
+html[data-surface='room']
+  .shell:has(> .page > .page-body > .app-shell:not(.startup-shell))
+  > .page
+  > .page-body {
   padding: 0;
 }
 
@@ -1040,7 +1063,6 @@ html[data-surface='room'] .button-primary:active {
 html[data-surface='room'] body {
   border: 0;
 }
-
 
 /* ---- the conversation scrolls, the shell does not -----------------------
    With a real conversation in it the chat page grew to its content instead of

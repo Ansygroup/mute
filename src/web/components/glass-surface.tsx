@@ -43,19 +43,18 @@ export function GlassSurface({
   className = '',
   as: Element = 'div',
 }: GlassSurfaceProps) {
-  const classes = [
-    'glass',
-    focus ? 'glass--focus' : '',
-    quiet ? 'glass--quiet' : '',
-    className,
-  ]
+  const classes = ['glass', focus ? 'glass--focus' : '', quiet ? 'glass--quiet' : '', className]
     .filter(Boolean)
     .join(' ');
 
   return (
     <Element
       className={classes}
-      style={fillAlpha === undefined ? undefined : ({ '--glass-fill': `rgba(13, 15, 18, ${fillAlpha})` } as React.CSSProperties)}
+      style={
+        fillAlpha === undefined
+          ? undefined
+          : ({ '--glass-fill': `rgba(13, 15, 18, ${fillAlpha})` } as React.CSSProperties)
+      }
     >
       {focus && (
         <span
