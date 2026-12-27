@@ -3055,8 +3055,10 @@ export function Chat({
             });
             if (!notice) return null;
             // The setup card carries the reason when the machine cannot run the model, so the
-            // same sentence does not appear twice on one screen in two different shapes.
-            if (localModel?.phase === 'cannot-run') return null;
+            // same sentence does not appear twice on one screen in two different shapes. The card
+            // is drawn only on an empty conversation, so with messages there is nothing else to
+            // say the model cannot run and this notice has to stay.
+            if (localModel?.phase === 'cannot-run' && visibleMessages.length === 0) return null;
             return (
               <Notice kind="info">
                 {notice.text}
