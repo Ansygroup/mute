@@ -629,3 +629,26 @@ html[data-surface='room']
   .button-secondary:active:not(:disabled) {
   background: rgba(255, 255, 255, 0.14);
 }
+
+/* ---- scrollbars belong to the room, not to the desktop ------------------
+   The chat scroller drew the platform scrollbar: a light trough and a hard
+   grey thumb over a dark ground, which is the brightest thing in the frame.
+   On the room a scrollbar is a hairline of light with no trough. */
+html[data-surface='room'] ::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+html[data-surface='room'] ::-webkit-scrollbar-track,
+html[data-surface='room'] ::-webkit-scrollbar-corner {
+  background: transparent;
+}
+html[data-surface='room'] ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.13);
+  background-clip: content-box;
+  border: 3px solid transparent;
+  border-radius: 999px;
+}
+html[data-surface='room'] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.22);
+  background-clip: content-box;
+}
