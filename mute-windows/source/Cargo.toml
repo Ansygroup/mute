@@ -1,0 +1,18 @@
+[package]
+name = "mute-windows"
+version = "0.1.0"
+edition = "2021"
+description = "Mute local trial for Windows: original Rust, std only, zero dependencies, approved glass design"
+
+[[bin]]
+name = "Mute"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

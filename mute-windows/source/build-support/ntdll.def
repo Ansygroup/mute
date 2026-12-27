@@ -1,0 +1,10 @@
+LIBRARY ntdll.dll
+EXPORTS
+NtCreateNamedPipeFile
+NtOpenFile
+NtReadFile
+NtWriteFile
+RtlCaptureContext
+RtlLookupFunctionEntry
+RtlNtStatusToDosError
+RtlVirtualUnwind

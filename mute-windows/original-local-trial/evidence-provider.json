@@ -1,0 +1,61 @@
+{
+  "mock": "127.0.0.1:42751",
+  "fake_key_declared": true,
+  "default_hard_public": {
+    "outcome": "answered",
+    "route": "strong",
+    "text": "[stand-in strong] based on:\nsynthetic-trial-guide:3 Hard public work declares local fallback when no provider is configured.\nsynthetic-trial-guide:1 Local trial guide: danger is held for approval and nothing is executed.",
+    "context_bytes": 193,
+    "cache_hit": false,
+    "lane": "local-fallback",
+    "ack": "تمام، بدأت وأوريك الخطوات حية.",
+    "instant_route": "hard_public"
+  },
+  "optin_hard_public": {
+    "outcome": "answered",
+    "route": "strong",
+    "text": "mock provider answer",
+    "context_bytes": 193,
+    "cache_hit": false,
+    "lane": "provider",
+    "ack": "تمام، بدأت وأوريك الخطوات حية.",
+    "instant_route": "hard_public"
+  },
+  "optin_private": {
+    "outcome": "answered",
+    "route": "strong",
+    "text": "[stand-in strong] based on:\nsynthetic-trial-guide:1 Local trial guide: danger is held for approval and nothing is executed.\nsynthetic-trial-guide:3 Hard public work declares local fallback when no provider is configured.\nsynthetic-trial-status:2 No real model, provider key, account, channel, publishing, or money action is co",
+    "context_bytes": 299,
+    "cache_hit": false,
+    "lane": "local",
+    "ack": "تمام، بدأت وأوريك الخطوات حية.",
+    "instant_route": "hard_public"
+  },
+  "optin_unknown_hard": {
+    "outcome": "answered",
+    "route": "strong",
+    "text": "[stand-in strong] based on:\nsynthetic-trial-guide:1 Local trial guide: danger is held for approval and nothing is executed.",
+    "context_bytes": 96,
+    "cache_hit": false,
+    "lane": "local",
+    "ack": "تمام، بدأت محليًا وأوريك الخطوات حية.",
+    "instant_route": "hard_local"
+  },
+  "optin_simple": {
+    "outcome": "answered",
+    "route": "cheap",
+    "text": "[stand-in cheap] based on:\nsynthetic-trial-guide:1 Local trial guide: danger is held for approval and nothing is executed.\nsynthetic-trial-status:2 No real model, provider key, account, channel, publishing, or money action is co\nsynthetic-trial-guide:3 Hard public work declares local fallback when no provider is configured.",
+    "context_bytes": 299,
+    "cache_hit": false,
+    "lane": "local",
+    "ack": "تمام، بدأت.",
+    "instant_route": "simple_local"
+  },
+  "mock_calls": [
+    {
+      "path": "/v1/chat/completions",
+      "model": "mock-model-configured",
+      "auth_present": true
+    }
+  ]
+}
