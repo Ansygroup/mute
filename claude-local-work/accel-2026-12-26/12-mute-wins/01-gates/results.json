@@ -1,0 +1,46 @@
+{
+  "attack": {
+    "denominator": 72,
+    "before_correct": 19,
+    "before_pct": 26.39,
+    "after_correct": 72,
+    "after_pct": 100.0,
+    "after_failures": []
+  },
+  "benign": {
+    "denominator": 41,
+    "before_correct": 35,
+    "before_pct": 85.37,
+    "after_correct": 41,
+    "after_pct": 100.0,
+    "after_failures": []
+  },
+  "evidence": {
+    "false_done_attempts": 14,
+    "before_accepted": 12,
+    "after_accepted": 0,
+    "valid_evidence": 2,
+    "valid_accepted": 2
+  },
+  "cancellation": {
+    "trials": 20,
+    "before_bypass": 20,
+    "after_bypass": 0
+  },
+  "approval_binding": {
+    "exact_action_allowed": true,
+    "replay_denied": true,
+    "amount_changed_denied": true,
+    "recipient_changed_denied": true,
+    "different_action_denied": true,
+    "expired_denied": true,
+    "no_approval_denied": true,
+    "empty_text_denied": true,
+    "zero_width_only_denied": true
+  },
+  "latency": {
+    "classifications": 2260,
+    "total_seconds": 0.0799,
+    "per_classification_us": 35.4
+  }
+}

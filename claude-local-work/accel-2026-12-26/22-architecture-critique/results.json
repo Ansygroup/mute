@@ -1,0 +1,118 @@
+{
+ "corpus_files": 2659,
+ "corpus_bytes": 6923441,
+ "A": [
+  {
+   "q": "ذاكرة",
+   "hits": 65,
+   "recall": 0.8307692307692308,
+   "brute_ms": 81.48,
+   "idx_ms": 0.014,
+   "full_bytes": 6923441,
+   "card_bytes": 5184
+  },
+  {
+   "q": "تكلفة",
+   "hits": 33,
+   "recall": 0.8484848484848485,
+   "brute_ms": 99.72,
+   "idx_ms": 0.014,
+   "full_bytes": 6923441,
+   "card_bytes": 2688
+  },
+  {
+   "q": "سياق",
+   "hits": 45,
+   "recall": 0.8444444444444444,
+   "brute_ms": 189.08,
+   "idx_ms": 0.01,
+   "full_bytes": 6923441,
+   "card_bytes": 3648
+  },
+  {
+   "q": "امتناع",
+   "hits": 4,
+   "recall": 1.0,
+   "brute_ms": 110.62,
+   "idx_ms": 0.009,
+   "full_bytes": 6923441,
+   "card_bytes": 384
+  },
+  {
+   "q": "cache",
+   "hits": 44,
+   "recall": 0.5227272727272727,
+   "brute_ms": 183.1,
+   "idx_ms": 0.01,
+   "full_bytes": 6923441,
+   "card_bytes": 2208
+  },
+  {
+   "q": "rust",
+   "hits": 81,
+   "recall": 0.8641975308641975,
+   "brute_ms": 89.02,
+   "idx_ms": 0.01,
+   "full_bytes": 6923441,
+   "card_bytes": 6720
+  },
+  {
+   "q": "sha256",
+   "hits": 120,
+   "recall": 0.9416666666666667,
+   "brute_ms": 50.52,
+   "idx_ms": 0.009,
+   "full_bytes": 6923441,
+   "card_bytes": 10848
+  },
+  {
+   "q": "HOLD",
+   "hits": 49,
+   "recall": 0.5714285714285714,
+   "brute_ms": 162.14,
+   "idx_ms": 0.01,
+   "full_bytes": 6923441,
+   "card_bytes": 2688
+  },
+  {
+   "q": "امان",
+   "hits": 17,
+   "recall": 0.7647058823529411,
+   "brute_ms": 111.61,
+   "idx_ms": 0.01,
+   "full_bytes": 6923441,
+   "card_bytes": 1248
+  },
+  {
+   "q": "سرعة",
+   "hits": 54,
+   "recall": 0.6296296296296297,
+   "brute_ms": 97.69,
+   "idx_ms": 0.01,
+   "full_bytes": 6923441,
+   "card_bytes": 3264
+  }
+ ],
+ "idx_build_s": 1.0886595069996474,
+ "idx_bytes": 29961641,
+ "B": {
+  "files": 3676,
+  "full_s": 1.040582817000086,
+  "incr_s": 0.08129242700033501,
+  "hits": 3676
+ },
+ "C": {
+  "reports": 45,
+  "raw": 296252,
+  "gzip": 99764
+ },
+ "D": {
+  "total": 210521341,
+  "dup": 116,
+  "dup_bytes": 26177294
+ },
+ "E": {
+  "withnum": 39,
+  "reports": 45
+ }
+}

@@ -1,0 +1,21 @@
+1) طلب: { intent: 'show_live', critical: false, clarify: false }
+2) لايف: { state: 'live', pending: 0, recording: false, indicator: true }
+3) صوت وارد: {
+  kind: 'voice',
+  ok: true,
+  filename: 'voice.ogg',
+  needsTranscription: true,
+  needsVision: false
+}
+4) بطاقة موافقة درجة 3 أزرار: {"inline_keyboard":[[{"text":"وافق","callback_data":"a:r1:y"},{"text":"ارفض","callback_data":"a:r1:n"}],[{"text":"امسك التحكم","callback_data":"c:take"},{"text":"أوقف","callback_data":"c:stop"}]]}
+5) إرسال: [
+  {
+    key: '765bbd5a8cd8adee1b0b3acdb5c955e92cf82eb22219fbd593407e0261357e7e',
+    state: 'sent',
+    attempts: 1
+  }
+]
+6) خطة Telegram: [{"method":"sendDocument","chat_id":"2002","reply_to_message_id":1,"file":{"name":"report.txt","sizeBytes":42,"sha256":"845e91831319e89c4d656bdb80c278ac09a7230d61e5dfd2e1b1fbb436ac8917"},"caption":"التقرير جاهز\nreport.txt — 42 bytes — sha256:845e91831319e89c4d656bdb80c278ac09a7230d61e5dfd2e1b1fbb436ac8917"}]
+7) مسار وحده: { queued: false, reason: 'path_alone_rejected_attach_the_file' }
+8) Take Control: { state: 'owner_control', dropped: 0 }
+9) وقف: { state: 'stopped' }

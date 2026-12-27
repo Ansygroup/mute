@@ -1,0 +1,15 @@
+✔ clock/id: fake clock advances, ids unique + deterministic with fixed suffix (51.84747ms)
+✔ model stand-in: deterministic, bounded, env-selected, keys refused (6.838396ms)
+✔ sandbox files: write/read/list inside, escapes and symlinks refused (48.5708ms)
+✔ sandbox shell: allowlist only, literal args, confined paths, scrubbed env (79.953086ms)
+✔ wiring: DAG over real drivers, budget+evidence persisted across reopen (540.461641ms)
+✔ wiring: sandbox escape inside DAG fails the node, dependents blocked (430.388656ms)
+✔ wiring: budget cap stops a model node before it runs (241.906752ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1643.897852

@@ -1,0 +1,43 @@
+$ node src/measure.mjs data/synthetic.json   (exit 0)
+SYNTHETIC DATA — fixture only, NO production saving/speed claim may be made from this run.
+label: SYNTHETIC fixture: invented before/after to exercise mute-measure
+verdict: PASS
+tasks: before=40 after=40
+pass_rate: before=0.93 after=0.93
+success_weighted(partial=0.5): before=0.96 after=0.96
+first_response_ms median: before=3809 after=1480 delta=-61.14%
+first_response_ms p95: before=5216 after=2199 delta=-57.84%
+wall_ms median: before=107137 after=58126.5 delta=-45.75%
+tokens/task median: before=76187 after=39526.5 delta=-48.12%
+tokens/task p95: before=104315 after=58742
+context_bytes median: before=285699.5 after=95116.5 delta=-66.71%
+cost/successful microUSD: before=276965.34 after=122554.45 delta=-55.75%
+approval_cards total: before=120 after=40
+slice_card_bytes max: before=13473 after=3900
+binary_bytes: before=180000000 after=42000000
+rss_idle_bytes: before=420000000 after=160000000
+startup_cold_ms median: before=2400 after=850
+
+$ node src/measure.mjs data/breach.json   (exit 1)
+SYNTHETIC DATA — fixture only, NO production saving/speed claim may be made from this run.
+label: SYNTHETIC breach fixture: meter must FAIL
+verdict: FAIL
+  BREACH: first_response median ms: 5920 > ceiling 2000
+  BREACH: first_response p95 ms: 8796 > ceiling 5000
+  BREACH: slice card bytes max: 64000 > ceiling 8192
+tasks: before=40 after=40
+pass_rate: before=0.93 after=0.93
+success_weighted(partial=0.5): before=0.96 after=0.96
+first_response_ms median: before=3809 after=5920 delta=55.42%
+first_response_ms p95: before=5216 after=8796 delta=68.63%
+wall_ms median: before=107137 after=58126.5 delta=-45.75%
+tokens/task median: before=76187 after=39526.5 delta=-48.12%
+tokens/task p95: before=104315 after=58742
+context_bytes median: before=285699.5 after=95116.5 delta=-66.71%
+cost/successful microUSD: before=276965.34 after=122554.45 delta=-55.75%
+approval_cards total: before=120 after=40
+slice_card_bytes max: before=13473 after=64000
+binary_bytes: before=180000000 after=42000000
+rss_idle_bytes: before=420000000 after=160000000
+startup_cold_ms median: before=2400 after=850
+

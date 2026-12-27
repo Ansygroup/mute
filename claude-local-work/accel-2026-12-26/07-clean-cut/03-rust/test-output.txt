@@ -1,0 +1,35 @@
+   Compiling mute-context v0.1.0 (/home/hatch/workspace/accel-2026-12-26/07-clean-cut/03-rust)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.08s
+     Running unittests src/lib.rs (target/debug/build/mute-context/91edf57c0d358958/out/mute_context-91edf57c0d358958)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/build/mute-context/22035458db2ff7e4/out/mute_context-22035458db2ff7e4)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/context_count.rs (target/debug/build/mute-context/86fc70befd784fc2/out/context_count-86fc70befd784fc2)
+
+running 9 tests
+test arabic_indic_digits_fold_to_ascii ... ok
+test arabic_variants_fold_to_one_term ... ok
+test batch_merge_equals_whole_text ... ok
+test empty_and_separator_only_input ... ok
+test add_text_reuses_accumulator ... ok
+test latin_case_and_separators ... ok
+test diacritics_and_tatweel_do_not_split_or_change_terms ... ok
+test normalize_token_matches_documented_table ... ok
+test matches_naive_reference_on_synthetic_text ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+   Doc-tests mute_context
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

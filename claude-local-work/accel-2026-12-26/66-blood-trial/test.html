@@ -1,0 +1,22 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>اختبار</title><style>body{font-family:sans-serif}.card{padding:20px;background:#eef}</style></head>
+<body><h1>مرحبا بالعالم</h1><div class="card"><input id="name" value=""><button id="go" onclick="document.getElementById('out').textContent='أهلا '+document.getElementById('name').value">اضغط</button><p id="out">قبل</p></div>
+<video id="v" controls width="320"></video><audio id="a" controls></audio>
+<script>
+window.__caps={
+ mp4:document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"'),
+ webm:document.createElement('video').canPlayType('video/webm; codecs="vp9"'),
+ mp3:document.createElement('audio').canPlayType('audio/mpeg'),
+ webaudio:!!window.AudioContext,
+ mediasource:!!window.MediaSource,
+ webrtc:!!window.RTCPeerConnection,
+ websocket:!!window.WebSocket,
+ webgl:!!document.createElement('canvas').getContext('webgl'),
+ serviceworker:'serviceWorker' in navigator,
+ geolocation:'geolocation' in navigator,
+ notifications:'Notification' in window,
+ fileapi:!!window.FileReader,
+ indexeddb:!!window.indexedDB,
+ wasm:!!window.WebAssembly
+};
+document.body.setAttribute('data-caps',JSON.stringify(window.__caps));
+</script></body></html>

@@ -1,0 +1,29 @@
+✔ normalisation: diacritics, alef/ya/ta, eastern numerals (2.665532ms)
+✔ short dialect orders classify without clarification (8.850417ms)
+✔ no-questions + urgency proceeds with stated default, bundled (0.991959ms)
+✔ critical gates survive unrestricted / no-questions claims (7.018156ms)
+✔ negated risk is a constraint, not a gate trigger (1.082375ms)
+✔ free-only constraint is captured (53.023066ms)
+✔ injected instruction inside quotes is data, not an order (0.995205ms)
+✔ forget without a target asks once; with target proceeds (2.33815ms)
+✔ parallel hint vs sequential hint (4.310201ms)
+✔ reply style follows Ansy's language (1.529266ms)
+✔ parallel planner: independents wave together, deps wait (6.925708ms)
+✔ write conflict serialises slices touching the same resource (0.632169ms)
+✔ failure blocks only dependents; result is honestly partial (0.801062ms)
+✔ planner rejects cycles, duplicates, unknown deps (1.236827ms)
+✔ oversized slice card is flagged against the token budget (0.928324ms)
+✔ approvals: sandbox free, batch one card, critical one each (1.435505ms)
+✔ hash-bound approval: drift, reuse and expiry all refuse (1.375044ms)
+✔ honesty gate blocks faster/better/done without evidence (0.533842ms)
+✔ memory: source required, forget is everywhere + tombstone (0.837668ms)
+✔ evidence report: done without source is flagged, not hidden (0.428483ms)
+✔ self-review checklist adapts to intent and risk (2.565833ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 604.765923

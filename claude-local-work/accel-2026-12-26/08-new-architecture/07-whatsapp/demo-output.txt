@@ -1,0 +1,10 @@
+inbound voice-note task: {"accepted":true,"isOwner":true,"media":{"kind":"audio","accepted":true,"filename":"file","needsTranscription":true,"needsVision":false,"durationSec":9},"intent":{"intent":"show","critical":false,"needsClarification":false},"instructive":true,"quoted":null,"ackPlan":"immediate_ack_then_work"}
+other chat (must reject unread): {"accepted":false,"reason":"chat_out_of_scope"}
+memory search: [{"id":"pref-1","content":"التقارير كل ١٠ دقائق","source":"owner msg m0 (synthetic)","version":1}]
+--- report ---
+انتهى: شريحة 3 من 5
+يعمل الآن: شريحتان
+محجوب: واحدة بانتظار اعتماد أنسي
+التالي: تجميع القرارات في بطاقة واحدة
+الدليل: اختبارات القناة [REPORT.md 2048B sha256:869abab295d2… مصدر:node --test صناعي]
+flush: [{"key":"da0bc9970b918f7d6e618909f53cd9c1279b861023c14e75c47cfdd42d309c63","state":"sent","attempts":1}] transport calls: 1

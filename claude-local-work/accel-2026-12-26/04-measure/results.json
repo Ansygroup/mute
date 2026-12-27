@@ -1,0 +1,331 @@
+{
+  "kind": "synthetic_local_measurement",
+  "seed": 20261226,
+  "run_at_utc": "2026-12-26T02:13:52+00:00",
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-58-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64"
+  },
+  "method": {
+    "token_estimator": "ceil(chars/4) per prompt; rough estimator, not a tokenizer, not model_usage",
+    "timing": "perf_counter_ns around assemble-all-worker-prompts + sha256 fingerprint; warmup excluded; p95 nearest-rank",
+    "memory": "tracemalloc peak for one assemble+fingerprint batch",
+    "prefix": "slice-card prefix (kernel + 3 node tools) prebuilt once, outside the timed loop; full-context arm rebuilds from parts each iteration",
+    "baseline_note": "full context resent to every worker = deliberate worst case"
+  },
+  "scenarios": [
+    {
+      "name": "small",
+      "config": {
+        "workers": 4,
+        "slices": 6,
+        "slice_chars": 2000,
+        "log_lines_per_slice": 60,
+        "history_turns": 15,
+        "history_turn_chars": 200,
+        "kernel_chars": 800,
+        "tool_chars": 220,
+        "iterations": 300
+      },
+      "load_actual": {
+        "kernel_bytes": 806,
+        "history_bytes": 3133,
+        "all_46_tools_bytes": 10528,
+        "prefix_kernel_plus_3_tools_bytes": 1496,
+        "slices_total_bytes": 22316,
+        "one_slice_body_bytes": 2000,
+        "one_slice_log_bytes": 1751
+      },
+      "dedup_checks_passed": "6/6",
+      "arms": {
+        "A_full_context": {
+          "prompts": 4,
+          "total_bytes": 147724,
+          "bytes_per_worker": 36931,
+          "total_chars": 147724,
+          "approx_tokens_total_ceil_chars_div_4": 36932,
+          "batch_sha256": "9b6d740e7f1285bc15ba35390c70cbfb88cdf043044d9c31574627debc4542ac",
+          "timing_batch": {
+            "iterations": 300,
+            "warmup": 10,
+            "median_ms": 0.1814,
+            "p95_ms": 0.2684,
+            "min_ms": 0.1705,
+            "max_ms": 21.1522,
+            "mean_ms": 0.2668
+          },
+          "timing_median_ms_per_worker": 0.0454,
+          "peak_traced_memory_bytes_one_batch": 184996,
+          "vs_full_context": {
+            "bytes_reduction_pct": 0.0,
+            "approx_tokens_reduction_pct": 0.0,
+            "median_time_ratio_full_over_this": 1.0
+          }
+        },
+        "B_slice_card": {
+          "prompts": 4,
+          "total_bytes": 8488,
+          "bytes_per_worker": 2122,
+          "total_chars": 8488,
+          "approx_tokens_total_ceil_chars_div_4": 2124,
+          "batch_sha256": "dd4ea0aa6fb8e5e77475fe74fe3fcd6e7b35a0dcf132a7f3635696329bdfbd3f",
+          "timing_batch": {
+            "iterations": 300,
+            "warmup": 10,
+            "median_ms": 0.0158,
+            "p95_ms": 0.0205,
+            "min_ms": 0.0154,
+            "max_ms": 0.0675,
+            "mean_ms": 0.0167
+          },
+          "timing_median_ms_per_worker": 0.004,
+          "peak_traced_memory_bytes_one_batch": 10951,
+          "vs_full_context": {
+            "bytes_reduction_pct": 94.25,
+            "approx_tokens_reduction_pct": 94.25,
+            "median_time_ratio_full_over_this": 11.48
+          }
+        },
+        "C_slice_card_plus_dedup_log": {
+          "prompts": 4,
+          "total_bytes": 9601,
+          "bytes_per_worker": 2400,
+          "total_chars": 9601,
+          "approx_tokens_total_ceil_chars_div_4": 2401,
+          "batch_sha256": "5fb8a089b26f62413e9270755ce8b472dbf5e77ad08fc66fb7e33d643bdaa46e",
+          "timing_batch": {
+            "iterations": 300,
+            "warmup": 10,
+            "median_ms": 0.09,
+            "p95_ms": 0.1271,
+            "min_ms": 0.0718,
+            "max_ms": 1.1128,
+            "mean_ms": 0.0958
+          },
+          "timing_median_ms_per_worker": 0.0225,
+          "peak_traced_memory_bytes_one_batch": 14696,
+          "vs_full_context": {
+            "bytes_reduction_pct": 93.5,
+            "approx_tokens_reduction_pct": 93.5,
+            "median_time_ratio_full_over_this": 2.02
+          }
+        }
+      },
+      "prefix_cache_byte_accounting_scenario": {
+        "note": "bytes if stable prefix were sent once and only cards resent; not a provider cache measurement",
+        "prefix_bytes_once": 1496,
+        "cards_only_total_bytes": 2500,
+        "total_bytes": 3996
+      }
+    },
+    {
+      "name": "medium",
+      "config": {
+        "workers": 10,
+        "slices": 12,
+        "slice_chars": 4000,
+        "log_lines_per_slice": 200,
+        "history_turns": 30,
+        "history_turn_chars": 300,
+        "kernel_chars": 1200,
+        "tool_chars": 300,
+        "iterations": 200
+      },
+      "load_actual": {
+        "kernel_bytes": 1207,
+        "history_bytes": 9287,
+        "all_46_tools_bytes": 14203,
+        "prefix_kernel_plus_3_tools_bytes": 2136,
+        "slices_total_bytes": 116055,
+        "one_slice_body_bytes": 3999,
+        "one_slice_log_bytes": 5678
+      },
+      "dedup_checks_passed": "12/12",
+      "arms": {
+        "A_full_context": {
+          "prompts": 10,
+          "total_bytes": 1409780,
+          "bytes_per_worker": 140978,
+          "total_chars": 1409780,
+          "approx_tokens_total_ceil_chars_div_4": 352450,
+          "batch_sha256": "812b5a6b22e69fa4b21eabd8582464fb16af42d487633d3ea9eaadd3da4234ef",
+          "timing_batch": {
+            "iterations": 200,
+            "warmup": 10,
+            "median_ms": 2.439,
+            "p95_ms": 2.6497,
+            "min_ms": 1.7419,
+            "max_ms": 12.3752,
+            "mean_ms": 2.2315
+          },
+          "timing_median_ms_per_worker": 0.2439,
+          "peak_traced_memory_bytes_one_batch": 1551441,
+          "vs_full_context": {
+            "bytes_reduction_pct": 0.0,
+            "approx_tokens_reduction_pct": 0.0,
+            "median_time_ratio_full_over_this": 1.0
+          }
+        },
+        "B_slice_card": {
+          "prompts": 10,
+          "total_bytes": 27620,
+          "bytes_per_worker": 2762,
+          "total_chars": 27620,
+          "approx_tokens_total_ceil_chars_div_4": 6910,
+          "batch_sha256": "36f82d49bbc7cfe52247b71430c86d78260e4780af12c0b421a4ff304b73754e",
+          "timing_batch": {
+            "iterations": 200,
+            "warmup": 10,
+            "median_ms": 0.0454,
+            "p95_ms": 0.0573,
+            "min_ms": 0.0445,
+            "max_ms": 0.108,
+            "mean_ms": 0.0477
+          },
+          "timing_median_ms_per_worker": 0.0045,
+          "peak_traced_memory_bytes_one_batch": 31065,
+          "vs_full_context": {
+            "bytes_reduction_pct": 98.04,
+            "approx_tokens_reduction_pct": 98.04,
+            "median_time_ratio_full_over_this": 53.72
+          }
+        },
+        "C_slice_card_plus_dedup_log": {
+          "prompts": 10,
+          "total_bytes": 30552,
+          "bytes_per_worker": 3055,
+          "total_chars": 30552,
+          "approx_tokens_total_ceil_chars_div_4": 7641,
+          "batch_sha256": "29c356926c2d47563751cba73d090ccbbf2ef2c8d0b74fd4e73f8964e29377c2",
+          "timing_batch": {
+            "iterations": 200,
+            "warmup": 10,
+            "median_ms": 0.4534,
+            "p95_ms": 0.5526,
+            "min_ms": 0.4347,
+            "max_ms": 0.9308,
+            "mean_ms": 0.469
+          },
+          "timing_median_ms_per_worker": 0.0453,
+          "peak_traced_memory_bytes_one_batch": 46533,
+          "vs_full_context": {
+            "bytes_reduction_pct": 97.83,
+            "approx_tokens_reduction_pct": 97.83,
+            "median_time_ratio_full_over_this": 5.38
+          }
+        }
+      },
+      "prefix_cache_byte_accounting_scenario": {
+        "note": "bytes if stable prefix were sent once and only cards resent; not a provider cache measurement",
+        "prefix_bytes_once": 2136,
+        "cards_only_total_bytes": 6250,
+        "total_bytes": 8386
+      }
+    },
+    {
+      "name": "large",
+      "config": {
+        "workers": 20,
+        "slices": 30,
+        "slice_chars": 6000,
+        "log_lines_per_slice": 500,
+        "history_turns": 60,
+        "history_turn_chars": 300,
+        "kernel_chars": 1200,
+        "tool_chars": 300,
+        "iterations": 100
+      },
+      "load_actual": {
+        "kernel_bytes": 1207,
+        "history_bytes": 18580,
+        "all_46_tools_bytes": 14209,
+        "prefix_kernel_plus_3_tools_bytes": 2137,
+        "slices_total_bytes": 605950,
+        "one_slice_body_bytes": 6000,
+        "one_slice_log_bytes": 14205
+      },
+      "dedup_checks_passed": "30/30",
+      "arms": {
+        "A_full_context": {
+          "prompts": 20,
+          "total_bytes": 12808130,
+          "bytes_per_worker": 640406,
+          "total_chars": 12808130,
+          "approx_tokens_total_ceil_chars_div_4": 3202040,
+          "batch_sha256": "c0ae33222164e2803b89afdebdf87b901d98309d2b34f4400cf7fb0d498e2ff7",
+          "timing_batch": {
+            "iterations": 100,
+            "warmup": 10,
+            "median_ms": 24.2221,
+            "p95_ms": 34.2181,
+            "min_ms": 16.6503,
+            "max_ms": 59.159,
+            "mean_ms": 22.7647
+          },
+          "timing_median_ms_per_worker": 1.2111,
+          "peak_traced_memory_bytes_one_batch": 13449694,
+          "vs_full_context": {
+            "bytes_reduction_pct": 0.0,
+            "approx_tokens_reduction_pct": 0.0,
+            "median_time_ratio_full_over_this": 1.0
+          }
+        },
+        "B_slice_card": {
+          "prompts": 20,
+          "total_bytes": 55270,
+          "bytes_per_worker": 2763,
+          "total_chars": 55270,
+          "approx_tokens_total_ceil_chars_div_4": 13820,
+          "batch_sha256": "8f7ab9a968ef19999e09fbca9903731f56cb7c916c5b4ba41e6f200a2c76361c",
+          "timing_batch": {
+            "iterations": 100,
+            "warmup": 10,
+            "median_ms": 0.0877,
+            "p95_ms": 0.1034,
+            "min_ms": 0.087,
+            "max_ms": 18.1258,
+            "mean_ms": 0.2709
+          },
+          "timing_median_ms_per_worker": 0.0044,
+          "peak_traced_memory_bytes_one_batch": 59191,
+          "vs_full_context": {
+            "bytes_reduction_pct": 99.57,
+            "approx_tokens_reduction_pct": 99.57,
+            "median_time_ratio_full_over_this": 276.19
+          }
+        },
+        "C_slice_card_plus_dedup_log": {
+          "prompts": 20,
+          "total_bytes": 61286,
+          "bytes_per_worker": 3064,
+          "total_chars": 61286,
+          "approx_tokens_total_ceil_chars_div_4": 15327,
+          "batch_sha256": "8bf0e145366cd9becccd0755bf4fac8d00b013071ed488d19a8324ff720cb3c8",
+          "timing_batch": {
+            "iterations": 100,
+            "warmup": 10,
+            "median_ms": 2.1718,
+            "p95_ms": 3.2065,
+            "min_ms": 1.9913,
+            "max_ms": 35.8329,
+            "mean_ms": 3.0813
+          },
+          "timing_median_ms_per_worker": 0.1086,
+          "peak_traced_memory_bytes_one_batch": 101028,
+          "vs_full_context": {
+            "bytes_reduction_pct": 99.52,
+            "approx_tokens_reduction_pct": 99.52,
+            "median_time_ratio_full_over_this": 11.15
+          }
+        }
+      },
+      "prefix_cache_byte_accounting_scenario": {
+        "note": "bytes if stable prefix were sent once and only cards resent; not a provider cache measurement",
+        "prefix_bytes_once": 2137,
+        "cards_only_total_bytes": 12510,
+        "total_bytes": 14647
+      }
+    }
+  ]
+}

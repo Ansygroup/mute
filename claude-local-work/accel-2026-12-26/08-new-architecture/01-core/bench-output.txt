@@ -1,0 +1,5 @@
+addCard x5000: 41.4 ms
+runAll x5000 (stand-in executor): 360.7 ms, done=5000
+recall x100 over 5000 entries: 511.4 ms
+snapshot: 219.0 ms, 2984114 bytes JSON
+evidence chain valid: true (5000 records)

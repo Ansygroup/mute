@@ -1,0 +1,265 @@
+--- a/desktop/main/updates.mjs
++++ b/desktop/main/updates.mjs
+@@ -2,6 +2,7 @@
+ import { promisify } from 'node:util';
+ 
+ const defaultRepository = 'Ansygroup/mute';
++const releasesUrl = `https://github.com/${defaultRepository}/releases`;
+ const hash = /^[a-f0-9]{64}$/;
+ const sourceHash = /^[a-f0-9]{40}$/;
+ const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+@@ -579,6 +580,60 @@
+   };
+ }
+ 
++/**
++ * The only page a manual download may open: Mute's own releases, pinned to the
++ * exact mute-v tag when a valid version is known. Anything else falls back to
++ * the releases list, never to an outside install page.
++ */
++export function manualUpdateDownloadUrl(version) {
++  return typeof version === 'string' && versionPattern.test(version)
++    ? `${releasesUrl}/tag/mute-v${version}`
++    : releasesUrl;
++}
++
++/**
++ * Check-only updater for runs that cannot replace themselves: an unpackaged
++ * source checkout, or a Linux build that is neither Flatpak nor RPM. It reads
++ * the same Mute-only release source, reports a newer version, and stops at a
++ * manual download; restart always refuses, so nothing installs itself.
++ */
++export function createManualUpdater({ source, currentVersion, onStatus = () => {} }) {
++  const controller = new AbortController();
++  let checking;
++  let disposed = false;
++  return {
++    ready: undefined,
++    check() {
++      if (disposed) return Promise.reject(new Error('Mute is closing.'));
++      if (!checking) onStatus('checking');
++      checking ??= source
++        .latest(currentVersion, controller.signal)
++        .then(
++          (candidate) =>
++            candidate && {
++              ...candidate,
++              manual: true,
++              downloadUrl: manualUpdateDownloadUrl(candidate.version),
++            },
++        )
++        .finally(() => {
++          checking = undefined;
++          onStatus('idle');
++        });
++      return checking;
++    },
++    restart: () =>
++      Promise.reject(
++        new Error(`Download Mute from ${manualUpdateDownloadUrl(currentVersion)}.`),
++      ),
++    dispose() {
++      disposed = true;
++      controller.abort();
++      return checking?.catch(() => {});
++    },
++  };
++}
++
+ export function createNoticeUpdater({ source, currentVersion, command, onStatus = () => {} }) {
+   const controller = new AbortController();
+   let checking;
+--- a/desktop/main/main.mjs
++++ b/desktop/main/main.mjs
+@@ -95,8 +95,10 @@
+ import { createMacEncryption } from './mac-encryption.mjs';
+ import {
+   createDesktopUpdater,
++  createManualUpdater,
+   createNoticeUpdater,
+   createUpdateSource,
++  manualUpdateDownloadUrl,
+   trustedUpdateSource,
+   macInstallerRunning,
+   startDesktopUpdateChecks,
+@@ -2722,10 +2724,11 @@
+   return parts.join(' ').slice(0, 2000);
+ }
+ 
+-async function openUpdateDownload() {
++async function openUpdateDownload(version = updates?.ready?.version) {
++  const downloadUrl = manualUpdateDownloadUrl(version);
+   while (!installingUpdate) {
+     try {
+-      await shell.openExternal('https://nod.n8n.io/docs/get-started/install-desktop/');
++      await shell.openExternal(downloadUrl);
+       return;
+     } catch (error) {
+       const detail = updateFailureDetails(error);
+@@ -2733,7 +2736,7 @@
+       const { response } = await dialog.showMessageBox({
+         type: 'info',
+         message: 'Mute could not open the download page.',
+-        detail: `${detail}\n\nhttps://nod.n8n.io/docs/get-started/install-desktop/`,
++        detail: `${detail}\n\n${downloadUrl}`,
+         buttons: ['Try again', quitting ? 'Quit Mute' : 'Not now'],
+         defaultId: 1,
+         cancelId: 1,
+@@ -2920,6 +2923,23 @@
+         }
+         if (candidate.command) {
+           await announcePackageUpdate(candidate);
++          return;
++        }
++        if (candidate.manual) {
++          if (!updateRequestedManually) {
++            if (candidate.version !== previousVersion) await notifyUpdate(candidate);
++            return;
++          }
++          const { response } = await dialog.showMessageBox({
++            message: `Mute ${candidate.version} is available.`,
++            detail:
++              'This copy of Mute cannot update itself. Download the new version from Mute releases.',
++            buttons: ['Download Mute', 'Not now'],
++            defaultId: 1,
++            cancelId: 1,
++            noLink: true,
++          });
++          if (response === 0 && !quitting) await openUpdateDownload(candidate.version);
+           return;
+         }
+         if (!updateRequestedManually) {
+@@ -3008,11 +3028,13 @@
+   if (quietTime || !notifications || quitting || focusedEngineWindow()) return 'quiet';
+   const notification = new Notification({
+     silent: !preferences.notificationSound,
+-    title: `Mute ${candidate.version} is ${candidate.command ? 'available' : 'ready'}`,
++    title: `Mute ${candidate.version} is ${candidate.command || candidate.manual ? 'available' : 'ready'}`,
+     icon: notificationIcon,
+     body: candidate.command
+       ? `Run ${candidate.command} in a terminal.`
+-      : 'Restart Mute to use the new version.',
++      : candidate.manual
++        ? 'Download the new version from Mute releases.'
++        : 'Restart Mute to use the new version.',
+   });
+   displayedNotifications.add(notification);
+   notification.on('show', () => {
+@@ -3026,7 +3048,7 @@
+   });
+   notification.on('click', () => {
+     if (quitting) return;
+-    if (candidate.command) {
++    if (candidate.command || candidate.manual) {
+       const current = checkingUpdates;
+       void (current
+         ? current.then(
+@@ -3922,6 +3944,17 @@
+           powerMonitor,
+         });
+       }
++      if (!updates && !testInstall && ['darwin', 'linux', 'win32'].includes(process.platform)) {
++        // No self-updater exists for this run (unpackaged source, or a Linux
++        // build that is neither Flatpak nor RPM). Checking still works and
++        // ends at a manual Mute download; nothing installs itself, and no
++        // automatic checks run from a source checkout.
++        updates = createManualUpdater({
++          source: createUpdateSource({ os: process.platform, fetch: chromiumFetch }),
++          currentVersion: app.getVersion(),
++          onStatus: reportUpdateStatus,
++        });
++      }
+       nativeTheme.on('updated', publishPreferences);
+       for (const name of ['on-ac', 'on-battery']) powerMonitor.on(name, holdAwake);
+       powerMonitor.on('resume', () => void checkWaiting());
+--- a/desktop/test/settings.test.mjs
++++ b/desktop/test/settings.test.mjs
+@@ -113,7 +113,9 @@
+ });
+ import {
+   createDesktopUpdater,
++  createManualUpdater,
+   createNoticeUpdater,
++  manualUpdateDownloadUrl,
+   createUpdateSource,
+   startDesktopUpdateChecks,
+ } from '../main/updates.mjs';
+@@ -7943,6 +7945,31 @@
+   assert.deepEqual(phases, ['checking', 'idle']);
+ });
+ 
++test('a manual updater only checks Mute releases and never offers a restart', async (t) => {
++  assert.equal(
++    manualUpdateDownloadUrl('0.5.2'),
++    'https://github.com/Ansygroup/mute/releases/tag/mute-v0.5.2',
++  );
++  for (const version of [undefined, '', 'latest', '0.5', '0.5.2/../x', 'nod-v0.5.2'])
++    assert.equal(manualUpdateDownloadUrl(version), 'https://github.com/Ansygroup/mute/releases');
++  const phases = [];
++  const updater = createManualUpdater({
++    source: { latest: async () => ({ version: '0.5.2', source: 'a'.repeat(40) }) },
++    currentVersion: '0.5.0',
++    onStatus: (phase) => phases.push(phase),
++  });
++  t.after(() => updater.dispose());
++  const candidate = await updater.check();
++  assert.equal(candidate.manual, true);
++  assert.equal(
++    candidate.downloadUrl,
++    'https://github.com/Ansygroup/mute/releases/tag/mute-v0.5.2',
++  );
++  assert.equal(updater.ready, undefined);
++  assert.deepEqual(phases, ['checking', 'idle']);
++  await assert.rejects(updater.restart(), /Download Mute from https:\/\/github\.com\/Ansygroup\/mute/);
++});
++
+ test(
+   'manual update failures fence concurrent requests and keep the safe reason until an explicit retry',
+   { timeout: 10_000 },
+@@ -9939,7 +9966,7 @@
+     },
+   });
+   assert.equal(checks, 1);
+-  assert.deepEqual(f.externalURLs, ['https://nod.n8n.io/docs/get-started/install-desktop/']);
++  assert.deepEqual(f.externalURLs, ['https://github.com/Ansygroup/mute/releases']);
+ });
+ 
+ test('update release lookup and metadata failures keep their HTTP status', async () => {
+@@ -10140,7 +10167,7 @@
+       assert.equal(exits, platform === 'win32' || choice !== 0 ? 1 : 0);
+       assert.deepEqual(
+         f.externalURLs,
+-        choice === 1 ? ['https://nod.n8n.io/docs/get-started/install-desktop/'] : [],
++        choice === 1 ? ['https://github.com/Ansygroup/mute/releases'] : [],
+       );
+     }
+ });
+@@ -10207,7 +10234,7 @@
+           assert.match(options.detail, /EACCES/);
+           assert.match(
+             options.detail,
+-            /https:\/\/nod\.n8n\.io\/docs\/get-started\/install-desktop\//,
++            /https:\/\/github\.com\/Ansygroup\/mute\/releases/
+           );
+           assert.equal(options.buttons[1], stopped ? 'Quit Mute' : 'Not now');
+           return { response: openingPrompts === 1 ? 0 : 1 };
+@@ -10305,7 +10332,7 @@
+   assert.match(document.querySelector('[role="alert"]').textContent, /timed out/);
+   assert.equal(
+     document.querySelector('a').href,
+-    'https://nod.n8n.io/docs/get-started/install-desktop/',
++    'https://github.com/Ansygroup/mute/releases',
+   );
+   view.flushSync(() => document.querySelector('a').click());
+   assert.equal(downloads, 1);
+--- a/src/web/components/desktop-update-toast.tsx
++++ b/src/web/components/desktop-update-toast.tsx
+@@ -92,7 +92,7 @@
+           {failure && (
+             <Button asChild variant="outline" size="sm">
+               <a
+-                href="https://github.com/Ansygroup/mute/blob/main/docs/src/content/docs/get-started/install-desktop.mdx"
++                href="https://github.com/Ansygroup/mute/releases"
+                 target="_blank"
+                 rel="noreferrer"
+                 onClick={(event) => {

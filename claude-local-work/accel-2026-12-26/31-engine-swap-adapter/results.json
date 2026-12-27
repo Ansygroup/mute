@@ -1,0 +1,22 @@
+{
+  "messages": 1143,
+  "files": 32,
+  "before": {
+    "ms": 6.7,
+    "contextBytes": 8469243
+  },
+  "after": {
+    "ms": 71.4,
+    "contextBytes": 48285,
+    "stats": {
+      "legacy": 1143,
+      "planned": 1143,
+      "cacheHits": 0,
+      "fallbacks": 0,
+      "risk": 36,
+      "deduped": 0
+    }
+  },
+  "contextRatio": 175.4,
+  "cost": "not measured (no model_usage)"
+}

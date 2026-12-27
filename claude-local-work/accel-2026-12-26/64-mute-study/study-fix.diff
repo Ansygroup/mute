@@ -1,0 +1,19 @@
+diff -ruN '--exclude=target' 63-connect-complete/patched/native/mute-engine/src/router.rs 64-mute-study/work/native/mute-engine/src/router.rs
+--- 63-connect-complete/patched/native/mute-engine/src/router.rs	2026-12-26 15:19:47.494977618 +0000
++++ 64-mute-study/work/native/mute-engine/src/router.rs	2026-12-26 15:44:44.392385497 +0000
+@@ -106,10 +106,12 @@
+         },
+         (false, false) => {
+             if t.chars().count() <= 12 {
++                // Short unknown talk is simple-local, matching the
++                // instant layer; abstaining broke instant replies.
+                 Decision {
+-                    route: Route::Abstain,
+-                    confidence: 0.4,
+-                    reason: "too-short-unknown",
++                    route: Route::Local,
++                    confidence: 0.6,
++                    reason: "short-simple-local",
+                 }
+             } else {
+                 Decision {

@@ -1,0 +1,19 @@
+{
+  "stand_in": "own code, loopback only, repo code not run",
+  "loopback_manifest_received": {
+    "tag": "mute-v0.10.29",
+    "version": "0.10.29"
+  },
+  "loopback_accepted_as_update_source": false,
+  "why_loopback_rejected": "source requires https://github.com/Ansygroup/mute/releases/... and mute-vX.Y.Z tag (updates.mjs:4,109,131)",
+  "cases": {
+    "local_copy_as_is_linux_unpackaged": null,
+    "linux_packaged_plain": null,
+    "linux_packaged_flatpak_gate_on": "flatpak-updater",
+    "linux_packaged_rpm": "notice-only (dnf command, no self-install)",
+    "mac_or_windows_packaged": "desktop-updater"
+  },
+  "local_result": "no updater object created -> Check for Updates menu disabled (main.mjs:2820,3994); checkForUpdates returns early (2861)",
+  "manual_download_destination": "https://nod.n8n.io/docs/get-started/install-desktop/ (main.mjs:2728)",
+  "automatic_destination_if_packaged": "https://github.com/Ansygroup/mute/releases/download/mute-vX.Y.Z/... (updates.mjs:179)"
+}

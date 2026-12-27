@@ -1,0 +1,10 @@
+$ ./target/debug/mute-new bench
+# source: Mute new local stand-in (original Rust, zero deps) — real run, no accounts, no sending
+# started: 2026-12-26 08:26:47 EET
+---
+messages=10000 answered=10000 cache_hits=9996
+elapsed_ms=509.5 per_msg_us=50.9
+corpus_bytes=746500 context_total=9356 naive_full_corpus=7465000000 ratio=797883.7x
+cache_entries=4 cache_bytes=1261
+---
+# exit=0 finished: 2026-12-26 08:26:49 EET

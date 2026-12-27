@@ -1,0 +1,83 @@
+{
+ "fresh-main-9ca08d73": {
+  "py1": {
+   "total": 2842,
+   "required": 1171,
+   "action": 436,
+   "movable": 1235,
+   "files_with": 330,
+   "files_scanned": 3518,
+   "binary_skipped": 96
+  },
+  "py2": {
+   "total": 2842,
+   "required": 1171,
+   "action": 436,
+   "movable": 1235,
+   "files_with": 330,
+   "files_scanned": 3518,
+   "binary_skipped": 96
+  },
+  "grep": {
+   "total": 2842,
+   "required": 1171,
+   "action": 436,
+   "movable": 1235
+  },
+  "agree": true
+ },
+ "detach-rebuild-work": {
+  "py1": {
+   "total": 1448,
+   "required": 1171,
+   "action": 6,
+   "movable": 271,
+   "files_with": 114,
+   "files_scanned": 3517,
+   "binary_skipped": 96
+  },
+  "py2": {
+   "total": 1448,
+   "required": 1171,
+   "action": 6,
+   "movable": 271,
+   "files_with": 114,
+   "files_scanned": 3517,
+   "binary_skipped": 96
+  },
+  "grep": {
+   "total": 1448,
+   "required": 1171,
+   "action": 6,
+   "movable": 271
+  },
+  "agree": true
+ },
+ "local-repo-7afdf68c": {
+  "py1": {
+   "total": 2863,
+   "required": 1171,
+   "action": 442,
+   "movable": 1250,
+   "files_with": 342,
+   "files_scanned": 3708,
+   "binary_skipped": 103
+  },
+  "py2": {
+   "total": 2863,
+   "required": 1171,
+   "action": 442,
+   "movable": 1250,
+   "files_with": 342,
+   "files_scanned": 3708,
+   "binary_skipped": 103
+  },
+  "grep": {
+   "total": 2863,
+   "required": 1171,
+   "action": 442,
+   "movable": 1250
+  },
+  "agree": true
+ }
+}

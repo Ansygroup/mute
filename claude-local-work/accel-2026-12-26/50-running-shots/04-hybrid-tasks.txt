@@ -1,0 +1,14 @@
+$ ./target/debug/examples/hybrid_bench /home/hatch/workspace/accel-2026-12-26
+# source: Mute new local stand-in (original Rust, zero deps) — real run, no accounts, no sending
+# started: 2026-12-26 08:27:05 EET
+---
+files=123 real_lines_sampled=199
+provider-ok: tasks=999 answered=999 local=799 provider_calls=200 provider_ok=200 fallbacks=0 fallbacks_429=0 private_local=392 unknown_local=207 simple_local=200 leaks=0 provider_ctx_bytes=204800 original_ctx_bytes=476000 provider_prompt_bytes=11720 time_ms=2004.6 avg_us=2006.6
+provider-429: tasks=999 answered=999 local=999 provider_calls=200 provider_ok=0 fallbacks=200 fallbacks_429=200 private_local=392 unknown_local=207 simple_local=200 leaks=0 provider_ctx_bytes=204800 original_ctx_bytes=476000 provider_prompt_bytes=11720 time_ms=1492.1 avg_us=1493.6
+provider-fail: tasks=999 answered=999 local=999 provider_calls=200 provider_ok=0 fallbacks=200 fallbacks_429=0 private_local=392 unknown_local=207 simple_local=200 leaks=0 provider_ctx_bytes=204800 original_ctx_bytes=476000 provider_prompt_bytes=11720 time_ms=1797.9 avg_us=1799.7
+provider-429-first50: tasks=999 answered=999 local=849 provider_calls=200 provider_ok=150 fallbacks=50 fallbacks_429=50 private_local=392 unknown_local=207 simple_local=200 leaks=0 provider_ctx_bytes=204800 original_ctx_bytes=476000 provider_prompt_bytes=11720 time_ms=2407.9 avg_us=2410.3
+engine msg1 outcome=Answered route=Strong lane=local-fallback fallback=true
+engine msg2 outcome=Answered route=Cheap lane=local fallback=false
+engine msg3 outcome=ApprovalHold route=ApprovalHold lane= fallback=false
+---
+# exit=0 finished: 2026-12-26 08:27:15 EET

@@ -1,0 +1,198 @@
+{
+  "date": "2026-12-26",
+  "source": "real local files ~/workspace/accel-2026-12-26",
+  "tasks": [
+    {
+      "task": "جرد تقارير حقيقية وبصماتها",
+      "success": true,
+      "evidence": {
+        "reports": 41,
+        "total_bytes": 273305
+      },
+      "wall_s": 0.1776,
+      "cpu_s": 0.0118,
+      "context_in_bytes": 273305,
+      "context_out_bytes": 4585,
+      "peak_rss_kb": 18256,
+      "interventions": 0
+    },
+    {
+      "task": "تحقق JSON نتائج حقيقية",
+      "success": true,
+      "evidence": {
+        "valid_json": 16,
+        "invalid": []
+      },
+      "wall_s": 0.05,
+      "cpu_s": 0.0054,
+      "context_in_bytes": 133353,
+      "context_out_bytes": 16,
+      "peak_rss_kb": 18256,
+      "interventions": 0
+    },
+    {
+      "task": "بحث عوائق/HOLD/CI في التقارير",
+      "success": true,
+      "evidence": {
+        "HOLD": 10,
+        "blocked": 6,
+        "CI": 35,
+        "sha256": 63,
+        "ألف ضعف": 8,
+        "غير مقاس": 15,
+        "not measured": 0,
+        "TODO": 0
+      },
+      "wall_s": 0.0044,
+      "cpu_s": 0.0044,
+      "context_in_bytes": 273305,
+      "context_out_bytes": 110,
+      "peak_rss_kb": 18256,
+      "interventions": 0
+    },
+    {
+      "task": "كشف ملفات مكررة المحتوى",
+      "success": true,
+      "evidence": {
+        "files_hashed": 3528,
+        "duplicate_content_files": 99,
+        "unique": 3429
+      },
+      "wall_s": 2.3264,
+      "cpu_s": 0.3832,
+      "context_in_bytes": 94235841,
+      "context_out_bytes": 3429,
+      "peak_rss_kb": 27860,
+      "interventions": 0
+    },
+    {
+      "task": "بحث عربي مطبّع ذاكرة/تكلفة",
+      "success": true,
+      "evidence": {
+        "normalized_hits_memory_cost": 54
+      },
+      "wall_s": 0.0056,
+      "cpu_s": 0.0056,
+      "context_in_bytes": 270173,
+      "context_out_bytes": 54,
+      "peak_rss_kb": 27860,
+      "interventions": 0
+    },
+    {
+      "task": "فحص روابط sandbox في التقارير",
+      "success": true,
+      "evidence": {
+        "sandbox_links_checked": 0,
+        "broken": 0,
+        "broken_sample": []
+      },
+      "wall_s": 0.0031,
+      "cpu_s": 0.0031,
+      "context_in_bytes": 273305,
+      "context_out_bytes": 0,
+      "peak_rss_kb": 27860,
+      "interventions": 0
+    },
+    {
+      "task": "أكبر ملفات العمل",
+      "success": true,
+      "evidence": {
+        "largest": [
+          [
+            "08-new-architecture/12-swarm-rebuild/rust/target/debug/build/mute-swarm/07ed515e6540625c/out/swarm-07ed515e6540625c",
+            12350056
+          ],
+          [
+            "12-mute-wins/02-rust-kernel/target/debug/build/mute-kernel/25db219c3f3dcee8/out/kernel-25db219c3f3dcee8",
+            10282824
+          ],
+          [
+            "08-new-architecture/12-swarm-rebuild/rust/target/debug/build/mute-swarm/74ddc726385352c0/out/libmute_swarm-74ddc726385352c0.rlib",
+            9663624
+          ],
+          [
+            "08-new-architecture/12-swarm-rebuild/rust/target/debug/mute-swarm",
+            9159504
+          ],
+          [
+            "08-new-architecture/12-swarm-rebuild/rust/target/debug/build/mute-swarm/1651e6640a184636/out/mute_swarm",
+            9159504
+          ],
+          [
+            "19-rust-gateway/target/debug/build/mute-gateway/f342990a5a63a032/out/mute_gateway-f342990a5a63a032",
+            7918872
+          ],
+          [
+            "12-mute-wins/02-rust-kernel/target/debug/examples/bench",
+            7546864
+          ],
+          [
+            "12-mute-wins/02-rust-kernel/target/debug/build/mute-kernel/cc9ee83d5988cc55/out/bench",
+            7546864
+          ],
+          [
+            "17-self-evolve/evolve-test",
+            7237224
+          ],
+          [
+            "08-new-architecture/12-swarm-rebuild/rust/target/debug/build/mute-swarm/b0838ccfa8373294/out/mute_swarm-b0838ccfa8373294",
+            7194248
+          ]
+        ]
+      },
+      "wall_s": 0.0172,
+      "cpu_s": 0.0172,
+      "context_in_bytes": 88059584,
+      "context_out_bytes": 1050,
+      "peak_rss_kb": 27860,
+      "interventions": 0
+    },
+    {
+      "task": "تدقيق بصمات sha256 مذكورة",
+      "success": true,
+      "evidence": {
+        "unique_full_sha256_in_reports": 150
+      },
+      "wall_s": 0.0087,
+      "cpu_s": 0.0087,
+      "context_in_bytes": 273305,
+      "context_out_bytes": 150,
+      "peak_rss_kb": 27860,
+      "interventions": 0
+    },
+    {
+      "task": "فهرس موجات العمل",
+      "success": true,
+      "evidence": {
+        "waves": 21,
+        "files": 3540
+      },
+      "wall_s": 0.274,
+      "cpu_s": 0.2736,
+      "context_in_bytes": 196683905,
+      "context_out_bytes": 673,
+      "peak_rss_kb": 27860,
+      "interventions": 0
+    },
+    {
+      "task": "جرد كود Rust الحقيقي",
+      "success": true,
+      "evidence": {
+        "rust_files": 20,
+        "rust_lines": 5842
+      },
+      "wall_s": 0.0031,
+      "cpu_s": 0.0031,
+      "context_in_bytes": 206163,
+      "context_out_bytes": 5842,
+      "peak_rss_kb": 27860,
+      "interventions": 0
+    }
+  ],
+  "success": "10/10",
+  "total_wall_s": 2.8701,
+  "total_context_in_bytes": 380682239,
+  "interventions": 0,
+  "cost_tokens": "NOT MEASURED - no model_usage; not invented",
+  "limits": "Local deterministic file tasks only. No model, browser, WhatsApp/Telegram, device, network, booking/payment/publishing. Does not prove Muse vs Mute product superiority."
+}

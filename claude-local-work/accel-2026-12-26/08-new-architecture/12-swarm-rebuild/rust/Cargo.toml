@@ -1,0 +1,10 @@
+[package]
+name = "mute-swarm"
+version = "0.1.0"
+edition = "2021"
+description = "Mute Swarm Rebuild slice in original std-only Rust (idea only, no third-party code)"
+
+# No [dependencies] on purpose: std only, Linux first, offline build.
+
+[profile.release]
+opt-level = 3

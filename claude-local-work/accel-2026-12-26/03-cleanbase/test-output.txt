@@ -1,0 +1,32 @@
+command: node --test test/cleanbase.test.mjs
+node: v24.22.1
+date: 2026-12-26T02:13:50+00:00
+✔ store: transaction persists and survives reopen (restart) (84.269696ms)
+✔ store: CAS conflict writes nothing (49.017752ms)
+✔ store: concurrent CAS on same rev - exactly one wins (62.774175ms)
+✔ store: mutator throwing rolls back (rev and data unchanged) (24.819902ms)
+✔ store: corrupt file throws, never silently resets (24.546803ms)
+✔ store: orphan temp file does not affect committed state (32.835336ms)
+✔ store: read returns a copy, mutation by caller does not leak (31.040773ms)
+✔ budget: reserve over hard cap is refused before start (116.882259ms)
+✔ budget: no cap set means fail-closed (26.906616ms)
+✔ budget: overrun is flagged and cap still holds (unpaid recorded) (98.207301ms)
+✔ memory: versioned, sourced, Arabic-normalized recall, forget tombstones (171.908291ms)
+✔ approvals: hash-bound single use; drift voids permanently (494.545065ms)
+✔ approvals: concurrent consume - exactly one succeeds (224.019537ms)
+✔ approvals: expired approval cannot be consumed (169.741077ms)
+✔ kernel: DAG reserves, runs ready nodes, persists receipts across restart (775.907132ms)
+✔ kernel: no evidence means not done; dependents blocked, independents finish (349.440536ms)
+✔ kernel: budget cap stops a node before its executor runs (183.674486ms)
+✔ kernel: duplicate runId refused (no double-spend on retry); cycle refused (315.54014ms)
+✔ kernel: executor failure settles reserved cost and fails honestly (273.194625ms)
+✔ wiring: memory + budget + approval + DAG share one durable state (235.712943ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3894.212946
+exit: 0

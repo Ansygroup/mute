@@ -1,0 +1,35 @@
+   Compiling mute-pack v0.1.0 (/home/hatch/workspace/accel-2026-12-26/08-new-architecture/03-rust)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.06s
+     Running unittests src/lib.rs (target/debug/build/mute-pack/23914f83904e1199/out/mute_pack-23914f83904e1199)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/build/mute-pack/a4acfc64362a98ca/out/mute_pack-a4acfc64362a98ca)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/pack.rs (target/debug/build/mute-pack/ea80e995faa261f5/out/pack-ea80e995faa261f5)
+
+running 9 tests
+test arabic_spelling_variants_match ... ok
+test budget_skips_oversize_and_still_packs_smaller ... ok
+test diacritics_do_not_break_terms ... ok
+test query_terms_are_distinct ... ok
+test near_duplicate_threshold_is_integer_jaccard ... ok
+test token_estimate_is_declared_approximation ... ok
+test zero_score_and_empty_inputs_pick_nothing ... ok
+test ranking_prefers_relevant_and_breaks_ties_by_id ... ok
+test deterministic_on_synthetic_corpus ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+   Doc-tests mute_pack
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

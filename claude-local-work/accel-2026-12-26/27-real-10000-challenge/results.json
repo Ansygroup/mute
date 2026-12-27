@@ -1,0 +1,257 @@
+{
+ "meta": {
+  "corpus_files": 337,
+  "corpus_bytes": 6748458,
+  "en_vocab_pool": 3285,
+  "ar_vocab_pool": 4060,
+  "duplicate_files": 18,
+  "duplicate_groups": 7,
+  "risk_lines_pool": 2402,
+  "tasks": 10000,
+  "tasks_sha256": "c3d67091d4d3dae97176e9ed9a1ffc8823286cc5eba8854a821ad1bcd2a3c1c2",
+  "manifest_sha256": "646c3555d70cb7b7cb6f06e6685d361a54fff0a847844d4dad861c0263466a43"
+ },
+ "agg": {
+  "muse": {
+   "wall_s_median": 13.852095577999535,
+   "wall_s_runs": [
+    13.8521,
+    13.3124,
+    28.3195
+   ],
+   "cpu_s_median": 13.280252618,
+   "build_s_median": 1.1086437190006109,
+   "rss_kb_median": 70672,
+   "context_bytes": 116576003,
+   "disk_bytes_tasks": 13605981165,
+   "build_disk": 6748458,
+   "interventions": 520,
+   "success_total": 10000,
+   "success_per_type": {
+    "audit": {
+     "ok": 1000,
+     "n": 1000
+    },
+    "cancel_fail": {
+     "ok": 1000,
+     "n": 1000
+    },
+    "classification": {
+     "ok": 1000,
+     "n": 1000
+    },
+    "counting": {
+     "ok": 1000,
+     "n": 1000
+    },
+    "duplicates": {
+     "ok": 1000,
+     "n": 1000
+    },
+    "fingerprint": {
+     "ok": 1000,
+     "n": 1000
+    },
+    "retrieval_en": {
+     "ok": 1000,
+     "n": 1000
+    },
+    "safety": {
+     "ok": 1000,
+     "n": 1000
+    },
+    "search_ar": {
+     "ok": 1000,
+     "n": 1000
+    },
+    "update": {
+     "ok": 1000,
+     "n": 1000
+    }
+   },
+   "per_type": {
+    "audit": {
+     "n": 1000,
+     "ctx": 24038441,
+     "disk": 24019684,
+     "s": 0.8361
+    },
+    "cancel_fail": {
+     "n": 1000,
+     "ctx": 46535,
+     "disk": 0,
+     "s": 0.0015
+    },
+    "classification": {
+     "n": 1000,
+     "ctx": 19949980,
+     "disk": 19922268,
+     "s": 1.652
+    },
+    "counting": {
+     "n": 1000,
+     "ctx": 19416607,
+     "disk": 19388100,
+     "s": 1.0337
+    },
+    "duplicates": {
+     "n": 1000,
+     "ctx": 100116,
+     "disk": 0,
+     "s": 0.0791
+    },
+    "fingerprint": {
+     "n": 1000,
+     "ctx": 25928637,
+     "disk": 25840986,
+     "s": 0.0296
+    },
+    "retrieval_en": {
+     "n": 1000,
+     "ctx": 5230811,
+     "disk": 6748458000,
+     "s": 5.7045
+    },
+    "safety": {
+     "n": 1000,
+     "ctx": 155668,
+     "disk": 0,
+     "s": 0.0122
+    },
+    "search_ar": {
+     "n": 1000,
+     "ctx": 1743954,
+     "disk": 6748458000,
+     "s": 3.2284
+    },
+    "update": {
+     "n": 1000,
+     "ctx": 19965254,
+     "disk": 19894127,
+     "s": 0.0447
+    }
+   }
+  },
+  "mute": {
+   "wall_s_median": 1.5217940949996773,
+   "wall_s_runs": [
+    1.4793,
+    1.6464,
+    1.5218
+   ],
+   "cpu_s_median": 1.48,
+   "build_s_median": 0.5986,
+   "rss_kb_median": 34016,
+   "context_bytes": 4189986,
+   "disk_bytes_tasks": 25942757,
+   "build_disk": 6748458,
+   "interventions": 520,
+   "success_total": 10000,
+   "success_per_type": {
+    "audit": {
+     "ok": 1000,
+     "n": 1000
+    },
+    "cancel_fail": {
+     "ok": 1000,
+     "n": 1000
+    },
+    "classification": {
+     "ok": 1000,
+     "n": 1000
+    },
+    "counting": {
+     "ok": 1000,
+     "n": 1000
+    },
+    "duplicates": {
+     "ok": 1000,
+     "n": 1000
+    },
+    "fingerprint": {
+     "ok": 1000,
+     "n": 1000
+    },
+    "retrieval_en": {
+     "ok": 1000,
+     "n": 1000
+    },
+    "safety": {
+     "ok": 1000,
+     "n": 1000
+    },
+    "search_ar": {
+     "ok": 1000,
+     "n": 1000
+    },
+    "update": {
+     "ok": 1000,
+     "n": 1000
+    }
+   },
+   "per_type": {
+    "audit": {
+     "n": 1000,
+     "ctx": 87252,
+     "disk": 0,
+     "s": 0.0005
+    },
+    "cancel_fail": {
+     "n": 1000,
+     "ctx": 46535,
+     "disk": 0,
+     "s": 0.0008
+    },
+    "classification": {
+     "n": 1000,
+     "ctx": 94849,
+     "disk": 0,
+     "s": 0.0005
+    },
+    "counting": {
+     "n": 1000,
+     "ctx": 95330,
+     "disk": 6048630,
+     "s": 0.2123
+    },
+    "duplicates": {
+     "n": 1000,
+     "ctx": 100116,
+     "disk": 0,
+     "s": 0.0004
+    },
+    "fingerprint": {
+     "n": 1000,
+     "ctx": 154768,
+     "disk": 0,
+     "s": 0.0005
+    },
+    "retrieval_en": {
+     "n": 1000,
+     "ctx": 2676673,
+     "disk": 0,
+     "s": 0.0178
+    },
+    "safety": {
+     "n": 1000,
+     "ctx": 155668,
+     "disk": 0,
+     "s": 0.0016
+    },
+    "search_ar": {
+     "n": 1000,
+     "ctx": 640961,
+     "disk": 0,
+     "s": 0.0068
+    },
+    "update": {
+     "n": 1000,
+     "ctx": 137834,
+     "disk": 19894127,
+     "s": 0.1745
+    }
+   }
+  }
+ },
+ "cost": "not measured: no model_usage"
+}

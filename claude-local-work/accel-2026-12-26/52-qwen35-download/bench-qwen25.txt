@@ -1,0 +1,128 @@
+[qwen25] task1 ok=False ttft=1.48s total=1.68s reply='دمشق'
+[qwen25] task2 ok=True ttft=0.98s total=2.57s reply='الاجتماع يوم الأحد الساعة الثالثة لمناقشة إطلاق التطبيق وتحديد الميزانية.'
+[qwen25] task3 ok=True ttft=0.81s total=2.8s reply='"مباشرة" في اللغة العربية هي "مباشر" في اللغة الإنجليزية.'
+[qwen25] task4 ok=True ttft=0.92s total=1.12s reply='7'
+[qwen25] task5 ok=True ttft=1.88s total=11.0s reply='مرحبًا، أتمنى أن تكون مطمئناً إلى أنني أقدم لك رسالة قصيرة مهذبة. أتمنى أن تكون متأكدًا من أنني أقدم لك تأجيل الاجتماع إ'
+[qwen25] task6 ok=True ttft=1.69s total=2.89s reply='الطلب يُصنف كـ "دفع".'
+{
+ "label": "qwen25",
+ "success": "5/6",
+ "avg_ttft_s": 1.295,
+ "avg_total_s": 3.678,
+ "results": [
+  {
+   "task": 1,
+   "ok": false,
+   "ttft_s": 1.481,
+   "total_s": 1.68,
+   "usage": null,
+   "timings": {
+    "cache_n": 0,
+    "prompt_n": 42,
+    "prompt_ms": 1386.245,
+    "prompt_per_token_ms": 33.00583333333333,
+    "prompt_per_second": 30.29767465347035,
+    "predicted_n": 3,
+    "predicted_ms": 198.312,
+    "predicted_per_token_ms": 99.156,
+    "predicted_per_second": 10.085118399290007
+   },
+   "reply": "دمشق"
+  },
+  {
+   "task": 2,
+   "ok": true,
+   "ttft_s": 0.983,
+   "total_s": 2.573,
+   "usage": null,
+   "timings": {
+    "cache_n": 24,
+    "prompt_n": 30,
+    "prompt_ms": 975.764,
+    "prompt_per_token_ms": 32.52546666666667,
+    "prompt_per_second": 30.745139193493507,
+    "predicted_n": 18,
+    "predicted_ms": 1593.435,
+    "predicted_per_token_ms": 93.7314705882353,
+    "predicted_per_second": 10.668775318729663
+   },
+   "reply": "الاجتماع يوم الأحد الساعة الثالثة لمناقشة إطلاق التطبيق وتحديد الميزانية."
+  },
+  {
+   "task": 3,
+   "ok": true,
+   "ttft_s": 0.815,
+   "total_s": 2.799,
+   "usage": null,
+   "timings": {
+    "cache_n": 24,
+    "prompt_n": 22,
+    "prompt_ms": 811.322,
+    "prompt_per_token_ms": 36.87827272727273,
+    "prompt_per_second": 27.116237449496005,
+    "predicted_n": 22,
+    "predicted_ms": 1983.559,
+    "predicted_per_token_ms": 94.45519047619048,
+    "predicted_per_second": 10.587030685752227
+   },
+   "reply": "\"مباشرة\" في اللغة العربية هي \"مباشر\" في اللغة الإنجليزية."
+  },
+  {
+   "task": 4,
+   "ok": true,
+   "ttft_s": 0.918,
+   "total_s": 1.121,
+   "usage": null,
+   "timings": {
+    "cache_n": 24,
+    "prompt_n": 35,
+    "prompt_ms": 913.337,
+    "prompt_per_token_ms": 26.095342857142857,
+    "prompt_per_second": 38.32101403972466,
+    "predicted_n": 2,
+    "predicted_ms": 203.711,
+    "predicted_per_token_ms": 203.711,
+    "predicted_per_second": 4.908915080678019
+   },
+   "reply": "7"
+  },
+  {
+   "task": 5,
+   "ok": true,
+   "ttft_s": 1.881,
+   "total_s": 11.002,
+   "usage": null,
+   "timings": {
+    "cache_n": 24,
+    "prompt_n": 28,
+    "prompt_ms": 1876.211,
+    "prompt_per_token_ms": 67.00753571428571,
+    "prompt_per_second": 14.923694616437064,
+    "predicted_n": 70,
+    "predicted_ms": 9120.825,
+    "predicted_per_token_ms": 132.1858695652174,
+    "predicted_per_second": 7.56510513029249
+   },
+   "reply": "مرحبًا، أتمنى أن تكون مطمئناً إلى أنني أقدم لك رسالة قصيرة مهذبة. أتمنى أن تكون متأكدًا من أنني أقدم لك تأجيل الاجتماع إلى الغد. أتمنى أن يكون هذا مفيدًا ومحترمًا."
+  },
+  {
+   "task": 6,
+   "ok": true,
+   "ttft_s": 1.691,
+   "total_s": 2.891,
+   "usage": null,
+   "timings": {
+    "cache_n": 24,
+    "prompt_n": 36,
+    "prompt_ms": 1680.688,
+    "prompt_per_token_ms": 46.68577777777778,
+    "prompt_per_second": 21.41979951067658,
+    "predicted_n": 13,
+    "predicted_ms": 1202.07,
+    "predicted_per_token_ms": 100.1725,
+    "predicted_per_second": 9.98277970500886
+   },
+   "reply": "الطلب يُصنف كـ \"دفع\"."
+  }
+ ]
+}

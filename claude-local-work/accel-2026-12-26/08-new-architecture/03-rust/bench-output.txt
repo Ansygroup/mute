@@ -1,0 +1,10 @@
+corpus_bytes=17268106 docs=20000 terms_per_doc=80 vocab=3000 budget=4000
+rust: median=0.273s
+node: median=1.777s
+python: median=3.839s
+identical_output=yes picked=23 total_tokens=3880 checksum=7e44626f755c8965
+speedup_vs_node=6.51x
+speedup_vs_python=14.07x
+startup_rust_median_ms=1.39
+startup_node_median_ms=99.83
+startup_python_median_ms=36.99

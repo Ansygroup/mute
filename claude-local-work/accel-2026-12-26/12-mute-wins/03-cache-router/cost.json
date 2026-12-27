@@ -1,0 +1,36 @@
+{
+  "proxies_measured": {
+    "baseline": {
+      "mode": "baseline",
+      "iterations": 200,
+      "tasks_per_run": 60,
+      "total_calls": 60,
+      "context_bytes": 124188,
+      "wall_ms_per_run": 0.363,
+      "cpu_ms_per_run": 0.363,
+      "peak_rss_kb": 18792
+    },
+    "routed": {
+      "mode": "routed",
+      "iterations": 200,
+      "tasks_per_run": 60,
+      "total_calls": 9,
+      "context_bytes": 18797,
+      "wall_ms_per_run": 4.489,
+      "cpu_ms_per_run": 4.488,
+      "peak_rss_kb": 18556
+    }
+  },
+  "cost_index_baseline_100": {
+    "mock_calls": 15.0,
+    "context_bytes": 15.14,
+    "wall_time_local_overhead_only": 1236.64,
+    "cpu_time_local_overhead_only": 1236.36,
+    "peak_rss": 98.74
+  },
+  "thresholds": {
+    "stage_10x_index_le_10": "see per-proxy index above",
+    "ambitious_1000x_index_le_0.1": "impossible here: protected verbatim alone is 2080 of 124188 baseline bytes (index 1.68 before any task text), and >=6 calls are forced by protected isolation (index >=10)"
+  },
+  "disclaimer": "Proxies only. Real tokens/money unmeasured without model_usage; wall/CPU compare local overhead against an instant stand-in, not real model latency."
+}

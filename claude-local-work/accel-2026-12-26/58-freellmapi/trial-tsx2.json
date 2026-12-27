@@ -1,0 +1,84 @@
+{
+ "server_up": true,
+ "bind_lines": [
+  "LISTEN 0      0          127.0.0.1:19301      0.0.0.0:*    users:((\"MainThread\",pid=165016,fd=23))"
+ ],
+ "setup_status": 201,
+ "unified_key_obtained": true,
+ "keys_at_start": 200,
+ "keys_at_start_body": "[]",
+ "no_provider": {
+  "status": 400,
+  "seconds": 0.035,
+  "body": "{\"error\": {\"message\": \"No provider key is set up for any provider that has this model. Add keys from more providers in Keys.\", \"type\": \"invalid_request_error\", \"code\": \"no_providers_configured\"}, \"execution_id\": \"c3d92fff-63f6-4815-8032-010a50651bdc\"}"
+ },
+ "auto_keyless_removed": 0,
+ "register_limited": {
+  "status": 201,
+  "body": "{\"success\": true, \"keyId\": 1, \"modelDbId\": 152, \"model\": \"mock-limited\", \"displayName\": \"mock-limited\", \"supportsTools\": true, \"supportsVision\": false, \"platform\": \"custom\", \"baseUrl\": \"http://127.0.0.1:19102/v1\", \"models\": [{\"modelDbId\": 152, \"model\": \"mock-limited\", \"displayName\": \"mock-limited\", "
+ },
+ "register_ok": {
+  "status": 201,
+  "body": "{\"success\": true, \"keyId\": 2, \"modelDbId\": 153, \"model\": \"mock-ok\", \"displayName\": \"mock-ok\", \"supportsTools\": true, \"supportsVision\": false, \"platform\": \"custom\", \"baseUrl\": \"http://127.0.0.1:19101/v1\", \"models\": [{\"modelDbId\": 153, \"model\": \"mock-ok\", \"displayName\": \"mock-ok\", \"supportsTools\": tru"
+ },
+ "fallback_chain": {
+  "status": 200,
+  "body": "[{\"modelDbId\": 6, \"groupKey\": \"qwen3 coder\", \"canonicalId\": \"qwen3-coder\", \"groupLabel\": \"Qwen3 Coder\", \"priority\": 6, \"effectivePriority\": 6, \"penalty\": 0, \"rateLimitHits\": 0, \"enabled\": true, \"platform\": \"openrouter\", \"modelId\": \"qwen/qwen3-coder:free\", \"displayName\": \"Qwen3 Coder (free)\", \"intelligenceRank\": 2, \"speedRank\": 9, \"sizeLabel\": \"Medium\", \"rpmLimit\": 20, \"rpdLimit\": 200, \"tpmLimit\": null, \"tpdLimit\": null, \"contextWindow\": 1048576, \"monthlyTokenBudget\": \"~6M\", \"monthlyTokenBudgetTokens\": 6000000, \"monthlyTokenBudgetDerived\": false, \"supportsVision\": false, \"supportsTools\": true, \"source\": \"catalog\", \"keyId\": null, \"keyLabel\": null, \"endpointScope\": null, \"qualifiedModelId\": null, \"hasOverrides\": false, \"overrideFields\": [], \"retiredUpstream\": false, \"retiredReason\": null, \"keyCount\": 0, \"egress\": null}, {\"modelDbId\": 2, \"groupKey\": \"gemini 2.5 flash\", \"canonicalId\": \"gemini-2.5-flash\", \"groupLabel\": \"Gemini 2.5 Flash\", \"priority\": 10, \"effectivePriority\": 10, \"penalty\": 0, \"rateLimitHits\": 0, \"enabled\": true, \"platform\": \"google\", \"modelId\": \"gemini-2.5-flash\", \"effectiveModelId\": \"gemini-3.5-flash-lite\", \"displayName\": \"Gemini 2.5 Flash\", \"intelligenceRank\": 20, \"spe"
+ },
+ "direct_mock_median_s": 0.0014,
+ "gateway_ok": {
+  "success": "10/10",
+  "median_s": 0.02
+ },
+ "auto_fallback_runs": [
+  {
+   "status": 400,
+   "seconds": 0.011,
+   "model": null,
+   "content": ""
+  },
+  {
+   "status": 400,
+   "seconds": 0.064,
+   "model": null,
+   "content": ""
+  },
+  {
+   "status": 400,
+   "seconds": 0.008,
+   "model": null,
+   "content": ""
+  },
+  {
+   "status": 400,
+   "seconds": 0.006,
+   "model": null,
+   "content": ""
+  },
+  {
+   "status": 400,
+   "seconds": 0.007,
+   "model": null,
+   "content": ""
+  }
+ ],
+ "mock_hits_delta": {
+  "ok": 0,
+  "limited": 0,
+  "broken": 0
+ },
+ "pinned_limited": {
+  "status": 429,
+  "seconds": 0.087,
+  "body": "{\"error\": {\"message\": \"1 key is paused by provider free limits and comes back in under a minute. Add keys from more providers in Keys. This request pinned model 'mock-limited'; use \\\"auto\\\" to allow other models.\", \"type\": \"rate_limit_error\", \"code\": \"rate_limit_exceeded\", \"retryAtMs\": 1798292536263, \"pausedKeyCount\": 1, \"allReturnSameMinute\": true, \"cause\": \"cooldown\"}, \"execution_id\": \"bbff6942-"
+ },
+ "analytics_status": 200,
+ "analytics_body": "{\"totalRequests\": 11, \"successRate\": 90.9, \"totalInputTokens\": 111, \"totalOutputTokens\": 70, \"avgLatencyMs\": 29, \"p50LatencyMs\": 12, \"p95LatencyMs\": 68, \"avgTtfbMs\": null, \"requestTypeCounts\": {\"chat\": 11, \"embedding\": 0}, \"estimatedCostSavings\": 0, \"pinnedRequests\": 11, \"pinHonoredRequests\": 11, \"firstRequestAt\": \"2026-12-26 13:42:10\", \"lifetimeTotalRequests\": 11}",
+ "logs_status": 200,
+ "logs_body": "{\"entries\": [{\"id\": 1798292529680046, \"ts\": \"2026-12-26T13:42:11.169Z\", \"level\": \"warn\", \"source\": \"FallbackLoop\", \"requestId\": \"514f03b3-8bb0-46f3-a2ec-5d4300be9365\", \"message\": \"[FallbackLoop] chat completions routing exhausted (no upstream tried) req=514f03 requested=auto candidates=1:\\n  97 model(s) skipped: no enabled+healthy key for platform (cerebras, cloudflare, cohere, google, groq, huggingface, kilo, llm7, mistral, nvidia, ollama, opencode, openrouter, pollinations, zhipu)\"}, {\"id\": 1798292529680047, \"ts\": \"2026-12-26T13:42:11.176Z\", \"level\": \"warn\", \"source\": \"FallbackLoop\", \"requestId\": \"6fb7206c-1046-4996-ace6-215c6aacbbc7\", \"message\": \"[FallbackLoop] chat completions routing exhausted (no upstream tried) req=6fb720 requested=auto candidates=1:\\n  97 model(s) skipped: no enabl",
+ "keyless_available": {
+  "status": 200,
+  "body": "{\"providers\": []}"
+ },
+ "ovh_keyless_probe": "skipped this run"
+}

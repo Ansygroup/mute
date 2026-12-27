@@ -1,0 +1,1 @@
+{"avg_context_bytes":3011.8,"avg_ms":11893.0,"avg_ttft_ms":10953.1,"note":"Pilot of first 10 numeric tasks at default Engine context cap 4096, threads 2, max_tokens 32, before small-card configuration. Aggregates from run output.","tasks":10,"wall_ms":118929.9}

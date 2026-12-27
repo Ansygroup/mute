@@ -1,0 +1,77 @@
+{
+  "task": "rebuild 2400 synthetic surfaces respecting declared deps, evidence hash",
+  "input_body_bytes": 4979507,
+  "truth": {
+    "files": 2400,
+    "canonical_sha256": "5a3f429eea9110a21b84b5a548dba8cef9b451acc3e2fd6d1cc9aaf503cb275a",
+    "mute_order_sha256": "079b8f13d04cf1af69c5a454737dd8b6cec9d7319f5a9d903e62e64820b9c63a",
+    "topo_ok": true,
+    "lines": 126660,
+    "blank": 12203,
+    "comments": 20381
+  },
+  "summary": {
+    "muse_proxy": {
+      "reps": 7,
+      "all_ok": true,
+      "wall_s_median": 0.5179170839992366,
+      "wall_s_min": 0.3435214690007342,
+      "wall_s_max": 0.535505460999957,
+      "wall_s_all": [
+        0.3435214690007342,
+        0.3756466499999078,
+        0.477357820999714,
+        0.5179170839992366,
+        0.5198453989996779,
+        0.5198917190000429,
+        0.535505460999957
+      ],
+      "cpu_s_median": 0.40564900000000004,
+      "stdout_bytes": 329,
+      "data": {
+        "path": "muse-proxy",
+        "files_done": 2400,
+        "lines": 126660,
+        "blank": 12203,
+        "comments": 20381,
+        "canonical_sha256": "5a3f429eea9110a21b84b5a548dba8cef9b451acc3e2fd6d1cc9aaf503cb275a",
+        "slices": 12,
+        "workers": 8,
+        "brief_bytes_per_slice": 217,
+        "orchestration_payload_bytes": 319908,
+        "card_bytes": 315513,
+        "summary_bytes": 1791,
+        "body_bytes_total": 4979507
+      }
+    },
+    "mute_rust": {
+      "reps": 7,
+      "all_ok": true,
+      "wall_s_median": 0.2876472029993238,
+      "wall_s_min": 0.2431030780007859,
+      "wall_s_max": 0.34750312699998176,
+      "wall_s_all": [
+        0.2431030780007859,
+        0.2555425130003641,
+        0.27906364600039524,
+        0.2876472029993238,
+        0.3085537409997414,
+        0.33577755199985404,
+        0.34750312699998176
+      ],
+      "cpu_s_median": 0.2512399999999999,
+      "stdout_bytes": 511095,
+      "data": {
+        "result_sha256": "079b8f13d04cf1af69c5a454737dd8b6cec9d7319f5a9d903e62e64820b9c63a",
+        "indicator_bytes": 455779,
+        "surfaces": 2400,
+        "workers": 8,
+        "orchestration_payload_bytes": 455996
+      }
+    }
+  },
+  "mute_binary_bytes": 733904,
+  "muse_proxy_script_bytes": 4621,
+  "cost_tokens_money": "unavailable: no LLM/API called in either path; not estimated",
+  "note": "Muse path is a deterministic orchestration proxy, not the Muse product; Mute path is the current Rust slice, not a complete product. Task is deterministic rebuild, which structurally favors a kernel."
+}

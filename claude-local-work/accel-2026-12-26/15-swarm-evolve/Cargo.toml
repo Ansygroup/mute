@@ -1,0 +1,11 @@
+[package]
+name = "swarm-evolve"
+version = "0.1.0"
+edition = "2021"
+description = "Swarm Rebuild evolution slice: original Rust, std-only plus the local mute-swarm slice for SHA-256"
+
+[dependencies]
+mute-swarm = { path = "../08-new-architecture/12-swarm-rebuild/rust" }
+
+[profile.release]
+opt-level = 3

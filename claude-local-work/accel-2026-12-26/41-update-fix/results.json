@@ -1,0 +1,24 @@
+{
+ "passed": 19,
+ "checks": [
+  "valid version pins mute-v tag",
+  "invalid None falls back to Mute releases",
+  "invalid '' falls back to Mute releases",
+  "invalid 'latest' falls back to Mute releases",
+  "invalid '0.10' falls back to Mute releases",
+  "invalid '0.10.29/../x' falls back to Mute releases",
+  "invalid 'nod-v0.10.29' falls back to Mute releases",
+  "invalid 'https://example.invalid/x' falls back to Mute releases",
+  "manual candidate flagged",
+  "manual ready stays empty (no restart offer)",
+  "restart refuses with Mute URL",
+  "no old host anywhere patched",
+  "manual download uses allowlist helper",
+  "error dialog shows same Mute URL",
+  "source/manual updater instantiated when no self-updater",
+  "manual path has no automatic checks",
+  "manual candidate opens download, never restart",
+  "toast fallback is Mute releases",
+  "exports present"
+ ]
+}

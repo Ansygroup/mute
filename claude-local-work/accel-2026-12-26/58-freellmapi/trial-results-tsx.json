@@ -1,0 +1,85 @@
+{
+ "server_up": true,
+ "bind_lines": [
+  "LISTEN 0      0          127.0.0.1:19301      0.0.0.0:*    users:((\"MainThread\",pid=163768,fd=23))"
+ ],
+ "setup_status": 201,
+ "unified_key_obtained": true,
+ "keys_at_start": 200,
+ "keys_at_start_body": "[]",
+ "no_provider": {
+  "status": 400,
+  "seconds": 0.179,
+  "body": "{\"error\": {\"message\": \"No provider key is set up for any provider that has this model. Add keys from more providers in Keys.\", \"type\": \"invalid_request_error\", \"code\": \"no_providers_configured\"}, \"execution_id\": \"dded9ff2-b480-4e25-92b9-741f566e7f94\"}"
+ },
+ "auto_keyless_removed": 0,
+ "register_limited": {
+  "status": 201,
+  "body": "{\"success\": true, \"keyId\": 1, \"modelDbId\": 152, \"model\": \"mock-limited\", \"displayName\": \"mock-limited\", \"supportsTools\": true, \"supportsVision\": false, \"platform\": \"custom\", \"baseUrl\": \"http://127.0.0.1:19102/v1\", \"models\": [{\"modelDbId\": 152, \"model\": \"mock-limited\", \"displayName\": \"mock-limited\", "
+ },
+ "register_ok": {
+  "status": 201,
+  "body": "{\"success\": true, \"keyId\": 2, \"modelDbId\": 153, \"model\": \"mock-ok\", \"displayName\": \"mock-ok\", \"supportsTools\": true, \"supportsVision\": false, \"platform\": \"custom\", \"baseUrl\": \"http://127.0.0.1:19101/v1\", \"models\": [{\"modelDbId\": 153, \"model\": \"mock-ok\", \"displayName\": \"mock-ok\", \"supportsTools\": tru"
+ },
+ "direct_mock_median_s": 0.0032,
+ "gateway_ok": {
+  "success": "10/10",
+  "median_s": 0.1893
+ },
+ "auto_fallback_runs": [
+  {
+   "status": 200,
+   "seconds": 0.107,
+   "model": "mock-ok",
+   "content": "جواب وهمي: الرياض عاصمة السعودية."
+  },
+  {
+   "status": 200,
+   "seconds": 0.026,
+   "model": "mock-ok",
+   "content": "جواب وهمي: الرياض عاصمة السعودية."
+  },
+  {
+   "status": 200,
+   "seconds": 0.277,
+   "model": "mock-ok",
+   "content": "جواب وهمي: الرياض عاصمة السعودية."
+  },
+  {
+   "status": 200,
+   "seconds": 0.109,
+   "model": "mock-ok",
+   "content": "جواب وهمي: الرياض عاصمة السعودية."
+  },
+  {
+   "status": 200,
+   "seconds": 0.106,
+   "model": "mock-ok",
+   "content": "جواب وهمي: الرياض عاصمة السعودية."
+  }
+ ],
+ "mock_hits_delta": {
+  "ok": 5,
+  "limited": 1,
+  "broken": 0
+ },
+ "pinned_limited": {
+  "status": 429,
+  "seconds": 0.107,
+  "body": "{\"error\": {\"message\": \"1 key is paused by provider free limits and comes back in under a minute. Add keys from more providers in Keys.\", \"type\": \"rate_limit_error\", \"code\": \"rate_limit_exceeded\", \"retryAtMs\": 1798292390071, \"pausedKeyCount\": 1, \"allReturnSameMinute\": true, \"cause\": \"cooldown\"}, \"execution_id\": \"76d5dddb-d415-4e27-bb89-5b8ac6102e8f\"}"
+ },
+ "analytics_status": 200,
+ "analytics_body": "{\"totalRequests\": 16, \"successRate\": 93.8, \"totalInputTokens\": 172, \"totalOutputTokens\": 105, \"avgLatencyMs\": 134, \"p50LatencyMs\": 91, \"p95LatencyMs\": 297, \"avgTtfbMs\": null, \"requestTypeCounts\": {\"chat\": 16, \"embedding\": 0}, \"estimatedCostSavings\": 0, \"pinnedRequests\": 10, \"pinHonoredRequests\": 10, \"firstRequestAt\": \"2026-12-26 13:39:42\", \"lifetimeTotalRequests\": 16}",
+ "logs_status": 200,
+ "logs_body": "{\"entries\": [{\"id\": 1798292378558052, \"ts\": \"2026-12-26T13:39:45.264Z\", \"level\": \"info\", \"source\": \"Proxy\", \"requestId\": \"5410181d-e681-4ad8-855f-0f973d51c4b8\", \"message\": \"[Proxy] 13:39:45 start 541018 a0 custom - mock-ok req=auto\"}, {\"id\": 1798292378558053, \"ts\": \"2026-12-26T13:39:45.284Z\", \"level\": \"info\", \"source\": \"Proxy\", \"requestId\": \"5410181d-e681-4ad8-855f-0f973d51c4b8\", \"message\": \"[Proxy] 13:39:45 ok 541018 a0 custom - mock-ok lat=90ms in=11 out=7\"}, {\"id\": 1798292378558054, \"ts\": \"2026-12-26T13:39:45.373Z\", \"level\": \"info\", \"source\": \"Proxy\", \"requestId\": \"c1f05eac-177a-482b-971d-c516350219a0\", \"message\": \"[Proxy] 13:39:45 start c1f05e a0 custom - mock-ok req=auto\"}, {\"id\": 1798292378558055, \"ts\": \"2026-12-26T13:39:45.390Z\", \"level\": \"info\", \"source\": \"Proxy\", \"requestId\": \"c1f",
+ "keyless_available": {
+  "status": 200,
+  "body": "{\"providers\": []}"
+ },
+ "ovh_keyless_probe": {
+  "status": 429,
+  "seconds": 7.19,
+  "content": "",
+  "error": "\"\""
+ }
+}
