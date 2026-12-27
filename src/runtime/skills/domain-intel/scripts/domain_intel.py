@@ -85,7 +85,6 @@ def check_ssl(host, port=443, timeout=10):
     try:
         ctx = ssl.create_default_context()
         with socket.create_connection((host, port), timeout=timeout) as sock:
-            # codeql[py/insecure-protocol]
             with ctx.wrap_socket(sock, server_hostname=host) as s:
                 cert, cipher, proto = s.getpeercert(), s.cipher(), s.version()
     except ssl.SSLCertVerificationError as e:
@@ -94,12 +93,12 @@ def check_ssl(host, port=443, timeout=10):
         # point of this skill, so the handshake is retried without verification
         # and only certificate metadata (issuer, dates, cipher, protocol) is
         # read. No content from the connection is trusted. Code scanning reports
-        # this as py/insecure-protocol; that finding is accepted, not fixed.
+        # this as py/insecure-protocol; that finding is accepted, not fixed, and
+        # it is dismissed in code scanning with this same reason.
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
         with socket.create_connection((host, port), timeout=timeout) as sock:
-            # codeql[py/insecure-protocol]
             with ctx.wrap_socket(sock, server_hostname=host) as s:
                 cert, cipher, proto = s.getpeercert(), s.cipher(), s.version()
 
@@ -285,7 +284,6 @@ def check_available(domain):
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
         with socket.create_connection((domain, 443), timeout=3) as s:
-            # codeql[py/insecure-protocol]
             with ctx.wrap_socket(s, server_hostname=domain):
                 ssl_up = True
     except Exception:
