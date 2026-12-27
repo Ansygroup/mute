@@ -2,7 +2,6 @@
 import { Image, Picture } from 'astro:assets';
 import '../styles/mute.css';
 import githubIcon from '../assets/landing/github.svg?url';
-import appleIcon from '../assets/landing/apple.svg?url';
 import windowsIcon from '../assets/landing/windows.svg?url';
 import chatBubbleIcon from '../assets/landing/chat-bubble.svg?url';
 import eyesIcon from '../assets/landing/eyes.svg?url';
@@ -31,7 +30,7 @@ const benchmarkGuide = `${base}how-it-works/benchmarks/`;
 const fonts = 'https://n8n.io/assets/fonts/baumer/variable';
 const title = 'Mute · Your personal agent';
 const description =
-  'Mute is a personal agent that gets real-world jobs done. Open source, runs on Mac, Windows, Linux or your own server, with the model provider you choose.';
+  'Mute is a personal agent that gets real-world jobs done. Open source, runs on Windows, Linux or your own server, with the model provider you choose.';
 const url = github;
 const image = new URL(socialImage.src, Astro.site);
 const photo = { formats: ['webp'], fallbackFormat: 'jpg', quality: 80, alt: '', class: 'bg' } as const;
@@ -113,11 +112,9 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
           <div class="lp-hero-buttons">
               <div class="lp-cta-frame">
                 <a class="lp-download-btn lp-download-btn-platform mono" href={installGuide} data-download="label"
-                  ><img class="lp-btn-icon lp-os-icon mac" src={appleIcon} alt="" /><img
-                    class="lp-btn-icon lp-os-icon windows"
-                    src={windowsIcon}
-                    alt=""
-                  /><span data-download-label>Install guide</span></a
+                  ><img class="lp-btn-icon lp-os-icon windows" src={windowsIcon} alt="" /><span data-download-label
+                    >Install guide</span
+                  ></a
                 >
               </div>
               <div class="lp-cta-frame">
@@ -592,8 +589,7 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
         <details class="lp-faq">
           <summary>Which computers?</summary>
           <p>
-            Mac with macOS 14 or later, Windows 11 in preview, <a href={`${installGuide}#linux`}>Linux x64 as a Flatpak preview</a>, or <a href={`${base}deploy/self-host/`} target="_blank" rel="noopener">your own server</a> for one
-            person.
+            Windows 11 in preview, <a href={`${base}get-started/install-from-source/`}>Linux x64 from source</a>, or <a href={`${base}deploy/self-host/`} target="_blank" rel="noopener">your own server</a> for one person.
           </p>
         </details>
         <details class="lp-faq">
