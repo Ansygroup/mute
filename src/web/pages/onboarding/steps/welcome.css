@@ -158,3 +158,11 @@
     font-size: 13px;
   }
 }
+
+/* One quiet line under the promise, for a machine that cannot start the workspace yet. Same voice
+   as the point it belongs to: no colour, no button, nothing to dismiss. */
+.ob-welcome-caveat {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted-foreground);
+}

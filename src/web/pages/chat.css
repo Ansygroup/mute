@@ -1684,12 +1684,33 @@ button.task-chip:is(:hover, :focus-visible) {
   justify-content: center;
   padding: 4px 0 10px;
 }
+/* The bar the circle sits in, so the composer reads as a field at rest and the circle belongs to
+   it. Same glass, same radius and same shadow as the open composer, so opening it moves nothing. */
+.composer-resting-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 4px 4px 4px 18px;
+  border-radius: 28px;
+  background: var(--glass, var(--surface-overlay));
+  box-shadow: var(--shadow-composer);
+  cursor: text;
+}
+.composer-resting-placeholder {
+  color: var(--muted-foreground);
+  font-size: var(--text-body);
+  line-height: 1.6;
+}
 .composer-circle {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  width: 56px;
-  height: 56px;
+  width: 48px;
+  height: 48px;
   border: 0;
   border-radius: var(--radius-full);
   background: var(--primary);

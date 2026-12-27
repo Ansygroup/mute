@@ -1,9 +1,13 @@
-import { useEffect, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { DataSharing } from '../../../components/data-sharing';
 import { Clock, MousePointerClick, ShieldCheck } from '../../../components/icons';
 import { MuteGlyph } from '../../../components/motion';
 import { Button } from '../../../components/ui';
-import { desktopRuntimeAvailable } from '../../../lib/desktop';
+import {
+  desktopRuntimeAvailable,
+  desktopStatus,
+  subscribeDesktopStatus,
+} from '../../../lib/desktop';
 import type { StepProps } from '..';
 
 function differentiators(local: boolean) {
@@ -26,6 +30,32 @@ function differentiators(local: boolean) {
   ];
 }
 
+/**
+ * Whether the private computer can actually start on this machine.
+ *
+ * The promise above is the right promise, and on a machine without virtualization it is not true
+ * yet. That is a fact about the machine, not about Mute, so it arrives as one quiet line under the
+ * promise rather than as a weaker promise for everybody.
+ */
+function useRuntimeUnavailable(): boolean {
+  const [unavailable, setUnavailable] = useState(false);
+  useEffect(() => {
+    let received = false;
+    const read = (value: { runtime?: { phase?: string } } | undefined) => {
+      received = true;
+      setUnavailable(value?.runtime?.phase === 'error');
+    };
+    const unsubscribe = subscribeDesktopStatus((value) => read(value));
+    void desktopStatus?.()
+      ?.then((value) => {
+        if (!received) read(value);
+      })
+      .catch(() => {});
+    return unsubscribe;
+  }, []);
+  return unavailable;
+}
+
 export function Welcome({
   onNext,
   usageShared,
@@ -44,6 +74,8 @@ export function Welcome({
     window.addEventListener('keydown', press);
     return () => window.removeEventListener('keydown', press);
   }, [onNext]);
+
+  const runtimeUnavailable = useRuntimeUnavailable();
 
   return (
     <section className="ob-step ob-welcome">
@@ -66,6 +98,11 @@ export function Welcome({
               <span>
                 <strong>{title}</strong>
                 <span>{text}</span>
+                {index === 0 && local && runtimeUnavailable && (
+                  <span className="ob-welcome-caveat">
+                    This machine cannot start Mute’s workspace, so chat and apps only for now.
+                  </span>
+                )}
               </span>
             </li>
           ))}
