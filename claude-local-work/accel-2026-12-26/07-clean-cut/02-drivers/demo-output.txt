@@ -1,0 +1,4 @@
+run: {"runId":"id-run-1-a4fd7e6a","status":"done","nodes":{"stamp":"done","think":"done","save":"done","count":"done","read":"done"}}
+budget: {"cap":1000,"spent":34}
+evidence: {"stamp":"clock:id-stamp-2-2d416849:2026-12-26T02:39:21.092Z","think":"model:standin-1:ac52745562b98eb4","save":"file-write:notes/plan.txt:acf7804289c33bec","count":"shell:wc:0:58daa9b08a660a79","read":"file-read:notes/plan.txt:acf7804289c33bec"}
+model driver: standin standin-1

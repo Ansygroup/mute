@@ -1,0 +1,28 @@
+✔ owner 1:1 accepted, instructive, session opens (2.812543ms)
+✔ other chat rejected unread by default (0.274522ms)
+✔ explicit scoped chat: data only, never instructive; expiry revokes (0.302394ms)
+✔ quoted content is data, malformed rejected (0.551808ms)
+✔ duplicate inbound dropped (idempotent ingest) (0.313521ms)
+✔ inbound rate limit trips (0.667231ms)
+✔ short dialect intents (0.972179ms)
+✔ critical topic forces clarification, stop does not (0.224246ms)
+✔ arabic normalisation: hamza/taa/digits (1.3719ms)
+✔ media classification + limits + hash requirement (1.125569ms)
+✔ gate tiers (0.350817ms)
+✔ batch: one card for tier-2 batch; tier-3 must be alone; tier-1 auto (1.492281ms)
+✔ approval bound to payload, single-use, expiry, rejection (0.526851ms)
+✔ memory: source required, supersede, explain, forget purges bytes (0.784548ms)
+✔ same payload enqueued twice = one send (1.479591ms)
+✔ retryable failure backs off, then succeeds once (0.453401ms)
+✔ ambiguous failure => unknown, never auto-resent; reconcile gates retry (0.696506ms)
+✔ reconcile not-delivered re-queues same key (0.533481ms)
+✔ secret in outbound blocked; attachment needs sha256 (0.582505ms)
+✔ quoted reply carries reference; evidence report shape (0.758549ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 175.520914

@@ -1,0 +1,11 @@
+[package]
+name = "mute-sweep"
+version = "0.1.0"
+edition = "2021"
+description = "Original standalone text-pattern sweep counter for detach verification (no dependencies)"
+license = "MIT"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

@@ -1,0 +1,21 @@
+$ ./target/debug/mute-new
+# source: Mute new local stand-in (original Rust, zero deps) — real run, no accounts, no sending
+# started: 2026-12-26 08:26:47 EET
+---
+[whatsapp] Answered route=Cheap ctx=169B cache=false
+[stand-in cheap] based on:
+projects/mute/state.md:1 Mute engine: Rust kernel, reference context cards, bounded cache.
+projects/mute/state.md:2 Mute answers through WhatsApp and Telegram channels.
+[telegram] Answered route=Strong ctx=169B cache=false
+[stand-in strong] based on:
+projects/mute/state.md:1 Mute engine: Rust kernel, reference context cards, bounded cache.
+projects/mute/state.md:2 Mute answers through WhatsApp and Telegram channels.
+[whatsapp] ApprovalHold route=ApprovalHold ctx=0B cache=false
+Held for your approval. Nothing was executed.
+[whatsapp] Duplicate route=Local ctx=0B cache=false
+
+[telegram] Abstained route=Abstain ctx=0B cache=false
+Not sure what you mean. Say it another way?
+traces: 4
+---
+# exit=0 finished: 2026-12-26 08:26:47 EET

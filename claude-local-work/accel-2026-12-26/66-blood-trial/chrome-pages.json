@@ -1,0 +1,127 @@
+{
+  "example": {
+    "runs": [
+      {
+        "rc": 0,
+        "seconds": 4.732,
+        "bytes": 2375,
+        "err": "address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[1226/214928.966351:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type:"
+      },
+      {
+        "rc": 0,
+        "seconds": 1.024,
+        "bytes": 2375,
+        "err": "address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[1226/214930.649128:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type:"
+      },
+      {
+        "rc": 0,
+        "seconds": 1.07,
+        "bytes": 2375,
+        "err": "address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[1226/214931.494814:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type:"
+      }
+    ],
+    "success": "3/3",
+    "median_seconds": 1.07,
+    "bytes": 2375
+  },
+  "wikipedia-en": {
+    "runs": [
+      {
+        "rc": "timeout",
+        "seconds": 50.087,
+        "bytes": 0,
+        "err": "Command '['/home/hatch/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--ignore-certificate-errors', '--user-data-dir=/home/hatch/workspace/accel-2026-12-26/66-blood-trial/chrome-profile-wikipedia-en-0', '--proxy-server=http://127.0.0.1:44379', '--virtual-time-budget=20000', '--dump-dom', 'https://en.wikipedia.org/wiki/Web_browser']' timed out after 50 seconds"
+      },
+      {
+        "rc": 0,
+        "seconds": 7.9,
+        "bytes": 843682,
+        "err": "diawiki.page.media%2Cready%7Cmediawiki.page.watch.ajax%7Cmmv.bootstrap%7Cmw.cx.SiteMapper%7Cskins.vector.clientPreferences%2Cjs%7Cskins.vector.icons.js%7Cwikibase.client.vector-2022%7Cwikibase.databox.fromWikidata&skin=vector-2022&version=5igai (542)"
+      },
+      {
+        "rc": 0,
+        "seconds": 7.585,
+        "bytes": 843682,
+        "err": "diawiki.page.media%2Cready%7Cmediawiki.page.watch.ajax%7Cmmv.bootstrap%7Cmw.cx.SiteMapper%7Cskins.vector.clientPreferences%2Cjs%7Cskins.vector.icons.js%7Cwikibase.client.vector-2022%7Cwikibase.databox.fromWikidata&skin=vector-2022&version=5igai (542)"
+      }
+    ],
+    "success": "2/3",
+    "median_seconds": 7.9,
+    "bytes": 843682
+  },
+  "wikipedia-ar": {
+    "runs": [
+      {
+        "rc": "timeout",
+        "seconds": 50.024,
+        "bytes": 0,
+        "err": "Command '['/home/hatch/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--ignore-certificate-errors', '--user-data-dir=/home/hatch/workspace/accel-2026-12-26/66-blood-trial/chrome-profile-wikipedia-ar-0', '--proxy-server=http://127.0.0.1:44379', '--virtual-time-budget=20000', '--dump-dom', 'https://ar.wikipedia.org/wiki/%D9%85%D8%AA%D8%B5%D9%81%D8%AD_%D9%88%D9%8A%D8%A8']' timed out after 50 seconds"
+      },
+      {
+        "rc": 0,
+        "seconds": 34.481,
+        "bytes": 638023,
+        "err": "type: \n[1226/215131.079756:INFO:CONSOLE:12] \"This page is using the deprecated ResourceLoader module \"jquery.ui\".\nPlease use Codex instead.\", source: https://ar.wikipedia.org/w/load.php?lang=ar&modules=startup&only=scripts&raw=1&skin=vector-2022 (12)"
+      },
+      {
+        "rc": 0,
+        "seconds": 33.727,
+        "bytes": 638037,
+        "err": "type: \n[1226/215204.858607:INFO:CONSOLE:12] \"This page is using the deprecated ResourceLoader module \"jquery.ui\".\nPlease use Codex instead.\", source: https://ar.wikipedia.org/w/load.php?lang=ar&modules=startup&only=scripts&raw=1&skin=vector-2022 (12)"
+      }
+    ],
+    "success": "2/3",
+    "median_seconds": 34.481,
+    "bytes": 638037
+  },
+  "hackernews": {
+    "runs": [
+      {
+        "rc": 0,
+        "seconds": 1.815,
+        "bytes": 31893,
+        "err": "address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[1226/215236.342607:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type:"
+      },
+      {
+        "rc": 0,
+        "seconds": 1.801,
+        "bytes": 31893,
+        "err": "address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[1226/215238.175333:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type:"
+      },
+      {
+        "rc": 0,
+        "seconds": 1.078,
+        "bytes": 31893,
+        "err": "address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[1226/215239.981371:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type:"
+      }
+    ],
+    "success": "3/3",
+    "median_seconds": 1.801,
+    "bytes": 31893
+  },
+  "github-blood": {
+    "runs": [
+      {
+        "rc": 0,
+        "seconds": 30.043,
+        "bytes": 450085,
+        "err": "address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[1226/215241.059767:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type:"
+      },
+      {
+        "rc": 0,
+        "seconds": 33.013,
+        "bytes": 450474,
+        "err": "address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[1226/215310.996610:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type:"
+      },
+      {
+        "rc": 0,
+        "seconds": 32.959,
+        "bytes": 450470,
+        "err": "address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[1226/215344.040626:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type:"
+      }
+    ],
+    "success": "3/3",
+    "median_seconds": 32.959,
+    "bytes": 450470
+  }
+}

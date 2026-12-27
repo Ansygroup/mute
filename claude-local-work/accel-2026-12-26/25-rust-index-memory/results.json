@@ -1,0 +1,348 @@
+{
+ "corpus_files": 264,
+ "corpus_bytes": 3032896,
+ "queries": 58,
+ "truth_hits": 3505,
+ "rust_tests": "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+ "rust_binary_bytes": 438000,
+ "scales": {
+  "x1": {
+   "repeat": 1,
+   "reps": 5,
+   "python_exact_queries": 58,
+   "rust_exact_queries": 58,
+   "python": {
+    "build_ms": {
+     "median": 2395.092,
+     "min": 1265.08,
+     "max": 2628.909,
+     "runs": [
+      1265.08,
+      1708.13,
+      2519.708,
+      2628.909,
+      2395.092
+     ]
+    },
+    "query_ms": {
+     "median": 6.017,
+     "min": 4.051,
+     "max": 67.646,
+     "runs": [
+      4.051,
+      65.395,
+      67.646,
+      6.017,
+      5.212
+     ]
+    },
+    "total_ms": {
+     "median": 2400.304,
+     "min": 1269.13,
+     "max": 2634.926,
+     "runs": [
+      1269.13,
+      1773.525,
+      2587.354,
+      2634.926,
+      2400.304
+     ]
+    },
+    "wall_ms": {
+     "median": 3011.55,
+     "min": 1422.234,
+     "max": 3393.64,
+     "runs": [
+      1422.234,
+      1959.108,
+      3125.966,
+      3393.64,
+      3011.55
+     ]
+    },
+    "vmhwm_kb": {
+     "median": 43388,
+     "min": 43360,
+     "max": 43560,
+     "runs": [
+      43560,
+      43360,
+      43388,
+      43376,
+      43544
+     ]
+    }
+   },
+   "python_terms": 21398,
+   "python_postings": 293232,
+   "python_hits": 3505,
+   "python_context_bytes": 158690,
+   "python_keep_lines_vmhwm_kb": 49984,
+   "rust_build": {
+    "build_ms": {
+     "median": 959.895,
+     "min": 440.562,
+     "max": 1774.398,
+     "runs": [
+      440.562,
+      1774.398,
+      895.265,
+      1103.411,
+      959.895
+     ]
+    },
+    "wall_ms": {
+     "median": 969.179,
+     "min": 471.791,
+     "max": 1796.884,
+     "runs": [
+      471.791,
+      1796.884,
+      966.815,
+      1181.848,
+      969.179
+     ]
+    },
+    "vmhwm_kb": {
+     "median": 10432,
+     "min": 10424,
+     "max": 10564,
+     "runs": [
+      10432,
+      10424,
+      10452,
+      10428,
+      10564
+     ]
+    }
+   },
+   "rust_query": {
+    "open_ms": {
+     "median": 0.057,
+     "min": 0.056,
+     "max": 0.124,
+     "runs": [
+      0.056,
+      0.057,
+      0.056,
+      0.124,
+      0.063
+     ]
+    },
+    "query_ms": {
+     "median": 8.953,
+     "min": 4.211,
+     "max": 13.351,
+     "runs": [
+      4.211,
+      8.953,
+      13.351,
+      12.935,
+      7.085
+     ]
+    },
+    "total_ms": {
+     "median": 9.014,
+     "min": 4.271,
+     "max": 13.413,
+     "runs": [
+      4.271,
+      9.014,
+      13.413,
+      13.064,
+      7.164
+     ]
+    },
+    "wall_ms": {
+     "median": 13.774,
+     "min": 6.532,
+     "max": 18.599,
+     "runs": [
+      6.532,
+      12.027,
+      18.332,
+      18.599,
+      13.774
+     ]
+    },
+    "vmhwm_kb": {
+     "median": 2456,
+     "min": 2412,
+     "max": 2536,
+     "runs": [
+      2456,
+      2412,
+      2420,
+      2536,
+      2464
+     ]
+    }
+   },
+   "rust_terms": 21398,
+   "rust_postings": 293232,
+   "rust_index_bytes": 1075024,
+   "rust_dict_bytes": 430428,
+   "rust_postings_bytes": 634147,
+   "rust_files_bytes": 10385,
+   "rust_hits": 3505,
+   "rust_context_bytes": 158690,
+   "rust_bytes_read": 106139
+  },
+  "x10": {
+   "repeat": 10,
+   "reps": 3,
+   "python_exact_queries": 58,
+   "rust_exact_queries": 58,
+   "python": {
+    "build_ms": {
+     "median": 6843.744,
+     "min": 5239.441,
+     "max": 15844.876,
+     "runs": [
+      15844.876,
+      6843.744,
+      5239.441
+     ]
+    },
+    "query_ms": {
+     "median": 50.619,
+     "min": 48.586,
+     "max": 109.498,
+     "runs": [
+      109.498,
+      48.586,
+      50.619
+     ]
+    },
+    "total_ms": {
+     "median": 6892.33,
+     "min": 5290.06,
+     "max": 15954.374,
+     "runs": [
+      15954.374,
+      6892.33,
+      5290.06
+     ]
+    },
+    "wall_ms": {
+     "median": 7445.309,
+     "min": 5786.258,
+     "max": 17007.939,
+     "runs": [
+      17007.939,
+      7445.309,
+      5786.258
+     ]
+    },
+    "vmhwm_kb": {
+     "median": 243156,
+     "min": 243012,
+     "max": 243216,
+     "runs": [
+      243216,
+      243012,
+      243156
+     ]
+    }
+   },
+   "python_terms": 21398,
+   "python_postings": 2932320,
+   "python_hits": 35050,
+   "python_context_bytes": 1586900,
+   "python_keep_lines_vmhwm_kb": 310216,
+   "rust_build": {
+    "build_ms": {
+     "median": 2039.299,
+     "min": 1842.021,
+     "max": 2495.798,
+     "runs": [
+      2495.798,
+      1842.021,
+      2039.299
+     ]
+    },
+    "wall_ms": {
+     "median": 2052.458,
+     "min": 1853.245,
+     "max": 2516.027,
+     "runs": [
+      2516.027,
+      1853.245,
+      2052.458
+     ]
+    },
+    "vmhwm_kb": {
+     "median": 43852,
+     "min": 43796,
+     "max": 43940,
+     "runs": [
+      43852,
+      43940,
+      43796
+     ]
+    }
+   },
+   "rust_query": {
+    "open_ms": {
+     "median": 0.408,
+     "min": 0.385,
+     "max": 0.649,
+     "runs": [
+      0.385,
+      0.408,
+      0.649
+     ]
+    },
+    "query_ms": {
+     "median": 12.205,
+     "min": 11.999,
+     "max": 12.27,
+     "runs": [
+      11.999,
+      12.27,
+      12.205
+     ]
+    },
+    "total_ms": {
+     "median": 12.681,
+     "min": 12.389,
+     "max": 12.858,
+     "runs": [
+      12.389,
+      12.681,
+      12.858
+     ]
+    },
+    "wall_ms": {
+     "median": 14.815,
+     "min": 14.626,
+     "max": 15.345,
+     "runs": [
+      14.815,
+      14.626,
+      15.345
+     ]
+    },
+    "vmhwm_kb": {
+     "median": 2888,
+     "min": 2884,
+     "max": 2956,
+     "runs": [
+      2884,
+      2888,
+      2956
+     ]
+    }
+   },
+   "rust_terms": 21398,
+   "rust_postings": 2932320,
+   "rust_index_bytes": 6992113,
+   "rust_dict_bytes": 453588,
+   "rust_postings_bytes": 6434611,
+   "rust_files_bytes": 103850,
+   "rust_hits": 35050,
+   "rust_context_bytes": 1586900,
+   "rust_bytes_read": 271667
+  }
+ }
+}

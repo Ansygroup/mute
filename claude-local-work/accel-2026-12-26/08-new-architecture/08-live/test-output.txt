@@ -1,0 +1,22 @@
+✔ schema: unknown kind, missing summary, bad denominator rejected (2.154765ms)
+✔ evidence must carry source + measured flag + label (0.288583ms)
+✔ feed: sequenced, replayed key deduplicated, since() resumes (1.629356ms)
+✔ swarm counters always carry the denominator; partial is honest (0.676907ms)
+✔ notifier: start once, routine coalesced, urgent immediate, no nagging (0.808644ms)
+✔ notifier: important progress only after the interval (0.387011ms)
+✔ digest: fixed shape, denominator, labelled evidence, no-evidence honesty (0.462825ms)
+✔ delivery gate: Ansy only, attachments need bytes+sha256, evidence labelled (0.874133ms)
+✔ critical delivery: approval bound to payload, single-use, expiring (1.324799ms)
+✔ approvals bundle ordinary actions, never critical ones (1.230968ms)
+✔ control: pause/takeover block the agent; handback lands paused; stop terminal (0.614222ms)
+✔ delivery plan: openable attachment/preview first, caption has bytes+sha256 (0.471558ms)
+✔ delivery plan: failed attachment -> expiring own-storage link only (1.391279ms)
+✔ delivery plan: missing bytes/sha256 refused; path-only message detected (0.447342ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 173.337667

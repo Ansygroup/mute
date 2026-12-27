@@ -1,0 +1,549 @@
+{
+ "corpus_files": 264,
+ "corpus_bytes": 3032896,
+ "queries": 58,
+ "handpicked": 32,
+ "sampled_rare": 24,
+ "negatives": 2,
+ "total_hits": 3505,
+ "exact_match_queries": 58,
+ "index_build_s_median3": 0.6444,
+ "index_terms": 21398,
+ "index_postings": 293232,
+ "index_bytes_estimate": 2561730,
+ "before_total_s": 37.8251,
+ "after_query_total_s": 0.0055,
+ "after_total_s_incl_build": 0.6499,
+ "before_cpu_s": 25.8764,
+ "after_cpu_s_queries": 0.0054,
+ "before_context_bytes": 175907968,
+ "after_context_bytes": 158690,
+ "context_ratio_after_over_before_pct": 0.0902,
+ "time_ratio_after_incl_build_pct": 1.72,
+ "rss_peak_kb_process": 83840,
+ "one_doc_retokenize_s": 0.00079,
+ "per_query": [
+  {
+   "query": "HOLD",
+   "hits": 47,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 2279,
+   "before_ms": 683.32,
+   "after_ms": 0.082
+  },
+  {
+   "query": "sha256",
+   "hits": 270,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 12521,
+   "before_ms": 535.58,
+   "after_ms": 0.255
+  },
+  {
+   "query": "Rust",
+   "hits": 204,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 7622,
+   "before_ms": 442.79,
+   "after_ms": 0.318
+  },
+  {
+   "query": "Swarm",
+   "hits": 82,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 3827,
+   "before_ms": 472.96,
+   "after_ms": 0.119
+  },
+  {
+   "query": "Laya",
+   "hits": 10,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 281,
+   "before_ms": 559.76,
+   "after_ms": 0.036
+  },
+  {
+   "query": "Goldfish",
+   "hits": 22,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 841,
+   "before_ms": 426.08,
+   "after_ms": 0.043
+  },
+  {
+   "query": "model_usage",
+   "hits": 238,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 12272,
+   "before_ms": 587.61,
+   "after_ms": 0.332
+  },
+  {
+   "query": "WhatsApp",
+   "hits": 166,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 7985,
+   "before_ms": 910.28,
+   "after_ms": 0.172
+  },
+  {
+   "query": "Telegram",
+   "hits": 165,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 8516,
+   "before_ms": 473.78,
+   "after_ms": 0.272
+  },
+  {
+   "query": "CI",
+   "hits": 77,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 2830,
+   "before_ms": 1000.53,
+   "after_ms": 0.151
+  },
+  {
+   "query": "ألف ضعف",
+   "hits": 13,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 359,
+   "before_ms": 453.54,
+   "after_ms": 0.049
+  },
+  {
+   "query": "سياق",
+   "hits": 124,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 4657,
+   "before_ms": 511.28,
+   "after_ms": 0.13
+  },
+  {
+   "query": "ذاكرة",
+   "hits": 161,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 6439,
+   "before_ms": 410.31,
+   "after_ms": 0.177
+  },
+  {
+   "query": "امتناع",
+   "hits": 10,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 291,
+   "before_ms": 421.66,
+   "after_ms": 0.039
+  },
+  {
+   "query": "كاش",
+   "hits": 39,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 1277,
+   "before_ms": 483.11,
+   "after_ms": 0.057
+  },
+  {
+   "query": "بوابة",
+   "hits": 62,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 2557,
+   "before_ms": 565.08,
+   "after_ms": 0.083
+  },
+  {
+   "query": "هيكلة",
+   "hits": 11,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 407,
+   "before_ms": 1474.82,
+   "after_ms": 0.04
+  },
+  {
+   "query": "تكلفة",
+   "hits": 54,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 2051,
+   "before_ms": 870.25,
+   "after_ms": 0.072
+  },
+  {
+   "query": "سرعة",
+   "hits": 61,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 2351,
+   "before_ms": 606.58,
+   "after_ms": 0.093
+  },
+  {
+   "query": "موارد",
+   "hits": 3,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 91,
+   "before_ms": 464.06,
+   "after_ms": 0.043
+  },
+  {
+   "query": "نجاح",
+   "hits": 46,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 1957,
+   "before_ms": 537.54,
+   "after_ms": 0.078
+  },
+  {
+   "query": "قياس",
+   "hits": 139,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 5727,
+   "before_ms": 572.36,
+   "after_ms": 0.196
+  },
+  {
+   "query": "تقرير",
+   "hits": 61,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 2645,
+   "before_ms": 525.08,
+   "after_ms": 0.097
+  },
+  {
+   "query": "مهام حقيقية",
+   "hits": 18,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 663,
+   "before_ms": 626.36,
+   "after_ms": 0.091
+  },
+  {
+   "query": "سياقات طويلة",
+   "hits": 0,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 0,
+   "before_ms": 608.44,
+   "after_ms": 0.022
+  },
+  {
+   "query": "استرجاع",
+   "hits": 18,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 773,
+   "before_ms": 1173.33,
+   "after_ms": 0.042
+  },
+  {
+   "query": "بطاقة",
+   "hits": 145,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 5906,
+   "before_ms": 1334.49,
+   "after_ms": 0.169
+  },
+  {
+   "query": "امتناع زائد",
+   "hits": 1,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 30,
+   "before_ms": 1195.42,
+   "after_ms": 0.044
+  },
+  {
+   "query": "ذاكرة أثقل",
+   "hits": 6,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 181,
+   "before_ms": 1027.2,
+   "after_ms": 0.079
+  },
+  {
+   "query": "فوز عام",
+   "hits": 2,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 53,
+   "before_ms": 1383.95,
+   "after_ms": 0.046
+  },
+  {
+   "query": "Instinct",
+   "hits": 124,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 5024,
+   "before_ms": 1212.09,
+   "after_ms": 0.131
+  },
+  {
+   "query": "Mute",
+   "hits": 985,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 48496,
+   "before_ms": 2007.07,
+   "after_ms": 1.109
+  },
+  {
+   "query": "000000",
+   "hits": 1,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 38,
+   "before_ms": 1532.6,
+   "after_ms": 0.074
+  },
+  {
+   "query": "149397ms",
+   "hits": 1,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 50,
+   "before_ms": 608.52,
+   "after_ms": 0.025
+  },
+  {
+   "query": "505318265254374",
+   "hits": 1,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 30,
+   "before_ms": 543.66,
+   "after_ms": 0.021
+  },
+  {
+   "query": "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
+   "hits": 1,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 60,
+   "before_ms": 564.95,
+   "after_ms": 0.022
+  },
+  {
+   "query": "bodystyle",
+   "hits": 1,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 38,
+   "before_ms": 430.27,
+   "after_ms": 0.022
+  },
+  {
+   "query": "consumes",
+   "hits": 2,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 107,
+   "before_ms": 415.78,
+   "after_ms": 0.026
+  },
+  {
+   "query": "eexist",
+   "hits": 4,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 310,
+   "before_ms": 442.87,
+   "after_ms": 0.028
+  },
+  {
+   "query": "genesis",
+   "hits": 6,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 238,
+   "before_ms": 424.5,
+   "after_ms": 0.028
+  },
+  {
+   "query": "lastreply",
+   "hits": 80,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 4840,
+   "before_ms": 416.84,
+   "after_ms": 0.098
+  },
+  {
+   "query": "neg_score",
+   "hits": 2,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 76,
+   "before_ms": 419.14,
+   "after_ms": 0.028
+  },
+  {
+   "query": "postgres_user",
+   "hits": 6,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 252,
+   "before_ms": 613.04,
+   "after_ms": 0.038
+  },
+  {
+   "query": "result_output_hash_mismatch",
+   "hits": 1,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 35,
+   "before_ms": 430.6,
+   "after_ms": 0.021
+  },
+  {
+   "query": "snapshotanalytics",
+   "hits": 8,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 476,
+   "before_ms": 417.2,
+   "after_ms": 0.033
+  },
+  {
+   "query": "text_ok",
+   "hits": 3,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 117,
+   "before_ms": 422.74,
+   "after_ms": 0.028
+  },
+  {
+   "query": "windowbinding",
+   "hits": 4,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 242,
+   "before_ms": 425.97,
+   "after_ms": 0.026
+  },
+  {
+   "query": "الاشاره",
+   "hits": 2,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 80,
+   "before_ms": 413.56,
+   "after_ms": 0.025
+  },
+  {
+   "query": "الدرجه",
+   "hits": 3,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 123,
+   "before_ms": 480.74,
+   "after_ms": 0.026
+  },
+  {
+   "query": "المرتبه",
+   "hits": 1,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 47,
+   "before_ms": 458.25,
+   "after_ms": 0.025
+  },
+  {
+   "query": "بالاحرف",
+   "hits": 1,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 42,
+   "before_ms": 469.4,
+   "after_ms": 0.028
+  },
+  {
+   "query": "تشترطها",
+   "hits": 1,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 42,
+   "before_ms": 473.15,
+   "after_ms": 0.034
+  },
+  {
+   "query": "قصيره؛",
+   "hits": 1,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 37,
+   "before_ms": 504.3,
+   "after_ms": 0.021
+  },
+  {
+   "query": "محذوفا",
+   "hits": 1,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 33,
+   "before_ms": 448.13,
+   "after_ms": 0.022
+  },
+  {
+   "query": "وhttps",
+   "hits": 8,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 381,
+   "before_ms": 423.19,
+   "after_ms": 0.03
+  },
+  {
+   "query": "وبياناته",
+   "hits": 2,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 87,
+   "before_ms": 565.4,
+   "after_ms": 0.03
+  },
+  {
+   "query": "zzqxwnonexistent",
+   "hits": 0,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 0,
+   "before_ms": 501.26,
+   "after_ms": 0.017
+  },
+  {
+   "query": "مصطلحغيرموجودابدا",
+   "hits": 0,
+   "exact": true,
+   "before_ctx": 3032896,
+   "after_ctx": 0,
+   "before_ms": 422.32,
+   "after_ms": 0.016
+  }
+ ]
+}

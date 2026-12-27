@@ -1,0 +1,23 @@
+✔ median and nearest-rank p95 (2.053503ms)
+✔ cost uses cached price only for cached input (0.717267ms)
+✔ cost per successful task charges failures to successes (1.63866ms)
+✔ partial counts 0.5 weighted but never as strict pass (0.423606ms)
+✔ zero passes makes cost per success infinite and breaches a cost ceiling (0.627492ms)
+✔ missing model_usage is refused — tokens are never estimated (0.689315ms)
+✔ unlabelled synthetic flag is refused (0.963046ms)
+✔ unpaired before/after task sets are refused (0.383876ms)
+✔ duplicate task_id and cached>input are refused (2.434565ms)
+✔ ceiling breach fails; missing data under a set ceiling fails closed (0.989756ms)
+✔ success-drop and improvement gates (0.460001ms)
+✔ sample-size floor blocks median/p95 claims on tiny sets (0.497217ms)
+✔ slice-card and approval ceilings read the right fields (0.371188ms)
+✔ synthetic watermark is printed; real label is not upgraded (0.738649ms)
+✔ CLI exit codes: 0 pass, 1 breach, 2 invalid (383.828113ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 554.503563

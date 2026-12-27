@@ -1,0 +1,15 @@
+[package]
+name = "mute-pack"
+version = "0.1.0"
+edition = "2021"
+description = "Original std-only batch memory retrieval and context packing for the new Mute"
+license = "MIT"
+
+# No dependencies at all: std only, builds and tests fully offline.
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
