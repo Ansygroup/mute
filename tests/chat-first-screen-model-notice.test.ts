@@ -205,19 +205,27 @@ const localReady = await render(
 );
 assert.doesNotMatch(localReady.text, /Add a key/);
 
-// 10. A conversation with no model: the card is gone from under it on purpose, so the composer's
-// refusal is the only thing that says what is missing. This case is new with this PR, because the
-// branch created the state it covers.
+// 10. A conversation with no model: the card is not drawn under it, so the reason has to come from
+// the notice beside the composer. This is the state the defect lived in, and the state the fix in
+// this PR restores.
 const noModelWithMessages = await render(
   { llmReady: false, providerConfigured: false },
   { localModel: { phase: 'cannot-run', message: 'Needs 16GB of memory, this computer has 8.' } },
 );
 assert.match(
   noModelWithMessages.text,
-  /Mute can’t send this yet: no model provider is set\. Open Settings > Models, add one, then send it again\. Your text stays here\./,
+  /Needs 16GB of memory, this computer has 8\./,
   'a conversation with no model lost the only line that says what is missing',
 );
-assert.doesNotMatch(noModelWithMessages.text, /Needs 16GB of memory/, 'the card came back under the conversation');
+
+// 11. And when nothing is known about a model at all, the composer's own refusal is the line that
+// says what is missing. This case is new with this PR: the branch created the state it covers.
+const unknownModel = await render({ llmReady: false, providerConfigured: false }, {});
+assert.match(
+  unknownModel.text,
+  /Mute can’t send this yet: no model provider is set\./,
+  'a refused send said nothing about why',
+);
 
 // 7. A turn held while the model is set up: the message is accepted, and the line under it says what
 // is happening in the phase's own words rather than a spinner that means nothing.
