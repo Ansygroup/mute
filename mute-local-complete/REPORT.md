@@ -15,6 +15,17 @@ Built 2026-12-27 from Muse's local version (`mute-linux-design/source`,
   the same graph (Shift+E drag/rename, local patch save, patch JSON + offline HTML
   export). Measured graph read on this machine: ~2 µs/read (summary+explanation+
   context card, averaged over 500 reads; data-structure read only, not model speed).
+- Tidy diagram layout: four labelled lanes (Request path, Control & state,
+  Projects, Tasks), 220x80 nodes in four columns, wrapped labels, orthogonal
+  dashed routes through the gutters, edge labels on pills, horizontal scroll on
+  narrow screens so text stays readable. Old saved layouts keep their labels but
+  not their positions (layout-2 patches only).
+- Diagram engine (`source/src/engine/diagram.rs`, original Rust): ten views from
+  the same graph/state (architecture, workflow, sequence, timeline, tree,
+  dataflow, lifecycle, ERD, class, waterfall), local architecture diagnosis,
+  local PR-diff explanation (files/areas/risk flags, max 60000 bytes pasted),
+  Excalidraw JSON export and one-slide PPTX export (stored-entry ZIP + XML,
+  no library). Shift+E editing applies to Architecture; other views are read-only.
 - Persistent local state (`.mute-local/state.txt` or `MUTE_DATA_DIR`):
   onboarding, projects, tasks, memory notes, small text files, chat, approvals, settings.
 - Engine: existing Rust kernel (router, instant, index, cache, ledger, providers,
@@ -26,10 +37,12 @@ Built 2026-12-27 from Muse's local version (`mute-linux-design/source`,
 - `smoke.py` passed against the running Linux binary: health, onboarding,
   project, task add/toggle, memory, file, known-status answer, danger hold,
   approval review without execution, channels reported not connected, diagram graph
-  nodes/patch persistence/offline export/reset, graph explanation in replies,
-  graph summary + measured read time in state.
+  nodes with no overlaps/patch persistence/offline export/reset, all ten diagram
+  views with no node overlaps, diagnosis findings, diff explanation with secret
+  and workflow risk flags, Excalidraw elements, PPTX zip integrity + slide text,
+  graph explanation in replies, graph summary + measured read time in state.
 - Real screenshots from the running Linux build: home, tasks, memory, files,
-  diagrams, approvals, settings, status (seeded demo data, labelled in the data itself).
+  diagrams (architecture, workflow, sequence), approvals, settings, status (seeded demo data).
 - Windows executable verified as PE32+ x86-64. Actual Windows execution was
   not tested here (no Windows/Wine on this machine); first run on Ansy's
   Windows machine is the real test. The build is unsigned; SmartScreen will warn.

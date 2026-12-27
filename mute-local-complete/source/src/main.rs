@@ -10,6 +10,7 @@
 mod engine;
 
 use engine::channel::{Engine, Incoming, Outcome};
+use engine::diagram;
 use engine::graph::{Graph, LocalFacts};
 use engine::http_driver::HttpDriver;
 use engine::index::{Doc, Index};
@@ -337,36 +338,116 @@ fn html_escape(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
+/// Wrap a label to at most `lines` lines of `max` chars, with an
+/// ellipsis when truncated, so node text never spills out.
+fn wrap_lines(s: &str, max: usize, lines: usize) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    for w in s.split_whitespace() {
+        if !cur.is_empty() && cur.chars().count() + 1 + w.chars().count() > max {
+            out.push(std::mem::take(&mut cur));
+            cur = w.to_string();
+        } else {
+            if !cur.is_empty() { cur.push(' '); }
+            cur.push_str(w);
+        }
+    }
+    if !cur.is_empty() { out.push(cur); }
+    if out.is_empty() { out.push(String::new()); }
+    if out.len() > lines {
+        out.truncate(lines);
+        let last = out[lines - 1].chars().take(max.saturating_sub(1)).collect::<String>();
+        out[lines - 1] = format!("{}…", last.trim_end());
+    }
+    out
+}
+
+/// Orthogonal dashed route through the gutters between lanes/columns,
+/// matching the Diagrams screen: (path, label x, label y).
+fn edge_route(a: &crate::engine::graph::Node, b: &crate::engine::graph::Node) -> (String, i64, i64) {
+    let (nw, nh) = (220i64, 80i64);
+    let (ax, ay, bx, by) = (a.x + nw / 2, a.y + nh / 2, b.x + nw / 2, b.y + nh / 2);
+    if (ay - by).abs() < 4 && b.x >= a.x + nw {
+        (format!("M{},{} H{}", a.x + nw, ay, b.x), (a.x + nw + b.x) / 2, ay)
+    } else if b.y >= a.y + nh {
+        let gy = a.y + nh + 22;
+        (format!("M{},{} V{} H{} V{}", ax, a.y + nh, gy, bx, b.y), (ax + bx) / 2, gy)
+    } else if a.y >= b.y + nh {
+        let gy = b.y + nh + 22;
+        (format!("M{},{} V{} H{} V{}", ax, a.y, gy, bx, b.y + nh), (ax + bx) / 2, gy)
+    } else {
+        let mx = (a.x + nw + b.x) / 2;
+        (format!("M{},{} H{} V{} H{}", a.x + nw, ay, mx, by, b.x), mx, (ay + by) / 2)
+    }
+}
+
 /// Standalone offline export of the same core graph: one HTML file,
-/// inline SVG, Shift+E drag/label editing, patch download.
+/// inline SVG in the same tidy lanes, Shift+E drag/label editing,
+/// patch download.
 fn diagram_export_html(engine: &Engine) -> String {
     let g = &engine.graph;
+    let height = g.nodes.iter().map(|n| n.y).max().unwrap_or(0) + 116;
+    let mut lanes = String::new();
+    let mut lane = |title: &str, y: i64, h: i64| {
+        lanes.push_str(&format!(
+            "<g class=\"lane\"><rect x=\"20\" y=\"{y}\" width=\"1080\" height=\"{h}\" rx=\"18\"/><text x=\"40\" y=\"{}\">{title}</text></g>",
+            y + 26));
+    };
+    lane("REQUEST PATH", 36, 132);
+    lane("CONTROL &amp; STATE", 210, 132);
+    for (kind, title) in [("project", "PROJECTS"), ("task", "TASKS")] {
+        let ys: Vec<i64> = g.nodes.iter().filter(|n| n.kind == kind).map(|n| n.y).collect();
+        if let (Some(top), Some(bot)) = (ys.iter().min(), ys.iter().max()) {
+            lane(title, top - 42, bot + 104 - (top - 42));
+        }
+    }
     let mut edges = String::new();
+    let mut edge_labels = String::new();
     for e in &g.edges {
         let (Some(a), Some(b)) = (g.node(&e.from), g.node(&e.to)) else { continue };
+        let (d, lx, ly) = edge_route(a, b);
         edges.push_str(&format!(
-            "<line x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" stroke=\"#ffb648\" stroke-width=\"2\" stroke-dasharray=\"6 8\" opacity=\".75\"/><text x=\"{}\" y=\"{}\" fill=\"#c9beb0\" font-size=\"12\" text-anchor=\"middle\">{}</text>",
-            a.x + 170, a.y + 34, b.x, b.y + 34, (a.x + 170 + b.x) / 2, (a.y + b.y) / 2 + 26, html_escape(&e.label)));
+            "<path class=\"edge\" d=\"{d}\" marker-end=\"url(#diaArrow)\"/>"));
+        if e.relation != "contains" {
+            let w = (e.label.chars().count() as i64) * 7 + 16;
+            let ly = if (a.y - b.y).abs() < 4 { a.y - 14 } else { ly };
+            edge_labels.push_str(&format!(
+                "<g class=\"edge-label\"><rect x=\"{}\" y=\"{}\" width=\"{w}\" height=\"22\" rx=\"11\"/><text x=\"{lx}\" y=\"{}\" text-anchor=\"middle\">{}</text></g>",
+                lx - w / 2, ly - 11, ly + 4, html_escape(&e.label)));
+        }
     }
     let mut nodes = String::new();
     for n in &g.nodes {
+        let label = wrap_lines(&n.label, 21, 2);
+        let sub = wrap_lines(&n.sub, 32, if label.len() > 1 { 1 } else { 2 });
+        let mut text = String::new();
+        for (i, line) in label.iter().enumerate() {
+            text.push_str(&format!(
+                "<text class=\"lbl\" x=\"18\" y=\"{}\" fill=\"#f5efe6\" font-size=\"16\" font-weight=\"700\">{}</text>",
+                if label.len() > 1 { 28 + i as i64 * 20 } else { 34 }, html_escape(line)));
+        }
+        for (i, line) in sub.iter().enumerate() {
+            text.push_str(&format!(
+                "<text x=\"18\" y=\"{}\" fill=\"#c9beb0\" font-size=\"12\">{}</text>",
+                (if label.len() > 1 { 66 } else { 56 }) + i as i64 * 16, html_escape(line)));
+        }
         nodes.push_str(&format!(
-            "<g class=\"node\" data-id=\"{}\" transform=\"translate({},{})\"><rect width=\"170\" height=\"68\" rx=\"16\" fill=\"rgba(32,27,22,.92)\" stroke=\"rgba(255,214,170,.35)\"/><text class=\"lbl\" x=\"16\" y=\"30\" fill=\"#f5efe6\" font-size=\"17\" font-weight=\"700\">{}</text><text x=\"16\" y=\"52\" fill=\"#c9beb0\" font-size=\"12\">{}</text></g>",
+            "<g class=\"node\" data-id=\"{}\" transform=\"translate({},{})\"><title>{} — {}</title><rect width=\"220\" height=\"80\" rx=\"16\"/>{text}</g>",
             html_escape(&n.id), n.x, n.y, html_escape(&n.label), html_escape(&n.sub)));
     }
-    format!("<!doctype html><html lang=\"en\" dir=\"ltr\"><head><meta charset=\"utf-8\"><title>Mute graph</title>\
-<style>body{{margin:0;font-family:system-ui,sans-serif;background:#070605;color:#f5efe6;padding:24px}}h1{{font-size:1.5rem}}p{{color:#c9beb0}}svg{{width:100%;height:auto;background:radial-gradient(700px 420px at 72% 8%,rgba(255,166,66,.16),transparent 62%),#0b0908;border:1px solid rgba(255,214,170,.22);border-radius:24px}}body.edit .node{{cursor:grab}}button{{border:1px solid rgba(255,214,170,.35);background:rgba(255,182,72,.12);color:#f5efe6;border-radius:999px;padding:9px 16px;cursor:pointer}}</style></head><body>\
+    format!("<!doctype html><html lang=\"en\" dir=\"ltr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Mute graph</title>\
+<style>body{{margin:0;font-family:system-ui,sans-serif;background:#070605;color:#f5efe6;padding:24px}}h1{{font-size:1.5rem}}p{{color:#c9beb0}}.scroll{{overflow-x:auto;border:1px solid rgba(255,214,170,.22);border-radius:24px;background:radial-gradient(700px 420px at 72% 8%,rgba(255,166,66,.16),transparent 62%),#0b0908}}svg{{width:100%;min-width:780px;height:auto;display:block}}.lane rect{{fill:rgba(255,214,170,.035);stroke:rgba(255,214,170,.13)}}.lane text{{fill:#9a8f80;font-size:12px;font-weight:700;letter-spacing:.14em}}.edge{{fill:none;stroke:#ffb648;stroke-width:2;stroke-dasharray:6 8;stroke-linecap:round;opacity:.7}}.edge-label rect{{fill:#171310;stroke:rgba(255,214,170,.25)}}.edge-label text{{fill:#c9beb0;font-size:12px}}.node rect{{fill:rgba(32,27,22,.94);stroke:rgba(255,214,170,.35)}}body.edit .node{{cursor:grab}}button{{border:1px solid rgba(255,214,170,.35);background:rgba(255,182,72,.12);color:#f5efe6;border-radius:999px;padding:9px 16px;cursor:pointer}}</style></head><body>\
 <h1>Mute graph — architecture, tasks, relations</h1><p>{}</p><p>Offline file exported from Mute. Press <b>Shift+E</b> to edit: drag nodes, click a node to rename it, then download the patch JSON. Nothing leaves this device.</p>\
 <p><button id=\"editBtn\">Direct Edit (Shift+E)</button> <button id=\"patchBtn\">Download patch JSON</button></p>\
-<svg id=\"stage\" viewBox=\"0 0 1010 920\" role=\"img\" aria-label=\"Mute graph\">{edges}{nodes}</svg>\
-<script>const patch={{nodes:{{}}}};let edit=false,drag=null;\
+<div class=\"scroll\"><svg id=\"stage\" viewBox=\"0 0 1120 {height}\" role=\"img\" aria-label=\"Mute graph\"><defs><marker id=\"diaArrow\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto-start-reverse\"><path d=\"M0,0 L10,5 L0,10 z\" fill=\"#ffb648\"/></marker></defs>{lanes}{edges}{nodes}{edge_labels}</svg></div>\
+<script>const patch={{layout:2,nodes:{{}}}};let edit=false,drag=null;const H={height};\
 function setEdit(v){{edit=v;document.body.classList.toggle('edit',v);document.querySelector('#editBtn').textContent=v?'Done editing':'Direct Edit (Shift+E)'}}\
 document.querySelector('#editBtn').onclick=()=>setEdit(!edit);\
 addEventListener('keydown',e=>{{if(e.shiftKey&&(e.key==='E'||e.key==='e'))setEdit(!edit)}});\
 const svg=document.querySelector('#stage');\
-function pt(e){{const r=svg.getBoundingClientRect();return{{x:(e.clientX-r.left)*1010/r.width,y:(e.clientY-r.top)*920/r.height}}}}\
+function pt(e){{const r=svg.getBoundingClientRect();return{{x:(e.clientX-r.left)*1120/r.width,y:(e.clientY-r.top)*H/r.height}}}}\
 svg.addEventListener('pointerdown',e=>{{if(!edit)return;const g=e.target.closest('.node');if(!g)return;const m=/translate\\((-?[\\d.]+)[ ,]+(-?[\\d.]+)\\)/.exec(g.getAttribute('transform'));drag={{g,id:g.dataset.id,dx:pt(e).x-+m[1],dy:pt(e).y-+m[2],moved:false}};g.setPointerCapture(e.pointerId)}});\
-svg.addEventListener('pointermove',e=>{{if(!drag)return;const p=pt(e);const x=Math.max(0,Math.min(840,p.x-drag.dx)),y=Math.max(0,Math.min(852,p.y-drag.dy));drag.g.setAttribute('transform',`translate(${{x}},${{y}})`);drag.moved=true;(patch.nodes[drag.id]??={{}}).x=Math.round(x);patch.nodes[drag.id].y=Math.round(y)}});\
+svg.addEventListener('pointermove',e=>{{if(!drag)return;const p=pt(e);const x=Math.max(16,Math.min(884,p.x-drag.dx)),y=Math.max(16,Math.min(H-96,p.y-drag.dy));drag.g.setAttribute('transform',`translate(${{x}},${{y}})`);drag.moved=true;(patch.nodes[drag.id]??={{}}).x=Math.round(x);patch.nodes[drag.id].y=Math.round(y)}});\
 svg.addEventListener('pointerup',e=>{{if(!drag)return;if(edit&&!drag.moved){{const t=drag.g.querySelector('.lbl');const v=prompt('Node label',t.textContent);if(v){{t.textContent=v;(patch.nodes[drag.id]??={{}}).label=v}}}}drag=null}});\
 document.querySelector('#patchBtn').onclick=()=>{{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(patch,null,2)],{{type:'application/json'}}));a.download='mute-diagram-patch.json';a.click()}};\
 </script></body></html>", html_escape(&g.summary()))
@@ -527,6 +608,27 @@ fn handle_conn(mut stream: TcpStream, engine: &mut Engine, state: &mut AppState)
         state.save(); respond(&mut stream, 200, "application/json", state.to_json().as_bytes());
     } else if method == "GET" && clean_path == "/api/diagram" {
         sync_graph(engine, state); respond(&mut stream, 200, "application/json; charset=utf-8", diagram_json(state, engine).as_bytes());
+    } else if method == "GET" && clean_path == "/api/diagram/view" {
+        sync_graph(engine, state);
+        let kind = path.split("type=").nth(1).map(|v| v.split('&').next().unwrap_or("architecture")).unwrap_or("architecture");
+        respond(&mut stream, 200, "application/json; charset=utf-8", diagram::view(&engine.graph, kind).to_json().as_bytes());
+    } else if method == "GET" && clean_path == "/api/diagram/diagnosis" {
+        sync_graph(engine, state);
+        let open = state.tasks.iter().filter(|t| !t.done).count();
+        let done = state.tasks.iter().filter(|t| t.done).count();
+        let provider = std::env::var("MUTE_PROVIDER_HTTP").map(|v| v == "1").unwrap_or(false);
+        respond(&mut stream, 200, "application/json; charset=utf-8",
+            diagram::diagnosis(&engine.graph, open, done, state.approvals.len(), provider).as_bytes());
+    } else if method == "POST" && clean_path == "/api/diagram/diff" {
+        match json_string_field(&body_text, "diff") {
+            Some(diff) if diff.len() <= 60_000 => respond(&mut stream, 200, "application/json; charset=utf-8", diagram::explain_diff(&diff).as_bytes()),
+            _ => respond(&mut stream, 400, "application/json", b"{\"error\":\"diff text is required (max 60000 bytes)\"}"),
+        }
+    } else if method == "GET" && clean_path == "/api/diagram/export.excalidraw" {
+        sync_graph(engine, state); respond(&mut stream, 200, "application/json; charset=utf-8", diagram::excalidraw(&engine.graph).as_bytes());
+    } else if method == "GET" && clean_path == "/api/diagram/export.pptx" {
+        sync_graph(engine, state);
+        respond(&mut stream, 200, "application/vnd.openxmlformats-officedocument.presentationml.presentation", &diagram::pptx(&engine.graph));
     } else if method == "GET" && clean_path == "/api/diagram/export.html" {
         sync_graph(engine, state); respond(&mut stream, 200, "text/html; charset=utf-8", diagram_export_html(engine).as_bytes());
     } else if method == "POST" && clean_path == "/api/diagram/patch" {

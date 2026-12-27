@@ -30,11 +30,23 @@ textarea{min-height:110px;width:100%;margin-top:12px}::placeholder{color:var(--f
 .switch{display:flex;gap:12px;align-items:center;margin:18px 0}.switch input{width:22px;height:22px;accent-color:var(--amber)}
 .diagram-tools{display:flex;gap:9px;flex-wrap:wrap;margin:16px 0}.diagram-tools button{border:1px solid var(--edge);border-radius:999px;padding:9px 15px;background:rgba(255,182,72,.10);color:var(--ink)}
 .diagram-tools button[aria-pressed="true"]{background:var(--amber);color:#1a1208;font-weight:750}
-#diagramStage{width:100%;height:auto;display:block;background:radial-gradient(700px 420px at 72% 8%,rgba(255,166,66,.14),transparent 62%),rgba(0,0,0,.38);border:1px solid var(--edge);border-radius:22px}
-#diagramStage .node rect{fill:rgba(32,27,22,.92);stroke:rgba(255,214,170,.35)}
+.diagram-scroll{overflow-x:auto;border:1px solid var(--edge);border-radius:22px;background:radial-gradient(700px 420px at 72% 8%,rgba(255,166,66,.14),transparent 62%),rgba(0,0,0,.38)}
+#diagramStage{width:100%;min-width:780px;height:auto;display:block}
+#diagramStage .lane rect{fill:rgba(255,214,170,.035);stroke:rgba(255,214,170,.13)}
+#diagramStage .lane text{fill:var(--faint);font-size:12px;font-weight:700;letter-spacing:.14em}
+#diagramStage .edge{fill:none;stroke:var(--amber);stroke-width:2;stroke-dasharray:6 8;stroke-linecap:round;opacity:.7}
+#diagramStage .edge-label rect{fill:#171310;stroke:rgba(255,214,170,.25)}
+#diagramStage .edge-label text{fill:var(--muted);font-size:12px}
+#diagramStage .node rect{fill:rgba(32,27,22,.94);stroke:rgba(255,214,170,.35)}
 #diagramStage .node.selected rect{stroke:var(--amber);stroke-width:2.5}
 body.diagram-edit #diagramStage .node{cursor:grab}body.diagram-edit #diagramStage .node:active{cursor:grabbing}
 #diagramStage text{pointer-events:none}
+#diagramStage .item-bar rect{fill:rgba(255,182,72,.16);stroke:rgba(255,214,170,.4)}
+#diagramStage .item-bar text{fill:var(--ink);font-size:13px;font-weight:650}
+#diagramStage .item-bar .sub{fill:var(--muted);font-size:11px;font-weight:400}
+#diagramStage .item-line{stroke:rgba(255,214,170,.35);stroke-width:2;stroke-dasharray:4 7}
+#diagramStage .item-axis{stroke:var(--amber);stroke-width:2.5;stroke-linecap:round}
+.diagram-tools button[aria-current="true"]{background:var(--amber);color:#1a1208;font-weight:750}
 .diagram-edit-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
 @media(max-width:760px){.panel{padding:22px}form.row{flex-direction:column}.bg{margin-inline-start:0}}
 @media(prefers-reduced-motion:reduce){.route path,.panel.focused::before{animation:none}}
@@ -73,19 +85,29 @@ body.diagram-edit #diagramStage .node{cursor:grab}body.diagram-edit #diagramStag
 
 <section class="panel screen hidden" data-screen="diagrams"><h2>Diagrams</h2>
 <p class="muted">Mute's core graph — architecture, projects, tasks and relations — the same graph the engine reads for status, route explanation and reply context. Press <b>Shift+E</b> for Direct Edit: drag nodes, select one to rename it. Edits save on this device; export a patch JSON or a standalone offline HTML. No network, no account.</p>
+<div class="diagram-tools" id="diagramTypes" role="group" aria-label="Diagram type"></div>
 <div class="diagram-tools">
 <button id="diagramEditBtn" type="button" aria-pressed="false">Direct Edit (Shift+E)</button>
 <button id="diagramSaveBtn" type="button">Save layout</button>
 <button id="diagramPatchBtn" type="button">Export patch JSON</button>
 <button id="diagramHtmlBtn" type="button">Export offline HTML</button>
 <button id="diagramResetBtn" type="button">Reset layout</button>
+<button id="diagramExcalidrawBtn" type="button">Export Excalidraw</button>
+<button id="diagramPptxBtn" type="button">Export PPTX</button>
+<button id="diagramDiagnosisBtn" type="button">Diagnose architecture</button>
 </div>
-<svg id="diagramStage" viewBox="0 0 1010 920" role="img" aria-label="Mute architecture diagram"></svg>
+<div class="diagram-scroll"><svg id="diagramStage" viewBox="0 0 1120 760" role="img" aria-label="Mute architecture diagram"></svg></div>
 <form class="row diagram-edit-row" id="diagramLabelForm">
 <input id="diagramLabel" type="text" placeholder="Select a node in Direct Edit, then rename it…" aria-label="Selected node label" disabled>
 <button class="primary" id="diagramLabelBtn" disabled>Rename node</button>
 </form>
-<p class="muted" id="diagramStatus" aria-live="polite"></p></section>
+<p class="muted" id="diagramStatus" aria-live="polite"></p>
+<div class="list" id="diagnosisList"></div>
+<h3 style="margin:26px 0 8px">Explain a change (PR diff)</h3>
+<p class="muted">Paste a unified diff. Mute explains it locally — files, areas and risk flags. Nothing is uploaded.</p>
+<form id="diffForm"><textarea id="diffText" placeholder="diff --git a/src/main.rs b/src/main.rs&#10;+..." aria-label="Unified diff"></textarea>
+<button class="primary" style="margin-top:12px">Explain diff</button></form>
+<div class="list" id="diffList"></div></section>
 
 <section class="panel screen hidden" data-screen="approvals"><h2>Approvals</h2>
 <p class="muted">Held danger requests appear here. Reviewing one does not execute it.</p><div class="list" id="approvalList"></div></section>
@@ -136,7 +158,7 @@ const sl=document.querySelector('#statusList');sl.innerHTML='';
 .forEach(([k,v])=>{const d=item('<div class="grow"></div>');d.querySelector('.grow').textContent=`${k}: ${v}`;sl.append(d)});
 const log=document.querySelector('#log');log.innerHTML='';
 [...state.chat].reverse().forEach(c=>{const d=document.createElement('article');d.className='msg';d.textContent=`${c.role}: ${c.text}`;log.append(d)})}
-async function load(){state=await api('/api/state');render();show(state.onboarded?(location.hash.slice(1)||'home'):'welcome')}
+async function load(){state=await api('/api/state');render();show(state.onboarded?((location.hash.slice(1)||'home').split(':')[0]):'welcome')}
 document.querySelector('#welcomeForm').onsubmit=async e=>{e.preventDefault();state=await api('/api/settings',{onboarded:true});render();show('home')};
 document.querySelector('#chatForm').onsubmit=async e=>{e.preventDefault();const input=document.querySelector('#prompt');const text=input.value.trim();if(!text)return;input.value='';
 const log=document.querySelector('#log');const ack=document.createElement('article');ack.className='msg';ack.textContent='تمام، بدأت.';log.prepend(ack);
@@ -152,38 +174,96 @@ document.querySelector('#providerOptIn').onchange=async e=>{state=await api('/ap
 document.querySelector('#resetOnboarding').onclick=async()=>{state=await api('/api/settings',{onboarded:false});render();show('welcome')};
 document.querySelector('#bg').onchange=e=>{const f=e.target.files[0];if(!f)return;document.body.style.setProperty('--photo',`url("${URL.createObjectURL(f)}")`);document.body.classList.add('has-photo');
 api('/api/settings',{background_name:f.name}).then(s=>{state=s;render()})};
-// Diagrams: original editable architecture diagram. Data comes from
-// /api/diagram (local state only); Shift+E toggles Direct Edit; drag
-// moves nodes, rename edits labels, Save persists the patch locally
-// (server state + localStorage draft), export downloads patch/HTML.
-let diagram=null,diagramEdit=false,diagramSelected=null,diagramDrag=null;
+// Diagrams: original editable architecture diagram in tidy lanes.
+// Data comes from /api/diagram (local state only); Shift+E toggles
+// Direct Edit; drag moves nodes, rename edits labels, Save persists
+// the patch locally (server state + localStorage draft), export
+// downloads patch/HTML. Node size 220x80 on a 1120-wide canvas;
+// edges route orthogonally through the gutters so nothing crosses
+// a node, and edge labels sit on pills in the gutter.
+let diagram=null,diagramEdit=false,diagramSelected=null,diagramDrag=null,diaH=760;
+const DIA_W=1120,NW=220,NH=80;
 const diagramPatch=()=>{try{return JSON.parse(localStorage.getItem('mute-diagram-patch')||'null')}catch{return null}};
-function currentPatch(){return diagram?.patch||diagramPatch()||{nodes:{}}}
-function nodePos(n,patch){const o=(patch.nodes||{})[n.id]||{};return{x:o.x??n.x,y:o.y??n.y,label:o.label||n.label}}
-function renderDiagram(){if(!diagram)return;const svg=document.querySelector('#diagramStage');const patch=currentPatch();
+function currentPatch(){return diagram?.patch||diagramPatch()||{layout:2,nodes:{}}}
+function nodePos(n,patch){const o=(patch.nodes||{})[n.id]||{};const placed=patch.layout===2;
+return{x:placed?(o.x??n.x):n.x,y:placed?(o.y??n.y):n.y,label:o.label||n.label}}
+const escSvg=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function wrapText(s,max,lines){const words=String(s).split(/\s+/).filter(Boolean);const out=[];let cur='';
+for(const w of words){if(cur&&((cur+' '+w).length>max)){out.push(cur);cur=w}else cur=cur?cur+' '+w:w}
+if(cur)out.push(cur);if(out.length>lines){const keep=out.slice(0,lines);keep[lines-1]=keep[lines-1].slice(0,max-1).trimEnd()+'…';return keep}
+return out.length?out:['']}
+function edgeRoute(a,b){const ax=a.x+NW/2,ay=a.y+NH/2,bx=b.x+NW/2,by=b.y+NH/2;
+if(Math.abs(ay-by)<4&&b.x>=a.x+NW){const x1=a.x+NW,x2=b.x;return{d:`M${x1},${ay} H${x2}`,lx:(x1+x2)/2,ly:ay}}
+if(Math.abs(ay-by)<4&&a.x>=b.x+NW){const x1=a.x,x2=b.x+NW;return{d:`M${x1},${ay} H${x2}`,lx:(x1+x2)/2,ly:ay}}
+if(b.y>=a.y+NH){const gy=a.y+NH+22;return{d:`M${ax},${a.y+NH} V${gy} H${bx} V${b.y}`,lx:(ax+bx)/2,ly:gy}}
+if(a.y>=b.y+NH){const gy=b.y+NH+22;return{d:`M${ax},${a.y} V${gy} H${bx} V${b.y+NH}`,lx:(ax+bx)/2,ly:gy}}
+const mx=(a.x+NW+b.x)/2;return{d:`M${a.x+NW},${ay} H${mx} V${by} H${b.x}`,lx:mx,ly:(ay+by)/2}}
+function laneRects(nodes){const lanes=[['REQUEST PATH',36,132],['CONTROL & STATE',210,132]];
+const proj=nodes.filter(n=>n.kind==='project'),task=nodes.filter(n=>n.kind==='task');
+if(proj.length){const top=Math.min(...proj.map(n=>n.y))-42,bot=Math.max(...proj.map(n=>n.y))+NH+24;lanes.push(['PROJECTS',top,bot-top])}
+if(task.length){const top=Math.min(...task.map(n=>n.y))-42,bot=Math.max(...task.map(n=>n.y))+NH+24;lanes.push(['TASKS',top,bot-top])}
+return lanes}
+function renderDiagram(){if(viewData&&diagramType!=='architecture'){renderView(viewData);return}if(!diagram)return;const svg=document.querySelector('#diagramStage');const patch=currentPatch();
 const byId={};diagram.graph.nodes.forEach(n=>byId[n.id]={...n,...nodePos(n,patch)});
-let h='';
-diagram.graph.edges.forEach(e=>{const a=byId[e.from],b=byId[e.to];
-h+=`<line x1="${a.x+170}" y1="${a.y+34}" x2="${b.x}" y2="${b.y+34}" stroke="#ffb648" stroke-width="2" stroke-dasharray="6 8" opacity=".75"/><text x="${(a.x+170+b.x)/2}" y="${(a.y+b.y)/2+26}" fill="#c9beb0" font-size="12" text-anchor="middle">${e.label}</text>`});
-diagram.graph.nodes.forEach(n=>{const p=byId[n.id];
-const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-h+=`<g class="node${diagramSelected===n.id?' selected':''}" data-id="${n.id}" transform="translate(${p.x},${p.y})"><rect width="170" height="68" rx="16"/><text x="16" y="30" fill="#f5efe6" font-size="17" font-weight="700">${esc(p.label)}</text><text x="16" y="52" fill="#c9beb0" font-size="12">${esc(n.sub)}</text></g>`});
-svg.innerHTML=h;
+const placed=Object.values(byId);
+diaH=Math.max(400,Math.max(...placed.map(n=>n.y))+NH+36);svg.setAttribute('viewBox',`0 0 ${DIA_W} ${diaH}`);
+let h='<defs><marker id="diaArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffb648"/></marker></defs>';
+laneRects(placed).forEach(([title,y,hh])=>{h+=`<g class="lane"><rect x="20" y="${y}" width="${DIA_W-40}" height="${hh}" rx="18"/><text x="40" y="${y+26}">${title}</text></g>`});
+let edgeLabels='';
+diagram.graph.edges.forEach(e=>{const a=byId[e.from],b=byId[e.to];if(!a||!b)return;const r=edgeRoute(a,b);
+h+=`<path class="edge" d="${r.d}" marker-end="url(#diaArrow)"/>`;
+if(e.relation!=='contains'){const w=e.label.length*6.8+16;const ly=Math.abs(a.y-b.y)<4?a.y-14:r.ly;
+edgeLabels+=`<g class="edge-label"><rect x="${r.lx-w/2}" y="${ly-11}" width="${w}" height="22" rx="11"/><text x="${r.lx}" y="${ly+4}" text-anchor="middle">${escSvg(e.label)}</text></g>`}});
+diagram.graph.nodes.forEach(n=>{const p=byId[n.id];const label=wrapText(p.label,21,2),sub=wrapText(n.sub,32,label.length>1?1:2);
+let t='';label.forEach((line,i)=>{t+=`<text x="18" y="${label.length>1?28+i*20:34}" fill="#f5efe6" font-size="16" font-weight="700">${escSvg(line)}</text>`});
+sub.forEach((line,i)=>{t+=`<text x="18" y="${(label.length>1?66:56)+i*16}" fill="#c9beb0" font-size="12">${escSvg(line)}</text>`});
+h+=`<g class="node${diagramSelected===n.id?' selected':''}" data-id="${escSvg(n.id)}" transform="translate(${p.x},${p.y})"><title>${escSvg(p.label)} — ${escSvg(n.sub)}</title><rect width="${NW}" height="${NH}" rx="16"/>${t}</g>`});
+svg.innerHTML=h+edgeLabels;
 document.querySelector('#diagramStatus').textContent=`${diagram.graph.summary} · graph read ${diagram.read_us_per_read} µs/read measured locally · ${diagramEdit?'Direct Edit on: drag nodes, rename the selected one.':'Press Shift+E to edit offline.'}`}
-async function loadDiagram(){diagram=await api('/api/diagram');renderDiagram()}
-function setDiagramEdit(v){diagramEdit=v;document.body.classList.toggle('diagram-edit',v);
+const diagramTypes=[['architecture','Architecture'],['workflow','Workflow'],['sequence','Sequence'],['timeline','Timeline'],['tree','Tree'],['dataflow','Dataflow'],['lifecycle','Lifecycle'],['erd','ERD'],['class','Class'],['waterfall','Waterfall']];
+let diagramType='architecture',viewData=null;
+const typeRow=document.querySelector('#diagramTypes');
+diagramTypes.forEach(([id,label])=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.type=id;
+b.setAttribute('aria-current',id===diagramType?'true':'false');b.onclick=()=>setDiagramType(id);typeRow.append(b)});
+async function setDiagramType(id){diagramType=id;
+typeRow.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.dataset.type===id?'true':'false'));
+if(id==='architecture'){viewData=null;renderDiagram();return}
+viewData=await api('/api/diagram/view?type='+id);renderDiagram()}
+function renderView(v){const svg=document.querySelector('#diagramStage');diaH=v.height;
+svg.setAttribute('viewBox',`0 0 ${DIA_W} ${diaH}`);
+let h='<defs><marker id="diaArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffb648"/></marker></defs>';
+v.lanes.forEach(l=>{h+=`<g class="lane"><rect x="20" y="${l.y}" width="${DIA_W-40}" height="${l.h}" rx="18"/><text x="40" y="${l.y+26}">${escSvg(l.title)}</text></g>`});
+v.items.filter(i=>i.kind!=='bar').forEach(i=>{h+=`<line class="item-${i.kind}" x1="${i.x}" y1="${i.y}" x2="${i.x+i.w}" y2="${i.y+i.h}"/>`});
+const byId={};v.nodes.forEach(n=>byId[n.id]=n);let edgeLabels='';
+v.edges.forEach(e=>{const a=byId[e.from],b=byId[e.to];if(!a||!b)return;const r=edgeRoute(a,b);
+h+=`<path class="edge" d="${r.d}" marker-end="url(#diaArrow)"/>`;
+if(e.relation!=='contains'){const w=e.label.length*6.8+16;const ly=Math.abs(a.y-b.y)<4?a.y-14:r.ly;
+edgeLabels+=`<g class="edge-label"><rect x="${r.lx-w/2}" y="${ly-11}" width="${w}" height="22" rx="11"/><text x="${r.lx}" y="${ly+4}" text-anchor="middle">${escSvg(e.label)}</text></g>`}});
+v.items.filter(i=>i.kind==='bar').forEach(i=>{const label=wrapText(i.label,Math.max(12,Math.floor(i.w/7.5)),2);
+let t='';const lines=label.length+(i.sub?1:0);const startY=i.y+(i.h-lines*16)/2+12;
+label.forEach((line,li)=>{t+=`<text x="${i.x+14}" y="${startY+li*16}">${escSvg(line)}</text>`});
+if(i.sub)t+=`<text class="sub" x="${i.x+14}" y="${startY+label.length*16}">${escSvg(wrapText(i.sub,Math.max(14,Math.floor(i.w/6.5)),1)[0])}</text>`;
+h+=`<g class="item-bar"><title>${escSvg(i.label)} ${escSvg(i.sub)}</title><rect x="${i.x}" y="${i.y}" width="${i.w}" height="${i.h}" rx="12"/>${t}</g>`});
+v.nodes.forEach(n=>{const label=wrapText(n.label,21,2),sub=wrapText(n.sub,32,label.length>1?1:2);let t='';
+label.forEach((line,i)=>{t+=`<text x="18" y="${label.length>1?28+i*20:34}" fill="#f5efe6" font-size="16" font-weight="700">${escSvg(line)}</text>`});
+sub.forEach((line,i)=>{t+=`<text x="18" y="${(label.length>1?66:56)+i*16}" fill="#c9beb0" font-size="12">${escSvg(line)}</text>`});
+h+=`<g class="node" data-id="${escSvg(n.id)}" transform="translate(${n.x},${n.y})"><title>${escSvg(n.label)} — ${escSvg(n.sub)}</title><rect width="${NW}" height="${NH}" rx="16"/>${t}</g>`});
+svg.innerHTML=h+edgeLabels;
+document.querySelector('#diagramStatus').textContent=v.title+' · same core graph, read locally · Shift+E editing applies to Architecture.'}
+async function loadDiagram(){diagram=await api('/api/diagram');renderDiagram();const t=(location.hash.split(':')[1]||'');if(diagramTypes.some(([id])=>id===t)&&t!=='architecture')setDiagramType(t)}
+function setDiagramEdit(v){if(diagramType!=='architecture'){document.querySelector('#diagramStatus').textContent='Direct Edit applies to Architecture; this view is read-only.';return}diagramEdit=v;document.body.classList.toggle('diagram-edit',v);
 const b=document.querySelector('#diagramEditBtn');b.setAttribute('aria-pressed',String(v));b.textContent=v?'Done editing (Shift+E)':'Direct Edit (Shift+E)';
 if(!v)saveDiagramPatch();renderDiagram()}
 async function saveDiagramPatch(){if(!diagram)return;const patch=currentPatch();
 try{localStorage.setItem('mute-diagram-patch',JSON.stringify(patch))}catch{}
 diagram=await api('/api/diagram/patch',{patch:JSON.stringify(patch)});renderDiagram();
 document.querySelector('#diagramStatus').textContent='Layout saved on this device.'}
-function mutatePatch(fn){const patch=currentPatch();patch.nodes=patch.nodes||{};fn(patch);diagram.patch=patch;
+function mutatePatch(fn){const patch=currentPatch();patch.layout=2;patch.nodes=patch.nodes||{};fn(patch);diagram.patch=patch;
 try{localStorage.setItem('mute-diagram-patch',JSON.stringify(patch))}catch{}renderDiagram()}
 document.querySelector('#diagramEditBtn').onclick=()=>setDiagramEdit(!diagramEdit);
 addEventListener('keydown',e=>{if(e.shiftKey&&(e.key==='E'||e.key==='e')&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName||'')){e.preventDefault();if(document.querySelector('[data-screen="diagrams"]').classList.contains('hidden'))show('diagrams');setDiagramEdit(!diagramEdit)}});
 const diagramSvg=document.querySelector('#diagramStage');
-function diagramPoint(e){const r=diagramSvg.getBoundingClientRect();return{x:(e.clientX-r.left)*1010/r.width,y:(e.clientY-r.top)*920/r.height}}
+function diagramPoint(e){const r=diagramSvg.getBoundingClientRect();return{x:(e.clientX-r.left)*DIA_W/r.width,y:(e.clientY-r.top)*diaH/r.height}}
 diagramSvg.addEventListener('pointerdown',e=>{const g=e.target.closest('.node');if(!g)return;
 diagramSelected=g.dataset.id;const patch=currentPatch();const n=diagram.graph.nodes.find(v=>v.id===diagramSelected);const p=nodePos(n,patch);
 const input=document.querySelector('#diagramLabel');input.disabled=!diagramEdit;input.value=p.label;
@@ -191,7 +271,7 @@ document.querySelector('#diagramLabelBtn').disabled=!diagramEdit;renderDiagram()
 if(!diagramEdit)return;const pt=diagramPoint(e);diagramDrag={id:diagramSelected,dx:pt.x-p.x,dy:pt.y-p.y};
 g.setPointerCapture?.(e.pointerId)});
 diagramSvg.addEventListener('pointermove',e=>{if(!diagramDrag)return;const pt=diagramPoint(e);
-const x=Math.round(Math.max(0,Math.min(840,pt.x-diagramDrag.dx))),y=Math.round(Math.max(0,Math.min(852,pt.y-diagramDrag.dy)));
+const x=Math.round(Math.max(16,Math.min(DIA_W-NW-16,pt.x-diagramDrag.dx))),y=Math.round(Math.max(16,Math.min(diaH-NH-16,pt.y-diagramDrag.dy)));
 mutatePatch(patch=>{patch.nodes[diagramDrag.id]={...(patch.nodes[diagramDrag.id]||{}),x,y}})});
 diagramSvg.addEventListener('pointerup',()=>{if(diagramDrag){diagramDrag=null;saveDiagramPatch()}});
 document.querySelector('#diagramLabelForm').onsubmit=e=>{e.preventDefault();if(!diagramSelected)return;
@@ -204,6 +284,18 @@ function download(name,blob){const a=document.createElement('a');a.href=URL.crea
 document.querySelector('#diagramPatchBtn').onclick=()=>download('mute-diagram-patch.json',new Blob([JSON.stringify(currentPatch(),null,2)],{type:'application/json'}));
 document.querySelector('#diagramHtmlBtn').onclick=async()=>{await saveDiagramPatch();
 const r=await fetch('/api/diagram/export.html');download('mute-architecture.html',await r.blob())};
+document.querySelector('#diagramExcalidrawBtn').onclick=async()=>{const r=await fetch('/api/diagram/export.excalidraw');download('mute-graph.excalidraw',await r.blob())};
+document.querySelector('#diagramPptxBtn').onclick=async()=>{const r=await fetch('/api/diagram/export.pptx');download('mute-graph.pptx',await r.blob())};
+document.querySelector('#diagramDiagnosisBtn').onclick=async()=>{const d=await api('/api/diagram/diagnosis');
+const list=document.querySelector('#diagnosisList');list.innerHTML='';
+d.findings.forEach(f=>{const el=item('<div class="grow"></div>',f.level==='warn'?'hold':'');
+el.querySelector('.grow').textContent=`${f.level.toUpperCase()} · ${f.title}\n${f.detail}`;list.append(el)})};
+document.querySelector('#diffForm').onsubmit=async e=>{e.preventDefault();
+const list=document.querySelector('#diffList');list.innerHTML='';
+try{const d=await api('/api/diagram/diff',{diff:document.querySelector('#diffText').value});
+d.notes.forEach(n=>{const el=item('<div class="grow"></div>');el.querySelector('.grow').textContent=n;list.append(el)});
+d.files.forEach(f=>{const el=item('<div class="grow"></div>');el.querySelector('.grow').textContent=`${f.path} · ${f.area} · +${f.adds} / -${f.dels}`;list.append(el)})}
+catch(err){const el=item('<div class="grow"></div>');el.querySelector('.grow').textContent='Error: '+err.message;list.append(el)}};
 loadDiagram().catch(e=>{document.querySelector('#diagramStatus').textContent='Diagram failed: '+e.message});
 load().catch(e=>{document.querySelector('#homeStatus').textContent='Local state failed: '+e.message});
 </script></body></html>

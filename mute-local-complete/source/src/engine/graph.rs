@@ -55,19 +55,23 @@ impl Graph {
     /// user's real projects/tasks as nodes and containment edges.
     pub fn from_local(f: &LocalFacts) -> Self {
         let open = f.tasks.iter().filter(|t| !t.3).count();
+        // Tidy lane layout on a 1120-wide canvas, 220x80 nodes in
+        // four columns (x = 40/310/580/850, 50px gutters for the
+        // dashed route). Lane 1: request path. Lane 2: control and
+        // state. Then projects, then tasks, four to a row.
         let mut g = Graph {
             nodes: vec![
-                node("you", "You", "person", "local user".into(), 30, 250),
-                node("ui", "Mute UI", "ui", "black room · English LTR".into(), 230, 250),
-                node("kernel", "Rust kernel", "kernel", "router · instant · graph".into(), 450, 250),
-                node("model", "Local model", "model", f.model_label.into(), 680, 110),
-                node("provider", "Provider", "provider",
-                     if f.provider_configured { "opt-in configured".into() } else { "opt-in only · your key".into() }, 680, 250),
-                node("state", "Local state", "state",
-                     format!("{} tasks · {} memory · {} files", open, f.memory_notes, f.files), 680, 390),
+                node("you", "You", "person", "local user".into(), 40, 78),
+                node("ui", "Mute UI", "ui", "black room · English LTR".into(), 310, 78),
+                node("kernel", "Rust kernel", "kernel", "router · instant · graph".into(), 580, 78),
+                node("model", "Local model", "model", f.model_label.into(), 850, 78),
+                node("channels", "Channels", "channel", "not connected".into(), 40, 252),
                 node("approvals", "Approvals", "gate",
-                     format!("{} held · danger never run", f.approvals), 450, 430),
-                node("channels", "Channels", "channel", "not connected".into(), 230, 430),
+                     format!("{} held · danger never run", f.approvals), 310, 252),
+                node("state", "Local state", "state",
+                     format!("{} tasks · {} memory · {} files", open, f.memory_notes, f.files), 580, 252),
+                node("provider", "Provider", "provider",
+                     if f.provider_configured { "opt-in configured".into() } else { "opt-in only · your key".into() }, 850, 252),
             ],
             edges: vec![
                 edge("you", "ui", "asks", "asks"),
@@ -81,17 +85,22 @@ impl Graph {
         };
         // Projects and tasks are first-class graph data, capped so the
         // diagram stays readable; counts in `state` remain exact.
+        // Projects sit in their own lane (four to a row); the tasks
+        // lane starts below however many project rows there are.
+        let shown_projects = f.projects.len().min(6);
+        let project_rows = ((shown_projects.max(1) + 3) / 4) as i64;
+        let tasks_y = 426 + project_rows * 104 + 70;
         for (i, p) in f.projects.iter().take(6).enumerate() {
             let id = format!("project:{}", i);
             g.nodes.push(node(&id, p, "project", "project".into(),
-                              30 + (i as i64 % 3) * 220, 540 + (i as i64 / 3) * 90));
+                              40 + (i as i64 % 4) * 270, 426 + (i as i64 / 4) * 104));
             g.edges.push(edge("state", &id, "contains", "contains"));
             for t in f.tasks.iter().filter(|t| &t.2 == p).take(4) {
                 let tid = format!("task:{}", t.0);
                 let idx = g.nodes.iter().filter(|n| n.kind == "task").count() as i64;
                 g.nodes.push(node(&tid, &t.1, "task",
                                   if t.3 { "done".into() } else { "open".into() },
-                                  30 + (idx % 4) * 220, 740 + (idx / 4) * 90));
+                                  40 + (idx % 4) * 270, tasks_y + (idx / 4) * 104));
                 g.edges.push(edge(&id, &tid, "contains", "contains"));
             }
         }
@@ -140,13 +149,19 @@ impl Graph {
     }
 
     /// Apply a UI edit patch (positions/labels) onto graph data.
+    /// Positions only apply from layout-2 patches (the lane layout);
+    /// older patches keep their labels but not their old positions,
+    /// so a saved messy layout never overrides the tidy lanes.
     pub fn apply_patch(&mut self, patch: &str) {
         if patch.trim().is_empty() { return; }
+        let layout2 = patch.contains("\"layout\":2") || patch.contains("\"layout\": 2");
         for n in self.nodes.iter_mut() {
             if let Some(at) = patch.find(&format!("\"{}\"", n.id)) {
                 let rest = &patch[at..];
-                if let Some(x) = patch_num(rest, "x") { n.x = x.clamp(0, 840); }
-                if let Some(y) = patch_num(rest, "y") { n.y = y.clamp(0, 900); }
+                if layout2 {
+                    if let Some(x) = patch_num(rest, "x") { n.x = x.clamp(16, 884); }
+                    if let Some(y) = patch_num(rest, "y") { n.y = y.clamp(16, 4000); }
+                }
                 if let Some(l) = json_string_field(rest, "label") {
                     if !l.trim().is_empty() && l.len() <= 80 { n.label = l; }
                 }

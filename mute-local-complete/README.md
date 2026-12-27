@@ -18,7 +18,13 @@ Home/chat, Tasks & projects, Memory, Files, Diagrams, Approvals, Settings, Statu
 Diagrams is Mute's core graph (architecture, projects, tasks, relations): the engine
 reads it for status, route explanation and reply context, and the screen edits the
 same graph offline with Shift+E (drag nodes, rename labels, local save, patch JSON /
-standalone HTML export). Original implementation; no external diagram tool, no network.
+standalone HTML export). Ten tidy lane views come from the same graph/state:
+architecture, workflow, sequence, timeline, tree, dataflow, lifecycle, ERD, class
+and waterfall. Diagnose architecture reads the graph locally (hubs, disconnected
+channels, provider/model warnings, held approvals); Explain a change parses a
+unified PR diff you paste locally (files, areas, risk flags). Exports also include
+Excalidraw JSON and a one-slide PPTX, both generated in Rust with no library.
+Original implementation; no external diagram tool, no network.
 Tasks, projects, memory notes, small local text files, chat history, approvals and settings persist locally.
 
 ## Honest scope
