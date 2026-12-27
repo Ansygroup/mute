@@ -35,8 +35,15 @@ jobs:
       - name: Run DevSkim scanner
         uses: microsoft/DevSkim-Action@v1
         with:
-          ignore-globs: "**/.git/**,**/bin/**,**/node_modules/**,**/tests/**,**/test/**,**/*.test.ts,**/*.test.mjs,**/*.test.py,**/fixtures/**,docs/**"
-          exclude-rules: DS162092
+          # Manifest files that carry checksums and commit revisions and no
+          # credentials: DS173237 (token or key) fires on every SHA-256 in them.
+          # They are named one by one rather than excluding every .json, so a
+          # real secret in package.json or an app manifest is still caught.
+          ignore-globs: "**/.git/**,**/bin/**,**/node_modules/**,**/tests/**,**/test/**,**/*.test.ts,**/*.test.mjs,**/*.test.py,**/fixtures/**,docs/**,**/VENDOR.json,desktop/release.json,desktop/runtime/downloads.json,desktop/scripts/runtime-build-lock.json,**/blocked-page-recovery/skill.json"
+          # DS162092 is the informational loopback rule and DS172411 fires on
+          # every setTimeout with a numeric delay. Neither earns its place in a
+          # count this size; both are off repo-wide by decision, not omission.
+          exclude-rules: DS162092,DS172411
 
       - name: Upload DevSkim scan results to GitHub Security tab
         uses: github/codeql-action/upload-sarif@v3
