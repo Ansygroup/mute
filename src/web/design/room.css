@@ -818,3 +818,18 @@ html[data-surface='room'] .notice {
 html[data-surface='room'] .notice :is(strong, b, a) {
   color: var(--ink);
 }
+
+/* ---- a screen the app owns shows the room, not a panel -----------------
+   Onboarding is its own shell and paints its own canvas, so inside the frame
+   it drew a hard-edged rectangle on the ground: the one thing that makes a
+   room read as a box placed on it. The ground is behind it on this surface. */
+html[data-surface='room'] .ob {
+  background: transparent;
+}
+
+/* The conversation footer is the app's own control (conversation-frame.tsx),
+   a bare "Settings" under the composer. The rail already carries Settings, so
+   on the room it read as a stray label in the middle of the ground. */
+html[data-surface='room'] .conversation-settings {
+  display: none;
+}
