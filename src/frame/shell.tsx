@@ -26,7 +26,6 @@ import { turnInFlight } from './turn';
 import {
   createHear,
   hearError,
-  hearPrepareDeadlineMs,
   hearPrepareEveryMs,
   hearStatusAttempts,
   hearStatusDelayMs,
@@ -272,7 +271,10 @@ export function Voice() {
   const heard = useRef('');
   const statusRef = useRef<'unknown' | 'yes' | 'no' | 'unreachable'>('unknown');
   const [status, setStatus] = useState<'unknown' | 'yes' | 'no' | 'unreachable'>('unknown');
-  const [preparing, setPreparing] = useState<{ progress?: number } | null>(null);
+  const [preparing, setPreparing] = useState<{
+    progress?: number;
+    stalledMs?: number;
+  } | null>(null);
   const [recording, setRecording] = useState(false);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -296,29 +298,40 @@ export function Voice() {
       const state = await client.input();
       if (!live || state.state === 'ready') return;
       setPreparing({ progress: state.progress });
-      void client.prepare();
-      const started = Date.now();
+      /* The engine's own answer, not just the poll: when it decides nothing needs preparing it
+         says so at once, and a bar that kept saying "getting ready" would be claiming a wait
+         nobody started. A download that did start answers this only when it is over, by which
+         time the poll has already said what happened. */
+      void client.prepare().then((started) => {
+        if (live && !started) setPreparing(null);
+      });
+      /* One clock that runs until the download ends, not a chain that each answer re-arms: a
+         read that fails or hangs must not be able to stop the bar from noticing that nothing is
+         moving. */
+      let last = state.progress;
+      let since = Date.now();
       const tick = async () => {
         if (!live) return;
-        const next = await client.input();
-        if (!live) return;
+        const next = await client.input().catch(() => null);
+        if (!live || !next) return;
         if (next.state === 'ready') {
           setPreparing(null);
+          if (timer) window.clearInterval(timer);
           return;
         }
         if (next.state === 'failed') {
           setPreparing(null);
           setError(voicePrepareFailedLine);
+          if (timer) window.clearInterval(timer);
           return;
         }
-        setPreparing({ progress: next.progress });
-        // The server's own deadline for the download is twenty minutes; past it the bar
-        // stops reporting progress rather than promising something that has stopped.
-        if (Date.now() - started < hearPrepareDeadlineMs)
-          timer = window.setTimeout(tick, hearPrepareEveryMs);
-        else setPreparing(null);
+        if (next.progress !== last) {
+          last = next.progress;
+          since = Date.now();
+        }
+        setPreparing({ progress: next.progress, stalledMs: Date.now() - since });
       };
-      timer = window.setTimeout(tick, hearPrepareEveryMs);
+      timer = window.setInterval(() => void tick(), hearPrepareEveryMs);
     };
 
     const readStatus = async () => {
@@ -350,7 +363,7 @@ export function Voice() {
     window.addEventListener('focus', recheck);
     return () => {
       live = false;
-      if (timer) window.clearTimeout(timer);
+      if (timer) window.clearInterval(timer);
       document.removeEventListener('visibilitychange', recheck);
       window.removeEventListener('focus', recheck);
       void client.stop();

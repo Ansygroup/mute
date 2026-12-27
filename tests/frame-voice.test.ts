@@ -10,6 +10,9 @@ import {
   voiceOffLine,
   voicePrepareFailedLine,
   voicePreparingLine,
+  voicePreparingUnreportedLine,
+  voicePrepareStalledLine,
+  voicePrepareStalledMs,
   voiceUnreachableLine,
   voiceSends,
   voiceUnknownTurnLine,
@@ -153,7 +156,6 @@ test('a status read that did not arrive is not a build that cannot hear', () => 
 });
 
 test('the first-use download says what it is doing, and holds no one', () => {
-  assert.equal(voicePreparingLine(undefined), voicePreparingLine());
   assert.match(voicePreparingLine(42), /\(42%\)/);
   // A percentage outside the range cannot be printed as one.
   assert.match(voicePreparingLine(140), /\(100%\)/);
@@ -189,6 +191,45 @@ test('the first-use download says what it is doing, and holds no one', () => {
     text: 'Hold to talk',
     tone: 'hint',
   });
+});
+
+test('a download with no number says so instead of borrowing the line with one', () => {
+  // The sentence that carried a percentage and the sentence that carried none were the same
+  // sentence, which is how a prepare that had stopped looked exactly like one that was racing.
+  const unreported = voiceHint({ ...idle, preparing: {} });
+  assert.deepEqual(unreported, { text: voicePreparingUnreportedLine, tone: 'hint' });
+  assert.notEqual(voicePreparingUnreportedLine, voicePreparingLine(0));
+  assert.doesNotMatch(voicePreparingUnreportedLine, /%/);
+});
+
+test('a download that has not moved for ten seconds says the number and says it stopped', () => {
+  const moving = voiceHint({ ...idle, preparing: { progress: 43, stalledMs: 0 } });
+  assert.deepEqual(moving, { text: voicePreparingLine(43), tone: 'hint' });
+  const nearly = voiceHint({
+    ...idle,
+    preparing: { progress: 43, stalledMs: voicePrepareStalledMs - 1 },
+  });
+  assert.deepEqual(nearly, { text: voicePreparingLine(43), tone: 'hint' });
+  const stopped = voiceHint({
+    ...idle,
+    preparing: { progress: 43, stalledMs: voicePrepareStalledMs },
+  });
+  assert.deepEqual(stopped, { text: voicePrepareStalledLine(43), tone: 'error' });
+  assert.match(stopped.text, /43%/);
+  assert.match(stopped.text, /stopped/);
+  assert.match(stopped.text, /10 seconds/);
+  // A stalled download is not an invitation: a hold would record words nothing can read.
+  assert.equal(
+    voiceHold({
+      thread: true,
+      checked: true,
+      available: true,
+      preparing: { progress: 43, stalledMs: voicePrepareStalledMs },
+      sending: false,
+      working: false,
+    }),
+    'none',
+  );
 });
 
 test('a voice that could not be prepared says so in one line', () => {
