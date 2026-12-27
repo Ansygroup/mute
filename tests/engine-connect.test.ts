@@ -71,6 +71,58 @@ test('cheap answer replies, duplicate is refused, danger and strong go legacy', 
   assert.equal(engine.stats.strongToLegacy, 1);
 });
 
+test('a kernel abstain is answered from the record when the record has it', async () => {
+  const asked: string[] = [];
+  const engine = createEngineConnect({
+    enabled: true,
+    spawnKernel: fakeKernel([
+      { outcome: 'abstained', route: 'cheap', text: '', lane: '', instant_route: 'known_no_model' },
+    ]),
+    knownSearch: async (input) => {
+      asked.push(input.text);
+      return { text: 'the last thing I did', lane: 'episodic-full-text' };
+    },
+  });
+  assert.deepEqual(await engine.directReply({ ...msg, text: 'حالة الشغل' }), {
+    kind: 'reply',
+    text: 'the last thing I did',
+    route: 'cheap',
+    lane: 'episodic-full-text',
+    ack: 'تمام، بدأت.',
+    instantRoute: 'known_no_model',
+  });
+  assert.deepEqual(asked, ['حالة الشغل']);
+  assert.equal(engine.stats.knownFromRecord, 1);
+  assert.equal(engine.stats.abstainedToLegacy, 0);
+});
+
+test('a kernel abstain with nothing in the record falls through to the existing path', async () => {
+  const logs: string[] = [];
+  const engine = createEngineConnect({
+    enabled: true,
+    log: (event) => logs.push(event),
+    spawnKernel: fakeKernel([
+      { outcome: 'abstained', route: 'cheap', text: '', lane: '', instant_route: 'known_no_model' },
+    ]),
+    knownSearch: async () => null,
+  });
+  // Nothing is answered here, and the kernel's sentence is never shown.
+  assert.equal(await engine.directReply({ ...msg, text: 'حالة الشغل' }), null);
+  assert.equal(engine.stats.abstainedToLegacy, 1);
+  assert.equal(engine.stats.knownFromRecord, 0);
+  assert.deepEqual(logs, ['engine_abstained']);
+});
+
+test('an abstain is not shown to the person even with no record search wired', async () => {
+  const engine = createEngineConnect({
+    enabled: true,
+    spawnKernel: fakeKernel([
+      { outcome: 'abstained', route: 'cheap', text: 'Not in known memory yet.', lane: '' },
+    ]),
+  });
+  assert.equal(await engine.directReply({ ...msg, text: 'حالة الشغل' }), null);
+});
+
 test('kernel failure is declared fallback to legacy', async () => {
   const logs: string[] = [];
   const engine = createEngineConnect({

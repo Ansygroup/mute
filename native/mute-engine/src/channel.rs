@@ -263,7 +263,12 @@ impl Engine {
                         // instead of inventing an answer.
                         let card = self.index.context_card(&msg.text, self.context_cap);
                         if card.is_empty() {
-                            (Outcome::Abstained, "Not in known memory yet.".to_string(), 0, false)
+                            // A known-lane miss is not an answer. The kernel reports
+                            // abstained with no text, so the caller decides what the
+                            // person hears - the server's own record, or the existing
+                            // path - instead of this lane putting a sentence in its
+                            // mouth that the person cannot tell from an answer.
+                            (Outcome::Abstained, String::new(), 0, false)
                         } else {
                             usage = Usage {
                                 route: Some(r),

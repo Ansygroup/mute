@@ -2897,6 +2897,28 @@ async function initializeApplication(
   // the flag off every path below is the existing one, literally.
   const engineConnect = createEngineConnect({
     log: (event, detail) => logFailure(event, null, detail),
+    /*
+     * A known question the kernel cannot answer from its own index is answered
+     * from the record this app already keeps and already searches without a
+     * model: memory_episodes, ranked full text over the owner's own turns, with
+     * its own budget. The kernel keeps no copy of that record, so nothing here
+     * can go stale. Only a real word match answers; recall's recency fallback
+     * answers "what came before", not "what is this", so it is not used as an
+     * answer to a question.
+     */
+    knownSearch: async (input) => {
+      try {
+        const found = await episodic.recall({ query: input.text });
+        if (found.matched === 'recent') return null;
+        const top = found.episodes[0];
+        if (!top) return null;
+        const text = (top.answered || top.asked).trim();
+        return text ? { text, lane: `episodic-${found.matched}` } : null;
+      } catch (error) {
+        logFailure('known_record_search_failed', error);
+        return null;
+      }
+    },
   });
   const reactToMessage = (
     messageId: string,

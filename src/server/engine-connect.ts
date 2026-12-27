@@ -45,6 +45,10 @@ export interface EngineConnectOptions {
   onAck?: (ack: string, input: EngineDirectInput) => void;
   // Test seam: replace process spawning with a stand-in kernel.
   spawnKernel?: (env: Record<string, string>) => ChildProcessWithoutNullStreams;
+  // A known question the kernel declined to answer, answered from the record
+  // the server already keeps. Null means the record has nothing, and the
+  // existing path decides. The kernel never holds a copy of that record.
+  knownSearch?: (input: EngineDirectInput) => Promise<{ text: string; lane: string } | null>;
 }
 
 interface KernelReply {
@@ -72,6 +76,8 @@ export function createEngineConnect(options: EngineConnectOptions = {}) {
     duplicates: 0,
     heldForApproval: 0,
     strongToLegacy: 0,
+    knownFromRecord: 0,
+    abstainedToLegacy: 0,
     fallbacks: 0,
   };
   let child: ChildProcessWithoutNullStreams | undefined;
@@ -187,7 +193,27 @@ export function createEngineConnect(options: EngineConnectOptions = {}) {
       stats.strongToLegacy += 1;
       return null;
     }
-    if ((reply.outcome === 'answered' || reply.outcome === 'abstained') && reply.text) {
+    if (reply.outcome === 'abstained') {
+      // The kernel declined to answer: a known-lane miss, or a message it will
+      // not guess at. It is not an answer to show, so the record gets the
+      // question, and if the record has nothing the existing path decides.
+      const found = options.knownSearch ? await options.knownSearch(input) : null;
+      if (found?.text) {
+        stats.knownFromRecord += 1;
+        return {
+          kind: 'reply',
+          text: found.text,
+          route: reply.route || 'known',
+          lane: found.lane,
+          ack: reply.ack ?? 'تمام، بدأت.',
+          instantRoute: reply.instant_route ?? 'known_no_model',
+        };
+      }
+      stats.abstainedToLegacy += 1;
+      options.log?.('engine_abstained', { channel: input.channel, instant: reply.instant_route });
+      return null;
+    }
+    if (reply.outcome === 'answered' && reply.text) {
       stats.answered += 1;
       return { kind: 'reply', text: reply.text, route: reply.route, lane: reply.lane, ack: reply.ack ?? 'تمام، بدأت.', instantRoute: reply.instant_route ?? reply.route };
     }
