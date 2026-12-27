@@ -66,23 +66,35 @@ export async function verifyApplicationRuntime(
   const script = `import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
+// Each step says its name before it runs, so a binary that dies inside one of them leaves the step
+// in its output instead of only a signal. The last line written names where it stopped.
+const step = (name) => console.log('verifying ' + name);
+step('electron ' + process.versions.electron + ' arch ' + process.arch);
 assert.equal(process.versions.electron, ${JSON.stringify(electronVersion)});
 assert.equal(process.arch, ${JSON.stringify(process.arch)});
+step('pi-coding-agent');
 await import('@earendil-works/pi-coding-agent');
+step('pi-web-access');
 await import('pi-web-access/dist/index.js');
+step('tsx');
 const { register } = await import('tsx/esm/api');
 register();
+step('composition');
 await import(pathToFileURL(resolve('src/server/composition.ts')).href);
+step('db');
 const { pool } = await import(pathToFileURL(resolve('src/server/db.ts')).href);
 await pool.end();
+step('sharp');
 const sharp = (await import('sharp')).default;
 const image = await sharp({ create: { width: 2, height: 2, channels: 4, background: '#ff0000' } }).png().toBuffer();
 assert.equal((await sharp(image).metadata()).width, 2);
 if (process.platform === 'linux') {
+  step('clipboard');
   const { createRequire } = await import('node:module');
   const clipboard = createRequire(import.meta.url)(resolve(\`node_modules/@earendil-works/pi-tui/native/linux/prebuilds/linux-\${process.arch}/linux-platform-x11.node\`));
   assert.equal(typeof clipboard.getText, 'function');
 } else {
+  step('native platform');
   const native = await import(pathToFileURL(resolve('node_modules/@earendil-works/pi-tui/dist/native-platform.js')).href);
   assert(native.getNativePlatformHelper());
 }
@@ -92,6 +104,11 @@ console.log('Mute engine imports verified.');`;
     env: { ...environment, ELECTRON_RUN_AS_NODE: '1' },
     output: 'stdout',
   });
-  if (result !== 'Mute engine imports verified.')
-    throw new Error('The signed Electron engine import check failed.');
+  // The last line is the verdict; the lines before it are the steps it walked, which is how a binary
+  // that dies inside one of them names where it stopped.
+  const lines = result.split('\n').filter(Boolean);
+  if (lines.at(-1) !== 'Mute engine imports verified.')
+    throw Object.assign(new Error('The signed Electron engine import check failed.'), {
+      diagnostic: result.slice(-2048),
+    });
 }
