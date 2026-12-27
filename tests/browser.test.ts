@@ -9480,7 +9480,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.equal(sent.length, beforeDisabled);
         consent(true);
         await act(async () => navigation[5].click());
-        assert.equal(settings().at(-1), 'models');
+        assert.equal(settings().at(-1), 'voice');
         for (const path of ['/settings', '/settings/notifications', '/settings/models', '/settings/voice', '/settings/memory', '/settings/computer-use', '/settings/privacy']) {
           window.history.replaceState(null, '', path);
           capturePageview(path);

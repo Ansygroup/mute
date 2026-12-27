@@ -65,13 +65,13 @@ const failedReply = {
   attachments: [],
 };
 
-async function render(configuration, models = {}) {
+async function render(configuration, models = {}, messages = [failedReply]) {
   globalThis.__models = models;
   const host = document.createElement('div');
   document.getElementById('root').append(host);
   const state = {
     threadId: 'synthetic-thread',
-    messages: [failedReply],
+    messages,
     turns: [],
     activity: [],
     tasks: [],
@@ -123,6 +123,7 @@ assert.equal(failed.cards, 0, 'a failed download drew a failure card');
 const cannot = await render(
   { llmReady: false, providerConfigured: false },
   { localModel: { phase: 'cannot-run', message: 'Needs 16GB of memory, this computer has 8.' } },
+  [],
 );
 assert.match(cannot.text, /Needs 16GB of memory, this computer has 8\./);
 assert.equal(cannot.retry, false, 'cannot-run offered a retry');
@@ -154,6 +155,7 @@ assert.doesNotMatch(settingUp.text, /Choose a model to start chatting/);
 const keylessReady = await render(
   { llmReady: true, providerConfigured: false },
   { localModel: { phase: 'not-installed' } },
+  [],
 );
 assert.match(keylessReady.text, /Choose a model to start chatting/);
 assert.match(keylessReady.text, /Add a key/);
