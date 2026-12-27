@@ -12,6 +12,9 @@
 name: 'CodeQL Advanced'
 
 on:
+  # A branch push runs neither workflow, and the point of the path filters
+  # and the suppression pack is that they are checked before they reach main.
+  workflow_dispatch:
   push:
     branches: ['main']
   pull_request:
