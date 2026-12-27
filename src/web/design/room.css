@@ -736,10 +736,12 @@ html[data-surface='room'] .shell > .page {
    short. minmax(0, 1fr) is the part that matters: a bare 1fr refuses to shrink
    below its content. */
 html[data-surface='room'] .shell {
-  /* two rows, not one: the desktop toolbar is the first child and the page is
-     the second, so a single-row definition gave the toolbar the fill and left
-     the page on an implicit auto row sized to its content. */
-  grid-template-rows: auto minmax(0, 1fr);
+  /* The shell is a named grid: mark 64, page, voice 116. Only the page row is
+     the one that must fill; overriding the whole template keeps the three
+     areas in place and makes the page row take the rest of the window. The
+     !important is because the desktop rule that sets this template is more
+     specific than the surface attribute and was winning. */
+  grid-template-rows: 64px minmax(0, 1fr) 116px !important;
 }
 html[data-surface='room'] .shell > .page {
   min-height: 0;
