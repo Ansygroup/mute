@@ -106,3 +106,34 @@
 .model-failure-inline-lead .model-failure-badge {
   margin-left: 6px;
 }
+.turn-failure .model-failure-details .model-failure-copy {
+  margin-top: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+}
+.turn-failure .model-failure-details .model-failure-copy:is(:hover, :focus-visible) {
+  color: var(--foreground);
+  border-color: var(--muted-foreground);
+}
+.turn-failure .model-failure-header {
+  align-items: flex-start;
+}
+.turn-failure .model-failure-icon {
+  margin-top: 2px;
+}
+.turn-failure .model-failure-title {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* In dark, --surface and --surface-subtle are the same value, so the recorded failure needs the
+   inset surface to read as a block rather than dissolve into the card. */
+.turn-failure .model-failure-details pre {
+  background: var(--surface-inset);
+}

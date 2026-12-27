@@ -18,8 +18,8 @@ import rehypeRaw from 'rehype-raw';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import { choiceAnswerText, splitQuestion } from '../../shared/answer-choices';
 import type { Activity, Message } from '../../shared/contracts';
-import { describeModelFailure } from '../../shared/model-quota';
-import { ModelFailureCard } from './model-failure';
+import { failureCard } from '../../shared/failure-card';
+import { TurnFailureCard } from './model-failure';
 import { LiveLine } from './live-line';
 import { reactionEmoji } from '../../shared/emoji';
 import {
@@ -937,12 +937,16 @@ export const MessageBubble = memo(function MessageBubble({
     onReply?.(quote || undefined);
     setQuote('');
   }
-  const modelFailure =
+  // Every failed turn reads as a card chosen by cause, with the recorded failure behind a
+  // disclosure. The quota reader used to decide whether a card appeared at all, so anything it did
+  // not recognise fell through to the bubble and the person read "The model request failed:
+  // compatible / synthetic-local: its command stream failed (spawn docker EACCES)" as the message.
+  const turnFailure =
     modelConfigured &&
     !run &&
     message.role === 'assistant' &&
     message.streamId?.startsWith('model-failure:')
-      ? describeModelFailure(message.text)
+      ? failureCard({ error: message.text })
       : undefined;
   return (
     <article
@@ -957,10 +961,10 @@ export const MessageBubble = memo(function MessageBubble({
       <div className="message-content">
         {work && <WorkLabel work={work} />}
         {run && <ScheduleRunTrack run={run} />}
-        {modelFailure && <ModelFailureCard failure={modelFailure} />}
+        {turnFailure && <TurnFailureCard card={turnFailure} />}
         <div
           className="message-row"
-          hidden={run?.outcome === 'failed' || Boolean(modelFailure) || !hasBubbleContent}
+          hidden={run?.outcome === 'failed' || Boolean(turnFailure) || !hasBubbleContent}
         >
           <div className={`message-bubble${!streaming && shownReaction ? ' has-reaction' : ''}`}>
             <div
