@@ -426,7 +426,12 @@ jobs:
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     steps:
+      # The release notes are the range between the last tag and this one, so this checkout needs the
+      # history to count it. The default depth of 1 made release-notes refuse: "This clone is shallow,
+      # so the range between the tags cannot be read". No other job here reads history.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24.22.3'

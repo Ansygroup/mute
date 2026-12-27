@@ -93,7 +93,12 @@ jobs:
       - name: Fetch the history the release notes read
         if: github.event_name == 'push' && github.ref_type == 'tag'
         shell: bash
-        run: git fetch --unshallow --tags origin
+        # --force because actions/checkout writes the tag as a local ref at the commit, and an
+        # annotated tag is a tag object pointing at that commit: without --force git refuses to move
+        # the local ref to it ("would clobber existing tag") and the whole step exits 1. Every release
+        # before 0.10.29 was tagged lightweight, which is why this only failed on the first annotated
+        # one. The force is what makes it work whatever shape the tag is.
+        run: git fetch --unshallow --tags --force origin
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
