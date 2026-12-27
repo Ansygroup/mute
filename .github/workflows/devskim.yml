@@ -25,8 +25,18 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      # Tests, fixtures and the docs site are covered by the app linters.
+      # DevSkim's localhost, test-credential and setTimeout rules fire on them by
+      # design, and 1,267 of the 1,458 open alerts came from four such rules on
+      # test paths, which buries the findings that matter.
+      # DS162092 is the informational loopback rule: a 127.0.0.1 in compose, vite
+      # config or CI env is intended, so the rule is off rather than its results
+      # dismissed one by one.
       - name: Run DevSkim scanner
         uses: microsoft/DevSkim-Action@v1
+        with:
+          ignore-globs: "**/.git/**,**/bin/**,**/node_modules/**,**/tests/**,**/test/**,**/*.test.ts,**/*.test.mjs,**/*.test.py,**/fixtures/**,docs/**"
+          exclude-rules: DS162092
 
       - name: Upload DevSkim scan results to GitHub Security tab
         uses: github/codeql-action/upload-sarif@v3
