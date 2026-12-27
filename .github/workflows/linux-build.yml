@@ -20,17 +20,11 @@ name: linux-build
 
 on:
   push:
-    # TEMPORARY, calibration only. This branch filter exists for one reason: a push
-    # trigger runs the workflow file at the ref that received the push, while
-    # workflow_dispatch is refused for a file that is not on the default branch, so a
-    # push to this branch is the only way to fire the first Linux run before the file
-    # reaches main through the normal route. Remove these two lines and this comment
-    # before merge; the dispatch trigger below stays.
-    branches:
-      - linux-build
-      # The integration branch needs the same temporary route, because the product
-      # he ordered is linux-build plus the room and neither branch alone is it.
-      - integration/room-build
+    # Tag pushes publish a release; there is no branch trigger. A branch filter stood here for
+    # calibration, because a push runs the workflow file at the ref that received it while
+    # workflow_dispatch is refused for a file that is not on the default branch, so a push to a
+    # branch was the only way to fire the first Linux run before this file reached main. That
+    # filter is gone: this file no longer carries an instruction about what to do before a merge.
     tags:
       - 'mute-v*'
   pull_request:
