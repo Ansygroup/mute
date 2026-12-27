@@ -884,6 +884,14 @@ export function App({ sessionState }: { sessionState: ReturnType<typeof useSessi
   }, [sessionReady]);
   return (
     <>
+      {/* The room behind the glass: the user's own image under a scrim, and
+          the room drawn over it. No sun, no lamp; the Orbit is the only light
+          in the frame. See design/room.css. */}
+      <div className="room-ground" aria-hidden="true">
+        <div className="room-ground__image" />
+        <div className="room-ground__scrim" />
+        <div className="room-ground__floor" />
+      </div>
       {desktopSettingsAvailable() && <div className="desktop-titlebar" aria-hidden="true" />}
       {updating ? (
         <SetupProgress title="Updating Mute…" description="Mute reopens when it’s done." />
