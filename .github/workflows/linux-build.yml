@@ -139,6 +139,54 @@ jobs:
           " 2>&1 | tee -a dist/linux/build.log || echo "electron sharp FAILED ($?)" | tee -a dist/linux/build.log
           echo '== glib the process would see ==' | tee -a dist/linux/build.log
           ls node_modules/@img/sharp-libvips-linux-x64/lib/glib-2.0 2>/dev/null | head -3 | tee -a dist/linux/build.log
+      # The newest sharp is the one in the tree, so the sweep starts below it. Each candidate is
+      # installed on its own and driven by the same Electron binary the app ships, on the same
+      # runner, so a version that survives here is the only kind worth pinning.
+      #
+      # Surviving is not the same as being clean: a version can print the GLib assertion and still
+      # exit 0 on one machine, which is exactly the corruption that segfaults on another. So each
+      # version is reported as clean (no assertion, exit 0), corrupt (exit 0 but the assertion), or
+      # died. Only a clean one is a candidate to pin.
+      - name: Ask which sharp version survives Electron on this runner
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          mkdir -p dist/linux "$RUNNER_TEMP/sharp-sweep"
+          electron="$GITHUB_WORKSPACE/desktop/node_modules/.bin/electron"
+          verdicts=dist/linux/sharp-sweep.txt
+          : > "$verdicts"
+          for version in 0.35.5 0.35.4 0.34.5 0.33.5 0.32.6; do
+            dir="$RUNNER_TEMP/sharp-sweep/$version"
+            out="$RUNNER_TEMP/sharp-sweep/$version.log"
+            mkdir -p "$dir"
+            if ! npm install --prefix "$dir" --no-audit --no-fund --silent "sharp@$version" > /dev/null 2>&1; then
+              echo "sharp $version: could-not-install" | tee -a "$verdicts" dist/linux/build.log
+              continue
+            fi
+            libvips="$(node -p "require('$dir/node_modules/@img/sharp-libvips-linux-x64/package.json').version" 2> /dev/null || echo unknown)"
+            status=0
+            ( cd "$dir" && ELECTRON_RUN_AS_NODE=1 "$electron" --input-type=module -e "
+              const sharp = (await import('sharp')).default;
+              const png = await sharp({ create: { width: 2, height: 2, channels: 4, background: '#ff0000' } }).png().toBuffer();
+              console.log('sharp $version: electron ok', (await sharp(png).metadata()).width);
+            " ) > "$out" 2>&1 || status=$?
+            if grep -q 'GLib-GObject-CRITICAL' "$out"; then
+              verdict="$([ "$status" -eq 0 ] && echo corrupt || echo died)"
+            elif [ "$status" -eq 0 ]; then
+              verdict=clean
+            else
+              verdict=died
+            fi
+            echo "sharp $version: libvips $libvips, verdict $verdict, status $status" | tee -a "$verdicts" dist/linux/build.log
+            sed -n '1,6p' "$out" | sed 's/^/    /' | tee -a dist/linux/build.log
+          done
+          echo '== the sweep, one line per version' | tee -a dist/linux/build.log
+          cat "$verdicts" | tee -a dist/linux/build.log
+          if grep -q ': .*, verdict clean,' "$verdicts"; then
+            echo "A clean version exists: $(grep ': .*, verdict clean,' "$verdicts" | head -1)" | tee -a dist/linux/build.log
+          else
+            echo 'No version was clean under Electron on this runner.' | tee -a dist/linux/build.log
+          fi
       # The build's own output goes to a file as well as the log, because the log needs a token to
       # read and the artifact does not. A red here then carries its reason instead of its exit code.
       - name: Build the app
