@@ -38,6 +38,7 @@ import { describeModelFailure } from '../../shared/model-quota';
 import { blockedSendNotice } from '../../shared/composer-notice';
 import { modelNotice, modelSetupCard } from '../../shared/model-notice';
 import { heldTurnOf } from '../../shared/model-hold';
+import { sendGate } from '../../shared/send-gate';
 import type { ModelsResponse } from '../../shared/models';
 import { appPages } from '../../shared/app-links';
 import { choiceAnswerText, type QuestionAnswer } from '../../shared/answer-choices';
@@ -1051,11 +1052,15 @@ export function Chat({
   const [welcoming, setWelcoming] = useState(
     () => allMessages.length === 0 && !working && state.configuration.llmReady,
   );
+  /* The greeting, as something a send can wait on. It ends by itself in a moment, so it is a wait
+     rather than a reason to refuse: a message typed while it runs goes when it clears, and nobody is
+     told to configure a model that is already answering. */
+  const greeting = useRef<Promise<void>>(Promise.resolve());
   useEffect(() => {
     if (!welcoming) return;
-    void post('/api/account/welcome', {})
+    greeting.current = post('/api/account/welcome', {})
       .then(() => refresh())
-      .catch((cause) => setError(errorMessage(cause)))
+      .catch((cause: Error) => setError(errorMessage(cause)))
       .finally(() => setWelcoming(false));
   }, []);
   const lastUserText =
@@ -1523,7 +1528,7 @@ export function Chat({
     displayText?: string,
     approvalAnswer?: { approvalId: string; approved: boolean },
   ): Promise<ComposerSendResult & { error?: string; questionUnavailable?: true }> {
-    if (welcoming) return { sent: false, restoreText: true };
+    if (welcoming) await greeting.current;
     if (value.trim().toLowerCase() === '/clear' && (attachments.length || recording)) {
       setError('Send /clear as a text message without attachments or a recording.');
       return { sent: false, restoreText: true, restoreRecording: true };
@@ -3111,9 +3116,12 @@ export function Chat({
                     if (!saved || !hiddenMessageIds.current.has(saved.id)) setReplyTo(saved);
                   }}
                   ready={
-                    (state.configuration.llmReady || text.trim().toLowerCase() === '/clear') &&
-                    !welcoming &&
-                    !recovering
+                    sendGate({
+                      llmReady: state.configuration.llmReady,
+                      clear: text.trim().toLowerCase() === '/clear',
+                      welcoming,
+                      recovering,
+                    }) !== 'refuse'
                   }
                   modelReady={state.configuration.llmReady}
                   busy={connected && working}
