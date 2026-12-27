@@ -100,7 +100,7 @@ export function Welcome({
                 <span>{text}</span>
                 {index === 0 && local && runtimeUnavailable && (
                   <span className="ob-welcome-caveat">
-                    This machine cannot start Mute’s workspace, so chat and apps only for now.
+                    On this machine: chat and apps only. Mute cannot start its workspace here.
                   </span>
                 )}
               </span>
@@ -109,7 +109,8 @@ export function Welcome({
         </ul>
         {usageShared && (
           <p className="ob-welcome-usage">
-            Please keep usage data on so the operator of this copy can see where Mute gets stuck.
+            Share anonymous usage with the people who build Mute, so they can see where it gets
+            stuck.
             <br />
             <DataSharing className="ob-link" usage traces={traces?.enabled} />
           </p>
