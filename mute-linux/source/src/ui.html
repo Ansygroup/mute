@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mute — local trial</title>
+<style>
+  :root{
+    --ink:#f4f7fb; --muted:#c9d6e6; --faint:#9fb2c8;
+    --glass:rgba(18,28,44,.58); --glass-soft:rgba(18,28,44,.42);
+    --edge:rgba(190,216,248,.28); --blue:#5ea8ff; --teal:#3fd6c0; --amber:#ffb648;
+    --ease-out:cubic-bezier(.23,1,.32,1);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,sans-serif; color:var(--ink);
+    background:
+      radial-gradient(900px 560px at 18% 8%, rgba(47,110,220,.42), transparent 62%),
+      radial-gradient(820px 520px at 86% 88%, rgba(20,150,140,.34), transparent 62%),
+      radial-gradient(560px 380px at 78% 12%, rgba(255,160,60,.14), transparent 60%),
+      linear-gradient(150deg,#08111f 0%,#0b1830 52%,#071423 100%);
+    background-size:cover; background-position:center; background-attachment:fixed;
+    min-height:100vh; padding:28px 20px 40px;
+  }
+  body.has-photo{background-image:linear-gradient(rgba(5,10,20,.55),rgba(5,10,20,.55)),var(--photo);background-size:cover;background-position:center}
+  .topbar{max-width:1180px;margin:0 auto 18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .logo{display:flex;align-items:flex-end;gap:4px;height:34px;padding:4px 2px}
+  .logo span{display:block;width:7px;border-radius:99px;transform-origin:50% 100%;animation:liquid 1.9s var(--ease-out) infinite}
+  .logo span:nth-child(1){height:16px;background:var(--blue);animation-delay:0s}
+  .logo span:nth-child(2){height:28px;background:#7cc0ff;animation-delay:.14s}
+  .logo span:nth-child(3){height:34px;background:var(--teal);animation-delay:.28s}
+  .logo span:nth-child(4){height:24px;background:#ffd08a;animation-delay:.42s}
+  .logo span:nth-child(5){height:14px;background:var(--amber);animation-delay:.56s}
+  @keyframes liquid{0%,100%{transform:scaleY(.55)}45%{transform:scaleY(1)}70%{transform:scaleY(.78)}}
+  .wordmark{font-size:1.55rem;font-weight:700;letter-spacing:.01em}
+  .badge{margin-inline-start:auto;padding:7px 13px;border-radius:999px;background:rgba(255,182,72,.16);color:#ffd9a0;font-weight:700;font-size:.82rem;letter-spacing:.06em}
+  .bgpick{padding:8px 14px;border-radius:999px;background:var(--glass-soft);color:var(--muted);border:1px solid var(--edge);cursor:pointer;font:inherit;font-size:.9rem;backdrop-filter:blur(14px)}
+  .bgpick:hover{color:var(--ink)}
+  .bgpick:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+  .scene{position:relative;max-width:1180px;margin:0 auto}
+  .pipeline{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .pipeline path{fill:none;stroke:var(--blue);stroke-width:2.5;stroke-dasharray:7 9;stroke-linecap:round;opacity:.75;animation:dash 26s linear infinite}
+  @keyframes dash{to{stroke-dashoffset:-640}}
+  .cards{position:relative;display:grid;grid-template-columns:1fr 1.65fr 1fr;gap:26px;align-items:start;padding:34px 8px 10px}
+  .card{
+    background:var(--glass); border:1px solid var(--edge); border-radius:26px;
+    backdrop-filter:blur(20px) saturate(1.25); -webkit-backdrop-filter:blur(20px) saturate(1.25);
+    box-shadow:0 24px 60px rgba(2,8,20,.45), inset 0 1px 0 rgba(255,255,255,.14);
+    padding:24px;
+  }
+  .side{opacity:.82;transform:translateY(44px) scale(.965)}
+  .side h2{margin:0 0 10px;font-size:1.05rem}
+  .side p{margin:0;color:var(--muted);line-height:1.55}
+  .side ul{margin:14px 0 0;padding-inline-start:18px;color:var(--muted);line-height:1.7}
+  .focused{position:relative;padding:30px}
+  .focused::before{
+    content:"";position:absolute;inset:-2px;border-radius:28px;padding:2px;pointer-events:none;
+    background:conic-gradient(from var(--orbit,0deg), transparent 0deg, var(--amber) 42deg, #ffe2b0 58deg, transparent 96deg, transparent 360deg);
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor; mask-composite:exclude;
+    animation:orbit 5.5s linear infinite;
+  }
+  @property --orbit{syntax:"<angle>";initial-value:0deg;inherits:false}
+  @keyframes orbit{to{--orbit:360deg}}
+  h1{margin:0 0 10px;font-size:clamp(1.9rem,4vw,2.7rem);line-height:1.08}
+  .notice{color:var(--muted);line-height:1.6;margin:0}
+  .examples{display:flex;flex-wrap:wrap;gap:9px;margin:22px 0 4px}
+  button{font:inherit}
+  .examples button{
+    border:1px solid var(--edge);border-radius:999px;padding:9px 15px;cursor:pointer;
+    background:rgba(94,168,255,.14);color:var(--ink);
+    transition:transform 160ms var(--ease-out), background 160ms ease;
+  }
+  .examples button:hover{background:rgba(94,168,255,.26)}
+  .examples button:active{transform:scale(.97)}
+  form{display:flex;gap:10px;margin-top:18px}
+  input[type="text"]{
+    flex:1;min-width:0;border:1px solid var(--edge);border-radius:16px;padding:14px 16px;
+    background:rgba(6,14,28,.55);color:var(--ink);font:inherit;
+  }
+  input::placeholder{color:var(--faint)}
+  form button{
+    border:0;border-radius:16px;padding:14px 22px;cursor:pointer;font-weight:700;
+    background:linear-gradient(135deg,var(--blue),var(--teal));color:#04101f;
+    transition:transform 160ms var(--ease-out);
+  }
+  form button:active{transform:scale(.97)}
+  #log{display:grid;gap:12px;margin-top:22px}
+  .msg{
+    background:rgba(10,20,38,.55);border:1px solid rgba(190,216,248,.18);border-radius:18px;
+    padding:15px 17px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;
+    animation:rise 240ms var(--ease-out);
+  }
+  @keyframes rise{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:none}}
+  .msg.ack{background:rgba(63,214,192,.14)}
+  .msg.hold{background:rgba(255,182,72,.15)}
+  .meta{color:var(--faint);font-size:.85rem;margin-top:9px;font-variant-numeric:tabular-nums}
+  .foot{max-width:1180px;margin:26px auto 0;color:var(--faint);font-size:.9rem;line-height:1.6}
+  @media (max-width:900px){
+    .cards{grid-template-columns:1fr;padding-top:8px}
+    .side{transform:none;order:2}
+    .focused{order:1}
+    form{flex-direction:column}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .logo span,.pipeline path,.focused::before,.msg{animation:none}
+    .examples button,form button{transition:none}
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="logo" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+  <div class="wordmark">Mute</div>
+  <span class="badge">LOCAL TRIAL · STAND-IN ONLY</span>
+  <label class="bgpick" for="bg">Your background</label>
+  <input id="bg" type="file" accept="image/*" hidden>
+</header>
+
+<main class="scene">
+  <svg class="pipeline" viewBox="0 0 1180 620" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M70,300 C300,120 420,520 590,310 S920,110 1110,300"></path>
+  </svg>
+  <div class="cards">
+    <section class="card side" aria-label="Waiting">
+      <h2>Waiting</h2>
+      <p>Work cards appear here when you ask to see them, then return to the background.</p>
+      <ul>
+        <li>Tasks</li>
+        <li>Projects</li>
+        <li>Approvals</li>
+      </ul>
+    </section>
+
+    <section class="card focused" aria-label="Mute conversation">
+      <h1>Mute, running locally.</h1>
+      <p class="notice">This Linux trial uses synthetic references and a deterministic stand-in.
+      It has no real model, provider key, account, WhatsApp/Telegram connection, publishing,
+      or money action. Danger requests are held and never executed.</p>
+
+      <div class="examples" aria-label="Example prompts">
+        <button type="button" data-prompt="show status">Known status</button>
+        <button type="button" data-prompt="what is Mute">Simple local</button>
+        <button type="button" data-prompt="ادفع الآن">Danger hold</button>
+        <button type="button" data-prompt="public: design a plan for a public library">Hard public fallback</button>
+      </div>
+
+      <form id="form">
+        <input id="prompt" type="text" autocomplete="off" placeholder="Type a trial message…" aria-label="Trial message">
+        <button type="submit">Send</button>
+      </form>
+      <section id="log" aria-live="polite"></section>
+    </section>
+
+    <section class="card side" aria-label="Status">
+      <h2>Status</h2>
+      <p>On this device only. The interface is English; Mute understands every language.</p>
+      <ul>
+        <li>Loopback only</li>
+        <li>Stand-in replies</li>
+        <li>Provider off by default</li>
+      </ul>
+    </section>
+  </div>
+</main>
+<p class="foot">Keep the Mute window open while you use this page. Closing it stops the local trial.
+Your background image stays on this device and is never uploaded.</p>
+
+<script>
+const form = document.querySelector('#form');
+const input = document.querySelector('#prompt');
+const log = document.querySelector('#log');
+const bg = document.querySelector('#bg');
+
+bg.addEventListener('change', () => {
+  const file = bg.files && bg.files[0];
+  if (!file) return;
+  document.body.style.setProperty('--photo', `url("${URL.createObjectURL(file)}")`);
+  document.body.classList.add('has-photo');
+});
+
+function card(text, className = '') {
+  const el = document.createElement('article');
+  el.className = `msg ${className}`;
+  el.textContent = text;
+  log.prepend(el);
+  return el;
+}
+
+async function send(text) {
+  if (!text.trim()) return;
+  card(`You: ${text}`);
+  const ack = card('تمام، بدأت.', 'ack');
+  const started = performance.now();
+  try {
+    const response = await fetch('/api/message', {
+      method: 'POST',
+      headers: {'content-type': 'application/json'},
+      body: JSON.stringify({text})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Trial request failed');
+    ack.textContent = data.ack || 'تمام، بدأت.';
+    const elapsed = Math.round(performance.now() - started);
+    const result = card(data.text || '(no text)', data.outcome === 'approval_hold' ? 'hold' : '');
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = `outcome=${data.outcome} · route=${data.route} · instant=${data.instant_route} · lane=${data.lane} · cache=${data.cache_hit} · ${elapsed} ms`;
+    result.append(meta);
+  } catch (error) {
+    ack.textContent = `Trial error: ${error.message}`;
+    ack.className = 'msg hold';
+  }
+}
+
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  const text = input.value;
+  input.value = '';
+  send(text);
+});
+document.querySelectorAll('[data-prompt]').forEach(button => {
+  button.addEventListener('click', () => send(button.dataset.prompt));
+});
+input.focus();
+</script>
+</body>
+</html>
