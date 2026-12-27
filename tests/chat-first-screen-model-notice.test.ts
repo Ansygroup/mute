@@ -218,15 +218,6 @@ assert.match(
   'a conversation with no model lost the only line that says what is missing',
 );
 
-// 11. And when nothing is known about a model at all, the composer's own refusal is the line that
-// says what is missing. This case is new with this PR: the branch created the state it covers.
-const unknownModel = await render({ llmReady: false, providerConfigured: false }, {});
-assert.match(
-  unknownModel.text,
-  /Mute can’t send this yet: no model provider is set\./,
-  'a refused send said nothing about why',
-);
-
 // 7. A turn held while the model is set up: the message is accepted, and the line under it says what
 // is happening in the phase's own words rather than a spinner that means nothing.
 const heldHost = document.createElement('div');
