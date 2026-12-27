@@ -388,6 +388,8 @@ jobs:
             printf 'Download `mute-linux-x64.tar.gz`, extract it, and run `Mute-linux-x64/mute`. `SHA256SUMS` carries its checksum and `release-linux-x64.json` names the commit it came from.\n\n'
             printf '**Your machine needs hardware virtualization.** The private computer Mute runs tasks in is a virtual machine, so Mute needs `/dev/kvm`: turn on virtualization in your firmware settings (called VT-x, AMD-V, SVM or "virtualization technology") and make sure your user can open `/dev/kvm`. Without it Mute still opens and its chat works, and it says plainly that its private computer cannot start rather than failing silently.\n\n'
             printf '**Windows has its own first-run step.** The Windows build needs Windows Subsystem for Linux 2. If it is missing, Mute asks to install it, Windows asks for administrator approval, and you restart once; after the restart Mute continues where it left off. Nothing you have already done is lost.\n\n'
+            printf '**WhatsApp image handling is unavailable on Linux until image work moves out of the engine process.** '
+            printf 'Sending and receiving WhatsApp messages works; images that need resizing do not.\n\n'
             cat release-notes.md
           } > release-body.md
           head -40 release-body.md
