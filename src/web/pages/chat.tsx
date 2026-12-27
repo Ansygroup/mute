@@ -468,6 +468,9 @@ export function Chat({
       <BrandMark />
       <h2>{setupCard.title}</h2>
       {setupCard.action && <p className="welcome-note">{freeEndpointNote}</p>}
+      {setupCard.action && setupCard.note && (
+        <p className="welcome-note model-reason">{setupCard.note}</p>
+      )}
       {!setupCard.action && setupCard.note && <p className="welcome-note">{setupCard.note}</p>}
       {setupCard.action && (
         <div className="model-setup-actions">
@@ -3042,6 +3045,9 @@ export function Chat({
               ready: state.configuration.llmReady,
             });
             if (!notice) return null;
+            // The setup card carries the reason when the machine cannot run the model, so the
+            // same sentence does not appear twice on one screen in two different shapes.
+            if (localModel?.phase === 'cannot-run') return null;
             return (
               <Notice kind="info">
                 {notice.text}
@@ -3066,19 +3072,30 @@ export function Chat({
             }}
           >
             {!composerOpen && (
+              /* At rest the composer is the same bar as the open one, saying what it is for, with
+                 the circle inside it. A circle alone on the floor read as a control that had come
+                 loose from a field, and an empty surface above it read as a broken one. */
               <div className="composer-resting">
-                <button
-                  type="button"
-                  className="composer-circle"
-                  aria-label={canHear ? 'Talk to Mute' : 'Message Mute'}
-                  onClick={() => setComposerOpen(true)}
-                >
-                  {canHear ? (
-                    <Mic size={22} aria-hidden="true" />
-                  ) : (
-                    <MessageSquareText size={22} aria-hidden="true" />
-                  )}
-                </button>
+                <div className="composer-resting-bar" onClick={() => setComposerOpen(true)}>
+                  <span className="composer-resting-placeholder" aria-hidden="true">
+                    Message Mute…
+                  </span>
+                  <button
+                    type="button"
+                    className="composer-circle"
+                    aria-label={canHear ? 'Talk to Mute' : 'Message Mute'}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setComposerOpen(true);
+                    }}
+                  >
+                    {canHear ? (
+                      <Mic size={20} aria-hidden="true" />
+                    ) : (
+                      <MessageSquareText size={20} aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
               </div>
             )}
             {composerOpen && (

@@ -50,7 +50,7 @@ type WelcomeChoice = { usageData: boolean; continued: boolean };
 
 type Desktop = StartupFeedbackDesktop & {
   ready?(): Promise<void>;
-  getSettings(): Promise<{ welcome?: WelcomeChoice }>;
+  getSettings(): Promise<{ welcome?: WelcomeChoice; usageDestination?: boolean }>;
   saveSettings(change: { welcome: WelcomeChoice }): Promise<{ welcome?: WelcomeChoice }>;
   status(): Promise<Status>;
   getPreferences(): Promise<Preferences>;
@@ -298,6 +298,8 @@ function Startup() {
   const [welcomeStep, setWelcomeStep] = useState<'welcome' | 'waiting'>('welcome');
   const [handingOff, setHandingOff] = useState(false);
   const [welcomeError, setWelcomeError] = useState('');
+  // Whether this build can send usage anywhere at all. No destination, no row.
+  const [usageDestination, setUsageDestination] = useState(false);
   const pending = useRef(false);
   const recoveryPending = useRef(false);
 
@@ -328,6 +330,7 @@ function Startup() {
       .then(([preferences, settings]) => {
         if (!active) return;
         applyPreferences(preferences);
+        setUsageDestination(Boolean(settings.usageDestination));
         if (firstSetup) {
           localChoiceSaved.current = Boolean(settings.welcome);
           acceptWelcome(settings.welcome ?? { usageData: true, continued: false });
@@ -445,7 +448,7 @@ function Startup() {
           <div className="ob-screen" inert={busy && !handingOff} aria-busy={busy || handingOff}>
             <Welcome
               local
-              usageShared={welcome.usageData}
+              usageShared={usageDestination}
               traces={{ enabled: false, onChange: () => Promise.resolve() }}
               arrived="forward"
               onBack={() => {}}
@@ -522,6 +525,7 @@ function Startup() {
           desktop.getSettings(),
         ]);
         applyPreferences(preferences);
+        setUsageDestination(Boolean(settings.usageDestination));
         if (firstSetup) {
           localChoiceSaved.current = Boolean(settings.welcome);
           acceptWelcome(settings.welcome ?? { usageData: true, continued: false });

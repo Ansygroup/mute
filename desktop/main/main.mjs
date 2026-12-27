@@ -811,7 +811,17 @@ async function readDesktopSettings() {
   return {
     ...(remoteConnection ? { onboardingPreferenceStep: 'complete' } : await settings.get()),
     ...publicPreferences(),
+    // A usage row asks permission to send something. When this build has no destination there is
+    // nothing to send, so the window is not told to show it: a permission with nothing behind it
+    // reads as a claim that data is going somewhere.
+    usageDestination: await usageDestinationAvailable(),
   };
+}
+
+async function usageDestinationAvailable() {
+  if (!posthogConfig.configured) return false;
+  const analytics = await analyticsConfiguration().catch(() => null);
+  return Boolean(analytics?.enabled && analytics.distinctId);
 }
 
 function windowsTitleBar(dark) {
