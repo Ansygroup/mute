@@ -11,3 +11,5 @@ export const noProviderNotice =
 export function blockedSendNotice(input: { ready: boolean; hasText: boolean }): string | undefined {
   return !input.ready && input.hasText ? noProviderNotice : undefined;
 }
+
+// supersede probe, no behaviour change
