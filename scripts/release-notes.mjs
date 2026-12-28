@@ -98,7 +98,8 @@ if (!process.argv.includes('--write')) {
 }
 
 const text = readFileSync(changelog, 'utf8');
-if (new RegExp(`^## ${version} - `, 'm').test(text)) {
+const escapedVersion = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+if (new RegExp(`^## ${escapedVersion} - `, 'm').test(text)) {
   console.error(`${changelog} already has an entry for ${version}.`);
   process.exit(1);
 }
