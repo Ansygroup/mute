@@ -479,14 +479,29 @@ jobs:
           # superseded run from a timed-out one, and the silent failure mode is the one this change
           # exists to close, so it says so and treats the cancellation as real.
           SUPERSEDED=false
-          newest=$(curl -sf -H "Authorization: Bearer $GH_TOKEN" \
-            "https://api.github.com/repos/$REPO/actions/runs?head_sha=$SHA&per_page=1" \
-            | jq -r '.workflow_runs[0].id // empty') || newest=''
-          if [ -z "$newest" ]; then
-            echo "::warning::could not read the run list for $SHA, so a cancelled dependency here counts as a failure"
-          elif [ "$newest" -gt "$RUN_ID" ]; then
-            SUPERSEDED=true
-            echo "::notice::a newer run ($newest) supersedes this one ($RUN_ID), so a cancelled dependency here is not counted"
+          # Only another run of THIS workflow can supersede this one. Asking for the newest run of
+          # any workflow for the commit answers with gates whenever gates re-ran on an edited body,
+          # which is most pull requests, and that id is higher than this run's, so the exemption
+          # would come back in exactly the case it was narrowed for. Measured on four commits, the
+          # newest run of any workflow was never check: 646d15afa -> DevSkim 52325092493 against
+          # check 52325092286; 3f1deb3d4 -> gates 52325015922 against 52320119317; 84a6cb04d ->
+          # gates 52328526840 against 51987387920; 207dda759 -> gates 52319681765 against
+          # 52312798331.
+          WORKFLOW=$(curl -sf -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$REPO/actions/runs/$RUN_ID" \
+            | jq -r '.workflow_id // empty') || WORKFLOW=''
+          if [ -z "$WORKFLOW" ]; then
+            echo "::warning::could not read this run's workflow, so a cancelled dependency here counts as a failure"
+          else
+            newest=$(curl -sf -H "Authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/repos/$REPO/actions/workflows/$WORKFLOW/runs?head_sha=$SHA&per_page=1" \
+              | jq -r '.workflow_runs[0].id // empty') || newest=''
+            if [ -z "$newest" ]; then
+              echo "::warning::could not read this workflow's run list for $SHA, so a cancelled dependency here counts as a failure"
+            elif [ "$newest" -gt "$RUN_ID" ]; then
+              SUPERSEDED=true
+              echo "::notice::a newer run ($newest) of this workflow supersedes this one ($RUN_ID), so a cancelled dependency here is not counted"
+            fi
           fi
           judge() {
             name="$1"; verdict="$2"; result="$3"
