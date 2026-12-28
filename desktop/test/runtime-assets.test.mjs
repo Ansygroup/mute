@@ -5390,20 +5390,24 @@ test('the computer starts without PostgreSQL unless a data move is pending, a fa
          * setup from one that never got there, so this one fails with the reason instead.
          */
         let bound;
-        await Promise.race([
-          waiting,
-          new Promise((_, reject) => {
-            bound = setTimeout(
-              () =>
-                reject(
-                  new Error(
-                    'the browser exec this outcome cancels was never reached, so the setup it aborts never started',
-                  ),
+        const timedOut = new Promise((_, reject) => {
+          bound = setTimeout(
+            () =>
+              reject(
+                new Error(
+                  'the browser exec this outcome cancels was never reached, so the setup it aborts never started',
                 ),
-              10_000,
-            );
-          }),
-        ]).finally(() => clearTimeout(bound));
+              ),
+            10_000,
+          );
+        });
+        /*
+         * A rejection that lands after the race has settled must not escape as an unhandled
+         * rejection: the whole point of this bound is to turn silence into the message above, and
+         * an unhandled rejection would replace that message with a different failure.
+         */
+        timedOut.catch(() => {});
+        await Promise.race([waiting, timedOut]).finally(() => clearTimeout(bound));
         signal.abort(new Error('Synthetic setup cancelled'));
       }
       const { runtime, error } = await result;
