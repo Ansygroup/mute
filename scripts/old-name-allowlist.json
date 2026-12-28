@@ -569,11 +569,6 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
-    "path": "docs/src/pages/connect/community-apps/[app]/[asset].ts",
-    "count": 1,
-    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
-  },
-  {
     "path": "docs/src/pages/next.astro",
     "count": 3,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
