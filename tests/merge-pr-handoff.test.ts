@@ -8,14 +8,14 @@ import { assertHandoffHead, MergeSubjectError } from '../scripts/merge-pr.ts';
 
 // The head this file merges as. A commit sha is not a token: it is the value the block is checked
 // against, which is why every one of these is suppressed rather than moved out of the source.
-const head = 'dad60c6a7a7d5e6d3a8901b9c5b945110503bd43'; // DevSkim: ignore DS173237,DS117838
+const head = 'dad60c6a7a7d5e6d3a8901b9c5b945110503bd43';
 
 function body(overrides: Record<string, string> = {}): string {
   const fields: Record<string, string> = {
     handoff: 'H-2026-12-25-release-proof-joined-digest',
     task: 'Join the digest parts before the manifest is read.',
     phase: 'audit',
-    base: 'c1f5733c8e0c4b1a2f3d4e5f60718293a4b5c6d7', // DevSkim: ignore DS173237,DS117838
+    base: 'c1f5733c8e0c4b1a2f3d4e5f60718293a4b5c6d7',
     diff_hash: head,
     approvals: `merge-queue proved ${head}`,
     open_questions: 'none',
@@ -40,7 +40,7 @@ test('a block that names the head is returned, so the caller can see what it mer
 });
 
 test('a block that names another head is refused, and the refusal names both', () => {
-  const stale = body({ diff_hash: '2222222222222222222222222222222222222222' }); // DevSkim: ignore DS173237,DS117838
+  const stale = body({ diff_hash: '2222222222222222222222222222222222222222' });
   assert.throws(
     () => assertHandoffHead(stale, head),
     (error: unknown) => {
@@ -53,7 +53,7 @@ test('a block that names another head is refused, and the refusal names both', (
 });
 
 test('approved for another head is not approved for this one', () => {
-  const other = '3333333333333333333333333333333333333333'; // DevSkim: ignore DS173237,DS117838
+  const other = '3333333333333333333333333333333333333333';
   assert.throws(() => assertHandoffHead(body({ diff_hash: other, status: 'approved' }), head));
 });
 
