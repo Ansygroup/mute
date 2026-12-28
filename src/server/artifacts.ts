@@ -114,9 +114,17 @@ export function createArtifactService(options: {
     legacyDirectory,
     createHash('sha256').update(options.ownerId).digest('hex'),
   );
-  const location = (id: string) => join(directory, id);
   const unavailable = () =>
     Object.assign(new Error('An attachment is unavailable.'), { statusCode: 400 });
+  // Every id here is a uuid column, but the path is built from whatever a
+  // caller passes. Check the shape at the boundary so a malformed id cannot
+  // become a filesystem path, rather than relying on each caller staying right.
+  const storageId = (id: string) => {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
+      throw unavailable();
+    return id;
+  };
+  const location = (id: string) => join(directory, storageId(id));
   let cursor: Dir | undefined;
   let sweeping: Promise<{ removed: number; orphans: number; failed: number }> | undefined;
   let closing: Promise<void> | undefined;
@@ -130,9 +138,18 @@ export function createArtifactService(options: {
       if (!(await lstat(parent)).isDirectory()) throw unavailable();
     }
   }
-  const versionLocation = (id: string, version: number) => join(directory, `${id}.${version}`);
+  /*
+   * Two changes met here and both are kept. Main added `storageId`, the shape check that keeps a
+   * malformed id out of a filesystem path; this branch moved the owned-path rule into
+   * src/shared/artifact-path.ts, which also accepts the roots this install used before the rename
+   * (previousRoots) and the flat form beside each root. The guard belongs on every id that becomes
+   * a path, so it is applied here too rather than only inside `location`.
+   */
+  const versionLocation = (id: string, version: number) =>
+    join(directory, `${storageId(id)}.${version}`);
   const ownedDirectories = artifactDirectories(options);
-  const ownedPath = (id: string, value: unknown) => ownedArtifactPath(id, value, ownedDirectories);
+  const ownedPath = (id: string, value: unknown) =>
+    ownedArtifactPath(storageId(id), value, ownedDirectories);
   function storagePath(row: Record<string, any>) {
     if (
       !z.uuid().safeParse(row.id).success ||

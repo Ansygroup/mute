@@ -111,6 +111,13 @@ interface BrowserState {
   socket?: string;
   saved: StoredScreen;
 }
+
+// A clicked link becomes the next navigation only when it is a page the browser
+// can safely open. An allowlist, not a javascript: blocklist: data: and
+// vbscript: carry script too, and anything not listed falls through to the
+// target-click path instead of becoming a navigation.
+const NAVIGABLE_PROTOCOLS = new Set(['http:', 'https:', 'file:']);
+
 export interface BrowserDiagnostic {
   at: string;
   phase: 'url' | 'screenshot' | 'snapshot' | 'cleanup' | 'command';
@@ -1990,7 +1997,7 @@ export function createAgentBrowserComputer(options: {
           source.hash = '';
           if (
             !href.value.trim().startsWith('#') &&
-            destination.protocol !== 'javascript:' &&
+            NAVIGABLE_PROTOCOLS.has(destination.protocol) &&
             destination.href !== source.href
           )
             url = new URL(href.value, current).href;

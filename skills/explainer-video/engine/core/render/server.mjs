@@ -125,8 +125,11 @@ export function startStaticServer({ rootDir = REPO_ROOT, extraMount = null, port
       });
       fs.createReadStream(targetPath).pipe(res);
     } catch (err) {
+      // The detail belongs in this process's log, not in the response: the
+      // message carries absolute paths and it is not the client's business.
+      console.error("render server:", err);
       res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end(String(err));
+      res.end("render failed");
     }
   });
 
