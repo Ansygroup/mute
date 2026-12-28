@@ -49,6 +49,14 @@ try {
 // cut from main it would have named 0.10.27 for a 0.10.29 release, because 0.10.28's commit was never
 // merged to main. The rule lives in the module so the generator and the check cannot disagree, and the
 // answer is printed so the next person can disagree with it.
+//
+// The trap, measured on the 0.10.30 cut: "the highest released version below this one" stops meaning
+// "what the reader has" the moment anything is published as a pre-release. 0.10.29 was published,
+// never promoted, and could not be installed by an updater as anything but a pre-release, so the rule
+// picked it and the entry would have described a tree nobody was running - two commits against the
+// 401 a reader actually came from. That cut was given `--previous mute-v0.10.28` by hand. Before
+// trusting the rule again, ask whether the tag it names was ever latest, not whether its version is
+// the highest: those are the same question only while every release is promoted.
 const previous =
   option('previous') ??
   (() => {
