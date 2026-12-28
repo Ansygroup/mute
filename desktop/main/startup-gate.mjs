@@ -51,3 +51,34 @@ export function welcomeTransferStep({
   if (!welcomeContinued) return 'wait';
   return 'transfer';
 }
+
+/**
+ * The first screen, as one answer with four reasons.
+ *
+ * The chat window is not the only thing that means the person is with us: pressing Get started is
+ * them telling the app they want it, and on a fresh profile it is the only thing that can happen
+ * first, because the chat window itself is gated on the welcome handoff that the press begins.
+ * Waiting only for the window therefore waits on something the gate forbids, and the two sides
+ * deadlock until the timer: a fresh first run where nobody presses the button burns the full bound
+ * before the runtime starts, on every platform. That is issue 1608's bound doing its job while the
+ * ordering underneath it is wrong.
+ *
+ * - `opened`: the chat window presented. The design.
+ * - `asked`: the person asked for the app. The computer starts now, not after a window appears.
+ * - `failed`: the window could not open, so the computer starts anyway.
+ * - `timeout`: neither happened within the bound, which stays as the last resort for a machine that
+ *   cannot show a window at all.
+ */
+export function waitForFirstScreen({ chatWindowPresented, askedForApp, timeoutMs }) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (reason) => {
+      if (settled) return;
+      settled = true;
+      resolve(reason);
+    };
+    void chatWindowPresented.then(done);
+    void askedForApp.then(() => done('asked'));
+    setTimeout(() => done('timeout'), timeoutMs).unref?.();
+  });
+}

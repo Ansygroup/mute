@@ -15,6 +15,7 @@ import '../../src/web/components/dialog.css';
 import '../../src/web/components/data-sharing.css';
 import '../../src/web/pages/onboarding/onboarding.css';
 import '../../src/web/pages/onboarding/steps/welcome.css';
+import '../../src/web/design/room.css';
 
 type RuntimeStatus = {
   phase?: string;
@@ -25,6 +26,7 @@ type RuntimeStatus = {
   progress?: number;
   secondsLeft?: number;
   needsWsl?: boolean;
+  needsKvm?: boolean;
   needsStorage?: boolean;
   needsRuntimeArchive?: boolean;
   needsServerConnection?: boolean;
@@ -48,7 +50,7 @@ type WelcomeChoice = { usageData: boolean; continued: boolean };
 
 type Desktop = StartupFeedbackDesktop & {
   ready?(): Promise<void>;
-  getSettings(): Promise<{ welcome?: WelcomeChoice }>;
+  getSettings(): Promise<{ welcome?: WelcomeChoice; usageDestination?: boolean }>;
   saveSettings(change: { welcome: WelcomeChoice }): Promise<{ welcome?: WelcomeChoice }>;
   status(): Promise<Status>;
   getPreferences(): Promise<Preferences>;
@@ -296,6 +298,8 @@ function Startup() {
   const [welcomeStep, setWelcomeStep] = useState<'welcome' | 'waiting'>('welcome');
   const [handingOff, setHandingOff] = useState(false);
   const [welcomeError, setWelcomeError] = useState('');
+  // Whether this build can send usage anywhere at all. No destination, no row.
+  const [usageDestination, setUsageDestination] = useState(false);
   const pending = useRef(false);
   const recoveryPending = useRef(false);
 
@@ -326,6 +330,7 @@ function Startup() {
       .then(([preferences, settings]) => {
         if (!active) return;
         applyPreferences(preferences);
+        setUsageDestination(Boolean(settings.usageDestination));
         if (firstSetup) {
           localChoiceSaved.current = Boolean(settings.welcome);
           acceptWelcome(settings.welcome ?? { usageData: true, continued: false });
@@ -443,7 +448,7 @@ function Startup() {
           <div className="ob-screen" inert={busy && !handingOff} aria-busy={busy || handingOff}>
             <Welcome
               local
-              usageShared={welcome.usageData}
+              usageShared={usageDestination}
               traces={{ enabled: false, onChange: () => Promise.resolve() }}
               arrived="forward"
               onBack={() => {}}
@@ -520,6 +525,7 @@ function Startup() {
           desktop.getSettings(),
         ]);
         applyPreferences(preferences);
+        setUsageDestination(Boolean(settings.usageDestination));
         if (firstSetup) {
           localChoiceSaved.current = Boolean(settings.welcome);
           acceptWelcome(settings.welcome ?? { usageData: true, continued: false });
@@ -598,6 +604,13 @@ function Startup() {
                 Report bug
               </button>
             )}
+            {(failure.needsKvm || runtime?.needsKvm) && (
+              <p className="recovery-note">
+                Mute’s private computer needs hardware virtualization. Turn it on in your firmware
+                settings (it is called VT-x, AMD-V or SVM there), then open Mute again. Chat works
+                without it.
+              </p>
+            )}
             <button
               type="button"
               disabled={working}
@@ -665,6 +678,13 @@ function Setup() {
     );
   return (
     <>
+      {/* The room behind the first-run window, the same ground the app draws:
+          the user's own image under a scrim, and the room over it. */}
+      <div className="room-ground" aria-hidden="true">
+        <div className="room-ground__image" />
+        <div className="room-ground__scrim" />
+        <div className="room-ground__floor" />
+      </div>
       {page}
       {feedbackOpen && desktop && (
         <StartupFeedback desktop={desktop} onClose={() => setFeedbackOpen(false)} />
