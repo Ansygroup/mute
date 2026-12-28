@@ -663,6 +663,11 @@ export async function wakeThreadAt(client: PoolClient, at: Date) {
  *
  * A delayed drain is a different job with its own moment, so it is never swallowed by this check.
  *
+ * A job in retry state is not counted either, so a thread can briefly hold one retrying drain and
+ * one fresh drain. That is the safe direction and is left alone: a duplicate drain re-reads the
+ * turns table and finds nothing to do, while a swallowed wake would leave a turn waiting for the
+ * next sweep.
+ *
  * The check is read-then-send, so two sweeps running at once could still add two. The sweep runs
  * once per process and the stale drop below is the backstop.
  */
@@ -693,7 +698,15 @@ async function dropStaleDrains() {
   );
   for (const row of rows) {
     // A job that started between the read and this call is left alone: it is running, not stale.
-    await boss.deleteJob(row.name, row.id).catch(() => {});
+    // A delete that fails is logged rather than swallowed, because a backstop that can stop working
+    // with no signal is the failure this rule exists to prevent. The next sweep reads the same rows.
+    await boss.deleteJob(row.name, row.id).catch((error) => {
+      console.error(
+        `[drain] could not drop stale job ${row.id} (${row.name}): ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    });
   }
   return rows.length;
 }
