@@ -27,3 +27,7 @@ src/server/index.bundle.mjs.map
 
 # The sandbox helper a person copies in to run the checks; never part of the tree.
 sandbox-check.sh
+
+# Python bytecode. The script beside it is the source; this is rebuilt on every run.
+__pycache__/
+*.py[co]
