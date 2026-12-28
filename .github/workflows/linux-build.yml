@@ -94,7 +94,7 @@ jobs:
         run: pnpm exec vite build
       - name: Check the web build the packager copies
         run: test -f dist/web/index.html || { echo 'dist/web/index.html is missing, so the packager would fail.'; exit 1; }
-      - uses: actions/download-artifact@v4.3.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: linux-runtime-assets
           path: .local/desktop-runtime-assets
@@ -252,7 +252,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24.22.3'
-      - uses: actions/download-artifact@v4.3.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: linux-app
           path: dist/linux
@@ -435,7 +435,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24.22.3'
-      - uses: actions/download-artifact@v4.3.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: linux-app
           path: dist/linux
