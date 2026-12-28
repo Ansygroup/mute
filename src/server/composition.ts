@@ -3930,6 +3930,7 @@ async function initializeApplication(
           configured: adapters.model.configured,
           local: localPhase === undefined ? undefined : { phase: localPhase },
         }),
+        providerConfigured: adapters.model.configured,
         modelReconnect: adapters.model.reconnect === true,
         ...(adapters.models?.current.checking ? { modelChecking: true } : {}),
         ...(adapters.model.issue ? { modelIssue: adapters.model.issue } : {}),
