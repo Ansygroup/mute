@@ -163,15 +163,24 @@ for interface in mute-workspace mute-browser; do
   iptables -w 10 -C INPUT -i "$interface" -j DROP 2>/dev/null || iptables -w 10 -I INPUT 1 -i "$interface" -j DROP
 done
 iptables -w 10 -C DOCKER-USER -i mute-control -m conntrack --ctstate NEW -j REJECT 2>/dev/null || iptables -w 10 -I DOCKER-USER 1 -i mute-control -m conntrack --ctstate NEW -j REJECT
-# IPv6: no range list, because the sidecar drops every IPv6 packet from the workspace but loopback,
-# and a list here would leave the gaps a list always leaves. A reply still comes back: the jump
-# matches the interface the packet arrives from, and a reply to the workspace leaves by it.
-{
-printf '%s\\n' '*filter' ':MUTE-WORKLOADS6 - [0:0]' '-F MUTE-WORKLOADS6' '-A MUTE-WORKLOADS6 -j REJECT' 'COMMIT'
-} | ip6tables-restore --wait 10 --noflush
-for interface in mute-workspace mute-browser; do
-  ip6tables -w 10 -C DOCKER-USER -i "$interface" -j MUTE-WORKLOADS6 2>/dev/null || ip6tables -w 10 -I DOCKER-USER 1 -i "$interface" -j MUTE-WORKLOADS6
-  ip6tables -w 10 -C INPUT -i "$interface" -j DROP 2>/dev/null || ip6tables -w 10 -I INPUT 1 -i "$interface" -j DROP
-done
-ip6tables -w 10 -C DOCKER-USER -i mute-control -m conntrack --ctstate NEW -j REJECT 2>/dev/null || ip6tables -w 10 -I DOCKER-USER 1 -i mute-control -m conntrack --ctstate NEW -j REJECT
+# The IPv6 half runs only where Docker has made the chain. The guest's own dockerd is configured with
+# ip6tables and ipv6 off - see the daemon.json above and desktop/runtime/Dockerfile.windows - so on
+# Windows the DOCKER-USER chain does not exist in the IPv6 filter table, the insert below failed with
+# "No chain/target/match by that name", and set -e took the whole storage step down with it: the
+# computer never reached ready and the app waited on its budget. On a Linux host dockerd has ip6tables
+# on, the chain is there, and the same lines passed - which is why this only ever showed on Windows.
+# Where the chain is absent there is no IPv6 egress for this to guard.
+if ip6tables -w 10 -S DOCKER-USER >/dev/null 2>&1; then
+  # IPv6: no range list, because the sidecar drops every IPv6 packet from the workspace but loopback,
+  # and a list here would leave the gaps a list always leaves. A reply still comes back: the jump
+  # matches the interface the packet arrives from, and a reply to the workspace leaves by it.
+  {
+  printf '%s\\n' '*filter' ':MUTE-WORKLOADS6 - [0:0]' '-F MUTE-WORKLOADS6' '-A MUTE-WORKLOADS6 -j REJECT' 'COMMIT'
+  } | ip6tables-restore --wait 10 --noflush
+  for interface in mute-workspace mute-browser; do
+    ip6tables -w 10 -C DOCKER-USER -i "$interface" -j MUTE-WORKLOADS6 2>/dev/null || ip6tables -w 10 -I DOCKER-USER 1 -i "$interface" -j MUTE-WORKLOADS6
+    ip6tables -w 10 -C INPUT -i "$interface" -j DROP 2>/dev/null || ip6tables -w 10 -I INPUT 1 -i "$interface" -j DROP
+  done
+  ip6tables -w 10 -C DOCKER-USER -i mute-control -m conntrack --ctstate NEW -j REJECT 2>/dev/null || ip6tables -w 10 -I DOCKER-USER 1 -i mute-control -m conntrack --ctstate NEW -j REJECT
+fi
 `;

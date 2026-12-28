@@ -1192,7 +1192,7 @@ test(
           // Saved direct voice still speaks without being enumerated here.
           assert.deepEqual(
             speech.voices.map((item) => item.id),
-            ['local:ar-msa'],
+            ['local:ar-msa', 'local:en-us'],
           );
           assert.equal(speech.defaultVoice, 'local:ar-msa');
           assert.equal(await speech.transcribe(audio), 'Synthetic headless voice message');

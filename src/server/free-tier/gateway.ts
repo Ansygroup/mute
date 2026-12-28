@@ -12,6 +12,7 @@ import {
   isRetiredModel,
   pickRoute,
   requestFit,
+  sizeRefused,
   requestSize,
   providerConfigured,
   providerKeys,
@@ -33,6 +34,7 @@ import { requestDifficulty } from '../../shared/request-difficulty.ts';
 import { createMemoryStore, type FreeTierStore } from './state-store.ts';
 import { noteProviderLimit } from '../../shared/provider-limit.ts';
 import { REQUEST_OVER_BUDGET, fitRequestBody } from '../../shared/request-budget.ts';
+import { noKeyForSizeBody, sizeRefusalBody } from '../../shared/free-tier.ts';
 import { finalProviderBody } from '../../shared/provider-request.ts';
 
 /**
@@ -987,6 +989,33 @@ export function registerFreeTierGateway(
       console.warn(
         `[free-tier] skipped for size: ${tooBig.map(([name, reason]) => `${name} (${reason})`).join('; ')}`,
       );
+    // Every road refused the request on its size. That is not a provider being busy and the answer
+    // must not say it is: no wait makes a request smaller. The sentence names the size and the
+    // largest road, which are the two numbers that make the next step obvious.
+    if (chain.length && sizeRefused(chain, size).length === chain.length) {
+      const largest = chain
+        .filter((provider) => provider.requestChars)
+        .sort((a, b) => (b.requestChars ?? 0) - (a.requestChars ?? 0))[0];
+      const ceiling = largest
+        ? { name: largest.name, requestChars: largest.requestChars! }
+        : undefined;
+      /*
+       * With no key at all, the missing key is the constraint and the size is only why the free
+       * road could not stand in for it: a person who cannot shorten a request into 27 characters is
+       * being sent to do something that cannot work. Measured 2026-12-25 on a keyless install.
+       */
+      if (!chain.some((provider) => provider.keyEnv && providerConfigured(provider)))
+        return reply
+          .code(503)
+          .type('application/json')
+          .send(
+            noKeyForSizeBody(
+              ceiling,
+              chain.some((provider) => provider.local),
+            ),
+          );
+      return reply.code(413).type('application/json').send(sizeRefusalBody(size.chars, ceiling));
+    }
     const ask = newestAsk(body);
     // The class is taken once here so the routing line and the chain order agree on it.
     const askDifficulty = requestDifficulty(ask).difficulty;

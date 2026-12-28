@@ -34,6 +34,7 @@ interface SpeechSettings {
   speechReply: 'auto' | 'voice' | 'always' | 'never';
   local?: LocalVoiceStatus;
   localInput?: LocalVoiceStatus;
+  localEnglish?: LocalVoiceStatus;
 }
 
 export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): void }) {
@@ -139,12 +140,20 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
       refreshing ||
       (!preparing &&
         data?.local?.state !== 'downloading' &&
+        data?.localEnglish?.state !== 'downloading' &&
         data?.localInput?.state !== 'downloading')
     )
       return;
     const timer = window.setTimeout(() => void refresh(), 1000);
     return () => window.clearTimeout(timer);
-  }, [preparing, data?.local?.state, data?.localInput?.state, refresh, refreshing]);
+  }, [
+    preparing,
+    data?.local?.state,
+    data?.localEnglish?.state,
+    data?.localInput?.state,
+    refresh,
+    refreshing,
+  ]);
   async function prepare() {
     if (prepareRequest.current) return;
     const controller = new AbortController();
@@ -427,11 +436,16 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
               Your saved voice is unavailable. Check its connection or choose another voice.
             </p>
           )}
+          {!pickerOpen && data.localEnglish?.state === 'downloading' && (
+            <p className="field-hint" role="status">
+              {`Downloading the English voice · ${Math.round(data.localEnglish.progress ?? 0)}%`}
+            </p>
+          )}
           {!pickerOpen && (preparing || data.local?.state === 'downloading') && (
             <p className="field-hint" role="status">
               {(data.local?.progress ?? 0) >= 100
-                ? 'Preparing free voices…'
-                : `Downloading free voices · ${Math.round(data.local?.progress ?? 0)}%`}
+                ? 'Preparing the Arabic voice…'
+                : `Downloading the Arabic voice · ${Math.round(data.local?.progress ?? 0)}%`}
               {preparing && (
                 <Button
                   type="button"

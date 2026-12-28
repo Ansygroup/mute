@@ -1,7 +1,18 @@
 import { spawn } from 'node:child_process';
 import { readdir, rm } from 'node:fs/promises';
 import { join, win32 } from 'node:path';
-import { WINDOWS_EXECUTABLE, WINDOWS_INSTALLER_FILE } from '../../src/shared/windows-release.mjs';
+
+// The package ships this directory as resources/app/main, and from there ../../src/shared resolves to
+// resources/src/shared, which the installer does not contain - the shared module ships inside the
+// engine, at resources/engine/src/shared. So a module under desktop/main cannot import it: the
+// installed app died at startup with a module-not-found dialog the moment this file gained that
+// import, and everything downstream of it - no profile, no debug port, no quit - followed from it.
+// The names live here instead, and desktop/test/desktop-main-imports.test.mjs pins them to the
+// shared module so the two cannot drift apart.
+const WINDOWS_INSTALLER_FILE = 'mute-Setup-x64.exe';
+
+/** The executable the packager writes, and the one the updater starts again after an install. */
+const WINDOWS_EXECUTABLE = 'mute.exe';
 
 export async function clearInstalledWindowsUpdates(directory, version) {
   const names = await readdir(directory).catch((error) => {

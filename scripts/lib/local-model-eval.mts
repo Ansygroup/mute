@@ -25,13 +25,16 @@ export interface EvalCase {
  * without calling anything.
  */
 export const evalCases: readonly EvalCase[] = [
-  { ask: 'Send Sara a message that I will be ten minutes late.', tool: 'send_message' },
+  { ask: 'Send me the summary here when you have finished.', tool: 'send_message' },
   { ask: 'Remember that my passport expires in March 2028.', tool: 'memory' },
   { ask: 'Remind me every Monday at 8am to send the weekly report.', tool: 'mute' },
   { ask: 'Read the file notes.md in my workspace and summarize it.', tool: 'workspace_read' },
-  { ask: 'What does the pricing page on example.com say?', tool: 'site_read' },
+  {
+    ask: 'Open example.com in the browser and tell me what the pricing page says.',
+    tool: 'browser',
+  },
   { ask: 'Start a task to compare three laptop models and report back.', tool: 'task' },
-  { ask: 'Which of your tools can search my older conversations?', tool: 'mute' },
+  { ask: 'Search my older conversations for what I said about the Lisbon trip.', tool: 'memory' },
   { ask: 'What is 17 times 24?', tool: '' },
 ];
 

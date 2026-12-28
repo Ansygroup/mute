@@ -119,13 +119,17 @@ export function run(
       if (tee) process.stderr.write(value);
     });
     child.once('error', () => reject(new Error(`${basename(command)} could not start.`)));
-    child.once('close', (code) => {
+    child.once('close', (code, signal) => {
       clearTimeout(timer);
       clearTimeout(killTimer);
       if (expired || code !== 0)
         reject(
           Object.assign(
-            new Error(`${basename(command)} failed${expired ? ' (timed out)' : ` (${code})`}.`),
+            // A child killed by a signal reports code null, and "failed (null)" says nothing: when a
+            // packaged binary dies loading a native module, the signal is the whole diagnosis.
+            new Error(
+              `${basename(command)} failed${expired ? ' (timed out)' : signal ? ` (${signal})` : ` (${code})`}.`,
+            ),
             { diagnostic: (stdout + stderr).slice(-4096) },
           ),
         );

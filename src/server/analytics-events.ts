@@ -242,7 +242,7 @@ export const analyticsEvent = z.discriminatedUnion('event', [
               'skipped',
             ])
             .optional(),
-          waiting_reason: z.enum(['question', 'approval', 'credentials']).optional(),
+          waiting_reason: z.enum(['question', 'approval', 'credentials', 'model']).optional(),
           failure_reason: z.enum(['spending_limit', 'model', 'offline', 'unknown']).optional(),
           failure_class: z
             .enum([

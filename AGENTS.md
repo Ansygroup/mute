@@ -16,6 +16,8 @@ and a plausible file in any of them is wrong in a way no type check catches: rea
 | A provider, a port, or which implementation is chosen                             | Architecture, below: three lines and the whole rule                                  |
 | A Mute app folder                                                                 | [.agents/skills/create-mute-app/SKILL.md](.agents/skills/create-mute-app/SKILL.md)   |
 
+A test belongs to every area above, so it has no row of its own: before you add or change a case, or say one proves a fix, read [.agents/skills/mute-test-evidence/SKILL.md](.agents/skills/mute-test-evidence/SKILL.md), [.agents/skills/mute-one-fact/SKILL.md](.agents/skills/mute-one-fact/SKILL.md) and [.agents/skills/mute-test-isolation/SKILL.md](.agents/skills/mute-test-isolation/SKILL.md).
+
 The rest of this file is the rules every change follows, in every area.
 
 ## Rules
@@ -30,6 +32,7 @@ The rest of this file is the rules every change follows, in every area.
 - Errors state what failed and keep the service's specific reason, status and useful details. Never replace a specific cause with a generic warning or infer a billing problem from a quota or rate limit. Remove secrets before an error is shown or stored.
 - A name that travels between two processes - a request header, an environment variable, a URL scheme - is one name in two places. Rename both sides in the same change: `tests/wire-names.test.ts` fails when the old spelling and the new one are both live in the product's code, which is what a half-finished rename looks like.
 - Redact diagnostic reports and the logs behind them before they leave the owner's runtime. Send bounded technical values (fixed choices, counts, versions, error classes, status codes) in place of names, identifiers, paths, URLs and message content, and test that a private value stays out. Redaction is best effort, so the owner reviews a report before it is sent.
+- A deadline that exists to stop a hang must never cover a step that is the only way back to a working app: an update install, a repair or a migration runs unbounded, and a stall there is reported rather than killed. A quit that exits mid-install leaves a person with an app that does not open again and no way back.
 - Prefer deleting to patching ceremony. Fix a class of problem once where it is shared, not one case at a time. Breaking changes are fine; keep the code small.
 - Keep prototypes, internal research, plans, review notes and validation artifacts outside the repository.
 - Use synthetic data and disposable database schemas. Never reset the normal local database, and never call a live model, connected account or real recipient from a test.

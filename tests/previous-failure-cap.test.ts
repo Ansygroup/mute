@@ -30,3 +30,17 @@ test('the block is still marked as data, not instructions', () => {
   assert.match(previousFailureForRequest(REAL_413), /previous turn error/);
   assert.match(previousFailureForRequest(REAL_413), /not instructions/i);
 });
+
+test('a stop cause rides with the error it explains', () => {
+  const block = previousFailureForRequest(
+    'I stopped because the same call kept failing: Gmail failed 3 times in a row.',
+    'circles',
+  );
+  assert.match(block, /The same call kept failing in a row/);
+  assert.match(block, /Gmail failed 3 times/);
+});
+
+test('no cause leaves the block as it was', () => {
+  const block = previousFailureForRequest('The model request failed: refused.');
+  assert.doesNotMatch(block, /The same call kept failing/);
+});

@@ -50,12 +50,12 @@ and 60 minutes (`src/runtime/task-budget.ts`).
 Before: `sandbox-run.sh` had 2 tests, both about the default sandbox (writes persist, system is
 read-only, network off), and no way to narrow a task's reach.
 
-After: 6 tests in `tests/sandbox-limits.test.ts` run real bwrap and check the effect: a write
+After: 7 tests in `tests/sandbox-limits.test.ts`, 6 of them running real bwrap and checking the effect: a write
 outside the listed folder is blocked while a write inside it lands, a `../` path is refused with
 status 2, a TCP connect to a local listener fails with the network off and succeeds with
 `MUTE_SANDBOX_NETWORK=1`, a `sleep 20` command is killed at 1 second with exit 124 and never
 prints its last line, a non-numeric seconds value is refused, and the default still writes to the
-workspace root. The policy test adds the environment mapping: a task declaring only
+workspace root. The seventh is the policy test, and it now asserts what that path does not carry: the shared container gets no sandbox names at all, because nothing on it read them. It used to assert the environment mapping: a task declaring only
 `read_source` and `files` gets `MUTE_SANDBOX_NETWORK=0`, and a browsing task gets paths, network
 and seconds together. The typecheck over 701 files is clean.
 

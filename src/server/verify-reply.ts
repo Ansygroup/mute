@@ -1,3 +1,5 @@
+import { verifyReplyLocale } from '../shared/reply-locale.ts';
+
 export const MAX_EXTRA_ROUNDS = 2;
 
 export const CANNOT_VERIFY_REPLY =
@@ -27,6 +29,7 @@ export type ProblemKind =
   | 'wrong_count'
   | 'unsourced_name'
   | 'unperformable_promise'
+  | 'wrong_locale'
   | 'no_tool_result';
 
 export interface Problem {
@@ -42,6 +45,9 @@ export interface ToolResult {
 export interface VerifyInput {
   toolResults: ToolResult[];
   draft: string;
+  /** Locale the reply was requested in (e.g. `ar-EG`); a draft whose script
+   * clearly belongs to another locale is flagged. Omit to skip the check. */
+  requestedLocale?: string;
   extraRoundsUsed?: number;
   maxExtraRounds?: number;
 }
@@ -325,7 +331,11 @@ function nameWords(line: string): string[] {
   return out;
 }
 
-export function checkDraft(toolResults: ToolResult[], draft: string): Problem[] {
+export function checkDraft(
+  toolResults: ToolResult[],
+  draft: string,
+  requestedLocale?: string,
+): Problem[] {
   const problems: Problem[] = [];
   const toolText = toolResults.map((r) => toText(r.output)).join('\n');
   const vocab = new Set(words(toolText));
@@ -471,6 +481,20 @@ export function checkDraft(toolResults: ToolResult[], draft: string): Problem[] 
     }
   }
 
+  if (requestedLocale) {
+    const locale = verifyReplyLocale(draft, requestedLocale);
+    if (locale.verdict === 'mismatch') {
+      const dominant = Object.entries(locale.shares).sort((a, b) => b[1] - a[1])[0];
+      problems.push({
+        kind: 'wrong_locale',
+        detail:
+          `The reply was requested in ${requestedLocale} ` +
+          `(${locale.expectedScripts.join('/')} script) but is written in ` +
+          `${dominant?.[0] ?? 'another'} script. Rewrite it in the requested language.`,
+      });
+    }
+  }
+
   for (const re of PROMISE_PATTERNS) {
     const m = draft.match(re);
     if (m) {
@@ -488,7 +512,7 @@ export function checkDraft(toolResults: ToolResult[], draft: string): Problem[] 
 export function verifyReply(input: VerifyInput): VerifyResult {
   const max = input.maxExtraRounds ?? MAX_EXTRA_ROUNDS;
   const used = input.extraRoundsUsed ?? 0;
-  const problems = checkDraft(input.toolResults, input.draft);
+  const problems = checkDraft(input.toolResults, input.draft, input.requestedLocale);
   if (problems.length === 0) return { ok: true, problems, action: 'send' };
   if (used < max) {
     return {

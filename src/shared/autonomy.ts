@@ -10,6 +10,8 @@
  * The list is closed on purpose. A watcher, a prompt or a model cannot promote a tool into
  * unattended use; only an edit here can. Design: docs section 6, tickets A1 and A4.
  */
+import { commandApprovalAction } from './command-approval.ts';
+
 export type Autonomy = 'unattended' | 'owner' | 'never';
 
 /**
@@ -158,6 +160,15 @@ export function decideToolCall(request: ToolCallRequest): ToolCallDecision {
   const classification = classificationOf(request.tool);
   if (classification === 'unattended') return { allow: true };
   if (request.read === true && unattendedReads.has(request.tool)) return { allow: true };
+  /*
+   * A tool that is never run unattended is not run because the owner set the work up either.
+   * A scheduled turn carries his intention, not his presence: measured 2026-12-26, a scheduled
+   * turn reached pay past this function with no card, and only pay's own argument check stopped
+   * it. This refuses more and allows nothing more, and interactive turns are untouched - the
+   * owner is there, and pay and sign_in are why those tools exist.
+   */
+  if (classification === 'never' && request.turnKind === 'owner-scheduled')
+    return no(`"${request.tool}" needs the owner present and will not run unattended.`);
   // The owner is behind an interactive or an owner-scheduled turn; nothing else runs there freely.
   if (request.turnKind === 'interactive' || request.turnKind === 'owner-scheduled')
     return { allow: true };
@@ -272,6 +283,16 @@ export function approvalCardText(card: ApprovalCard): string {
   // Said once, on the cards that earn it: a warning on every card is decoration, and decoration is
   // what people learn to click through.
   const undone = card.irreversible ? ' This cannot be undone.' : '';
+  /*
+   * A command is named by its line, not by the tool that runs it. The owner is approving a command
+   * line, and the tool's name is Mute's own vocabulary, not his: a card that says it is asking to
+   * use a tool has asked him to approve a word. The line is the whole of what he is deciding on, so
+   * it is quoted here rather than left to the payload sentence, which clips what it shows.
+   */
+  if (card.tool === commandApprovalAction) {
+    const command = card.target.trim();
+    return `Mute wants to run this command: ${command}${undone}${asked} It can do that until ${until}. If you refuse, nothing runs.`;
+  }
   return `Mute wants to use ${card.tool} on ${card.target}.${payload}${undone}${asked} It can do that until ${until}. If you refuse, nothing runs.`;
 }
 

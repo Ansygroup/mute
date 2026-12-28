@@ -8,11 +8,12 @@
 // it. Both halves are here because either one alone is half a fix.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { pastWelcome, shouldOpenChatWindow } from '../main/startup-gate.mjs';
+import { pastWelcome, shouldOpenChatWindow, welcomeTransferStep } from '../main/startup-gate.mjs';
 
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const serving = {
@@ -108,4 +109,74 @@ test('the engine becoming ready opens the window the gate held back', async () =
   assert.ok(rescue > -1, 'preparation asks the same question the gate asks');
   assert.ok(open > rescue, 'preparation opens the window under that condition');
   assert.ok(ready < open, 'and only after the engine is ready, or the gate would refuse it');
+});
+
+// The handoff out of Welcome has two halves arriving in the same second on a first install: the
+// person's Get started reaching disk, and the engine finishing its preparation. Either can win, and
+// the 0.10.28 release showed what losing looks like - the window stayed on "Mute is running on your
+// computer." with no onward control. Both orders are asserted here because a fix that only handles
+// the one that happens to be faster is not a fix.
+const welcomeHalf = {
+  enginePreferencesReady: true,
+  onboardingCompleted: false,
+  welcomePassed: false,
+};
+
+test('engine ready before the choice is saved waits, then transfers when the save lands', () => {
+  assert.equal(
+    welcomeTransferStep({ ...welcomeHalf, welcomeContinued: false }),
+    'wait',
+    'the engine is up but the choice is not on disk yet',
+  );
+  assert.equal(
+    welcomeTransferStep({ ...welcomeHalf, welcomeContinued: true }),
+    'transfer',
+    'the save is the second arrival, and it asks the same question',
+  );
+});
+
+test('the choice saved before the engine is ready waits, then transfers when the engine is up', () => {
+  assert.equal(
+    welcomeTransferStep({ ...welcomeHalf, enginePreferencesReady: false, welcomeContinued: true }),
+    'wait',
+    'the choice is on disk but the engine is not serving yet',
+  );
+  assert.equal(
+    welcomeTransferStep({ ...welcomeHalf, welcomeContinued: true }),
+    'transfer',
+    'the engine is the second arrival, and it asks the same question',
+  );
+});
+
+test('a handoff that already happened is not run twice', () => {
+  assert.equal(
+    welcomeTransferStep({ ...welcomeHalf, welcomeContinued: true, welcomePassed: true }),
+    'done',
+  );
+  assert.equal(
+    welcomeTransferStep({ ...welcomeHalf, welcomeContinued: true, onboardingCompleted: true }),
+    'done',
+  );
+});
+
+// The tests above prove the decision table; none of them can prove that both arrivals ask the
+// question. A regression that deletes the save-side call leaves every test above green and puts a
+// first install back on the dead screen, which is the failure 0.10.28 shipped, so the two call sites
+// are asserted by name in the main process rather than assumed from the unit.
+test('both arrivals ask the handoff question', () => {
+  const source = readFileSync(join(desktop, 'main', 'main.mjs'), 'utf8');
+  const body = (name) => {
+    const at = source.indexOf(`async function ${name}(`);
+    assert.ok(at >= 0, `${name} is in the main process`);
+    const next = source.indexOf('\nasync function ', at + 1);
+    return source.slice(at, next === -1 ? source.length : next);
+  };
+  assert.match(
+    body('finishEnginePreparation'),
+    /transferWelcome\(\)/,
+    'the engine asks when it finishes preparing',
+  );
+  const save = body('saveRendererSettings');
+  assert.match(save, /welcome\?\.continued === true/, 'the save side asks for a continued choice');
+  assert.match(save, /transferWelcome\(\)/, 'and asks the handoff question when it lands second');
 });
