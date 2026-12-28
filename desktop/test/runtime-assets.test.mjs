@@ -5382,7 +5382,28 @@ test('the computer starts without PostgreSQL unless a data move is pending, a fa
         (error) => ({ error }),
       );
       if (outcome === 'aborted') {
-        await waiting;
+        /*
+         * The browser exec below is what resolves `waiting`, and when the setup path never reaches
+         * that exec this line waits until the job's timeout kills the run rather than failing:
+         * run 51803284877 on #1478 printed the three outcomes above, then sat for 24m54s and was
+         * cancelled at check-desktop's 25-minute ceiling. A wait with no bound cannot tell a slow
+         * setup from one that never got there, so this one fails with the reason instead.
+         */
+        let bound;
+        await Promise.race([
+          waiting,
+          new Promise((_, reject) => {
+            bound = setTimeout(
+              () =>
+                reject(
+                  new Error(
+                    'the browser exec this outcome cancels was never reached, so the setup it aborts never started',
+                  ),
+                ),
+              10_000,
+            );
+          }),
+        ]).finally(() => clearTimeout(bound));
         signal.abort(new Error('Synthetic setup cancelled'));
       }
       const { runtime, error } = await result;
