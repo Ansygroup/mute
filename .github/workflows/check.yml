@@ -477,7 +477,11 @@ jobs:
           #
           # The lookup fails closed. If the run list cannot be read the rollup cannot tell a
           # superseded run from a timed-out one, and the silent failure mode is the one this change
-          # exists to close, so it says so and treats the cancellation as real.
+          # exists to close, so it says so and treats the cancellation as real. Both requests are
+          # bounded: an unbounded one would hold the rollup open until the job's own timeout killed
+          # it, and a job killed at its timeout is the very thing this change stops counting as
+          # neutral. A timeout exits non-zero, the value comes back empty, the warning prints and
+          # the gate fails closed, which is the behaviour chosen here.
           SUPERSEDED=false
           # Only another run of THIS workflow can supersede this one, and it has to be found by the
           # commit the runs are keyed on. On a pull_request event github.sha is the merge commit,
@@ -489,13 +493,13 @@ jobs:
           # check: 646d15afa -> DevSkim 52325092493 against check 52325092286; 3f1deb3d4 -> gates
           # 52325015922 against 52320119317; 84a6cb04d -> gates 52328526840 against 51987387920;
           # 207dda759 -> gates 52319681765 against 52312798331.
-          WORKFLOW=$(curl -sf -H "Authorization: Bearer $GH_TOKEN" \
+          WORKFLOW=$(curl -sf --max-time 10 --retry 2 --retry-connrefused -H "Authorization: Bearer $GH_TOKEN" \
             "https://api.github.com/repos/$REPO/actions/runs/$RUN_ID" \
             | jq -r '.workflow_id // empty') || WORKFLOW=''
           if [ -z "$WORKFLOW" ]; then
             echo "::warning::could not read this run's workflow, so a cancelled dependency here counts as a failure"
           else
-            newest=$(curl -sf -H "Authorization: Bearer $GH_TOKEN" \
+            newest=$(curl -sf --max-time 10 --retry 2 --retry-connrefused -H "Authorization: Bearer $GH_TOKEN" \
               "https://api.github.com/repos/$REPO/actions/workflows/$WORKFLOW/runs?head_sha=$SHA&per_page=1" \
               | jq -r '.workflow_runs[0].id // empty') || newest=''
             if [ -z "$newest" ]; then
