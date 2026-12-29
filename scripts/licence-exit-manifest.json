@@ -1,0 +1,503 @@
+{
+  "dependencyLicences": {
+    "@audio/decode-mp3": {
+      "evidence": "installed manifest node_modules/@audio/decode-mp3/package.json license field, version 1.3.1, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@audio/decode-opus": {
+      "evidence": "installed manifest node_modules/@audio/decode-opus/package.json license field, version 1.3.3, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@audio/decode-vorbis": {
+      "evidence": "installed manifest node_modules/@audio/decode-vorbis/package.json license field, version 1.3.4, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@audio/decode-wav": {
+      "evidence": "installed manifest node_modules/@audio/decode-wav/package.json license field, version 2.0.0, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@audio/decode-webm": {
+      "evidence": "installed manifest node_modules/@audio/decode-webm/package.json license field, version 1.6.1, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@composio/client": {
+      "evidence": "installed manifest node_modules/@composio/client/package.json license field, version 2.1.33, read 2026-12-25",
+      "licence": "Apache-2.0"
+    },
+    "@composio/core": {
+      "evidence": "installed manifest node_modules/@composio/core/package.json license field, version 0.30.0, read 2026-12-25",
+      "licence": "ISC"
+    },
+    "@e965/xlsx": {
+      "evidence": "installed manifest node_modules/@e965/xlsx/package.json license field, version 0.20.3, read 2026-12-25",
+      "licence": "Apache-2.0"
+    },
+    "@earendil-works/pi-ai": {
+      "evidence": "installed manifest node_modules/@earendil-works/pi-ai/package.json license field, version 1.8.0, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@earendil-works/pi-coding-agent": {
+      "evidence": "installed manifest node_modules/@earendil-works/pi-coding-agent/package.json license field, version 1.8.0, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@electron/fuses": {
+      "evidence": "installed manifest desktop/node_modules/@electron/fuses/package.json license field, version 2.1.3, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@electron/osx-sign": {
+      "evidence": "installed manifest desktop/node_modules/@electron/osx-sign/package.json license field, version 2.7.1, read 2026-12-25",
+      "licence": "BSD-2-Clause"
+    },
+    "@electron/packager": {
+      "evidence": "installed manifest desktop/node_modules/@electron/packager/package.json license field, version 20.3.0, read 2026-12-25",
+      "licence": "BSD-2-Clause"
+    },
+    "@fastify/rate-limit": {
+      "evidence": "installed manifest node_modules/@fastify/rate-limit/package.json license field, version 11.3.0, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@fastify/static": {
+      "evidence": "installed manifest node_modules/@fastify/static/package.json license field, version 10.1.12, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@huggingface/transformers": {
+      "evidence": "installed manifest node_modules/@huggingface/transformers/package.json license field, version 4.3.2, read 2026-12-25",
+      "licence": "Apache-2.0"
+    },
+    "@napi-rs/canvas": {
+      "evidence": "installed manifest node_modules/@napi-rs/canvas/package.json license field, version 1.1.1, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@radix-ui/react-dialog": {
+      "evidence": "installed manifest node_modules/@radix-ui/react-dialog/package.json license field, version 1.3.1, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@radix-ui/react-popover": {
+      "evidence": "installed manifest node_modules/@radix-ui/react-popover/package.json license field, version 1.3.1, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@radix-ui/react-slot": {
+      "evidence": "installed manifest node_modules/@radix-ui/react-slot/package.json license field, version 1.5.0, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@sinclair/typebox": {
+      "evidence": "installed manifest node_modules/@sinclair/typebox/package.json license field, version 0.34.52, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@tailwindcss/vite": {
+      "evidence": "installed manifest node_modules/@tailwindcss/vite/package.json license field, version 4.3.5, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@tiptap/core": {
+      "evidence": "installed manifest node_modules/@tiptap/core/package.json license field, version 3.35.1, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@tiptap/extension-placeholder": {
+      "evidence": "installed manifest node_modules/@tiptap/extension-placeholder/package.json license field, version 3.35.1, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@tiptap/extension-table": {
+      "evidence": "installed manifest node_modules/@tiptap/extension-table/package.json license field, version 3.35.1, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@tiptap/extension-task-item": {
+      "evidence": "installed manifest node_modules/@tiptap/extension-task-item/package.json license field, version 3.35.1, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@tiptap/extension-task-list": {
+      "evidence": "installed manifest node_modules/@tiptap/extension-task-list/package.json license field, version 3.35.1, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@tiptap/extension-underline": {
+      "evidence": "installed manifest node_modules/@tiptap/extension-underline/package.json license field, version 3.35.1, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@tiptap/pm": {
+      "evidence": "installed manifest node_modules/@tiptap/pm/package.json license field, version 3.35.1, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@tiptap/react": {
+      "evidence": "installed manifest node_modules/@tiptap/react/package.json license field, version 3.35.1, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@tiptap/starter-kit": {
+      "evidence": "installed manifest node_modules/@tiptap/starter-kit/package.json license field, version 3.35.1, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@types/hast": {
+      "evidence": "installed manifest node_modules/@types/hast/package.json license field, version 3.0.5, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@types/jsdom": {
+      "evidence": "installed manifest node_modules/@types/jsdom/package.json license field, version 30.0.0, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@types/mdast": {
+      "evidence": "installed manifest node_modules/@types/mdast/package.json license field, version 4.0.4, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@types/pg": {
+      "evidence": "installed manifest node_modules/@types/pg/package.json license field, version 8.23.1, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@types/react-dom": {
+      "evidence": "installed manifest node_modules/@types/react-dom/package.json license field, version 19.3.0, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "@whiskeysockets/baileys": {
+      "evidence": "installed manifest node_modules/@whiskeysockets/baileys/package.json license field, version 7.0.0-rc14, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "agent-browser": {
+      "evidence": "installed manifest node_modules/agent-browser/package.json license field, version 0.43.0, read 2026-12-25",
+      "licence": "Apache-2.0"
+    },
+    "agent-desktop": {
+      "evidence": "installed manifest desktop/node_modules/agent-desktop/package.json license field, version 1.3.1, read 2026-12-25",
+      "licence": "Apache-2.0"
+    },
+    "api-anything": {
+      "evidence": "installed manifest node_modules/api-anything/package.json license field, version 0.7.0, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "bun": {
+      "evidence": "installed manifest node_modules/bun/package.json license field, version 1.4.5, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "class-variance-authority": {
+      "evidence": "installed manifest node_modules/class-variance-authority/package.json license field, version 0.7.1, read 2026-12-25",
+      "licence": "Apache-2.0"
+    },
+    "clsx": {
+      "evidence": "installed manifest node_modules/clsx/package.json license field, version 2.1.1, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "dotenv": {
+      "evidence": "installed manifest node_modules/dotenv/package.json license field, version 18.0.10, read 2026-12-25",
+      "licence": "BSD-2-Clause"
+    },
+    "electron": {
+      "evidence": "installed manifest desktop/node_modules/electron/package.json license field, version 44.9.3, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "emoji-picker-react": {
+      "evidence": "installed manifest node_modules/emoji-picker-react/package.json license field, version 5.1.4, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "esbuild": {
+      "evidence": "installed manifest node_modules/esbuild/package.json license field, version 0.28.2, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "fast-check": {
+      "evidence": "installed manifest node_modules/fast-check/package.json license field, version 5.0.1, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "fflate": {
+      "evidence": "installed manifest node_modules/fflate/package.json license field, version 0.8.3, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "jose": {
+      "evidence": "installed manifest node_modules/jose/package.json license field, version 6.2.18, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "jsdom": {
+      "evidence": "installed manifest node_modules/jsdom/package.json license field, version 31.0.1, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "lefthook": {
+      "evidence": "installed manifest node_modules/lefthook/package.json license field, version 2.2.2, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "libphonenumber-js": {
+      "evidence": "installed manifest node_modules/libphonenumber-js/package.json license field, version 1.13.18, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "linkify-it": {
+      "evidence": "installed manifest node_modules/linkify-it/package.json license field, version 6.1.0, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "lottie-web": {
+      "evidence": "installed manifest node_modules/lottie-web/package.json license field, version 5.13.0, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "mammoth": {
+      "evidence": "installed manifest node_modules/mammoth/package.json license field, version 1.13.0, read 2026-12-25",
+      "licence": "BSD-2-Clause"
+    },
+    "onnxruntime-web": {
+      "evidence": "installed manifest node_modules/onnxruntime-web/package.json license field, version 1.31.0-dev.20260914-8d85527a0, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "oxlint": {
+      "evidence": "installed manifest node_modules/oxlint/package.json license field, version 1.96.0, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "parse5": {
+      "evidence": "installed manifest node_modules/parse5/package.json license field, version 8.1.1, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "pdfjs-dist": {
+      "evidence": "installed manifest node_modules/pdfjs-dist/package.json license field, version 6.4.299, read 2026-12-25",
+      "licence": "Apache-2.0"
+    },
+    "pg": {
+      "evidence": "installed manifest node_modules/pg/package.json license field, version 8.23.1, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "pg-boss": {
+      "evidence": "installed manifest node_modules/pg-boss/package.json license field, version 12.38.2, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "pg-copy-streams": {
+      "evidence": "installed manifest node_modules/pg-copy-streams/package.json license field, version 7.0.0, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "pi-web-access": {
+      "evidence": "installed manifest node_modules/pi-web-access/package.json license field, version 0.48.0, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "posthog-js": {
+      "evidence": "installed manifest node_modules/posthog-js/package.json license field, version 1.453.0, read 2026-12-25",
+      "licence": "(Apache-2.0 AND MIT)"
+    },
+    "posthog-node": {
+      "evidence": "installed manifest node_modules/posthog-node/package.json license field, version 5.71.0, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "prettier": {
+      "evidence": "installed manifest node_modules/prettier/package.json license field, version 3.10.2, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "qrcode.react": {
+      "evidence": "installed manifest node_modules/qrcode.react/package.json license field, version 4.2.0, read 2026-12-25",
+      "licence": "ISC"
+    },
+    "react": {
+      "evidence": "installed manifest node_modules/react/package.json license field, version 19.3.1, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "react-dom": {
+      "evidence": "installed manifest node_modules/react-dom/package.json license field, version 19.3.1, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "react-markdown": {
+      "evidence": "installed manifest node_modules/react-markdown/package.json license field, version 10.1.0, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "rehype-raw": {
+      "evidence": "installed manifest node_modules/rehype-raw/package.json license field, version 7.0.0, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "rehype-sanitize": {
+      "evidence": "installed manifest node_modules/rehype-sanitize/package.json license field, version 6.0.0, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "remark-gfm": {
+      "evidence": "installed manifest node_modules/remark-gfm/package.json license field, version 4.0.1, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "remark-inline-links": {
+      "evidence": "installed manifest node_modules/remark-inline-links/package.json license field, version 7.0.0, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "remark-parse": {
+      "evidence": "installed manifest node_modules/remark-parse/package.json license field, version 11.0.0, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "remark-rehype": {
+      "evidence": "installed manifest node_modules/remark-rehype/package.json license field, version 11.1.2, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "remark-stringify": {
+      "evidence": "installed manifest node_modules/remark-stringify/package.json license field, version 11.0.0, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "sherpa-onnx-node": {
+      "evidence": "installed manifest node_modules/sherpa-onnx-node/package.json license field, version 2.0.4, read 2026-12-25",
+      "licence": "Apache-2.0"
+    },
+    "shiki": {
+      "evidence": "installed manifest node_modules/shiki/package.json license field, version 4.5.0, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "tailwindcss": {
+      "evidence": "installed manifest node_modules/tailwindcss/package.json license field, version 4.3.5, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "tldts": {
+      "evidence": "installed manifest node_modules/tldts/package.json license field, version 7.5.5, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "typebox": {
+      "evidence": "installed manifest node_modules/typebox/package.json license field, version 1.4.4, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "typescript": {
+      "evidence": "installed manifest node_modules/typescript/package.json license field, version 6.0.3, read 2026-12-25",
+      "licence": "Apache-2.0"
+    },
+    "unified": {
+      "evidence": "installed manifest node_modules/unified/package.json license field, version 11.0.5, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "unist-util-visit": {
+      "evidence": "installed manifest node_modules/unist-util-visit/package.json license field, version 5.2.0, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "vite": {
+      "evidence": "installed manifest node_modules/vite/package.json license field, version 8.3.7, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "vitest": {
+      "evidence": "installed manifest node_modules/vitest/package.json license field, version 5.1.2, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "vosk-koffi": {
+      "evidence": "installed manifest node_modules/vosk-koffi/package.json license field, version 1.1.1, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "wawoff2": {
+      "evidence": "installed manifest node_modules/wawoff2/package.json license field, version 2.0.1, read 2026-12-25",
+      "licence": "MIT"
+    },
+    "yaml": {
+      "evidence": "installed manifest node_modules/yaml/package.json license field, version 2.9.1, read 2026-12-25",
+      "licence": "ISC"
+    },
+    "zod": {
+      "evidence": "installed manifest node_modules/zod/package.json license field, version 4.6.7, read 2026-12-25",
+      "licence": "MIT"
+    }
+  },
+  "note": "Seeded 2026-12-25 from evidence already in the tree (UPSTREAM.md, THIRD-PARTY-NOTICES.md) and the sprint-19 detach inventory. Everything not listed here is unknown on purpose: provenance is recorded with evidence, never inferred from a name or directory. A path leaves unknown only when a rule names its source, licence, evidence and remaining obligation. Notices stay until the derived code or dependency they cover is actually gone; deleting a notice is not an exit. dependencyLicences seeded 2026-12-25 only where the installed package manifest license field was read locally (92 of 120 declared after sprint-32 live re-verification against main 90ba94a0: 18 seeded records whose evidence version no longer satisfies the declared range on that main were removed and return to unknown, fail-closed, until their installed manifest license field is re-read at the new version; the 10 docs/ dependencies are not installed locally and stay unknown, fail-closed). A seeded licence records the obligation; it does not remove it.",
+  "rules": [
+    {
+      "class": "derived-base",
+      "evidence": "UPSTREAM.md: Mute is a modified version of n8n-io/nod, fork point 4178ac0f; this file is the upstream Apache-2.0 text",
+      "licence": "Apache-2.0",
+      "obligation": "keep the licence text, copyright and NOTICE attribution verbatim while any derived code remains",
+      "path": "LICENSES/Apache-2.0.txt",
+      "source": "n8n-io/nod (Nod), Copyright 2026 n8n GmbH"
+    },
+    {
+      "class": "derived-base",
+      "evidence": "file itself: upstream NOTICE reproduced verbatim plus the modified-version record",
+      "licence": "Apache-2.0",
+      "obligation": "keep verbatim while any derived code remains; record modifications here",
+      "path": "THIRD-PARTY-NOTICES.md",
+      "source": "n8n-io/nod (Nod), Copyright 2026 n8n GmbH"
+    },
+    {
+      "class": "derived-base",
+      "evidence": "file itself: records the upstream repository, fork point and what changed",
+      "licence": "Apache-2.0",
+      "obligation": "keep as the provenance record while any derived code remains",
+      "path": "UPSTREAM.md",
+      "source": "n8n-io/nod (Nod), Copyright 2026 n8n GmbH"
+    },
+    {
+      "class": "derived-base",
+      "evidence": "scripts/nod-sweep.mjs requiredFiles: the README must keep the upstream name and attribution",
+      "licence": "Apache-2.0",
+      "obligation": "keep upstream attribution while any derived code remains",
+      "path": "README.md",
+      "source": "n8n-io/nod (Nod), Copyright 2026 n8n GmbH"
+    },
+    {
+      "class": "derived-base",
+      "evidence": "scripts/nod-sweep.mjs requiredFiles: the upstream changelog",
+      "licence": "Apache-2.0",
+      "obligation": "keep upstream attribution while any derived code remains",
+      "path": "desktop/CHANGELOG.md",
+      "source": "n8n-io/nod (Nod), Copyright 2026 n8n GmbH"
+    },
+    {
+      "class": "derived-base",
+      "evidence": "scripts/nod-sweep.mjs requiredFiles: provenance documentation",
+      "licence": "Apache-2.0",
+      "obligation": "keep as provenance record while any derived code remains",
+      "path": "docs/upstream.md",
+      "source": "n8n-io/nod (Nod), Copyright 2026 n8n GmbH"
+    },
+    {
+      "class": "derived-base",
+      "evidence": "scripts/nod-sweep.mjs requiredFiles: provenance documentation",
+      "licence": "Apache-2.0",
+      "obligation": "keep as provenance record while any derived code remains",
+      "path": "docs/upstream-sync.md",
+      "source": "n8n-io/nod (Nod), Copyright 2026 n8n GmbH"
+    },
+    {
+      "class": "third-party-dependency",
+      "evidence": "THIRD-PARTY-NOTICES.md: offline speech recognition section",
+      "licence": "MIT",
+      "obligation": "keep the MIT text and copyright notice while the runtime is distributed",
+      "path": "LICENSES/ONNXRuntime-MIT.txt",
+      "source": "Microsoft ONNX Runtime (via Sherpa-ONNX platform package)"
+    },
+    {
+      "class": "third-party-dependency",
+      "evidence": "THIRD-PARTY-NOTICES.md: offline speech recognition section",
+      "licence": "MIT",
+      "obligation": "keep the MIT text and copyright notice while the model is offered",
+      "path": "LICENSES/Whisper-MIT.txt",
+      "source": "OpenAI Whisper Base model and tokenizer (optional first-use download)"
+    },
+    {
+      "class": "third-party-dependency",
+      "evidence": "THIRD-PARTY-NOTICES.md NOTICE, verbatim: schemas in src/server/agent-plugins/ are distributed under Apache-2.0",
+      "licence": "Apache-2.0",
+      "obligation": "keep Apache-2.0 attribution and state changes while the schemas remain",
+      "path": "src/server/agent-plugins/mcp.schema.json",
+      "source": "Agent Plugins 1.0.0 JSON Schemas (agentplugins/agent-plugins-spec)"
+    },
+    {
+      "class": "third-party-dependency",
+      "evidence": "THIRD-PARTY-NOTICES.md NOTICE, verbatim: schemas in src/server/agent-plugins/ are distributed under Apache-2.0",
+      "licence": "Apache-2.0",
+      "obligation": "keep Apache-2.0 attribution and state changes while the schemas remain",
+      "path": "src/server/agent-plugins/plugin.schema.json",
+      "source": "Agent Plugins 1.0.0 JSON Schemas (agentplugins/agent-plugins-spec)"
+    },
+    {
+      "class": "third-party-dependency",
+      "evidence": "THIRD-PARTY-NOTICES.md NOTICE, verbatim: distributed under CC BY 4.0",
+      "licence": "CC BY 4.0",
+      "obligation": "keep attribution and indicate changes while the adaptation remains",
+      "path": "src/runtime/skills/unslop/SKILL.md",
+      "source": "unslop design skill, Damir Sokolovsky (@heydamir), condensed adaptation"
+    },
+    {
+      "class": "third-party-dependency",
+      "evidence": "THIRD-PARTY-NOTICES.md NOTICE, verbatim: reach app installs api-anything under MIT; see this file",
+      "licence": "MIT",
+      "obligation": "keep the MIT notice while the reach app installs api-anything",
+      "path": "src/apps/reach/THIRD_PARTY.md",
+      "source": "api-anything (goodnight000/api-anything), Copyright (c) 2026 Tianjun Zheng, installed by the reach app"
+    },
+    {
+      "class": "own",
+      "evidence": "added by the licence-exit inventory batch; no upstream or third-party text copied",
+      "licence": "project licence as declared in package.json",
+      "obligation": "none beyond the project licence",
+      "path": "scripts/licence-exit-inventory.mjs",
+      "source": "Mute project, original code written for the licence-exit inventory"
+    },
+    {
+      "class": "own",
+      "evidence": "added by the licence-exit inventory batch; records evidence, copies no licence text",
+      "licence": "project licence as declared in package.json",
+      "obligation": "none beyond the project licence; keep evidence strings accurate",
+      "path": "scripts/licence-exit-manifest.json",
+      "source": "Mute project, original manifest data seeded from UPSTREAM.md and THIRD-PARTY-NOTICES.md evidence"
+    },
+    {
+      "class": "own",
+      "evidence": "added by the licence-exit inventory batch; fixtures are synthetic",
+      "licence": "project licence as declared in package.json",
+      "obligation": "none beyond the project licence",
+      "path": "tests/licence-exit-inventory.test.ts",
+      "source": "Mute project, original tests with synthetic fixtures"
+    }
+  ]
+}

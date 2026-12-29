@@ -816,6 +816,16 @@
     "reason": "data path on the user machine or in the workspace: needs a migration"
   },
   {
+    "path": "scripts/licence-exit-inventory.mjs",
+    "count": 2,
+    "reason": "provenance inventory: names the upstream base it classifies derived files against and the sweep script whose required-files list it cites as evidence; renaming either would falsify the classification evidence"
+  },
+  {
+    "path": "scripts/licence-exit-manifest.json",
+    "count": 19,
+    "reason": "provenance manifest: source and evidence strings name the upstream base and the sweep script for the required licence/provenance files; the names are the evidence the inventory fails closed without"
+  },
+  {
     "path": "scripts/local-database.ts",
     "count": 9,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+2 other)"
