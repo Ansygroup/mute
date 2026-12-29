@@ -1258,7 +1258,10 @@ try {
   // The check only rejected a reply that started with error or failed.
   const failureText =
     /The reply failed and your message was not answered|Every provider Mute can use is busy|Change the model or check its connection|The model tried to use a tool this request does not offer|The connection Mute used is not set up correctly|Mute cannot reach its model/i;
-  if (failureText.test(reply))
+  // A saturated provider is the one outcome above that neither passes nor fails, and this line is
+  // where that decision was being undone: the busy sentence is in the list above, so the run reddened
+  // three lines after saying it would not. The other two sentences still redden.
+  if (replyOutcome !== 'provider busy' && failureText.test(reply))
     fail(`the first reply was the app's own failure text, not an answer: ${reply.slice(0, 300)}`);
   if (/^\s*(error|failed|the reply failed)/i.test(reply))
     fail(`the first reply was a failure line: ${reply}`);
