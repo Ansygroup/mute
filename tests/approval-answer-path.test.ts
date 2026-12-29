@@ -42,7 +42,8 @@ test(
       await admin.end();
     });
     await db.initializeDatabase();
-    await thread.boss.start();
+    // initializeThreads starts the queue and creates it; boss.start() alone leaves it missing.
+    await thread.initializeThreads();
 
     const ownerId = 'local-development';
     const threadId = randomUUID();
@@ -59,15 +60,15 @@ test(
       async () => 'Mute wants to send the saved draft.',
     );
 
-    const args = { to: 'owner@example.test', subject: 'Synthetic draft' };
+    const args = { action: 'remember', text: 'Synthetic note' };
     const card = await raiseToolApproval({
       pool: db.pool,
       ownerId,
       threadId,
       turnId: null,
       initiativeId: null,
-      action: 'gmail_send_email',
-      target: 'gmail',
+      action: 'memory',
+      target: 'memory',
       args,
       timeZone: 'UTC',
       ttlMinutes: 30,
@@ -138,8 +139,8 @@ test(
       threadId,
       turnId: boundTurn,
       initiativeId: null,
-      action: 'gmail_send_email',
-      target: 'gmail',
+      action: 'memory',
+      target: 'memory',
       args,
       timeZone: 'UTC',
       ttlMinutes: 30,
@@ -167,5 +168,99 @@ test(
     assert.equal(resumedTurn.source, 'resume');
     assert.equal(resumedTurn.session_id, sessionId);
     assert.equal(resumedTurn.parent_turn_id, boundTurn);
+
+    /*
+     * The other half of the same rule, on a card that also has no turn behind it: an action that
+     * cannot be undone is answered by the button. The click has to start a turn, which is the same
+     * null-turn proof the word makes above.
+     */
+    const buttonArgs = { to: 'owner@example.test', subject: 'Synthetic draft' };
+    const buttonCard = await raiseToolApproval({
+      pool: db.pool,
+      ownerId,
+      threadId,
+      turnId: null,
+      initiativeId: null,
+      action: 'gmail_send_email',
+      target: 'gmail',
+      args: buttonArgs,
+      timeZone: 'UTC',
+      ttlMinutes: 30,
+    });
+    const clicked = await transaction(
+      (client) =>
+        approvals.chat.accept(client, {
+          text: 'Send it',
+          channel: 'web',
+          threadId,
+          replyToMessageId: buttonCard.messageId,
+          clientMessageId: randomUUID(),
+          clicked: true,
+          answer: { approvalId: buttonCard.id, approved: true },
+        }),
+      db.pool,
+    );
+    if (!clicked || !('turnId' in clicked)) assert.fail('the button starts a turn');
+    const clickedTurn = (
+      await db.pool.query<{ source: string; background: boolean; parent_turn_id: string | null }>(
+        'SELECT source,background,parent_turn_id FROM turns WHERE id=$1',
+        [clicked.turnId],
+      )
+    ).rows[0]!;
+    assert.equal(clickedTurn.source, 'resume');
+    assert.equal(clickedTurn.background, true);
+    assert.equal(clickedTurn.parent_turn_id, null);
+    await db.pool.query("UPDATE turns SET status='running' WHERE id=$1", [clicked.turnId]);
+    const clickedOutcome = await approvals.executeConfirmed(
+      clicked.turnId,
+      new AbortController().signal,
+    );
+    assert.ok(clickedOutcome, 'the clicked row runs even though it has no turn of its own');
+    assert.equal(executed.length, 2);
+    assert.deepEqual(executed[1]!.args, buttonArgs);
+
+    /*
+     * And the refusal beside it: a word does not answer a card for an action that cannot be
+     * undone. No turn starts, nothing runs, and the card is still waiting for the button.
+     */
+    const wordCard = await raiseToolApproval({
+      pool: db.pool,
+      ownerId,
+      threadId,
+      turnId: null,
+      initiativeId: null,
+      action: 'gmail_send_email',
+      target: 'gmail',
+      args: buttonArgs,
+      timeZone: 'UTC',
+      ttlMinutes: 30,
+    });
+    const wordReply = {
+      text: 'Yes',
+      channel: 'web',
+      threadId,
+      replyToMessageId: wordCard.messageId,
+      clientMessageId: randomUUID(),
+    };
+    const wordAnswer = await approvals.chat.answer(wordReply);
+    assert.ok(wordAnswer, 'the reply is matched to the card that has no turn');
+    const refused = await transaction(
+      (client) => approvals.chat.accept(client, { ...wordReply, answer: wordAnswer }),
+      db.pool,
+    );
+    assert.equal(refused, undefined, 'a word is not an answer to an action that cannot be undone');
+    const said = (
+      await db.pool.query<{ n: number }>(
+        "SELECT count(*)::int AS n FROM messages WHERE thread_id=$1 AND role='assistant' AND text LIKE '%needs the button%'",
+        [threadId],
+      )
+    ).rows[0]!;
+    assert.equal(said.n, 1, 'the owner is told why, once');
+    assert.equal(
+      (await db.pool.query('SELECT status FROM approvals WHERE id=$1', [wordCard.id])).rows[0]
+        .status,
+      'pending',
+    );
+    assert.equal(executed.length, 2, 'nothing ran for the refused word');
   },
 );
