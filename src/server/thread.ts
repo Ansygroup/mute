@@ -125,7 +125,7 @@ import {
 import { spendingLimitReached, spendingLimitText } from './ledger.ts';
 import type { ExecutionEvent } from '../shared/execution.ts';
 import { modelProviderNames, type ModelSelection, type WorkKind } from '../shared/models.ts';
-import { lockKey } from './locks.ts';
+import { LockBusyError, lockKey, withLockRetry } from './locks.ts';
 import { redactSecretText } from './redaction.ts';
 import {
   backgroundBoundarySql,
@@ -2524,6 +2524,18 @@ export async function startThreadWorkers(dependencies: ThreadDependencies) {
 export type DrainLane = 'owner' | 'initiative';
 
 export async function claimTurns(threadId: string, lane: DrainLane = 'owner') {
+  try {
+    return await withLockRetry(() => claimTurnsOnce(threadId, lane));
+  } catch (error) {
+    // A claim that could not get the thread lock in three tries is a thread whose queue has
+    // stopped moving, and the log is the only place that says so: the job that called this fails
+    // and is retried, and nothing else in the process is watching this lock.
+    if (error instanceof LockBusyError) logFailure('thread_claim_stuck', error, { threadId });
+    throw error;
+  }
+}
+
+async function claimTurnsOnce(threadId: string, lane: DrainLane) {
   return transaction(async (client) => {
     if ((await lockThread(client)).id !== threadId) return [];
     const busy = await client.query(
