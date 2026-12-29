@@ -21,6 +21,7 @@ import {
 import type { ChannelProvider, ChannelSetupSummary } from '../../shared/contracts';
 import { telegramState, useChannelSettings } from '../hooks/use-channel-settings';
 import { channelSetupBody, telegramBotUrl } from '../lib/secondary-pages';
+import { undeliveredLine } from '../../shared/channel-delivery';
 import { formatDateTime } from '../lib/date-format';
 import {
   Button,
@@ -602,6 +603,18 @@ export function Channels() {
       {data?.error && !data.channels.some((channel) => channel.error === data.error) && (
         <Notice>{data.error}</Notice>
       )}
+      {data?.undelivered?.length ? (
+        <Notice>
+          <p>Some replies did not reach your channel. Each one is named by its own words.</p>
+          <ul>
+            {data.undelivered.map((reply) => (
+              <li key={reply.messageId}>
+                "{reply.excerpt}" {undeliveredLine(reply)}
+              </li>
+            ))}
+          </ul>
+        </Notice>
+      ) : null}
       {settings && !settings.ready && (
         <Notice>The secure key store needs local setup before you can save a channel.</Notice>
       )}

@@ -22,7 +22,7 @@ import {
 import { pathsFromArguments } from '../shared/tool-paths.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { appPages } from '../shared/app-links.ts';
-import { admittedFailures, judgeReply, writtenPaths } from '../shared/action-claims.ts';
+import { admittedFailures, judgeReply, noticeOwed, writtenPaths } from '../shared/action-claims.ts';
 import { splitQuestion } from '../shared/answer-choices.ts';
 import type { OutputEvidence } from '../shared/output-rules.ts';
 import { claimsCompletion } from '../shared/output-rules.ts';
@@ -2674,7 +2674,7 @@ export function createAgentRuntime(dependencies: {
        * what did not happen, so a second line saying it again is one turn speaking twice. The
        * admission still rides on the record as kind 'gave-up', which is where it is read from.
        */
-      if (unverifiedClaim?.kind === 'claim' && speaks)
+      if (noticeOwed(unverifiedClaim) && speaks)
         await deliverReply(noToolNotice(), undefined, undefined, undefined, undefined, true).catch(
           () => {},
         );
