@@ -19,6 +19,11 @@ test(
      * error anywhere. The flag is cleared in startThreadWorkers now, and this is the test that
      * says so: stop, start again, submit a turn, and the worker claims it.
      *
+     * The restart sequence is stop, boss.start(), startThreadWorkers. startThreadWorkers alone
+     * cannot follow a stop, because stopThreadWorkers stops pg-boss and startThreadWorkers only
+     * calls boss.work(). This is the restart path a product would have, and the one that does not
+     * run initializeThreads, which is the only other place the flag is cleared.
+     *
      * The turn is claimed rather than executed: observeTurn stands in for the turn loop, so what
      * is proved here is that the queue moves again, which is the thing the flag was blocking.
      */
@@ -34,6 +39,7 @@ test(
 
     const db = await import('../src/server/db.ts');
     const thread = await import('../src/server/thread.ts');
+    const { createTasks } = await import('../src/server/tasks.ts');
     const { ownerId } = await import('../src/server/config.ts');
     t.after(async () => {
       await thread.stopThreadWorkers().catch(() => {});
@@ -44,8 +50,8 @@ test(
       await admin.end();
     });
     await db.initializeDatabase();
-    // failTurn reads the tasks table when it settles, and initializeDatabase does not create it.
-    const { createTasks } = await import('../src/server/tasks.ts');
+    // initializeDatabase makes the threads and turns tables; the tasks table is created by the
+    // tasks store's own initialize, and the first start reads it.
     await createTasks({ pool: db.pool, ownerId }).initialize();
     await thread.initializeThreads();
 
