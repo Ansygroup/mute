@@ -141,7 +141,7 @@ test('N8ND-INSTALLER: latest metadata pins the highest published current desktop
 test('N8ND-PIN: asset resolution binds release, asset ID and filename including replacement races', () => {
   const input = { params: { releaseId: '42', assetId: '102', filename: 'mute-arm64.zip' } };
   assert.deepEqual(read(release(), input), {
-    assetUrl: 'https://api.github.com/repositories/1387586059/releases/assets/102',
+    assetUrl: 'https://api.github.com/repos/Ansygroup/mute/releases/assets/102',
   });
   assert.equal(read(release({ id: 43 }), input).status, 404);
   assert.equal(
@@ -161,7 +161,7 @@ test('N8ND-PIN: asset resolution binds release, asset ID and filename including 
   const name = 'mute-arm64.dmg';
   const installer = { params: { releaseId: '42', assetId: '103', filename: name } };
   assert.deepEqual(read(release({ assets: [asset(103, name)] }), installer), {
-    assetUrl: 'https://api.github.com/repositories/1387586059/releases/assets/103',
+    assetUrl: 'https://api.github.com/repos/Ansygroup/mute/releases/assets/103',
   });
   assert.equal(read(release({ assets: [asset(104, name)] }), installer).status, 404);
   assert.equal(
@@ -356,7 +356,7 @@ test('N8ND-CONFIG: actual embedded request pipeline gates credentialed metadata 
   )[0].json;
   assert.equal(
     result.assetUrl,
-    'https://api.github.com/repositories/1387586059/releases/assets/102',
+    'https://api.github.com/repos/Ansygroup/mute/releases/assets/102',
   );
   for (const entry of nodes.filter((value) => value.credentials)) {
     assert.equal(entry.type, 'n8n-nodes-base.httpRequest');

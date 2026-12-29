@@ -65,6 +65,7 @@ export const ruleFiles = ['scripts/nod-sweep.mjs', 'tests/nod-sweep.test.ts'];
 /** The files that must keep the old name: upstream's changelog and notices, and our provenance. */
 export const requiredFiles = [
   'README.md',
+  'NOTICE',
   'THIRD-PARTY-NOTICES.md',
   'UPSTREAM.md',
   'desktop/CHANGELOG.md',

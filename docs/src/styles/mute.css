@@ -1,18 +1,3 @@
-@font-face {
-  font-family: 'n8n Baumer Uniwidth';
-  src: url('https://n8n.io/assets/fonts/baumer/variable/n8n-baumer-variable.woff2') format('woff2');
-  font-weight: 400 800;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'n8n Baumer Mono';
-  src: url('https://n8n.io/assets/fonts/baumer/variable/n8n-baumer-mono-variable.woff2')
-    format('woff2');
-  font-weight: 400 800;
-  font-style: normal;
-  font-display: swap;
-}
 
 :root {
   --black: #191919;
@@ -52,7 +37,7 @@ body.lp {
   margin: 0;
   background: var(--white);
   color: var(--black);
-  font-family: 'n8n Baumer Uniwidth', sans-serif;
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-feature-settings: 'liga' 1;
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
@@ -89,7 +74,7 @@ body.lp {
 }
 
 .mono {
-  font-family: 'n8n Baumer Mono', monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-feature-settings: 'calt' 0;
 }
 
