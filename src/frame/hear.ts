@@ -43,8 +43,11 @@ export type Hear = {
   status(): Promise<HearStatus>;
   /** The recogniser's own state, so a download can start before the first hold. */
   input(): Promise<HearInput>;
-  /** Starts that download. Resolves when the request is answered, not when the model is here. */
-  prepare(): Promise<void>;
+  /**
+   * Asks for that download. True when the engine started preparing the recogniser, false when it
+   * answered that nothing needs preparing, which is a wait the bar must not report.
+   */
+  prepare(): Promise<boolean>;
   /** Opens a session and records until stop(). Each heard line arrives as it lands. */
   start(onLine: (text: string) => void): Promise<void>;
   /** Stops recording, waits for the last window to land, and closes the session. */
@@ -97,7 +100,11 @@ export function hearStatusDelayMs(attempt: number): number {
 /** How often the bar asks how far the first-use download has come. */
 export const hearPrepareEveryMs = 1_000;
 
-/** The server gives a first-use download twenty minutes; past that the bar stops asking. */
+/**
+ * The server gives a first-use download twenty minutes; past that the bar stops asking. This is a
+ * ceiling beside the stall clock, not instead of it: the stall clock needs a number to read, and
+ * this bounds how long the bar may claim work it cannot see whatever the state is doing.
+ */
 export const hearPrepareDeadlineMs = 20 * 60_000;
 
 type Session = {
@@ -217,11 +224,17 @@ export function createHear(fetcher: typeof fetch = fetch): Hear {
     },
 
     prepare() {
-      // The request stays open for the whole download and is answered when the model is
-      // here. The bar does not wait on it: it reads the progress on its own clock, so a
-      // window that closes does not undo what the server has already started.
-      void post('/api/speech/prepare', { inputOnly: true }).catch(() => undefined);
-      return Promise.resolve();
+      // The request stays open for the whole download and is answered when the model is here,
+      // or at once when the engine decides nothing needs preparing. The bar does not wait on it:
+      // it reads the progress on its own clock, and reads this answer only to learn whether a
+      // download was started at all. True means it was; false means there is no wait to report.
+      return post('/api/speech/prepare', { inputOnly: true })
+        .then(async (response) => {
+          if (!response.ok) return true;
+          const body = (await response.json().catch(() => null)) as { localInput?: unknown } | null;
+          return Boolean(body && 'localInput' in body);
+        })
+        .catch(() => true);
     },
 
     async start(onLine) {

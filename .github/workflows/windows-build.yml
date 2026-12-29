@@ -211,6 +211,14 @@ jobs:
             $env:MUTE_APPLICATION = $application
             node scripts/first-run-voice.mjs fresh
             if ($LASTEXITCODE -ne 0) { throw 'Fresh no-key voice check failed.' }
+            # The bar's stalled state, in the built app, before the offline phase: the model the
+            # fresh run downloaded is removed, the download is started again, and the network is
+            # taken away mid-flight so the bar has to say the download stopped. Dispatch only, so a
+            # diagnostic can never redden a release build.
+            $cache = Join-Path $env:APPDATA 'Mute/profiles/local/models/whisper-base-int8'
+            if (Test-Path $cache) { Remove-Item $cache -Recurse -Force }
+            node scripts/first-run-voice.mjs stall
+            if ($LASTEXITCODE -ne 0) { throw 'The bar did not say the voice download stopped.' }
             $fw = Get-NetFirewallProfile -PolicyStore ActiveStore
             if ($fw | Where-Object { $_.Enabled -ne 'True' }) {
               throw 'Windows Firewall is not enabled for all profiles; the offline check would not prove anything.'
