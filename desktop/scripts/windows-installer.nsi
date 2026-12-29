@@ -14,6 +14,7 @@ ShowInstDetails hide
 AutoCloseWindow true
 !define MUI_ICON "${ICON}"
 !define MUI_UNICON "${ICON}"
+Icon "${ICON}" ; the setup file itself carries the mark, not the compiler's default
 !define MUI_ABORTWARNING
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE CheckInstallDirectory
 !insertmacro MUI_PAGE_DIRECTORY
