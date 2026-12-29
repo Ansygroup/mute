@@ -20,7 +20,12 @@ import { createGunzip } from 'node:zlib';
 import { assetHash, downloadVerified } from './assets.mjs';
 import { computerNames, execute, finishRuntime } from './index.mjs';
 import { startupWslCode } from '../../src/shared/startup-feedback-facts.mjs';
-import { WINDOWS_INSTALLER_FILE, WINDOWS_RUNTIME_FILE } from '../../src/shared/windows-release.mjs';
+import {
+  WINDOWS_INSTALLER_FILE,
+  WINDOWS_RUNTIME_FILE,
+  windowsRuntimePart,
+  windowsRuntimeParts,
+} from '../../src/shared/windows-release.mjs';
 
 const holders = new Map();
 /** The WSL distribution the guest is installed under, derived from the data root the desktop
@@ -212,6 +217,27 @@ export async function stageWindowsUpdate(
     )
   )
     throw new Error('The Mute update is invalid.');
+  if (candidate.runtime.parts !== undefined) {
+    // Parts the manifest named are checked against the split before anything downloads, and
+    // every part address must be https: a part list is where a redirected download would hide.
+    let parts;
+    try {
+      parts = windowsRuntimeParts(candidate.runtime);
+    } catch {
+      throw new Error('The Mute update is invalid.');
+    }
+    if (
+      candidate.runtime.parts.some(
+        (part, index) =>
+          part.file !== parts[index].file ||
+          part.bytes !== parts[index].bytes ||
+          part.sha256 !== parts[index].sha256 ||
+          typeof part.url !== 'string' ||
+          !part.url.startsWith('https://'),
+      )
+    )
+      throw new Error('The Mute update is invalid.');
+  }
   const target = join(directory, candidate.version);
   await mkdir(target, { recursive: true });
   for (const name of await readdir(directory))
@@ -313,6 +339,12 @@ async function prepareWindows(options, onComputerStart, progress) {
     !/^[a-f0-9]{64}$/.test(manifest.transport.sha256)
   )
     throw new Error('The Windows transport manifest is invalid.');
+  if (manifest.guest.parts !== undefined)
+    try {
+      windowsRuntimeParts({ ...manifest.guest, file: WINDOWS_RUNTIME_FILE });
+    } catch {
+      throw new Error('The Windows runtime is incompatible. Reinstall Mute.');
+    }
   const transportHash = createHash('sha256');
   for await (const bytes of createReadStream(join(assets, manifest.transport.file), { signal }))
     transportHash.update(bytes);
@@ -384,10 +416,22 @@ async function prepareWindows(options, onComputerStart, progress) {
     if (!present) await rm(placed, { force: true });
     const archiveName = `guest-${manifest.guest.sha256.slice(0, 12)}.tar.gz`;
     for (const name of await readdir(controlRoot))
-      if (/^guest-[a-f0-9]{12}\.tar\.gz$/.test(name) && name !== archiveName)
+      if (
+        (/^guest-[a-f0-9]{12}\.tar\.gz(\.\d+|\.joining)?$/.test(name) &&
+          !name.startsWith(archiveName)) ||
+        name === `${archiveName}.joining`
+      )
         await rm(join(controlRoot, name), { force: true });
     const archive = present ? placed : join(controlRoot, archiveName);
-    const partial = present ? 0 : ((await stat(archive).catch(() => undefined))?.size ?? 0);
+    const archiveBytes = present
+      ? manifest.guest.bytes
+      : ((await stat(archive).catch(() => undefined))?.size ?? 0);
+    // Saved parts count towards the download still to come, and the joined pack exists
+    // beside them while it is assembled, so the peak is the parts plus a whole second copy.
+    let savedParts = 0;
+    if (!present && archiveBytes !== manifest.guest.bytes)
+      for (let index = 1; index <= 8; index += 1)
+        savedParts += (await stat(`${archive}.${index}`).catch(() => undefined))?.size ?? 0;
     const elsewhere = !existing && options.computerDirectory;
     if (elsewhere) await mkdir(computerPath, { recursive: true });
     const free = async (path) => {
@@ -402,7 +446,9 @@ async function prepareWindows(options, onComputerStart, progress) {
       manifest.images.reduce((bytes, image) => bytes + image.size, 0);
     const staging =
       manifest.guest.expandedBytes +
-      (present ? 0 : Math.max(0, manifest.guest.bytes - partial)) +
+      (present || archiveBytes === manifest.guest.bytes
+        ? 0
+        : Math.max(0, manifest.guest.bytes - savedParts) + manifest.guest.bytes) +
       2 * 1024 ** 3;
     const sourceSpace = await free(controlRoot);
     const targetSpace = elsewhere ? await free(computerPath) : sourceSpace;
@@ -424,13 +470,17 @@ async function prepareWindows(options, onComputerStart, progress) {
       if (!present) {
         if (!options.resolveDownloadUrl)
           throw new Error(
-            `Put ${WINDOWS_RUNTIME_FILE} next to ${WINDOWS_INSTALLER_FILE}, then run the installer again.`,
+            `Put ${windowsRuntimePart(1)} and ${windowsRuntimePart(2)} next to ${WINDOWS_INSTALLER_FILE}, then run the installer again.`,
           );
         const message = 'Downloading your private computer…';
         progress.step = 'download';
         status({ phase: 'downloading', message, progress: 0 });
+        const resolved = await options.resolveDownloadUrl(manifest, signal);
         await downloadVerified(
-          { ...manifest.guest, url: await options.resolveDownloadUrl(manifest, signal) },
+          {
+            ...manifest.guest,
+            ...(typeof resolved === 'string' ? { url: resolved } : resolved),
+          },
           archive,
           {
             signal,

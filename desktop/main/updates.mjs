@@ -1,5 +1,10 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import {
+  WINDOWS_INSTALLER_FILE,
+  WINDOWS_RUNTIME_FILE,
+  windowsRuntimeParts,
+} from '../../src/shared/windows-release.mjs';
 
 const defaultRepository = 'Ansygroup/mute';
 const hash = /^[a-f0-9]{64}$/;
@@ -13,6 +18,18 @@ const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 // falling through to a check that can never pass.
 const signingModes = ['unsigned', 'artifact-signing'];
 const signingMode = (value) => signingModes.includes(value);
+
+// The runtime pack ships split into parts; the single file is never published. A manifest that
+// names its parts is validated against the split, and a manifest from before parts were named
+// gets the same split derived from its size, so an old release stays downloadable. Either way
+// the caller receives part addresses, never only the address of a file that does not exist.
+function runtimeParts(runtime, address) {
+  try {
+    return windowsRuntimeParts(runtime).map((part) => ({ ...part, url: address(part) }));
+  } catch {
+    throw new Error('The desktop update metadata is incompatible.');
+  }
+}
 
 function versionParts(value) {
   // The value itself goes in the message: a check that fails without saying what it rejected
@@ -222,14 +239,13 @@ export function createUpdateSource({
     if (os === 'win32')
       return {
         async runtimeDownloadUrl(runtime) {
-          if (
-            !/^mute-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(runtime?.releaseTag) ||
-            !hash.test(runtime.guest?.sha256) ||
-            !Number.isSafeInteger(runtime.guest.bytes) ||
-            runtime.guest.bytes < 1
-          )
+          if (!/^mute-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(runtime?.releaseTag))
             throw new Error('The desktop runtime metadata is incompatible.');
-          return direct(runtime.releaseTag, 'mute-Runtime-win32-x64.tar.gz');
+          const guest = { ...runtime.guest, file: WINDOWS_RUNTIME_FILE };
+          return {
+            url: direct(runtime.releaseTag, WINDOWS_RUNTIME_FILE),
+            parts: runtimeParts(guest, (part) => direct(runtime.releaseTag, part.file)),
+          };
         },
         async latest(currentVersion, signal) {
           const found = await latestManifest('release-win32-x64.json', currentVersion, signal);
@@ -240,8 +256,8 @@ export function createUpdateSource({
             manifest.platform !== platform ||
             !sourceHash.test(manifest.source) ||
             !signingMode(manifest.signing?.mode) ||
-            manifest.installer?.file !== 'mute-Setup-x64.exe' ||
-            manifest.runtime?.file !== 'mute-Runtime-win32-x64.tar.gz'
+            manifest.installer?.file !== WINDOWS_INSTALLER_FILE ||
+            manifest.runtime?.file !== WINDOWS_RUNTIME_FILE
           )
             throw new Error('The desktop update metadata is incompatible.');
           const files = {};
@@ -251,6 +267,7 @@ export function createUpdateSource({
               throw new Error('The desktop update files do not match their metadata.');
             files[key] = { ...entry, url: direct(tag, entry.file) };
           }
+          files.runtime.parts = runtimeParts(manifest.runtime, (part) => direct(tag, part.file));
           return { version, source: manifest.source, signing: manifest.signing.mode, ...files };
         },
       };
@@ -391,18 +408,21 @@ export function createUpdateSource({
   if (os === 'win32')
     return {
       async runtimeDownloadUrl(runtime, signal) {
-        if (
-          !/^mute-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(runtime?.releaseTag) ||
-          !hash.test(runtime.guest?.sha256) ||
-          !Number.isSafeInteger(runtime.guest.bytes) ||
-          runtime.guest.bytes < 1
-        )
+        if (!/^mute-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(runtime?.releaseTag))
           throw new Error('The desktop runtime metadata is incompatible.');
-        return releaseAssetUrl(
+        const guest = { ...runtime.guest, file: WINDOWS_RUNTIME_FILE };
+        const parts = runtimeParts(guest, () => undefined);
+        const release = published(
+          await json(`${base}/tags/${runtime.releaseTag}`, request, signal),
           runtime.releaseTag,
-          { ...runtime.guest, file: 'mute-Runtime-win32-x64.tar.gz' },
-          signal,
         );
+        for (const part of parts) {
+          const item = asset(release, part.file);
+          if (item.size !== part.bytes || (part.sha256 && item.digest !== `sha256:${part.sha256}`))
+            throw new Error('The desktop update files do not match their metadata.');
+          part.url = assetUrl(release, item);
+        }
+        return { url: parts[0].url, parts };
       },
       latest: (currentVersion, signal) =>
         newest(currentVersion, signal, async (release) => {
@@ -413,28 +433,49 @@ export function createUpdateSource({
             manifest.platform !== platform ||
             !sourceHash.test(manifest.source) ||
             !signingMode(manifest.signing?.mode) ||
-            manifest.installer?.file !== 'mute-Setup-x64.exe' ||
-            manifest.runtime?.file !== 'mute-Runtime-win32-x64.tar.gz'
+            manifest.installer?.file !== WINDOWS_INSTALLER_FILE ||
+            manifest.runtime?.file !== WINDOWS_RUNTIME_FILE ||
+            !hash.test(manifest.installer.sha256) ||
+            !hash.test(manifest.runtime.sha256)
           )
             throw new Error('The desktop update metadata is incompatible.');
-          const files = {};
-          for (const key of ['installer', 'runtime']) {
-            const entry = manifest[key];
-            const item = asset(release, entry.file);
+          const installer = asset(release, manifest.installer.file);
+          if (
+            installer.size !== manifest.installer.bytes ||
+            installer.digest !== `sha256:${manifest.installer.sha256}`
+          )
+            throw new Error('The desktop update files do not match their metadata.');
+          // The pack itself is not an asset; its parts are. Looking the single file up in
+          // the release refused every update through a configured source, because the file
+          // it asked for is the one file the release never publishes.
+          const parts = runtimeParts(manifest.runtime, () => undefined);
+          for (const part of parts) {
+            const item = asset(release, part.file);
             if (
-              !hash.test(entry.sha256) ||
-              item.size !== entry.bytes ||
-              item.digest !== `sha256:${entry.sha256}`
+              item.size !== part.bytes ||
+              (part.sha256 && item.digest !== `sha256:${part.sha256}`)
             )
               throw new Error('The desktop update files do not match their metadata.');
-            files[key] = {
-              file: entry.file,
-              bytes: entry.bytes,
-              sha256: entry.sha256,
-              url: assetUrl(release, item),
-            };
+            part.url = assetUrl(release, item);
           }
-          return { version, source: manifest.source, signing: manifest.signing.mode, ...files };
+          return {
+            version,
+            source: manifest.source,
+            signing: manifest.signing.mode,
+            installer: {
+              file: manifest.installer.file,
+              bytes: manifest.installer.bytes,
+              sha256: manifest.installer.sha256,
+              url: assetUrl(release, installer),
+            },
+            runtime: {
+              file: manifest.runtime.file,
+              bytes: manifest.runtime.bytes,
+              sha256: manifest.runtime.sha256,
+              url: parts[0].url,
+              parts,
+            },
+          };
         }),
     };
   return {
