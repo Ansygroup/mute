@@ -24,6 +24,7 @@ export const preferencesColumns = [
   'proactive_paused boolean NOT NULL DEFAULT true',
   "local_keep_out text[] NOT NULL DEFAULT '{}'",
   'local_files_enabled boolean NOT NULL DEFAULT false',
+  'voice_input_enabled boolean NOT NULL DEFAULT false',
   'reply_language text',
   'translator_mode text',
   'computer_use boolean NOT NULL DEFAULT false',
