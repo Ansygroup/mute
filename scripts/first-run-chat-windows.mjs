@@ -658,6 +658,19 @@ try {
     if (await browser.composer()) say('the app walked its own onboarding to the chat');
   }
   say(`timing composer=${elapsed()}s, the walk reached the composer ${composerFrom}`);
+  /*
+   * Reaching the chat first is the point of this check, but answering needs the computer behind it:
+   * release-verify #76 reached the composer at 46s, sent the ask, and the app answered with its own
+   * key screen for five minutes because the runtime was not up yet. So the runtime is waited for
+   * here, after the chat's number and before the reply is expected, and its number is printed on
+   * its own line. A run that took the fallback above has already waited and does not wait twice.
+   */
+  if (earlyComposer && !runtimeWaited) {
+    const runtime = await waitForRuntimePrepared();
+    if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
+    runtimeWaited = true;
+    say(`timing runtime-prepared=${elapsed()}s, the app says its runtime is ready`);
+  }
   if (!(await browser.composer())) {
     /*
      * A packaged page that never mounts says nothing about why. The 0.10.28 run reported only "the
