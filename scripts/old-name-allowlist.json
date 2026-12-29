@@ -554,11 +554,6 @@
     "reason": "stored action name: a stored approval or the standing grant is filed under it"
   },
   {
-    "path": "docs/src/content/docs/trust/security-model.md",
-    "count": 2,
-    "reason": "upstream reference: where to report a problem, which is upstream's process and not ours"
-  },
-  {
     "path": "docs/src/content/docs/trust/unrestricted-mode.md",
     "count": 1,
     "reason": "stored action name: a stored approval or the standing grant is filed under it"
