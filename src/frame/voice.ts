@@ -20,8 +20,9 @@ export type VoiceInput = {
   available: boolean;
   /** The status read failed, so this build's hearing is unknown rather than off. */
   statusFailed?: boolean;
-  /** The recogniser is being fetched, how far along it is, and how long that number has stood still. */
-  preparing?: { progress?: number; stalledMs?: number };
+  /** The recogniser is being fetched, how far along it is, how long that number has stood still,
+   * and whether it has outlasted the time a download should take. */
+  preparing?: { progress?: number; stalledMs?: number; overdue?: boolean };
   /** A recording is open right now. */
   recording: boolean;
   /** A message is on its way to the thread. */
@@ -72,6 +73,16 @@ export const voicePreparingUnreportedLine =
 /** How long one percentage may stand still before the bar says the download stopped. */
 export const voicePrepareStalledMs = 10_000;
 
+/**
+ * The download that has outlasted the time one should take, while the engine still reports no
+ * number to read. This is the ceiling's sentence and it answers a different question from the
+ * stall line: that one says "this has stopped", this one says "this is slow and still running".
+ * It is only reachable when there is no number, because a download that is reporting progress is
+ * already saying something truer and louder than this line could.
+ */
+export const voicePrepareOverdueLine =
+  'Getting the voice ready. This is taking longer than it should, and it is still going.';
+
 /** The download that stopped advancing: the last number, and that it stopped. */
 export function voicePrepareStalledLine(progress?: number): string {
   const percent =
@@ -107,7 +118,7 @@ export function voiceHold(input: {
   checked: boolean;
   available: boolean;
   statusFailed?: boolean;
-  preparing?: { progress?: number; stalledMs?: number };
+  preparing?: { progress?: number; stalledMs?: number; overdue?: boolean };
   sending: boolean;
   working: boolean;
   unknown?: boolean;
@@ -128,7 +139,7 @@ export function voiceCanHold(input: {
   checked: boolean;
   available: boolean;
   statusFailed?: boolean;
-  preparing?: { progress?: number; stalledMs?: number };
+  preparing?: { progress?: number; stalledMs?: number; overdue?: boolean };
   sending: boolean;
   working: boolean;
   unknown?: boolean;
@@ -164,6 +175,9 @@ export function voiceHint(input: VoiceInput): { text: string; tone: VoiceTone } 
     )
       return { text: voicePrepareStalledLine(progress), tone: 'error' };
     if (typeof progress === 'number') return { text: voicePreparingLine(progress), tone: 'hint' };
+    // No number to read: past the ceiling the bar stops implying that a number is coming and says
+    // the one thing it does know - this is slow, and it has not stopped.
+    if (input.preparing.overdue) return { text: voicePrepareOverdueLine, tone: 'hint' };
     return { text: voicePreparingUnreportedLine, tone: 'hint' };
   }
   if (input.recording) return { text: 'Listening', tone: 'hint' };

@@ -10,6 +10,7 @@ import {
   voiceOffLine,
   voicePrepareFailedLine,
   voicePreparingLine,
+  voicePrepareOverdueLine,
   voicePreparingUnreportedLine,
   voicePrepareStalledLine,
   voicePrepareStalledMs,
@@ -200,6 +201,20 @@ test('a download with no number says so instead of borrowing the line with one',
   assert.deepEqual(unreported, { text: voicePreparingUnreportedLine, tone: 'hint' });
   assert.notEqual(voicePreparingUnreportedLine, voicePreparingLine(0));
   assert.doesNotMatch(voicePreparingUnreportedLine, /%/);
+});
+
+test('a download past the ceiling says it is slow and still going, and a moving one never gets there', () => {
+  // The ceiling answers a different question from the stall clock: not "has this stopped" but
+  // "has this taken unreasonably long". It must be true either way, so it says both things, and
+  // it is unreachable while a number is being reported - a download that is moving is already
+  // saying something better than this line could.
+  const overdue = voiceHint({ ...idle, preparing: { overdue: true } });
+  assert.deepEqual(overdue, { text: voicePrepareOverdueLine, tone: 'hint' });
+  assert.match(voicePrepareOverdueLine, /taking longer than it should/);
+  assert.match(voicePrepareOverdueLine, /still going/);
+  assert.doesNotMatch(voicePrepareOverdueLine, /stopped/);
+  const moving = voiceHint({ ...idle, preparing: { progress: 62, stalledMs: 0, overdue: true } });
+  assert.deepEqual(moving, { text: voicePreparingLine(62), tone: 'hint' });
 });
 
 test('a download with no number is never reported as stopped, however long it has been quiet', () => {

@@ -100,6 +100,13 @@ export function hearStatusDelayMs(attempt: number): number {
 /** How often the bar asks how far the first-use download has come. */
 export const hearPrepareEveryMs = 1_000;
 
+/**
+ * The server gives a first-use download twenty minutes; past that the bar stops asking. This is a
+ * ceiling beside the stall clock, not instead of it: the stall clock needs a number to read, and
+ * this bounds how long the bar may claim work it cannot see whatever the state is doing.
+ */
+export const hearPrepareDeadlineMs = 20 * 60_000;
+
 type Session = {
   id: string;
   windowMs: number;

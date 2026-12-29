@@ -26,6 +26,7 @@ import { turnInFlight } from './turn';
 import {
   createHear,
   hearError,
+  hearPrepareDeadlineMs,
   hearPrepareEveryMs,
   hearStatusAttempts,
   hearStatusDelayMs,
@@ -322,6 +323,7 @@ export function Voice({
       let last = state.progress;
       let lastState = state.state;
       let since = Date.now();
+      const beganAt = Date.now();
       const tick = async () => {
         if (!live) return;
         const next = await client.input().catch(() => null);
@@ -347,7 +349,16 @@ export function Voice({
           lastState = next.state;
           since = Date.now();
         }
-        setPreparing({ progress: next.progress, stalledMs: Date.now() - since });
+        setPreparing({
+          progress: next.progress,
+          stalledMs: Date.now() - since,
+          /* The ceiling is a separate clock from the stall clock on purpose: one asks "has this
+             stopped", the other "has this taken unreasonably long", and they deserve different
+             sentences. The bar keeps running at the ceiling rather than going quiet, because a
+             download that is still going and a bar that has given up look the same to the person
+             waiting, and only one of them is true. */
+          overdue: Date.now() - beganAt >= hearPrepareDeadlineMs,
+        });
       };
       timer = window.setInterval(() => void tick(), hearPrepareEveryMs);
     };
