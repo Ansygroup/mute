@@ -433,11 +433,16 @@ export function verifyReceipt(
     if (existsSync(path)) publicKeyPem = readFileSync(path, 'utf8');
   }
   const trusted = Boolean(publicKeyPem);
-  const embedded = createPublicKey({
-    key: Buffer.from(signatureBlock.public_key ?? '', 'base64url'),
-    format: 'der',
-    type: 'spki',
-  });
+  let embedded: ReturnType<typeof createPublicKey>;
+  try {
+    embedded = createPublicKey({
+      key: Buffer.from(signatureBlock.public_key ?? '', 'base64url'),
+      format: 'der',
+      type: 'spki',
+    });
+  } catch {
+    return { ok: false, field: 'signature.public_key', reason: 'the public key is malformed' };
+  }
   if (publicKeyPem) {
     const trustedKey = createPublicKey(publicKeyPem);
     const trustedDer = trustedKey.export({ type: 'spki', format: 'der' });

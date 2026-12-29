@@ -33,7 +33,7 @@ const privateHeader =
   /\b(?:authorization|proxy-authorization|cookie|set-cookie|x-api-key|x-auth-token)\s*:\s*[^\r\n]+/gi;
 const privateRoute = /((?:https?:\/\/[^\s/"'<>]+)?\/(?:vault|credentials|approvals)\/)[^\s"'<>]+/gi;
 const privateQuery =
-  /([?&#](?:access_token|refresh_token|id_token|token|code|state|key|api_key|secret|password|signature|sig|x-amz-signature|x-amz-credential|x-amz-security-token|x-goog-signature|x-goog-credential)=)[^\s&"'<>]*/gi;
+  /([?&#](?:access|access_token|refresh_token|id_token|token|code|state|key|api_key|secret|password|signature|sig|x-amz-signature|x-amz-credential|x-amz-security-token|x-goog-signature|x-goog-credential)=)[^\s&"'<>]*/gi;
 const privateUserInfo = /((?<![a-z0-9+.-])[a-z][a-z0-9+.-]{0,31}:\/\/)[^\s/@]+:[^\s/@]+@/gi;
 const base64Data = /\bdata:[^,\s]+;base64,[A-Za-z0-9+/=]+/g;
 
@@ -270,24 +270,32 @@ export function createRedactor(
   secrets: string[] = [],
   limits: Parameters<typeof compileRedactor>[1] = {},
 ) {
-  let size = -1;
+  let snapshot: string[] | undefined;
   let redact: ReturnType<typeof compileRedactor>;
   return (value: unknown) => {
-    if (size !== secrets.length) {
+    if (
+      !snapshot ||
+      snapshot.length !== secrets.length ||
+      snapshot.some((s, i) => s !== secrets[i])
+    ) {
       redact = compileRedactor(secrets, limits);
-      size = secrets.length;
+      snapshot = [...secrets];
     }
     return redact(value);
   };
 }
 
 export function createTextRedactor(secrets: string[]) {
-  let size = -1;
+  let snapshot: string[] | undefined;
   let text: ReturnType<typeof secretText>;
   return (value: string) => {
-    if (size !== secrets.length) {
+    if (
+      !snapshot ||
+      snapshot.length !== secrets.length ||
+      snapshot.some((s, i) => s !== secrets[i])
+    ) {
       text = secretText(secrets);
-      size = secrets.length;
+      snapshot = [...secrets];
     }
     return text(value);
   };

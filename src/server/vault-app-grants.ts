@@ -81,7 +81,7 @@ export async function createAppGrantVault(
     const validId = z.uuid().parse(id);
     const result = await client.query(
       `UPDATE vault_app_grants SET ciphertext=$4,version=version+1,updated_at=now()
-       WHERE id=$1 AND owner_id=$2 AND version=$3`,
+       WHERE id=$1 AND owner_id=$2 AND version=$3 AND (expires_at IS NULL OR expires_at>now())`,
       [validId, owner, version, seal(await key(), owner, validId, value)],
     );
     return Boolean(result.rowCount);
