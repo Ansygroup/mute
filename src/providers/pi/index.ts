@@ -20,6 +20,7 @@ import {
 import { loadedToolsFor, rememberLoadedTools } from './loaded-tools.ts';
 import { cappedReply, stopsAtCap, turnCallCap } from './turn-calls.ts';
 import { turnCallBudget } from '../../shared/turn-budget.ts';
+import type { BatchCall } from '../../shared/batch-approval.ts';
 import { JobBudgetSpent } from '../../shared/job-budget.ts';
 import { workspaceFailure } from '../docker/command.ts';
 import { limitMessage, limitSince, providerLimits } from '../../shared/provider-limit.ts';
@@ -396,10 +397,11 @@ type CachedRequest = {
   messages?: Array<{ role: string; content: string | CachedBlock[] }>;
 };
 
-function stableRequestCache(
+export function stableRequestCache(
   cached: { owner?: string; stable?: string[] },
   retention: 'short' | 'long',
   moveOwnerFirst = false,
+  context: { turnId?: string; threadId?: string } = {},
 ) {
   const durable = retention === 'long' ? { type: 'ephemeral', ttl: '1h' } : { type: 'ephemeral' };
   const short = { type: 'ephemeral' };
@@ -407,8 +409,23 @@ function stableRequestCache(
     pi.on('before_provider_request', ({ payload }) => {
       const request = payload as CachedRequest | null;
       if (!request?.system || !Array.isArray(request.messages)) return;
-      if (Array.isArray(request.system) && request.system.filter((b) => b.cache_control).length > 1)
+      // The request already carries more than one breakpoint on its system blocks, so this pass
+      // Leaves it exactly as it found it: no stable split, no durable owner block, no reorder. That
+      // Is the right thing to do - the markers in place are someone's decision, and adding this
+      // Pass's own on top could take the request past the provider's breakpoint limit and fail the
+      // Whole turn - but doing it silently is not: the request goes out looking normal, is cached
+      // On breakpoints this code did not choose, and nothing anywhere records that it happened.
+      // One line, with the reason and enough of the request to find it again.
+      if (
+        Array.isArray(request.system) &&
+        request.system.filter((b) => b.cache_control).length > 1
+      ) {
+        const marked = request.system.filter((b) => b.cache_control).length;
+        console.log(
+          `[cache] skipped turn=${context.turnId ?? '-'} thread=${context.threadId ?? '-'} reason=system-breakpoints system_marked=${marked} system_blocks=${request.system.length} stable_prefixes=${cached.stable?.length ?? 0} owner=${cached.owner ? 'yes' : 'no'} messages=${request.messages.length} retention=${retention}`,
+        );
         return;
+      }
       const prefixes = [...new Set(cached.stable ?? [])].sort((a, b) => a.length - b.length);
       const longest = prefixes.at(-1);
       const ordered = [...request.messages];
@@ -886,6 +903,12 @@ export function createPiAgent(options: {
       let idle = false;
       let activation: ExtensionAPI | undefined;
       const early = new Map<string, Promise<AgentToolResult>>();
+      /*
+       * Every call the assistant message asked for, handed to the runtime with each of them so a
+       * step is decided as a whole before its first call runs. Unset while the message streams: a
+       * call started early happens before the rest of its step is known.
+       */
+      let step: BatchCall[] | undefined;
       const manager = ephemeral
         ? SessionManager.inMemory(directory)
         : openLocalSession(directory, input.contextRestart);
@@ -1140,7 +1163,7 @@ export function createPiAgent(options: {
                       }),
                 };
               },
-              { nested: id.includes('/') },
+              { nested: id.includes('/'), ...(step && !id.includes('/') ? { step } : {}) },
             );
             return { ...result, details: result.details ?? {} };
           },
@@ -1199,7 +1222,10 @@ export function createPiAgent(options: {
                 () =>
                   (
                     started ??
-                    tool.execute(args as Record<string, unknown>, { nested: id.includes('/') })
+                    tool.execute(args as Record<string, unknown>, {
+                      nested: id.includes('/'),
+                      ...(step && !id.includes('/') ? { step } : {}),
+                    })
                   ).then((result) => ({ ...result, details: result.details ?? {} })),
                 signal,
                 id.includes('/'),
@@ -1337,6 +1363,7 @@ export function createPiAgent(options: {
                   cached,
                   keepCache ? 'long' : scheduleCache!,
                   Boolean(scheduleCache),
+                  { turnId: input.turnId, threadId: input.threadId },
                 ),
               ]
             : []),
@@ -1528,7 +1555,7 @@ export function createPiAgent(options: {
                       signal,
                       id.includes('/'),
                     ),
-                  { nested: id.includes('/') },
+                  { nested: id.includes('/'), ...(step && !id.includes('/') ? { step } : {}) },
                 );
                 const usage = (result as { usage?: ModelUsage }).usage;
                 if (usage)
@@ -1883,6 +1910,7 @@ export function createPiAgent(options: {
           });
         }
         if (event.type === 'message_start' && event.message.role === 'assistant') {
+          step = undefined;
           textBlock = undefined;
           held = '';
           holding = Boolean(input.replyLanguage);
@@ -1953,6 +1981,17 @@ export function createPiAgent(options: {
           }
         }
         if (event.type === 'message_end' && event.message.role === 'assistant') {
+          step = event.message.content.flatMap((part) =>
+            part.type === 'toolCall'
+              ? [
+                  {
+                    action: part.name,
+                    args: (part.arguments ?? {}) as Record<string, unknown>,
+                  },
+                ]
+              : [],
+          );
+          if (!step.length) step = undefined;
           const overflow = isContextOverflow(event.message, model.contextWindow);
           toolCallCount = Math.max(
             1,

@@ -16,6 +16,7 @@ import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
+import { unverifiedClaimLine } from '../../shared/unverified-claim';
 import { choiceAnswerText, splitQuestion } from '../../shared/answer-choices';
 import type { Activity, Message } from '../../shared/contracts';
 import { describeModelFailure } from '../../shared/model-quota';
@@ -370,6 +371,7 @@ export const MessageBubble = memo(function MessageBubble({
   onAnswer,
   answersDisabled,
   onApprove,
+  onResolve,
   onStopTask,
   taskStopped,
   codeRequest,
@@ -406,6 +408,8 @@ export const MessageBubble = memo(function MessageBubble({
   onAnswer?: AnswerChoicesProps['onAnswer'];
   answersDisabled?: boolean;
   onApprove?(approved: boolean, label: string): Promise<boolean | 'unavailable'>;
+  /** What the owner found on an action Mute could not confirm; it records the fact, not a yes. */
+  onResolve?(outcome: 'ran' | 'did_not_run'): Promise<boolean>;
   onStopTask?(): Promise<void>;
   taskStopped?: boolean;
   codeRequest?: boolean;
@@ -954,6 +958,14 @@ export const MessageBubble = memo(function MessageBubble({
       <div className="message-content">
         {work && <WorkLabel work={work} />}
         {run && <ScheduleRunTrack run={run} />}
+        {message.delivery && (
+          <p className="message-delivery" data-state={message.delivery.state}>
+            {message.delivery.note}
+          </p>
+        )}
+        {message.unverifiedClaim && (
+          <p className="message-unverified">{unverifiedClaimLine(message.unverifiedClaim)}</p>
+        )}
         {modelFailure && <ModelFailureCard failure={modelFailure} />}
         <div
           className="message-row"
@@ -1032,6 +1044,7 @@ export const MessageBubble = memo(function MessageBubble({
                   approval={message.approval!}
                   disabled={answersDisabled}
                   onAnswer={onApprove}
+                  onResolve={onResolve}
                   onStopTask={onStopTask}
                   taskStopped={taskStopped}
                 >
@@ -1238,7 +1251,12 @@ export const MessageBubble = memo(function MessageBubble({
             </CardPickContext.Provider>
           )}
         {message.role === 'assistant' && !streaming && message.approval?.fields && (
-          <ApprovalCard approval={message.approval} disabled={answersDisabled} onAnswer={onApprove}>
+          <ApprovalCard
+            approval={message.approval}
+            disabled={answersDisabled}
+            onAnswer={onApprove}
+            onResolve={onResolve}
+          >
             <ApprovalFields
               fields={message.approval.fields}
               body={message.approval.body}

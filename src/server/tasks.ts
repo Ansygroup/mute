@@ -27,6 +27,9 @@ import {
   type TurnRef,
 } from './thread.ts';
 import { afterCommit, transaction } from './transaction.ts';
+import { dataRoot } from './config.ts';
+import { createTaskFolders } from './task-workspace.ts';
+import { taskVerdictFor, type TaskVerdict } from '../shared/task-workspace.ts';
 import { cancellationTransaction } from './db.ts';
 import { snapshotAnalytics, type CaptureAnalytics } from './analytics.ts';
 import { createPreferencesStore, deliveryTime, isQuietTime } from './preferences.ts';
@@ -206,6 +209,11 @@ export function createTasks(options: {
     return options.validateModel(choice);
   };
   const preferences = createPreferencesStore(pool, ownerId);
+  /*
+   * The task's folder, written from the rows. Every transition in this file calls it with the
+   * transaction client that just moved the row, so a refused or stopped write leaves no line.
+   */
+  const folders = createTaskFolders({ dataRoot, ownerId });
 
   async function read(
     client: Pick<PoolClient, 'query'>,
@@ -537,11 +545,13 @@ export function createTasks(options: {
       "UPDATE card_interactions SET status='cancelled',updated_at=now() WHERE owner_id=$1 AND session_id=$2 AND status='open'",
       [ownerId, task.session_id],
     );
-    if (updated.rowCount)
+    if (updated.rowCount) {
+      await folders.record(client, id);
       afterCommit(client, () => {
         capture?.({ event: 'task_finished', properties: { status: 'cancelled', actor } });
         options.onTaskCancelled?.(id);
       });
+    }
     return cancelled;
   }
 
@@ -720,6 +730,8 @@ export function createTasks(options: {
         ]);
         await link(client, child, id);
       } else await link(client, turn.turnId, id);
+      // A task that exists and has no turn yet says so, instead of being an empty folder.
+      await folders.record(client, id);
     } else {
       id = request.id;
       if (current.task_id !== id)
@@ -794,6 +806,7 @@ export function createTasks(options: {
         throw failure(
           'The task is closed, its step index is out of range, or it has an owner update to read.',
         );
+      await folders.record(client, id);
       if (request.action === 'finish')
         afterCommit(client, () => {
           capture?.({
@@ -993,6 +1006,7 @@ export function createTasks(options: {
           );
           if (settled.rowCount) {
             const doneId = settled.rows[0]!.id;
+            await folders.record(client, doneId);
             afterCommit(client, () => {
               capture?.({ event: 'task_finished', properties: { status: 'done', actor: 'agent' } });
               options.onTaskDone?.(doneId);
@@ -1013,12 +1027,52 @@ export function createTasks(options: {
   async function context(turn: TurnRef) {
     const row = (
       await pool.query(
-        `SELECT t.* FROM tasks t JOIN turns u ON u.task_id=t.id AND u.owner_id=t.owner_id WHERE u.id=$1 AND t.owner_id=$2`,
+        `SELECT t.*,u.status AS turn_status,u.error AS turn_error,
+           (SELECT count(*) FROM turns x
+             WHERE x.owner_id=t.owner_id AND x.task_id=t.id AND x.status<>'queued')::int AS turns_run
+         FROM tasks t JOIN turns u ON u.task_id=t.id AND u.owner_id=t.owner_id
+         WHERE u.id=$1 AND t.owner_id=$2`,
         [turn.turnId, ownerId],
       )
     ).rows[0];
     if (!row) return;
     const project = projectOfKey(row.activity_key)?.project;
+    /*
+     * Where the work got to, read from the task's own folder rather than from the conversation. A
+     * turn that resumes a day later, or one whose predecessor died mid-way, starts from this line.
+     * A folder with no state file is repaired here and the drift recorded, so the file a resumed
+     * turn reads is the one the rows describe.
+     */
+    const verdict: TaskVerdict = taskVerdictFor({
+      taskState: row.state,
+      turnStatus: row.turn_status,
+      error: row.turn_error,
+      turnsRun: Number(row.turns_run ?? 0),
+    });
+    const ask = {
+      threadId: turn.threadId,
+      taskId: row.id as string,
+      currentVerdict: verdict,
+      updatedAt: row.updated_at as Date,
+    };
+    let state = await folders.read(ask);
+    if (!state) {
+      logFailure('task_folder_out_of_shape', new Error('the task folder has no state file'), {
+        taskId: row.id,
+      });
+      await folders.record(pool, row.id);
+      state = await folders.read(ask);
+    }
+    /*
+     * The rest of the shape is checked here, once per task turn, with the row's result so that
+     * done-ness is recomputed from what exists rather than taken from the file. A folder that does
+     * not match is recorded and the turn still runs: the owner's work is not stopped by a file.
+     */
+    const shape = await folders.check(turn.threadId, row.id as string, row.result as string);
+    if (shape.length)
+      logFailure('task_folder_out_of_shape', new Error(shape.join('; ').slice(0, 200)), {
+        taskId: row.id,
+      });
     return {
       id: row.id,
       title: row.title,
@@ -1028,6 +1082,7 @@ export function createTasks(options: {
       messageId: row.message_id,
       ...(Array.isArray(row.tools) ? { tools: row.tools as string[] } : {}),
       ...(project ? { project } : {}),
+      ...(state ? { state: { ...state.state, stale: state.stale } } : {}),
     };
   }
 

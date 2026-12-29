@@ -313,7 +313,18 @@ export async function openBrowser({
     while (Date.now() < deadline) {
       const { targetInfos = [] } = await cdp.send('Target.getTargets', {});
       seen = targetInfos.map((target) => `${target.type} ${target.url}`);
-      const page = drivablePage(targetInfos);
+      /*
+       * The engine's own window, not the setup window. The app opens at mute-setup://app and the
+       * engine is served at http://127.0.0.1:<port>; the setup window closes once the engine takes
+       * over, and a driver still attached to it loses its session and reads as "the composer never
+       * appeared" (release-verify #58, 18:00:13Z: "the onboarding root is gone" eight seconds after
+       * the runtime was ready). Prefer the engine page whenever one is open.
+       */
+      const engine = targetInfos.find(
+        (target) =>
+          target.type === 'page' && /^https?:\/\/127\.0\.0\.1[:/]/.test(String(target.url)),
+      );
+      const page = engine ?? drivablePage(targetInfos);
       if (page) return page.targetId;
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
@@ -450,13 +461,37 @@ export async function openBrowser({
     try {
       result = await run();
     } catch (error) {
-      // A page swap takes the session with it. Re-attach once to the page that is there now and run
-      // The same expression: a check that cannot survive the app replacing its own window measures
-      // The window it started with, not the one a person would type into.
-      if (!attachTo || !/Session with given id not found/.test(String(error?.message))) throw error;
-      await attach(await appPage());
-      await enable();
-      result = await run();
+      /*
+       * A page swap takes the session with it, and it takes the execution context with it in a second
+       * way that does not look like the first: a navigation or re-render between the call and the
+       * evaluate leaves the expression running against a context the page has already replaced, and
+       * the reply never arrives - so the call times out instead of erroring. Measured 2026-12-26 in
+       * live-turn, where Runtime.evaluate timed out on turn 2 with route "/" and url null.
+       *
+       * Both shapes are the same fault, and both are answered the same way: wait for the page that is
+       * there now, re-attach to it, and run the expression once more. Raising the timeout does not
+       * help a stale context - it waits longer for a reply that cannot come - which is why this is a
+       * re-attach rather than a longer deadline.
+       */
+      const said = String(error?.message);
+      const replaced = /Session with given id not found/.test(said) || /timed out/.test(said);
+      if (!attachTo || !replaced) throw error;
+      /*
+       * One re-attach, one retry, and no loop: the retry is not wrapped in this recovery, so a second
+       * failure ends the call. The 250 ms is a guess rather than a measurement - a short pause so the
+       * page that replaced the context has one to attach to - and the retry against a fresh context is
+       * what does the work, not the pause.
+       */
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      try {
+        await attach(await appPage());
+        await enable();
+        result = await run();
+      } catch {
+        // The first error describes the fault; the retry's is a symptom of it, so it is the first one
+        // that is reported.
+        throw error;
+      }
     }
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.text ?? 'evaluate failed');
     return result.result.value;
@@ -696,7 +731,8 @@ export async function openBrowser({
      * the route in the message, is the difference between "no composer on this page" and "a hidden
      * composer on another route".
      */
-    const circle = await evaluate(`(() => {
+    const readCircle = () =>
+      evaluate(`(() => {
       const node = document.querySelector('.composer-circle');
       if (!node) return null;
       const box = node.getBoundingClientRect();
@@ -709,6 +745,21 @@ export async function openBrowser({
         route: (location.hash || location.pathname || '').slice(0, 80),
       };
     })()`);
+    /*
+     * The circle is not in the DOM the instant the chat route paints. Measured on 2026-12-27 in the
+     * docker first run: the walk pressed "Get started" on the card, reached the chat, captured the
+     * screen, and this lookup threw while the page had not drawn the circle yet. The same step passed
+     * on four consecutive commits and failed on one whose only change was a test file the job does
+     * not run, which is what a paint race looks like from the outside. Waiting here keeps the check
+     * as it was - a composer still has to appear, and this still fails when none does - and stops the
+     * race from deciding the verdict.
+     */
+    const circleDeadline = Date.now() + timeoutMs;
+    let circle = await readCircle();
+    while (!circle && Date.now() < circleDeadline) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      circle = await readCircle();
+    }
     if (!circle) throw new Error('no composer on screen');
     if (!circle.connected || circle.hidden || circle.width === 0 || circle.height === 0)
       throw new Error(
@@ -918,6 +969,11 @@ export async function openBrowser({
       );
     },
     evaluate,
+    /* Take the app's own page again: the setup window closes when the engine takes over. */
+    async reattach() {
+      await attach(await appPage());
+      await enable();
+    },
     // The account is one PATCH away, which is the same write the free-endpoint button makes. A run
     // That reaches a screen without that button can still exercise the free tier instead of
     // Measuring a screen with no provider, and it records which road it took.

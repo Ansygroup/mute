@@ -5666,9 +5666,17 @@ export const approvalCases = inParts(
                     }
                   : { ...input, ...(login ? { savedLoginId: login } : {}) },
             });
-            const { turnId, rootTurnId } = await taskTurn(text, undefined, {
-              wait: source === 'saved' ? false : 'waiting',
-            });
+            /*
+             * An owner-present turn: since #1589 a task turn refuses sign_in before it runs, so
+             * the private entry this case cancels is opened from the turn kind that has the owner
+             * in it. Stop and shutdown cancel it there the same way.
+             */
+            const turnResponse = await request('POST', '/api/messages', { text });
+            assert.equal(turnResponse.statusCode, 200, turnResponse.body);
+            ids.push(turnResponse.json().threadId as string);
+            const turnId = turnResponse.json().turnId as string;
+            const rootTurnId = turnId;
+            if (source !== 'saved') await waitFor(turnId, 'waiting');
             if (source !== 'saved') {
               const messages = JSON.stringify(
                 (
@@ -5727,7 +5735,15 @@ export const approvalCases = inParts(
         }
         const text = `Use the synthetic saved login again ${randomUUID()}`;
         asked.add(text);
-        await propose('Enter saved login', { ...input, savedLoginId: login }, 'sign_in', text);
+        plans.set(text, {
+          tool: 'sign_in',
+          action: 'Enter saved login',
+          args: { ...input, savedLoginId: login },
+        });
+        const afterResponse = await request('POST', '/api/messages', { text });
+        assert.equal(afterResponse.statusCode, 200, afterResponse.body);
+        ids.push(afterResponse.json().threadId as string);
+        await waitFor(afterResponse.json().turnId as string, 'waiting|succeeded');
         assert.equal(injected.length, before + 1);
       });
       await inPart(
@@ -5773,16 +5789,36 @@ export const approvalCases = inParts(
             assert.equal(reply?.text, message);
           };
           const before = injected.length;
+          const refusedSignIn = async (turnId: string) => {
+            const turn = (
+              await pool.query('SELECT status,error,handoff_browser_id FROM turns WHERE id=$1', [
+                turnId,
+              ])
+            ).rows[0];
+            assert.equal(turn.status, 'failed');
+            assert.match(
+              turn.error,
+              /"sign_in" needs the owner present and will not run unattended\./,
+            );
+            assert.equal(turn.handoff_browser_id, null);
+            assert.deepEqual(await approvalsFor(turnId), []);
+          };
+          /*
+           * Since #1589 a task turn refuses sign_in before it runs, so there is no handoff here
+           * any more: no card, no handoff browser id, no vault use. The handoff itself - the real
+           * page handed to the owner - now has no turn kind that produces it: a task turn refuses
+           * the call, and an owner-present turn runs sign_in instead of handing the page over.
+           * That is recorded in the pull request rather than kept alive as a case that cannot run.
+           */
           const unsaved = `Sign in to the synthetic handoff website ${randomUUID()}`;
           asked.add(unsaved);
-          const first = await taskTurn(unsaved, [signIn], { wait: 'waiting' });
-          await handedOver(first.turnId);
+          const first = await taskTurn(unsaved, [signIn], { wait: 'failed' });
+          await refusedSignIn(first.turnId);
           assert.equal(injected.length, before);
           assert.equal(
             (await pool.query('SELECT 1 FROM vault_uses WHERE origin=$1', [origin])).rowCount,
             0,
           );
-          assert.deepEqual(await approvalsFor(first.turnId), []);
 
           const saved = await request('POST', '/api/vault', {
             label: 'Synthetic handoff login',
@@ -5793,13 +5829,12 @@ export const approvalCases = inParts(
           assert.equal(saved.statusCode, 200, saved.body);
           const repeated = `Sign in twice to the synthetic handoff website ${randomUUID()}`;
           asked.add(repeated);
-          const second = await taskTurn(repeated, [signIn, signIn], { wait: 'waiting' });
-          await handedOver(second.turnId);
-          assert.equal(injected.length, before + 1);
-          assert.equal(injected.at(-1)?.password, 'Synthetic handoff password');
+          const second = await taskTurn(repeated, [signIn, signIn], { wait: 'failed' });
+          await refusedSignIn(second.turnId);
+          assert.equal(injected.length, before);
           assert.deepEqual(
             (await pool.query('SELECT status FROM vault_uses WHERE origin=$1', [origin])).rows,
-            [{ status: 'submitted' }],
+            [],
           );
         },
       );
@@ -5826,9 +5861,30 @@ export const approvalCases = inParts(
             message: 'Enter your sign-in code.',
           };
           const before = injected.length;
+          /*
+           * An owner-present turn, not a task turn: since #1589 a task turn refuses sign_in before
+           * it runs, so the consent card this case is about cannot be reached from one. The turn
+           * kind with the owner in it still runs sign_in, and the rule under test - the card names
+           * the account, the confirmation carries no secret, and the code is entered only for the
+           * exact origin - is the vault's, not the turn's.
+           */
+          const ownerSignIn = async (
+            action: string,
+            args: Record<string, unknown>,
+            text?: string,
+          ) => {
+            const prompt = text ?? `Synthetic sign-in ${randomUUID()}`;
+            plans.set(prompt, { tool: 'sign_in', action, args });
+            const response = await request('POST', '/api/messages', { text: prompt });
+            assert.equal(response.statusCode, 200, response.body);
+            ids.push(response.json().threadId as string);
+            const id = response.json().turnId as string;
+            await waitFor(id, 'waiting|succeeded');
+            return id;
+          };
           for (const kind of ['password', 'otp']) {
             const checksFrom = fallbackChecks.length;
-            const held = await propose(
+            const held = await ownerSignIn(
               'Enter saved login',
               kind === 'password'
                 ? {
@@ -5840,7 +5896,6 @@ export const approvalCases = inParts(
                     passwordSelector: '@password',
                   }
                 : input,
-              'sign_in',
             );
             const [card] = await approvalsFor(held);
             assert.equal(card?.action, 'NOD_vault_allow');
@@ -5872,7 +5927,7 @@ export const approvalCases = inParts(
           const text = `Sign in to the synthetic bank ${randomUUID()}`;
           asked.add(text);
           const earliest = authenticatorCode(authenticatorKey(authenticator)!);
-          const entered = await propose('Enter code', input, 'sign_in', text);
+          const entered = await ownerSignIn('Enter code', input, text);
           const latest = authenticatorCode(authenticatorKey(authenticator)!);
           assert.deepEqual(await approvalsFor(entered), []);
           assert.equal(injected.length, before + 1);
@@ -5925,7 +5980,17 @@ export const approvalCases = inParts(
         browserOrigin = origin;
         browserUrl = `${origin}/login`;
         const before = injected.length;
-        const held = await propose('Enter saved login', input, 'sign_in');
+        /*
+         * An owner-present turn: since #1589 a task turn refuses sign_in before it runs, so the
+         * vault card this case is about is raised from the turn kind that still runs sign_in.
+         */
+        const rootText = `Sign in to the synthetic website ${randomUUID()}`;
+        plans.set(rootText, { tool: 'sign_in', action: 'Enter saved login', args: input });
+        const rootResponse = await request('POST', '/api/messages', { text: rootText });
+        assert.equal(rootResponse.statusCode, 200, rootResponse.body);
+        ids.push(rootResponse.json().threadId as string);
+        const held = rootResponse.json().turnId as string;
+        await waitFor(held, 'waiting|succeeded');
         const [rootCard] = await approvalsFor(held);
         assert.deepEqual(rootCard.args, { origin, kind: 'sign_in', itemId: login });
         assert.equal(injected.length, before);
@@ -6392,15 +6457,32 @@ export const approvalCases = inParts(
               throw new Error(`${(cause as Error).message} | last turns: ${dump}`);
             }
           };
+          /*
+           * An event or task turn has nobody in it, so the gate refuses the tool before the tool
+           * runs and the tool never speaks. Until 2026-12-27 these two cases asserted "work the
+           * owner started", which is the sentence the raising path uses when it opens a card, so
+           * the case asserted a promise this path does not make and could not pass under the batch
+           * gate: red by construction, which is what gets ignored.
+           *
+           * What the design guarantees for these turn kinds is a refusal with a sentence and no
+           * card, so that is what is asserted here: the gate's own sentence, the tool's sentence
+           * absent because the tool was never reached, and nothing to approve. The tool's sentence
+           * is still asserted where the tool does speak, on the owner's turn below.
+           */
+          const refusalOf = async (id: string) =>
+            text(id) ??
+            (await pool.query('SELECT error FROM turns WHERE id=$1', [id])).rows[0].error ??
+            '';
+          const gateRefusal =
+            /"files" reaches outside the turn\. Nobody is in this turn and it carries no approval\./;
+          const toolSentence = /Local files only open in work the owner started/;
           const eventPrompt = `Synthetic event ${randomUUID()}`;
           plans.set(eventPrompt, { tool: 'files', action: 'list', args: { path: folder } });
           const event = await enqueueTurn(eventPrompt, { source: 'event', background: true });
           await waitOrDump(event);
-          assert.match(
-            text(event) ??
-              (await pool.query('SELECT error FROM turns WHERE id=$1', [event])).rows[0].error,
-            /work the owner started/,
-          );
+          const eventOutcome = await refusalOf(event);
+          assert.match(eventOutcome, gateRefusal);
+          assert.doesNotMatch(eventOutcome, toolSentence);
           assert.deepEqual(await approvalsFor(event), []);
           const observer = await enqueueTurn(`Synthetic observer ${randomUUID()}`, {
             source: 'event',
@@ -6417,11 +6499,15 @@ export const approvalCases = inParts(
             proactive: false,
           });
           await waitOrDump(task);
-          assert.match(
-            text(task) ??
-              (await pool.query('SELECT error FROM turns WHERE id=$1', [task])).rows[0].error,
-            /work the owner started/,
-          );
+          /*
+           * A task turn carries the owner (source task, a parent turn behind it), so the gate
+           * allows the read and the tool is what refuses. The gate's sentence is not promised
+           * here: this half asserts the tool's own words, and asserts the gate's are absent.
+           */
+          const taskOutcome = await refusalOf(task);
+          assert.match(taskOutcome, toolSentence);
+          assert.doesNotMatch(taskOutcome, gateRefusal);
+          assert.deepEqual(await approvalsFor(task), []);
           const readText = `Summarize contract.txt ${randomUUID()}`;
           assert.equal((await request('GET', '/api/preferences')).json().localFilesEnabled, false);
           // The agent may not turn it on, not even when the request is the owner's own words. The
@@ -8444,7 +8530,14 @@ export const approvalCases = inParts(
                 message: 'Use the synthetic login.',
               },
             });
-            await taskTurn(text, undefined, { wait: false });
+            /*
+             * An owner-present turn, for the same reason as Stop above: a task turn refuses
+             * sign_in before it runs, so the private entry shutdown cancels is opened from the
+             * turn kind that has the owner in it.
+             */
+            const shutdownTurn = await request('POST', '/api/messages', { text });
+            assert.equal(shutdownTurn.statusCode, 200, shutdownTurn.body);
+            ids.push(shutdownTurn.json().threadId as string);
             for (let attempt = 0; !entryStarted && attempt < 300; attempt++) await delay(20);
             assert.equal(entryStarted, true);
             assert.ok(entrySignal);

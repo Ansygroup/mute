@@ -12,6 +12,9 @@
 name: 'CodeQL Advanced'
 
 on:
+  # A branch push runs neither workflow, and the point of the path filters
+  # and the suppression pack is that they are checked before they reach main.
+  workflow_dispatch:
   push:
     branches: ['main']
   pull_request:
@@ -75,6 +78,23 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
+          # Tests, fixtures and the docs site are not the product's attack
+          # surface. 43 of the 54 CodeQL alerts came from test harnesses that
+          # echo their own URL or interpolate a value on purpose; scanning them
+          # costs attention that belongs to src, scripts and skills.
+          # An AlertSuppression pack was tried here to let a codeql[rule-id]
+          # comment close the accepted domain-intel finding. The pack loaded
+          # and the run went green, but the alert stayed open: code scanning
+          # does not act on a SARIF suppression. The three alerts are dismissed
+          # by hand instead, and the reason is in domain_intel.py.
+          config: |
+            paths-ignore:
+              - '**/tests/**'
+              - '**/test/**'
+              - '**/*.test.ts'
+              - '**/*.test.mjs'
+              - '**/fixtures/**'
+              - 'docs/**'
           # If you wish to specify custom queries, you can do so here or in a config file.
           # By default, queries listed here will override any specified in a config file.
           # Prefix the list here with "+" to use these queries and those in the config file.

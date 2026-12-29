@@ -373,6 +373,11 @@ jobs:
   # without a measured baseline would put a number nobody has ever taken in front of a merge gate.
   check:
     if: always()
+    # Reading the run list for this commit is how the rollup tells a superseded run from one that
+    # decided its commit. `contents: read` at the top of the workflow does not cover that call.
+    permissions:
+      contents: read
+      actions: read
     needs: [scope, fast, check-shard, check-extras, check-extras-suite, check-live, check-voice]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -381,7 +386,7 @@ jobs:
       # artifacts alone. It failed on #1366 with MODULE_NOT_FOUND for exactly that reason: the guard
       # was right and the job had nothing to run it from.
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4.3.0
+      - uses: actions/download-artifact@v8.0.2
         if: always()
         with:
           pattern: test-results-*
@@ -417,6 +422,10 @@ jobs:
       - name: Every heavy job is either run or skipped on a verdict that names it
         if: always()
         env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          REPO: ${{ github.repository }}
           SCOPE: ${{ needs.scope.result }}
           CODE: ${{ needs.scope.outputs.code }}
           SHARD: ${{ needs.scope.outputs.shard }}
@@ -456,12 +465,61 @@ jobs:
           #   2. skipped, verdict says skip          -> sanctioned, and the reason is printed
           #   3. skipped, verdict says run           -> red: a heavy job that never ran
           #   4. skipped, no verdict                 -> red, above
-          # A cancelled job is not a failed one: a newer push supersedes it, and failing on that
-          # made every rebased branch red for a shard that never ran (run 48467257500 on #291).
+          # A cancelled dependency is a verdict on this run only when this run is still the one that
+          # decides its commit. A newer run for the same commit cancels this one's jobs, and that is
+          # not a failure of the code: measured on a scratch branch (PR #1623, run 52369454779), a
+          # second push 20 seconds into the shards cancelled check-shard (1/3) and check-live, and
+          # this rollup still ran and reported success. So the exemption is kept for exactly that
+          # case and for `neutral`, and removed for everything else: a job that reaches its own
+          # timeout-minutes is reported here as cancelled, not as failure or timed_out, and calling
+          # that neutral let a run that never finished pass (run 51803284877 on #1478, check-desktop
+          # cancelled at its 25-minute ceiling after fourteen failing tests and a hang, rollup green).
+          #
+          # The lookup fails closed. If the run list cannot be read the rollup cannot tell a
+          # superseded run from a timed-out one, and the silent failure mode is the one this change
+          # exists to close, so it says so and treats the cancellation as real. Both requests are
+          # bounded: an unbounded one would hold the rollup open until the job's own timeout killed
+          # it, and a job killed at its timeout is the very thing this change stops counting as
+          # neutral. A timeout exits non-zero, the value comes back empty, the warning prints and
+          # the gate fails closed, which is the behaviour chosen here.
+          SUPERSEDED=false
+          # Only another run of THIS workflow can supersede this one, and it has to be found by the
+          # commit the runs are keyed on. On a pull_request event github.sha is the merge commit,
+          # which has no runs of its own, so the lookup uses the head sha and falls back to
+          # github.sha for a push. Asking for the newest run of any workflow for the commit answers
+          # with gates whenever gates re-ran on an edited body, which is most pull requests, and
+          # that id is higher than this run's, so the exemption would come back in exactly the case
+          # it was narrowed for. Measured on four commits, the newest run of any workflow was never
+          # check: 646d15afa -> DevSkim 52325092493 against check 52325092286; 3f1deb3d4 -> gates
+          # 52325015922 against 52320119317; 84a6cb04d -> gates 52328526840 against 51987387920;
+          # 207dda759 -> gates 52319681765 against 52312798331.
+          WORKFLOW=$(curl -sf --max-time 10 --retry 2 --retry-connrefused -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$REPO/actions/runs/$RUN_ID" \
+            | jq -r '.workflow_id // empty') || WORKFLOW=''
+          if [ -z "$WORKFLOW" ]; then
+            echo "::warning::could not read this run's workflow, so a cancelled dependency here counts as a failure"
+          else
+            newest=$(curl -sf --max-time 10 --retry 2 --retry-connrefused -H "Authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/repos/$REPO/actions/workflows/$WORKFLOW/runs?head_sha=$SHA&per_page=1" \
+              | jq -r '.workflow_runs[0].id // empty') || newest=''
+            if [ -z "$newest" ]; then
+              echo "::warning::could not read this workflow's run list for $SHA, so a cancelled dependency here counts as a failure"
+            elif [ "$newest" -gt "$RUN_ID" ]; then
+              SUPERSEDED=true
+              echo "::notice::a newer run ($newest) of this workflow supersedes this one ($RUN_ID), so a cancelled dependency here is not counted"
+            fi
+          fi
           judge() {
             name="$1"; verdict="$2"; result="$3"
             case "$result" in
-              cancelled | neutral) echo "::notice::the $name job was $result, not failed; not counted"; return 0 ;;
+              neutral) echo "::notice::the $name job was neutral, not failed; not counted"; return 0 ;;
+              cancelled)
+                if [ "$SUPERSEDED" = true ]; then
+                  echo "::notice::the $name job was cancelled by a newer run, not counted"
+                  return 0
+                fi
+                fail "the $name job was cancelled: a timeout or a cancellation is not a pass"
+                ;;
               failure | timed_out) fail "the $name job did not pass ($result)" ;;
             esac
             if [ "$CODE" = "false" ]; then

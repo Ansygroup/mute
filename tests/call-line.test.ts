@@ -72,7 +72,7 @@ test('a streamed answer reports the first token apart from the total', async () 
     line,
     /^\[call\] text\.pollinations\.ai turn=turn-7 idx=1 model=openai-fast stream=no /,
   );
-  assert.match(line, /out_tokens=7 out_chars=8/);
+  assert.match(line, /out_tokens=7 in_tokens=none cache_read=none cache_write=none out_chars=8/);
   assert.match(line, /msgs=\[user:\d+\]$/);
   assert.match(line, /first_delta=\d+ms total=\d+ms/);
 });
@@ -132,7 +132,10 @@ test('an answer that arrives as one JSON body with no newline is counted', async
     (line) => lines.push(line),
   );
   assert.equal(lines.length, 1);
-  assert.match(lines[0]!, /out_tokens=3 out_chars=5/);
+  assert.match(
+    lines[0]!,
+    /out_tokens=3 in_tokens=none cache_read=none cache_write=none out_chars=5/,
+  );
 });
 
 test('a reply with no text says which tools it carried instead', async () => {
@@ -187,7 +190,10 @@ test('a native Gemini answer is counted by its parts, not by an OpenAI shape', a
     (line) => lines.push(line),
   );
   assert.equal(lines.length, 1);
-  assert.match(lines[0]!, /out_tokens=4 out_chars=11/);
+  assert.match(
+    lines[0]!,
+    /out_tokens=4 in_tokens=none cache_read=none cache_write=none out_chars=11/,
+  );
 });
 
 test('a native Gemini function call names its tool and counts no text', async () => {
