@@ -16,6 +16,7 @@ import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
+import { unverifiedClaimLine } from '../../shared/unverified-claim';
 import { choiceAnswerText, splitQuestion } from '../../shared/answer-choices';
 import type { Activity, Message } from '../../shared/contracts';
 import { describeModelFailure } from '../../shared/model-quota';
@@ -957,6 +958,14 @@ export const MessageBubble = memo(function MessageBubble({
       <div className="message-content">
         {work && <WorkLabel work={work} />}
         {run && <ScheduleRunTrack run={run} />}
+        {message.delivery && (
+          <p className="message-delivery" data-state={message.delivery.state}>
+            {message.delivery.note}
+          </p>
+        )}
+        {message.unverifiedClaim && (
+          <p className="message-unverified">{unverifiedClaimLine(message.unverifiedClaim)}</p>
+        )}
         {modelFailure && <ModelFailureCard failure={modelFailure} />}
         <div
           className="message-row"
