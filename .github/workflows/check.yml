@@ -448,9 +448,6 @@ jobs:
             echo "${pair%%:*}: ${pair#*:}"
           done
           fail() { echo "::error::$1"; exit 1; }
-          # The job that decides what runs must itself have run. A selector that failed would leave
-          # every heavy job skipped, and without this line the rollup would call that a pass.
-          [ "$SCOPE" = "success" ] || fail "the scope job did not pass ($SCOPE), so nothing here measured anything"
           # An absent verdict is not a sanction. Every heavy job needs one of the three words, and a
           # renamed output, a typo or a step that silently produced nothing lands here as a red
           # rather than as a skip nobody sanctioned.
@@ -508,6 +505,23 @@ jobs:
               SUPERSEDED=true
               echo "::notice::a newer run ($newest) of this workflow supersedes this one ($RUN_ID), so a cancelled dependency here is not counted"
             fi
+          fi
+          # The job that decides what runs must itself have run. A selector that failed would leave
+          # every heavy job skipped, and without this line the rollup would call that a pass.
+          #
+          # A cancellation is the one case where the sentence matters more than the exit code, and
+          # there are two of them that look identical in the log:
+          #   - a newer run of this workflow cancelled this one: it did not decide this commit, and
+          #     nothing here was measured. That is not a failure of the code (#1624, applied here
+          #     because the exemption above only reaches `judge`, one line too late).
+          #   - nobody superseded it: then nobody decided anything about this change, which is not
+          #     the same fact, and it stays red.
+          if [ "$SCOPE" != "success" ]; then
+            if [ "$SCOPE" = "cancelled" ] && [ "$SUPERSEDED" = true ]; then
+              echo "::notice::the scope job was cancelled by a newer run ($newest) of this workflow for $SHA, so this run is not the one that decides it: nothing here was measured and nothing is claimed"
+              exit 0
+            fi
+            fail "the scope job did not pass ($SCOPE), so nothing here measured anything"
           fi
           judge() {
             name="$1"; verdict="$2"; result="$3"
