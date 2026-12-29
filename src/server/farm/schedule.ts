@@ -163,7 +163,11 @@ export async function runFarm(deps: FarmDeps, request: FarmRequest): Promise<Far
               ? (current.stoppedBy ?? 'The run was stopped.')
               : refusalLine(
                   refusal,
-                  { ...request.bounds, deadlineAt: current.deadlineAt },
+                  {
+                    budgetUsd: current.budgetUsd,
+                    workers: current.workers,
+                    deadlineAt: current.deadlineAt,
+                  },
                   spend.unpricedCalls,
                 ),
           );

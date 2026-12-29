@@ -226,8 +226,10 @@ export function createFarmStore(db: Queryable, ownerId: string) {
    * What the run has spent, and how many of its calls could not be priced at all.
    *
    * The money adds up only the calls that recorded a price or an estimate, so it is a floor while
-   * `unpricedCalls` is above zero. Both are read from the same rows in one statement: a caller that
-   * asks for the money alone would take the floor for a total.
+   * `unpricedCalls` is above zero. A call is counted here only when it has neither, because an
+   * estimate is money to this budget: `dispatch-cost.ts` counts recorded cost alone, so the same
+   * call is unpriced there. One word, two figures that count different money, and a reader who
+   * needs the other rule should read that file's comment.
    */
   async function spend(runId: string): Promise<{ spentUsd: number; unpricedCalls: number }> {
     const { rows } = await db.query<{ spent: number; unpriced: string }>(
