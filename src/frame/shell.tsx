@@ -1,7 +1,7 @@
-/* The shell. Four regions, in this order, always: the mark, the page, the live
-   region, the voice. A page renders inside the shell and owns nothing else. The
-   shell owns the one seam to the server, the route change, the index, and the
-   way out of a page that has unsaved changes. */
+/* The shell. Four regions, in this order: the mark, the page, the live region,
+   and the voice when the owner has turned voice input on. A page renders inside
+   the shell and owns nothing else. The shell owns the one seam to the server, the
+   route change, the index, and the way out of a page that has unsaved changes. */
 import {
   createContext,
   useCallback,
@@ -95,6 +95,10 @@ export function Shell({
   const [indexOpen, setIndexOpen] = useState(false);
   const [claimed, setLive] = useState<LiveSlot>(null);
   const [guard, setGuard] = useState<Guard>(null);
+  // The voice region exists only once the owner has turned voice input on and
+  // setup is finished. Until the status read proves that, the page owns the
+  // whole height: no microphone over setup, and nothing preparing behind it.
+  const [voiceVisible, setVoiceVisible] = useState(false);
   const [heldPath, setHeldPath] = useState<string | null>(null);
   const route = useMemo(() => routeFor(path), [path]);
 
@@ -142,7 +146,7 @@ export function Shell({
 
   if (!route) {
     return (
-      <div className="shell">
+      <div className="shell" data-voice={voiceVisible ? 'on' : 'off'}>
         <header className="mark" role="button" tabIndex={0} onClick={() => setIndexOpen(true)}>
           <span className="glyph">
             <Mark />
@@ -158,7 +162,7 @@ export function Shell({
           </div>
         </main>
         <aside className="live" data-empty="true" />
-        <Voice />
+        <Voice path={path} onVisible={setVoiceVisible} />
       </div>
     );
   }
@@ -172,7 +176,7 @@ export function Shell({
     <SeamContext.Provider value={seam}>
       <LiveContext.Provider value={{ setLive }}>
         <GuardContext.Provider value={{ setGuard }}>
-          <div className="shell">
+          <div className="shell" data-voice={voiceVisible ? 'on' : 'off'}>
             <header
               className="mark"
               role="button"
@@ -197,7 +201,7 @@ export function Shell({
               {region}
             </aside>
 
-            <Voice />
+            <Voice path={path} onVisible={setVoiceVisible} />
 
             {indexOpen && <Index onGo={go} onClose={() => setIndexOpen(false)} />}
 
@@ -266,19 +270,26 @@ function Index({ onGo, onClose }: { onGo: (path: string) => void; onClose: () =>
    the bar says is worked out in ./voice.ts, so the states can be read without a browser
    and without a microphone: a build that cannot hear says so, rather than inviting a
    hold that would send nothing. */
-export function Voice() {
+export function Voice({
+  path,
+  onVisible,
+}: {
+  path: string;
+  onVisible: (visible: boolean) => void;
+}) {
   const seam = useContext(SeamContext);
   const hear = useRef<Hear | null>(null);
   const heard = useRef('');
-  const statusRef = useRef<'unknown' | 'yes' | 'no' | 'unreachable'>('unknown');
-  const [status, setStatus] = useState<'unknown' | 'yes' | 'no' | 'unreachable'>('unknown');
+  type Status = 'unknown' | 'yes' | 'no' | 'off' | 'setup' | 'unreachable';
+  const statusRef = useRef<Status>('unknown');
+  const [status, setStatus] = useState<Status>('unknown');
   const [preparing, setPreparing] = useState<{ progress?: number } | null>(null);
   const [recording, setRecording] = useState(false);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
 
-  const settle = (next: 'unknown' | 'yes' | 'no' | 'unreachable') => {
+  const settle = (next: Status) => {
     statusRef.current = next;
     setStatus(next);
   };
@@ -348,14 +359,24 @@ export function Voice() {
     };
     document.addEventListener('visibilitychange', recheck);
     window.addEventListener('focus', recheck);
+    // The switch in voice settings announces itself, so turning voice input on
+    // or off takes effect here at once, with no reload and no second question.
+    const changed = () => {
+      settle('unknown');
+      void readStatus();
+    };
+    window.addEventListener('mute:voice-input-changed', changed);
     return () => {
       live = false;
       if (timer) window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', recheck);
       window.removeEventListener('focus', recheck);
+      window.removeEventListener('mute:voice-input-changed', changed);
       void client.stop();
     };
-  }, []);
+    // A route change is the other moment the answer can change: setup finishing
+    // is one, and the bar must not stay hidden, or appear, on a stale read.
+  }, [path]);
 
   // A turn being worked on makes the circle a stop, and the seam's own read says when
   // one is: the same turns the page draws, not a second idea of what Mute is doing. A read that
@@ -434,6 +455,14 @@ export function Voice() {
 
   const shape =
     working || sending ? 'working' : recording ? 'held' : action !== 'none' ? 'idle' : 'off';
+
+  // Off, setup, and not-yet-known draw nothing. A turn already working keeps
+  // its stop, which is not a microphone and must not vanish with the switch.
+  const visible = status === 'yes' || status === 'no' || working;
+  useEffect(() => {
+    onVisible(visible);
+  }, [visible, onVisible]);
+  if (!visible) return null;
 
   return (
     <div className="voice">
