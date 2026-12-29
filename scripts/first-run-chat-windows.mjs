@@ -32,6 +32,14 @@ const walkDeadlineMs = Number(process.env.FIRST_RUN_RUNTIME_DEADLINE_MS ?? 900_0
 // Measured 2026-12-21 on GitHub's Windows runner: 215.4 seconds to prepare the runtime. Ten minutes
 // Is double that and still bounded.
 const prepareDeadlineMs = Number(process.env.FIRST_RUN_PREPARE_DEADLINE_MS ?? 600_000);
+// The chat is the app's window, not the runtime's: the chat window is created when the engine answers
+// (desktop/main/main.mjs, showEngine) and the computer keeps preparing behind it. Measured on the
+// 0.10.30 release, the chat window existed at 14.6 seconds and the runtime finished at 125, so this
+// is how long the chat gets on its own before the check falls back to waiting for the runtime first.
+// Set it to 0 to measure the old order.
+const chatBeforeRuntimeMs = Number(process.env.FIRST_RUN_CHAT_BEFORE_RUNTIME_MS ?? 120_000);
+// The chat window is the page at the engine's own origin; the setup document is mute-setup://.
+const chatPagePrefix = 'http://127.0.0.1:';
 // A capture run also sits five minutes on an idle app and then starts it a second time, so its
 // budget is the drive's plus those. Everything else keeps the twenty minutes it always had.
 const captureRun = process.env.FIRST_RUN_CAPTURE === '1';
@@ -437,6 +445,47 @@ async function waitForRuntimePrepared() {
   }
 }
 
+/*
+ * The chat page, walked to the composer before anything is waited for. The chat is a second window on
+ * the same debugging port and the setup document is still open while it appears, so it is found by
+ * its address rather than by being the first page. A page that is not there yet is retried until the
+ * deadline: the chat window is created when the engine answers, a few seconds after the press, and a
+ * walk that gave up inside that gap would report a build that has no chat at all.
+ */
+async function reachComposer(timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      browser = await openBrowser({
+        attachTo: port,
+        outDir,
+        redact,
+        carries,
+        pageUrlPrefix: chatPagePrefix,
+      });
+    } catch (error) {
+      if (Date.now() >= deadline) {
+        say(`no chat page in ${Math.round(timeoutMs / 1000)}s: ${error.message}`);
+        return false;
+      }
+      await wait(2_000);
+      continue;
+    }
+    try {
+      await browser.walkSteps({
+        until: () => browser.composer().then(Boolean),
+        timeoutMs: Math.max(5_000, deadline - Date.now()),
+      });
+    } catch (error) {
+      // A walk that ran and stopped is a real answer about this build, not something to retry: the
+      // caller falls back to the old order, which walks again and reports the page it ended on.
+      say(`the walk stopped before the composer: ${error.message}`);
+      return false;
+    }
+    return await browser.composer().then(Boolean);
+  }
+}
+
 // Nothing in this check may outlive its budget: a watchdog fails it with the app's own last lines,
 // So a hung socket or a page that never settles ends the step instead of the runner's timeout.
 watchdog = setTimeout(() => {
@@ -465,6 +514,9 @@ say(`the debugging port answered on ${port}`);
 say(`timing start=${elapsed()}s, the app has been launched and the check begins`);
 
 let browser;
+// Whether this run already waited for the app's own "Local runtime prepared." line, so the number is
+// reported once and the check never waits twice for the same thing.
+let runtimeWaited = false;
 try {
   browser = await openBrowser({ attachTo: port, outDir, redact, carries });
 } catch (error) {
@@ -477,8 +529,8 @@ try {
   // second window the app creates after that. The walk below drives onboarding inside the chat
   // document, so on its own it presses nothing here and waits for a composer this document does not
   // have - measured on the 0.10.29 release: 02-chat.png is that screen with Open Mute on it, and the
-  // walk expired beside it. Press the app's own button, then wait for the composer with the first
-  // run's runtime preparation allowed for, because that preparation is what the window waits on.
+  // walk expired beside it. Press the app's own button, then walk to the composer on the chat page;
+  // the runtime is waited for only if the chat cannot be reached without it.
   // The setup document needs a moment to render the one control it has. Waiting for it is the
   // difference between asking in the first seconds and pressing nothing, then measuring the app's
   // own fallback as though it were the app's speed.
@@ -531,22 +583,35 @@ try {
     );
   say(`timing press=${elapsed()}s, the person's ask is in`);
   /*
-   * The page is replaced when the runtime finishes, so the session that pressed dies with it. Wait
-   * for the app's own word, then attach to the page it leaves behind: the walk drives that one.
+   * The chat is the app's window, not the runtime's: the chat window is created when the engine
+   * answers (desktop/main/main.mjs, showEngine) and the computer keeps preparing behind it, so the
+   * composer is walked for first, on the chat page, and the runtime is waited for after the reply.
+   * The old order - wait for "Local runtime prepared.", then walk - reported that wait as the app's
+   * speed: on the 0.10.30 release it printed composer=126s for a chat window that existed at 14.6s.
+   *
+   * A build where the chat really does wait for the computer still has to be measurable, so a walk
+   * that cannot reach the composer on its own falls back to the old order and says which one it used.
    */
   browser.close?.();
-  const runtime = await waitForRuntimePrepared();
-  if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
-  say(`timing runtime-prepared=${elapsed()}s, the app says its runtime is ready`);
-  browser = await openBrowser({ attachTo: port, outDir, redact, carries });
-
-  // A fresh install opens onboarding before the thread, so the walk presses onward until the
-  // Composer is on screen: the same journey the Linux check walks, on the app's own window.
-  await browser.walkSteps({
-    until: () => browser.composer().then(Boolean),
-    timeoutMs: walkDeadlineMs,
-  });
-  say(`timing composer=${elapsed()}s, the walk reached the composer`);
+  let composerFrom = 'before the runtime';
+  const earlyComposer = chatBeforeRuntimeMs > 0 && (await reachComposer(chatBeforeRuntimeMs));
+  if (!earlyComposer) {
+    const runtime = await waitForRuntimePrepared();
+    if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
+    runtimeWaited = true;
+    say(`timing runtime-prepared=${elapsed()}s, the app says its runtime is ready`);
+    composerFrom = 'after the runtime';
+    browser = await openBrowser({ attachTo: port, outDir, redact, carries });
+    // A fresh install opens onboarding before the thread, so the walk presses onward until the
+    // Composer is on screen: the same journey the Linux check walks, on the app's own window. The
+    // time the chat was given on its own comes out of the walk's, so a run that needs this fallback
+    // keeps the total it had and cannot outlast the watchdog it used to fit inside.
+    await browser.walkSteps({
+      until: () => browser.composer().then(Boolean),
+      timeoutMs: Math.max(60_000, walkDeadlineMs - chatBeforeRuntimeMs),
+    });
+  }
+  say(`timing composer=${elapsed()}s, the walk reached the composer ${composerFrom}`);
   if (!(await browser.composer())) {
     /*
      * A packaged page that never mounts says nothing about why. The 0.10.28 run reported only "the
@@ -1002,6 +1067,18 @@ try {
     fail(`the first reply was a failure line: ${reply}`);
   say('first run verified: the installed app answered in its own window');
 
+  /*
+   * The runtime is the app's background work, so its number is taken after the reply rather than in
+   * front of it. A first run that answers in seconds and prepares its computer in two minutes is two
+   * numbers, and only the first is what a person waits for; a run whose chat never came without the
+   * runtime has already waited for it above and does not wait twice.
+   */
+  if (!runtimeWaited) {
+    const runtime = await waitForRuntimePrepared();
+    if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
+    say(`timing runtime-prepared=${elapsed()}s, the app says its runtime is ready`);
+  }
+
   if (capture) {
     /*
      * Three numbers the surface has never had, taken on the same run that photographed it.
@@ -1018,6 +1095,8 @@ try {
         spawnToDebugPortMs: portAnsweredAt ? portAnsweredAt - launchedAt : null,
         runtimePreparedMs: preparedAt ? preparedAt - launchedAt : null,
         chatReadyMs: chatReadyAt ? chatReadyAt - launchedAt : null,
+        // Which order produced the two numbers above: the chat first, or only after the runtime.
+        composerFrom,
       },
       warm: null,
       idle: null,
@@ -1069,7 +1148,7 @@ try {
     say(
       `receipt: cold ${receipt.cold.spawnToDebugPortMs ?? '?'}ms to a window, ${
         receipt.cold.runtimePreparedMs ?? '?'
-      }ms to a prepared runtime; warm ${receipt.warm.spawnToDebugPortMs ?? '?'}ms; idle ${
+      }ms to a prepared runtime, ${receipt.cold.chatReadyMs ?? '?'}ms to a composer (${receipt.cold.composerFrom}); warm ${receipt.warm.spawnToDebugPortMs ?? '?'}ms; idle ${
         Number.isFinite(receipt.idle.totalMb) ? `holds about ${receipt.idle.totalMb}MB` : 'no total'
       } (${receipt.idle.totalWorkingSetMb}MB windows + ${
         receipt.idle.guest?.usedMb ?? '?'

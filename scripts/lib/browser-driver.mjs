@@ -184,10 +184,17 @@ export async function attachedSocketPath(port) {
  * Page at mute-setup://app/index.html, and it stays that page after the runtime is prepared (run
  * 50691301557 found it there 24 seconds after "Local runtime prepared."), so it is the page to
  * Drive. It does reload when the engine comes up, which is why a session can vanish under a check.
+ *
+ * `urlPrefix` picks a page by its address instead of by being first. A first run has two windows -
+ * the setup document and the chat - and the chat is the one at the engine's own origin, so a check
+ * that wants the chat before the setup window closes has to ask for it by address.
  */
-export function drivablePage(targetInfos = []) {
+export function drivablePage(targetInfos = [], urlPrefix = undefined) {
   return targetInfos.find(
-    (target) => target.type === 'page' && !String(target.url).startsWith('devtools://'),
+    (target) =>
+      target.type === 'page' &&
+      !String(target.url).startsWith('devtools://') &&
+      (!urlPrefix || String(target.url).startsWith(urlPrefix)),
   );
 }
 
@@ -217,6 +224,10 @@ export async function openBrowser({
   // A packaged app is already running and owns the page, so there is nothing to launch: attach to
   // The debugging port it opened and drive the page it shows. Chrome is never started or killed.
   attachTo = undefined,
+  // Which page to drive when the app has more than one. A first run has the setup document and the
+  // Chat open together, so a caller that wants the chat names its address rather than taking the
+  // First page it finds.
+  pageUrlPrefix = undefined,
 }) {
   // One launch attempt. It reports why it failed in the same sentence that the caller throws, with
   // The browser's own exit code or signal, because an empty stderr on its own says nothing: a
@@ -313,7 +324,7 @@ export async function openBrowser({
     while (Date.now() < deadline) {
       const { targetInfos = [] } = await cdp.send('Target.getTargets', {});
       seen = targetInfos.map((target) => `${target.type} ${target.url}`);
-      const page = drivablePage(targetInfos);
+      const page = drivablePage(targetInfos, pageUrlPrefix);
       if (page) return page.targetId;
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
