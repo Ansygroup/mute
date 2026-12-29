@@ -202,7 +202,7 @@ export async function unpackServerArchive(
 }
 
 /**
- * The binary the archive was supposed to contain, or a sentence naming what is there instead.
+ * The binary the unpacked folder was supposed to contain, or a sentence naming what is there.
  *
  * Windows starts the server by path, and a launcher whose own libraries are missing fails with
  * ENOENT from `spawn`, which reads as "the file is not there" when the file is there and something
@@ -215,7 +215,7 @@ export async function requireBinary(destination: string, build: ServerBuild): Pr
   const binary = join(destination, build.binary);
   if (!existsSync(binary))
     throw new UnpackError(
-      `The model server archive did not contain ${build.binary}. Mute looked in ${destination} and found ${found}. Try again.`,
+      `Mute unpacked the model server and ${build.binary} is not in ${destination}. The folder holds ${found}. Try again.`,
     );
   if (build.platform === 'win32' && !entries.some((entry) => entry.toLowerCase().endsWith('.dll')))
     throw new UnpackError(
