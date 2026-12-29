@@ -5980,7 +5980,17 @@ export const approvalCases = inParts(
         browserOrigin = origin;
         browserUrl = `${origin}/login`;
         const before = injected.length;
-        const held = await propose('Enter saved login', input, 'sign_in');
+        /*
+         * An owner-present turn: since #1589 a task turn refuses sign_in before it runs, so the
+         * vault card this case is about is raised from the turn kind that still runs sign_in.
+         */
+        const rootText = `Sign in to the synthetic website ${randomUUID()}`;
+        plans.set(rootText, { tool: 'sign_in', action: 'Enter saved login', args: input });
+        const rootResponse = await request('POST', '/api/messages', { text: rootText });
+        assert.equal(rootResponse.statusCode, 200, rootResponse.body);
+        ids.push(rootResponse.json().threadId as string);
+        const held = rootResponse.json().turnId as string;
+        await waitFor(held, 'waiting|succeeded');
         const [rootCard] = await approvalsFor(held);
         assert.deepEqual(rootCard.args, { origin, kind: 'sign_in', itemId: login });
         assert.equal(injected.length, before);
