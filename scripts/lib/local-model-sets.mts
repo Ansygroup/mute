@@ -160,8 +160,12 @@ export function declarationSizes(sets: readonly DeclarationSet[]): string {
     .map((set) => {
       const size = JSON.stringify(set.tools).length;
       const delta = size - base;
-      const behind = set.behind ? `, ${set.behind.length} behind the search` : '';
-      return `${set.kind} ${size.toLocaleString()} chars${delta ? ` (${delta > 0 ? '+' : ''}${delta})` : ''}${behind}`;
+      if (!set.behind)
+        return `${set.kind} ${size.toLocaleString()} chars${delta ? ` (${delta > 0 ? '+' : ''}${delta})` : ''}`;
+      // A counted set is only readable if the table says which tools it kept: a count alone cannot
+      // be checked against a case, and the composition is half of what the result means.
+      const kept = set.tools.map((tool) => tool.name).join(', ');
+      return `${set.kind} ${size.toLocaleString()} chars${delta ? ` (${delta > 0 ? '+' : ''}${delta})` : ''}, ${set.behind.length} behind the search; declared: ${kept}`;
     })
     .join('  /  ');
 }

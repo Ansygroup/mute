@@ -49,6 +49,16 @@ export const evalCases: readonly EvalCase[] = [
 export const searchToolName = 'mute_tool_search';
 
 /**
+ * The line the product adds to its system prompt when tools are deferred.
+ *
+ * `src/providers/pi/index.ts` appends exactly this as a tool guideline whenever a turn has deferred
+ * tools, and it is part of the prompt a keyless turn would really send: a set that hides tools and
+ * does not say so is not the product's prompt, it is a harder one. It is added only to the sets
+ * that hide something, which is what the product does.
+ */
+export const deferredGuideline = '\n\nTool guidelines:\n- Use mute_tool_search to load deferred tools.';
+
+/**
  * The declaration of the search tool itself, in the words the product uses for it.
  *
  * A set that hides tools declares this one instead, so the search is always reachable. Its text is
@@ -361,12 +371,15 @@ export async function runEval(options: EvalOptions): Promise<EvalReport> {
   const cases = options.cases ?? evalCases;
   const behind = options.behind ?? [];
   const searchesAllowed = options.searchesAllowed ?? 2;
+  // A set that hides tools is told to use the search, in the words the product uses, so the table
+  // measures the shape as it would ship rather than a stricter version of it.
+  const system = behind.length ? `${options.system}${deferredGuideline}` : options.system;
   const results: EvalResult[] = [];
   let promptChars = 0;
   for (const testCase of cases) {
     const started = Date.now();
     const messages: ChatMessage[] = [
-      { role: 'system', content: options.system },
+      { role: 'system', content: system },
       { role: 'user', content: testCase.ask },
     ];
     const declared: EvalTool[] = [...options.tools];
@@ -381,7 +394,7 @@ export async function runEval(options: EvalOptions): Promise<EvalReport> {
       const body = evalBody({
         model: options.model,
         tools: declared,
-        system: options.system,
+        system,
         ask: testCase.ask,
         messages,
       });

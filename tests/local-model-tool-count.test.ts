@@ -241,3 +241,35 @@ test('a set that declares everything never pays for a search turn', async () => 
     await server.close();
   }
 });
+
+test('a set that hides tools carries the product’s own instruction to use the search', async () => {
+  const hidden = await stub([{ choices: [{ message: { content: '408' } }] }]);
+  try {
+    await runEval({
+      baseUrl: hidden.url,
+      model: 'mute-local-4b',
+      system: 'You are Mute.',
+      tools: [searchTool],
+      behind: [memoryTool],
+      cases: [{ ask: 'What is 17 times 24?', tool: '' }],
+    });
+    const systemMessage = (hidden.seen[0] as { messages: Array<{ content: string }> }).messages[0];
+    assert.match(systemMessage.content, /Use mute_tool_search to load deferred tools\./);
+  } finally {
+    await hidden.close();
+  }
+  const whole = await stub([{ choices: [{ message: { content: '408' } }] }]);
+  try {
+    await runEval({
+      baseUrl: whole.url,
+      model: 'mute-local-4b',
+      system: 'You are Mute.',
+      tools: [memoryTool],
+      cases: [{ ask: 'What is 17 times 24?', tool: '' }],
+    });
+    const systemMessage = (whole.seen[0] as { messages: Array<{ content: string }> }).messages[0];
+    assert.doesNotMatch(systemMessage.content, /mute_tool_search/);
+  } finally {
+    await whole.close();
+  }
+});
