@@ -107,18 +107,43 @@ export type TrustBasisRejection =
   | 'source_unavailable'
   | 'replacement_requires_message';
 
+/** The one tool whose steps are judged by what they touch on a page, named once so the
+ * checks below cannot disagree about which tool they are about. */
+export const browserTool = 'NOD_browser';
+
 function isOpenAction(name: string, args: Record<string, unknown>) {
   const command = args.command;
   return (
     opensContent(name) ||
     ['NOD_sign_in', 'NOD_vault_allow'].includes(name) ||
-    (name === 'NOD_browser' &&
+    (name === browserTool &&
       (args.step === 'upload' ||
         (command &&
           typeof command === 'object' &&
           'action' in command &&
           command.action === 'upload')))
   );
+}
+
+/*
+ * What the owner's account security looks like on a page.
+ *
+ * The read source is offered to every browser step that is not an upload, money or a form submit, so
+ * a click on "Turn off two-factor authentication" came back as read, ran with no card, and changed
+ * how the owner signs in. A step that names any of this is never preparation, whatever the page's
+ * form says: it is a change to the account itself.
+ */
+const accountSecurity =
+  /\b(two[- ]?factor|2fa|mfa|multi[- ]?factor|authenticator|passkey|password|recovery|backup codes?|security key|sign out|sign-out|revoke|remove (?:device|access|permission)|delete account|close account|deactivate|change email|email address|phone number|linked (?:account|device)s?|connected apps?|authorized (?:app|device)s?|api keys?|access tokens?)\b/i;
+
+function touchesAccountSecurity(name: string, args: Record<string, unknown>) {
+  if (name !== browserTool) return false;
+  const named = JSON.stringify({
+    control: args.control ?? null,
+    dialog: args.dialog ?? null,
+    target: args.target ?? null,
+  });
+  return accountSecurity.test(named);
 }
 
 function rulesAllowed(name: string, args: Record<string, unknown>) {
@@ -171,9 +196,10 @@ export function validTrustSources(
   const args = words.action?.arguments ?? {};
   const opens = isOpenAction(name, args);
   const settings = ownSettings.has(name);
+  const security = touchesAccountSecurity(name, args);
   const replaces = Boolean(options?.replacesInstruction);
   const sources: string[] = [];
-  if (!replaces && !opens && !settings && !options?.gatedAsRead && !submitsData(args))
+  if (!replaces && !opens && !settings && !security && !options?.gatedAsRead && !submitsData(args))
     sources.push('read');
   words.userMessages?.forEach((entry, index) => {
     if (entry.id && entry.canAuthorize !== false && entry.text.trim())
@@ -228,13 +254,14 @@ export function evaluateTrustBasis(
   const args = words.action?.arguments ?? {};
   const opens = isOpenAction(name, args);
   const settings = ownSettings.has(name);
+  const security = touchesAccountSecurity(name, args);
   const replaces = Boolean(options?.replacesInstruction);
   const quote = (text: string) => text.slice(0, 300);
   if (cited === 'read') {
     if (replaces) return { basis: undefined, reason: 'replacement_requires_message' };
     if (options?.gatedAsRead) return { basis: undefined, reason: 'read_disallowed' };
     if (submitsData(args)) return { basis: undefined, reason: 'read_disallowed' };
-    return opens || settings
+    return opens || settings || security
       ? { basis: undefined, reason: 'read_disallowed' }
       : { basis: { kind: 'read' } };
   }
