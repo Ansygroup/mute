@@ -93,7 +93,12 @@ import {
   type ModelFailure,
 } from '../ports/agent.ts';
 import { isMessageReaction, reactionEmoji } from '../shared/emoji.ts';
-import { deliversDroppedFinal, droppedFinalEvent, recordsSilentRun } from '../shared/final-drop.ts';
+import {
+  deliversDroppedFinal,
+  droppedFinalEvent,
+  logDroppedFinalAtWriter,
+  recordsSilentRun,
+} from '../shared/final-drop.ts';
 import { defaultPreferences, isQuietTime } from './preferences.ts';
 import { formattingLocale, timeZoneRegion } from '../shared/date-locale.ts';
 import { initiativeEnabled } from './initiative-slice.ts';
@@ -4195,6 +4200,17 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
        * the status was decided, and a record that only covers the success path would lose exactly
        * the case that matters, a turn stopped with an answer in hand.
        */
+      /*
+       * The other half of the runtime's `final dropped` line: what this result actually carried.
+       * A stopped turn whose answer vanished shows up in a job log as a runtime line with no writer
+       * warning after it. A turn that dropped nothing still leaves a trace, at info and without the
+       * word `drop`, so the warning means a drop happened. Nothing here changes behaviour.
+       */
+      logDroppedFinalAtWriter({
+        turnId,
+        status: result.status,
+        ...(result.droppedFinalStopped ? { stoppedChars: result.droppedFinalStopped } : {}),
+      });
       const stoppedDrop = droppedFinalEvent(result.droppedFinalStopped ?? 0);
       if (stoppedDrop) await insertEvent(client, turnId, 'dropped_final', stoppedDrop);
       if (result.status === 'succeeded') {
