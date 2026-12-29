@@ -72,7 +72,8 @@ const base = {
   RUN_ID: '100',
   SHA: 'a'.repeat(40),
   REPO: 'Ansygroup/mute',
-  REASON: 'not code: docs and Markdown only, so only the docs, format and gates jobs have anything to check',
+  REASON:
+    'not code: docs and Markdown only, so only the docs, format and gates jobs have anything to check',
 };
 
 function runRollup(env: Record<string, string>): { status: number; output: string } {
@@ -96,9 +97,28 @@ function runRollup(env: Record<string, string>): { status: number; output: strin
   }
 }
 
-const cancelledJobs = { FAST: 'cancelled', SHARDS: 'cancelled', EXTRAS: 'cancelled', SUITE: 'cancelled', LIVE: 'cancelled', VOICE: 'cancelled' };
-const skippedJobs = { FAST: 'skipped', SHARDS: 'skipped', EXTRAS: 'skipped', SUITE: 'skipped', LIVE: 'skipped', VOICE: 'skipped' };
-const skipVerdicts = { SHARD: 'skip', LIVE_VERDICT: 'skip', VOICE_VERDICT: 'skip', EXTRAS_VERDICT: 'skip' };
+const cancelledJobs = {
+  FAST: 'cancelled',
+  SHARDS: 'cancelled',
+  EXTRAS: 'cancelled',
+  SUITE: 'cancelled',
+  LIVE: 'cancelled',
+  VOICE: 'cancelled',
+};
+const skippedJobs = {
+  FAST: 'skipped',
+  SHARDS: 'skipped',
+  EXTRAS: 'skipped',
+  SUITE: 'skipped',
+  LIVE: 'skipped',
+  VOICE: 'skipped',
+};
+const skipVerdicts = {
+  SHARD: 'skip',
+  LIVE_VERDICT: 'skip',
+  VOICE_VERDICT: 'skip',
+  EXTRAS_VERDICT: 'skip',
+};
 
 test('a scope job cancelled by a newer run is not a verdict on the code', gate, () => {
   const { status, output } = runRollup({
@@ -126,17 +146,21 @@ test('a cancelled scope with no newer run stays red: nobody decided anything', g
   assert.match(output, /the scope job did not pass \(cancelled\)/);
 });
 
-test('a run list that cannot be read fails closed rather than excusing the cancellation', gate, () => {
-  const { status, output } = runRollup({
-    ...cancelledJobs,
-    ...skipVerdicts,
-    SCOPE: 'cancelled',
-    CODE: '',
-    STUB_WORKFLOW: '434435368',
-  });
-  assert.equal(status, 1, output);
-  assert.match(output, /the scope job did not pass \(cancelled\)/);
-});
+test(
+  'a run list that cannot be read fails closed rather than excusing the cancellation',
+  gate,
+  () => {
+    const { status, output } = runRollup({
+      ...cancelledJobs,
+      ...skipVerdicts,
+      SCOPE: 'cancelled',
+      CODE: '',
+      STUB_WORKFLOW: '434435368',
+    });
+    assert.equal(status, 1, output);
+    assert.match(output, /the scope job did not pass \(cancelled\)/);
+  },
+);
 
 test('a selector that ran and failed is a statement about the code, newer run or not', gate, () => {
   const { status, output } = runRollup({
@@ -151,16 +175,20 @@ test('a selector that ran and failed is a statement about the code, newer run or
   assert.match(output, /the scope job did not pass \(failure\)/);
 });
 
-test('a docs-only change passes on the scope job saying so, with every heavy job skipped', gate, () => {
-  const { status, output } = runRollup({
-    ...skippedJobs,
-    ...skipVerdicts,
-    SCOPE: 'success',
-    CODE: 'false',
-  });
-  assert.equal(status, 0, output);
-  assert.match(output, /not code: docs and Markdown only/);
-});
+test(
+  'a docs-only change passes on the scope job saying so, with every heavy job skipped',
+  gate,
+  () => {
+    const { status, output } = runRollup({
+      ...skippedJobs,
+      ...skipVerdicts,
+      SCOPE: 'success',
+      CODE: 'false',
+    });
+    assert.equal(status, 0, output);
+    assert.match(output, /not code: docs and Markdown only/);
+  },
+);
 
 test('a superseded run claims nothing: no job counted, and none reported as run', gate, () => {
   const { status, output } = runRollup({
