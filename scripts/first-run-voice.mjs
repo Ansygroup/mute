@@ -434,6 +434,30 @@ try {
         false,
         'A public request from the app succeeded, so this run was not offline and does not prove the offline path.',
       );
+    /* Voice input is a consent gate and it is off on a fresh install, so the check turns it on
+       through the product's own route before it presses anything - not a stub, not a default.
+       Then it reloads, because the page reads the gate when it mounts, and waits for the build to
+       say it can hear. The press below is unchanged and is still the assertion: a build whose gate
+       does not open leaves the control disabled and this run goes red at the wait for it. Turning
+       the gate on and then not pressing would prove nothing, which is why both are here. */
+    const gate = await browser.evaluate(`fetch('/api/preferences', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ voiceInputEnabled: true }),
+    }).then(async (response) => ({ ok: response.ok, status: response.status, body: (await response.text()).slice(0, 200) }))`);
+    assert.equal(
+      gate.ok,
+      true,
+      `The app refused voice input being turned on: ${JSON.stringify(gate)}`,
+    );
+    await browser.reload();
+    const hearing = await waitFor('the app to say it can hear', 30_000, async () => {
+      const status = await browser.evaluate(
+        `fetch('/api/transcription/status').then((response) => response.json())`,
+      );
+      return status?.enabled === true && status;
+    });
+    await writeFile(join(outDir, `${phase}-gate.json`), JSON.stringify({ gate, hearing }, null, 2));
     const before = await browser.evaluate(currentDraft);
     await waitFor('the no-key voice control', 20_000, () =>
       browser.evaluate(`(() => {

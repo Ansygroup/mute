@@ -251,9 +251,10 @@ const rasterTypes = new Set([
   'image/avif',
   'image/bmp',
 ]);
+const bossSchema = process.env.PGBOSS_SCHEMA || 'pgboss';
 export const boss = new PgBoss({
   connectionString: databaseUrl,
-  schema: process.env.PGBOSS_SCHEMA || 'pgboss',
+  schema: bossSchema,
   max: Math.min(10, Math.max(2, poolSize(process.env.DATABASE_POOL_MAX, 12))),
 });
 async function cardPictures(
@@ -647,14 +648,79 @@ export async function wakeThreadAt(client: PoolClient, at: Date) {
   await sendDrain(client, (await lockThread(client)).id, at);
 }
 
+/*
+ * Rule 1: at most one DUE drain per thread.
+ *
+ * A drain is a nudge, not the work. It carries only { threadId } and re-reads the turns table when
+ * it runs, so a second due drain for the same thread adds nothing but a backlog behind a thread
+ * that is not moving: the worker runs one drain at a time, so every extra job waits behind the one
+ * that is stuck and then runs after it.
+ *
+ * Only a queued-but-not-started drain counts, which is why this is a query rather than a pg-boss
+ * singletonKey. A singletonKey also dedupes against an ACTIVE job, and that is the wrong
+ * direction: a drain already running may have read the queue before a new turn landed, and
+ * swallowing that wake means the new turn waits for the next sweep.
+ *
+ * A delayed drain is a different job with its own moment, so it is never swallowed by this check.
+ *
+ * A job in retry state is not counted either, so a thread can briefly hold one retrying drain and
+ * one fresh drain. That is the safe direction and is left alone: a duplicate drain re-reads the
+ * turns table and finds nothing to do, while a swallowed wake would leave a turn waiting for the
+ * next sweep.
+ *
+ * The check is read-then-send, so two sweeps running at once could still add two. The sweep runs
+ * once per process and the stale drop below is the backstop.
+ */
+async function dueDrainQueued(name: string, threadId: string, client?: PoolClient) {
+  const { rows } = await (client ?? pool).query(
+    `SELECT 1 FROM "${bossSchema}"."job"
+      WHERE name=$1 AND state='created' AND start_after<=now() AND data->>'threadId'=$2
+      LIMIT 1`,
+    [name, threadId],
+  );
+  return rows.length > 0;
+}
+
+/*
+ * Rule 2: a drain that has been queued longer than the bound missed its moment and is dropped
+ * rather than run. The turns are still in the table, so nothing is lost: the next reconcile sends
+ * a fresh drain the moment the thread is actually drainable, and that one starts from the state as
+ * it is then rather than from a snapshot taken before the thread was stuck.
+ */
+const drainStaleMs = 15 * 60_000;
+
+async function dropStaleDrains() {
+  const { rows } = await pool.query<{ id: string; name: string }>(
+    `SELECT id,name FROM "${bossSchema}"."job"
+      WHERE name=ANY($1) AND state='created'
+        AND start_after<=now()-($2::bigint * interval '1 millisecond')`,
+    [[queue, initiativeQueue], drainStaleMs],
+  );
+  for (const row of rows) {
+    // A job that started between the read and this call is left alone: it is running, not stale.
+    // A delete that fails is logged rather than swallowed, because a backstop that can stop working
+    // with no signal is the failure this rule exists to prevent. The next sweep reads the same rows.
+    await boss.deleteJob(row.name, row.id).catch((error) => {
+      console.error(
+        `[drain] could not drop stale job ${row.id} (${row.name}): ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    });
+  }
+  return rows.length;
+}
+
 async function sendDrain(
   client: PoolClient | undefined,
   threadId: string,
   startAfter?: Date,
   lane: DrainLane = 'owner',
 ) {
+  const name = lane === 'initiative' ? initiativeQueue : queue;
+  if (!startAfter && (await dueDrainQueued(name, threadId, client))) return;
   await boss.send(
-    lane === 'initiative' ? initiativeQueue : queue,
+    name,
     { threadId },
     {
       ...(client
@@ -2542,6 +2608,10 @@ export async function sweepExpiredTurns({
 
 export async function reconcileQueuedTurns() {
   if (stopping) return [];
+  // Rule 2 runs before the sends below: a stale drain is removed first, so a thread that still has
+  // queued turns gets a fresh drain instead of an old one, and a thread that is drained already
+  // does not keep a job that will run an hour late.
+  await dropStaleDrains();
   const { rows } = await pool.query<{ thread_id: string }>(
     `SELECT DISTINCT u.thread_id FROM turns u JOIN threads th ON th.id=u.thread_id
      WHERE u.owner_id=$1 AND th.archived_at IS NULL AND u.status='queued'
