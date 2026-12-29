@@ -70,13 +70,42 @@ export function liveTranscriptionEnabled(
  * from "nothing answered" - and the frame read a missing answer as a build that cannot
  * hear. The answer is the same either way; the difference is that now it is an answer.
  */
+export type VoiceInputGate = 'off' | 'setup' | 'on';
+
+/**
+ * The owner's one-time choice, read where hearing is decided.
+ *
+ * Voice input is off until the owner turns it on in voice settings, and setup is
+ * not a place that listens: until onboarding is finished the answer is the same
+ * as off, whatever the switch says. A read that fails closes the gate rather
+ * than opening a microphone on a guess.
+ */
+export async function voiceInputState(
+  read: (() => Promise<VoiceInputGate>) | undefined,
+): Promise<VoiceInputGate> {
+  if (!read) return 'on';
+  try {
+    return await read();
+  } catch {
+    return 'off';
+  }
+}
+
 export function registerTranscriptionStatus(
   app: FastifyInstance,
-  options: { speech?: LiveTranscriptionSpeech },
+  options: {
+    speech?: LiveTranscriptionSpeech;
+    voiceInput?: () => Promise<VoiceInputGate>;
+  },
 ) {
-  app.get('/api/transcription/status', async () => ({
-    enabled: options.speech?.transcriptionConfigured === true,
-  }));
+  app.get('/api/transcription/status', async () => {
+    const gate = await voiceInputState(options.voiceInput);
+    const canHear = options.speech?.transcriptionConfigured === true;
+    return {
+      enabled: gate === 'on' && canHear,
+      voice: gate !== 'on' ? gate : canHear ? 'ready' : 'unavailable',
+    };
+  });
 }
 
 export function mountLiveTranscription(
@@ -103,6 +132,8 @@ export function registerLiveTranscription(
     maxSessions?: number;
     pushToTalk?: boolean;
     pushToTalkOnly?: boolean;
+    /** The owner's voice-input switch and whether setup is finished. Absent means no gate. */
+    voiceInput?: () => Promise<VoiceInputGate>;
     /**
      * The live translator mode. Without it nothing is translated and every path below is the
      * one that ran before: the mode is off unless the owner turned it on.
@@ -215,6 +246,10 @@ export function registerLiveTranscription(
   registerTranscriptionStatus(app, options);
 
   app.post('/api/transcription/sessions', async (request, reply) => {
+    if ((await voiceInputState(options.voiceInput)) !== 'on')
+      return reply.code(403).send({
+        error: 'Voice input is off. Turn it on in Settings, Voice and audio, then try again.',
+      });
     speech();
     evict();
     if (options.pushToTalkOnly) {
