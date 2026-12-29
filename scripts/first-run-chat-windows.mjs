@@ -1164,7 +1164,13 @@ try {
   if (!reply) {
     const now = await pageState();
     fail(
-      `no assistant reply appeared in the window within ${replyDeadlineMs}ms: the page holds ${
+      /*
+       * What the wait was for, said plainly. "No reply in 300000ms" sent the reading to the reply;
+       * release-verify #76's real answer was in the page's own words - the app could not answer yet
+       * because it had no key and its runtime was not up. So the runtime's state is part of the
+       * failure, not something the reader has to infer from a missing line.
+       */
+      `no assistant reply appeared in the window within ${replyDeadlineMs}ms, and the app's runtime ${runtimeWaited ? 'was reported ready' : 'was never reported ready'}: the page holds ${
         now.user ?? '?'
       } of its own messages and ${now.assistant ?? '?'} answers, and says "${now.text ?? 'nothing'}"`,
     );
