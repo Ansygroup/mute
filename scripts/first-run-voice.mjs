@@ -450,8 +450,22 @@ try {
       Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { configurable: true, value: async () => mic.stream });
       const find = () => document.querySelector(${JSON.stringify(ptt)});
       find().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'mouse', button: 0, buttons: 1 }));
+      // The record button carries no aria-pressed in any state: it renders aria-label,
+      // aria-description, aria-haspopup, aria-expanded and aria-keyshortcuts
+      // (src/web/components/composer.tsx:1249-1290). windows-build #199 waited the whole 12 s on that
+      // attribute with the app already recording, and the instrument it printed said so: pressed null,
+      // label "Stop and preview recording", class is-recording on the control. Read the app's own
+      // recording state instead. is-recording and that label are both produced by
+      // recorder.phase === 'recording' (composer.tsx:1254 for the class, :932 for the label).
+      const recording = () => {
+        const control = find();
+        return (
+          Boolean(control?.classList.contains('is-recording')) ||
+          control?.getAttribute('aria-label') === 'Stop and preview recording'
+        );
+      };
       const deadline = performance.now() + 12000;
-      while (find()?.getAttribute('aria-pressed') !== 'true') {
+      while (!recording()) {
         if (performance.now() > deadline) throw new Error('Push to talk never started recording.');
         await new Promise((resolve) => setTimeout(resolve, 25));
       }
