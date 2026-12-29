@@ -10,6 +10,16 @@ on:
         description: 'Release tag, for example mute-v0.10.10'
         required: true
         type: string
+      # The capture stage measures what the run costs a machine - the idle footprint, the turn
+      # counts and a warm start - and it needs about twenty more minutes because it sits fifteen
+      # minutes on an idle app and then starts it again. It is an input and off by default rather
+      # than always on: a tag push has no inputs at all, and a capture that failed would otherwise
+      # redden the release check itself for a reason that is not the release.
+      capture:
+        description: 'Also measure the idle footprint, the turn counts and a warm start (about 20 minutes longer)'
+        required: false
+        default: false
+        type: boolean
   # A tag push starts this run without needing the Actions permission a dispatch does. The prefix
   # Is what keeps the release build out of it: `windows-build` runs on `mute-v*`, and `verify/` does
   # Not match that pattern, so `verify/mute-v0.10.10` checks the release without rebuilding it.
@@ -165,6 +175,9 @@ jobs:
           # The installed app has no keyless road that carries a turn, so this check needs a real
           # Key to measure a first reply. Same free Google AI Studio key the live-turn job uses.
           MUTE_VERIFY_KEY: ${{ secrets.GOOGLE_AI_STUDIO_API_KEY }}
+          # The script's capture stage is gated on this, and nothing set it before: the footprint,
+          # the turn counts and the warm start were dead code in every run of this workflow.
+          FIRST_RUN_CAPTURE: ${{ inputs.capture && '1' || '0' }}
         run: node scripts/first-run-chat-windows.mjs
 
       - name: Show what the app wrote while it started
