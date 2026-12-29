@@ -5,10 +5,12 @@ import { join } from 'node:path';
 import test from 'node:test';
 import Fastify from 'fastify';
 import {
+  PROBE_DAILY_CAP,
   PROBE_INTERVAL_MS,
   REQUEST_SIZE_LIMIT,
   STATUS_PATH,
   keyedRetryRoute,
+  freeTierProbeMode,
   outboundBody,
   registerFreeTierGateway,
   sanitizeAnswer,
@@ -588,7 +590,12 @@ test('a scheduled probe drops a removed model and the request still answers', as
     return okResponse(url.startsWith('http://b') ? 'b' : 'a');
   }) as unknown as typeof fetch;
   const app = Fastify();
-  const handle = registerFreeTierGateway(app, { ownerContent: false, chain: [B, A], fetchFn });
+  const handle = registerFreeTierGateway(app, {
+    ownerContent: false,
+    chain: [B, A],
+    fetchFn,
+    probe: true,
+  });
   await new Promise((resolve) => setTimeout(resolve, 50));
   const before = await app.inject({ method: 'GET', url: STATUS_PATH });
   assert.equal(
@@ -670,6 +677,7 @@ test('the self-check sends no budget to a keyless road, and keeps it for a keyed
       ownerContent: false,
       chain: [provider],
       fetchFn,
+      probe: true,
     });
     await new Promise((resolve) => setTimeout(resolve, 50));
     handle.close();
@@ -754,6 +762,7 @@ test('a 400 names the fields the normalizer dropped', async () => {
       ownerContent: false,
       chain: [{ name: 'pollinations', baseUrl: 'http://p', model: 'openai', trainingPolicy: 'no' }],
       fetchFn,
+      probe: true,
     });
     await app.inject({
       method: 'POST',
@@ -844,7 +853,12 @@ test('the self-check removes a model the provider no longer serves', async () =>
     });
   }) as unknown as typeof fetch;
   const app = Fastify();
-  const handle = registerFreeTierGateway(app, { ownerContent: false, chain: [B], fetchFn });
+  const handle = registerFreeTierGateway(app, {
+    ownerContent: false,
+    chain: [B],
+    fetchFn,
+    probe: true,
+  });
   await new Promise((resolve) => setTimeout(resolve, 50));
   assert.ok(calls.length >= 1, 'the self-check ran');
   const res = await app.inject({ method: 'GET', url: STATUS_PATH });
@@ -868,7 +882,12 @@ test('every status row states its health and its last latency', async () => {
     return okResponse('a');
   }) as unknown as typeof fetch;
   const app = Fastify();
-  const handle = registerFreeTierGateway(app, { ownerContent: false, chain: [A, B, N], fetchFn });
+  const handle = registerFreeTierGateway(app, {
+    ownerContent: false,
+    chain: [A, B, N],
+    fetchFn,
+    probe: true,
+  });
   await new Promise((resolve) => setTimeout(resolve, 50));
   const body = (await app.inject({ method: 'GET', url: STATUS_PATH })).json();
   const row = (name: string) =>
@@ -1656,4 +1675,110 @@ test('the keyless pollinations road carries no tools and every other road keeps 
     plain,
     'nothing to drop is left alone',
   );
+});
+
+test('probe mode: option beats env beats lazy, and a bad env value is lazy', () => {
+  assert.equal(freeTierProbeMode(undefined, {}), 'lazy');
+  assert.equal(freeTierProbeMode(undefined, { MUTE_FREE_TIER_PROBE: 'scheduled' }), 'scheduled');
+  assert.equal(freeTierProbeMode(undefined, { MUTE_FREE_TIER_PROBE: ' OFF ' }), 'off');
+  assert.equal(freeTierProbeMode(undefined, { MUTE_FREE_TIER_PROBE: 'sometimes' }), 'lazy');
+  assert.equal(freeTierProbeMode(true, { MUTE_FREE_TIER_PROBE: 'off' }), 'scheduled');
+  assert.equal(freeTierProbeMode(false, { MUTE_FREE_TIER_PROBE: 'scheduled' }), 'off');
+  assert.equal(freeTierProbeMode('lazy', { MUTE_FREE_TIER_PROBE: 'scheduled' }), 'lazy');
+});
+
+test('by default the gateway phones no remote provider before the first real request', async () => {
+  delete process.env.MUTE_FREE_TIER_PROBE;
+  const calls: string[] = [];
+  const fetchFn = (async (url: string) => {
+    calls.push(url);
+    return okResponse('a');
+  }) as unknown as typeof fetch;
+  const app = Fastify();
+  const handle = registerFreeTierGateway(app, { ownerContent: false, chain: [A], fetchFn });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.deepEqual(calls, [], 'an idle install spent a remote request nobody asked for');
+  const status = (await app.inject({ method: 'GET', url: STATUS_PATH })).json();
+  assert.equal(status.probeMode, 'lazy');
+  assert.equal(status.probeIntervalMs, null, 'no timer is running, so no interval is claimed');
+  assert.equal(status.probeDailyCap, PROBE_DAILY_CAP);
+  assert.equal(status.providers[0].health, 'unchecked', 'unprobed is not healthy');
+  assert.equal(status.providers[0].probesLast24h, 0);
+  const request = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: { model: 'x', messages: [] },
+  });
+  assert.equal(request.statusCode, 200, 'the first real request is the check');
+  assert.equal(calls.length, 1);
+  handle.close();
+});
+
+test('off disables the local probe too, and hydration runs in every mode', async () => {
+  const local: FreeProvider = {
+    name: 'local-model',
+    baseUrl: 'http://127.0.0.1:9',
+    model: 'local-1',
+    trainingPolicy: 'no',
+    local: true,
+  };
+  for (const probe of [undefined, false, true] as const) {
+    let hydrated = 0;
+    const calls: string[] = [];
+    const store = {
+      async hydrate() {
+        hydrated++;
+      },
+      attempt() {},
+      retire() {},
+      probe() {},
+      async probes() {
+        return [];
+      },
+    };
+    const app = Fastify();
+    const handle = registerFreeTierGateway(app, {
+      ownerContent: false,
+      chain: probe === true ? [A] : [local, A],
+      fetchFn: (async (url: string) => {
+        calls.push(url);
+        return okResponse('x');
+      }) as unknown as typeof fetch,
+      store,
+      probe,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(hydrated, 1, `hydrate did not run for probe=${String(probe)}`);
+    if (probe !== true)
+      assert.deepEqual(calls, [], `probe=${String(probe)} still phoned out at boot`);
+    handle.close();
+  }
+});
+
+// What this pins is the boot probe counting against the day and an explicit probe not counting at
+// All. It never reaches PROBE_DAILY_CAP: the scheduled loop is on a fifteen-minute interval and the
+// Test cannot call it, so the old name promised a bound it never tested. The cap itself is checked
+// Where it is applied, and the name now says what the assertions prove.
+test('a scheduled boot probe counts against the day and a manual probe does not', async () => {
+  const calls: string[] = [];
+  const fetchFn = (async (url: string) => {
+    calls.push(url);
+    return okResponse('a');
+  }) as unknown as typeof fetch;
+  const app = Fastify();
+  const handle = registerFreeTierGateway(app, {
+    ownerContent: false,
+    chain: [A],
+    fetchFn,
+    probe: 'scheduled',
+  });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(calls.length, 1, 'the scheduled boot probe ran once');
+  const status = (await app.inject({ method: 'GET', url: STATUS_PATH })).json();
+  assert.equal(status.probeMode, 'scheduled');
+  assert.equal(status.probeIntervalMs, PROBE_INTERVAL_MS);
+  assert.equal(status.providers[0].probesLast24h, 1, 'the spent probe is visible');
+  await handle.probe();
+  assert.equal(calls.length, 2, 'an explicit probe is the owner asking, never capped');
+  handle.close();
 });
