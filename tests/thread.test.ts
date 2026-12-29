@@ -4482,15 +4482,32 @@ test(
           /*
            * The clock is the seam, not an env knob: dependencies.clock exists so a test advances it
            * instead of waiting out a wall clock, and this case needs the timer to fire while the work
-           * is still parked. Fifty milliseconds is below the gate below, so the clock wins.
+           * is still parked. The stub used to fire on its own after 50 ms, which raced the runtime:
+           * the turn arms this timer before `runTurn` is called and `runs.push` happens on entry to
+           * it, so on a loaded runner the timer fired first, the row settled as `limit` before any
+           * run existed, and the wait below could never be satisfied - 45 s of a 45 s ceiling on
+           * 2026-12-29 while a quiet machine reaches it in 63 ms. The stub now holds the handler and
+           * the test fires it, so the order is the one the case is about and no wall clock is read.
            */
           const previousClock = dependencies.clock;
+          const clockTimers = new Map<object, () => void>();
+          const fireClock = () => {
+            for (const [handle, handler] of [...clockTimers]) {
+              clockTimers.delete(handle);
+              handler();
+            }
+          };
           dependencies.clock = {
-            setTimeout: ((handler: () => void) => setTimeout(handler, 50)) as typeof setTimeout,
+            setTimeout: ((handler: () => void) => {
+              const handle = {};
+              clockTimers.set(handle, handler);
+              return handle as unknown as ReturnType<typeof setTimeout>;
+            }) as typeof setTimeout,
             // The stub carries both halves of the seam: the turn clears this timer in its finally,
-            // and a stub without clearTimeout would leave a real handle behind a fake clock.
-            clearTimeout: ((handle: Parameters<typeof clearTimeout>[0]) =>
-              clearTimeout(handle)) as typeof clearTimeout,
+            // and a stub without clearTimeout would leave a handler waiting behind a fake clock.
+            clearTimeout: ((handle: Parameters<typeof clearTimeout>[0]) => {
+              clockTimers.delete(handle as unknown as object);
+            }) as typeof clearTimeout,
           };
           t.after(() => {
             dependencies.clock = previousClock;
@@ -4503,6 +4520,9 @@ test(
             channel: 'web',
           });
           await waitFor(() => Boolean(ran(stopped.turnId)));
+          // The run is recorded and its work is parked on the gate, so the timer is armed and nothing
+          // else can move: fire it here, which is the moment the case is written about.
+          fireClock();
           await waitFor(
             async () => (await turnStatus(stopped.turnId)) === 'failed',
             10_000 * timeoutScale,
