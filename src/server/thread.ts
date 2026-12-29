@@ -22,6 +22,7 @@ import {
 import { logFailure } from './failure-log.ts';
 import { cancelTurnOperations } from './turn-cancellation.ts';
 import { planRestarts, requeueRestartedTurn, type PendingCallReader } from './restart-resume.ts';
+import { unverifiedClaimLine, unverifiedClaimView } from '../shared/unverified-claim.ts';
 import { capHistory, historyWindowChars } from '../shared/history-cap.ts';
 import { detectReplyLanguage, type ReplyLanguage } from '../shared/language.ts';
 import { requestedLocaleForReplyLanguage } from '../shared/reply-locale.ts';
@@ -1913,6 +1914,10 @@ export async function initializeThreads() {
  * and the record says which one it was.
  */
 function unconfirmedEvent(stored: string) {
+  // The row can hold the claims themselves; naming them is the difference between a line the
+  // Owner can judge and one that only says something was not confirmed.
+  const claim = unverifiedClaimView(stored);
+  if (claim) return unverifiedClaimLine(claim);
   try {
     return (JSON.parse(stored) as { kind?: string }).kind === 'gave-up'
       ? 'Turn finished without doing what it was asked to do.'
@@ -2497,6 +2502,17 @@ export async function startThreadWorkers(dependencies: ThreadDependencies) {
       },
     });
   else await start();
+  /*
+   * Cleared after the workers are started, not at the top of this function: a start that throws
+   * before this point must leave the process believing it is stopped, because a false "running" is
+   * the failure this flag exists to prevent.
+   *
+   * stopThreadWorkers sets it and initializeThreads was the only place that cleared it, so a stop
+   * followed by a start left every drain guard reading "stopped": reconcileQueuedTurns returned
+   * nothing, no drain was sent, and the queue accepted work it never drained, with no error
+   * anywhere to say so.
+   */
+  stopping = false;
 }
 
 /** `initiative` claims only turns nobody asked for; the owner lane claims everything else. */
