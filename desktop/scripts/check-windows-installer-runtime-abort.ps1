@@ -153,6 +153,16 @@ function Get-WindowInventory {
   $found.ToArray()
 }
 
+# Both runs install into a scratch folder, never into the one a person uses. The walk that follows
+# this check installs to %LOCALAPPDATA%\Programs\Mute and refuses to start if that folder already
+# exists, so an aborted install left there makes the next step refuse for the wrong reason - which is
+# exactly what happened on the run of 29 December, in one second.
+$silentInstall = Join-Path $env:RUNNER_TEMP 'mute-check-silent'
+$interactiveInstall = Join-Path $env:RUNNER_TEMP 'mute-check-interactive'
+foreach ($leftover in @($silentInstall, $interactiveInstall)) {
+  Remove-Item -Path $leftover -Recurse -Force -ErrorAction SilentlyContinue
+}
+
 $source = $env:MUTE_INSTALLER_PATH
 if (-not $source -or -not (Test-Path $source)) { throw "No installer at '$source'." }
 $alone = Join-Path $env:RUNNER_TEMP ("mute-alone-" + [guid]::NewGuid().ToString('N'))
@@ -167,7 +177,7 @@ if (Get-ChildItem -Path $alone -Filter 'mute-Runtime-win32-x64*') {
 # Case one: silently, which is how the release is installed and how the hole was found.
 Write-Host 'stage: silent run, with nothing beside the installer'
 Remove-Item -Path 'HKCU:\Software\Mute' -ErrorAction SilentlyContinue
-$silent = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru
+$silent = Start-Process -FilePath $installer -ArgumentList '/S', "/D=$silentInstall" -Wait -PassThru
 Write-Host "silent install exit code: $($silent.ExitCode)"
 if ($silent.ExitCode -eq 0) {
   throw 'The installer exited 0 with no runtime beside it: it installed without its runtime and reported success.'
@@ -184,7 +194,7 @@ $observed = ''
 try {
   $page = Get-FolderPage
   $handle = $page.Window
-  if ([InstallerWindow]::SendMessage($page.Field, 0xC, [IntPtr]::Zero, (Join-Path $env:LOCALAPPDATA 'Programs/Mute')) -eq [IntPtr]::Zero) {
+  if ([InstallerWindow]::SendMessage($page.Field, 0xC, [IntPtr]::Zero, $interactiveInstall) -eq [IntPtr]::Zero) {
     throw 'The installer did not accept the folder input.'
   }
   [void][InstallerWindow]::PostMessage($handle, 0x111, [IntPtr]1, [IntPtr]::Zero)
@@ -245,5 +255,8 @@ try {
 } finally {
   if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
   Remove-Item -Path $alone -Recurse -Force -ErrorAction SilentlyContinue
+  foreach ($scratch in @($silentInstall, $interactiveInstall)) {
+    Remove-Item -Path $scratch -Recurse -Force -ErrorAction SilentlyContinue
+  }
 }
 Write-Host 'the installer refuses to install without its runtime, in both modes'
