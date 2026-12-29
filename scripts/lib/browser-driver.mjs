@@ -184,10 +184,17 @@ export async function attachedSocketPath(port) {
  * Page at mute-setup://app/index.html, and it stays that page after the runtime is prepared (run
  * 50691301557 found it there 24 seconds after "Local runtime prepared."), so it is the page to
  * Drive. It does reload when the engine comes up, which is why a session can vanish under a check.
+ *
+ * `urlPrefix` picks a page by its address instead of by being first. A first run has two windows -
+ * the setup document and the chat - and the chat is the one at the engine's own origin, so a check
+ * that wants the chat before the setup window closes has to ask for it by address.
  */
-export function drivablePage(targetInfos = []) {
+export function drivablePage(targetInfos = [], urlPrefix = undefined) {
   return targetInfos.find(
-    (target) => target.type === 'page' && !String(target.url).startsWith('devtools://'),
+    (target) =>
+      target.type === 'page' &&
+      !String(target.url).startsWith('devtools://') &&
+      (!urlPrefix || String(target.url).startsWith(urlPrefix)),
   );
 }
 
@@ -217,6 +224,10 @@ export async function openBrowser({
   // A packaged app is already running and owns the page, so there is nothing to launch: attach to
   // The debugging port it opened and drive the page it shows. Chrome is never started or killed.
   attachTo = undefined,
+  // Which page to drive when the app has more than one. A first run has the setup document and the
+  // Chat open together, so a caller that wants the chat names its address rather than taking the
+  // First page it finds.
+  pageUrlPrefix = undefined,
 }) {
   // One launch attempt. It reports why it failed in the same sentence that the caller throws, with
   // The browser's own exit code or signal, because an empty stderr on its own says nothing: a
@@ -313,7 +324,22 @@ export async function openBrowser({
     while (Date.now() < deadline) {
       const { targetInfos = [] } = await cdp.send('Target.getTargets', {});
       seen = targetInfos.map((target) => `${target.type} ${target.url}`);
-      const page = drivablePage(targetInfos);
+      /*
+       * The engine's own window, not the setup window. The app opens at mute-setup://app and the
+       * engine is served at http://127.0.0.1:<port>; the setup window closes once the engine takes
+       * over, and a driver still attached to it loses its session and reads as "the composer never
+       * appeared" (release-verify #58, 18:00:13Z: "the onboarding root is gone" eight seconds after
+       * the runtime was ready). Prefer the engine page whenever one is open.
+       */
+      const engine = targetInfos.find(
+        (target) =>
+          target.type === 'page' && /^https?:\/\/127\.0\.0\.1[:/]/.test(String(target.url)),
+      );
+      // A caller that names the page it wants by address gets that page; everything else keeps the
+      // engine-first preference above, so the setup window is never the first page to win.
+      const page = pageUrlPrefix
+        ? drivablePage(targetInfos, pageUrlPrefix)
+        : (engine ?? drivablePage(targetInfos));
       if (page) return page.targetId;
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
@@ -564,8 +590,15 @@ export async function openBrowser({
         pick('.ob .ob-step button.button-secondary:not([disabled])') ??
         pick('.ob button.button-primary:not([disabled])');
       if (!control) return '';
+      const label = (control.textContent || '').trim();
+      // A keyless install draws "Continue without a model" as the primary control until the free
+      // tier connects, and pressing it records a choice that cannot be taken back: release-verify
+      // #77 pressed it at 21s, the runtime was ready at 150s, and the app still answered "Connect a
+      // service and choose a model". So the walk waits for the connected label instead of taking
+      // the skip; the wait is the free tier arriving, which is what a person would wait for too.
+      if (/without a model/i.test(label)) return 'wait-for-model';
       control.click();
-      return (control.textContent || '').trim();
+      return label;
     })()`);
   }
 
@@ -596,6 +629,12 @@ export async function openBrowser({
     // that expires here says so by name.
     const preparationBudgetMs = 8 * 60_000;
     let preparationDeadline = 0;
+    // How long the model step may offer only the skip before the walk takes it. Two minutes: the
+    // free tier connects within the same window the runtime does, and a tier that has not appeared
+    // in two minutes is a queue this check should not be measuring - eight turned a busy provider
+    // into a 1040-second composer number.
+    const modelWaitBudgetMs = 2 * 60_000;
+    let modelDeadline = 0;
     while (Date.now() < deadline) {
       note('reading the step');
       const step = await onboardingStep();
@@ -660,6 +699,31 @@ export async function openBrowser({
       if (!label) {
         note(`no onward control on step ${JSON.stringify(step)}`);
         await new Promise((resolve) => setTimeout(resolve, 250));
+        continue;
+      }
+      if (label === 'wait-for-model') {
+        /*
+         * The step offers only the skip, so the free tier has not connected yet. Wait for it rather
+         * than recording a choice the person cannot undo. The wait is bounded like the runtime's,
+         * and it extends the walk's deadline the way the preparation wait does, so a slow free tier
+         * is not reported as a walk that ran out of time.
+         */
+        modelDeadline ||= Date.now() + modelWaitBudgetMs;
+        if (Date.now() > modelDeadline)
+          return {
+            reached: false,
+            steps,
+            presses,
+            frames,
+            timedOutWaitingForModelMs: modelWaitBudgetMs,
+            note: 'the free tier did not appear in time, so the walk fell back to the old order',
+          };
+        note(
+          `the model step offers only the skip, so the walk waits up to ${Math.round(modelWaitBudgetMs / 1000)}s for the free tier to connect`,
+        );
+        const waited = 2_000;
+        await new Promise((resolve) => setTimeout(resolve, waited));
+        deadline += waited;
         continue;
       }
       presses.push({ step, label });
@@ -958,6 +1022,11 @@ export async function openBrowser({
       );
     },
     evaluate,
+    /* Take the app's own page again: the setup window closes when the engine takes over. */
+    async reattach() {
+      await attach(await appPage());
+      await enable();
+    },
     // The account is one PATCH away, which is the same write the free-endpoint button makes. A run
     // That reaches a screen without that button can still exercise the free tier instead of
     // Measuring a screen with no provider, and it records which road it took.

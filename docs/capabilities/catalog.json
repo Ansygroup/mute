@@ -47,7 +47,7 @@
       "test": "browser, browser-live, browser-sign-in, browser-neko, browser-idle.sh",
       "measurement": "5 test files green",
       "spec": null,
-      "testCount": 155,
+      "testCount": 156,
       "tools": ["browser", "browser_run"]
     },
     {
@@ -159,7 +159,7 @@
       "test": "free-tier-gateway",
       "measurement": "3 modules; failover measured per probe, 1 test file",
       "spec": null,
-      "testCount": 54
+      "testCount": 56
     },
     {
       "name": "Soak harness",

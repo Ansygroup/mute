@@ -14,10 +14,17 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { deferredReply } from '../src/shared/deferred-reply.ts';
 import { accessKeyFrom, openBrowser, redactor } from './lib/browser-driver.mjs';
+import { ReplyMarks } from './lib/reply-marks.mjs';
 
 const origin = process.env.FIRST_RUN_ORIGIN ?? 'http://127.0.0.1:4310';
 const outDir = process.env.FIRST_RUN_OUT ?? path.join(process.env.TMPDIR ?? '/tmp', 'first-run');
 const logPath = process.env.FIRST_RUN_LOG ?? 'mute.log';
+// How often the page is read while a turn runs, and how long answer text has to stay unchanged
+// before it counts as settled. Both are part of the number: a first reply is resolved to one poll,
+// and a settled time to one run of polls (scripts/lib/reply-marks.mjs).
+const REPLY_POLL_MS = 250;
+const REPLY_SETTLE_MS = 1000;
+const REPLY_WINDOW_MS = 120_000;
 
 // The provider and the model are the app's own words, not ours: the free tier logs one line per
 // Attempt as `[free-tier] <provider> <model>: <status>`, so the last line is the attempt that
@@ -262,34 +269,36 @@ try {
   const startedAt = Date.now();
   await browser.typeMessage(prompt);
   await browser.submitMessage();
-  let added = '';
-  let firstReplyMs;
-  let settled = 0;
-  let previous = before;
-  for (let at = 0; at < 120; at++) {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+  // Two numbers with one definition each, and neither written twice: `firstReplyMs` is the first
+  // poll that showed answer text, `settledMs` is the first poll at which that text had been
+  // unchanged for REPLY_SETTLE_MS. Until 2026-12-29 this field was assigned twice - once here as
+  // the poll time minus a guessed two seconds, then again after the loop as the end of polling - so
+  // the number reported was when the loop noticed the answer had stopped changing, not when the
+  // answer arrived.
+  //
+  // The page fills with its own status lines before an answer exists, so new text alone is not a
+  // Reply: measured 2026-12-18, the record called "Working… Sorting the pile… Got your message" an
+  // answer with a time next to it. The status lines, the timestamps and the question are removed
+  // before the marks see anything, and what is left has to be something.
+  const marks = new ReplyMarks({ settleMs: REPLY_SETTLE_MS });
+  const polls = Math.ceil(REPLY_WINDOW_MS / REPLY_POLL_MS);
+  for (let at = 0; at < polls && marks.settledMs === null; at++) {
+    await new Promise((resolve) => setTimeout(resolve, REPLY_POLL_MS));
     const now = await browser.visibleText();
-    // The page fills with its own status lines before an answer exists, so new text alone is not a
-    // Reply: measured 2026-12-18, the record called "Working… Sorting the pile… Got your message"
-    // An answer with a time next to it. The text has to stop changing, and what is left after the
-    // Status lines, the timestamps and the question are removed has to be something.
-    const candidate = replyFrom(before, now, prompt);
-    settled = now === previous ? settled + 1 : 0;
-    previous = now;
-    if (candidate && settled >= 2) {
-      added = candidate;
-      firstReplyMs = Date.now() - startedAt - 2000;
-      break;
-    }
+    marks.observe(Date.now() - startedAt, replyFrom(before, now, prompt));
   }
-  if (added) firstReplyMs = Date.now() - startedAt;
+  const added = marks.settledMs === null ? '' : marks.text;
   const freeTier = lastFreeTier(logPath);
   const deferred = added ? deferredReply(added) : undefined;
   const noReply = added ? {} : noReplyReason(logPath);
   await browser.shot('04-answer.png');
   record('turn', {
     answered: Boolean(added) && !deferred,
-    firstReplyMs,
+    firstReplyMs: marks.firstReplyMs,
+    settledMs: marks.settledMs,
+    firstReplyMsResolutionMs: REPLY_POLL_MS,
+    settleMs: REPLY_SETTLE_MS,
+    ...(marks.unsettled ? { unsettled: true } : {}),
     freeTierForced,
     providerCalls: providerCalls(logPath).length,
     provider: freeTier.provider,
@@ -300,6 +309,13 @@ try {
     ...(noReply.reason ? { blocked: noReply.blocked, reason: noReply.reason } : {}),
   });
   if (deferred) throw new Error(`the reply only promises the work: ${deferred}`);
+  // Text that appeared and never stopped changing inside the window is not an answer yet, and it is
+  // not the same failure as no reply at all: the record says which, and the first reply time stands
+  // beside it because the page really did show it.
+  if (marks.unsettled)
+    throw new Error(
+      `the reply appeared at ${marks.firstReplyMs} ms and never stopped changing in ${REPLY_WINDOW_MS} ms`,
+    );
   if (!added && !noReply.blocked) throw new Error(`the turn got no reply: ${noReply.reason}`);
 } finally {
   browser.close();

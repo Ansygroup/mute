@@ -1,0 +1,74 @@
+// What the app said, from every place it says it.
+//
+// The app writes its startup and shutdown record to `logs/startup.log` in its profile directory
+// (desktop/main/main.mjs), and it writes to stderr only when something goes wrong below that record.
+// A check that reads stderr alone therefore reports silence for a stage that wrote a full record
+// somewhere else - two attributions went wrong on that reading in one night, and one of them called
+// a healthy shutdown a hang.
+//
+// `appRecord` is the one line a failed stage prints. It never says "none" while a log exists: it
+// names the file it read and the last lines the app wrote, and it says plainly when there is no log
+// and no stderr, which is a different fact from an empty stderr.
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+
+/** Every `.log` under the app's data folder, whatever path the app picked for itself. */
+export function appLogFiles(root, depth = 4) {
+  const files = [];
+  const walk = (dir, level) => {
+    if (level > depth) return;
+    let entries = [];
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full, level + 1);
+      else if (entry.name.endsWith('.log')) files.push(full);
+    }
+  };
+  walk(root, 0);
+  return files;
+}
+
+/** Every line the app logged, joined, newest last. */
+export function appLogText(root, { limitBytes = 4_000_000 } = {}) {
+  let text = '';
+  for (const file of appLogFiles(root)) {
+    try {
+      if (statSync(file).size > limitBytes) continue;
+      text += readFileSync(file, 'utf8');
+    } catch {
+      // A log that vanishes between the listing and the read is not evidence of anything.
+    }
+  }
+  return text;
+}
+
+/**
+ * The line a stage's evidence carries, built from both channels the app writes to.
+ *
+ * @param {{ stderr?: string, root?: string, lines?: number }} input
+ *   stderr: what the child process wrote, which may be empty on a stage that recorded plenty.
+ *   root: the app's data or profile directory, walked for `.log` files.
+ * @returns {string} one line, always saying which channel answered
+ */
+export function appRecord({ stderr = '', root = '', lines = 3 } = {}) {
+  const said = String(stderr ?? '').trim();
+  const text = root ? appLogText(root) : '';
+  const tail = text.trim() ? text.trim().split(/\r?\n/).slice(-lines).join(' | ') : '';
+  const parts = [];
+  if (said) parts.push(`app stderr: ${said.slice(0, 800)}`);
+  if (tail) {
+    const file =
+      appLogFiles(root)
+        .map((entry) => path.basename(entry))
+        .join(', ') || 'no log file';
+    parts.push(`app record (${file}, last ${lines}): ${tail.slice(0, 1200)}`);
+  }
+  if (!parts.length)
+    return `app record: none - no .log under ${root || 'the app data folder'} and stderr was empty`;
+  return parts.join('; ');
+}

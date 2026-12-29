@@ -38,6 +38,7 @@ import { describeModelFailure } from '../../shared/model-quota';
 import { blockedSendNotice } from '../../shared/composer-notice';
 import { modelNotice, modelSetupCard } from '../../shared/model-notice';
 import { heldTurnOf } from '../../shared/model-hold';
+import { createPressGate, sendGate } from '../../shared/send-gate';
 import type { ModelsResponse } from '../../shared/models';
 import { appPages } from '../../shared/app-links';
 import { choiceAnswerText, type QuestionAnswer } from '../../shared/answer-choices';
@@ -519,6 +520,10 @@ export function Chat({
     setReplyNotice('');
   }
   const [sending, setSending] = useState(false);
+  // One press at a time, held from the moment the composer's send lands until it sends or refuses.
+  // `sending` cannot do this job: it is not set until the message is on screen, which is after a
+  // greeting or a restart has been waited for.
+  const pressOnce = useRef(createPressGate()).current;
   const [error, setError] = useState('');
   const [recovering, setRecovering] = useState(false);
   const [recovered, setRecovered] = useState<string>();
@@ -1067,11 +1072,19 @@ export function Chat({
   const [welcoming, setWelcoming] = useState(
     () => allMessages.length === 0 && !working && state.configuration.llmReady,
   );
+  /* The greeting, as something a send can wait on. It ends by itself in a moment, so it is a wait
+     rather than a reason to refuse: a message typed while it runs goes when it clears, and nobody is
+     told to configure a model that is already answering. */
+  const greeting = useRef<Promise<void>>(Promise.resolve());
+  /* A restart, as something a send can wait on. `restart-context` marks the thread and returns: it
+     does not replace it, so a message typed while it runs is held and goes into the same thread
+     afterwards, which is where the person meant it to go. */
+  const restart = useRef<Promise<void>>(Promise.resolve());
   useEffect(() => {
     if (!welcoming) return;
-    void post('/api/account/welcome', {})
+    greeting.current = post('/api/account/welcome', {})
       .then(() => refresh())
-      .catch((cause) => setError(errorMessage(cause)))
+      .catch((cause: Error) => setError(errorMessage(cause)))
       .finally(() => setWelcoming(false));
   }, []);
   const lastUserText =
@@ -1521,7 +1534,15 @@ export function Chat({
     displayText?: string,
     approvalAnswer?: { approvalId: string; approved: boolean },
   ): Promise<ComposerSendResult & { error?: string; questionUnavailable?: true }> {
-    if (welcoming) return { sent: false, restoreText: true };
+    if (welcoming) await greeting.current;
+    // The restart is a wait too: the thread is marked, not replaced, so the message goes into the
+    // same conversation once it is done. If the thread did move, the words go back to the box rather
+    // than into a conversation the person is no longer looking at.
+    if (recovering) {
+      const threadAtPress = threadId;
+      await restart.current;
+      if (threadRef.current !== threadAtPress) return { sent: false, restoreText: true };
+    }
     if (value.trim().toLowerCase() === '/clear' && (attachments.length || recording)) {
       setError('Send /clear as a text message without attachments or a recording.');
       return { sent: false, restoreText: true, restoreRecording: true };
@@ -2958,24 +2979,25 @@ export function Chat({
                   disabled={!connected || sending || Boolean(chatWork) || recovering}
                   onClick={async () => {
                     const expectedThread = threadId;
+                    const turnId = state.chatRecovery!.turnId;
                     setRecovering(true);
                     setError('');
-                    try {
-                      await post('/api/conversation/restart-context', {
-                        threadId,
-                        turnId: state.chatRecovery!.turnId,
-                      });
-                      await refresh();
-                      if (threadRef.current === expectedThread) {
-                        setReplyTo(null);
-                        setReplyNotice('Chat restarted. Send your request again.');
-                        composer.current?.focus();
+                    restart.current = (async () => {
+                      try {
+                        await post('/api/conversation/restart-context', { threadId, turnId });
+                        await refresh();
+                        if (threadRef.current === expectedThread) {
+                          setReplyTo(null);
+                          setReplyNotice('Chat restarted. Send your request again.');
+                          composer.current?.focus();
+                        }
+                      } catch (cause) {
+                        if (threadRef.current === expectedThread) setError(errorMessage(cause));
+                      } finally {
+                        setRecovering(false);
                       }
-                    } catch (cause) {
-                      if (threadRef.current === expectedThread) setError(errorMessage(cause));
-                    } finally {
-                      setRecovering(false);
-                    }
+                    })();
+                    await restart.current;
                   }}
                 >
                   {recovering ? 'Restarting…' : 'Restart chat'}
@@ -3125,9 +3147,12 @@ export function Chat({
                     if (!saved || !hiddenMessageIds.current.has(saved.id)) setReplyTo(saved);
                   }}
                   ready={
-                    (state.configuration.llmReady || text.trim().toLowerCase() === '/clear') &&
-                    !welcoming &&
-                    !recovering
+                    sendGate({
+                      llmReady: state.configuration.llmReady,
+                      clear: text.trim().toLowerCase() === '/clear',
+                      welcoming,
+                      recovering,
+                    }) !== 'refuse'
                   }
                   modelReady={state.configuration.llmReady}
                   busy={connected && working}
@@ -3152,7 +3177,31 @@ export function Chat({
                     setReplyTo(null);
                   }}
                   onSend={(value, attachments, recording, displayText) =>
-                    send(value, attachments, replyTo, undefined, recording, undefined, displayText)
+                    /*
+                     * Two presses during a greeting used to be two waits and two sends: the gate
+                     * allows a wait, and nothing held the press while it waited. The guard holds
+                     * it, and `sending` goes up here so the person sees the wait instead of a
+                     * button that looks live and does nothing.
+                     */
+                    pressOnce(
+                      async () => {
+                        setSending(true);
+                        try {
+                          return await send(
+                            value,
+                            attachments,
+                            replyTo,
+                            undefined,
+                            recording,
+                            undefined,
+                            displayText,
+                          );
+                        } finally {
+                          setSending(false);
+                        }
+                      },
+                      { sent: false, restoreText: true },
+                    )
                   }
                   onStop={
                     working ||

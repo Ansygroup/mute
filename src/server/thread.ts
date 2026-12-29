@@ -22,6 +22,7 @@ import {
 import { logFailure } from './failure-log.ts';
 import { cancelTurnOperations } from './turn-cancellation.ts';
 import { planRestarts, requeueRestartedTurn, type PendingCallReader } from './restart-resume.ts';
+import { unverifiedClaimLine, unverifiedClaimView } from '../shared/unverified-claim.ts';
 import { capHistory, historyWindowChars } from '../shared/history-cap.ts';
 import { detectReplyLanguage, type ReplyLanguage } from '../shared/language.ts';
 import { requestedLocaleForReplyLanguage } from '../shared/reply-locale.ts';
@@ -119,7 +120,7 @@ import {
 import { spendingLimitReached, spendingLimitText } from './ledger.ts';
 import type { ExecutionEvent } from '../shared/execution.ts';
 import { modelProviderNames, type ModelSelection, type WorkKind } from '../shared/models.ts';
-import { lockKey } from './locks.ts';
+import { LockBusyError, lockKey, withLockRetry } from './locks.ts';
 import { redactSecretText } from './redaction.ts';
 import {
   backgroundBoundarySql,
@@ -1913,6 +1914,10 @@ export async function initializeThreads() {
  * and the record says which one it was.
  */
 function unconfirmedEvent(stored: string) {
+  // The row can hold the claims themselves; naming them is the difference between a line the
+  // Owner can judge and one that only says something was not confirmed.
+  const claim = unverifiedClaimView(stored);
+  if (claim) return unverifiedClaimLine(claim);
   try {
     return (JSON.parse(stored) as { kind?: string }).kind === 'gave-up'
       ? 'Turn finished without doing what it was asked to do.'
@@ -2514,6 +2519,18 @@ export async function startThreadWorkers(dependencies: ThreadDependencies) {
 export type DrainLane = 'owner' | 'initiative';
 
 export async function claimTurns(threadId: string, lane: DrainLane = 'owner') {
+  try {
+    return await withLockRetry(() => claimTurnsOnce(threadId, lane));
+  } catch (error) {
+    // A claim that could not get the thread lock in three tries is a thread whose queue has
+    // stopped moving, and the log is the only place that says so: the job that called this fails
+    // and is retried, and nothing else in the process is watching this lock.
+    if (error instanceof LockBusyError) logFailure('thread_claim_stuck', error, { threadId });
+    throw error;
+  }
+}
+
+async function claimTurnsOnce(threadId: string, lane: DrainLane) {
   return transaction(async (client) => {
     if ((await lockThread(client)).id !== threadId) return [];
     const busy = await client.query(
