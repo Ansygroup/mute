@@ -1,0 +1,28 @@
+{
+ "label": "after",
+ "tasks": 10,
+ "reps": 3,
+ "synthetic": true,
+ "python_spawn_route": {
+  "n": 30,
+  "p50_ms": 68.366,
+  "p95_ms": 74.861,
+  "max_ms": 79.884,
+  "correct": "30/30"
+ },
+ "http_graph_route": {
+  "n": 30,
+  "p50_ms": 0.844,
+  "p95_ms": 1.091,
+  "max_ms": 1.522,
+  "correct": "30/30"
+ },
+ "http_chat": {
+  "n": 30,
+  "p50_ms": 22.07,
+  "p95_ms": 1270.249,
+  "max_ms": 1884.176,
+  "graph_route_present": "30/30",
+  "graph_route_correct": "30/30"
+ }
+}

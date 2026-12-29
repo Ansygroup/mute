@@ -854,6 +854,23 @@ fn handle_message(engine: &mut Engine, state: &mut AppState, experts: &Experts, 
         text,
     };
     sync_graph(engine, state);
+    // Zero graph-route in the chat path: Rust keyword route,
+    // in-process (no sidecar spawn), so derivative choice is part
+    // of every non-held turn. Held/danger turns never reach it.
+    let graph_route = if engine::instant::classify(&msg.text)
+        == engine::instant::InstantRoute::ApprovalHold {
+        None
+    } else {
+        engine::zero_graph::graph_route_fast(&msg.text, "laptop", "core").ok()
+    };
+    let graph_route_json = match &graph_route {
+        Some(r) => format!(
+            "{{\"primary\":\"{}\",\"secondary\":{},\"confidence\":{:.4},\"margin\":{:.4},\"escalate_big\":{},\"where\":\"{}\",\"download_mb\":{},\"engine\":\"rust-keyword\"}}",
+            r.primary,
+            r.secondary.map(|x| format!("\"{x}\"")).unwrap_or_else(|| "null".into()),
+            r.confidence, r.margin, r.escalate_big, r.where_, r.download_mb),
+        None => "null".to_string(),
+    };
     let expert_decision = experts.decide(&msg.text);
     state.chat.push(ChatLine { role: "You".into(), text: msg.text.clone() });
     let reply = engine.submit(&msg, now);
@@ -872,7 +889,7 @@ fn handle_message(engine: &mut Engine, state: &mut AppState, experts: &Experts, 
     (
         200,
         format!(
-            "{{\"outcome\":\"{outcome}\",\"route\":\"{}\",\"text\":\"{}\",\"context_bytes\":{},\"cache_hit\":{},\"lane\":\"{}\",\"ack\":\"{}\",\"instant_route\":\"{}\",\"graph_explanation\":\"{}\",\"graph_summary\":\"{}\",\"drift\":\"{}\",\"expert\":{}}}",
+            "{{\"outcome\":\"{outcome}\",\"route\":\"{}\",\"text\":\"{}\",\"context_bytes\":{},\"cache_hit\":{},\"lane\":\"{}\",\"ack\":\"{}\",\"instant_route\":\"{}\",\"graph_explanation\":\"{}\",\"graph_summary\":\"{}\",\"drift\":\"{}\",\"expert\":{},\"zero\":{{\"graph_route\":{}}}}}",
             route_name(reply.route),
             json_escape(&reply.text),
             reply.context_bytes,
@@ -884,6 +901,7 @@ fn handle_message(engine: &mut Engine, state: &mut AppState, experts: &Experts, 
             json_escape(&engine.graph.summary()),
             json_escape(&diagram_extra::drift_line(&engine.graph, &state.diagram_baseline)),
             decision_json(&expert_decision),
+            graph_route_json,
         ),
     )
 }
@@ -1816,6 +1834,60 @@ fn handle_conn(mut stream: TcpStream, shared: &Mutex<(Engine, AppState, Experts)
             state.save();
         }
         respond(&mut stream, 200, "application/json", state.to_json().as_bytes());
+    } else if method == "GET" && clean_path == "/api/skills/repo/status" {
+        // Zero repo skills: local repository map + compressed context
+        // pack. Local directories only; nothing uploaded or executed.
+        respond(&mut stream, 200, "application/json; charset=utf-8",
+            engine::repo::status_json().as_bytes());
+    } else if method == "POST" && (clean_path == "/api/skills/repo-map"
+        || clean_path == "/api/skills/context-pack") {
+        let path = json_string_field(&body_text, "path").unwrap_or_default();
+        let query = json_string_field(&body_text, "query")
+            .or_else(|| json_string_field(&body_text, "text")).unwrap_or_default();
+        let budget = json_u64(&body_text, "budget").unwrap_or(12000);
+        let res = if clean_path.ends_with("repo-map") {
+            engine::repo::repo_map(path.trim())
+        } else {
+            engine::repo::context_pack(path.trim(), query.trim(), budget)
+        };
+        match res {
+            Ok(json) => respond(&mut stream, 200, "application/json; charset=utf-8", json.as_bytes()),
+            Err(e) => respond(&mut stream, 400, "application/json; charset=utf-8",
+                format!("{{\"error\":{}}}", js(&e)).as_bytes()),
+        }
+    } else if method == "GET" && clean_path == "/api/skills/graph/status" {
+        // Zero graph skills: graph memory + confidence routing to
+        // internal derivatives + device download plan. Route and
+        // memory run in Rust; graph-plan/evidence use the local
+        // sidecar. Sizes are labelled planning estimates.
+        respond(&mut stream, 200, "application/json; charset=utf-8",
+            engine::zero_graph::status_json().as_bytes());
+    } else if method == "POST" && (clean_path == "/api/skills/graph-route"
+        || clean_path == "/api/skills/graph-memory"
+        || clean_path == "/api/skills/graph-plan") {
+        let query = json_string_field(&body_text, "query")
+            .or_else(|| json_string_field(&body_text, "text")).unwrap_or_default();
+        let device = json_string_field(&body_text, "device").unwrap_or_default();
+        let downloaded = json_string_field(&body_text, "downloaded")
+            .unwrap_or_else(|| json_string_array(&body_text, "downloaded").join(","));
+        let facts = json_string_field(&body_text, "facts").unwrap_or_default();
+        let documents = json_string_field(&body_text, "documents").unwrap_or_default();
+        let source = json_string_field(&body_text, "source").unwrap_or_default();
+        let usage = json_string_field(&body_text, "usage").unwrap_or_default();
+        let budget = json_u64(&body_text, "budget").unwrap_or(4000);
+        let res = if clean_path.ends_with("graph-route") {
+            engine::zero_graph::graph_route(query.trim(), &device, &downloaded,
+                                            &facts, &documents, &source)
+        } else if clean_path.ends_with("graph-memory") {
+            engine::zero_graph::graph_memory(query.trim(), &facts, &documents, budget)
+        } else {
+            engine::zero_graph::graph_plan(&device, &usage)
+        };
+        match res {
+            Ok(json) => respond(&mut stream, 200, "application/json; charset=utf-8", json.as_bytes()),
+            Err(e) => respond(&mut stream, 400, "application/json; charset=utf-8",
+                format!("{{\"error\":{}}}", js(&e)).as_bytes()),
+        }
     } else {
         respond(&mut stream, 400, "application/json", b"{\"error\":\"not found\"}");
     }

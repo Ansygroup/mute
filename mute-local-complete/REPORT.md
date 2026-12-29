@@ -175,3 +175,37 @@ channels not connected as before.
   partner still needs the token Ansy hands over and network reach
   to this machine. Windows run untested here, unsigned; model
   stand-in and channels not connected as before.
+
+## Zero graph-route in chat, Rust-fast (2026-12-29)
+Per-request Python sidecar spawn made graph-route ~82ms p50 and
+chat never called it. Keyword routing ported to Rust in-process
+(same registry/weights/confidence/device rules), wired into
+`/api/message` as `zero.graph_route` on non-held turns only.
+Same 10 synthetic tasks x3: HTTP graph-route p50 82.411 ->
+0.844ms, correct 30/30 both; chat route present/correct 0/30 ->
+30/30. Graph-evidence routes and graph-memory still use the
+Python sidecar. Chat total latency not claimed improved
+(stand-in reply path dominates). Tests 42/42. Evidence:
+`zero-graph-latency/before.json`, `after.json`, `bench.py`.
+
+## Zero graph-memory in Rust (2026-12-29)
+graph-memory was the last hot Python-spawn path (~80-195ms class).
+Ported to Rust in-process (`engine/zero_graph.rs`
+graph_memory_fast): same supplied facts/documents contract, entity
+nodes + co-mention edges, IDF seed + 2-hop propagation, budgeted
+document pack, secret-named input dropped, response
+engine="rust-graph". graph-plan still uses the Python sidecar
+(cold path, named limit); graph-evidence graph-route too.
+Same 10 synthetic tasks x3 (62 facts + 31 documents):
+HTTP graph-memory p50 83.089 -> 3.047ms, p95 103.363 -> 3.426ms,
+correct 30/30 both; Python spawn reference p50 ~75-80ms.
+cargo test --release 43/43. Binary 1,889,640 bytes sha256
+196d779ac3de62baa3f439713920a839cbd1656520fd597f1ac60e41f6702a21.
+Restarted local 8765 via restore-services.sh after replacing
+./mute: mute-8765=200, pcp-8766=404, pcp-external=404, live
+graph-memory smoke returned engine rust-graph. Evidence:
+zero-graph-memory-latency/{bench.py,before.json,after.json}.
+Limits: synthetic tasks only; entity extraction is heuristic
+(capitalized/snake/camel/acronym), serialized_bytes is an
+estimate of the same shape, not byte-identical to Python json.
+Local only, no push.
