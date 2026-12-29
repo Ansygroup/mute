@@ -44,6 +44,9 @@ test(
       await admin.end();
     });
     await db.initializeDatabase();
+    // failTurn reads the tasks table when it settles, and initializeDatabase does not create it.
+    const { createTasks } = await import('../src/server/tasks.ts');
+    await createTasks({ pool: db.pool, ownerId }).initialize();
     await thread.initializeThreads();
 
     const threadId = randomUUID();
