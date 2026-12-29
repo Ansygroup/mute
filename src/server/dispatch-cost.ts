@@ -24,9 +24,10 @@ export interface WorkerCost {
   wallMs: number;
   costUsd: number;
   /**
-   * How many of this worker's model calls recorded no price. `costUsd` adds up only the calls that
-   * recorded one, so a count here makes it a floor rather than a total: a reader given the money
-   * alone would budget against a figure that is too low and would not know it.
+   * How many of this worker's model calls recorded no cost. `costUsd` adds up recorded money only,
+   * so a call that recorded none adds nothing to it and is counted here instead: a reader given the
+   * money alone would budget against a figure that is too low and would not know it. A call with
+   * only a plan estimate is counted too, because this report does not count estimates as money.
    */
   unpriced: number;
   /**
