@@ -33,6 +33,7 @@ type LaneOptions = {
   leaseMs?: number;
   pollMs?: number;
   limits?: LaneLimits;
+  onLeaseLost?: (lane: LaneName, slot: number) => void;
 };
 
 function laneCap(value: string | undefined, fallback: number, name: string) {
@@ -282,7 +283,20 @@ export function createLanes(pool: Pool, ownerId: string, options: LaneOptions = 
     );
     const row = result.rows[0];
     if (!row) return undefined;
-    const timer = setInterval(
+    let active = true;
+    let timer: ReturnType<typeof setInterval>;
+    function lose() {
+      if (!active || disposed) return;
+      active = false;
+      clearInterval(timer);
+      renewals.delete(timer);
+      try {
+        options.onLeaseLost?.(lane, row.slot);
+      } catch {
+        return;
+      }
+    }
+    timer = setInterval(
       () => {
         pool
           .query(
@@ -290,7 +304,9 @@ export function createLanes(pool: Pool, ownerId: string, options: LaneOptions = 
              WHERE owner_id = $1 AND lease_id = $2`,
             [ownerId, leaseId, leaseMs],
           )
-          .catch(() => {});
+          .then((renewed) => {
+            if (renewed.rowCount === 0) lose();
+          }, lose);
       },
       Math.max(50, Math.floor(leaseMs / 3)),
     );
@@ -298,6 +314,7 @@ export function createLanes(pool: Pool, ownerId: string, options: LaneOptions = 
     renewals.add(timer);
     let released: Promise<void> | undefined;
     function releaseOnce() {
+      active = false;
       released ??= release(leaseId, timer);
       return released;
     }
@@ -420,7 +437,9 @@ export function laneComputer(base: Computer, lanes: Lanes, classOf?: LaneClassOf
     signal: AbortSignal | undefined,
     work: () => Promise<T>,
   ) => {
-    const waiterClass = classOf ? await classOf(browserId).catch(() => 'owner' as Lane) : 'owner';
+    const waiterClass = classOf
+      ? await classOf(browserId).catch(() => 'background' as Lane)
+      : 'owner';
     return inLane(lanes, 'browser', browserId, signal, work, waiterClass);
   };
   return {

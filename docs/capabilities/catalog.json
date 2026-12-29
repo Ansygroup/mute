@@ -278,7 +278,7 @@
       "test": "voice-agent, lanes",
       "measurement": "15 tests in voice-agent.test.ts and 4 in lanes.test.ts, 14 and 4 pass locally and 1 is database-gated; one test places a call end to end on the loopback line (approval, policy, single use, dial, hangup, log); no test reaches a real telephony provider",
       "spec": null,
-      "testCount": 30
+      "testCount": 32
     },
     {
       "name": "Speech and voice notes",
