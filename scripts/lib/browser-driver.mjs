@@ -629,9 +629,11 @@ export async function openBrowser({
     // that expires here says so by name.
     const preparationBudgetMs = 8 * 60_000;
     let preparationDeadline = 0;
-    // How long the model step may offer only the skip before the walk calls it stuck. The free tier
-    // connects in the same window the runtime does, so this is the runtime's budget, not a new one.
-    const modelWaitBudgetMs = 8 * 60_000;
+    // How long the model step may offer only the skip before the walk takes it. Two minutes: the
+    // free tier connects within the same window the runtime does, and a tier that has not appeared
+    // in two minutes is a queue this check should not be measuring - eight turned a busy provider
+    // into a 1040-second composer number.
+    const modelWaitBudgetMs = 2 * 60_000;
     let modelDeadline = 0;
     while (Date.now() < deadline) {
       note('reading the step');
@@ -714,8 +716,11 @@ export async function openBrowser({
             presses,
             frames,
             timedOutWaitingForModelMs: modelWaitBudgetMs,
+            note: 'the free tier did not appear in time, so the walk fell back to the old order',
           };
-        note('the model step offers only the skip, so the walk waits for the free tier to connect');
+        note(
+          `the model step offers only the skip, so the walk waits up to ${Math.round(modelWaitBudgetMs / 1000)}s for the free tier to connect`,
+        );
         const waited = 2_000;
         await new Promise((resolve) => setTimeout(resolve, waited));
         deadline += waited;

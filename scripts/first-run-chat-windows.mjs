@@ -522,6 +522,20 @@ say(`the debugging port answered on ${port}`);
  * then showed a window at 262 seconds.
  */
 say(`timing start=${elapsed()}s, the app has been launched and the check begins`);
+/*
+ * The runner's own speed, printed so a slow machine is visible in the numbers rather than inferred
+ * from them. The same head measured a runtime of 150s on one runner and 500s on another, and that
+ * variance is what made first-run flake earlier today; without this line a reader cannot tell a
+ * slow build from a slow machine.
+ */
+{
+  const startedAt = Date.now();
+  let checksum = 0;
+  for (let i = 0; i < 3_000_000; i += 1) checksum += Math.sqrt(i);
+  say(
+    `runner: ${os.cpus().length} cores, ${Date.now() - startedAt}ms for a fixed arithmetic loop (checksum ${Math.round(checksum)})`,
+  );
+}
 
 let browser;
 // Whether this run already waited for the app's own "Local runtime prepared." line, so the number is
@@ -1171,7 +1185,27 @@ try {
     );
   }
   writeFileSync(path.join(outDir, 'reply.txt'), reply);
-  if (!reply) {
+  /*
+   * Three outcomes, not two. Whether the first reply lands is partly a property of the build and
+   * partly a property of whether an external service is free this minute: "Every provider Mute can
+   * use is busy this minute" is that service saying it is saturated, and a build check must not
+   * redden on it - nor silently pass on it. So a saturated provider is recorded as its own outcome
+   * and neither passes nor fails; a reply that is the app's own failure while a provider was
+   * available is the one that reddens.
+   */
+  const replyOutcome = (() => {
+    if (!reply) return 'no reply';
+    if (/every provider Mute can use is busy/i.test(reply)) return 'provider busy';
+    if (/^(I couldn't finish this|The reply failed)/i.test(reply.trim())) return 'could not answer';
+    return 'answered';
+  })();
+  say(`reply outcome: ${replyOutcome}`);
+  if (replyOutcome === 'provider busy') {
+    say(
+      'the provider was saturated, so this run says nothing about whether the build can answer; it neither passes nor fails on the reply',
+    );
+  }
+  if (!reply && replyOutcome !== 'provider busy') {
     const now = await pageState();
     fail(
       /*
