@@ -569,7 +569,20 @@ const lifecycle = createDesktopLifecycle({
         fetch: chromiumFetch,
         signal,
         onStatus: (value) => {
-          step = typeof value === 'string' ? value : value?.message;
+          const message = typeof value === 'string' ? value : value?.message;
+          /*
+           * Where a first run spends its minutes was not in the log at all: the runtime wrote a start
+           * line and an end line and nothing between them, so a 108-second preparation could only be
+           * guessed at. One line per change of the app's own sentence, with the elapsed milliseconds,
+           * makes the split readable and cannot be wrong about what it names.
+           */
+          if (typeof message === 'string' && message && message !== step) {
+            step = message;
+            void writeDiagnostic(
+              `Local runtime step. ${diagnosticFields({ ms: Date.now() - started, message })}`,
+              { event: 'runtime_step', durationMs: Date.now() - started },
+            ).catch(() => {});
+          }
           onStatus(value);
         },
         database,
