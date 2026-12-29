@@ -51,6 +51,8 @@ export interface Message {
   cardAnswer?: true;
   cardChoice?: true;
   retryable?: boolean;
+  delivery?: { state: 'pending' | 'uncertain' | 'blocked'; note: string };
+  unverifiedClaim?: { claims: string[]; toolCalls?: number };
   work?: { kind: 'task' | 'schedule'; id: string; title: string; turnId?: string };
 }
 export type ApprovalState =
@@ -269,6 +271,13 @@ export interface Configuration {
   provider: string;
   model: string;
   llmReady: boolean;
+  /**
+   * Whether the owner has a model connection of their own, which is a narrower question than
+   * `llmReady`: that one also answers yes for a local road that has not given up, so a keyless
+   * machine with nothing installed reports ready and then cannot answer a word. Absent on a client
+   * built before this field existed, where the first screen falls back to `llmReady` alone.
+   */
+  providerConfigured?: boolean;
   modelReconnect: boolean;
   modelChecking?: boolean;
   modelIssue?: ModelIssue;
@@ -436,6 +445,8 @@ export interface Preferences {
   quietEnd: string;
   proactivePaused: boolean;
   localFilesEnabled: boolean;
+  /** Voice input is off until the owner turns it on in voice settings. */
+  voiceInputEnabled: boolean;
 }
 export type ChannelProvider = 'telegram' | 'whatsapp';
 export interface ChannelLinkStatus {

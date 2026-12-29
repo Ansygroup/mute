@@ -36,6 +36,14 @@ jobs:
     if: ${{ github.event_name == 'push' || github.event_name == 'schedule' }}
     uses: 'google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@b063649de1d90608953d3544d68935524358a428' # v2.8.1
     with:
+      # A scheduled or push scan reports to the Security tab; it does not fail the workflow because
+      # the repository has known advisories in it. It did, until 27 December: the reusable workflow's
+      # reporter step runs with `--fail-on-vuln=true` unless the caller says otherwise, so every scan
+      # that found anything - which is every scan - exited non-zero and the run was red. The page then
+      # said "one or more tools failed" about a scanner that had worked, and a banner like that
+      # teaches people to ignore the banner. The pull-request scan below keeps its own behaviour: that
+      # one exists to fail when a change introduces something new.
+      fail-on-vuln: false
       # Example of specifying custom arguments
       scan-args: |-
         -r

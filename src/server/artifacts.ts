@@ -111,9 +111,17 @@ export function createArtifactService(options: {
     legacyDirectory,
     createHash('sha256').update(options.ownerId).digest('hex'),
   );
-  const location = (id: string) => join(directory, id);
   const unavailable = () =>
     Object.assign(new Error('An attachment is unavailable.'), { statusCode: 400 });
+  // Every id here is a uuid column, but the path is built from whatever a
+  // caller passes. Check the shape at the boundary so a malformed id cannot
+  // become a filesystem path, rather than relying on each caller staying right.
+  const storageId = (id: string) => {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
+      throw unavailable();
+    return id;
+  };
+  const location = (id: string) => join(directory, storageId(id));
   let cursor: Dir | undefined;
   let sweeping: Promise<{ removed: number; orphans: number; failed: number }> | undefined;
   let closing: Promise<void> | undefined;
@@ -127,7 +135,8 @@ export function createArtifactService(options: {
       if (!(await lstat(parent)).isDirectory()) throw unavailable();
     }
   }
-  const versionLocation = (id: string, version: number) => join(directory, `${id}.${version}`);
+  const versionLocation = (id: string, version: number) =>
+    join(directory, `${storageId(id)}.${version}`);
   const ownedPath = (id: string, value: unknown) => {
     if (typeof value !== 'string') return undefined;
     for (const base of [location(id), join(legacyDirectory, id)]) {
