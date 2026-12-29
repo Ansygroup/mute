@@ -14,6 +14,7 @@ import { classifyVerificationReply, securityCodeIn } from '../shared/verificatio
 import { isMessageReaction } from '../shared/emoji.ts';
 import { transaction } from './transaction.ts';
 import { logFailure, logRepeatedFailure } from './failure-log.ts';
+import { undeliveredReplies, type OutboxDeliveryRow } from '../shared/channel-delivery.ts';
 import { languageText } from './communication.ts';
 import { ChannelMediaFailure, type ChannelMedia } from './channel-media.ts';
 import type { WorkAdmission } from './work-admission.ts';
@@ -2139,6 +2140,22 @@ export async function createChannels(pool: Pool, options: ChannelOptions) {
             [ownerId],
           )
         ).rows,
+        undelivered: undeliveredReplies(
+          (
+            await pool.query<OutboxDeliveryRow>(
+              `SELECT o.message_id,m.thread_id,o.state,o.reason,m.text
+               FROM channel_outbox o
+               JOIN channel_inbox i ON i.source_id=o.source_id AND i.owner_id=$1
+               JOIN messages m ON m.id=o.message_id AND m.owner_id=$1 AND m.hidden_at IS NULL
+               WHERE o.state='uncertain'
+                 OR (o.state='blocked' AND o.reason IN ('reply_window_closed','presentation_unavailable'))
+                 OR (o.state='pending' AND o.updated_at < now() - interval '1 minute')
+               ORDER BY o.updated_at DESC,o.message_id
+               LIMIT 20`,
+              [ownerId],
+            )
+          ).rows,
+        ),
       };
     });
     app.register(async (scope) => {
