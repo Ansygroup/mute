@@ -280,6 +280,44 @@ function briefProperty(schema: unknown): unknown {
 }
 
 /**
+ * The same tool with the smallest description that still says what it is for.
+ *
+ * Measured 2026-12-28 against the gate's own prompt: the declarations are 7,013 characters of a
+ * 12,518 character request - 56% of everything the model reads before the person's sentence. This
+ * is the same catalogue with the same tools and the same required parameters, and only the text
+ * removed: the description cut at a word boundary and the optional card schema left out. That is
+ * what makes a smaller table comparable with the bigger one, because the single difference is how
+ * much the model has to read.
+ */
+export const leanDescriptionCap = 64;
+
+export function leanDeclaration<T extends { description?: string; parameters?: unknown }>(
+  tool: T,
+): T {
+  const brief = briefDeclaration(tool) as T & { description?: string };
+  const description = brief.description?.trim();
+  const lean =
+    description && description.length > leanDescriptionCap
+      ? `${description
+          .slice(0, leanDescriptionCap)
+          .replace(/\s+\S*$/, '')
+          .trimEnd()}…`
+      : description;
+  const parameters = brief.parameters as
+    { properties?: Record<string, unknown>; required?: unknown } | undefined;
+  const shape = { ...brief, ...(lean ? { description: lean } : {}) } as T;
+  if (!parameters || typeof parameters !== 'object') return shape;
+  // The card is how a reply is drawn, not a capability of the tool, and its version and type list
+  // are the only part a call needs; the guide that names a card's fields stays in the description.
+  const properties = { ...(parameters.properties ?? {}) };
+  delete properties.presentation;
+  return {
+    ...shape,
+    parameters: { type: 'object', properties, required: parameters.required ?? [] },
+  };
+}
+
+/**
  * The marker between the description a request ships and the guidance behind it.
  *
  * A request pays for every character of a tool declaration against the provider's character
