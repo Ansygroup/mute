@@ -190,17 +190,25 @@ export function declarationsOverBudget(
     hidden.push(entry.name);
   }
   // A turn short of room declares the tools it asked for first, then what a call needs to start.
+  //
+  // The keep set is not trimmable: it is what the product says a first conversation needs, so the
+  // cap bounds only the entries beyond it. Measured on the free tier, seven keep names against a
+  // cap of six trimmed send_message, the tool a reply goes through, and a loaded tool made it
+  // worse by taking a slot ahead of the keep set. A cap that hides the list it was built around
+  // contradicts the list, so the keep set is the floor the effective cap is taken from.
   const cap = options.countCap;
-  if (cap !== undefined && kept.length > cap) {
+  if (cap !== undefined) {
+    const beyond = kept.filter((name) => !keep.has(name));
+    const room = Math.max(0, cap - (kept.length - beyond.length));
     const preferred = options.preferred ?? new Set<string>();
-    const order = kept
-      .map((name, index) => ({ name, index }))
+    const order = beyond
+      .map((name) => ({ name, index: kept.indexOf(name) }))
       .sort(
         (left, right) =>
           Number(preferred.has(right.name)) - Number(preferred.has(left.name)) ||
           left.index - right.index,
       );
-    for (const entry of order.slice(cap)) hidden.push(entry.name);
+    for (const entry of order.slice(room)) hidden.push(entry.name);
   }
   return hidden;
 }
