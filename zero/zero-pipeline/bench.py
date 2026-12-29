@@ -77,9 +77,12 @@ def main():
     p.prime_screen(BASE, W, H, tree_text="home")
     full_sync_bytes = len(p.store.full_export_local())
 
-    lat, ack_lat = [], []
+    lat, ack_lat, blood_lat = [], [], []
     vision_calls = frame_events = 0
     energy = resident_peak = sync_bytes = escalations = 0
+    arabic_applied = arabic_errors = 0
+    blood_applied = blood_fallback = blood_errors = 0
+    safety_blocks = safety_confirms = 0
     t0 = time.perf_counter()
     for ev in scenarios(args.events):
         s = time.perf_counter()
@@ -93,7 +96,16 @@ def main():
         resident_peak = max(resident_peak, t["experts"]["resident_mb"])
         sync_bytes += t["sync"]["bytes"]
         escalations += 1 if t["escalation"]["escalate_to_big_zero"] else 0
+        arabic_applied += 1 if t["arabic"]["applied"] else 0
+        arabic_errors += 1 if t["arabic"]["error"] else 0
+        blood_applied += 1 if t["blood_core"]["applied"] else 0
+        blood_fallback += 1 if t["blood_core"]["engine"] == "fallback" else 0
+        blood_errors += 1 if t["blood_core"]["error"] else 0
+        blood_lat.append(t["blood_core"]["took_ms"])
+        safety_blocks += 1 if t["safety"]["action"] == "block" else 0
+        safety_confirms += 1 if t["safety"]["needs_confirmation"] else 0
     wall = time.perf_counter() - t0
+    resident_stats = p.blood_stats()
     p.close()
 
     n = args.events
@@ -120,6 +132,25 @@ def main():
                                "consented online events; uncommitted delta "
                                "re-prepares identically, so repeats count"},
         "escalations_to_big_zero": escalations,
+        "arabic_router": {"hint_applied_events": arabic_applied,
+                          "failsafe_error_events": arabic_errors,
+                          "note": "Arabic-script text in the synthetic "
+                                  "mix only; English events never reach "
+                                  "the Arabic router"},
+        "blood_core": {"hint_applied_events": blood_applied,
+                       "shell_fallback_events": blood_fallback,
+                       "failsafe_error_events": blood_errors,
+                       "safety_block_events": safety_blocks,
+                       "needs_confirmation_events": safety_confirms,
+                       "took_ms_p50": pct(blood_lat, 0.50),
+                       "took_ms_p95": pct(blood_lat, 0.95),
+                       "resident_stats": resident_stats,
+                       "note": "global lane consulted after the ack on "
+                               "every event; one warm resident Blood "
+                               "process for the pipeline lifetime via "
+                               "the Python safety shell (no spawn per "
+                               "decision); block events (password text "
+                               "in the mix) prepare no sync delta"},
         "decision_latency_ms": {"p50": pct(lat, 0.50), "p95": pct(lat, 0.95),
                                 "ack_p50": pct(ack_lat, 0.50),
                                 "ack_p95": pct(ack_lat, 0.95)},
