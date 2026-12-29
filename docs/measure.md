@@ -50,6 +50,8 @@ The Verdict column carries one of seven words and nothing else: `pass`, `fail`, 
 
 Every row is one live-turn run against a real provider, measured from the send to the painted reply. A run with no real reply is recorded as one, so the count beside the time cannot be read as a pass.
 
+`First reply` is the first read of the page that showed the answer in a painted bubble, resolved to one poll (100 ms). `Settled` is the first read at which that bubble had been unchanged for a second. Both come from the first turn of the run and both are defined in `scripts/lib/reply-marks.mjs`. Rows before 2026-12-29 measured `Settled` as three consecutive painted reads and ignored whether the text was still arriving, which put it about 200 ms after `First reply`; those rows are not comparable with the ones after it.
+
 | When (UTC)        | main     | Provider | Model            | First reply | Settled  | Replies that answered |
 | ----------------- | -------- | -------- | ---------------- | ----------- | -------- | --------------------- |
 | 2026-12-21T11:46Z | 2ffb8cc1 | google   | gemini-2.5-flash | 1936 ms     | 2138 ms  | 3 of 3                |
