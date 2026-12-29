@@ -154,8 +154,14 @@ export function voiceHint(input: VoiceInput): { text: string; tone: VoiceTone } 
   if (input.preparing) {
     const { progress, stalledMs } = input.preparing;
     // A download that has stopped advancing is not a wait, and saying so is the whole point of
-    // this line: the bar may only claim work it can see happening.
-    if (typeof stalledMs === 'number' && stalledMs >= voicePrepareStalledMs)
+    // this line: the bar may only claim work it can see happening. A number is what makes
+    // "stopped advancing" a fact: with no percentage to read, nothing has been seen to stop, and
+    // the honest line is that the engine has not reported one.
+    if (
+      typeof progress === 'number' &&
+      typeof stalledMs === 'number' &&
+      stalledMs >= voicePrepareStalledMs
+    )
       return { text: voicePrepareStalledLine(progress), tone: 'error' };
     if (typeof progress === 'number') return { text: voicePreparingLine(progress), tone: 'hint' };
     return { text: voicePreparingUnreportedLine, tone: 'hint' };

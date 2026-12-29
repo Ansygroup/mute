@@ -202,6 +202,18 @@ test('a download with no number says so instead of borrowing the line with one',
   assert.doesNotMatch(voicePreparingUnreportedLine, /%/);
 });
 
+test('a download with no number is never reported as stopped, however long it has been quiet', () => {
+  // The stall sentence is a claim about a number: "has not moved" needs something that could have
+  // moved. With no percentage to read, the clock says only that the engine has not reported one,
+  // and the honest line for that is the unreported one - at ten seconds, at a minute, at any
+  // duration. Found by the review gate at ca54201.
+  const quiet = voiceHint({ ...idle, preparing: { stalledMs: 20_000 } });
+  assert.deepEqual(quiet, { text: voicePreparingUnreportedLine, tone: 'hint' });
+  const veryQuiet = voiceHint({ ...idle, preparing: { stalledMs: 600_000 } });
+  assert.deepEqual(veryQuiet, { text: voicePreparingUnreportedLine, tone: 'hint' });
+  assert.doesNotMatch(quiet.text, /stopped|not moved/);
+});
+
 test('a download that has not moved for ten seconds says the number and says it stopped', () => {
   const moving = voiceHint({ ...idle, preparing: { progress: 43, stalledMs: 0 } });
   assert.deepEqual(moving, { text: voicePreparingLine(43), tone: 'hint' });

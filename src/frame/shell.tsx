@@ -320,6 +320,7 @@ export function Voice({
          read that fails or hangs must not be able to stop the bar from noticing that nothing is
          moving. */
       let last = state.progress;
+      let lastState = state.state;
       let since = Date.now();
       const tick = async () => {
         if (!live) return;
@@ -336,8 +337,14 @@ export function Voice({
           if (timer) window.clearInterval(timer);
           return;
         }
-        if (next.progress !== last) {
+        /* A change of state is a change of what the bar can say: the poll may move from one
+           in-progress state to another, and the clock that decides "stopped moving" starts again
+           when the thing being measured changes. Without this the clock only ever started at the
+           first poll for an engine that reports no percentage, so the line for that case became
+           unreachable after ten seconds. */
+        if (next.progress !== last || next.state !== lastState) {
           last = next.progress;
+          lastState = next.state;
           since = Date.now();
         }
         setPreparing({ progress: next.progress, stalledMs: Date.now() - since });
