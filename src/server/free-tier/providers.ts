@@ -185,8 +185,8 @@ export const freeTierChain: readonly FreeProvider[] = [
     // Products and services, including AI models" (3.3), and 2.6(a) forbids sending
     // Confidential information at all. Read 2026-12-10 at
     // https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf
-    // So it stays an explicit choice: it is never a silent fallback and the gate refuses it
-    // The owner's files.
+    // So it stays an explicit choice: it is never a silent fallback. In the gateway chain
+    // It serves in the owner's order; `trainingPolicy` alone does not gate that route.
     trainingPolicy: 'yes',
     // OpenAI-compatible NIM endpoint. The free tier is rate limited rather than billed per
     // Token: NVIDIA's FAQ says up to 40 requests per minute for most models with no per-token
@@ -217,7 +217,7 @@ export const freeTierChain: readonly FreeProvider[] = [
     name: 'experiential',
     // Yes: the free tier's terms allow training on and selling de-identified data (sections 1.7
     // And 7.4), read from the provider's own documentation on 2026-12-19. That is why it is never
-    // A silent fallback: silentFallbackModels drops every provider whose policy is 'yes', so it is
+    // A silent fallback: silentFallbackModels admits only providers whose policy is 'no', so it is
     // Reached only as an explicit step in the chain, behind the keyed roads that do not train.
     trainingPolicy: 'yes',
     // OpenAI-compatible. Streaming carries `stream_options.include_usage`, so the last frame has
@@ -332,9 +332,9 @@ export const freeTierChain: readonly FreeProvider[] = [
  *
  * The list this replaces was `groq, cloudflare, zai`. Neither groq nor zai had a key in the vault
  * On that date, so the first two entries a hard request reached could not serve at all, and nvidia
- * (measured third) sat behind openrouter, which had no working route. gemini is opt-in only: its
- * Free tier may train on what it receives, so it serves a hard request only when the owner allows
- * Opt-in, and nvidia is the fallback when it does not.
+ * (measured third) sat behind openrouter, which had no working route. gemini's free tier may
+ * Train on what it receives (`trainingPolicy: 'yes'` on its entry); it is not marked `optIn`, so
+ * A hard request reaches it in this order like any other explicit chain step, and nvidia follows.
  */
 export const strongFreeProviders: readonly string[] = ['cloudflare', 'gemini', 'nvidia'];
 

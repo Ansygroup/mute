@@ -4,16 +4,20 @@ import type { FreeProvider } from './router.ts';
 /**
  * Model ids a silent fallback may use, keyed by the connection provider that serves them.
  *
- * A provider that trains on prompts is never eligible. The gate is a hard filter rather
- * than a preference: a silent switch would widen the no-training promise without asking
- * the owner, and nothing in a failed turn justifies that.
+ * Only a provider whose recorded terms say it does not train (`trainingPolicy: 'no'`)
+ * is eligible. A provider that trains (`'yes'`) is never eligible, and neither is one
+ * whose policy is `'unknown'`: unknown cannot prove the no-training promise a silent
+ * switch makes, so it fails closed until a source settles it. The gate is a hard
+ * filter rather than a preference: a silent switch would widen that promise without
+ * asking the owner, and nothing in a failed turn justifies that. This governs only
+ * the silent switch; an explicit step in the gateway chain is the owner's order and
+ * is not filtered here.
  */
 export function silentFallbackModels(chain: readonly FreeProvider[] = freeTierChain) {
   return new Map<string, string>(
     chain.flatMap((provider) => {
-      if (provider.trainingPolicy === 'yes') return [];
-      const names = provider.name === 'gemini' ? ['google', 'google-vertex'] : [provider.name];
-      return names.map((name) => [name, provider.model] as const);
+      if (provider.trainingPolicy !== 'no') return [];
+      return [[provider.name, provider.model] as const];
     }),
   );
 }
