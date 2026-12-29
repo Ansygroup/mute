@@ -171,7 +171,14 @@ jobs:
       # turn, and it imports `pg` to do it. Nothing installed the repository's dependencies here, so
       # the import failed and the line read "turn rows: could not read them (Cannot find package
       # 'pg')" - the third of the three numbers was missing for a missing package, not a measurement.
+      #
+      # The install is gated on the same input the capture is, for the reason that input's own
+      # comment gives: a tag push and a dispatch that did not ask for the capture still run this job,
+      # and neither of them reaches the import. An ungated install would have them pay for the
+      # packages and could redden the release check over a drifting lockfile or a registry hiccup,
+      # which is a failure of the check's own plumbing rather than of the release.
       - name: Install the packages the check itself imports
+        if: inputs.capture
         shell: pwsh
         run: |
           corepack enable
