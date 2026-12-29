@@ -386,6 +386,13 @@ export interface EnqueueTurnOptions {
   parentTurnId?: string;
   proactive?: boolean;
   startAfter?: Date;
+  /**
+   * The farm run this turn works for. A turn with one carries no authority of its own: the run
+   * holds the owner's permits, and the run's row is what a stop and a dropped worker are read
+   * from. Written with the row rather than after it, so no claim can count a worker that does not
+   * yet say which run it belongs to.
+   */
+  farmRunId?: string;
   client?: PoolClient;
 }
 interface SubmitUserMessageOptions {
@@ -948,9 +955,9 @@ export async function enqueueTurn(prompt: string, options: EnqueueTurnOptions) {
       : options.sessionId;
     const id = randomUUID();
     const inserted = await client.query(
-      `INSERT INTO turns(id,owner_id,thread_id,source,source_id,prompt,channel,background,channel_source_id,session_id,parent_turn_id,proactive,start_after,received_at)
+      `INSERT INTO turns(id,owner_id,thread_id,source,source_id,prompt,channel,background,channel_source_id,session_id,parent_turn_id,proactive,start_after,received_at,farm_run_id)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,COALESCE($12,(SELECT proactive FROM turns WHERE id=$11 AND owner_id=$2),false),
-         COALESCE($13::timestamptz,(SELECT max(t.start_after) FROM turns t WHERE t.owner_id=$2 AND t.session_id=$10 AND t.start_after>now())),now())
+         COALESCE($13::timestamptz,(SELECT max(t.start_after) FROM turns t WHERE t.owner_id=$2 AND t.session_id=$10 AND t.start_after>now())),now(),$14)
        ON CONFLICT (owner_id,source_id) WHERE source_id IS NOT NULL DO NOTHING RETURNING id`,
       [
         id,
@@ -966,6 +973,7 @@ export async function enqueueTurn(prompt: string, options: EnqueueTurnOptions) {
         options.parentTurnId ?? null,
         options.proactive ?? null,
         options.startAfter ?? null,
+        options.farmRunId ?? null,
       ],
     );
     if (!inserted.rowCount)
