@@ -93,6 +93,33 @@ test('an unattended tool never asks the store', async () => {
   assert.equal(asked, 0);
 });
 
+test('a browser read asks nothing, because the gate lets it through', async () => {
+  const store = port();
+  const result = await approvalFor(store, {
+    tool: 'browser',
+    turnKind: 'initiative',
+    target: 'url=https://site.example',
+    args: { action: 'snapshot' },
+    now,
+  });
+  assert.equal(result.approval, undefined);
+  // No card: a yes would change nothing, so there is nothing to ask.
+  assert.deepEqual(store.raised, []);
+});
+
+test('a browser step that acts still asks, and is refused until the owner answers', async () => {
+  const store = port();
+  const result = await approvalFor(store, {
+    tool: 'browser',
+    turnKind: 'initiative',
+    target: 'url=https://site.example',
+    args: { action: 'click', selector: '#buy' },
+    now,
+  });
+  assert.equal(result.approval, undefined);
+  assert.deepEqual(store.raised, ['browser url=https://site.example']);
+});
+
 test('a never tool raises nothing: no approval can buy it', async () => {
   const store = port();
   await approvalFor(store, {
