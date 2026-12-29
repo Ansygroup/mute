@@ -62,7 +62,9 @@ function listZip(bytes: Buffer): string[] {
   let at = offset;
   for (let index = 0; index < count; index += 1) {
     if (bytes.readUInt32LE(at) !== 0x02014b50)
-      refuse(`The zip's central directory ends after ${index} of ${count} entries, so it is damaged.`);
+      refuse(
+        `The zip's central directory ends after ${index} of ${count} entries, so it is damaged.`,
+      );
     const nameLength = bytes.readUInt16LE(at + 28);
     const extraLength = bytes.readUInt16LE(at + 30);
     const commentLength = bytes.readUInt16LE(at + 32);
@@ -118,12 +120,16 @@ if (bytes.length !== build.archive.bytes || sha256 !== build.archive.sha256)
 const entries = (build.archive.format === 'zip' ? listZip(bytes) : listTar(bytes)).map(normalise);
 const expected = build.root ? `${build.root}/${build.binary}` : build.binary;
 if (!entries.includes(expected)) {
-  const elsewhere = entries.filter((entry) => entry === build.binary || entry.endsWith(`/${build.binary}`));
+  const elsewhere = entries.filter(
+    (entry) => entry === build.binary || entry.endsWith(`/${build.binary}`),
+  );
   refuse(
     `The archive the registry pins for ${platform}-${arch} does not hold ${build.binary} at ${
       build.root ? `the folder ${build.root}` : 'its root'
     }, which is where the app looks after it unpacks.\n  archive: ${build.archive.url}\n  expected entry: ${expected}\n  the archive holds ${
-      elsewhere.length ? elsewhere.join(', ') : `${entries.length} entries, none of them named ${build.binary}: ${entries.slice(0, 8).join(', ')}`
+      elsewhere.length
+        ? elsewhere.join(', ')
+        : `${entries.length} entries, none of them named ${build.binary}: ${entries.slice(0, 8).join(', ')}`
     }`,
   );
 }
@@ -146,7 +152,10 @@ if (argv.includes('--unpack')) {
     const written = await readdir(join(directory, 'server'), { recursive: true });
     if (size === 0)
       failed = `The archive holds ${expected}, but this computer's unpacker wrote ${build.binary} with no bytes in it.`;
-    else console.log(`  this computer's unpacker wrote ${build.binary} (${size} bytes), among ${written.length} entries`);
+    else
+      console.log(
+        `  this computer's unpacker wrote ${build.binary} (${size} bytes), among ${written.length} entries`,
+      );
   } catch (error) {
     if (!(error instanceof UnpackError)) throw error;
     failed = `The archive holds ${expected}, but unpacking it on this computer did not produce ${build.binary}: ${error.message}`;
