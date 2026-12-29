@@ -389,6 +389,76 @@ try {
   // chat. It stops here on purpose: the composer was reached and the app wrote its own record that
   // the chat window opened, with no key. Everything in the else branch is voice, which has its own
   // run, so a flake there cannot turn the open check red.
+  /* The bar's stalled state, in the built app, on the frame's own surface.
+     The defect this proves: a download that stops advancing used to look exactly like one that
+     was racing, because the line carried no number it could be checked against. The way to stage
+     a stall without a slow network is to let the download start and then take the network away
+     mid-flight, which is what the app's own outbound block does. The rule is always removed in
+     the finally, and a run that cannot add it fails here rather than passing quietly. */
+  if (phase === 'stall') {
+    assert.equal(process.platform, 'win32', 'The stall frame is a Windows check.');
+    assert.ok(application, 'MUTE_APPLICATION is not set, so there is no app to block.');
+    const origin = await browser.evaluate('location.origin');
+    await browser.navigate(new URL('/talk', origin).href);
+    const hint = `(() => {
+      const line = document.querySelector('.shell > .voice .hint');
+      return line ? { text: line.textContent.trim(), tone: line.getAttribute('data-tone') } : null;
+    })()`;
+    const started = await waitFor(
+      'the bar to say how far the download has come',
+      240_000,
+      async () => {
+        const seen = await browser.evaluate(hint);
+        return Boolean(seen && /Getting the voice ready \(\d+%\)/.test(seen.text)) && seen;
+      },
+    );
+    await writeFile(join(outDir, 'stall-started.json'), JSON.stringify({ started }, null, 2));
+    const rule = `MuteVoiceStall-${process.env.GITHUB_RUN_ID ?? process.pid}-${Date.now()}`;
+    const firewall = (command) =>
+      run('powershell', ['-NoProfile', '-NonInteractive', '-Command', command]);
+    try {
+      await firewall(
+        `New-NetFirewallRule -Name '${rule}' -DisplayName '${rule}' -Direction Outbound -Action Block -Program '${application}' -Profile Any | Out-Null`,
+      );
+      // Ten seconds is the bar's own threshold; give it the threshold plus a poll before asking.
+      await delay(12_000);
+      const stopped = await browser.evaluate(hint);
+      await browser.shot('stall.png');
+      await writeFile(join(outDir, 'stall.json'), JSON.stringify({ started, stopped }, null, 2));
+      assert.ok(stopped, 'The bar was not on screen when the download was stopped.');
+      assert.match(
+        stopped.text,
+        /stopped/,
+        `The bar still claimed work after ten seconds of nothing: ${JSON.stringify(stopped)}`,
+      );
+      assert.match(
+        stopped.text,
+        /\d+%/,
+        'The stopped line does not name the percentage it stopped at.',
+      );
+      assert.equal(
+        stopped.tone,
+        'error',
+        `The stopped line is not in the error tone: ${JSON.stringify(stopped)}`,
+      );
+      console.log(`stall: ${JSON.stringify(stopped)}`);
+    } finally {
+      await firewall(`Remove-NetFirewallRule -Name '${rule}' -ErrorAction SilentlyContinue`).catch(
+        () => {},
+      );
+      // The next phase in the same run needs the model, so the download is given the network back
+      // and the time to finish before this app is quit. A run that leaves it half here would
+      // redden the phase after it for a reason that is this one's fault.
+      await waitFor('the recogniser to finish downloading', 240_000, async () => {
+        for (const file of files) {
+          const info = await stat(join(cache, file)).catch(() => null);
+          if (!info || info.size === 0) return false;
+        }
+        return true;
+      });
+    }
+  }
+
   if (phase === 'open') {
     await browser.shot('open.png');
     await writeFile(
