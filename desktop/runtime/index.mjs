@@ -1232,17 +1232,38 @@ export async function removeProfile(options) {
     () => true,
     () => false,
   );
-  if (assets && exists)
-    await execute(join(assets, 'lima/bin/limactl'), ['delete', '--force', 'nod'], {
-      env: {
-        PATH: [join(assets, 'lima/bin'), '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(delimiter),
-        HOME: homedir(),
-        LIMA_HOME: limaHome,
-      },
-      timeout: 120_000,
-    });
+  // The disk is limaHome and the machine is limaHome/nod, so reclaiming the space never depended on
+  // the assets: the rm below runs whether limactl did or not. What the assets buy is unregistering
+  // the machine with Lima first, and refusing the removal when they are missing left a person in a
+  // state whose only exit was reinstalling - which does not remove a Lima machine either. So the
+  // removal always happens and the outcome says which part of it did not.
+  let lima = 'There was no Lima machine to unregister.';
+  if (exists && assets) {
+    try {
+      await execute(join(assets, 'lima/bin/limactl'), ['delete', '--force', 'nod'], {
+        env: {
+          PATH: [join(assets, 'lima/bin'), '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(
+            delimiter,
+          ),
+          HOME: homedir(),
+          LIMA_HOME: limaHome,
+        },
+        timeout: 120_000,
+      });
+      lima = 'The Lima machine was deleted.';
+    } catch (error) {
+      lima =
+        `The private computer's files were removed, but it could not be deleted with Lima ` +
+        `(${error.message}), so it may still be running.`;
+    }
+  } else if (exists) {
+    lima =
+      "The private computer's files were removed, but it could not be unregistered with Lima " +
+      'because this build is missing its runtime.';
+  }
   await rm(limaHome, { recursive: true, force: true });
   await rmdir(homes).catch(() => {});
+  return lima;
 }
 
 async function stopComputer(options) {
