@@ -71,11 +71,19 @@ function Wait-For($state, $read) {
   } while ([DateTime]::UtcNow -lt $deadline)
   throw "The installer did not reach this state: $state."
 }
+# FindWindowEx takes two strings, and PowerShell binds $null to a string parameter as an empty
+# string, not as NULL. An empty class name matches nothing, so every call written with $null here
+# enumerated no children at all: the popup's text came back empty and the window inventory said
+# "children=[]" for windows that plainly have buttons. [NullString]::Value is the one that arrives
+# as NULL.
+function Find-Child($parent, $after, $className) {
+  [InstallerWindow]::FindWindowEx($parent, $after, $className, [NullString]::Value)
+}
 function Get-FolderPage {
   Wait-For 'folder field shown' {
     $handle = $process.MainWindowHandle
     if ($handle -eq [IntPtr]::Zero) { return }
-    $page = [InstallerWindow]::FindWindowEx($handle, [IntPtr]::Zero, '#32770', $null)
+    $page = Find-Child $handle ([IntPtr]::Zero) '#32770'
     $field = [InstallerWindow]::GetDlgItem($page, 1019)
     if ($field -ne [IntPtr]::Zero) { @{ Window = $handle; Field = $field } }
   }
@@ -84,7 +92,7 @@ function Get-PopupText($handle) {
   $text = New-Object System.Text.StringBuilder 2048
   $child = [IntPtr]::Zero
   do {
-    $child = [InstallerWindow]::FindWindowEx($handle, $child, $null, $null)
+    $child = Find-Child $handle $child ([NullString]::Value)
     if ($child -eq [IntPtr]::Zero) { break }
     $buffer = New-Object System.Text.StringBuilder 2048
     if ([InstallerWindow]::GetWindowText($child, $buffer, 2048) -gt 0) {
@@ -124,7 +132,7 @@ function Get-WindowInventory {
     $children = @()
     $child = [IntPtr]::Zero
     do {
-      $child = [InstallerWindow]::FindWindowEx($window, $child, $null, $null)
+      $child = Find-Child $window $child ([NullString]::Value)
       if ($child -eq [IntPtr]::Zero) { break }
       $childClass = New-Object System.Text.StringBuilder 256
       [void][InstallerWindow]::GetClassName($child, $childClass, 256)
@@ -176,9 +184,15 @@ try {
     throw 'The installer did not accept the folder input.'
   }
   [void][InstallerWindow]::PostMessage($handle, 0x111, [IntPtr]1, [IntPtr]::Zero)
+  # The installer owns two dialogs at this point: the window around the pages and the page itself.
+  # Both are visible, so "visible and not the main window" would accept the page the person has just
+  # left and read its text as if it were the message.
   $popup = Wait-For 'the missing-runtime message' {
     $active = [InstallerWindow]::GetLastActivePopup($handle)
-    if ($active -ne $handle -and $active -ne [IntPtr]::Zero -and [InstallerWindow]::IsWindowVisible($active)) { $active }
+    if ($active -eq [IntPtr]::Zero -or $active -eq $handle -or $active -eq $page.Page) { return }
+    if (-not [InstallerWindow]::IsWindowVisible($active)) { return }
+    if (-not (Find-Child $active ([IntPtr]::Zero) ([NullString]::Value))) { return }
+    $active
   }
   Start-Sleep -Milliseconds 250
   $observed = Get-PopupText $popup
