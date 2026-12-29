@@ -202,7 +202,6 @@ const families: { family: string; tool: string; arguments: Record<string, unknow
     tool: 'react_to_message',
     arguments: { messageId: '3f1c2a44-0d2e-4b8a-9a11-2f6f7c8d9e01', reaction: 'like' },
   },
-  { family: 'send to a person', tool: 'ask_user', arguments: { question: 'Which one?' } },
   {
     family: 'delete or overwrite owner data',
     tool: 'files',
@@ -239,6 +238,41 @@ for (const { family, tool, arguments: args } of families)
     );
     assert.ok(raised.length <= 1, 'at most one card for one call');
   });
+
+/*
+ * ask_user is the one call in the "send to a person" family that reaches the owner rather than a
+ * third party: it raises the question and pauses, and the answer arrives as a new turn. A turn with
+ * nobody in it is exactly where a task needs to ask one, so the gate allows it there - and the
+ * guarantee it keeps is that asking costs nothing and carries nothing else: no approval card is
+ * raised, and the step ends on the question.
+ */
+test('an initiative turn may ask its owner with ask_user, and the step stops on the question', async (t) => {
+  const { port, raised } = store();
+  const { requests, events, sent, result } = await runScripted(
+    t,
+    'Do the fixture thing.',
+    [
+      { tools: [{ name: 'ask_user', arguments: { question: 'Which one?' } }] },
+      { text: 'Waiting for the owner.' },
+    ],
+    port,
+    { automatic: true },
+  );
+  const waited = JSON.parse(JSON.stringify(result)) as {
+    status?: string;
+    waitingFor?: string;
+    message?: string;
+    toolsRan?: number;
+  };
+  assert.ok(events.includes('tool_start'), 'ask_user ran');
+  assert.equal(waited.status, 'waiting_user');
+  assert.equal(waited.waitingFor, 'question');
+  assert.equal(waited.message, 'Which one?');
+  assert.equal(waited.toolsRan, 1, 'the step ran nothing else');
+  assert.equal(requests.length, 1, 'the turn paused instead of calling the model again');
+  assert.deepEqual(raised, [], 'asking the owner raised no approval card');
+  assert.deepEqual(sent, [], 'the question is the turn, not a message beside it');
+});
 
 // The families behind a deferred tool cannot even be loaded in a turn with nobody in it: the
 // search that would load them is itself the owner's.

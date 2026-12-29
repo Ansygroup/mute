@@ -370,6 +370,12 @@ export async function approvalFor(
   const classification = classificationOf(request.tool);
   if (classification === 'unattended') return {};
   if (classification === 'never') return {};
+  /*
+   * ask_user is the question itself, so a card about it would be a second question the owner
+   * cannot answer: it names no target, and the yes it asks for would be a yes to asking. The gate
+   * lets the call through and the turn pauses on it; nothing is granted, spent or carried.
+   */
+  if (request.tool === 'ask_user') return {};
   const granted = await port.grant({
     action: request.tool,
     target: request.target,
