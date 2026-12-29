@@ -837,7 +837,6 @@ export function Brain({ arrived, onNext, onBack, onSkip }: StepProps) {
           </>
         )}
       </Rise>
-      {step.hint && <p className="ob-brain-note ob-brain-pick">{step.hint}</p>}
       {step.disabled && (
         <p role="status" className="ob-brain-note ob-brain-pick">
           {skipProviderNote}
@@ -859,6 +858,11 @@ export function Brain({ arrived, onNext, onBack, onSkip }: StepProps) {
         }
         skipLabel="Continue without a model"
         nextDisabled={step.disabled || c.models.busy || c.checking || c.signingIn}
+        /* The reason Continue is disabled belongs beside the button that is disabled. In the step
+           body it sat below the fold at 390x844 and, once the footer grew to fit its own buttons,
+           under it: the one line that says why nothing can continue was the one line out of view.
+           The footer's summary slot keeps it on screen at every width. */
+        summary={step.hint}
       />
     </section>
   );
