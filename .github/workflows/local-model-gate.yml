@@ -21,6 +21,11 @@ on:
         description: The release tag to measure, for example mute-v0.9.4. Empty measures the branch.
         required: false
         type: string
+      declarations:
+        description: brief (what the product ships), lean (the same tools, cut down), or both to compare them in one run.
+        required: false
+        type: string
+        default: brief
 
 permissions:
   contents: read
@@ -58,9 +63,10 @@ jobs:
       - name: Install the model and measure it
         env:
           MUTE_LOCAL_MODEL_DIR: ${{ runner.temp }}/local-model
+          DECLARATIONS: ${{ inputs.declarations }}
         run: |
           set -o pipefail
-          pnpm run gate:local-model 2>&1 | tee local-model-gate.log
+          pnpm run gate:local-model -- --declarations "${DECLARATIONS:-brief}" 2>&1 | tee local-model-gate.log
       - name: What the server directory holds
         if: always()
         run: |

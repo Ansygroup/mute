@@ -10,15 +10,14 @@
 //
 // `--base-url` points it at a server the owner already runs instead of the one Mute installed.
 
-import { briefDeclaration } from '../src/shared/tool-declaration.ts';
 import { systemPrompt } from '../src/runtime/prompt.ts';
-import { toolDefinitions } from '../src/runtime/tools.ts';
 import {
   localModelContextTokens,
   localModelId,
   localModelPort,
 } from '../src/providers/local-model/registry.ts';
-import { evalCases, runEval, type EvalTool } from './lib/local-model-eval.mts';
+import { comparisonTable, runEval, runEvalSets } from './lib/local-model-eval.mts';
+import { declarationSets } from './lib/local-model-sets.mts';
 
 const args = process.argv.slice(2);
 const value = (name: string, fallback: string) => {
@@ -30,21 +29,33 @@ const baseUrl = value('--base-url', `http://127.0.0.1:${localModelPort}/v1`);
 const model = value('--model', localModelId);
 
 /**
- * The declarations exactly as `src/providers/pi/index.ts` sends them on the free tier: the first
- * sentence of each description and every parameter schema. The card shapes are the one part left
- * out, and they are a schema detail rather than a size: the eval measures the tools, not the cards.
+ * The declaration sets to measure. `brief` is what a free-tier turn ships - the first sentence of
+ * each description and every parameter schema; `lean` is the same catalogue with the prose cut
+ * down. `both` sends the same cases to each in one run, so the only difference between the two
+ * tables is how much the model had to read.
  */
-const tools: EvalTool[] = Object.values(toolDefinitions as unknown as Record<string, EvalTool>).map(
-  (tool) => briefDeclaration(tool),
-);
+const sets = declarationSets(value('--declarations', 'brief'));
 
 // The prompt body is the same text every turn starts with. The workspace argument is unused by the
 // Text itself, so the eval passes an empty one rather than building a session it will not read.
 const system = systemPrompt({} as never);
 
-const report = await runEval({ baseUrl, model, tools, system });
+const reports = await runEvalSets({
+  baseUrl,
+  model,
+  system,
+  sets: sets.map((set) => ({ name: set.kind, tools: set.tools })),
+});
 
 console.log(`endpoint ${baseUrl}  model ${model}`);
+if (reports.length > 1) {
+  console.log(comparisonTable(reports));
+  // The comparison is the answer, so the exit code follows the smaller set: it is the one that says
+  // whether the road is alive.
+  const lean = reports.find((entry) => entry.name === 'lean') ?? reports[reports.length - 1];
+  process.exit(lean.report.passed === lean.report.total ? 0 : 1);
+}
+const report = reports[0].report;
 console.log(
   `prompt ${report.promptChars.toLocaleString()} characters, about ${report.promptTokens.toLocaleString()} tokens, context ${localModelContextTokens.toLocaleString()}`,
 );
