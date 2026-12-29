@@ -50,7 +50,7 @@
 
 .ob-welcome-note {
   grid-row: 4;
-  color: var(--muted-foreground);
+  color: var(--text-secondary);
   font-size: 13px;
   line-height: 1.5;
   text-align: center;
@@ -108,8 +108,8 @@
   flex-direction: column;
   gap: 4px;
   font-size: 14px;
-  line-height: 1.45;
-  color: var(--muted-foreground);
+  line-height: 1.5;
+  color: var(--text-secondary);
 }
 
 .ob-welcome-point strong {
@@ -129,7 +129,7 @@
 
 .ob-welcome-usage {
   max-width: 480px;
-  color: var(--muted-foreground);
+  color: var(--text-secondary);
   font-size: 13px;
   line-height: 1.5;
   animation: ob-welcome-point 420ms var(--ease-travel, ease-out) both;
@@ -157,4 +157,18 @@
   .ob-welcome-point > span:last-child {
     font-size: 13px;
   }
+}
+
+/* One quiet line under the promise, for a machine that cannot start the workspace yet. Same voice
+   as the point it belongs to: no colour, no button, nothing to dismiss. */
+.ob-welcome-caveat {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted-foreground);
+}
+
+/* The two rules are additions to the same file and neither displaces the other: the caveat is a
+   line of text under the promise, the button's height is a touch target. Both stay. */
+.ob-welcome .button {
+  min-height: 44px;
 }

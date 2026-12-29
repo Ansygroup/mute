@@ -33,8 +33,9 @@ test('the verify tag starts the release check and the no-key check, and nothing 
   ]);
 });
 
-test('the release tag starts the release build and nothing else', () => {
+test('the release tag starts the release builds and nothing else', () => {
   assert.deepEqual(workflowsStartedByTag(workflows, releaseTagFor('0.10.10')), [
+    'linux-build.yml',
     'windows-build.yml',
   ]);
 });

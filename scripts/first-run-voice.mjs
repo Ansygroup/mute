@@ -36,7 +36,13 @@ import { run } from '../desktop/scripts/release-tools.mjs';
 const phase = process.argv[2];
 assert.ok(['fresh', 'cached', 'open'].includes(phase), 'Use fresh, cached or open.');
 const mac = process.platform === 'darwin';
-assert.ok(mac || process.platform === 'win32', 'This smoke needs installed Windows or macOS Mute.');
+const linux = process.platform === 'linux';
+// One description of the first run for every platform: the Linux pipeline runs this same walk rather
+// than keeping a second click path that drifts from it.
+assert.ok(
+  mac || process.platform === 'win32' || linux,
+  'This smoke needs an installed Mute on Windows, macOS or Linux.',
+);
 const application = process.env.MUTE_APPLICATION;
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const powershell = join(
@@ -46,7 +52,11 @@ const powershell = join(
 assert.ok(application, 'Point MUTE_APPLICATION at the installed executable.');
 const port = Number(process.env.MUTE_DEBUG_PORT ?? 9237);
 const outDir = resolve(process.env.VOICE_SMOKE_OUT ?? join(tmpdir(), 'first-run-voice'));
-const appData = mac ? join(homedir(), 'Library', 'Application Support') : process.env.APPDATA;
+const appData = mac
+  ? join(homedir(), 'Library', 'Application Support')
+  : linux
+    ? (process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config'))
+    : process.env.APPDATA;
 assert.ok(appData, 'The installed app needs its regular profile root.');
 const profile = join(appData, 'Mute', 'profiles', 'local');
 const cache = join(profile, 'models', 'whisper-base-int8');
@@ -81,6 +91,11 @@ const audio = (await readFile(new URL('../tests/fixtures/audio/ar.wav', import.m
   'base64',
 );
 const appArgs = ['--autoplay-policy=no-user-gesture-required'];
+if (linux) {
+  // What a desktop session would otherwise supply: no sandbox and no GPU on a runner, and the keyring
+  // backend named so safeStorage finds the session's keyring instead of failing at startup.
+  appArgs.push('--no-sandbox', '--disable-gpu', '--password-store=gnome-libsecret');
+}
 let command = application;
 if (mac && phase === 'cached') {
   // The app's engine is a child process, so the same restriction must cover the desktop and engine.
@@ -220,7 +235,12 @@ async function quit() {
   // app failed to quit or the check failed to watch it. Both processes are spawned with no profile
   // flag and the same environment, so they take the same default directory; the line below makes
   // that a fact in the log instead of an assumption, and names the variable that would change it.
-  const request = spawn(application, ['--quit'], {
+  // The same arguments the app was launched with, because a bare --quit process on Linux aborts in
+  // Chromium's SUID sandbox helper (chrome-sandbox is not setuid root on a runner) and never asks the
+  // running app anything. On macOS the launch may be wrapped in sandbox-exec, so the command carries
+  // the flags too.
+  const quitArgs = [...appArgs, '--quit'];
+  const request = spawn(command, quitArgs, {
     env: testEnvironment,
     stdio: ['ignore', 'ignore', 'pipe'],
   });
@@ -240,7 +260,7 @@ async function quit() {
   console.log(
     `Teardown: app pid=${app.pid} application=${application} profile=${profile} ` +
       `MUTE_DESKTOP_USER_DATA=${testEnvironment.MUTE_DESKTOP_USER_DATA ?? 'unset'} ` +
-      `| ${quitPid()} argv=["--quit"] same profile, same environment`,
+      `| ${quitPid()} argv=${JSON.stringify(quitArgs)} same profile, same environment`,
   );
   const stopped = await Promise.race([
     closed.then(() => true),
@@ -414,6 +434,30 @@ try {
         false,
         'A public request from the app succeeded, so this run was not offline and does not prove the offline path.',
       );
+    /* Voice input is a consent gate and it is off on a fresh install, so the check turns it on
+       through the product's own route before it presses anything - not a stub, not a default.
+       Then it reloads, because the page reads the gate when it mounts, and waits for the build to
+       say it can hear. The press below is unchanged and is still the assertion: a build whose gate
+       does not open leaves the control disabled and this run goes red at the wait for it. Turning
+       the gate on and then not pressing would prove nothing, which is why both are here. */
+    const gate = await browser.evaluate(`fetch('/api/preferences', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ voiceInputEnabled: true }),
+    }).then(async (response) => ({ ok: response.ok, status: response.status, body: (await response.text()).slice(0, 200) }))`);
+    assert.equal(
+      gate.ok,
+      true,
+      `The app refused voice input being turned on: ${JSON.stringify(gate)}`,
+    );
+    await browser.reload();
+    const hearing = await waitFor('the app to say it can hear', 30_000, async () => {
+      const status = await browser.evaluate(
+        `fetch('/api/transcription/status').then((response) => response.json())`,
+      );
+      return status?.enabled === true && status;
+    });
+    await writeFile(join(outDir, `${phase}-gate.json`), JSON.stringify({ gate, hearing }, null, 2));
     const before = await browser.evaluate(currentDraft);
     await waitFor('the no-key voice control', 20_000, () =>
       browser.evaluate(`(() => {
@@ -494,6 +538,14 @@ try {
   browser?.close();
   try {
     await quit();
+  } catch (error) {
+    // The open check has already written its evidence by the time teardown runs, and a handoff that
+    // fails is a teardown fault, not that check failing: say so and stop the app instead of turning a
+    // reached chat window red. The other phases keep the hard failure, because there a live app can
+    // mean the run was measured on the wrong process.
+    if (phase !== 'open') throw error;
+    console.error(`Teardown: ${error.message} The open check's evidence stands; stopping the app.`);
+    app?.kill('SIGKILL');
   } finally {
     clearTimeout(watchdog);
   }

@@ -31,7 +31,7 @@ jobs:
       # Directory mode generates the SBOM from the tree. Building an image first would cost minutes
       # per run and produce an SBOM of the build rather than of what this repository declares.
       - name: Scan the directory and upload dependency results
-        uses: anchore/sbom-action@bb716408e75840bbb01e839347cd213767269d4a
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
         with:
           path: '.'
           artifact-name: image.spdx.json

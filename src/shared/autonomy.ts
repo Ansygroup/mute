@@ -174,6 +174,16 @@ export function decideToolCall(request: ToolCallRequest): ToolCallDecision {
     return { allow: true };
   if (classification === 'never')
     return no(`"${request.tool}" is never run by an initiative turn, approval or not.`);
+  /*
+   * ask_user reaches the owner, which is the opposite direction from reaching outside the turn:
+   * it is how a turn with nobody in it gets the owner back, and the question waits for them. A
+   * task that cannot ask anything is a task that can only do work with no decisions in it.
+   *
+   * It is allowed here and nothing else is. The call carries no payload that acts: it takes a
+   * question and optional choices, raises them, and pauses. The answer arrives as a new turn, so
+   * nothing proceeds on an assumed reply, and no approval is spent by asking.
+   */
+  if (request.tool === 'ask_user') return { allow: true };
   const approval = request.approval;
   if (!approval)
     return no(
@@ -329,6 +339,15 @@ export interface ApprovalPort {
     /** The turn that asked, so the card can quote the sentence that started this work. */
     turnId?: string;
   }): Promise<boolean>;
+  /**
+   * Whether an answer is already waiting for this call, asked without spending it. A step that
+   * peeked by granting would burn the owner's yes on a batch that then had to wait anyway.
+   */
+  outstanding(request: {
+    action: string;
+    target: string;
+    args: Record<string, unknown>;
+  }): Promise<boolean>;
 }
 
 /*
@@ -351,6 +370,12 @@ export async function approvalFor(
   const classification = classificationOf(request.tool);
   if (classification === 'unattended') return {};
   if (classification === 'never') return {};
+  /*
+   * ask_user is the question itself, so a card about it would be a second question the owner
+   * cannot answer: it names no target, and the yes it asks for would be a yes to asking. The gate
+   * lets the call through and the turn pauses on it; nothing is granted, spent or carried.
+   */
+  if (request.tool === 'ask_user') return {};
   const granted = await port.grant({
     action: request.tool,
     target: request.target,

@@ -1972,10 +1972,16 @@ test(
           const first = responses[0]!.json<SubmitMessageResponse>();
           assert.deepEqual(responses[1]!.json(), first);
           assert.equal(first.messageId, firstClientMessageId);
+          /*
+           * The drain count does not move: a due drain is already queued for this thread, and a
+           * second one adds nothing because a drain re-reads the turns table when it runs. The
+           * subject of this test is the client message id, which still buys exactly one turn and
+           * one message for the pair of concurrent sends above.
+           */
           const oneMore = {
             turns: before.turns + 1,
             messages: before.messages + 1,
-            jobs: before.jobs + 1,
+            jobs: before.jobs,
           };
           assert.deepEqual(await counts(), oneMore);
           assert.deepEqual((await sendJson(payload)).json(), first);

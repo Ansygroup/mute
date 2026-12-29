@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { admittedFailures, claimedActions, writtenPaths } from '../src/shared/action-claims.ts';
+import {
+  admittedFailures,
+  claimedActions,
+  noticeOwed,
+  writtenPaths,
+} from '../src/shared/action-claims.ts';
 
 test('the false receipt the critic found is caught', () => {
   const text = 'Expense logged: 45 EGP for coffee (today). Total spent so far: 45 EGP.';
@@ -119,4 +124,15 @@ test('a capability statement is not an admission', () => {
 
 test('a description of the world is not the turn admitting anything', () => {
   assert.deepEqual(admittedFailures("The mailbox couldn't take the message."), []);
+});
+
+test('a reply that admits the failure gets no second line from Mute', () => {
+  // The reply already told him, with the reason. The record carries the marker; the owner hears it
+  // once. A second line repeating it reads as machinery.
+  assert.equal(noticeOwed({ kind: 'gave-up' }), false);
+});
+
+test('a reply that claims what the tools do not back gets the correcting line', () => {
+  assert.equal(noticeOwed({ kind: 'claim' }), true);
+  assert.equal(noticeOwed(undefined), false);
 });

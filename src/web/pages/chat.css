@@ -569,9 +569,14 @@ button.message-work:is(:hover, :focus-visible) {
   max-width: var(--chat-width);
   padding-inline: 32px;
 }
-.chat-page > .chat-bottom.conversation-column {
-  max-width: calc(var(--chat-width) + var(--chat-scrollbar-width, 0px));
-  padding-inline-end: calc(32px + var(--chat-scrollbar-width, 0px));
+/* The scroll gutter is reserved inside the scroll container itself, so the
+   conversation and the composer share one column width and the scrollbar sits
+   at the column's own edge. The measured --chat-scrollbar-width compensation
+   that used to widen the composer by the scrollbar's width is gone: it left a
+   strip of dead column to the right of the scrollbar and pushed the composer's
+   send button past its own right edge. */
+.chat-page .conversation-scroll {
+  scrollbar-gutter: stable;
 }
 .chat-jump-actions {
   position: absolute;
@@ -626,9 +631,7 @@ button.message-work:is(:hover, :focus-visible) {
     padding-left: 16px;
     padding-right: 16px;
   }
-  .chat-page > .chat-bottom.conversation-column {
-    padding-inline-end: calc(16px + var(--chat-scrollbar-width, 0px));
-  }
+
   .chat-report-action {
     gap: 8px;
     flex-wrap: wrap;
@@ -1681,12 +1684,33 @@ button.task-chip:is(:hover, :focus-visible) {
   justify-content: center;
   padding: 4px 0 10px;
 }
+/* The bar the circle sits in, so the composer reads as a field at rest and the circle belongs to
+   it. Same glass, same radius and same shadow as the open composer, so opening it moves nothing. */
+.composer-resting-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 4px 4px 4px 18px;
+  border-radius: 28px;
+  background: var(--glass, var(--surface-overlay));
+  box-shadow: var(--shadow-composer);
+  cursor: text;
+}
+.composer-resting-placeholder {
+  color: var(--muted-foreground);
+  font-size: var(--text-body);
+  line-height: 1.6;
+}
 .composer-circle {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  width: 56px;
-  height: 56px;
+  width: 48px;
+  height: 48px;
   border: 0;
   border-radius: var(--radius-full);
   background: var(--primary);
@@ -1707,4 +1731,22 @@ button.task-chip:is(:hover, :focus-visible) {
 .composer-circle:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
+}
+
+.message-delivery {
+  margin: 0 0 6px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.message-delivery[data-state='uncertain'],
+.message-delivery[data-state='blocked'] {
+  color: var(--destructive, var(--muted-foreground));
+}
+
+.message-unverified {
+  margin: 0 0 6px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.4;
 }
