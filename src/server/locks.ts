@@ -56,6 +56,14 @@ export class LockBusyError extends Error {
 }
 
 export async function lockKey(client: Query, key: string) {
+  /* The wait is this function's business, not the caller's. SET LOCAL lasts to the end of the
+     transaction, so without this a transaction that set its own lock_timeout - tests/downloads
+     pins one at 2s - would silently inherit ours for every statement after the lock. Read it
+     first and put it back, including on the busy path. */
+  const previous = await client
+    .query('SHOW lock_timeout')
+    .then((result) => result.rows[0]?.lock_timeout as string | undefined)
+    .catch(() => undefined);
   try {
     await client.query(`SET LOCAL lock_timeout = '${lockWaitMs()}ms'`);
     while (!(await client.query('SELECT 1 FROM nod_locks WHERE key=$1 FOR UPDATE', [key])).rowCount)
@@ -63,6 +71,11 @@ export async function lockKey(client: Query, key: string) {
   } catch (error) {
     if (lockTimedOut(error)) throw new LockBusyError(key);
     throw error;
+  } finally {
+    // After 55P03 the transaction is already aborted, so the restore is best effort: it must not
+    // replace the busy answer with a different error.
+    if (previous)
+      await client.query(`SET LOCAL lock_timeout = '${previous}'`).catch(() => undefined);
   }
 }
 

@@ -23,7 +23,10 @@ function fakeClient(answer: (text: string, seen: number) => unknown) {
   const calls: Call[] = [];
   const query = async (text: string, values?: unknown[]) => {
     calls.push({ text, values });
-    return answer(text, calls.length) as { rowCount: number | null };
+    const result = answer(text, calls.length) as { rowCount: number | null; rows?: unknown[] };
+    // A real client answers SHOW with rows; the fakes below only say what the lock logic reads,
+    // so an empty row list is the default rather than a crash.
+    return { rowCount: result.rowCount, rows: result.rows ?? [] };
   };
   return { calls, client: { query } as unknown as Pick<PoolClient, 'query'> };
 }
@@ -33,21 +36,29 @@ test('the lock states its wait before it takes the lock', async () => {
     text.startsWith('SELECT 1 FROM nod_locks') ? { rowCount: 1 } : { rowCount: null },
   );
   await lockKey(fake.client, 'thread:owner');
-  assert.equal(fake.calls[0]!.text, `SET LOCAL lock_timeout = '${lockWaitMs()}ms'`);
-  assert.match(fake.calls[0]!.text, /^SET LOCAL lock_timeout = '\d+ms'$/);
-  assert.equal(fake.calls[1]!.text, 'SELECT 1 FROM nod_locks WHERE key=$1 FOR UPDATE');
-  assert.deepEqual(fake.calls[1]!.values, ['thread:owner']);
+  // By content rather than by index: the call order is an implementation detail, and the wait has
+  // to be read and put back around the lock, which shifts every position.
+  const set = fake.calls.filter((call) => call.text.startsWith('SET LOCAL lock_timeout'));
+  const reads = fake.calls.filter((call) => call.text.startsWith('SELECT 1 FROM nod_locks'));
+  assert.equal(fake.calls[0]!.text, 'SHOW lock_timeout');
+  assert.match(set[0]!.text, /^SET LOCAL lock_timeout = '\d+ms'$/);
+  assert.equal(set[0]!.text, `SET LOCAL lock_timeout = '${lockWaitMs()}ms'`);
+  assert.equal(reads[0]!.text, 'SELECT 1 FROM nod_locks WHERE key=$1 FOR UPDATE');
+  assert.deepEqual(reads[0]!.values, ['thread:owner']);
 });
 
 test('a missing row is inserted and the lock taken on the second read', async () => {
   const fake = fakeClient((text, seen) => {
-    if (text.startsWith('SELECT 1 FROM nod_locks')) return { rowCount: seen === 2 ? 0 : 1 };
+    if (text.startsWith('SELECT 1 FROM nod_locks')) return { rowCount: seen === 3 ? 0 : 1 };
     return { rowCount: 1 };
   });
   await lockKey(fake.client, 'thread:owner');
-  assert.equal(fake.calls.length, 4);
-  assert.match(fake.calls[2]!.text, /^INSERT INTO nod_locks\(key\)/);
-  assert.equal(fake.calls[3]!.text, 'SELECT 1 FROM nod_locks WHERE key=$1 FOR UPDATE');
+  const inserts = fake.calls.filter((call) => call.text.startsWith('INSERT INTO nod_locks'));
+  const reads = fake.calls.filter((call) => call.text.startsWith('SELECT 1 FROM nod_locks'));
+  assert.equal(inserts.length, 1);
+  assert.match(inserts[0]!.text, /^INSERT INTO nod_locks\(key\)/);
+  assert.equal(reads.length, 2);
+  assert.equal(reads[1]!.text, 'SELECT 1 FROM nod_locks WHERE key=$1 FOR UPDATE');
 });
 
 test('a lock that runs out of time is a busy thread, not a broken one', async () => {
