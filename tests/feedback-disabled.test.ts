@@ -8,7 +8,7 @@ test('a bug report never leaves the machine, even when an intake address is set'
   process.env.MUTE_FEEDBACK_URL = 'https://feedback.example.test/intake';
   process.env.MUTE_FEEDBACK_ENABLED = 'true';
   process.env.MUTE_FEEDBACK_TOKEN = 'synthetic-token';
-  process.env.MUTE_FEEDBACK_RECEIPT_URL_PREFIX = 'https://issues.example.test/nod/';
+  process.env.MUTE_FEEDBACK_RECEIPT_URL_PREFIX = 'https://issues.example.test/mute/';
   try {
     const delivery = createFeedbackDelivery();
     assert.equal(delivery.configured, false);
@@ -41,5 +41,50 @@ test('the delivery does not read the intake address at all', async () => {
     fs.readFile(new URL('../src/server/feedback-delivery.ts', import.meta.url), 'utf8'),
   );
   assert.doesNotMatch(source, /MUTE_FEEDBACK_URL|process\.env/);
-  assert.match(source, /enabled: false/);
+  assert.doesNotMatch(source, /providers\/|fetch\s*\(|https?:\/\//);
+  assert.match(source, /configured: false/);
+});
+
+test('options handed to the factory cannot switch sending on', async () => {
+  const factory = createFeedbackDelivery as unknown as (
+    options: Record<string, unknown>,
+  ) => ReturnType<typeof createFeedbackDelivery>;
+  const delivery = factory({
+    enabled: true,
+    url: 'https://feedback.example.test/intake',
+    recipient: 'someone@example.test',
+  });
+  assert.equal(delivery.configured, false);
+  assert.equal(delivery.recipient, null);
+  assert.deepEqual(await delivery.submit({ submissionId: 'synthetic-2' } as never), {
+    submissionId: 'synthetic-2',
+    status: 'rejected',
+  });
+  assert.deepEqual(await delivery.status('synthetic-2', 'synthetic-hash'), {
+    submissionId: 'synthetic-2',
+    status: 'rejected',
+  });
+});
+
+test('a malformed envelope is rejected, never thrown and never sent', async () => {
+  const delivery = createFeedbackDelivery();
+  for (const envelope of [null, undefined, {}, { submissionId: 42 }]) {
+    assert.deepEqual(await delivery.submit(envelope as never), {
+      submissionId: '',
+      status: 'rejected',
+    });
+  }
+  assert.deepEqual(await delivery.status(undefined as never, ''), {
+    submissionId: '',
+    status: 'rejected',
+  });
+});
+
+test('the delivery cannot be reconfigured after creation', () => {
+  const delivery = createFeedbackDelivery();
+  assert.equal(Object.isFrozen(delivery), true);
+  assert.throws(() => {
+    (delivery as { configured: boolean }).configured = true;
+  }, TypeError);
+  assert.equal(delivery.configured, false);
 });
