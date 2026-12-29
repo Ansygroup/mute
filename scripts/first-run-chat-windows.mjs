@@ -64,6 +64,30 @@ if (!application) {
   process.exit(1);
 }
 mkdirSync(outDir, { recursive: true });
+/*
+ * A run that dies before it can call fail() used to leave nothing behind. The 20a2de7 build threw a
+ * ReferenceError on its runner-speed line one second in, exited 1, and the artifact held no
+ * failure.txt and no reason: a harness that never pressed a button was indistinguishable, from the
+ * evidence, from one that pressed and found nothing. Two things make that impossible now. `stage`
+ * names the last thing the run got to, and any exit that is not the verdict leaves a failure.txt
+ * saying which stage it died at.
+ */
+let stage = 'starting';
+let reported = false;
+const reached = (name) => {
+  stage = name;
+};
+process.on('exit', (code) => {
+  if (reported) return;
+  try {
+    writeFileSync(
+      path.join(outDir, 'failure.txt'),
+      `the harness exited with code ${code} at stage=${stage} without reaching its verdict, so it proved nothing about the app\n`,
+    );
+  } catch {
+    // The folder may be unwritable; the exit code still failed the step.
+  }
+});
 // This check never holds the access value: the packaged app keeps it in memory (main.mjs:3202), so
 // There is nothing to redact here. A redactor built with an empty key redacts every line, which is
 // How the first run of this script reported `fREDACTEDRREDACTED...` instead of its own message.
@@ -105,12 +129,13 @@ app.stderr.on('data', (chunk) => {
 });
 
 function fail(reason) {
-  failLine(`failed: ${reason}`);
+  failLine(`failed: ${reason} (stage=${stage})`);
   clearTimeout(watchdog);
+  reported = true;
   // A failed run has to leave its own reason in the folder the artifact takes, not only in a job
   // Log that needs admin rights to download. Every earlier failure lived in the log and nowhere else.
   try {
-    writeFileSync(path.join(outDir, 'failure.txt'), `${reason}\n`);
+    writeFileSync(path.join(outDir, 'failure.txt'), `${reason}\nstage=${stage}\n`);
   } catch {
     // The folder may be unwritable; the line above still reached the job log.
   }
@@ -511,6 +536,7 @@ if (!(await debuggingPortAnswers())) {
   );
 }
 say(`the debugging port answered on ${port}`);
+reached('port');
 
 /*
  * The press comes before the runtime wait, and that order is the point of this check.
@@ -608,6 +634,16 @@ try {
     );
   say(`timing press=${elapsed()}s, the person's ask is in`);
   /*
+   * A run that presses nothing measures the app's own fallback, not the app: that is how the 0.10.29
+   * release came to report a window at 262 seconds. The only innocent way to have pressed nothing is
+   * a window already showing the chat, so this asks the page before it accepts silence.
+   */
+  if (!opened && !(await browser.composer().catch(() => false)))
+    fail(
+      'nothing was pressed and no composer was on screen, so the app was never asked for itself and this run measured nothing',
+    );
+  reached('pressed');
+  /*
    * The chat is the app's window, not the runtime's: the chat window is created when the engine
    * answers (desktop/main/main.mjs, showEngine) and the computer keeps preparing behind it, so the
    * composer is walked for first, on the chat page, and the runtime is waited for after the reply.
@@ -683,6 +719,7 @@ try {
     if (await browser.composer()) say('the app walked its own onboarding to the chat');
   }
   say(`timing composer=${elapsed()}s, the walk reached the composer ${composerFrom}`);
+  reached('composer');
   /*
    * Reaching the chat first is the point of this check, but answering needs the computer behind it:
    * release-verify #76 reached the composer at 46s, sent the ask, and the app answered with its own
@@ -1104,6 +1141,7 @@ try {
   const composer = await browser.typeMessage(prompt);
   await browser.submitMessage();
   say(`message typed into ${composer} and sent from the window`);
+  reached('sent');
   if (capture) await snapshot('sent');
 
   // What the page itself holds is the evidence a person would give: their message, the answer, or
@@ -1221,6 +1259,7 @@ try {
     );
   }
   say(`reply: ${reply}`);
+  reached('replied');
   // The inside of the app, not only the chat: each route is opened in the same window and shot with
   // the page's own first words beside it, so a frame cannot be labelled with a page it is not.
   const pageRoutes = (process.env.FIRST_RUN_PAGES ?? '')
@@ -1373,6 +1412,17 @@ try {
   // The watchdog reported a reason that never happened.
   app.kill('SIGKILL');
   clearTimeout(watchdog);
+  // The last line the harness can reach. A verdict here and nowhere else is what makes a run that
+  // died earlier impossible to read as a run that finished and found nothing.
+  try {
+    writeFileSync(
+      path.join(outDir, 'verdict.txt'),
+      `verified at ${new Date().toISOString()}, stage=${stage}, composer ${composerFrom}\n`,
+    );
+  } catch {
+    // The folder may be unwritable; the reply line above is the evidence then.
+  }
+  reported = true;
   process.exit(0);
 } catch (error) {
   // Close() returns nothing, so awaiting .catch on it threw over the error this catch exists to
