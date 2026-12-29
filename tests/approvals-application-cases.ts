@@ -5666,9 +5666,17 @@ export const approvalCases = inParts(
                     }
                   : { ...input, ...(login ? { savedLoginId: login } : {}) },
             });
-            const { turnId, rootTurnId } = await taskTurn(text, undefined, {
-              wait: source === 'saved' ? false : 'waiting',
-            });
+            /*
+             * An owner-present turn: since #1589 a task turn refuses sign_in before it runs, so
+             * the private entry this case cancels is opened from the turn kind that has the owner
+             * in it. Stop and shutdown cancel it there the same way.
+             */
+            const turnResponse = await request('POST', '/api/messages', { text });
+            assert.equal(turnResponse.statusCode, 200, turnResponse.body);
+            ids.push(turnResponse.json().threadId as string);
+            const turnId = turnResponse.json().turnId as string;
+            const rootTurnId = turnId;
+            if (source !== 'saved') await waitFor(turnId, 'waiting');
             if (source !== 'saved') {
               const messages = JSON.stringify(
                 (
@@ -5727,7 +5735,15 @@ export const approvalCases = inParts(
         }
         const text = `Use the synthetic saved login again ${randomUUID()}`;
         asked.add(text);
-        await propose('Enter saved login', { ...input, savedLoginId: login }, 'sign_in', text);
+        plans.set(text, {
+          tool: 'sign_in',
+          action: 'Enter saved login',
+          args: { ...input, savedLoginId: login },
+        });
+        const afterResponse = await request('POST', '/api/messages', { text });
+        assert.equal(afterResponse.statusCode, 200, afterResponse.body);
+        ids.push(afterResponse.json().threadId as string);
+        await waitFor(afterResponse.json().turnId as string, 'waiting|succeeded');
         assert.equal(injected.length, before + 1);
       });
       await inPart(
@@ -8504,7 +8520,14 @@ export const approvalCases = inParts(
                 message: 'Use the synthetic login.',
               },
             });
-            await taskTurn(text, undefined, { wait: false });
+            /*
+             * An owner-present turn, for the same reason as Stop above: a task turn refuses
+             * sign_in before it runs, so the private entry shutdown cancels is opened from the
+             * turn kind that has the owner in it.
+             */
+            const shutdownTurn = await request('POST', '/api/messages', { text });
+            assert.equal(shutdownTurn.statusCode, 200, shutdownTurn.body);
+            ids.push(shutdownTurn.json().threadId as string);
             for (let attempt = 0; !entryStarted && attempt < 300; attempt++) await delay(20);
             assert.equal(entryStarted, true);
             assert.ok(entrySignal);
