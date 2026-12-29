@@ -90,6 +90,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --dir desktop install --frozen-lockfile
+      # The same check as the Windows build's, against the tar.gz the registry pins for this
+      # platform: the archive holds the server where the registry says, and this machine's own
+      # unpacker writes it there before the build spends ten minutes packaging.
+      - name: Check the model server archive carries its binary
+        run: pnpm exec tsx scripts/check-server-archive.mts --platform linux --arch x64 --unpack
       - name: Build the web app the shell serves
         run: pnpm exec vite build
       - name: Check the web build the packager copies

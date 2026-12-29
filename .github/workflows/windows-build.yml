@@ -111,6 +111,14 @@ jobs:
         run: choco install nsis -y --no-progress
       - run: pnpm install --frozen-lockfile
       - run: pnpm --dir desktop install --frozen-lockfile
+      # The registry pins the model server archive by size and sha256, which proves the bytes and
+      # says nothing about their shape. Nothing in this build opened the archive, so a registry
+      # entry naming the wrong folder, or a release whose layout moved, reached a person's first
+      # install as "the archive did not contain llama-server.exe". The listing runs on every build;
+      # --unpack runs the app's own unpacker here, so a failure names which of the two broke.
+      - name: Check the model server archive carries its binary
+        shell: pwsh
+        run: pnpm exec tsx scripts/check-server-archive.mts --platform win32 --arch x64 --unpack
       - uses: actions/download-artifact@v8.0.2
         with:
           name: windows-runtime-assets
