@@ -51,6 +51,8 @@ export interface Message {
   cardAnswer?: true;
   cardChoice?: true;
   retryable?: boolean;
+  delivery?: { state: 'pending' | 'uncertain' | 'blocked'; note: string };
+  unverifiedClaim?: { claims: string[]; toolCalls?: number };
   work?: { kind: 'task' | 'schedule'; id: string; title: string; turnId?: string };
 }
 export type ApprovalState =
