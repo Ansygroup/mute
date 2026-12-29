@@ -154,6 +154,15 @@ jobs:
       - name: Show what was built
         shell: pwsh
         run: Get-ChildItem dist/windows | Select-Object Name, Length
+      # A person who has only the installer must be told its runtime is missing, not handed an
+      # install that looks successful and leaves a machine with no runtime. The path is three
+      # lines of NSIS control flow and one of them was a jump to the wrong label, so this runs
+      # on every build rather than once.
+      - name: Check the installer refuses to install without its runtime
+        shell: pwsh
+        env:
+          MUTE_INSTALLER_PATH: ${{ github.workspace }}/dist/windows/mute-Setup-x64.exe
+        run: ./desktop/scripts/check-windows-installer-runtime-abort.ps1
       - name: Install it, launch it, quit it and remove it, the way a person would
         shell: pwsh
         env:
