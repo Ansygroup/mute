@@ -75,6 +75,7 @@ import { TaskChip, TaskLine } from '../components/task-stack';
 import { RequestPanel, RequestPeek } from '../components/request-panel';
 import { WorkPanel } from '../components/work-panel';
 import { recordingSource } from '../lib/recording';
+import { voiceCannotHear } from '../lib/push-to-talk';
 import { money } from '../lib/money';
 import type { ImagePreview } from '../components/attachment-images';
 import { reuseFile } from '../components/file-actions';
@@ -430,7 +431,9 @@ export function Chat({
   const { data: connections } = usePageData<Connection[]>('/api/apps');
   // The same read the frame's voice bar makes, so the page and the bar cannot disagree about
   // whether this build can hear: one fact, one endpoint.
-  const { data: hearing } = usePageData<{ enabled?: boolean }>('/api/transcription/status');
+  const { data: hearing } = usePageData<{ enabled?: boolean; voice?: string }>(
+    '/api/transcription/status',
+  );
   // The same read the models page makes, because `/api/models` owns this fact: the app state's
   // `configuration` does not carry it, and a copy of the shape on the chat side would drift from the
   // server's the first time a phase is added.
@@ -546,9 +549,10 @@ export function Chat({
      bar is open from the start - including on a conversation that already has a message in it,
      which is exactly the first run that produced a failure card. An explicit no only: a read that
      has not landed, or one without the field, changes nothing. */
+  const cannotHear = voiceCannotHear(hearing);
   useEffect(() => {
-    if (hearing?.enabled === false) setComposerOpen(true);
-  }, [hearing]);
+    if (cannotHear) setComposerOpen(true);
+  }, [cannotHear]);
   const firstArrival = useRef(true);
   useEffect(() => {
     if (!composerOpen) return;

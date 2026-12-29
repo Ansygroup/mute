@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { isSpeechVoiceId, speechVoices } from '../src/shared/speech.ts';
+import { defaultPreferences, validatePreferences } from '../src/server/preferences.ts';
 
 /*
  * The voice is a settings control the agent may set, and until tonight it could not: the read never
@@ -17,6 +18,12 @@ test('every voice the read names is a voice the preference validator accepts', (
     assert.ok(isSpeechVoiceId(voice.id), `${voice.id} is listed and would be refused`);
   }
   assert.equal(isSpeechVoiceId('invented:voice'), false, 'a made-up id is accepted');
+});
+
+test('voice input is off until the owner turns it on, once', () => {
+  assert.equal(defaultPreferences.voiceInputEnabled, false);
+  assert.deepEqual(validatePreferences({ voiceInputEnabled: true }), { voiceInputEnabled: true });
+  assert.throws(() => validatePreferences({ voiceInputEnabled: 'yes' }));
 });
 
 test('the guidance says the voice can be set, and that its values come from the read', () => {
