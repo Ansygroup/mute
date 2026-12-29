@@ -23,7 +23,7 @@ import { systemPrompt } from '../src/runtime/prompt.ts';
 import { toolDefinitions } from '../src/runtime/tools.ts';
 import { briefDeclaration } from '../src/shared/tool-declaration.ts';
 import { comparisonTable, runEvalSets } from './lib/local-model-eval.mts';
-import { declarationSets } from './lib/local-model-sets.mts';
+import { declarationSets, declarationSizes } from './lib/local-model-sets.mts';
 
 // `--declarations both` measures the same cases twice, once with the catalogue a free-tier turn
 // ships and once with the same tools cut down, so one dispatch answers whether a smaller catalogue
@@ -46,6 +46,7 @@ if (!status.ready) {
 
 const sets = declarationSets(declarations);
 const system = systemPrompt({} as never);
+console.log(`declarations: ${declarationSizes(sets)}`);
 
 try {
   const reports = await runEvalSets({
@@ -56,13 +57,13 @@ try {
   });
   if (reports.length > 1) {
     console.log(comparisonTable(reports));
-    const lean = reports.find((entry) => entry.name === 'lean') ?? reports[reports.length - 1];
-    if (lean.report.passed < lean.report.total) {
+    const tested = reports[reports.length - 1];
+    if (tested.report.passed < tested.report.total) {
       console.log(
-        `The smaller catalogue did not carry the tools either: ${lean.report.total - lean.report.passed} of ${lean.report.total} cases failed with it. The road stays off.`,
+        `The ${tested.name} set did not carry the tools either: ${tested.report.total - tested.report.passed} of ${tested.report.total} cases failed with it. The road stays off.`,
       );
     }
-    process.exit(lean.report.passed === lean.report.total ? 0 : 1);
+    process.exit(tested.report.passed === tested.report.total ? 0 : 1);
   }
   const report = reports[0].report;
   console.log(

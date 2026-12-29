@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { briefDeclaration, leanDeclaration } from '../src/shared/tool-declaration.ts';
+import { wordingDeclaration, wordingDescriptions } from '../src/shared/tool-wording.ts';
 import { toolDefinitions } from '../src/runtime/tools.ts';
 
 const all = Object.values(toolDefinitions as unknown as Record<string, { name: string }>);
@@ -96,4 +97,61 @@ test('the comparison shows each set, its prompt size and every case', async () =
   assert.match(text, /brief: 0\/1 passed, prompt 12,518 characters/);
   assert.match(text, /lean: 1\/1 passed, prompt 10,051 characters/);
   assert.match(text, /send_message\s+FAIL .*ok /);
+});
+
+// The vocabulary comparison: same tools, same required parameters, same size, different words. Any
+// of those moving would make the table answer a different question than the one being asked.
+test('the wording set keeps every tool and every required parameter', () => {
+  for (const tool of all) {
+    const brief = briefDeclaration(tool as never) as {
+      name: string;
+      parameters?: { properties?: Record<string, unknown>; required?: string[] };
+    };
+    const wording = wordingDeclaration(tool as never) as {
+      name: string;
+      parameters?: { properties?: Record<string, unknown>; required?: string[] };
+    };
+    assert.equal(wording.name, brief.name);
+    assert.deepEqual(wording.parameters, brief.parameters, brief.name);
+  }
+});
+
+test('the wording set is the same size as the brief set, within a hundred characters', () => {
+  const brief = size(all.map((tool) => briefDeclaration(tool as never)));
+  const wording = size(all.map((tool) => wordingDeclaration(tool as never)));
+  assert.ok(
+    Math.abs(wording - brief) <= 100,
+    `wording ${wording} is ${wording - brief} characters from brief ${brief}`,
+  );
+});
+
+test('every tool has a wording description, and none is longer than the cap', () => {
+  for (const tool of all) {
+    const name = (tool as { name: string }).name;
+    assert.ok(wordingDescriptions[name], `${name} has no wording description`);
+    const wording = wordingDeclaration(tool as never) as { description?: string };
+    assert.ok(
+      (wording.description?.length ?? 0) <= 140,
+      `${name} is ${wording.description?.length}`,
+    );
+  }
+});
+
+// The three the gate's table missed, and the word each ask uses that the shipped description did not
+// contain. This is the whole point of the set, so it is asserted rather than hoped for.
+test('the three missed tools now say the word the person types', () => {
+  const said = (name: string) =>
+    (
+      (
+        wordingDeclaration(
+          all.find((tool) => (tool as { name: string }).name === name) as never,
+        ) as {
+          description?: string;
+        }
+      ).description ?? ''
+    ).toLowerCase();
+  assert.match(said('mute'), /reminder/);
+  assert.match(said('mute'), /schedule/);
+  assert.match(said('memory'), /remember/);
+  assert.match(said('send_message'), /summary/);
 });

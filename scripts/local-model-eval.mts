@@ -17,7 +17,7 @@ import {
   localModelPort,
 } from '../src/providers/local-model/registry.ts';
 import { comparisonTable, runEval, runEvalSets } from './lib/local-model-eval.mts';
-import { declarationSets } from './lib/local-model-sets.mts';
+import { declarationSets, declarationSizes } from './lib/local-model-sets.mts';
 
 const args = process.argv.slice(2);
 const value = (name: string, fallback: string) => {
@@ -48,12 +48,15 @@ const reports = await runEvalSets({
 });
 
 console.log(`endpoint ${baseUrl}  model ${model}`);
+console.log(`declarations: ${declarationSizes(sets)}`);
 if (reports.length > 1) {
   console.log(comparisonTable(reports));
   // The comparison is the answer, so the exit code follows the smaller set: it is the one that says
   // whether the road is alive.
-  const lean = reports.find((entry) => entry.name === 'lean') ?? reports[reports.length - 1];
-  process.exit(lean.report.passed === lean.report.total ? 0 : 1);
+  // The last set is the one being tested, so the exit code follows it: brief first, then what the
+  // run is asking about.
+  const tested = reports[reports.length - 1];
+  process.exit(tested.report.passed === tested.report.total ? 0 : 1);
 }
 const report = reports[0].report;
 console.log(
