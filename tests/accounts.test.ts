@@ -6821,6 +6821,42 @@ test('unread chat boundary crosses the badge cap and keeps equal-time visual rep
   );
 });
 
+test('an unread count that stops at the rail cap is reported as a floor, not as its own number', async () => {
+  const { latestChatReadCursor, railUnread, reconcileUnreadChat } =
+    await import('../src/web/lib/chat-unread.ts');
+  const messages: import('../src/shared/contracts.ts').Message[] = Array.from(
+    { length: 245 },
+    (_, index) => ({
+      id: `40000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+      role: 'assistant' as const,
+      text: `Synthetic reply ${index}`,
+      createdAt: new Date(Date.UTC(2026, 9, 30, 12, index)).toISOString(),
+      turnId: null,
+      attachments: [],
+    }),
+  );
+  const cursor = latestChatReadCursor(messages.slice(0, 1));
+  const seen: Array<{ count: number; more: boolean }> = [];
+  const result = await reconcileUnreadChat(
+    messages.slice(-60),
+    true,
+    cursor,
+    async (before) => {
+      const end = messages.findIndex((message) => message.id === before.id);
+      const start = Math.max(0, end - 60);
+      return { messages: messages.slice(start, end), hasMore: start > 0 };
+    },
+    new AbortController().signal,
+    (rail) => seen.push(rail),
+  );
+  assert.deepEqual(result, { count: 100, more: true });
+  assert.deepEqual(seen.at(-1), { count: 100, more: true });
+  assert.deepEqual(railUnread(0), { count: 0, more: false });
+  assert.deepEqual(railUnread(99), { count: 99, more: false });
+  assert.deepEqual(railUnread(100), { count: 100, more: true });
+  assert.deepEqual(railUnread(1_400), { count: 100, more: true });
+});
+
 async function notificationPage(t: import('node:test').TestContext) {
   const { JSDOM } = await import('jsdom');
   const { act, createElement } = await import('react');
