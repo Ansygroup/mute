@@ -324,7 +324,22 @@ export async function openBrowser({
     while (Date.now() < deadline) {
       const { targetInfos = [] } = await cdp.send('Target.getTargets', {});
       seen = targetInfos.map((target) => `${target.type} ${target.url}`);
-      const page = drivablePage(targetInfos, pageUrlPrefix);
+      /*
+       * The engine's own window, not the setup window. The app opens at mute-setup://app and the
+       * engine is served at http://127.0.0.1:<port>; the setup window closes once the engine takes
+       * over, and a driver still attached to it loses its session and reads as "the composer never
+       * appeared" (release-verify #58, 18:00:13Z: "the onboarding root is gone" eight seconds after
+       * the runtime was ready). Prefer the engine page whenever one is open.
+       */
+      const engine = targetInfos.find(
+        (target) =>
+          target.type === 'page' && /^https?:\/\/127\.0\.0\.1[:/]/.test(String(target.url)),
+      );
+      // A caller that names the page it wants by address gets that page; everything else keeps the
+      // engine-first preference above, so the setup window is never the first page to win.
+      const page = pageUrlPrefix
+        ? drivablePage(targetInfos, pageUrlPrefix)
+        : (engine ?? drivablePage(targetInfos));
       if (page) return page.targetId;
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
@@ -969,6 +984,11 @@ export async function openBrowser({
       );
     },
     evaluate,
+    /* Take the app's own page again: the setup window closes when the engine takes over. */
+    async reattach() {
+      await attach(await appPage());
+      await enable();
+    },
     // The account is one PATCH away, which is the same write the free-endpoint button makes. A run
     // That reaches a screen without that button can still exercise the free tier instead of
     // Measuring a screen with no provider, and it records which road it took.

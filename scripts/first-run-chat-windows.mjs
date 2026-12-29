@@ -610,6 +610,52 @@ try {
       until: () => browser.composer().then(Boolean),
       timeoutMs: Math.max(60_000, walkDeadlineMs - chatBeforeRuntimeMs),
     });
+    /*
+     * The setup window closes when the engine takes over, and a session attached to it dies with it:
+     * release-verify #58 logged "the onboarding root is gone" eight seconds after "Local runtime
+     * prepared" and the check read that as a composer that never appeared. Take the app's page again
+     * and give the chat its own wait before calling it a failure.
+     */
+    if (!(await browser.composer())) {
+      await browser.reattach().catch(() => {});
+      for (let attempt = 0; attempt < 300 && !(await browser.composer()); attempt += 1)
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      say(
+        'the walk ended without a composer, so the app page was taken again and the chat asked for',
+      );
+    }
+    /*
+     * The app's own window opens on /onboarding, and that is the web app's onboarding, not the setup
+     * window's steps the walk above reads: release-verify #59 re-attached correctly, then sat on
+     * http://127.0.0.1:<port>/onboarding with an empty step four times in a row because the setup
+     * window's reader cannot name these screens. Press the same controls the Linux first-run check
+     * presses, in the same order, and wait for the composer after each one.
+     */
+    /*
+     * #63 reached the app's own onboarding and stopped there: the page read "I need a key to answer"
+     * with "Connected to Free tier" under it, which is the model step with the free tier connected and
+     * its Continue button live (src/web/pages/onboarding/steps/brain.tsx:845-863 - the skip is
+     * "Continue without a model" only while nothing is connected, and the footer's own next label is
+     * "Continue", or "Start chatting" on the last step). The three presses above are the welcome
+     * steps; these are the step after them.
+     */
+    const onboardingPresses = [
+      'Get started',
+      'Skip for now',
+      'Not now',
+      'Continue',
+      'Continue without a model',
+      'Start chatting',
+    ];
+    for (let pass = 0; pass < 2 && !(await browser.composer()); pass += 1) {
+      for (const label of onboardingPresses) {
+        if (await browser.composer()) break;
+        await browser.clickText(label).catch(() => {});
+        for (let attempt = 0; attempt < 30 && !(await browser.composer()); attempt += 1)
+          await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    }
+    if (await browser.composer()) say('the app walked its own onboarding to the chat');
   }
   say(`timing composer=${elapsed()}s, the walk reached the composer ${composerFrom}`);
   if (!(await browser.composer())) {
@@ -701,7 +747,68 @@ try {
     const page = shape.page || 'nothing';
     return shape.models ? `${page} | Models section: ${shape.models}` : page;
   };
+  /*
+   * The key is registered by the workflow's own step before this script runs, so on this road the
+   * chat opens with a provider already chosen and no setup card to press: release-verify #60 failed
+   * looking for that card on a chat that did not need one.
+   *
+   * #61 then skipped the key screens on the existence of a model field while the page itself said
+   * "no model provider is set" - the field held a local model still being set up, and the turn never
+   * answered. So the question is the app's own: `configuration.llmReady`, the field
+   * src/web/pages/chat.tsx:3118 hands the composer to decide whether a send is allowed at all. It is
+   * state the app reads, not a sentence it prints.
+   */
+  const ready = () =>
+    browser
+      .evaluate(
+        `(async () => { try { const s = await (await fetch('/api/state')).json(); return Boolean(s && s.configuration && s.configuration.llmReady); } catch { return false; } })()`,
+      )
+      .catch(() => false);
+  let configured = Boolean(await ready());
+  /*
+   * #62 found the app on the local-model road - "Mute is setting up a model on this computer" - with
+   * no card to press and no provider to answer, because a packaged install prepares its own model
+   * before anything else. That road is a download and a build inside a job with its own ceiling, so
+   * a green that depends on how fast a runner downloads is a green that will flake and then be
+   * ignored. Take the provider road deliberately, the same way the Linux check does: the account's
+   * own freeTier switch, which is one PATCH (src/server/account.ts:12-20), then wait for the app to
+   * say it can answer. The local road has no first-run coverage and that gap is recorded separately.
+   */
+  if (!configured) {
+    /*
+     * This writes to the owner's account: `freeTier: true` is the switch the free-endpoint button
+     * makes, and it changes what the install answers with from then on. That is only acceptable
+     * because this check runs against a fresh, disposable install - release-verify installs the app
+     * on a runner and throws it away. Anything else that runs this file must decide that for itself,
+     * which is why the switch is named here and said out loud in the log rather than being a quiet
+     * side effect of the walk.
+     */
+    say(
+      'first run: flipping the account to the free tier (freeTier: true), which is safe only on a disposable install',
+    );
+    const patched = await browser.patchAccount({ freeTier: true }).catch(() => false);
+    if (patched) {
+      say(
+        'first run: the app was on the local-model road, so the account was put on the provider road',
+      );
+      await browser.reload();
+      for (let attempt = 0; attempt < 120 && !configured; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        configured = Boolean(await ready());
+      }
+    }
+  }
+  if (configured) say('first run: the app reports llmReady, so the key screens are skipped');
+  const keyScreens = new Set([
+    'the key screen opens Settings > Models',
+    'Settings > Models offers a connection',
+    'the provider list offers Google Gemini',
+    'the key form takes the key',
+    'the app accepts the key',
+    'the app offers a model to choose',
+  ]);
   const step = async (name, run) => {
+    if (configured && keyScreens.has(name)) return say(`first run: skipped "${name}"`);
     try {
       return await run();
     } catch (error) {
@@ -982,25 +1089,51 @@ try {
   let reply = '';
   let lastCapture = Date.now();
   let runningShots = 0;
-  while (Date.now() - started < replyDeadlineMs && !reply) {
-    await wait(2000);
-    const latest = await browser.evaluate(
-      "(() => { const bubbles = [...document.querySelectorAll('.message-assistant')]; const last = bubbles.at(-1); return last ? last.innerText.trim() : ''; })()",
-    );
-    // A bubble that says the turn has started is not an answer either: the frame from run
-    // 51602321161 shows "Chasing a hunch... Got your message. Starting now." and that is the app
-    // talking about the work, not the work. Keep waiting through it.
-    const stillStarting = /^(Chasing a hunch|Got your message\. Starting now\.)/i.test(
-      latest ?? '',
-    );
-    reply = latest && latest !== baselineReply && !stillStarting ? latest : '';
-    // A turn is a few seconds to a few minutes; one frame every four seconds while it works is
-    // enough to show the rail filling and a step appearing, and it stays inside the run's budget.
-    if (capture && !reply && runningShots < 30 && Date.now() - lastCapture >= 4000) {
-      lastCapture = Date.now();
-      runningShots += 1;
-      await snapshot('running');
+  const readReply = async () => {
+    const startedAt = Date.now();
+    while (Date.now() - startedAt < replyDeadlineMs && !reply) {
+      await wait(2000);
+      const latest = await browser.evaluate(
+        "(() => { const bubbles = [...document.querySelectorAll('.message-assistant')]; const last = bubbles.at(-1); return last ? last.innerText.trim() : ''; })()",
+      );
+      // A bubble that says the turn has started is not an answer either: the frame from run
+      // 51602321161 shows "Chasing a hunch... Got your message. Starting now." and that is the app
+      // talking about the work, not the work. Keep waiting through it.
+      const stillStarting = /^(Chasing a hunch|Got your message\. Starting now\.)/i.test(
+        latest ?? '',
+      );
+      reply = latest && latest !== baselineReply && !stillStarting ? latest : '';
+      // A turn is a few seconds to a few minutes; one frame every four seconds while it works is
+      // enough to show the rail filling and a step appearing, and it stays inside the run's budget.
+      if (capture && !reply && runningShots < 30 && Date.now() - lastCapture >= 4000) {
+        lastCapture = Date.now();
+        runningShots += 1;
+        await snapshot('running');
+      }
     }
+  };
+  await readReply();
+  /*
+   * The shared free tier on a runner is rate-limited, and the app says so plainly rather than
+   * pretending. A retry the app made on its own would change what a person sees and would hide
+   * provider trouble, which is the opposite of what this app is for, so the app does not retry - the
+   * check does, once. It decides from the turn's own record: the failure kind the app puts on the
+   * reply's streamId (`model-failure:`), never from the sentence, which is copy and copy changes.
+   * Anything else the turn says is a failure the check reports.
+   */
+  const failedAtProvider = String(
+    await browser
+      .evaluate(
+        `(async () => { try { const s = await (await fetch('/api/state')).json(); const m = [...((s && s.messages) || [])].reverse().find((one) => one.role === 'assistant'); return String((m && m.streamId) || ''); } catch { return ''; } })()`,
+      )
+      .catch(() => ''),
+  ).startsWith('model-failure:');
+  if (reply && failedAtProvider) {
+    say('first run: the turn failed at the provider, so the check resends once');
+    reply = '';
+    await browser.typeMessage(prompt);
+    await browser.submitMessage();
+    await readReply();
   }
   if (capture) {
     await snapshot('finished');
