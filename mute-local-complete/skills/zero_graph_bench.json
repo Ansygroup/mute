@@ -1,0 +1,294 @@
+{
+ "skill": "zero_graph",
+ "date": "2026-12-29",
+ "note": "synthetic + real local skills dir; derivative sizes are planning estimates",
+ "synthetic": {
+  "docs": 240,
+  "queries": 120,
+  "route_accuracy_graph": 1.0,
+  "route_accuracy_keyword_only": 1.0,
+  "route_accuracy_noisy_3plus2": 0.9833,
+  "noisy_queries": 120,
+  "retrieval_domain_recall_at_5": 1.0,
+  "graph_probe_doc_recall_at_5": 1.0,
+  "flat_probe_doc_recall_at_5_no_hops": 0.0,
+  "context_reduction_mean": 0.9635,
+  "pack_chars_mean": 1654.7,
+  "full_chars": 45372,
+  "graph": {
+   "nodes": 330,
+   "edges": 60,
+   "terms": 178,
+   "serialized_bytes": 97562
+  },
+  "route_latency": {
+   "p50_ms": 0.191,
+   "p95_ms": 0.383,
+   "max_ms": 0.538,
+   "n": 120
+  },
+  "retrieve_latency": {
+   "p50_ms": 0.151,
+   "p95_ms": 0.335,
+   "max_ms": 0.434,
+   "n": 120
+  }
+ },
+ "real_local": {
+  "dir": "/home/hatch/workspace/mute-local-complete/skills",
+  "cases": 10,
+  "doc_recall_at_3": "7/7",
+  "route_accuracy": "10/10",
+  "context_reduction_mean": 0.9687,
+  "graph": {
+   "nodes": 242,
+   "edges": 2450,
+   "terms": 2220,
+   "serialized_bytes": 383965
+  },
+  "route_latency": {
+   "p50_ms": 1.492,
+   "p95_ms": 1.663,
+   "max_ms": 1.669,
+   "n": 10
+  }
+ },
+ "arabic_route_authored": {
+  "cases": 9,
+  "correct": 9,
+  "note": "implementer-authored keyword cases, synthetic"
+ },
+ "measured_sidecar_bytes": {
+  "core": 36619,
+  "security": null,
+  "code": 27943,
+  "media": 18672,
+  "game": 23648,
+  "research": 21358,
+  "creative": 7655,
+  "phone": 7338,
+  "data": null
+ },
+ "device_plans": {
+  "low_phone": {
+   "device": "low_phone",
+   "budget_mb": 150,
+   "chosen": [
+    "core",
+    "phone"
+   ],
+   "total_mb": 100,
+   "skipped": [
+    "security",
+    "code",
+    "media",
+    "game",
+    "research",
+    "creative",
+    "data"
+   ],
+   "all_mb": 785
+  },
+  "phone": {
+   "device": "phone",
+   "budget_mb": 400,
+   "chosen": [
+    "core",
+    "phone",
+    "security",
+    "data",
+    "research",
+    "creative"
+   ],
+   "total_mb": 375,
+   "skipped": [
+    "code",
+    "media",
+    "game"
+   ],
+   "all_mb": 785
+  },
+  "laptop": {
+   "device": "laptop",
+   "budget_mb": 1200,
+   "chosen": [
+    "core",
+    "phone",
+    "security",
+    "data",
+    "research",
+    "creative",
+    "code",
+    "media",
+    "game"
+   ],
+   "total_mb": 785,
+   "skipped": [],
+   "all_mb": 785
+  }
+ },
+ "route_examples": [
+  {
+   "primary": "code",
+   "secondary": null,
+   "confidence": 0.907,
+   "margin": 0.932,
+   "escalate_big": false,
+   "where": "download",
+   "device": "phone",
+   "download_mb": 90,
+   "scores": {
+    "code": 9.403,
+    "research": 0.64,
+    "media": 0.334,
+    "core": 0.306,
+    "phone": 0.168,
+    "game": 0.148
+   },
+   "evidence": {
+    "code": [
+     "debug",
+     "python",
+     "function",
+     "error",
+     "graph:file:zero_repo.py"
+    ],
+    "research": [
+     "graph:file:zero_research.py"
+    ],
+    "media": [
+     "graph:file:zero_media_docs.py"
+    ],
+    "core": [
+     "graph:file:README.md"
+    ],
+    "phone": [
+     "graph:file:zero_tools.py"
+    ],
+    "game": [
+     "graph:file:zero_game3d.py"
+    ]
+   },
+   "graph_hits": [
+    "file:zero_research.py",
+    "file:zero_repo.py",
+    "file:zero_media_docs.py",
+    "file:README.md",
+    "file:zero_tools.py",
+    "file:zero_game3d.py"
+   ]
+  },
+  {
+   "primary": "game",
+   "secondary": null,
+   "confidence": 0.9043,
+   "margin": 0.9145,
+   "escalate_big": true,
+   "where": "remote_big",
+   "device": "low_phone",
+   "download_mb": 0,
+   "scores": {
+    "game": 8.696,
+    "core": 0.744,
+    "code": 0.218
+   },
+   "evidence": {
+    "game": [
+     "3d",
+     "game",
+     "level",
+     "graph:file:zero_game3d.py"
+    ],
+    "core": [
+     "graph:file:README.md"
+    ],
+    "code": [
+     "graph:file:zero_repo.py"
+    ]
+   },
+   "graph_hits": [
+    "file:README.md",
+    "file:zero_game3d.py",
+    "file:zero_repo.py",
+    "ent:game",
+    "ent:zero",
+    "ent:inspired"
+   ]
+  },
+  {
+   "primary": "research",
+   "secondary": "core",
+   "confidence": 0.2183,
+   "margin": 0.0071,
+   "escalate_big": true,
+   "where": "remote_big",
+   "device": "phone",
+   "download_mb": 0,
+   "scores": {
+    "research": 0.85,
+    "core": 0.844
+   },
+   "evidence": {
+    "research": [
+     "graph:file:zero_research.py"
+    ],
+    "core": [
+     "graph:file:README.md"
+    ]
+   },
+   "graph_hits": [
+    "file:zero_research.py",
+    "file:README.md",
+    "ent:zero",
+    "ent:real",
+    "ent:arabic",
+    "ent:zero_research"
+   ]
+  },
+  {
+   "primary": "security",
+   "secondary": null,
+   "confidence": 0.9008,
+   "margin": 0.892,
+   "escalate_big": false,
+   "where": "on_device",
+   "device": "phone",
+   "download_mb": 0,
+   "scores": {
+    "security": 9.0,
+    "research": 0.972,
+    "phone": 0.289,
+    "media": 0.28,
+    "code": 0.269
+   },
+   "evidence": {
+    "security": [
+     "audit",
+     "password",
+     "leak",
+     "threat"
+    ],
+    "research": [
+     "graph:file:zero_research.py"
+    ],
+    "phone": [
+     "graph:file:zero_tools.py"
+    ],
+    "media": [
+     "graph:file:zero_media_docs.py"
+    ],
+    "code": [
+     "graph:file:zero_repo.py"
+    ]
+   },
+   "graph_hits": [
+    "file:zero_research.py",
+    "file:zero_tools.py",
+    "file:zero_media_docs.py",
+    "file:zero_repo.py",
+    "ent:zero",
+    "ent:counter"
+   ]
+  }
+ ]
+}

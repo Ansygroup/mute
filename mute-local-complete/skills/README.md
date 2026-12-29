@@ -166,3 +166,103 @@ chars/4 estimate, and a pack is a reading aid, not a substitute
 for reading the files it points at. Server on 8765 still holds
 the older version until restart; new binary in
 `source/target/release/Mute` (1,772,920B).
+
+## Graph memory + derivative routing (2026-12-29, original)
+Idea class only (knowledge-graph memory, confidence routing to
+specialised internal derivatives, device-tier fit); no code,
+prompts, weights or formats copied from any graph/routing project:
+`zero_graph.py` (stdlib only) + `engine/zero_graph.rs` (not
+`engine/graph.rs`, which is the architecture graph), registry
+skills `graph-memory`/`graph-route` with English+Arabic keywords.
+Zero is the only visible model; derivatives are internal
+(core/security/code/media/game/research/creative/phone/data).
+- `GET /api/skills/graph/status`
+- `POST /api/skills/graph-route` {query, device?, downloaded?
+  (csv or array), facts?, documents?, source?} — primary/secondary
+  derivative, confidence, margin, where it runs
+  (on_device/download only the needed one/remote_big), evidence.
+  Low confidence (<0.45) or too heavy for the tier escalates to
+  big Zero and downloads nothing. source: supplied (default,
+  facts/documents in the request), skills (build graph from the
+  local skills dir), none (keyword only).
+- `POST /api/skills/graph-memory` {query, facts?, documents?,
+  budget?} — facts are lines `subj|rel|obj`; documents are blocks
+  split by a `---` line, first line `title | tag1,tag2`. Returns
+  graph-hop hits + budgeted context pack. Caps: 200 facts,
+  50 documents, 20k chars each; secret-named input dropped.
+- `POST /api/skills/graph-plan` {device?, usage? "code:9,media:2"}
+  — greedy value-density subset for the tier budget, core
+  mandatory: the small Zero never downloads all derivatives.
+Measured 2026-12-29 (this device, `zero_graph.py bench`, evidence
+`zero_graph_bench.json`): synthetic 240 docs/120 queries route
+1.0 (keyword-only also 1.0), noisy 3+2 route 0.9833, retrieval
+recall@5 1.0, graph-only probe recall@5 1.0 vs flat no-hops 0.0,
+context reduction 0.9635, route p50 ~0.19ms. Real local skills
+dir: doc recall@3 7/7, route 10/10, context reduction ~0.969,
+route p50 ~1.3ms (graph build from skills dir ~45-95ms).
+Arabic routing: 9/9 implementer-authored cases (synthetic; before
+this wiring Arabic queries scored 0 and always escalated).
+cargo test --release 41/41 (39 before + 2 zero_graph). Live
+endpoints smoked on a temp port (synthetic input): status,
+Arabic route -> code/download, game on low_phone -> remote_big,
+vague -> escalate_big, source=skills route with graph evidence,
+graph-memory 2-hop hit, plan, bad device -> 400. Endpoint wall
+time 82-162ms, dominated by per-request Python sidecar startup,
+not routing.
+Sizes: derivative size_mb/ram_mb (all 785MB, phone plan 375MB of
+400MB, low_phone 100MB of 150MB) are PLANNING ESTIMATES, labelled
+`size_basis` in every response -- no derivative weights exist yet
+to measure. What is measured is today's sidecar code per
+derivative (`measured_sidecar_bytes`): core 36,619B, code
+27,943B, media 18,672B, game 23,648B, research 21,358B, creative
+7,655B, phone 7,338B, security/data none yet. Code size is not
+model size.
+Honest limits: stateless per request -- no persistent graph is
+stored or synced yet (to_json/delta_since exist; consent +
+storage + small<->big transport design still needed, and chat
+does not call graph-route yet, it is an endpoint/registry skill).
+Entity extraction is regex/heuristic, scoring is term evidence
+not embeddings, confidence is a hand-shaped logistic, not trained
+calibration; Arabic keywords are exact-token (no clitic folding
+like zero_research), so dialect forms can miss and escalate.
+Per-request sidecar spawn (~80ms+) breaks the instant-reply bar
+for chat use; a long-lived sidecar or Rust port is the fix.
+Server on 8765 still holds the older version until restart; new
+binary in `source/target/release/Mute`.
+
+### Graph-route latency fix (2026-12-29, Rust port + chat wiring)
+Keyword confidence routing now runs in-process in Rust
+(`engine/zero_graph.rs::graph_route_fast`, same registry/weights/
+confidence/device rules as `zero_graph.py route()` without a
+graph); chat (`/api/message`) calls it on every non-held turn and
+returns it as `zero.graph_route` (danger/approval-hold turns get
+`null`, gate first). Endpoint `graph-route` uses the fast path
+for source=none or supplied-with-no-facts/documents; graph
+evidence routes (source=skills, supplied facts/documents) and
+graph-memory still use the Python sidecar (~80-195ms), named in
+fast responses as `engine:"rust-keyword"`.
+Measured same 10 synthetic tasks x3, loopback temp port,
+evidence `zero-graph-latency/{before,after}.json` + `bench.py`:
+HTTP graph-route p50 82.411ms -> 0.844ms (~98x), p95 102.376 ->
+1.091ms, correct 30/30 both; chat graph_route present/correct
+0/30 -> 30/30. Chat total p50 14.121 -> 22.070ms and p95 ~1.3s
+both runs: that is the stand-in/local reply path, not routing,
+and is not claimed improved. cargo test --release 42/42.
+Server on 8765 still holds the older binary until restart; new
+binary `source/target/release/Mute` (1,811,680B).
+
+### Graph-memory latency fix (2026-12-29, Rust port)
+graph-memory also runs in-process in Rust now
+(`engine/zero_graph.rs::graph_memory_fast`): same supplied
+facts/documents contract, entity nodes + co-mention edges, IDF
+seed + 2-hop propagation, budgeted document pack, secret-named
+input dropped, response `engine:"rust-graph"`. graph-plan and
+graph-evidence graph-route still use the Python sidecar (cold
+paths, named limits). Measured same 10 synthetic tasks x3
+(62 facts + 31 documents), evidence
+`zero-graph-memory-latency/{before,after}.json` + `bench.py`:
+HTTP graph-memory p50 83.089ms -> 3.047ms, p95 103.363 ->
+3.426ms, correct 30/30 both. cargo test --release 43/43 on the
+full local tree. Limits: synthetic tasks only; entity extraction
+is heuristic; serialized_bytes is an estimate of the same shape,
+not byte-identical to Python json.

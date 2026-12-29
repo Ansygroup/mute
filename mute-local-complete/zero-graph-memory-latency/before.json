@@ -1,0 +1,20 @@
+{
+ "label": "before",
+ "tasks": 10,
+ "reps": 3,
+ "synthetic": true,
+ "python_spawn_graph_memory": {
+  "n": 30,
+  "p50_ms": 79.848,
+  "p95_ms": 89.111,
+  "max_ms": 89.343,
+  "correct": "30/30"
+ },
+ "http_graph_memory": {
+  "n": 30,
+  "p50_ms": 83.089,
+  "p95_ms": 103.363,
+  "max_ms": 103.376,
+  "correct": "30/30"
+ }
+}
