@@ -90,6 +90,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --dir desktop install --frozen-lockfile
+      # The same check as the Windows build's, against the tar.gz the registry pins for this
+      # platform: the archive holds the server where the registry says, and this machine's own
+      # unpacker writes it there before the build spends ten minutes packaging.
+      - name: Check the model server archive carries its binary
+        run: pnpm exec tsx scripts/check-server-archive.mts --platform linux --arch x64 --unpack
       - name: Build the web app the shell serves
         run: pnpm exec vite build
       - name: Check the web build the packager copies
@@ -230,6 +235,50 @@ jobs:
           # SHA256SUMS-linux-x64 is the repo's own name for it, from linux-release.mjs.
           ( cd dist/linux && sha256sum mute-linux-x64.tar.gz > SHA256SUMS-linux-x64 )
           cat dist/linux/release-linux-x64.json
+      # An archive that is intact but incomplete passes every check this pipeline makes: the launch
+      # job verifies it against its own manifest by bytes and sha256, which says the file is the file
+      # the packaging step wrote, not that it carries a runtime. A build that packaged no runtime
+      # produces a smaller tarball, passes every check, and fails at the person's first task.
+      #
+      # Both halves of this check read the archive's own listing, in one pass: every file the
+      # packaged app holds under runtime-assets must appear by name, and the sizes the listing
+      # reports for them must add up to what is on disk. A tar entry carries its size, so the sum is
+      # exact without decompressing anything twice and without recompressing 2.5 GB on every push.
+      # A percentage floor was the other option and it is a number nobody measured; this is a number
+      # the archive states about itself.
+      - name: Check the archive carries a runtime
+        run: |
+          set -euo pipefail
+          archive=dist/linux/mute-linux-x64.tar.gz
+          mapfile -t dirs < <(find dist/desktop -type d -name runtime-assets)
+          if [ "${#dirs[@]}" -ne 1 ]; then
+            echo "The packaged app has ${#dirs[@]} runtime-assets directories (${dirs[*]:-none}), so the archive cannot be shown to carry a runtime." >&2
+            exit 1
+          fi
+          runtime="${dirs[0]}"
+          prefix="${runtime#dist/desktop/}"
+          expected="$(mktemp)"
+          listing="$(mktemp)"
+          entries="$(mktemp)"
+          ( cd "$runtime" && find . -type f | sed 's|^\./||' | sort ) > "$expected"
+          runtime_bytes="$(cd "$runtime" && find . -type f -printf '%s\n' | awk '{ total += $1 } END { print total + 0 }')"
+          tar -tvzf "$archive" > "$entries"
+          awk -v p="$prefix/" 'index($0, " " p) { print substr($0, index($0, " " p) + 1 + length(p)) }' "$entries" | sort > "$listing"
+          archived_bytes="$(awk -v p="$prefix/" 'index($0, " " p) { total += $3 } END { print total + 0 }' "$entries")"
+          files="$(wc -l < "$expected")"
+          listed="$(wc -l < "$listing")"
+          echo "runtime: $files files, $runtime_bytes bytes on disk"
+          echo "archive: $(stat -c %s "$archive") bytes, $listed entries under $prefix, $archived_bytes bytes of them"
+          missing="$(comm -23 "$expected" "$listing" | head -10 | tr '\n' ' ')"
+          if [ -n "$missing" ]; then
+            echo "The archive is missing these runtime files: $missing" >&2
+            exit 1
+          fi
+          if [ "$archived_bytes" -lt "$runtime_bytes" ]; then
+            echo "The archive carries $archived_bytes bytes under $prefix and the runtime on disk is $runtime_bytes, so what is inside the archive is not the runtime that was built." >&2
+            exit 1
+          fi
+          echo "the archive carries all $files runtime files, $archived_bytes bytes"
       - name: Show what was built
         run: ls -l dist/linux dist/desktop
       - uses: actions/upload-artifact@v4
