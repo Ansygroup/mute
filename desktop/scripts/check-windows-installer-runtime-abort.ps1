@@ -209,7 +209,19 @@ try {
     throw "The message does not name both files: '$observed'"
   }
   [void][InstallerWindow]::PostMessage($popup, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
-  if (-not $process.WaitForExit(120000)) { throw 'The installer did not finish after the message.' }
+  if (-not $process.WaitForExit(30000)) {
+    # Dismissing the message is not the same as closing the installer. An aborted interactive install
+    # ends on its own page - "Installation Aborted" and "Setup was not completed successfully." - and
+    # waits there for a person to press Close. The run of 29 December sat on that page until the wait
+    # expired, which is the check not pressing the last button a person presses.
+    $process.Refresh()
+    $window = $process.MainWindowHandle
+    Write-Host "the installer stayed open on its own page (window $window); closing it"
+    if ($window -ne [IntPtr]::Zero) {
+      [void][InstallerWindow]::PostMessage($window, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
+    }
+    if (-not $process.WaitForExit(60000)) { throw 'The installer did not finish after the message, even after its window was closed.' }
+  }
   Write-Host "interactive exit code: $($process.ExitCode)"
   if ($process.ExitCode -eq 0) { throw 'The installer exited 0 after refusing for a missing runtime.' }
 } catch {
