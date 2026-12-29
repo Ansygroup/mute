@@ -1,0 +1,29 @@
+# Mute UI catalog: fr. Source of truth is en; see ../README.md.
+msgid ""
+msgstr ""
+"Language: fr\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+#, fuzzy
+msgid "Get started"
+msgstr "Commencer"
+
+#, fuzzy
+msgid "An assistant that finishes what you hand it."
+msgstr "Un assistant qui termine ce que vous lui confiez."
+
+#, fuzzy
+msgid "Takes work off your plate"
+msgstr "Vous décharge de travail"
+
+#, fuzzy
+msgid "Asks before it acts"
+msgstr "Demande avant d’agir"
+
+#, fuzzy
+msgid "Anything that can send, spend or change something waits for your yes."
+msgstr "Tout ce qui peut envoyer, dépenser ou modifier quelque chose attend votre accord."
+
+#, fuzzy
+msgid "Keeps working while you’re away"
+msgstr "Continue de travailler en votre absence"

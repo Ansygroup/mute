@@ -1,0 +1,23 @@
+# Mute UI catalog: en. Source of truth is en; see ../README.md.
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Get started"
+msgstr "Get started"
+
+msgid "An assistant that finishes what you hand it."
+msgstr "An assistant that finishes what you hand it."
+
+msgid "Takes work off your plate"
+msgstr "Takes work off your plate"
+
+msgid "Asks before it acts"
+msgstr "Asks before it acts"
+
+msgid "Anything that can send, spend or change something waits for your yes."
+msgstr "Anything that can send, spend or change something waits for your yes."
+
+msgid "Keeps working while you’re away"
+msgstr "Keeps working while you’re away"

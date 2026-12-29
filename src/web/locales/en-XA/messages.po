@@ -1,0 +1,23 @@
+# Mute UI catalog: en-XA. Source of truth is en; see ../README.md.
+msgid ""
+msgstr ""
+"Language: en-XA\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Get started"
+msgstr "[Gèt stàrtèd·····]"
+
+msgid "An assistant that finishes what you hand it."
+msgstr "[Àn àssïstànt thàt fïnïshès whàt yöü hànd ït.··················]"
+
+msgid "Takes work off your plate"
+msgstr "[Tàkès wörk öff yöür plàtè··········]"
+
+msgid "Asks before it acts"
+msgstr "[Àsks bèförè ït àcts········]"
+
+msgid "Anything that can send, spend or change something waits for your yes."
+msgstr "[Ànythïng thàt càn sènd, spènd ör chàngè sömèthïng wàïts för yöür yès.····························]"
+
+msgid "Keeps working while you’re away"
+msgstr "[Kèèps wörkïng whïlè yöü’rè àwày·············]"
