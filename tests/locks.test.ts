@@ -39,7 +39,9 @@ test('the lock states its wait before it takes the lock', async () => {
   // By content rather than by index: the call order is an implementation detail, and the wait has
   // to be read and put back around the lock, which shifts every position.
   const set = fake.calls.filter((call) => call.text.startsWith('SET LOCAL lock_timeout'));
-  const reads = fake.calls.filter((call) => call.text.startsWith('SELECT 1 FROM nod_locks'));
+  const reads = fake.calls.filter((call) =>
+    /^SELECT 1 FROM \w+ WHERE key=\$1 FOR UPDATE$/.test(call.text),
+  );
   assert.equal(fake.calls[0]!.text, 'SHOW lock_timeout');
   assert.match(set[0]!.text, /^SET LOCAL lock_timeout = '\d+ms'$/);
   assert.equal(set[0]!.text, `SET LOCAL lock_timeout = '${lockWaitMs()}ms'`);
@@ -53,8 +55,10 @@ test('a missing row is inserted and the lock taken on the second read', async ()
     return { rowCount: 1 };
   });
   await lockKey(fake.client, 'thread:owner');
-  const inserts = fake.calls.filter((call) => call.text.startsWith('INSERT INTO nod_locks'));
-  const reads = fake.calls.filter((call) => call.text.startsWith('SELECT 1 FROM nod_locks'));
+  const inserts = fake.calls.filter((call) => /^INSERT INTO \w+\(key\)/.test(call.text));
+  const reads = fake.calls.filter((call) =>
+    /^SELECT 1 FROM \w+ WHERE key=\$1 FOR UPDATE$/.test(call.text),
+  );
   assert.equal(inserts.length, 1);
   assert.match(inserts[0]!.text, /^INSERT INTO nod_locks\(key\)/);
   assert.equal(reads.length, 2);
