@@ -29,6 +29,7 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { appRecord } from './lib/app-logs.mjs';
 import { openBrowser } from './lib/browser-driver.mjs';
 import { keylessProblem, keylessSummary } from './lib/first-run-keyless.mjs';
 import { run } from '../desktop/scripts/release-tools.mjs';
@@ -112,7 +113,11 @@ let browser;
 let app;
 let terminal = '';
 const watchdog = setTimeout(() => {
-  console.error(`The ${phase} voice smoke exceeded 20 minutes. Last app stderr: ${terminal}`);
+  // The app's own record, not only its stderr: shutdown diagnostics go to startup.log, so an empty
+  // stderr is not silence and must not be reported as if it were.
+  console.error(
+    `The ${phase} voice smoke exceeded 20 minutes. ${appRecord({ stderr: terminal, root: profile })}`,
+  );
   app?.kill('SIGKILL');
   process.exit(1);
 }, 1_200_000);
@@ -280,7 +285,7 @@ async function quit() {
       `Teardown: the app did not exit within ${waited} s of the handoff. app pid=${app.pid} ` +
         `alive=${alive} profile=${profile} ${quitPid()} ${requestEnded}` +
         (requestStderr ? ` quit stderr=${requestStderr}` : '') +
-        ` app stderr=${terminal || '(none)'}`,
+        ` ${appRecord({ stderr: terminal, root: profile })}`,
     );
     await survey('the app did not quit').catch((error) =>
       console.log(`survey: could not finish: ${error.message}`),
