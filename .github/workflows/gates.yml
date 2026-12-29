@@ -1,5 +1,9 @@
 name: gates
 
+# Two gates. scripts/check-crate-notices.mjs refuses a Cargo.toml that declares a licence with no
+# record under desktop/licenses/ or THIRD-PARTY-NOTICES.md and no text under LICENSES/; it is the
+# rule windows-client/ arrived without, and it costs one node process and no install.
+#
 # The evidence gate: scripts/pr-evidence.ts reads the pull request body and refuses a change whose
 # claims have no evidence under them. It is a gate and nothing else, so it is cheap: one checkout,
 # one node, no install, about nine seconds.
@@ -49,6 +53,8 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/ci-code-scope.mjs "$BASE"
+      - name: Refuse a crate that declares a licence with no record and no text
+        run: node scripts/check-crate-notices.mjs
       - name: Refuse a change whose claims have no evidence under them
         if: steps.scope.outputs.code == 'true'
         run: node --experimental-transform-types scripts/pr-evidence.ts
