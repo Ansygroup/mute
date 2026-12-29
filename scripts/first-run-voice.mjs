@@ -36,7 +36,13 @@ import { run } from '../desktop/scripts/release-tools.mjs';
 const phase = process.argv[2];
 assert.ok(['fresh', 'cached', 'open'].includes(phase), 'Use fresh, cached or open.');
 const mac = process.platform === 'darwin';
-assert.ok(mac || process.platform === 'win32', 'This smoke needs installed Windows or macOS Mute.');
+const linux = process.platform === 'linux';
+// One description of the first run for every platform: the Linux pipeline runs this same walk rather
+// than keeping a second click path that drifts from it.
+assert.ok(
+  mac || process.platform === 'win32' || linux,
+  'This smoke needs an installed Mute on Windows, macOS or Linux.',
+);
 const application = process.env.MUTE_APPLICATION;
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const powershell = join(
@@ -46,7 +52,11 @@ const powershell = join(
 assert.ok(application, 'Point MUTE_APPLICATION at the installed executable.');
 const port = Number(process.env.MUTE_DEBUG_PORT ?? 9237);
 const outDir = resolve(process.env.VOICE_SMOKE_OUT ?? join(tmpdir(), 'first-run-voice'));
-const appData = mac ? join(homedir(), 'Library', 'Application Support') : process.env.APPDATA;
+const appData = mac
+  ? join(homedir(), 'Library', 'Application Support')
+  : linux
+    ? (process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config'))
+    : process.env.APPDATA;
 assert.ok(appData, 'The installed app needs its regular profile root.');
 const profile = join(appData, 'Mute', 'profiles', 'local');
 const cache = join(profile, 'models', 'whisper-base-int8');
@@ -81,6 +91,11 @@ const audio = (await readFile(new URL('../tests/fixtures/audio/ar.wav', import.m
   'base64',
 );
 const appArgs = ['--autoplay-policy=no-user-gesture-required'];
+if (linux) {
+  // What a desktop session would otherwise supply: no sandbox and no GPU on a runner, and the keyring
+  // backend named so safeStorage finds the session's keyring instead of failing at startup.
+  appArgs.push('--no-sandbox', '--disable-gpu', '--password-store=gnome-libsecret');
+}
 let command = application;
 if (mac && phase === 'cached') {
   // The app's engine is a child process, so the same restriction must cover the desktop and engine.
@@ -220,7 +235,12 @@ async function quit() {
   // app failed to quit or the check failed to watch it. Both processes are spawned with no profile
   // flag and the same environment, so they take the same default directory; the line below makes
   // that a fact in the log instead of an assumption, and names the variable that would change it.
-  const request = spawn(application, ['--quit'], {
+  // The same arguments the app was launched with, because a bare --quit process on Linux aborts in
+  // Chromium's SUID sandbox helper (chrome-sandbox is not setuid root on a runner) and never asks the
+  // running app anything. On macOS the launch may be wrapped in sandbox-exec, so the command carries
+  // the flags too.
+  const quitArgs = [...appArgs, '--quit'];
+  const request = spawn(command, quitArgs, {
     env: testEnvironment,
     stdio: ['ignore', 'ignore', 'pipe'],
   });
@@ -240,7 +260,7 @@ async function quit() {
   console.log(
     `Teardown: app pid=${app.pid} application=${application} profile=${profile} ` +
       `MUTE_DESKTOP_USER_DATA=${testEnvironment.MUTE_DESKTOP_USER_DATA ?? 'unset'} ` +
-      `| ${quitPid()} argv=["--quit"] same profile, same environment`,
+      `| ${quitPid()} argv=${JSON.stringify(quitArgs)} same profile, same environment`,
   );
   const stopped = await Promise.race([
     closed.then(() => true),
@@ -364,6 +384,76 @@ try {
   // chat. It stops here on purpose: the composer was reached and the app wrote its own record that
   // the chat window opened, with no key. Everything in the else branch is voice, which has its own
   // run, so a flake there cannot turn the open check red.
+  /* The bar's stalled state, in the built app, on the frame's own surface.
+     The defect this proves: a download that stops advancing used to look exactly like one that
+     was racing, because the line carried no number it could be checked against. The way to stage
+     a stall without a slow network is to let the download start and then take the network away
+     mid-flight, which is what the app's own outbound block does. The rule is always removed in
+     the finally, and a run that cannot add it fails here rather than passing quietly. */
+  if (phase === 'stall') {
+    assert.equal(process.platform, 'win32', 'The stall frame is a Windows check.');
+    assert.ok(application, 'MUTE_APPLICATION is not set, so there is no app to block.');
+    const origin = await browser.evaluate('location.origin');
+    await browser.navigate(new URL('/talk', origin).href);
+    const hint = `(() => {
+      const line = document.querySelector('.shell > .voice .hint');
+      return line ? { text: line.textContent.trim(), tone: line.getAttribute('data-tone') } : null;
+    })()`;
+    const started = await waitFor(
+      'the bar to say how far the download has come',
+      240_000,
+      async () => {
+        const seen = await browser.evaluate(hint);
+        return Boolean(seen && /Getting the voice ready \(\d+%\)/.test(seen.text)) && seen;
+      },
+    );
+    await writeFile(join(outDir, 'stall-started.json'), JSON.stringify({ started }, null, 2));
+    const rule = `MuteVoiceStall-${process.env.GITHUB_RUN_ID ?? process.pid}-${Date.now()}`;
+    const firewall = (command) =>
+      run('powershell', ['-NoProfile', '-NonInteractive', '-Command', command]);
+    try {
+      await firewall(
+        `New-NetFirewallRule -Name '${rule}' -DisplayName '${rule}' -Direction Outbound -Action Block -Program '${application}' -Profile Any | Out-Null`,
+      );
+      // Ten seconds is the bar's own threshold; give it the threshold plus a poll before asking.
+      await delay(12_000);
+      const stopped = await browser.evaluate(hint);
+      await browser.shot('stall.png');
+      await writeFile(join(outDir, 'stall.json'), JSON.stringify({ started, stopped }, null, 2));
+      assert.ok(stopped, 'The bar was not on screen when the download was stopped.');
+      assert.match(
+        stopped.text,
+        /stopped/,
+        `The bar still claimed work after ten seconds of nothing: ${JSON.stringify(stopped)}`,
+      );
+      assert.match(
+        stopped.text,
+        /\d+%/,
+        'The stopped line does not name the percentage it stopped at.',
+      );
+      assert.equal(
+        stopped.tone,
+        'error',
+        `The stopped line is not in the error tone: ${JSON.stringify(stopped)}`,
+      );
+      console.log(`stall: ${JSON.stringify(stopped)}`);
+    } finally {
+      await firewall(`Remove-NetFirewallRule -Name '${rule}' -ErrorAction SilentlyContinue`).catch(
+        () => {},
+      );
+      // The next phase in the same run needs the model, so the download is given the network back
+      // and the time to finish before this app is quit. A run that leaves it half here would
+      // redden the phase after it for a reason that is this one's fault.
+      await waitFor('the recogniser to finish downloading', 240_000, async () => {
+        for (const file of files) {
+          const info = await stat(join(cache, file)).catch(() => null);
+          if (!info || info.size === 0) return false;
+        }
+        return true;
+      });
+    }
+  }
+
   if (phase === 'open') {
     await browser.shot('open.png');
     await writeFile(
@@ -414,6 +504,30 @@ try {
         false,
         'A public request from the app succeeded, so this run was not offline and does not prove the offline path.',
       );
+    /* Voice input is a consent gate and it is off on a fresh install, so the check turns it on
+       through the product's own route before it presses anything - not a stub, not a default.
+       Then it reloads, because the page reads the gate when it mounts, and waits for the build to
+       say it can hear. The press below is unchanged and is still the assertion: a build whose gate
+       does not open leaves the control disabled and this run goes red at the wait for it. Turning
+       the gate on and then not pressing would prove nothing, which is why both are here. */
+    const gate = await browser.evaluate(`fetch('/api/preferences', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ voiceInputEnabled: true }),
+    }).then(async (response) => ({ ok: response.ok, status: response.status, body: (await response.text()).slice(0, 200) }))`);
+    assert.equal(
+      gate.ok,
+      true,
+      `The app refused voice input being turned on: ${JSON.stringify(gate)}`,
+    );
+    await browser.reload();
+    const hearing = await waitFor('the app to say it can hear', 30_000, async () => {
+      const status = await browser.evaluate(
+        `fetch('/api/transcription/status').then((response) => response.json())`,
+      );
+      return status?.enabled === true && status;
+    });
+    await writeFile(join(outDir, `${phase}-gate.json`), JSON.stringify({ gate, hearing }, null, 2));
     const before = await browser.evaluate(currentDraft);
     await waitFor('the no-key voice control', 20_000, () =>
       browser.evaluate(`(() => {
@@ -494,6 +608,14 @@ try {
   browser?.close();
   try {
     await quit();
+  } catch (error) {
+    // The open check has already written its evidence by the time teardown runs, and a handoff that
+    // fails is a teardown fault, not that check failing: say so and stop the app instead of turning a
+    // reached chat window red. The other phases keep the hard failure, because there a live app can
+    // mean the run was measured on the wrong process.
+    if (phase !== 'open') throw error;
+    console.error(`Teardown: ${error.message} The open check's evidence stands; stopping the app.`);
+    app?.kill('SIGKILL');
   } finally {
     clearTimeout(watchdog);
   }

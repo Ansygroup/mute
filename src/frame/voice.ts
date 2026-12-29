@@ -107,7 +107,7 @@ export function voiceHold(input: {
   checked: boolean;
   available: boolean;
   statusFailed?: boolean;
-  preparing?: { progress?: number };
+  preparing?: { progress?: number; stalledMs?: number };
   sending: boolean;
   working: boolean;
   unknown?: boolean;
@@ -128,7 +128,7 @@ export function voiceCanHold(input: {
   checked: boolean;
   available: boolean;
   statusFailed?: boolean;
-  preparing?: { progress?: number };
+  preparing?: { progress?: number; stalledMs?: number };
   sending: boolean;
   working: boolean;
   unknown?: boolean;

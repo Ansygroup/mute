@@ -13,7 +13,9 @@ import { z } from 'zod';
 import { classifyVerificationReply, securityCodeIn } from '../shared/verification-code.ts';
 import { isMessageReaction } from '../shared/emoji.ts';
 import { transaction } from './transaction.ts';
+import { channelSchemaSql } from './channel-schema.ts';
 import { logFailure, logRepeatedFailure } from './failure-log.ts';
+import { undeliveredReplies, type OutboxDeliveryRow } from '../shared/channel-delivery.ts';
 import { languageText } from './communication.ts';
 import { ChannelMediaFailure, type ChannelMedia } from './channel-media.ts';
 import type { WorkAdmission } from './work-admission.ts';
@@ -353,32 +355,7 @@ export async function createChannels(pool: Pool, options: ChannelOptions) {
       ...(channel.error ? { error: channel.error } : {}),
     }));
   }
-  await pool.query(`CREATE TABLE IF NOT EXISTS channel_inbox (
-    source_id text PRIMARY KEY, provider text NOT NULL, account_id text NOT NULL, sender_id text NOT NULL,
-    thread_id text NOT NULL, text text NOT NULL, received_at timestamptz NOT NULL,
-    turn_id uuid REFERENCES turns(id), state text NOT NULL DEFAULT 'pending', created_at timestamptz NOT NULL DEFAULT now(),
-    message_id uuid, owner_id text NOT NULL, channel text
-  );
-  CREATE TABLE IF NOT EXISTS channel_outbox (
-    message_id uuid PRIMARY KEY, source_id text NOT NULL REFERENCES channel_inbox(source_id),
-    state text NOT NULL DEFAULT 'pending', provider_message_id text, reason text,
-    created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
-  );
-  ALTER TABLE channel_inbox ADD COLUMN IF NOT EXISTS provider_reply_id text;
-  ALTER TABLE channel_inbox ADD COLUMN IF NOT EXISTS attachments jsonb NOT NULL DEFAULT '[]';
-  ALTER TABLE channel_inbox ADD COLUMN IF NOT EXISTS conversation_thread_id uuid;
-  ALTER TABLE channel_inbox ADD COLUMN IF NOT EXISTS media_usage_ids text[] NOT NULL DEFAULT '{}';
-  ALTER TABLE channel_outbox ADD COLUMN IF NOT EXISTS provider_message_ids text[] NOT NULL DEFAULT '{}';
-  ALTER TABLE channel_outbox ADD COLUMN IF NOT EXISTS approval_delivery text
-    CHECK (approval_delivery IN ('buttons','written'));
-  ALTER TABLE channel_outbox ADD COLUMN IF NOT EXISTS presentation jsonb;
-  ALTER TABLE channel_outbox ADD COLUMN IF NOT EXISTS claim_id uuid;
-  ALTER TABLE channel_outbox ADD COLUMN IF NOT EXISTS live_status text;
-  CREATE INDEX IF NOT EXISTS channel_inbox_pending ON channel_inbox(state,created_at);
-  CREATE INDEX IF NOT EXISTS channel_outbox_pending ON channel_outbox(state,created_at);
-  CREATE INDEX IF NOT EXISTS channel_outbox_source ON channel_outbox(source_id);
-  CREATE INDEX IF NOT EXISTS channel_inbox_turn ON channel_inbox(turn_id);
-  CREATE INDEX IF NOT EXISTS channel_inbox_channel ON channel_inbox(owner_id,channel,state,received_at DESC)`);
+  await pool.query(channelSchemaSql);
   await pool.query(
     `UPDATE channel_outbox o SET
        state=CASE WHEN o.state='sending' THEN 'uncertain' ELSE 'pending' END,
@@ -2139,6 +2116,22 @@ export async function createChannels(pool: Pool, options: ChannelOptions) {
             [ownerId],
           )
         ).rows,
+        undelivered: undeliveredReplies(
+          (
+            await pool.query<OutboxDeliveryRow>(
+              `SELECT o.message_id,m.thread_id,o.state,o.reason,m.text
+               FROM channel_outbox o
+               JOIN channel_inbox i ON i.source_id=o.source_id AND i.owner_id=$1
+               JOIN messages m ON m.id=o.message_id AND m.owner_id=$1 AND m.hidden_at IS NULL
+               WHERE o.state='uncertain'
+                 OR (o.state='blocked' AND o.reason IN ('reply_window_closed','presentation_unavailable'))
+                 OR (o.state='pending' AND o.updated_at < now() - interval '1 minute')
+               ORDER BY o.updated_at DESC,o.message_id
+               LIMIT 20`,
+              [ownerId],
+            )
+          ).rows,
+        ),
       };
     });
     app.register(async (scope) => {

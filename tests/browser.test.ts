@@ -9451,7 +9451,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const events = event => sent.filter(item => item.event === event);
       const settings = () => events('settings_viewed').map(item => item.properties.tab);
       const tabs = () => events('tab_viewed').map(item => [item.properties.page, item.properties.tab]);
-      const sectionLabels = ['Agents', 'Skills', 'General', 'Notifications', 'Models', 'Voice & audio', 'Memory', 'Rules', 'Computer use', 'Connections', 'Privacy & data', 'About'];
+      const sectionLabels = ['General', 'Agents', 'Skills', 'Notifications', 'Models', 'Voice & audio', 'Memory', 'Rules', 'Computer use', 'Connections', 'Privacy & data', 'About'];
       try {
         await act(async () => root.render(createElement(AccountSettings, {
           account, open: true, initialTab: 'General', openRequest: 0, onOpenChange() {},
@@ -9461,7 +9461,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         const navigation = [...document.querySelectorAll('.settings-nav-item')];
         assert.deepEqual(navigation.map(item => item.textContent), sectionLabels);
         for (const item of navigation.slice(1)) await act(async () => item.click());
-        assert.deepEqual(settings(), ['general', 'skills', 'general', 'notifications', 'models', 'voice', 'memory', 'rules', 'computer', 'connections', 'privacy', 'about']);
+        assert.deepEqual(settings(), ['general', 'agents', 'skills', 'notifications', 'models', 'voice', 'memory', 'rules', 'computer', 'connections', 'privacy', 'about']);
         await act(async () => navigation.at(-1).click());
         assert.equal(settings().length, 12);
         const scroller = document.querySelector('.settings-scroll');
@@ -9473,7 +9473,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
           scroller.dispatchEvent(new Event('wheel'));
           scroller.dispatchEvent(new Event('scroll'));
         });
-        assert.equal(settings().at(-1), 'skills');
+        assert.equal(settings().at(-1), 'agents');
         const beforeDisabled = sent.length;
         consent(false);
         await act(async () => navigation[2].click());

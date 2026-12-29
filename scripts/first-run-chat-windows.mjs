@@ -61,6 +61,10 @@ mkdirSync(outDir, { recursive: true });
 const redact = (value) => String(value);
 const carries = () => false;
 const say = (line) => console.log(redact(line).slice(0, 400));
+// The check prints its own clock, so a before and after live in the job log and not only in a step's
+// duration: a slow step says which of its parts was slow, or it says nothing worth reading.
+const checkStartedAt = Date.now();
+const elapsed = () => Math.round((Date.now() - checkStartedAt) / 1000);
 // A failure is the one line the run exists to produce, so it is printed whole. `say` cuts at 400
 // Characters, and every failure this check reported was cut there: run 50929112368 lost the
 // "Regions:" and "Tail:" dump that was added to name the page, so the log looked like a check
@@ -448,11 +452,17 @@ if (!(await debuggingPortAnswers())) {
 }
 say(`the debugging port answered on ${port}`);
 
-// The page is replaced when the runtime finishes, so attaching before then takes a session that
-// Dies with the page it was opened on. Wait for the app's own word first, then attach.
-const runtime = await waitForRuntimePrepared();
-if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
-say('the app says its runtime is prepared, so its window can be walked');
+/*
+ * The press comes before the runtime wait, and that order is the point of this check.
+ *
+ * The app starts its runtime when the person asks for it (desktop/main/main.mjs, waitForFirstScreen),
+ * and on a fresh profile the only way to ask before a chat window exists is the setup document's own
+ * button. Waiting for "Local runtime prepared." first therefore waited for the thing the press was
+ * supposed to start, and the check measured its own deadlock: on the 0.10.29 release run nothing was
+ * pressed, the app waited out its 120 second fallback, prepared the runtime in 116 seconds, and only
+ * then showed a window at 262 seconds.
+ */
+say(`timing start=${elapsed()}s, the app has been launched and the check begins`);
 
 let browser;
 try {
@@ -462,12 +472,127 @@ try {
 }
 
 try {
+  // On Windows the first run is two windows, not one. The first is the setup document, which says
+  // "Mute is running on your computer" and offers exactly one control, Open Mute; the chat is a
+  // second window the app creates after that. The walk below drives onboarding inside the chat
+  // document, so on its own it presses nothing here and waits for a composer this document does not
+  // have - measured on the 0.10.29 release: 02-chat.png is that screen with Open Mute on it, and the
+  // walk expired beside it. Press the app's own button, then wait for the composer with the first
+  // run's runtime preparation allowed for, because that preparation is what the window waits on.
+  // The setup document needs a moment to render the one control it has. Waiting for it is the
+  // difference between asking in the first seconds and pressing nothing, then measuring the app's
+  // own fallback as though it were the app's speed.
+  for (let waited = 0; waited < 30_000; waited += 500) {
+    const ready = await browser
+      .evaluate(
+        `(() => {
+        const labels = ['get started', 'open mute'];
+        const controls = [...document.querySelectorAll('button, a, [role="button"]')];
+        const control = controls.find((node) =>
+          labels.includes((node.textContent || '').trim().toLowerCase()) && !node.disabled,
+        );
+        return Boolean(control) || Boolean(document.querySelector('[contenteditable="true"], .composer-circle'));
+      })()`,
+      )
+      .catch(() => false);
+    if (ready) break;
+    await wait(500);
+  }
+  /*
+   * The control that starts the computer on a fresh install is Get started, on the welcome step:
+   * desktop/ui/setup.tsx:449-462 saves the choice, moves the step to waiting and calls prepare, and
+   * the main process starts the computer on that call. Open Mute is the last screen of the setup
+   * document (setup.tsx:576) and is only there once setup has finished, so pressing it on a fresh
+   * install pressed nothing and measured the app's own fallback instead. Get started first, Open Mute
+   * second, and say which one it found.
+   */
+  const opened = await browser
+    .evaluate(
+      `(() => {
+      const labels = ['get started', 'open mute'];
+      const controls = [...document.querySelectorAll('button, a, [role="button"]')];
+      for (const wanted of labels) {
+        const control = controls.find(
+          (node) => (node.textContent || '').trim().toLowerCase() === wanted && !node.disabled,
+        );
+        if (!control) continue;
+        control.click();
+        return (control.textContent || '').trim();
+      }
+      return '';
+    })()`,
+    )
+    .catch(() => '');
+  if (opened)
+    say(`pressed ${JSON.stringify(opened)} on the setup window, which is the app's own way in`);
+  else
+    say(
+      'the setup window offered neither Get started nor Open Mute, so the app asked for itself or is already on its chat document',
+    );
+  say(`timing press=${elapsed()}s, the person's ask is in`);
+  /*
+   * The page is replaced when the runtime finishes, so the session that pressed dies with it. Wait
+   * for the app's own word, then attach to the page it leaves behind: the walk drives that one.
+   */
+  browser.close?.();
+  const runtime = await waitForRuntimePrepared();
+  if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
+  say(`timing runtime-prepared=${elapsed()}s, the app says its runtime is ready`);
+  browser = await openBrowser({ attachTo: port, outDir, redact, carries });
+
   // A fresh install opens onboarding before the thread, so the walk presses onward until the
   // Composer is on screen: the same journey the Linux check walks, on the app's own window.
   await browser.walkSteps({
     until: () => browser.composer().then(Boolean),
     timeoutMs: walkDeadlineMs,
   });
+  say(`timing composer=${elapsed()}s, the walk reached the composer`);
+  /*
+   * The setup window closes when the engine takes over, and a session attached to it dies with it:
+   * release-verify #58 logged "the onboarding root is gone" eight seconds after "Local runtime
+   * prepared" and the check read that as a composer that never appeared. Take the app's page again
+   * and give the chat its own wait before calling it a failure.
+   */
+  if (!(await browser.composer())) {
+    await browser.reattach().catch(() => {});
+    for (let attempt = 0; attempt < 300 && !(await browser.composer()); attempt += 1)
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    say(
+      'the walk ended without a composer, so the app page was taken again and the chat asked for',
+    );
+  }
+  /*
+   * The app's own window opens on /onboarding, and that is the web app's onboarding, not the setup
+   * window's steps the walk above reads: release-verify #59 re-attached correctly, then sat on
+   * http://127.0.0.1:<port>/onboarding with an empty step four times in a row because the setup
+   * window's reader cannot name these screens. Press the same controls the Linux first-run check
+   * presses, in the same order, and wait for the composer after each one.
+   */
+  /*
+   * #63 reached the app's own onboarding and stopped there: the page read "I need a key to answer"
+   * with "Connected to Free tier" under it, which is the model step with the free tier connected and
+   * its Continue button live (src/web/pages/onboarding/steps/brain.tsx:845-863 - the skip is
+   * "Continue without a model" only while nothing is connected, and the footer's own next label is
+   * "Continue", or "Start chatting" on the last step). The three presses above are the welcome
+   * steps; these are the step after them.
+   */
+  const onboardingPresses = [
+    'Get started',
+    'Skip for now',
+    'Not now',
+    'Continue',
+    'Continue without a model',
+    'Start chatting',
+  ];
+  for (let pass = 0; pass < 2 && !(await browser.composer()); pass += 1) {
+    for (const label of onboardingPresses) {
+      if (await browser.composer()) break;
+      await browser.clickText(label).catch(() => {});
+      for (let attempt = 0; attempt < 30 && !(await browser.composer()); attempt += 1)
+        await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }
+  if (await browser.composer()) say('the app walked its own onboarding to the chat');
   if (!(await browser.composer())) {
     /*
      * A packaged page that never mounts says nothing about why. The 0.10.28 run reported only "the
@@ -481,16 +606,23 @@ try {
       .evaluate(
         `(async () => {
         const root = document.getElementById('root');
+        // Not fetch: the app's own policy is default-src 'none' with no connect-src, so a fetch of
+        // its script from inside the page is refused by design and this diagnostic used to report
+        // that refusal as the page failing to load. The 0.10.29 release run printed "setup.js ->
+        // Failed to fetch" beside a screenshot of a page that had plainly rendered. What the page
+        // itself recorded is the honest answer, and reading it is not blocked.
         const scripts = [...document.querySelectorAll('script[src]')].map((node) => node.src);
-        const loaded = [];
-        for (const src of scripts) {
-          try {
-            const res = await fetch(src, { cache: 'no-store' });
-            loaded.push({ src, status: res.status, type: res.headers.get('content-type') });
-          } catch (error) {
-            loaded.push({ src, error: String(error && error.message ? error.message : error) });
-          }
-        }
+        const timings = performance.getEntriesByType('resource');
+        const loaded = scripts.map((src) => {
+          const entry = timings.find((item) => item.name === src);
+          if (!entry) return { src, timing: 'no resource timing entry' };
+          return {
+            src,
+            duration: Math.round(entry.duration),
+            transferSize: entry.transferSize,
+            status: entry.responseStatus ?? 'not reported',
+          };
+        });
         return JSON.stringify({
           url: location.href,
           hasRoot: Boolean(root),
@@ -550,7 +682,68 @@ try {
     const page = shape.page || 'nothing';
     return shape.models ? `${page} | Models section: ${shape.models}` : page;
   };
+  /*
+   * The key is registered by the workflow's own step before this script runs, so on this road the
+   * chat opens with a provider already chosen and no setup card to press: release-verify #60 failed
+   * looking for that card on a chat that did not need one.
+   *
+   * #61 then skipped the key screens on the existence of a model field while the page itself said
+   * "no model provider is set" - the field held a local model still being set up, and the turn never
+   * answered. So the question is the app's own: `configuration.llmReady`, the field
+   * src/web/pages/chat.tsx:3118 hands the composer to decide whether a send is allowed at all. It is
+   * state the app reads, not a sentence it prints.
+   */
+  const ready = () =>
+    browser
+      .evaluate(
+        `(async () => { try { const s = await (await fetch('/api/state')).json(); return Boolean(s && s.configuration && s.configuration.llmReady); } catch { return false; } })()`,
+      )
+      .catch(() => false);
+  let configured = Boolean(await ready());
+  /*
+   * #62 found the app on the local-model road - "Mute is setting up a model on this computer" - with
+   * no card to press and no provider to answer, because a packaged install prepares its own model
+   * before anything else. That road is a download and a build inside a job with its own ceiling, so
+   * a green that depends on how fast a runner downloads is a green that will flake and then be
+   * ignored. Take the provider road deliberately, the same way the Linux check does: the account's
+   * own freeTier switch, which is one PATCH (src/server/account.ts:12-20), then wait for the app to
+   * say it can answer. The local road has no first-run coverage and that gap is recorded separately.
+   */
+  if (!configured) {
+    /*
+     * This writes to the owner's account: `freeTier: true` is the switch the free-endpoint button
+     * makes, and it changes what the install answers with from then on. That is only acceptable
+     * because this check runs against a fresh, disposable install - release-verify installs the app
+     * on a runner and throws it away. Anything else that runs this file must decide that for itself,
+     * which is why the switch is named here and said out loud in the log rather than being a quiet
+     * side effect of the walk.
+     */
+    say(
+      'first run: flipping the account to the free tier (freeTier: true), which is safe only on a disposable install',
+    );
+    const patched = await browser.patchAccount({ freeTier: true }).catch(() => false);
+    if (patched) {
+      say(
+        'first run: the app was on the local-model road, so the account was put on the provider road',
+      );
+      await browser.reload();
+      for (let attempt = 0; attempt < 120 && !configured; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        configured = Boolean(await ready());
+      }
+    }
+  }
+  if (configured) say('first run: the app reports llmReady, so the key screens are skipped');
+  const keyScreens = new Set([
+    'the key screen opens Settings > Models',
+    'Settings > Models offers a connection',
+    'the provider list offers Google Gemini',
+    'the key form takes the key',
+    'the app accepts the key',
+    'the app offers a model to choose',
+  ]);
   const step = async (name, run) => {
+    if (configured && keyScreens.has(name)) return say(`first run: skipped "${name}"`);
     try {
       return await run();
     } catch (error) {
@@ -561,6 +754,12 @@ try {
   // The screen is found by the control, not by its sentence: the copy on it changed once already and
   // The check then failed on wording rather than on behaviour. The test id is on the button that
   // Opens Settings > Models; the two labels stay as a fallback for a build that predates it.
+  //
+  // And when there is no card there is still a way in, so the check walks it instead of failing:
+  // the rail's gear is named Settings and the section inside Settings is named Models. Both are
+  // accessible names a person would say out loud, not internal ids - measured on the 0.10.30
+  // release, where the card is correctly absent (a local road that has not given up reports ready)
+  // and the only route to a key is the gear.
   await step('the key screen opens Settings > Models', async () => {
     let openedFrom = '';
     try {
@@ -575,9 +774,16 @@ try {
         break;
       } catch {}
     }
+    if (!openedFrom) {
+      try {
+        await browser.clickText('Settings');
+        await browser.clickText('Models');
+        openedFrom = 'the Settings control in the rail, then Models';
+      } catch {}
+    }
     if (!openedFrom)
       throw new Error(
-        'no control with data-testid="model-setup-action" and no control labelled "Add a key", "Connect a key" or "Open Settings > Models" on the screen',
+        'no control with data-testid="model-setup-action", none labelled "Add a key", "Connect a key" or "Open Settings > Models", and no control named "Settings" that opens a section named "Models"',
       );
     say(`first run: opened Settings > Models from ${openedFrom}`);
   });
@@ -818,25 +1024,51 @@ try {
   let reply = '';
   let lastCapture = Date.now();
   let runningShots = 0;
-  while (Date.now() - started < replyDeadlineMs && !reply) {
-    await wait(2000);
-    const latest = await browser.evaluate(
-      "(() => { const bubbles = [...document.querySelectorAll('.message-assistant')]; const last = bubbles.at(-1); return last ? last.innerText.trim() : ''; })()",
-    );
-    // A bubble that says the turn has started is not an answer either: the frame from run
-    // 51602321161 shows "Chasing a hunch... Got your message. Starting now." and that is the app
-    // talking about the work, not the work. Keep waiting through it.
-    const stillStarting = /^(Chasing a hunch|Got your message\. Starting now\.)/i.test(
-      latest ?? '',
-    );
-    reply = latest && latest !== baselineReply && !stillStarting ? latest : '';
-    // A turn is a few seconds to a few minutes; one frame every four seconds while it works is
-    // enough to show the rail filling and a step appearing, and it stays inside the run's budget.
-    if (capture && !reply && runningShots < 30 && Date.now() - lastCapture >= 4000) {
-      lastCapture = Date.now();
-      runningShots += 1;
-      await snapshot('running');
+  const readReply = async () => {
+    const startedAt = Date.now();
+    while (Date.now() - startedAt < replyDeadlineMs && !reply) {
+      await wait(2000);
+      const latest = await browser.evaluate(
+        "(() => { const bubbles = [...document.querySelectorAll('.message-assistant')]; const last = bubbles.at(-1); return last ? last.innerText.trim() : ''; })()",
+      );
+      // A bubble that says the turn has started is not an answer either: the frame from run
+      // 51602321161 shows "Chasing a hunch... Got your message. Starting now." and that is the app
+      // talking about the work, not the work. Keep waiting through it.
+      const stillStarting = /^(Chasing a hunch|Got your message\. Starting now\.)/i.test(
+        latest ?? '',
+      );
+      reply = latest && latest !== baselineReply && !stillStarting ? latest : '';
+      // A turn is a few seconds to a few minutes; one frame every four seconds while it works is
+      // enough to show the rail filling and a step appearing, and it stays inside the run's budget.
+      if (capture && !reply && runningShots < 30 && Date.now() - lastCapture >= 4000) {
+        lastCapture = Date.now();
+        runningShots += 1;
+        await snapshot('running');
+      }
     }
+  };
+  await readReply();
+  /*
+   * The shared free tier on a runner is rate-limited, and the app says so plainly rather than
+   * pretending. A retry the app made on its own would change what a person sees and would hide
+   * provider trouble, which is the opposite of what this app is for, so the app does not retry - the
+   * check does, once. It decides from the turn's own record: the failure kind the app puts on the
+   * reply's streamId (`model-failure:`), never from the sentence, which is copy and copy changes.
+   * Anything else the turn says is a failure the check reports.
+   */
+  const failedAtProvider = String(
+    await browser
+      .evaluate(
+        `(async () => { try { const s = await (await fetch('/api/state')).json(); const m = [...((s && s.messages) || [])].reverse().find((one) => one.role === 'assistant'); return String((m && m.streamId) || ''); } catch { return ''; } })()`,
+      )
+      .catch(() => ''),
+  ).startsWith('model-failure:');
+  if (reply && failedAtProvider) {
+    say('first run: the turn failed at the provider, so the check resends once');
+    reply = '';
+    await browser.typeMessage(prompt);
+    await browser.submitMessage();
+    await readReply();
   }
   if (capture) {
     await snapshot('finished');
