@@ -22,7 +22,7 @@ on:
         required: false
         type: string
       declarations:
-        description: brief (what the product ships), wording (the same tools in the person's words), lean (cut down), both (brief then wording), or all three.
+        description: brief (what the product ships), wording (the same tools in the person's words), lean (cut down), product (the tools the product would declare with its own budget and cap, the rest behind mute_tool_search), first8 (the eight a first turn would declare if the choice were made well), both (brief then wording), all, or shapes (brief then product then first8).
         required: false
         type: string
         default: brief

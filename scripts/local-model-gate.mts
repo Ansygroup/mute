@@ -20,9 +20,7 @@ import {
   localModelPort,
 } from '../src/providers/local-model/registry.ts';
 import { systemPrompt } from '../src/runtime/prompt.ts';
-import { toolDefinitions } from '../src/runtime/tools.ts';
-import { briefDeclaration } from '../src/shared/tool-declaration.ts';
-import { comparisonTable, runEvalSets } from './lib/local-model-eval.mts';
+import { comparisonTable, routeLabel, runEvalSets } from './lib/local-model-eval.mts';
 import { declarationSets, declarationSizes } from './lib/local-model-sets.mts';
 
 // `--declarations both` measures the same cases twice, once with the catalogue a free-tier turn
@@ -53,7 +51,7 @@ try {
     baseUrl: `http://127.0.0.1:${localModelPort}/v1`,
     model: localModelId,
     system,
-    sets: sets.map((set) => ({ name: set.kind, tools: set.tools })),
+    sets: sets.map((set) => ({ name: set.kind, tools: set.tools, behind: set.behind })),
   });
   if (reports.length > 1) {
     console.log(comparisonTable(reports));
@@ -71,9 +69,7 @@ try {
   );
   for (const result of report.results) {
     console.log(
-      `${result.ok ? 'ok  ' : 'FAIL'} ${String(result.ms).padStart(7)} ms ${result.expected.padEnd(14)} ${
-        result.ok ? (result.returned ?? 'no tool') : result.problem
-      }`,
+      `${result.ok ? 'ok  ' : 'FAIL'} ${String(result.ms).padStart(7)} ms ${result.expected.padEnd(14)} ${routeLabel(result)}`,
     );
     if (!result.ok && result.said) console.log(`     it said: ${result.said.slice(0, 200)}`);
   }

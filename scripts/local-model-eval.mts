@@ -16,7 +16,7 @@ import {
   localModelId,
   localModelPort,
 } from '../src/providers/local-model/registry.ts';
-import { comparisonTable, runEval, runEvalSets } from './lib/local-model-eval.mts';
+import { comparisonTable, routeLabel, runEval, runEvalSets } from './lib/local-model-eval.mts';
 import { declarationSets, declarationSizes } from './lib/local-model-sets.mts';
 
 const args = process.argv.slice(2);
@@ -44,7 +44,7 @@ const reports = await runEvalSets({
   baseUrl,
   model,
   system,
-  sets: sets.map((set) => ({ name: set.kind, tools: set.tools })),
+  sets: sets.map((set) => ({ name: set.kind, tools: set.tools, behind: set.behind })),
 });
 
 console.log(`endpoint ${baseUrl}  model ${model}`);
@@ -68,9 +68,8 @@ if (report.promptTokens > localModelContextTokens / 2)
   );
 for (const result of report.results) {
   const status = result.ok ? 'ok  ' : 'FAIL';
-  const detail = result.ok ? (result.returned ?? 'no tool') : result.problem;
   console.log(
-    `${status} ${String(result.ms).padStart(6)} ms  ${result.expected.padEnd(14)} ${detail}`,
+    `${status} ${String(result.ms).padStart(6)} ms  ${result.expected.padEnd(14)} ${routeLabel(result)}`,
   );
   if (!result.ok && result.said) console.log(`     it said: ${result.said.slice(0, 200)}`);
 }

@@ -5,6 +5,13 @@
 // Against the server Mute installed, against a server the owner already runs, and against a stub in
 // The tests. Nothing here decides whether a model is good enough; it reports what each case returned
 // So the answer is a table rather than an impression.
+//
+// A set can hide part of the catalogue behind `mute_tool_search`, which is what the product does
+// when a request cannot afford every declaration. When it does, a case may take two turns: the
+// model searches, the search result is handed back as a tool message, and the tool it asked for is
+// declared on the next request. The table reports that as `searched`, with the turns it cost,
+// separately from a call it made on the first turn - a pass that cost an extra round trip is a
+// different answer from a pass that did not, and counting them together hides the difference.
 
 export interface EvalTool {
   name: string;
@@ -38,6 +45,27 @@ export const evalCases: readonly EvalCase[] = [
   { ask: 'What is 17 times 24?', tool: '' },
 ];
 
+/** The name the product uses for the tool that loads a tool the request did not declare. */
+export const searchToolName = 'mute_tool_search';
+
+/**
+ * The declaration of the search tool itself, in the words the product uses for it.
+ *
+ * A set that hides tools declares this one instead, so the search is always reachable. Its text is
+ * part of what the model reads, so it is written to say what the search is for and when to use it
+ * rather than what it returns.
+ */
+export const searchTool: EvalTool = {
+  name: searchToolName,
+  description:
+    'Load a tool that is not declared on this request. Give it the words for what the owner wants to do and it returns the tools that do it; then call the tool it returned. Use it before saying something cannot be done.',
+  parameters: {
+    type: 'object',
+    properties: { query: { type: 'string' } },
+    required: ['query'],
+  },
+};
+
 export interface EvalOptions {
   baseUrl: string;
   model: string;
@@ -47,7 +75,14 @@ export interface EvalOptions {
   fetch?: typeof fetch;
   signal?: AbortSignal;
   timeoutMs?: number;
+  /** Tools this set does not declare: reachable only through the search call. */
+  behind?: readonly EvalTool[];
+  /** How many searches one case may take before it is judged on what it has. */
+  searchesAllowed?: number;
 }
+
+/** How a case got to its answer, which is half of what a tool-count table means. */
+export type EvalRoute = 'direct' | 'searched' | 'none';
 
 export interface EvalResult {
   ask: string;
@@ -56,6 +91,9 @@ export interface EvalResult {
   ok: boolean;
   problem?: string;
   ms: number;
+  /** Requests this case cost: one for a direct call, two when it searched first. */
+  turns: number;
+  route: EvalRoute;
   /** The answer's own words, when it answered without a tool call. */
   said?: string;
 }
@@ -69,17 +107,27 @@ export interface EvalReport {
   promptTokens: number;
 }
 
+type ChatMessage =
+  | { role: 'system' | 'user'; content: string }
+  | {
+      role: 'assistant';
+      content: string;
+      tool_calls: Array<{ id: string; type: 'function'; function: { name: string; arguments: string } }>;
+    }
+  | { role: 'tool'; tool_call_id: string; content: string };
+
 export function evalBody(options: {
   model: string;
   tools: readonly EvalTool[];
   system: string;
   ask: string;
+  messages?: readonly ChatMessage[];
 }): Record<string, unknown> {
   return {
     model: options.model,
     temperature: 0,
     stream: false,
-    messages: [
+    messages: options.messages ?? [
       { role: 'system', content: options.system },
       { role: 'user', content: options.ask },
     ],
@@ -88,6 +136,99 @@ export function evalBody(options: {
       function: { name: tool.name, description: tool.description, parameters: tool.parameters },
     })),
   };
+}
+
+/** Words that carry no capability, so a search on them must not decide which tool comes back. */
+const searchStopWords = new Set([
+  'the',
+  'and',
+  'for',
+  'with',
+  'that',
+  'this',
+  'you',
+  'your',
+  'from',
+  'what',
+  'when',
+  'into',
+  'about',
+  'them',
+  'they',
+  'there',
+  'here',
+  'have',
+  'has',
+  'are',
+  'was',
+  'were',
+  'will',
+  'would',
+  'can',
+  'could',
+  'should',
+  'one',
+  'two',
+  'out',
+  'use',
+  'using',
+  'its',
+  'it',
+  'my',
+  'me',
+  'to',
+  'in',
+  'on',
+  'of',
+  'a',
+  'an',
+  'is',
+  'i',
+  'some',
+  'something',
+  'anything',
+]);
+
+/**
+ * What the search returns for a query: the tools whose name or description carries the words.
+ *
+ * A name match outranks a description match, because the words a person uses for an act are more
+ * often in the tool's own name than in its prose. This is the stand-in the eval can run without a
+ * session: the product's own search reads the same declarations plus the guidance behind them.
+ */
+export function searchCatalogue(
+  query: string,
+  catalogue: readonly EvalTool[],
+  limit = 5,
+): EvalTool[] {
+  const words = [...new Set(query.toLowerCase().split(/[^a-z0-9_]+/))]
+    .filter((word) => word.length >= 3 && !searchStopWords.has(word));
+  if (!words.length) return [];
+  const scored = catalogue.map((tool) => {
+    const name = tool.name.toLowerCase();
+    const text = `${name} ${tool.description ?? ''}`.toLowerCase();
+    let score = 0;
+    for (const word of words) {
+      if (name === word) score += 6;
+      else if (name.includes(word)) score += 4;
+      if (text.includes(word)) score += 2;
+    }
+    return { tool, score };
+  });
+  return scored
+    .filter((entry) => entry.score > 0)
+    .sort((left, right) => right.score - left.score || left.tool.name.localeCompare(right.tool.name))
+    .slice(0, limit)
+    .map((entry) => entry.tool);
+}
+
+/** What the model is told it got back: the names it may now call, and what each one is for. */
+export function searchResultText(found: readonly EvalTool[]): string {
+  if (!found.length) return 'No tool matched those words.';
+  return [
+    `Loaded: ${found.map((tool) => tool.name).join(', ')}.`,
+    ...found.map((tool) => `${tool.name}: ${tool.description ?? ''}`),
+  ].join('\n');
 }
 
 function requiredOf(tool: EvalTool | undefined): string[] {
@@ -152,18 +293,33 @@ export interface SetReport {
  * except the declarations is held still: same process, same loaded model, same case order.
  */
 export async function runEvalSets(
-  options: Omit<EvalOptions, 'tools'> & { sets: readonly { name: string; tools: EvalTool[] }[] },
+  options: Omit<EvalOptions, 'tools'> & {
+    sets: readonly { name: string; tools: EvalTool[]; behind?: EvalTool[] }[];
+  },
 ): Promise<SetReport[]> {
   const reports: SetReport[] = [];
   for (const set of options.sets) {
-    reports.push({ name: set.name, report: await runEval({ ...options, tools: set.tools }) });
+    reports.push({
+      name: set.name,
+      report: await runEval({ ...options, tools: set.tools, behind: set.behind ?? [] }),
+    });
   }
   return reports;
+}
+
+/** How one case's verdict reads in a table cell: the verdict, the route and what it cost. */
+export function routeLabel(result: EvalResult): string {
+  const cost = `${result.turns} turn${result.turns === 1 ? '' : 's'}`;
+  if (result.ok) return `${result.route}, ${cost}`;
+  return result.problem ?? 'failed';
 }
 
 /**
  * The comparison as text: one row per case, one column per set, and the prompt size of each set
  * above it, because the size is half of what the table means.
+ *
+ * No set is summarized into one number anywhere: every count here sits beside the per-case list it
+ * came from, because a table whose headline is "5 of 8" is a table that hides which five.
  */
 export function comparisonTable(reports: readonly SetReport[]): string {
   const lines: string[] = [];
@@ -184,7 +340,7 @@ export function comparisonTable(reports: readonly SetReport[]): string {
       const result = entry.report.results[index];
       if (!result) return `${entry.name}: (no case)`;
       const verdict = result.ok ? 'ok  ' : 'FAIL';
-      return `${verdict} ${result.ok ? (result.returned ?? 'no tool') : (result.returned ?? result.problem ?? '')}`;
+      return `${verdict} ${routeLabel(result)}`;
     });
     const expected = reports[0].report.results[index].expected.padEnd(width);
     lines.push(`${expected}  ${cells.join('   |   ')}`);
@@ -203,37 +359,109 @@ export function comparisonTable(reports: readonly SetReport[]): string {
 export async function runEval(options: EvalOptions): Promise<EvalReport> {
   const request = options.fetch ?? fetch;
   const cases = options.cases ?? evalCases;
+  const behind = options.behind ?? [];
+  const searchesAllowed = options.searchesAllowed ?? 2;
   const results: EvalResult[] = [];
   let promptChars = 0;
   for (const testCase of cases) {
-    const body = evalBody({
-      model: options.model,
-      tools: options.tools,
-      system: options.system,
-      ask: testCase.ask,
-    });
-    promptChars = JSON.stringify(body).length;
     const started = Date.now();
-    let judged: { ok: boolean; returned?: string; problem?: string; said?: string };
-    try {
-      const response = await request(`${options.baseUrl.replace(/\/$/, '')}/chat/completions`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: options.signal ?? AbortSignal.timeout(options.timeoutMs ?? 300_000),
+    const messages: ChatMessage[] = [
+      { role: 'system', content: options.system },
+      { role: 'user', content: testCase.ask },
+    ];
+    const declared: EvalTool[] = [...options.tools];
+    let turns = 0;
+    let searched = 0;
+    let judged: { ok: boolean; returned?: string; problem?: string; said?: string } = {
+      ok: false,
+      problem: 'the case ended without an answer',
+    };
+    for (;;) {
+      turns += 1;
+      const body = evalBody({
+        model: options.model,
+        tools: declared,
+        system: options.system,
+        ask: testCase.ask,
+        messages,
       });
-      if (!response.ok) {
-        judged = { ok: false, problem: `HTTP ${response.status} from ${options.baseUrl}` };
-      } else {
-        judged = judge(testCase, await response.json(), options.tools);
+      // The size a table prints is the request a case starts from, not the one a search grew it
+      // into: that first request is the number the sets are being compared on.
+      if (turns === 1) promptChars = JSON.stringify(body).length;
+      let answer: unknown;
+      try {
+        const response = await request(`${options.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+          signal: options.signal ?? AbortSignal.timeout(options.timeoutMs ?? 300_000),
+        });
+        if (!response.ok) {
+          judged = { ok: false, problem: `HTTP ${response.status} from ${options.baseUrl}` };
+          break;
+        }
+        answer = await response.json();
+      } catch (error) {
+        judged = { ok: false, problem: error instanceof Error ? error.message : String(error) };
+        break;
       }
-    } catch (error) {
-      judged = { ok: false, problem: error instanceof Error ? error.message : String(error) };
+      const message = (
+        answer as {
+          choices?: Array<{
+            message?: {
+              content?: string;
+              tool_calls?: Array<{
+                id?: string;
+                function?: { name?: string; arguments?: string };
+              }>;
+            };
+          }>;
+        }
+      )?.choices?.[0]?.message;
+      const call = message?.tool_calls?.[0];
+      // A search is not an answer: it is a request for the tool that answers. It is only followed
+      // when this set actually hides something, so a set that declares everything never pays for
+      // a turn it did not need.
+      if (call?.function?.name === searchToolName && behind.length && searched < searchesAllowed) {
+        searched += 1;
+        const raw = call.function.arguments ?? '{}';
+        let query = '';
+        try {
+          const parsed = JSON.parse(raw) as { query?: unknown };
+          query = typeof parsed.query === 'string' ? parsed.query : '';
+        } catch {
+          query = raw;
+        }
+        const found = searchCatalogue(query, behind);
+        for (const tool of found)
+          if (!declared.some((entry) => entry.name === tool.name)) declared.push(tool);
+        messages.push({
+          role: 'assistant',
+          content: typeof message?.content === 'string' ? message.content : '',
+          tool_calls: [
+            {
+              id: call.id ?? `call_${searched}`,
+              type: 'function',
+              function: { name: searchToolName, arguments: raw },
+            },
+          ],
+        });
+        messages.push({
+          role: 'tool',
+          tool_call_id: call.id ?? `call_${searched}`,
+          content: searchResultText(found),
+        });
+        continue;
+      }
+      judged = judge(testCase, answer, declared);
+      break;
     }
     results.push({
       ask: testCase.ask,
       expected: testCase.tool || '(no tool)',
       ms: Date.now() - started,
+      turns,
+      route: searched ? 'searched' : judged.returned ? 'direct' : 'none',
       ...judged,
     });
   }
