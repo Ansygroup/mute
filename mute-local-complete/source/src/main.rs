@@ -1816,6 +1816,27 @@ fn handle_conn(mut stream: TcpStream, shared: &Mutex<(Engine, AppState, Experts)
             state.save();
         }
         respond(&mut stream, 200, "application/json", state.to_json().as_bytes());
+    } else if method == "GET" && clean_path == "/api/skills/repo/status" {
+        // Zero repo skills: local repository map + compressed context
+        // pack. Local directories only; nothing uploaded or executed.
+        respond(&mut stream, 200, "application/json; charset=utf-8",
+            engine::repo::status_json().as_bytes());
+    } else if method == "POST" && (clean_path == "/api/skills/repo-map"
+        || clean_path == "/api/skills/context-pack") {
+        let path = json_string_field(&body_text, "path").unwrap_or_default();
+        let query = json_string_field(&body_text, "query")
+            .or_else(|| json_string_field(&body_text, "text")).unwrap_or_default();
+        let budget = json_u64(&body_text, "budget").unwrap_or(12000);
+        let res = if clean_path.ends_with("repo-map") {
+            engine::repo::repo_map(path.trim())
+        } else {
+            engine::repo::context_pack(path.trim(), query.trim(), budget)
+        };
+        match res {
+            Ok(json) => respond(&mut stream, 200, "application/json; charset=utf-8", json.as_bytes()),
+            Err(e) => respond(&mut stream, 400, "application/json; charset=utf-8",
+                format!("{{\"error\":{}}}", js(&e)).as_bytes()),
+        }
     } else {
         respond(&mut stream, 400, "application/json", b"{\"error\":\"not found\"}");
     }
