@@ -649,10 +649,32 @@ async function removeUnmountedRuntimes(assets) {
 
 export async function removeStaleImages(runDocker, runGuest, manifest) {
   const keep = new Set(manifest.images.map((item) => item.id));
+  // Only images this manifest owns may be removed: a tag in one of the
+  // manifest repositories, under an id the manifest no longer names. Any
+  // other image in the guest daemon - a person's, another tool's, or an
+  // untagged layer whose owner cannot be proved - is left alone.
+  const owned = new Set(
+    manifest.images.map((item) => String(item.reference || '').replace(/:[^:/]+$/, '')),
+  );
   const images = new Set(
     (await runDocker(['image', 'ls', '--quiet', '--no-trunc'])).split('\n').filter(Boolean),
   );
-  const stale = [...images].filter((id) => !keep.has(id));
+  const stale = [];
+  for (const id of images) {
+    if (keep.has(id)) continue;
+    const tags = await runDocker([
+      'image',
+      'inspect',
+      '--format',
+      '{{range .RepoTags}}{{.}}\n{{end}}',
+      id,
+    ]).catch(() => '');
+    const ownedHere = tags
+      .split('\n')
+      .filter(Boolean)
+      .some((tag) => owned.has(tag.replace(/:[^:/]+$/, '')));
+    if (ownedHere) stale.push(id);
+  }
   for (const id of stale) await runDocker(['image', 'rm', id]).catch(() => {});
   if (stale.length) await runGuest('fstrim / || true\n').catch(() => {});
   return stale;
@@ -1144,12 +1166,10 @@ exec "$docker" "$@"
       if (error.code !== 'MUTE_CONTAINER_STOPPED') throw error;
       status('starting', 'Repairing your private computer…', 'workspace');
       await runDocker(['rm', '--force', names.workspace, names.browser]);
-      const damaged = new Set(
-        (await runDocker(['image', 'ls', '--quiet', '--no-trunc']))
-          .split('\n')
-          .filter((id) => id && id !== image('postgres')),
-      );
-      if (damaged.size) await runDocker(['image', 'rm', '--force', ...damaged]);
+      // Repair removes only the two manifest images it is about to reload,
+      // never every other image that happens to share the guest daemon.
+      const damaged = [image('workspace'), image('browser')].filter(Boolean);
+      if (damaged.length) await runDocker(['image', 'rm', '--force', ...damaged]);
       loadImage('workspace');
       loadImage('browser');
       await startContainers();
@@ -1217,12 +1237,17 @@ export async function stopRuntime(options) {
 
 export async function removeProfile(options) {
   const dataRoot = resolve(options.dataRoot || options.root);
+  if (dataRoot === resolve('/') || dataRoot === resolve(homedir()))
+    throw new Error('Refusing to remove a profile at a system or home directory.');
   if (process.platform === 'win32') {
     const { removeWindowsComputer } = await import('./windows.mjs');
     await removeWindowsComputer(dataRoot);
     return rm(dataRoot, { recursive: true, force: true });
   }
-  await rm(dataRoot, { recursive: true, force: true });
+  // The virtual machine goes first and the profile last: deleting the
+  // profile first would destroy the state that names the machine, and a
+  // failure after that would leave an orphaned disk with nothing pointing
+  // at it. If the machine cannot be deleted, the profile stays for a retry.
   const homes = join(homedir(), '.nod-desktop');
   const limaHome = join(homes, createHash('sha256').update(dataRoot).digest('hex').slice(0, 12));
   const assets = await findRuntimeAssets({
@@ -1232,6 +1257,10 @@ export async function removeProfile(options) {
     () => true,
     () => false,
   );
+  if (exists && !assets)
+    throw new Error(
+      'The private computer for this profile still exists but its runtime is missing, so nothing was deleted. Reinstall this build and try again.',
+    );
   if (assets && exists)
     await execute(join(assets, 'lima/bin/limactl'), ['delete', '--force', 'nod'], {
       env: {
@@ -1243,6 +1272,7 @@ export async function removeProfile(options) {
     });
   await rm(limaHome, { recursive: true, force: true });
   await rmdir(homes).catch(() => {});
+  await rm(dataRoot, { recursive: true, force: true });
 }
 
 async function stopComputer(options) {

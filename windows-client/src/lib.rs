@@ -51,6 +51,11 @@ pub fn handle(request: &Value) -> Option<Value> {
 /// One request in, one reply out, answered from the session manager the process owns.
 pub fn handle_with(sessions: &mut Sessions, request: &Value) -> Option<Value> {
     let id = request.get("id").cloned();
+    // A notification (no id) is never executed: it must not stop, resume or
+    // otherwise change a session silently, with no reply to show for it.
+    let Some(id) = id else {
+        return None;
+    };
     let method = request.get("method").and_then(Value::as_str).unwrap_or("");
     let outcome = match method {
         "initialize" => Ok(json!({
@@ -65,7 +70,6 @@ pub fn handle_with(sessions: &mut Sessions, request: &Value) -> Option<Value> {
             "message": format!("Method not found: {other}"),
         })),
     };
-    let id = id?;
     Some(match outcome {
         Ok(result) => json!({ "jsonrpc": "2.0", "id": id, "result": result }),
         Err(error) => json!({ "jsonrpc": "2.0", "id": id, "error": error }),
@@ -93,7 +97,7 @@ fn describe(name: &str) -> &'static str {
         "overlay_annotate" => "Draw numbered boxes on the last observation so an action can name a box instead of a point.",
         "session_status" => "Say whether a session is live and what it holds.",
         "session_resume" => "Re-attach to a session after a pause.",
-        "session_stop" => "Stop the session. Idempotent, and escalates to a kill after two seconds.",
+        "session_stop" => "Stop the session. Idempotent: stopping a stopped session is not an error.",
         _ => "",
     }
 }
@@ -121,6 +125,18 @@ fn schema(name: &str) -> Value {
             "type": "object",
             "properties": { "observation": { "type": "string" } },
             "required": ["observation"],
+        }),
+        // The session tools read arguments.id, so the schema must say so:
+        // without it the caller cannot know to pass an id, and resume/stop
+        // could only ever answer that there is no such session.
+        "session_status" => json!({
+            "type": "object",
+            "properties": { "id": { "type": "string" } },
+        }),
+        "session_resume" | "session_stop" => json!({
+            "type": "object",
+            "properties": { "id": { "type": "string" } },
+            "required": ["id"],
         }),
         _ => json!({ "type": "object", "properties": {} }),
     }

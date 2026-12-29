@@ -96,3 +96,48 @@ fn a_known_tool_says_plainly_that_this_build_does_not_do_it_yet() {
         .expect("text")
         .contains("not implemented in this build"));
 }
+
+#[test]
+fn session_tools_declare_the_id_they_read() {
+    let answer = reply(json!({"jsonrpc": "2.0", "id": 10, "method": "tools/list"}));
+    let tools = answer["result"]["tools"].as_array().expect("tools");
+    let schema = |name: &str| {
+        tools
+            .iter()
+            .find(|tool| tool["name"] == name)
+            .unwrap_or_else(|| panic!("{name} is offered"))["inputSchema"]
+            .clone()
+    };
+    for name in ["session_status", "session_resume", "session_stop"] {
+        assert_eq!(
+            schema(name)["properties"]["id"]["type"], "string",
+            "{name} reads arguments.id, so its schema must declare it"
+        );
+    }
+    for name in ["session_resume", "session_stop"] {
+        assert_eq!(schema(name)["required"], json!(["id"]), "{name} cannot act without an id");
+    }
+}
+
+#[test]
+fn a_notification_tool_call_changes_nothing() {
+    use mute_windows_hand::handle_with;
+    use mute_windows_hand::session::{Sessions, State};
+
+    let mut sessions = Sessions::new();
+    sessions.start("task-1", "read the screen").expect("starts");
+    let reply = handle_with(
+        &mut sessions,
+        &json!({
+            "jsonrpc": "2.0",
+            "method": "tools/call",
+            "params": {"name": "session_stop", "arguments": {"id": "task-1"}},
+        }),
+    );
+    assert!(reply.is_none(), "a notification gets no reply");
+    assert_eq!(
+        sessions.get("task-1").expect("still there").state,
+        State::Starting,
+        "a notification must not stop a session silently"
+    );
+}
