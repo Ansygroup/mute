@@ -1,5 +1,9 @@
 export function isPublicIpv4Address(address: string): boolean {
-  const octets = address.split('.').map(Number);
+  const parts = address.split('.');
+  // Number('') is 0 and Number('0x7f') is 127: only plain decimal octets count,
+  // and a leading zero is refused because some parsers read it as octal.
+  if (!parts.every((part) => /^(0|[1-9]\d*)$/.test(part))) return false;
+  const octets = parts.map(Number);
   if (
     octets.length !== 4 ||
     octets.some((part) => !Number.isInteger(part) || part < 0 || part > 255)
