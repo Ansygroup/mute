@@ -72,6 +72,20 @@ export const requiredFiles = [
   'docs/upstream.md',
 ];
 
+/*
+ * The occurrences that are kept on purpose, and are not old-name occurrences at all.
+ *
+ * `nod-postgres-<identity>` is the Postgres volume name. It is left literally as it was so an
+ * existing install finds the database it already has: renaming it would mount a volume that does not
+ * exist, docker would create it empty, and Mute would open on a fresh database with no error and no
+ * crash. The owner's history is the cost, so the name stays - which means it is not something a
+ * rename batch should be measured against, and the ceiling must not be propped up by it.
+ *
+ * Each literal is masked with the same number of characters before counting, so line and column
+ * positions in everything else are unchanged.
+ */
+export const keptLiterals = ['nod-postgres-'];
+
 const binarySniffBytes = 8000;
 
 /** Every match of `source` in `text`, counted left to right without overlaps. */
@@ -136,7 +150,11 @@ export function measure({ root = repositoryRoot(), depth = 2 } = {}) {
 
     const starts = lineStarts(text);
     let found = 0;
-    for (const match of text.matchAll(new RegExp(oldNameSource, 'gi'))) {
+    const scrubbed = keptLiterals.reduce(
+      (held, literal) => held.split(literal).join('#'.repeat(literal.length)),
+      text,
+    );
+    for (const match of scrubbed.matchAll(new RegExp(oldNameSource, 'gi'))) {
       actionAt.lastIndex = match.index;
       const category = requiredFiles.includes(file)
         ? 'required'
