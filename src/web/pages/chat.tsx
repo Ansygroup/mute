@@ -38,7 +38,7 @@ import { describeModelFailure } from '../../shared/model-quota';
 import { blockedSendNotice } from '../../shared/composer-notice';
 import { modelNotice, modelSetupCard } from '../../shared/model-notice';
 import { heldTurnOf } from '../../shared/model-hold';
-import { sendGate } from '../../shared/send-gate';
+import { createPressGate, sendGate } from '../../shared/send-gate';
 import type { ModelsResponse } from '../../shared/models';
 import { appPages } from '../../shared/app-links';
 import { choiceAnswerText, type QuestionAnswer } from '../../shared/answer-choices';
@@ -520,6 +520,10 @@ export function Chat({
     setReplyNotice('');
   }
   const [sending, setSending] = useState(false);
+  // One press at a time, held from the moment the composer's send lands until it sends or refuses.
+  // `sending` cannot do this job: it is not set until the message is on screen, which is after a
+  // greeting or a restart has been waited for.
+  const pressOnce = useRef(createPressGate()).current;
   const [error, setError] = useState('');
   const [recovering, setRecovering] = useState(false);
   const [recovered, setRecovered] = useState<string>();
@@ -3173,7 +3177,31 @@ export function Chat({
                     setReplyTo(null);
                   }}
                   onSend={(value, attachments, recording, displayText) =>
-                    send(value, attachments, replyTo, undefined, recording, undefined, displayText)
+                    /*
+                     * Two presses during a greeting used to be two waits and two sends: the gate
+                     * allows a wait, and nothing held the press while it waited. The guard holds
+                     * it, and `sending` goes up here so the person sees the wait instead of a
+                     * button that looks live and does nothing.
+                     */
+                    pressOnce(
+                      async () => {
+                        setSending(true);
+                        try {
+                          return await send(
+                            value,
+                            attachments,
+                            replyTo,
+                            undefined,
+                            recording,
+                            undefined,
+                            displayText,
+                          );
+                        } finally {
+                          setSending(false);
+                        }
+                      },
+                      { sent: false, restoreText: true },
+                    )
                   }
                   onStop={
                     working ||

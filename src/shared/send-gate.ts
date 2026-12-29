@@ -32,3 +32,24 @@ export function sendGate(input: {
   if (input.welcoming || input.recovering) return 'wait';
   return 'send';
 }
+
+/**
+ * One press, one send.
+ *
+ * The composer's send is live during a greeting or a restart, because those are waits rather than
+ * refusals. The wait itself happens before `sending` is set - the message is not on screen yet - so
+ * without a guard held from the moment the press lands, two presses both pass the gate, both wait,
+ * and both send. The guard holds until the press either sends or refuses.
+ */
+export function createPressGate() {
+  let inFlight = false;
+  return async function once<T>(run: () => Promise<T>, whenBusy: T): Promise<T> {
+    if (inFlight) return whenBusy;
+    inFlight = true;
+    try {
+      return await run();
+    } finally {
+      inFlight = false;
+    }
+  };
+}
