@@ -16,6 +16,7 @@ import { promisify } from 'node:util';
 import { distributionName } from '../desktop/runtime/windows.mjs';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { openBrowser } from './lib/browser-driver.mjs';
 
