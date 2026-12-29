@@ -88,6 +88,23 @@ export const coolingBody = (minutes: number) => ({
   },
 });
 
+/**
+ * The refusal when the model on this computer reasoned and produced no answer.
+ *
+ * The chain has nothing else to fall back on, and "every provider that can answer is busy right now"
+ * is a false sentence about the cause: nothing was busy, the model thought and stopped. Measured
+ * 2026-12-26, run 51971840621: the local 4B model streamed reasoning at Mute's prompt size and the
+ * owner was told the service was busy.
+ */
+export const reasonedNoAnswerBody = () => ({
+  error: {
+    message:
+      'The model on this computer thought about this message and produced no answer. Nothing was busy and nothing was lost: the model stopped after its reasoning, which is a limit of the model rather than a fault in the connection. Sending it again will usually do the same thing.',
+    type: 'service_unavailable',
+    code: 'local-model-no-answer',
+  },
+});
+
 /** How many different providers one request may walk to. Two roads, then the turn says so. */
 export const maxProvidersPerRequest = 2;
 
@@ -239,6 +256,22 @@ const STREAM_HOLDBACK = 64;
 export const FIRST_CONTENT_MS = ATTEMPT_TIMEOUT_MS;
 
 /**
+ * How long a road on the owner's own computer may go quiet before it is abandoned.
+ *
+ * Silence, not a total: a model that has been streaming reasoning for thirty seconds is working,
+ * and a model that has said nothing for that long is stalled. A total ceiling cannot tell those
+ * apart, so any value is wrong in one direction - eight seconds abandons a working model, and a
+ * hundred and fifty leaves a dead one hanging.
+ *
+ * PROVISIONAL, and chosen rather than measured. The one number we have is run 51971840621 on
+ * 2026-12-26: the local 4B model's first byte on a 1,173-token prompt arrived at 30,012 ms on a CPU
+ * runner, so a window under thirty seconds abandons the case this exists for. The measurement that
+ * would replace it is the slowest gap between bytes across a handful of prompts of different sizes
+ * on the hardware we care about; until that exists this is 1.5x the single sample we have.
+ */
+export const LOCAL_SILENCE_MS = 45_000;
+
+/**
  * The first content string in a chunk, which is what a reply that is only an error consists of.
  * Returns an empty string when the chunk carries reasoning or nothing at all.
  */
@@ -263,6 +296,34 @@ export function firstContent(text: string): string {
 }
 
 /** True when an SSE chunk carries at least one character of the assistant's answer. */
+/**
+ * Whether a chunk carries reasoning and no answer.
+ *
+ * A reasoning-only stream is not an empty one: the model thought and produced nothing to send,
+ * which is a different sentence to the person and a different bug to us. Measured 2026-12-26, run
+ * 51971840621: the local 4B model streamed reasoning at Mute's prompt size, the chain recorded it
+ * as an empty stream, failed over to nothing, and told the owner every provider was busy.
+ */
+export function carriesReasoning(text: string): boolean {
+  for (const line of text.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('data:')) continue;
+    const payload = trimmed.slice(5).trim();
+    if (!payload || payload === '[DONE]') continue;
+    try {
+      const parsed = JSON.parse(payload) as {
+        choices?: Array<{ delta?: { reasoning?: unknown; reasoning_content?: unknown } }>;
+      };
+      const delta = parsed.choices?.[0]?.delta;
+      const reasoning = delta?.reasoning ?? delta?.reasoning_content;
+      if (typeof reasoning === 'string' && reasoning.length > 0) return true;
+    } catch {
+      continue;
+    }
+  }
+  return false;
+}
+
 export function carriesContent(text: string): boolean {
   for (const line of text.split('\n')) {
     const trimmed = line.trim();
@@ -289,37 +350,54 @@ export function carriesContent(text: string): boolean {
  *
  * Sending the headers as soon as they arrive is what made an empty stream unrecoverable: by the
  * time the content turned out to be missing, the answer was already on the wire and the free
- * tier's one call was spent. The buffer is capped, and a stream that only reasons is abandoned at
- * `deadlineMs` rather than held open.
+ * tier's one call was spent. The buffer is capped, and a stream that only reasons is abandoned once
+ * it has gone `silenceMs` without a byte rather than held open: reasoning is progress, silence is
+ * not, and only the second is what a stalled road looks like.
  */
 export async function untilContent(
   body: ReadableStream<Uint8Array>,
-  deadlineMs = FIRST_CONTENT_MS,
-): Promise<{ content: boolean; errorReply: string | null; stream: ReadableStream<Uint8Array> }> {
+  silenceMs = FIRST_CONTENT_MS,
+): Promise<{
+  content: boolean;
+  errorReply: string | null;
+  reasoning: boolean;
+  stream: ReadableStream<Uint8Array>;
+}> {
   const reader = body.getReader();
   const buffered: Uint8Array[] = [];
   const decoder = new TextDecoder();
   let seen = '';
   let content = false;
+  let reasoning = false;
   let errorReply: string | null = null;
-  const deadline = Date.now() + deadlineMs;
-  const expired = Symbol('deadline');
+  let lastByteAt = Date.now();
+  const expired = Symbol('silence');
   for (;;) {
-    const left = deadline - Date.now();
+    const left = lastByteAt + silenceMs - Date.now();
     if (left <= 0) break;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    /*
+     * A read that throws is the same end as silence: the road aborted under us, either because its
+     * own attempt ran out or because the person stopped the turn. Letting that rejection out of the
+     * peek would throw out of the handler instead of answering with the sentence that names what
+     * happened, which is the whole reason the peek is here.
+     */
     const read = await Promise.race([
       reader.read(),
       new Promise<typeof expired>((resolve) => {
         timer = setTimeout(() => resolve(expired), left);
       }),
-    ]);
+    ]).catch(() => expired);
     if (timer) clearTimeout(timer);
     if (read === expired) break;
-    if (read.done) break;
-    if (!read.value) continue;
-    buffered.push(read.value);
-    seen += decoder.decode(read.value, { stream: true });
+    const result = read as ReadableStreamReadResult<Uint8Array>;
+    if (result.done) break;
+    if (!result.value) continue;
+    // Every chunk is progress, reasoning included: the wait is about silence, not about the total.
+    lastByteAt = Date.now();
+    buffered.push(result.value);
+    seen += decoder.decode(result.value, { stream: true });
+    if (!reasoning && carriesReasoning(seen)) reasoning = true;
     if (carriesContent(seen)) {
       content = true;
       errorReply = providerErrorInReply(firstContent(seen));
@@ -345,7 +423,7 @@ export async function untilContent(
       return reader.cancel(reason);
     },
   });
-  return { content, errorReply, stream };
+  return { content, errorReply, reasoning, stream };
 }
 
 /** Replaces every leak term in a piece of assistant text with the caller's alias. */
@@ -1032,6 +1110,16 @@ export function registerFreeTierGateway(
     );
 
     const attempted: string[] = [];
+    /*
+     * The person's stop aborts the request they are waiting on. Without this the gateway only ever
+     * stops waiting on its own clock, so the stop control ends the turn while the road keeps
+     * generating for nobody - a cancel that does not cancel, which is worse than no control at all.
+     */
+    const clientGone = new AbortController();
+    reply.raw.once('close', () => clientGone.abort());
+    // Set when the last road was the model on this computer and it reasoned without answering, so
+    // the reply names the cause instead of saying a service was busy.
+    let localReasonedNoAnswer = false;
     const requestStartedAt = Date.now();
     // One keyed retry at most per reply, taken only at the moment the reply would land on
     // The keyless tier, and only inside the budget: a provider still cooling down is not
@@ -1086,6 +1174,8 @@ export function registerFreeTierGateway(
         // Describes a walk nobody took.
         if (attempted.length === 0)
           return reply.code(503).type('application/json').send(noRouteBody());
+        if (localReasonedNoAnswer)
+          return reply.code(503).type('application/json').send(reasonedNoAnswerBody());
         return reply.code(503).type('application/json').send(triedBody(attempted, coolingFor));
       }
       // A personal proxy answering is a fact about the turn, so it is named in the log every time:
@@ -1126,6 +1216,8 @@ export function registerFreeTierGateway(
           outcome: 'unavailable',
           durationMs: Date.now() - requestStartedAt,
         });
+        if (localReasonedNoAnswer)
+          return reply.code(503).type('application/json').send(reasonedNoAnswerBody());
         if (soonest !== undefined && soonest > Date.now())
           return reply
             .code(503)
@@ -1171,7 +1263,10 @@ export function registerFreeTierGateway(
           method: 'POST',
           headers: authHeaders(route.key.secret, route.provider),
           body: JSON.stringify(sentBody),
-          signal: AbortSignal.timeout(route.provider.attemptTimeoutMs ?? attemptTimeoutMs),
+          signal: AbortSignal.any([
+            AbortSignal.timeout(route.provider.attemptTimeoutMs ?? attemptTimeoutMs),
+            clientGone.signal,
+          ]),
         });
         status = upstream.status;
         const retryAfter = upstream.headers.get('retry-after');
@@ -1189,18 +1284,35 @@ export function registerFreeTierGateway(
       if (wantsStream && status >= 200 && status < 300 && upstream?.body) {
         // The first character of content decides whether this stream is an answer at all.
         // Nothing has been sent to the caller yet, so an empty one can still fail over.
-        const peeked = await untilContent(upstream.body);
+        // A road on the owner's own machine is measured by silence, not by a total: it may think
+        // for a minute as long as it keeps writing. Measured 2026-12-26 on a CPU runner, run
+        // 51971840621: the local 4B model's first token arrived at 30,012 ms, and the shared 8 s
+        // total ceiling failed it over 22 seconds before it would have answered.
+        const peeked = await untilContent(
+          upstream.body,
+          route.provider.local ? LOCAL_SILENCE_MS : FIRST_CONTENT_MS,
+        );
         if (!peeked.content || peeked.errorReply) {
           const emptyAt = Date.now();
           hopStats.failures++;
-          recordOutcome(state, route, { ok: false, status: 0, emptyStream: true }, emptyAt);
+          recordOutcome(
+            state,
+            route,
+            { ok: false, status: 0, emptyStream: true, reasoningOnly: peeked.reasoning },
+            emptyAt,
+          );
+          if (route.provider.local && peeked.reasoning) localReasonedNoAnswer = true;
           store.attempt({
             provider: route.provider.name,
             model: route.provider.model,
             keyId: route.key.id,
             ok: false,
             status,
-            reason: peeked.errorReply ? 'error-reply' : 'empty',
+            reason: peeked.errorReply
+              ? 'error-reply'
+              : peeked.reasoning
+                ? 'reasoning-only'
+                : 'empty',
             tokens: 0,
             cooldownUntil: route.state.cooldownUntil || undefined,
             at: emptyAt,
@@ -1208,7 +1320,9 @@ export function registerFreeTierGateway(
           console.warn(
             peeked.errorReply
               ? `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${emptyAt - callStartedAt}ms answered an error as the whole reply: ${peeked.errorReply.slice(0, 200)}; failing over`
-              : `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${emptyAt - callStartedAt}ms stream with no content: reasoning only, failing over`,
+              : peeked.reasoning
+                ? `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${emptyAt - callStartedAt}ms reasoned and produced no answer; failing over`
+                : `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${emptyAt - callStartedAt}ms stream with no content at all; failing over`,
           );
           void journalRouting({
             difficulty: askDifficulty,
