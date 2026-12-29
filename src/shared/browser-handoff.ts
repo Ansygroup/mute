@@ -15,20 +15,22 @@ export const browserHandoffInput = z.discriminatedUnion('type', [
   z
     .object({
       type: z.literal('wheel'),
-      deltaX: z.number().int(),
-      deltaY: z.number().int(),
+      deltaX: z.number().int().min(-100_000).max(100_000),
+      deltaY: z.number().int().min(-100_000).max(100_000),
     })
     .strict(),
-  z.object({ type: z.literal('text'), text: z.string().min(1) }).strict(),
+  z.object({ type: z.literal('text'), text: z.string().min(1).max(100_000) }).strict(),
   z.object({ type: z.literal('copy') }).strict(),
   z
     .object({
       type: z.literal('key'),
-      key: z.string().regex(/^[A-Za-z0-9+]+$/),
+      key: z.string().regex(/^[A-Za-z0-9+]{1,32}$/),
     })
     .strict(),
 ]);
 
-export const browserHandoffInputs = z.array(browserHandoffInput).min(1);
+// Bounded so one request cannot queue unbounded pointer/text work on the
+// shared browser; a person handing over control sends a handful of inputs.
+export const browserHandoffInputs = z.array(browserHandoffInput).min(1).max(128);
 
 export type BrowserHandoffInput = z.infer<typeof browserHandoffInput>;

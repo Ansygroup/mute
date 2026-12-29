@@ -34,9 +34,17 @@ export function trimToolResult(
   if (originalChars <= options.maxChars || !sane) {
     return { text: result, trimmed: false, originalChars, omittedChars: 0, keepOriginal: false };
   }
-  const omittedChars = originalChars - options.headChars - options.tailChars;
+  // Never cut inside a surrogate pair: a lone half in the context is a broken
+  // character the model cannot read, in any language that uses astral planes.
+  let headEnd = options.headChars;
+  if (headEnd > 0 && isHighSurrogate(result.charCodeAt(headEnd - 1))) headEnd--;
+  let tailStart = originalChars - options.tailChars;
+  if (tailStart < originalChars && isLowSurrogate(result.charCodeAt(tailStart))) tailStart++;
+  const omittedChars = tailStart - headEnd;
   const marker = `\n[... ${omittedChars} characters left out. The full result is in ${fileName}. ...]\n`;
-  const text =
-    result.slice(0, options.headChars) + marker + result.slice(originalChars - options.tailChars);
+  const text = result.slice(0, headEnd) + marker + result.slice(tailStart);
   return { text, trimmed: true, originalChars, omittedChars, keepOriginal: true };
 }
+
+const isHighSurrogate = (code: number) => code >= 0xd800 && code <= 0xdbff;
+const isLowSurrogate = (code: number) => code >= 0xdc00 && code <= 0xdfff;
