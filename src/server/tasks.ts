@@ -35,6 +35,7 @@ import { snapshotAnalytics, type CaptureAnalytics } from './analytics.ts';
 import { createPreferencesStore, deliveryTime, isQuietTime } from './preferences.ts';
 import { personalSecret } from './memory-tree.ts';
 import { createDispatchCost } from './dispatch-cost.ts';
+import { createFarmStore } from './farm/store.ts';
 import { texts as codeTexts } from './chat-verification.ts';
 import {
   reactionReplySql,
@@ -368,6 +369,44 @@ export function createTasks(options: {
     );
   }
 
+  /**
+   * Creates one worker of a farm run: a task of its own, and the turn that carries it.
+   *
+   * The turn is written with the run on it, because every other part of the farm reads that column
+   * and nothing else: the claim counts a run's turns to know how many workers are in flight, settle
+   * refuses to close a task whose run dropped a worker, and a stop finds the workers by their source
+   * id. A worker written without it would be an ordinary task the run could neither count nor stop,
+   * which is the state the whole farm was in before this existed.
+   */
+  async function startWorker(input: {
+    runId: string;
+    threadId: string;
+    item: { id: string; title: string };
+    prompt: string;
+  }): Promise<{ taskId: string; turnId: string }> {
+    const taskId = randomUUID();
+    return transaction(async (client) => {
+      const thread = await lockThread(client);
+      if (thread.id !== input.threadId)
+        throw failure('A farm worker belongs to the thread its run was started in.');
+      await client.query(
+        `INSERT INTO tasks(id,owner_id,session_id,title,done_when,now_text,brief,steps,waiting_for,applied_revision)
+         VALUES($1,$2,$1,$3,$3,$3,'','[]'::jsonb,'[]'::jsonb,1)`,
+        [taskId, ownerId, input.item.title],
+      );
+      const turnId = await enqueueTurn(input.prompt, {
+        source: 'task',
+        sourceId: `orchestrator:${input.runId}:${input.item.id}`,
+        sessionId: taskId,
+        background: true,
+        farmRunId: input.runId,
+        client,
+      });
+      await link(client, turnId, taskId);
+      return { taskId, turnId };
+    }, pool);
+  }
+
   async function resolveReply(client: PoolClient, threadId: string, messageId: string) {
     const row = (
       await client.query(
@@ -537,6 +576,17 @@ export function createTasks(options: {
       ids: [...new Set([...own.ids, ...workers.ids])],
       browsers: [...new Set([...own.browsers, ...workers.browsers])],
     };
+    /*
+     * The run's own row, not only its workers. Cancelling the workers empties the lane, and a
+     * scheduler that is still alive reads an empty lane as room to claim the next item: a stopped
+     * run would start another worker. The state is written in the same transaction that cancels the
+     * workers, so no scheduler can see the run as running once they are gone.
+     */
+    if (task.farm_run_id) {
+      const farm = createFarmStore(client, ownerId);
+      await farm.requestStop(task.farm_run_id, `The ${actor} stopped the task.`);
+      await farm.finish(task.farm_run_id, 'stopped');
+    }
     const updated = await client.query(
       "UPDATE tasks SET state='cancelled',closed_at=now(),updated_at=now() WHERE id=$1 AND owner_id=$2 AND state='open'",
       [id, ownerId],
@@ -1361,6 +1411,7 @@ export function createTasks(options: {
   return {
     initialize,
     execute,
+    startWorker,
     setModel,
     ownModels,
     modelTask,
