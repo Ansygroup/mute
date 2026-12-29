@@ -564,9 +564,9 @@
       "source": "https://github.com/cloudflare/security-audit-skill",
       "commit": "b76cf16b6b6b9d386f37ca15dbc8b4d292c9a7f6",
       "license": "MIT",
-      "hash": "8a2e0659c09343699f95adc83ce94ea6aa591031b1c05a4e7e858aabca4791a7",
+      "hash": "1bdc325e40b9a4f282548903ad6b853744b652509dae8c20efc45a6583214595",
       "vendored": "2026-12-09",
-      "note": "Vendored verbatim from Cloudflare's MIT-licensed security-audit skill; every other file here is copied unchanged and replaced wholesale when upstream cuts a new commit. See third_party/security-audit/NOTICE.md."
+      "note": "Vendored from Cloudflare's MIT-licensed security-audit skill at the pinned commit, then locally modified in this repository (secret redaction in review packets, delegated agents no longer inherit the parent environment, threat-model path confinement; PR #1540). The hash pins the locally modified tree, not upstream verbatim; re-vendoring wholesale from upstream would drop those fixes. See third_party/security-audit/NOTICE.md."
     },
     "setup": {
       "source": "https://github.com/garrytan/gbrain",

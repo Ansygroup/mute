@@ -8,7 +8,7 @@ const test = require("node:test");
 
 const {
   DATA_MARKER, EXIT_NOTHING_TO_REVIEW, build, changedRanges, classify, compileGlob,
-  findThreatModelPath, parseArgs, parseDiff, parseThreatModel, unquoteGitPath,
+  findThreatModelPath, isSecretBearing, parseArgs, parseDiff, parseThreatModel, redactSecretLine, unquoteGitPath,
 } = require("./build-packet.cjs");
 
 const scriptPath = path.join(__dirname, "build-packet.cjs");
@@ -1008,4 +1008,51 @@ test("a change gets the companion classes and the framework defaults that its ch
   assert.deepEqual([quiet.meta.companions, quiet.meta.frameworks], [[], []]);
   assert.equal(section(quiet.packet, "Companion attack classes"), null);
   assert.equal(section(quiet.packet, "Framework security defaults"), null);
+});
+
+test("secret-bearing names are recognised and their lines keep only key names", () => {
+  for (const name of [".env", ".env.local", "app/.env.production", "prod.env", ".npmrc", "sub/.pypirc",
+    ".netrc", ".dev.vars", "credentials.json", "certs/server.pem", "keys/private.key", "id_rsa", ".ssh/id_ed25519", ".npmrc.bak", "prod.env.local"]) {
+    assert.equal(isSecretBearing(name), true, name);
+  }
+  for (const name of ["src/env.js", "environment.md", "src/keyboard.ts", "env.example.md"]) {
+    assert.equal(isSecretBearing(name), false, name);
+  }
+  assert.equal(redactSecretLine("API_KEY=supersecretvalue"), "API_KEY=[redacted]");
+  assert.equal(redactSecretLine("export DATABASE_URL=postgres://u:p@host/db"), "DATABASE_URL=[redacted]");
+  assert.equal(redactSecretLine("//registry.example.com/:_authToken=supersecretvalue"), ":_authToken=[redacted]");
+  assert.equal(redactSecretLine("[pypi]"), "[pypi]");
+  assert.equal(redactSecretLine("password = supersecretvalue"), "password=[redacted]");
+  assert.equal(redactSecretLine("# a comment with supersecretvalue"), "[redacted]");
+  assert.equal(redactSecretLine("-----BEGIN PRIVATE KEY-----"), "[redacted]");
+  assert.equal(redactSecretLine(""), "");
+});
+
+test("a change to a secret-bearing file is in the packet with its values redacted", (t) => {
+  const repo = makeRepo(t,
+    { "src/a.js": "one\n", ".env": "API_KEY=oldsecretvalue\n", ".npmrc": "//registry.example.com/:_authToken=oldtokenvalue\n" },
+    { "src/a.js": "two\n", ".env": "API_KEY=newsecretvalue\nOTHER_KEY=anothersecret\n",
+      ".npmrc": "//registry.example.com/:_authToken=newtokenvalue\n" });
+  const { meta, packet } = buildIn(repo);
+  for (const value of ["oldsecretvalue", "newsecretvalue", "anothersecret", "oldtokenvalue", "newtokenvalue"]) {
+    assert.equal(packet.includes(value), false, value);
+  }
+  assert.ok(packet.includes("API_KEY=[redacted]"));
+  assert.ok(packet.includes("OTHER_KEY=[redacted]"));
+  assert.ok(packet.includes(":_authToken=[redacted]"));
+  assert.match(packet, /\.env \[modified \+2 -1\] secret-bearing file: values are redacted/);
+  assert.equal(meta.files.find((f) => f.path === ".env").role, "review");
+});
+
+test("a threat model path that leaves the repository is refused, and a symlinked one is not followed", (t) => {
+  const repo = makeRepo(t, { "src/a.js": "one\n" }, { "src/a.js": "two\n" });
+  assert.throws(() => buildIn(repo, "--threat-model", "../outside.md"), /repository-relative path inside the repository/);
+  assert.throws(() => buildIn(repo, "--threat-model", "/etc/passwd"), /repository-relative path inside the repository/);
+  const outside = path.join(tempDir(t), "outside.md");
+  fs.writeFileSync(outside, "# Outside\noutsidesecrettext\n");
+  fs.symlinkSync(outside, path.join(repo, "THREAT-MODEL.md"));
+  write(repo, { "src/a.js": "three\n" });
+  const { meta, packet } = build(parseArgs(["--repo", repo, "--base", "base", "--head", "WORKTREE"]));
+  assert.equal(meta.threat_model.path, null);
+  assert.equal(packet.includes("outsidesecrettext"), false);
 });

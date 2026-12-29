@@ -55,7 +55,7 @@ const classSection = `${classes.candidateRules(path.join(__dirname, ".."))}\n\n$
 const crypto = require("crypto");
 const { execFileSync } = require("child_process");
 // The threat model files and the file rules of diff review mode.
-const { ALWAYS_REVIEW, THREAT_MODEL_PATHS, classify, findThreatModelPath, visible, parseThreatModel, focusThreatModel } = require("../diff-review/build-packet.cjs");
+const { ALWAYS_REVIEW, THREAT_MODEL_PATHS, classify, findThreatModelPath, isSecretBearing, redactSecretLine, visible, parseThreatModel, focusThreatModel } = require("../diff-review/build-packet.cjs");
 
 const PLAN_VERSION = 1;
 const EXIT_NOTHING_TO_REVIEW = 10;
@@ -80,7 +80,9 @@ const CONFIG = new RegExp(
   "\\.(html?|xhtml|erb|ejs|hbs|handlebars|mustache|jinja2?|j2|twig|tpl|tmpl|liquid|pug|jade|haml|slim|jsp|jspx|cshtml|razor|aspx" +
   "|ya?ml|json5?|jsonc|toml|ini|conf|cfg|cnf|xml|plist|properties|env|proto|thrift|graphqls?|gql|avsc|service|socket|timer" +
   "|rules|policy|htaccess)$", "i");
-const NAMED = /(^|\/)(Dockerfile|Containerfile|Makefile|GNUmakefile|Jenkinsfile|Vagrantfile|Rakefile|Gemfile|Procfile|Caddyfile|Tiltfile|Justfile|BUILD|WORKSPACE|\.env(\.[\w.-]+)?|\.npmrc|\.pypirc|nginx\.conf|sudoers|_headers|_redirects)(\.[\w.-]+)?$/;
+// Secret-bearing names (.env*, .npmrc, .pypirc, and the rest of isSecretBearing) are planned as
+// config so the packet can name them; inspect() redacts their values before anything is written.
+const NAMED = /(^|\/)(Dockerfile|Containerfile|Makefile|GNUmakefile|Jenkinsfile|Vagrantfile|Rakefile|Gemfile|Procfile|Caddyfile|Tiltfile|Justfile|BUILD|WORKSPACE|\.env(\.[\w.-]+)?|[^/]+\.env|\.npmrc|\.pypirc|\.netrc|\.dev\.vars(\.[\w.-]+)?|credentials\.json|[^/]+\.(pem|key)|id_(rsa|dsa|ecdsa|ed25519)(\.[\w.-]+)?|nginx\.conf|sudoers|_headers|_redirects)(\.[\w.-]+)?$/;
 const WALK_SKIP = new Set([".git", ".hg", ".svn", "node_modules", ".venv", "venv", "__pycache__", ".tox", ".gradle", ".idea"]);
 const gate = require("../diff-review/gate.cjs");
 const FINDING_ID = gate.KNOWN_ID;
@@ -229,9 +231,14 @@ function inspect(repo, file) {
   const text = buffer.toString("utf8");
   const lines = text.split("\n");
   if (lines[lines.length - 1] === "") lines.pop();
-  if (buffer.length / Math.max(lines.length, 1) > LIMITS.meanLineLength) return { path: file, review: false, reason: "generated", bytes: buffer.length };
-  if (GENERATED_HEAD.test(lines.slice(0, 5).join("\n"))) return { path: file, review: false, reason: "generated", bytes: buffer.length };
-  return { path: file, review: true, kind, bytes: buffer.length, lines: lines.length, blob: blobId(buffer), text: lines };
+  const secret = isSecretBearing(file);
+  if (!secret && buffer.length / Math.max(lines.length, 1) > LIMITS.meanLineLength) return { path: file, review: false, reason: "generated", bytes: buffer.length };
+  if (!secret && GENERATED_HEAD.test(lines.slice(0, 5).join("\n"))) return { path: file, review: false, reason: "generated", bytes: buffer.length };
+  // Only the redacted lines leave this function: the packet, and the companion/framework/context
+  // selection that reads f.text, never hold a value from a secret-bearing file. The blob id and
+  // byte count are of the real file, so a changed value still makes the unit stale.
+  return { path: file, review: true, kind, secret, bytes: buffer.length, lines: lines.length, blob: blobId(buffer),
+    text: secret ? lines.map(redactSecretLine) : lines };
 }
 
 function byteOrder(a, b) {
@@ -276,8 +283,20 @@ function findThreatModel(repo, opts) {
   const candidates = opts.threatModel ? [opts.threatModel] : [...THREAT_MODEL_PATHS, findThreatModelPath(trackedFiles(repo))].filter(Boolean);
   for (const candidate of candidates) {
     const full = path.resolve(repo, candidate);
+    // The threat model is a file of the repository: a candidate that leaves it (an explicit
+    // --threat-model with ../ or an absolute path, or a symlink that points out) is refused,
+    // so the packet cannot be made to inline a file from outside the checkout.
+    if (!insideRepo(repo, full)) {
+      if (opts.threatModel) throw new Error(`--threat-model must be a path inside the repository: ${opts.threatModel}`);
+      continue;
+    }
     if (fs.existsSync(full) && fs.statSync(full).isFile()) {
-      return { path: path.relative(repo, full).split(path.sep).join("/"), text: fs.readFileSync(full, "utf8") };
+      const real = fs.realpathSync(full);
+      if (!insideRepo(fs.realpathSync(repo), real)) {
+        if (opts.threatModel) throw new Error(`--threat-model resolves outside the repository: ${opts.threatModel}`);
+        continue;
+      }
+      return { path: path.relative(repo, full).split(path.sep).join("/"), text: fs.readFileSync(real, "utf8") };
     }
   }
   if (opts.threatModel) throw new Error(`threat model ${opts.threatModel} not found`);
@@ -378,6 +397,7 @@ function renderPacket(instructions, plan, units, unit, tm, surfaces, opts, previ
       continue;
     }
     out.push(`--- file: ${visible(f.path)} (${f.lines} lines) ---`);
+    if (f.secret || isSecretBearing(f.path)) out.push("(secret-bearing file: values are redacted, key names only; do not read the file itself)");
     // Each line starts with its number, so the content of a file cannot write a line that looks like a part of the packet.
     f.text.forEach((line, i) => out.push(`${i + 1}\t${visible(line.replace(/\r$/, ""))}`));
     out.push("--- end of file ---", "");

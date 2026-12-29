@@ -31,6 +31,10 @@
  *                     (more than one time). Search results can still name its files.
  *   --write <dir>     a directory that the agents may write (six-phase scratch only; more than one time). Default: none.
  *   --only <name>     run only this prompt (more than one time)
+ *   --env <name>      pass one more environment variable to the agents, by name (more than one time).
+ *                     Agents do not inherit the parent environment: they get the system basics, the
+ *                     model-provider keys named in ENV_ALLOW, and the names given here. A prompt-injected
+ *                     agent must not find every secret of the parent process in its environment.
  *   --parallel <n>    agent processes at the same time (default 4)
  *   --timeout <s>     time limit of one process in seconds (default 1200). The process is killed at the limit.
  *   --retries <n>     new attempts for a process that ended with an error or with no reply (default 1)
@@ -62,7 +66,7 @@ let opencodeMajorCache;
 /** The major version of the `opencode` on PATH, or null when it cannot be read. */
 function opencodeMajor() {
   if (opencodeMajorCache === undefined) {
-    const r = childProcess.spawnSync("opencode", ["--version"], { encoding: "utf8", timeout: 30000 });
+    const r = childProcess.spawnSync("opencode", ["--version"], { encoding: "utf8", timeout: 30000, env: agentEnv(null) });
     const m = /(\d+)\.\d+\.\d+/.exec(`${r.stdout || ""} ${r.stderr || ""}`);
     opencodeMajorCache = r.status === 0 && m ? Number(m[1]) : null;
   }
@@ -81,9 +85,9 @@ function opencodeArgs(opts, prompt, work, major) {
 }
 
 function parseArgs(argv) {
-  const opts = { harness: null, command: null, launcher: null, effort: null, packets: null, replies: null, repo: null, marker: null, model: null, read: [], deny: [], write: [], only: [], parallel: 4, timeout: 1200, retries: 1, selfTest: false, yes: false, help: false };
+  const opts = { harness: null, command: null, launcher: null, effort: null, packets: null, replies: null, repo: null, marker: null, model: null, read: [], deny: [], write: [], only: [], env: [], parallel: 4, timeout: 1200, retries: 1, selfTest: false, yes: false, help: false };
   const single = { "--packets": "packets", "--replies": "replies", "--repo": "repo", "--marker": "marker", "--model": "model", "--harness": "harness", "--command": "command", "--launcher": "launcher", "--effort": "effort" };
-  const multi = { "--read": "read", "--deny": "deny", "--write": "write", "--only": "only" };
+  const multi = { "--read": "read", "--deny": "deny", "--write": "write", "--only": "only", "--env": "env" };
   const numbers = { "--parallel": "parallel", "--timeout": "timeout", "--retries": "retries" };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -112,8 +116,45 @@ function parseArgs(argv) {
   opts.read = opts.read.map((d) => path.resolve(d));
   opts.deny = opts.deny.map((d) => path.resolve(d));
   opts.write = opts.write.map((d) => path.resolve(d));
+  for (const name of opts.env) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw new Error(`--env takes a variable name, not ${name}`);
+  }
   return opts;
 }
+
+// The environment of an agent process. The parent environment is not inherited: a reviewer reads
+// untrusted repository text, and every secret in the parent process (cloud keys, tokens, database
+// urls) would otherwise be one prompt injection away from the model. The agent gets the system
+// basics a harness needs to start, the model-provider keys it needs to call its model, the names
+// the user passes with --env, and the harness's own additions. Anything else stays in the parent.
+const ENV_ALLOW = [
+  "PATH", "HOME", "USER", "LOGNAME", "SHELL", "TERM", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "TMPDIR",
+  "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME",
+  "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY",
+  "https_proxy", "http_proxy", "no_proxy",
+  // Windows basics, so a harness starts there too.
+  "SystemRoot", "windir", "ComSpec", "PATHEXT", "APPDATA", "LOCALAPPDATA", "USERPROFILE", "HOMEDRIVE", "HOMEPATH",
+  // Model-provider credentials and endpoints: the agent cannot call its model without them.
+  // A provider that is not named here is passed explicitly with --env NAME.
+  "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CONFIG_DIR",
+  "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_ORG_ID", "CODEX_HOME",
+  "OPENCODE_API_KEY", "OPENCODE_CONFIG", "OPENCODE_CONFIG_DIR",
+  "GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENROUTER_API_KEY", "GROQ_API_KEY", "MISTRAL_API_KEY",
+  "DEEPSEEK_API_KEY", "XAI_API_KEY", "TOGETHER_API_KEY", "FIREWORKS_API_KEY", "PERPLEXITY_API_KEY", "COHERE_API_KEY",
+];
+function agentEnv(opts, extra) {
+  const env = {};
+  for (const name of [...ENV_ALLOW, ...((opts && opts.env) || [])]) {
+    if (process.env[name] !== undefined) env[name] = process.env[name];
+  }
+  return { ...env, ...(extra || {}) };
+}
+
+// Secret-bearing files inside an allowed directory: the packet shows them redacted, and the read
+// tools are denied them by name, so an injected instruction cannot fetch the values directly.
+const SECRET_READ_PATTERNS = ["**/.env", "**/.env.*", "**/*.env", "**/*.env.*", "**/.npmrc*", "**/.pypirc*", "**/.netrc*",
+  "**/.dev.vars", "**/.dev.vars.*", "**/credentials.json*", "**/*.pem*", "**/*.key*",
+  "**/id_rsa*", "**/id_dsa*", "**/id_ecdsa*", "**/id_ed25519*"];
 
 /** The MCP servers of the user's opencode configuration, by name and type. Only the names and types are read. */
 function mcpServers() {
@@ -136,7 +177,8 @@ function agentConfig(opts) {
   for (const dir of [...dirs, ...opts.write]) { external[dir] = "allow"; external[`${dir}/*`] = "allow"; }
   // The last matching rule wins in opencode, so a deny after the allows takes the subdirectory out.
   for (const dir of opts.deny) { external[dir] = "deny"; external[`${dir}/*`] = "deny"; }
-  const permission = { "*": "deny", ...Object.fromEntries(READ_TOOLS.map((t) => [t, "allow"])), external_directory: external };
+  const readRule = { "*": "allow", ...Object.fromEntries(SECRET_READ_PATTERNS.map((p) => [p, "deny"])) };
+  const permission = { "*": "deny", ...Object.fromEntries(READ_TOOLS.map((t) => [t, readRule])), external_directory: external };
   // opencode matches edit patterns against the path relative to the workspace root, and the work directory is not
   // the repository: give each directory in both forms.
   if (opts.write.length) permission.edit = { "*": "deny", ...Object.fromEntries(opts.write.flatMap((d) => [d, d.replace(/^\//, "")].flatMap((x) => [[x, "allow"], [`${x}/*`, "allow"]]))) };
@@ -158,7 +200,7 @@ function checkOpenCodeModel(opts) {
   const model = opts.model;
   const provider = model.split("/", 1)[0];
   const catalog = childProcess.spawnSync("opencode", ["models", provider], {
-    cwd, env: { ...process.env, ...opencodeEnv(opts) }, encoding: "utf8", timeout: 30000,
+    cwd, env: agentEnv(opts, opencodeEnv(opts)), encoding: "utf8", timeout: 30000,
   });
   if (catalog.status === 0 && catalog.stdout.split(/\r?\n/).some((line) => line.trim() === model)) return true;
   const reason = catalog.error ? catalog.error.message : catalog.status === 0 ? "model not listed" : `could not list models for provider ${provider} (exit ${catalog.status})`;
@@ -176,6 +218,8 @@ function promptFor(opts, packet) {
       ? "Read and search files only with read-only shell commands (cat, sed -n, head, tail, grep, rg, ls, find, wc). Run no other command, change no file, and do not start an agent."
       : "Use only the tools that read a file, find files, and search the content of files. Do not run a shell command, and do not start an agent.")
     + `${write} `
+    + "Do not read secret-bearing files (.env and .env.*, .npmrc, .pypirc, .netrc, .dev.vars, credentials.json, *.pem, *.key, id_rsa and the like): "
+    + "the packet shows them with their values redacted, and that redacted form is all you may use. "
     + "Your final reply is the one JSON object that the instructions specify, and no other text.";
 }
 
@@ -214,7 +258,8 @@ const HARNESSES = {
       "--tools", ["Read", "Grep", "Glob", ...(opts.write.length ? ["Write", "Edit"] : [])].join(","), "--disable-slash-commands",
       "--permission-mode", "dontAsk",
       "--allowedTools", [...[opts.repo, opts.packets, ...opts.read].filter(Boolean).map((d) => `Read(/${d}/**)`), ...opts.write.map((d) => `Edit(/${d}/**)`)].join(","),
-      "--disallowedTools", ["Bash", "WebFetch", "WebSearch", "Task", "NotebookEdit", ...opts.deny.map((d) => `Read(/${d}/**)`), ...(opts.write.length ? [] : ["Write", "Edit", "MultiEdit"])].join(","),
+      "--disallowedTools", ["Bash", "WebFetch", "WebSearch", "Task", "NotebookEdit", ...opts.deny.map((d) => `Read(/${d}/**)`),
+        ...SECRET_READ_PATTERNS.map((p) => `Read(${p})`), ...(opts.write.length ? [] : ["Write", "Edit", "MultiEdit"])].join(","),
       "--strict-mcp-config", "--mcp-config", JSON.stringify({ mcpServers: {} }),
       ...[opts.repo, opts.packets, ...opts.read, ...opts.write].filter(Boolean).flatMap((d) => ["--add-dir", d])] }),
     reply: (raw) => {
@@ -308,7 +353,7 @@ function runAgent(opts, prompt, rawFile) {
   return new Promise((resolve) => {
     const out = fs.openSync(rawFile, "w");
     const err = fs.openSync(`${rawFile}.err`, "w");
-    const child = childProcess.spawn(cmd, args, { cwd: work, env: { ...process.env, ...(env || {}) }, stdio: ["ignore", out, err], detached: true });
+    const child = childProcess.spawn(cmd, args, { cwd: work, env: agentEnv(opts, env), stdio: ["ignore", out, err], detached: true });
     let killed = false;
     // Some agent command lines do not stop on SIGTERM: kill the whole process group.
     const timer = setTimeout(() => { killed = true; try { process.kill(-child.pid, "SIGKILL"); } catch { /* ended */ } }, opts.timeout * 1000);
@@ -459,4 +504,4 @@ async function main(argv) {
 
 if (require.main === module) main(process.argv.slice(2)).then((code) => { process.exitCode = code; });
 
-module.exports = { AGENT, EXIT, HARNESSES, READ_TOOLS, agentConfig, firstErrorLine, forbidden, invalidReply, opencodeArgs, parseArgs, promptFor };
+module.exports = { AGENT, ENV_ALLOW, EXIT, HARNESSES, READ_TOOLS, SECRET_READ_PATTERNS, agentConfig, agentEnv, firstErrorLine, forbidden, invalidReply, opencodeArgs, parseArgs, promptFor };

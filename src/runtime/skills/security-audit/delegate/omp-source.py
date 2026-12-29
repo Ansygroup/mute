@@ -1,6 +1,19 @@
 import os
+import re
 import stat
 from contextlib import ExitStack
+
+# Files whose values are credentials by design. The packet shows them redacted; this reader
+# refuses them outright, so an injected instruction cannot fetch the values through search or read.
+_SECRET_NAME = re.compile(
+    r'(\.env(\..+)?|[^/]+\.env(\..+)?|\.npmrc(\..+)?|\.pypirc(\..+)?|\.netrc(\..+)?|\.dev\.vars(\..+)?'
+    r'|credentials\.json(\..+)?|id_(rsa|dsa|ecdsa|ed25519)(\..+)?|[^/]+\.(pem|key)(\..+)?)$',
+    re.IGNORECASE,
+)
+
+
+def _secret(name):
+    return bool(_SECRET_NAME.match(name))
 
 _MAX_FILE = 2_000_000
 _MAX_OUTPUT = 64_000
@@ -73,7 +86,7 @@ def _matches(parent, path, needle):
         if count > 500:
             yield '[Search inspected 500 entries; select a smaller directory]'
             return
-        for name in sorted(name for name in files if name.casefold() != '.git'):
+        for name in sorted(name for name in files if name.casefold() != '.git' and not _secret(name)):
             count += 1
             if count > 500:
                 yield '[Search inspected 500 entries; select a smaller directory]'
@@ -102,6 +115,8 @@ def audit_source(root: str, op: str, path: str = '', start: int = 1, end: int = 
         parent = _audit_roots[root]
         for part in parts[:-1] if op == 'read' else parts:
             parent = _open(stack, part, _DIR, parent)
+        if op == 'read' and parts and _secret(parts[-1]):
+            raise ValueError('Secret-bearing files are not read; the packet shows them redacted')
         if op == 'read' and parts and 1 <= start <= end <= start + 399:
             lines = _lines(parent, parts[-1])
             return _format(f'{n}: {lines[n - 1]}' for n in range(start, min(len(lines), end) + 1))

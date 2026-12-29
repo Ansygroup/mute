@@ -105,6 +105,27 @@ const DOC_FILE = new RegExp(
 // Text files that steer an agent or a pipeline are reviewed even when they look like documentation.
 // An issue template or a pull request template steers neither: it is documentation.
 const ALWAYS_REVIEW = /(^|\/)(\.github\/(?!(ISSUE_TEMPLATE|PULL_REQUEST_TEMPLATE)(\/|\.md$))|\.gitlab|\.claude\/|\.cursor|AGENTS\.md$|CLAUDE\.md$|GEMINI\.md$|SKILL\.md$|prompts?\/|(requirements|constraints)[^/]*\.txt$|CMakeLists\.txt$|robots\.txt$|security\.txt$|CODEOWNERS$)/i;
+// Files whose values are credentials by design. A packet is sent to a model, so it holds such a file
+// with every value redacted and only key names shown: that a committed .env exists, and which keys it
+// sets, is the finding; the values must not leave the machine. Templates (.env.example and the like)
+// are redacted too, because nothing proves a template holds no real value.
+const SECRET_BEARING = /(^|\/)(\.env(\.[\w.-]+)?|[^/]+\.env(\.[\w.-]+)?|\.npmrc(\.[\w.-]+)?|\.pypirc(\.[\w.-]+)?|\.netrc(\.[\w.-]+)?|\.dev\.vars(\.[\w.-]+)?|credentials\.json(\.[\w.-]+)?|id_(rsa|dsa|ecdsa|ed25519)(\.[\w.-]+)?|[^/]+\.(pem|key)(\.[\w.-]+)?)$/i;
+function isSecretBearing(file) {
+  return typeof file === "string" && SECRET_BEARING.test(file);
+}
+/** One line of a secret-bearing file with its value removed: a key name stays, everything else goes. */
+function redactSecretLine(line) {
+  const text = String(line).replace(/\r$/, "");
+  if (!text.trim()) return "";
+  const section = /^\s*\[([\w.-]+)\]\s*$/.exec(text);
+  if (section) return `[${section[1]}]`;
+  const key = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_.-]*)\s*=/.exec(text);
+  if (key) return `${key[1]}=[redacted]`;
+  // An .npmrc line names its registry before the key: keep the key, drop the registry and the value.
+  const npmKey = /:(_authToken|_password|username|email|certfile|keyfile)\s*=/i.exec(text);
+  if (npmKey) return `:${npmKey[1]}=[redacted]`;
+  return "[redacted]";
+}
 
 class UsageError extends Error {}
 
@@ -460,9 +481,11 @@ function renderFileDiff(file, lineNumbers, maxBytes) {
   for (const hunk of file.hunks) {
     const body = hunk.lines.filter((line) => line.sign !== "\\");
     if (cutAt !== null) { left.push(body); continue; }
-    const lines = [visible(hunk.header)];
+    const secret = file.secret || isSecretBearing(file.path) || isSecretBearing(file.oldPath);
+    const header = secret ? hunk.header.replace(/@@[^@]*@@.*$/, (m) => m.slice(0, m.indexOf("@@", 2) + 2)) : hunk.header;
+    const lines = [visible(header)];
     for (const line of body) {
-      const text = visible(line.text.replace(/\r$/, ""));
+      const text = visible(secret ? redactSecretLine(line.text) : line.text.replace(/\r$/, ""));
       if (!lineNumbers) lines.push(`${line.sign}${text}`);
       else if (line.sign === "-") lines.push(`      -${text}`);
       else lines.push(`${String(line.n).padStart(5)} ${line.sign}${text}`);
@@ -495,6 +518,8 @@ function renderFileDiff(file, lineNumbers, maxBytes) {
  */
 function headTexts(git, top, review, headSha) {
   return review.filter((f) => f.status !== "deleted" && !f.binary).slice(0, LIMITS.selectionFiles).map((f) => {
+    // A secret-bearing file selects nothing by its words: its values are not read for selection either.
+    if (f.secret || isSecretBearing(f.path) || isSecretBearing(f.oldPath)) return { path: f.path, text: "" };
     let text = "";
     if (headSha) text = git(["show", `${headSha}:${f.path}`], { allowFail: true }) || "";
     else {
@@ -626,6 +651,10 @@ function build(opts) {
     file.demoted = file.status === "renamed" && file.role !== "review" && file.oldPath !== null && !file.binary
       && classify({ path: file.oldPath, binary: false }).role === "review";
     if (file.demoted) Object.assign(file, { role: "review", reason: null });
+    // A rename to or from a secret-bearing name keeps the file reviewed, with its values redacted:
+    // moving a .env to a plain name must not inline it, and moving code to .env must not hide it.
+    file.secret = isSecretBearing(file.path) || isSecretBearing(file.oldPath);
+    if (file.secret && file.role !== "review" && !file.binary) Object.assign(file, { role: "review", reason: null });
     file.ranges = file.status === "deleted" ? [] : changedRanges(file);
     // A rename can move a file from a path that is not reviewed to a path that is, with or without a change of content.
     file.promoted = file.status === "renamed" && file.role === "review" && file.oldPath !== null
@@ -638,6 +667,12 @@ function build(opts) {
   const listZ = (args) => git(args).split("\0").filter(Boolean);
   const tmAt = (rev) => {
     let candidate = opts.threatModel;
+    // The threat model is a file of the repository. A path that leaves it (../, an absolute path)
+    // would read any file of the machine into the packet, so it is refused, not followed.
+    if (candidate && (path.isAbsolute(candidate) || candidate.split(/[\\/]/).includes(".."))) {
+      throw new UsageError(`--threat-model must be a repository-relative path inside the repository: ${candidate}`);
+    }
+    if (candidate) candidate = candidate.replace(/^\.\//, "");
     if (!candidate) {
       // The files of the working tree: tracked and untracked, but not the tracked files that it deleted.
       let paths;
@@ -648,9 +683,18 @@ function build(opts) {
       candidate = findThreatModelPath(paths);
       if (!candidate) return null;
     }
-    const text = rev === null
-      ? (fs.existsSync(path.join(top, candidate)) ? fs.readFileSync(path.join(top, candidate), "utf8") : null)
-      : git(["show", `${rev}:${candidate}`], { allowFail: true });
+    let text = null;
+    if (rev === null) {
+      // Working tree: the file must stay inside the checkout after links are resolved, so a
+      // symlinked threat model cannot point the packet at a file outside the repository.
+      const full = path.join(top, candidate);
+      if (fs.existsSync(full)) {
+        const realTop = fs.realpathSync(top);
+        const real = fs.realpathSync(full);
+        if (real === realTop || real.startsWith(`${realTop}${path.sep}`)) text = fs.readFileSync(real, "utf8");
+        else if (opts.threatModel) throw new UsageError(`--threat-model resolves outside the repository: ${candidate}`);
+      }
+    } else text = git(["show", `${rev}:${candidate}`], { allowFail: true });
     return text === null ? null : { path: candidate, text };
   };
   const atBase = tmAt(from);
@@ -831,6 +875,7 @@ function build(opts) {
     else if (f.included === "full") notes.push("diff below");
     else if (f.included === "partial") notes.push(`diff below is partial; not below: ${missingText(f)}`);
     else notes.push(`diff not shown (budget); ${missingText(f)}`);
+    if (f.secret) notes.push("secret-bearing file: values are redacted in the packet, key names only; do not read the file itself");
     if (f.promoted) notes.push("moved from a path that is not reviewed: read the whole file at head");
     if (f.demoted) notes.push("moved from a reviewed path: review it as source");
     const name = f.status === "renamed" ? `${visible(f.oldPath)} -> ${visible(f.path)}` : visible(f.path);
@@ -948,6 +993,6 @@ function hostInstructions(instructionsPath = path.join(__dirname, "instructions.
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
 module.exports = {
-  ALWAYS_REVIEW, BUDGET_MAX, DATA_MARKER, EXIT_NOTHING_TO_REVIEW, HOST_INSTRUCTIONS, THREAT_MODEL_PATHS, build, changedRanges, classify, compileGlob,
-  findThreatModelPath, focusThreatModel, hostInstructions, hostMethod, parseArgs, parseDiff, parseThreatModel, unquoteGitPath, visible,
+  ALWAYS_REVIEW, BUDGET_MAX, DATA_MARKER, EXIT_NOTHING_TO_REVIEW, HOST_INSTRUCTIONS, SECRET_BEARING, THREAT_MODEL_PATHS, build, changedRanges, classify, compileGlob,
+  findThreatModelPath, focusThreatModel, hostInstructions, hostMethod, isSecretBearing, parseArgs, parseDiff, parseThreatModel, redactSecretLine, unquoteGitPath, visible,
 };
