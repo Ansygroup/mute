@@ -13,6 +13,7 @@ import {
   type LaneRequest,
   type QueueState,
 } from '../shared/lane-limits.ts';
+import { conflictingClaim, type Claim } from '../shared/agent-protocol.ts';
 import { browserSessionBudget } from '../shared/browser-budget.ts';
 import { lockSetup } from './locks.ts';
 import { transaction } from './transaction.ts';
@@ -27,6 +28,24 @@ export type LaneLease = {
   slot: number;
   release: () => Promise<void>;
 };
+
+/** The work a lane is about to touch, in the collaboration kernel's own words. */
+export type LaneClaimRequest = {
+  project: string;
+  agentId: string;
+  resources: string[];
+};
+
+/** A second lane asked for work a live claim already covers. Refused before it starts. */
+export class LaneClaimRefused extends Error {
+  readonly heldBy: Claim;
+
+  constructor(heldBy: Claim) {
+    super(`${heldBy.agentId} already holds ${heldBy.resources.join(', ')} in ${heldBy.project}`);
+    this.name = 'LaneClaimRefused';
+    this.heldBy = heldBy;
+  }
+}
 
 type LaneOptions = {
   caps?: LaneCaps;
@@ -117,6 +136,11 @@ export function createLanes(pool: Pool, ownerId: string, options: LaneOptions = 
   const leaseMs = options.leaseMs ?? 60_000;
   const pollMs = options.pollMs ?? 2000;
   const limits = options.limits ?? browserLaneLimits(caps.browser);
+  // Claims are the collaboration kernel's, not a second vocabulary: a lane declares the project and
+  // the resources it is about to touch, and the kernel decides whether another live claim covers
+  // them. They live in this process because the lease does: the slot is a row, and the claim is the
+  // statement the holder made when it took the slot.
+  const claims = new Map<string, Claim>();
   const waiters = new Map<LaneName, Set<() => void>>();
   // Arrival time of every browser waiter, by class.
   // A freed slot goes to the class that has waited longest, not the next to poll.
@@ -150,6 +174,39 @@ export function createLanes(pool: Pool, ownerId: string, options: LaneOptions = 
       throw error;
     });
     await initialized;
+  }
+
+  function claimKey(claim: { project: string; agentId: string }) {
+    return `${claim.project}\u0000${claim.agentId}`;
+  }
+
+  function activeClaims(now = Date.now()): Claim[] {
+    return [...claims.values()].filter((claim) => claim.expiresAt > now);
+  }
+
+  /** Declare what this lane is about to touch, or refuse it because another live claim holds it. */
+  function declareClaim(request: LaneClaimRequest, ttlMs = leaseMs): Claim {
+    const now = Date.now();
+    const held = conflictingClaim({
+      project: request.project,
+      agentId: request.agentId,
+      resources: request.resources,
+      claims: activeClaims(now),
+      now,
+    });
+    if (held) throw new LaneClaimRefused(held);
+    const claim: Claim = {
+      agentId: request.agentId,
+      project: request.project,
+      resources: [...request.resources],
+      expiresAt: now + ttlMs,
+    };
+    claims.set(claimKey(claim), claim);
+    return claim;
+  }
+
+  function releaseClaim(request: { project: string; agentId: string }) {
+    claims.delete(claimKey(request));
   }
 
   function wake(lane: LaneName) {
@@ -251,24 +308,35 @@ export function createLanes(pool: Pool, ownerId: string, options: LaneOptions = 
     holder: string,
     waiterClass: Lane = 'owner',
     arrival?: number,
+    claim?: LaneClaimRequest,
   ): Promise<LaneLease | undefined> {
     if (disposed) throw new Error('The lanes service is closed.');
-    await ready();
-    if (lane === 'browser') {
-      const decision = browserSlotDecision({
-        running: await runningByClass(),
-        queues: browserQueues(),
-        limits,
-        waiterClass,
-        ceiling: caps.browser,
-        arrival,
-        oldest: oldestWaiter(waiterClass),
-      });
-      if (!decision.start) return undefined;
-    }
-    const leaseId = randomUUID();
-    const result = await pool.query<{ slot: number }>(
-      `UPDATE lane_slots SET lease_id = $4, holder = $5, holder_class = $7,
+    // Before the slot, not after: a lane whose resources another live claim covers is refused here,
+    // so it never holds a slot it would have to give back.
+    const held = claim ? declareClaim(claim) : undefined;
+    const drop = () => {
+      if (held) releaseClaim(claim!);
+    };
+    try {
+      await ready();
+      if (lane === 'browser') {
+        const decision = browserSlotDecision({
+          running: await runningByClass(),
+          queues: browserQueues(),
+          limits,
+          waiterClass,
+          ceiling: caps.browser,
+          arrival,
+          oldest: oldestWaiter(waiterClass),
+        });
+        if (!decision.start) {
+          drop();
+          return undefined;
+        }
+      }
+      const leaseId = randomUUID();
+      const result = await pool.query<{ slot: number }>(
+        `UPDATE lane_slots SET lease_id = $4, holder = $5, holder_class = $7,
          expires_at = now() + $6::int * interval '1 millisecond'
        WHERE owner_id = $1 AND lane = $2 AND slot = (
          SELECT slot FROM lane_slots
@@ -278,30 +346,37 @@ export function createLanes(pool: Pool, ownerId: string, options: LaneOptions = 
          FOR UPDATE SKIP LOCKED
        )
        RETURNING slot`,
-      [ownerId, lane, caps[lane], leaseId, holder, leaseMs, waiterClass],
-    );
-    const row = result.rows[0];
-    if (!row) return undefined;
-    const timer = setInterval(
-      () => {
-        pool
-          .query(
-            `UPDATE lane_slots SET expires_at = now() + $3::int * interval '1 millisecond'
-             WHERE owner_id = $1 AND lease_id = $2`,
-            [ownerId, leaseId, leaseMs],
-          )
-          .catch(() => {});
-      },
-      Math.max(50, Math.floor(leaseMs / 3)),
-    );
-    timer.unref();
-    renewals.add(timer);
-    let released: Promise<void> | undefined;
-    function releaseOnce() {
-      released ??= release(leaseId, timer);
-      return released;
+        [ownerId, lane, caps[lane], leaseId, holder, leaseMs, waiterClass],
+      );
+      const row = result.rows[0];
+      if (!row) {
+        drop();
+        return undefined;
+      }
+      const timer = setInterval(
+        () => {
+          pool
+            .query(
+              `UPDATE lane_slots SET expires_at = now() + $3::int * interval '1 millisecond'
+               WHERE owner_id = $1 AND lease_id = $2`,
+              [ownerId, leaseId, leaseMs],
+            )
+            .catch(() => {});
+        },
+        Math.max(50, Math.floor(leaseMs / 3)),
+      );
+      timer.unref();
+      renewals.add(timer);
+      let released: Promise<void> | undefined;
+      function releaseOnce() {
+        released ??= release(leaseId, timer).finally(drop);
+        return released;
+      }
+      return { lane, slot: row.slot, release: releaseOnce };
+    } catch (error) {
+      drop();
+      throw error;
     }
-    return { lane, slot: row.slot, release: releaseOnce };
   }
 
   function pause(lane: LaneName, ms: number, signal?: AbortSignal) {
@@ -332,23 +407,32 @@ export function createLanes(pool: Pool, ownerId: string, options: LaneOptions = 
     holder: string,
     signal?: AbortSignal,
     waiterClass: Lane = 'owner',
+    claim?: LaneClaimRequest,
   ) {
     if (disposed) throw new Error('The lanes service is closed.');
-    await listen();
-    const queue = lane === 'browser' ? joinBrowserQueue(waiterClass) : undefined;
+    // Refused before the queue, the listener and the database: a lane that cannot hold the work
+    // never starts waiting for a slot it would have to give back.
+    if (claim) declareClaim(claim);
     try {
-      for (;;) {
-        signal?.throwIfAborted();
-        const lease = await tryAcquire(lane, holder, waiterClass, queue?.arrival);
-        if (lease) {
-          if (!signal?.aborted) return lease;
-          await lease.release();
-          signal.throwIfAborted();
+      await listen();
+      const queue = lane === 'browser' ? joinBrowserQueue(waiterClass) : undefined;
+      try {
+        for (;;) {
+          signal?.throwIfAborted();
+          const lease = await tryAcquire(lane, holder, waiterClass, queue?.arrival, claim);
+          if (lease) {
+            if (!signal?.aborted) return lease;
+            await lease.release();
+            signal.throwIfAborted();
+          }
+          await pause(lane, pollMs, signal);
         }
-        await pause(lane, pollMs, signal);
+      } finally {
+        queue?.leave();
       }
-    } finally {
-      queue?.leave();
+    } catch (error) {
+      if (claim) releaseClaim(claim);
+      throw error;
     }
   }
 
@@ -358,8 +442,9 @@ export function createLanes(pool: Pool, ownerId: string, options: LaneOptions = 
     signal: AbortSignal | undefined,
     work: () => Promise<T>,
     waiterClass: Lane = 'owner',
+    claim?: LaneClaimRequest,
   ) {
-    const lease = await acquire(lane, holder, signal, waiterClass);
+    const lease = await acquire(lane, holder, signal, waiterClass, claim);
     try {
       return await work();
     } finally {
@@ -388,7 +473,19 @@ export function createLanes(pool: Pool, ownerId: string, options: LaneOptions = 
     client?.release(true);
   }
 
-  return { caps, limits, ready, tryAcquire, acquire, withLane, held, dispose };
+  return {
+    caps,
+    limits,
+    ready,
+    tryAcquire,
+    acquire,
+    withLane,
+    held,
+    dispose,
+    activeClaims,
+    declareClaim,
+    releaseClaim,
+  };
 }
 
 export type Lanes = Pick<ReturnType<typeof createLanes>, 'acquire' | 'tryAcquire'>;
