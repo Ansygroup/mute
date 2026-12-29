@@ -402,6 +402,13 @@ export function createAgentRuntime(dependencies: {
   replyGate?: () => ReplyGate;
   /* The approval store an initiative turn asks before it reaches outside itself. */
   approvals?: import('../shared/autonomy.ts').ApprovalPort;
+  /*
+   * The risk floor, built by the caller: the runtime may not import from the server layer. It
+   * answers one question for one call - would running this be impossible to take back - and a
+   * scheduled turn runs an owner-class call only when this says no. Saying nothing is not a no:
+   * a call nobody declared reversible is treated as one that cannot be undone.
+   */
+  irreversible?(tool: string, args: Record<string, unknown>): boolean;
   pendingCalls?: {
     record(
       turnId: string,
@@ -2052,6 +2059,8 @@ export function createAgentRuntime(dependencies: {
           turnKind,
           approvals: dependencies.approvals,
           turnId: context.turnId,
+          irreversible: (call) =>
+            dependencies.irreversible?.(call.action, call.args ?? {}) !== false,
         });
         steps.set(calls, pending);
         return pending;
@@ -2089,6 +2098,7 @@ export function createAgentRuntime(dependencies: {
               target,
               approval,
               read: readsOnly(name, params),
+              irreversible: dependencies.irreversible?.(name, args) !== false,
             });
         if (!gate.allow) {
           // Kept before the throw, so a refusal is visible after the turn that hit it.
