@@ -182,14 +182,19 @@ test('a Windows build is not unpacked on this computer', async () => {
   );
 });
 
-test('an archive that opened without the server names the directory and what it holds', async () => {
+test('a folder without the server names the folder and what it holds, and not the archive', async () => {
+  // The archive was verified against its sha256 before anything opened it, so the download is the
+  // one thing this failure is never about. A sentence that names it sends the reader to check the
+  // one part that was right, which is how a Windows install that wrote nothing was read as a bad
+  // archive for a day.
   const path = await archive([{ name: 'llama-b13691/libggml.so', body: 'library' }]);
   const destination = await mkdtemp(join(tmpdir(), 'local-model-missing-'));
   await assert.rejects(
     () => unpackServerArchive(path, destination, linux),
     (error: Error) => {
-      assert.match(error.message, /did not contain llama-server/);
+      assert.match(error.message, /llama-server is not in/);
       assert.match(error.message, /libggml[.]so/);
+      assert.doesNotMatch(error.message, /archive/);
       return true;
     },
   );
