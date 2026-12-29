@@ -11,6 +11,15 @@
 #
 # Before the abort existed this script fails on the first case with "exited 0". That is the red.
 $ErrorActionPreference = 'Stop'
+# A failing step's log needs a signed-in reader, and the annotation GitHub records for a thrown
+# PowerShell error is only the exit code. Every failure here is written as an annotation of its own,
+# so the sentence and the window inventory reach whoever picks up the red, including a reader of the
+# API who cannot open the log.
+$script:annotated = $false
+trap {
+  if (-not $script:annotated) { Write-Host "::error::the installer check failed: $($_.Exception.Message)" }
+  exit 1
+}
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows') {
   throw 'Use a disposable GitHub Windows runner.'
 }
@@ -42,6 +51,13 @@ public static class InstallerWindow {
   public static extern bool GetWindowRect(IntPtr window, out Rectangle rectangle);
   [DllImport("user32.dll")]
   public static extern bool PrintWindow(IntPtr window, IntPtr target, uint flags);
+  public delegate bool EnumProc(IntPtr window, IntPtr value);
+  [DllImport("user32.dll")]
+  public static extern bool EnumWindows(EnumProc callback, IntPtr value);
+  [DllImport("user32.dll")]
+  public static extern uint GetWindowThreadProcessId(IntPtr window, out uint owner);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+  public static extern int GetClassName(IntPtr window, StringBuilder text, int count);
 }
 '@
 function Wait-For($state, $read) {
@@ -89,6 +105,42 @@ function Save-Window($handle, $path) {
   } finally { $bitmap.Dispose() }
 }
 
+# What the installer was actually showing when a wait gave up. A timeout cannot tell "it never showed
+# the message" from "it showed it and this check looked in the wrong place", and those are different
+# bugs with different fixes, so the windows are recorded rather than guessed at.
+function Get-WindowInventory {
+  $owner = $process.Id
+  $found = New-Object System.Collections.ArrayList
+  $collect = [InstallerWindow+EnumProc] {
+    param($window, $value)
+    $belongs = 0
+    [void][InstallerWindow]::GetWindowThreadProcessId($window, [ref]$belongs)
+    if ($belongs -ne $owner) { return $true }
+    $class = New-Object System.Text.StringBuilder 256
+    [void][InstallerWindow]::GetClassName($window, $class, 256)
+    $title = New-Object System.Text.StringBuilder 512
+    [void][InstallerWindow]::GetWindowText($window, $title, 512)
+    $visible = [InstallerWindow]::IsWindowVisible($window)
+    $children = @()
+    $child = [IntPtr]::Zero
+    do {
+      $child = [InstallerWindow]::FindWindowEx($window, $child, $null, $null)
+      if ($child -eq [IntPtr]::Zero) { break }
+      $childClass = New-Object System.Text.StringBuilder 256
+      [void][InstallerWindow]::GetClassName($child, $childClass, 256)
+      $childTitle = New-Object System.Text.StringBuilder 512
+      [void][InstallerWindow]::GetWindowText($child, $childTitle, 512)
+      $children += "$($childClass.ToString())='$($childTitle.ToString())'"
+    } while ($true)
+    [void]$found.Add("$($class.ToString()) '$($title.ToString())' visible=$visible children=[$($children -join '; ')]")
+    return $true
+  }
+  [void][InstallerWindow]::EnumWindows($collect, [IntPtr]::Zero)
+  # Plain, not comma-wrapped: a comma here returns the array as one item, and the caller's @() then
+  # holds a single object whose join reads "System.Object[]" instead of the windows.
+  $found.ToArray()
+}
+
 $source = $env:MUTE_INSTALLER_PATH
 if (-not $source -or -not (Test-Path $source)) { throw "No installer at '$source'." }
 $alone = Join-Path $env:RUNNER_TEMP ("mute-alone-" + [guid]::NewGuid().ToString('N'))
@@ -101,6 +153,7 @@ if (Get-ChildItem -Path $alone -Filter 'mute-Runtime-win32-x64*') {
 }
 
 # Case one: silently, which is how the release is installed and how the hole was found.
+Write-Host 'stage: silent run, with nothing beside the installer'
 Remove-Item -Path 'HKCU:\Software\Mute' -ErrorAction SilentlyContinue
 $silent = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru
 Write-Host "silent install exit code: $($silent.ExitCode)"
@@ -113,6 +166,7 @@ if (Test-Path 'HKCU:\Software\Mute') {
 Write-Host 'silent: refused with a non-zero exit and wrote no install key'
 
 # Case two: the sentence. A person who double-clicks the installer alone must be told what is missing.
+Write-Host 'stage: interactive run, clicking through the folder page'
 $process = Start-Process -FilePath $installer -PassThru
 $observed = ''
 try {
@@ -142,6 +196,17 @@ try {
   if ($process.ExitCode -eq 0) { throw 'The installer exited 0 after refusing for a missing runtime.' }
 } catch {
   $failure = $_
+  $alive = -not $process.HasExited
+  $inventory = @()
+  try {
+    $process.Refresh()
+    $inventory = @(Get-WindowInventory)
+  } catch { $inventory = @("the inventory itself failed: $($_.Exception.Message)") }
+  Write-Host "the installer was still running: $alive"
+  Write-Host "windows the installer owned when the wait gave up ($($inventory.Count)):"
+  $inventory | ForEach-Object { Write-Host "  $_" }
+  $script:annotated = $true
+  Write-Host "::error::the installer check failed: $($failure.Exception.Message) | still running: $alive | windows: $($inventory -join ' / ')"
   try {
     $process.Refresh()
     if (-not $process.HasExited) { Save-Window $process.MainWindowHandle (Join-Path $env:RUNNER_TEMP 'installer-missing-runtime-failure.png') }

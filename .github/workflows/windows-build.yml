@@ -171,6 +171,15 @@ jobs:
         env:
           MUTE_INSTALLER_PATH: ${{ github.workspace }}/dist/windows/mute-Setup-x64.exe
         run: ./desktop/scripts/check-windows-installer-runtime-abort.ps1
+      # The check screenshots the installer window when it fails, and a runner's temp folder dies
+      # with the job. Whatever happened, the picture of what the person would have seen is kept.
+      - name: Keep the installer check's own screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer-runtime-abort
+          path: ${{ runner.temp }}/installer-missing-runtime*.png
+          if-no-files-found: ignore
       - name: Install it, launch it, quit it and remove it, the way a person would
         shell: pwsh
         env:
