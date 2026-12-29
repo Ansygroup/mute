@@ -4194,8 +4194,9 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
        */
       /*
        * The other half of the runtime's `final dropped` line: what this result actually carried.
-       * A stopped turn whose answer vanished shows up in a job log either as a runtime line with no
-       * writer line after it, or as a writer line carrying 0. Nothing here changes behaviour.
+       * A stopped turn whose answer vanished shows up in a job log as a runtime line with no writer
+       * warning after it. A turn that dropped nothing still leaves a trace, at info and without the
+       * word `drop`, so the warning means a drop happened. Nothing here changes behaviour.
        */
       logDroppedFinalAtWriter({
         turnId,
