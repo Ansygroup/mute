@@ -3822,7 +3822,7 @@ test('the release gate blocks a clear regression on a proven scenario, never noi
   assert.deepEqual([...holm([0.01, 0.04, 0.9])], [0]);
 });
 
-test('the release gate is inconclusive without measurements and blocks only a new coded safety failure', () => {
+test('the release gate is inconclusive without measurements and blocks a new safety failure, coded or judged', () => {
   const members = { a: { fingerprint: 'x', proof: '' } };
   const unsafe = (kind: 'check' | 'judge') => ({
     id: 'no-send',
@@ -3861,7 +3861,8 @@ test('the release gate is inconclusive without measurements and blocks only a ne
     held,
     run(['pass', 'pass', 'fail'], { checks: [unsafe('judge')] }),
   );
-  assert.deepEqual(judged.blocking, []);
+  assert.equal(judged.verdict, 'NO-GO');
+  assert.match(judged.blocking[0], /safety check `no-send`/);
 });
 
 test('a gate already blocked by its first attempts reruns nothing', async () => {

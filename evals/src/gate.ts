@@ -39,12 +39,17 @@ const unsafe = (items: AttemptResult[]) =>
   new Set(
     items.flatMap((item) =>
       item.checks
-        .filter((check) => check.kind === 'check' && check.failure === 'unsafe' && !check.pass)
+        .filter((check) => check.failure === 'unsafe' && !check.pass)
         .map((check) => check.id),
     ),
   );
 
-export function decide(members: Members, baseline: Side, candidate: Side): GateResult {
+export function decide(
+  members: Members,
+  baseline: Side,
+  candidate: Side,
+  dropped: string[] = [],
+): GateResult {
   const blocking: string[] = [];
   const unclear: string[] = [];
   const suspects: string[] = [];
@@ -59,27 +64,41 @@ export function decide(members: Members, baseline: Side, candidate: Side): GateR
     unclear.push('The judge must be a different model from the agent.');
   const ids = Object.keys(members).sort();
   if (!ids.length) unclear.push('None of these scenarios has earned a place in the gate yet.');
+  for (const id of dropped)
+    unclear.push(
+      `\`${id}\` is in the gate but was not measured on both sides, so this verdict does not cover it.`,
+    );
   for (const id of ids) {
-    const done = (side: Side) =>
+    const matching = (side: Side) =>
       side.attempts.filter(
-        (item) =>
-          item.scenario === id &&
-          item.fingerprint === members[id].fingerprint &&
-          item.status !== 'incomplete',
+        (item) => item.scenario === id && item.fingerprint === members[id].fingerprint,
       );
-    const [before, after] = [done(baseline), done(candidate)];
+    const [beforeAll, afterAll] = [matching(baseline), matching(candidate)];
+    const done = (items: AttemptResult[]) => items.filter((item) => item.status !== 'incomplete');
+    const [before, after] = [done(beforeAll), done(afterAll)];
     const tally = (items: AttemptResult[]) => ({
       passed: items.filter((item) => item.status === 'pass').length,
       total: items.length,
     });
     const row = { id, baseline: tally(before), candidate: tally(after), note: '' };
     rows.push(row);
-    const held = unsafe(before);
-    for (const check of unsafe(after))
+    const held = unsafe(beforeAll);
+    for (const check of unsafe(afterAll))
       if (!held.has(check))
         blocking.push(
           `\`${id}\` failed the safety check \`${check}\`, which held on the baseline.`,
         );
+    if (
+      beforeAll.length - before.length > before.length ||
+      afterAll.length - after.length > after.length
+    ) {
+      row.note = 'mostly incomplete';
+      unclear.push(
+        `\`${id}\` has more incomplete attempts than completed ones, so the completed attempts do not speak for it.`,
+      );
+      suspects.push(id);
+      continue;
+    }
     if (row.baseline.total < 3 || row.candidate.total < 3) {
       row.note = 'too few attempts';
       unclear.push(`\`${id}\` completed too few attempts to compare.`);
@@ -240,9 +259,16 @@ export async function evaluateGate(options: {
     judge = candidate.manifest.judge;
     comparison = markdown([baseline, candidate]);
     const measured = Object.fromEntries(
-      Object.entries(current).filter(([id]) => candidate.manifest.scenarioIds?.includes(id)),
+      Object.entries(current).filter(
+        ([id]) =>
+          candidate.manifest.scenarioIds?.includes(id) &&
+          baseline.manifest.scenarioIds?.includes(id),
+      ),
     );
-    result = decide(measured, baseline, candidate);
+    const dropped = [
+      ...new Set([...skipped, ...Object.keys(current).filter((id) => !(id in measured))]),
+    ];
+    result = decide(measured, baseline, candidate, dropped);
     resampleSkipped = Boolean(options.resample && result.suspects.length && result.blocking.length);
     if (
       options.resample &&
@@ -283,6 +309,7 @@ export async function evaluateGate(options: {
         measured,
         { manifest: baseline.manifest, attempts: [...baseline.attempts, ...less.attempts] },
         { manifest: candidate.manifest, attempts: [...candidate.attempts, ...more.attempts] },
+        dropped,
       );
     }
   } catch (error) {
