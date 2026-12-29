@@ -60,11 +60,15 @@ public static class InstallerWindow {
   public static extern int GetClassName(IntPtr window, StringBuilder text, int count);
 }
 '@
-function Wait-For($state, $read) {
-  $deadline = [DateTime]::UtcNow.AddSeconds(120)
+# The deadline is a parameter because the two waits are not the same length of work. A page appears
+# in seconds; the message comes after the installer has written 346 MB, which on a runner took longer
+# than two minutes - the run of 29 December sat on "Please wait while Mute is being installed." when
+# the wait gave up, and the message had simply not been reached yet.
+function Wait-For($state, $read, $seconds = 120) {
+  $deadline = [DateTime]::UtcNow.AddSeconds($seconds)
   do {
     $process.Refresh()
-    if ($process.HasExited) { throw "The installer closed before $state." }
+    if ($process.HasExited) { throw "The installer closed before $state, with exit code $($process.ExitCode)." }
     $value = & $read
     if ($value) { return $value }
     Start-Sleep -Milliseconds 100
@@ -187,7 +191,7 @@ try {
   # The installer owns two dialogs at this point: the window around the pages and the page itself.
   # Both are visible, so "visible and not the main window" would accept the page the person has just
   # left and read its text as if it were the message.
-  $popup = Wait-For 'the missing-runtime message' {
+  $popup = Wait-For 'the missing-runtime message' -seconds 900 {
     $active = [InstallerWindow]::GetLastActivePopup($handle)
     if ($active -eq [IntPtr]::Zero -or $active -eq $handle -or $active -eq $page.Page) { return }
     if (-not [InstallerWindow]::IsWindowVisible($active)) { return }
