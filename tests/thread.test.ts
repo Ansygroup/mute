@@ -4527,6 +4527,86 @@ test(
         );
       });
 
+      /*
+       * The last place that can say so, said to the record and not only to a log.
+       *
+       * A failed turn owes the owner a sentence, and that sentence is written inside a transaction.
+       * When the transaction itself fails the owner is never told, and until now the only trace was
+       * a log line - something nobody can query, count, or show on the page. The refusal here is a
+       * real one: a trigger that refuses the row, not a mock, so the code path is the one a broken
+       * database would take. The assertions are the four things the owner is owed: no sentence was
+       * written, the turn carries one row saying so, the page shows the turn with that note, and
+       * the log line is still there as the floor.
+       */
+      await t.test('a failure line that cannot be written is recorded on the turn', async (t) => {
+        await db.pool.query(`
+          CREATE OR REPLACE FUNCTION synthetic_failure_line_refused() RETURNS trigger AS $$
+          BEGIN
+            IF NEW.stream_id LIKE 'failure:%' THEN
+              RAISE EXCEPTION 'Synthetic refusal of the failure line.';
+            END IF;
+            RETURN NEW;
+          END;
+          $$ LANGUAGE plpgsql;
+          CREATE TRIGGER synthetic_failure_line_refused BEFORE INSERT ON messages
+            FOR EACH ROW EXECUTE FUNCTION synthetic_failure_line_refused();
+        `);
+        t.after(async () => {
+          await db.pool.query(
+            'DROP TRIGGER IF EXISTS synthetic_failure_line_refused ON messages; DROP FUNCTION IF EXISTS synthetic_failure_line_refused();',
+          );
+          limitReached = false;
+        });
+        const logged: string[] = [];
+        const errors = t.mock.method(console, 'error', (...args: unknown[]) => {
+          logged.push(args.map((argument) => String(argument)).join(' '));
+        });
+        t.after(() => errors.mock.restore());
+        limitReached = true;
+        const turnId = await thread.enqueueTurn('failure line refused fixture', {
+          source: 'event',
+          sourceId: `notification:notice-lost:${randomUUID()}`,
+        });
+        await waitFor(settled(turnId));
+        assert.equal(await turnStatus(turnId), 'failed');
+        const written = (
+          await db.pool.query(
+            "SELECT text FROM messages WHERE turn_id=$1 AND role='assistant' AND stream_id=$2",
+            [turnId, `failure:${turnId}`],
+          )
+        ).rows;
+        assert.deepEqual(written, [], 'the failure line was written, so the case refused nothing');
+        const rows = (
+          await db.pool.query(
+            "SELECT summary FROM turn_events WHERE turn_id=$1 AND type='notice_lost'",
+            [turnId],
+          )
+        ).rows.map((row) => row.summary as string);
+        assert.equal(
+          rows.length,
+          1,
+          `the owner is owed a failure line and the record does not say so (${rows.length} notice_lost rows)`,
+        );
+        assert.match(
+          rows[0] ?? '',
+          /failure line could not be written/i,
+          'the row does not say what the owner was owed',
+        );
+        const { createLedger } = await import('../src/server/ledger.ts');
+        const page = await createLedger({ pool: db.pool, ownerId }).read();
+        const entry = page.entries.find((row) => row.id === turnId);
+        assert.ok(entry, 'the turn is not on the page, so the lost notice cannot be seen');
+        assert.match(
+          entry.note ?? '',
+          /failure line could not be written/i,
+          'the page says nothing about the failure line the owner never got',
+        );
+        assert.ok(
+          logged.some((line) => line.includes('turn_failure_line_lost')),
+          'the log line is the floor and it is gone',
+        );
+      });
+
       await t.test('a reached spending limit pauses all but owner messages', async (t) => {
         const raced = await thread.submitUserMessage('limit race fixture');
         await waitFor(settled(raced.turnId));
