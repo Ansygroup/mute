@@ -2497,6 +2497,17 @@ export async function startThreadWorkers(dependencies: ThreadDependencies) {
       },
     });
   else await start();
+  /*
+   * Cleared after the workers are started, not at the top of this function: a start that throws
+   * before this point must leave the process believing it is stopped, because a false "running" is
+   * the failure this flag exists to prevent.
+   *
+   * stopThreadWorkers sets it and initializeThreads was the only place that cleared it, so a stop
+   * followed by a start left every drain guard reading "stopped": reconcileQueuedTurns returned
+   * nothing, no drain was sent, and the queue accepted work it never drained, with no error
+   * anywhere to say so.
+   */
+  stopping = false;
 }
 
 /** `initiative` claims only turns nobody asked for; the owner lane claims everything else. */
