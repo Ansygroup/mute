@@ -335,11 +335,8 @@ export async function openBrowser({
         (target) =>
           target.type === 'page' && /^https?:\/\/127\.0\.0\.1[:/]/.test(String(target.url)),
       );
-      // A caller that names the page it wants by address gets that page; everything else keeps the
-      // engine-first preference above, so the setup window is never the first page to win.
-      const page = pageUrlPrefix
-        ? drivablePage(targetInfos, pageUrlPrefix)
-        : (engine ?? drivablePage(targetInfos));
+      // Probe: main's rule only, so a run can say whether the union below is what reds first-run.
+      const page = engine ?? drivablePage(targetInfos);
       if (page) return page.targetId;
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
