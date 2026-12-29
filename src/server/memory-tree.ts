@@ -174,8 +174,18 @@ export const pathOf = (entry: { area: Area; slug: string }) => `${entry.area}/${
 const bySlug = (a: Entry, b: Entry) => a.slug.localeCompare(b.slug);
 export const locate = (tree: Tree, target: string) =>
   tree.entries.find((entry) => pathOf(entry) === target);
+// One fold for every language: Latin accents strip via NFD, Arabic harakat/tatweel
+// drop and hamza/alef/ya/ta-marbuta variants unify, so the same fact written two
+// ways dedupes as one. Display text is never folded; only keys are.
 export const fold = (value: string) =>
-  value.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').toLowerCase();
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f\u064b-\u065f\u0670\u0640]/g, '')
+    .replace(/[\u0622\u0623\u0625\u0671]/g, '\u0627')
+    .replace(/\u0649/g, '\u064a')
+    .replace(/\u0629/g, '\u0647')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
 export const foldQuote = (value: string) =>
   fold(value.replace(/[“”«»„‟]/g, '"').replace(/[‘’‚‛‹›]/g, "'"));
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'word' });
