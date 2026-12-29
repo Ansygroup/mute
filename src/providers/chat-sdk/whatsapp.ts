@@ -13,7 +13,7 @@ import makeWASocket, {
   type WASocket,
   type WAMessage,
 } from '@whiskeysockets/baileys';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { splitMessage } from '@chat-adapter/whatsapp';
 import type { ChannelSession, ChannelSessionStore } from '../../ports/channel-session.ts';
 import { MessagingAttachmentError } from '../../ports/messaging.ts';
@@ -30,6 +30,7 @@ import { contactAttachment, locationAttachment } from './content.ts';
 import { canDeliverWhatsAppLiteral, whatsappText } from './format.ts';
 import { contactCards, sharedLocation } from '../../shared/channel-content.ts';
 import { errorCode } from '../../shared/error-code.ts';
+import { isMuteMessageTag, muteMessageTag } from '../../shared/channel-names.ts';
 
 const silent: SocketConfig['logger'] = {
   level: 'silent',
@@ -48,21 +49,14 @@ const numberOf = (jid: string | null | undefined) => {
 };
 const qrLifetimeMs = 60_000;
 
-function muteTag(prefix: string) {
-  return createHash('sha256')
-    .update(`nod-whatsapp:${prefix}`)
-    .digest('hex')
-    .slice(0, 8)
-    .toUpperCase();
-}
-
 export function muteMessageId(userId?: string) {
   const prefix = generateMessageIDV2(userId).slice(0, 14);
-  return prefix + muteTag(prefix);
+  return prefix + muteMessageTag(prefix);
 }
 
+/** Ids minted before the rename keep matching; see shared/channel-names. */
 export function isMuteMessageId(id: string) {
-  return /^3EB0[0-9A-F]{18}$/.test(id) && id.slice(14) === muteTag(id.slice(0, 14));
+  return isMuteMessageTag(id);
 }
 
 export type WhatsAppDrop = {
@@ -474,7 +468,7 @@ export function createWhatsAppLinkedTransport(options: {
     const current = await createSocket({
       auth,
       logger: silent,
-      browser: ['nod', 'Chrome', '1.0'],
+      browser: ['Mute', 'Chrome', '1.0'],
       syncFullHistory: false,
       shouldSyncHistoryMessage: () => false,
       markOnlineOnConnect: false,

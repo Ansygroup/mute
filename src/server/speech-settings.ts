@@ -6,18 +6,18 @@ import type { createPreferencesStore } from './preferences.ts';
 import { writeSpeechStream } from './audio-stream.ts';
 
 const previews: Record<string, string> = {
-  en: 'Hello, I’m nod. Here’s how I sound. What would you like to work on?',
-  pt: 'Olá, sou o nod. Esta é a minha voz. Em que posso ajudar?',
-  es: 'Hola, soy nod. Así suena mi voz. ¿En qué puedo ayudarte?',
-  fr: 'Bonjour, je suis nod. Voici ma voix. Comment puis-je vous aider ?',
-  de: 'Hallo, ich bin nod. So klingt meine Stimme. Wobei kann ich helfen?',
-  it: 'Ciao, sono nod. Questa è la mia voce. Come posso aiutarti?',
-  ja: 'こんにちは、nodです。これが私の声です。何をお手伝いしましょうか。',
-  zh: '你好，我是nod。这是我的声音。有什么我可以帮你的吗？',
-  hi: 'नमस्ते, मैं nod हूँ। मेरी आवाज़ ऐसी है। मैं आपकी क्या मदद कर सकता हूँ?',
-  ar: 'مرحباً، أنا نود. هذا هو صوتي. كيف يمكنني مساعدتك؟',
-  ko: '안녕하세요, 저는 nod입니다. 제 목소리는 이렇습니다. 무엇을 도와드릴까요?',
-  ru: 'Здравствуйте, я nod. Так звучит мой голос. Чем я могу помочь?',
+  en: 'Hello, I’m Mute. Here’s how I sound. What would you like to work on?',
+  pt: 'Olá, sou o Mute. Esta é a minha voz. Em que posso ajudar?',
+  es: 'Hola, soy Mute. Así suena mi voz. ¿En qué puedo ayudarte?',
+  fr: 'Bonjour, je suis Mute. Voici ma voix. Comment puis-je vous aider ?',
+  de: 'Hallo, ich bin Mute. So klingt meine Stimme. Wobei kann ich helfen?',
+  it: 'Ciao, sono Mute. Questa è la mia voce. Come posso aiutarti?',
+  ja: 'こんにちは、Muteです。これが私の声です。何をお手伝いしましょうか。',
+  zh: '你好，我是Mute。这是我的声音。有什么我可以帮你的吗？',
+  hi: 'नमस्ते, मैं Mute हूँ। मेरी आवाज़ ऐसी है। मैं आपकी क्या मदद कर सकता हूँ?',
+  ar: 'مرحباً، أنا ميوت. هذا هو صوتي. كيف يمكنني مساعدتك؟',
+  ko: '안녕하세요, 저는 Mute입니다. 제 목소리는 이렇습니다. 무엇을 도와드릴까요?',
+  ru: 'Здравствуйте, я Mute. Так звучит мой голос. Чем я могу помочь?',
 };
 
 export function registerSpeechSettings(

@@ -87,7 +87,7 @@ const maskScript = (on: boolean, secrets: string[], allFields: boolean, snapshot
 const liveMaskStyle =
   'input[type=password],input[autocomplete=current-password],input[autocomplete=new-password],input[autocomplete=one-time-code]{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;caret-color:transparent!important}';
 const liveMaskScript = (on: boolean) =>
-  `(() => { const old = document.getElementById('__nod-live-mask'); if (!${on}) { old?.remove(); return ''; } if (old?.textContent === ${JSON.stringify(liveMaskStyle)}) return ''; old?.remove(); const style = document.createElement('style'); style.id = '__nod-live-mask'; style.textContent = ${JSON.stringify(liveMaskStyle)}; (document.head ?? document.documentElement).append(style); return ''; })()`;
+  `(() => { const legacy = document.getElementById('__nod-live-mask'); const old = document.getElementById('__mute-live-mask'); if (!${on}) { legacy?.remove(); old?.remove(); return ''; } if (old?.textContent === ${JSON.stringify(liveMaskStyle)}) { legacy?.remove(); return ''; } legacy?.remove(); old?.remove(); const style = document.createElement('style'); style.id = '__mute-live-mask'; style.textContent = ${JSON.stringify(liveMaskStyle)}; (document.head ?? document.documentElement).append(style); return ''; })()`;
 
 export interface LiveFrameLimits {
   quality: number;
@@ -247,7 +247,7 @@ export async function openDevtools(url: string, targetId: string, signal?: Abort
     if (known !== undefined) return known;
     const { executionContextId } = (await send(
       'Page.createIsolatedWorld',
-      { frameId, worldName: 'nod-private' },
+      { frameId, worldName: 'mute-private' },
       session,
     )) as { executionContextId: number };
     worlds.set(key, executionContextId);
@@ -325,7 +325,7 @@ export async function openDevtools(url: string, targetId: string, signal?: Abort
               {
                 contextId: context,
                 expression: `globalThis.__nodRoots = []; ${active}`,
-                objectGroup: 'nod-roots',
+                objectGroup: 'mute-roots',
               },
               session,
             )) as { result?: { objectId?: string } };
@@ -343,7 +343,7 @@ export async function openDevtools(url: string, targetId: string, signal?: Abort
               (roots.get(frame.id) ?? []).map(async (backendNodeId) => {
                 const { object } = (await send(
                   'DOM.resolveNode',
-                  { backendNodeId, executionContextId: context, objectGroup: 'nod-roots' },
+                  { backendNodeId, executionContextId: context, objectGroup: 'mute-roots' },
                   session,
                 )) as { object: { objectId: string } };
                 return { objectId: object.objectId };
@@ -374,7 +374,7 @@ export async function openDevtools(url: string, targetId: string, signal?: Abort
           if (strict) throw error;
         }
       }
-      if (shadows) await send('Runtime.releaseObjectGroup', { objectGroup: 'nod-roots' }, session);
+      if (shadows) await send('Runtime.releaseObjectGroup', { objectGroup: 'mute-roots' }, session);
     }
     if (strict && !results.length) throw new Error('The browser inspector is unavailable.');
     return results;
@@ -413,7 +413,7 @@ export async function openDevtools(url: string, targetId: string, signal?: Abort
           {
             backendNodeId: found.backendNodeId,
             executionContextId: await world(target, found.frameId!),
-            objectGroup: 'nod-hit',
+            objectGroup: 'mute-hit',
           },
           target,
         )) as { object: { objectId?: string } };
@@ -422,7 +422,7 @@ export async function openDevtools(url: string, targetId: string, signal?: Abort
           {
             objectId: object.objectId,
             functionDeclaration: 'function () { return this.element; }',
-            objectGroup: 'nod-hit',
+            objectGroup: 'mute-hit',
           },
           target,
         )) as { result?: { objectId?: string } };
@@ -430,7 +430,7 @@ export async function openDevtools(url: string, targetId: string, signal?: Abort
           (await send('DOM.describeNode', { objectId: result?.objectId }, target)) as { node: Hit }
         ).node;
       })().catch(() => node);
-      await send('Runtime.releaseObjectGroup', { objectGroup: 'nod-hit' }, target).catch(() => {});
+      await send('Runtime.releaseObjectGroup', { objectGroup: 'mute-hit' }, target).catch(() => {});
       return element;
     };
     if (query.point || query.pixel) {

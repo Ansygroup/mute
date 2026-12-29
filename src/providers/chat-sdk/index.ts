@@ -31,6 +31,12 @@ import {
   whatsappText,
 } from './format.ts';
 import { contactCards, sharedLocation } from '../../shared/channel-content.ts';
+import {
+  approvalCallbackData,
+  parseApprovalCallback,
+  parsePickCallback,
+  pickCallbackData,
+} from '../../shared/channel-names.ts';
 
 type Environment = Record<string, string | undefined>;
 
@@ -38,9 +44,10 @@ const logger = new ConsoleLogger('silent');
 const telegramFileBytes = 50 * 1024 * 1024;
 const whatsappImageBytes = 5 * 1024 * 1024;
 const telegramTextLimit = 3500;
-const approveData = 'nod:approval:yes';
-const declineData = 'nod:approval:no';
-const interactionPrefix = 'nod:pick:';
+// New buttons carry the current name; taps on buttons posted before the
+// rename still resolve through the shared dual-read parser.
+const approveData = approvalCallbackData(true);
+const declineData = approvalCallbackData(false);
 const approvalReplyHint = 'Reply directly to this message with yes or no.';
 const telegramId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const telegramCallback = z.object({
@@ -214,7 +221,7 @@ class Telegram extends TelegramAdapter {
         inline_keyboard: interaction.options.slice(0, 6).map((opt, index) => [
           {
             text: opt.label.slice(0, 60),
-            callback_data: `${interactionPrefix}${compactId}:${index}`,
+            callback_data: pickCallbackData(compactId, index),
           },
         ]),
       },
@@ -484,7 +491,7 @@ export function createChatSdkTransport(
   const whatsapp = configured('whatsapp')
     ? new WhatsApp(
         {
-          userName: 'nod',
+          userName: 'mute',
           accessToken: env.WHATSAPP_ACCESS_TOKEN!,
           appSecret: env.WHATSAPP_APP_SECRET!,
           phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID!,
@@ -497,7 +504,7 @@ export function createChatSdkTransport(
     : undefined;
   const state = createPostgresState({ client: pool, keyPrefix: 'nod-channels', logger });
   const bot = new Chat({
-    userName: 'nod',
+    userName: 'mute',
     adapters: { ...(telegram ? { telegram } : {}), ...(whatsapp ? { whatsapp } : {}) },
     state,
     logger,
@@ -873,7 +880,8 @@ export function createChatSdkTransport(
           )
             return accepted();
           const tapped = { chatId: message.chat.id, messageId: message.message_id };
-          if (data === approveData || data === declineData) {
+          const approval = parseApprovalCallback(data);
+          if (approval !== undefined) {
             return {
               ...accepted(),
               approvals: [
@@ -883,33 +891,31 @@ export function createChatSdkTransport(
                   senderId: String(from.id),
                   threadId: telegram.encodeThreadId({ chatId: String(message.chat.id) }),
                   messageId: `${message.chat.id}:${message.message_id}`,
-                  approved: data === approveData,
+                  approved: approval,
                   acknowledge: (result) => acknowledgeApproval(id, tapped, result),
                 },
               ],
             };
           }
-          if (data.startsWith(interactionPrefix)) {
-            const match = /^([0-9a-f]{32}):(\d+)$/.exec(data.slice(interactionPrefix.length));
-            if (match) {
-              const hex = match[1]!;
-              const interactionId = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-              return {
-                ...accepted(),
-                interactions: [
-                  {
-                    channelId: 'telegram',
-                    accountId: telegramAccountId,
-                    senderId: String(from.id),
-                    threadId: telegram.encodeThreadId({ chatId: String(message.chat.id) }),
-                    messageId: `${message.chat.id}:${message.message_id}`,
-                    interactionId,
-                    optionIndex: Number(match[2]),
-                    acknowledge: (result) => acknowledgeApproval(id, tapped, result),
-                  },
-                ],
-              };
-            }
+          const pick = parsePickCallback(data);
+          if (pick) {
+            const hex = pick.compactId;
+            const interactionId = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+            return {
+              ...accepted(),
+              interactions: [
+                {
+                  channelId: 'telegram',
+                  accountId: telegramAccountId,
+                  senderId: String(from.id),
+                  threadId: telegram.encodeThreadId({ chatId: String(message.chat.id) }),
+                  messageId: `${message.chat.id}:${message.message_id}`,
+                  interactionId,
+                  optionIndex: pick.index,
+                  acknowledge: (result) => acknowledgeApproval(id, tapped, result),
+                },
+              ],
+            };
           }
           return accepted();
         }

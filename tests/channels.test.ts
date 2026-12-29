@@ -2116,8 +2116,8 @@ test(
           (button: { text: string; callback_data: string }) => [button.text, button.callback_data],
         ),
         [
-          ['Zeitplan erstellen', 'nod:approval:yes'],
-          ['Abbrechen', 'nod:approval:no'],
+          ['Zeitplan erstellen', 'mute:approval:yes'],
+          ['Abbrechen', 'mute:approval:no'],
         ],
       );
       rejectMarkdown = true;

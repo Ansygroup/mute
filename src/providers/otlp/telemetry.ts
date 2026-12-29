@@ -17,6 +17,15 @@ function attribute(key: string, value: string | number | undefined, integer = fa
   ];
 }
 
+/**
+ * A usage attribute under the current name and, for one release, the legacy
+ * one beside it: dashboards and alerts keyed on the old attribute names keep
+ * matching while they are repointed, then the legacy emission is deleted.
+ */
+function usageAttributes(suffix: string, value: string | number | undefined) {
+  return [...attribute(`mute.${suffix}`, value), ...attribute(`nod.${suffix}`, value)];
+}
+
 export function createOtlpTelemetry(endpoint?: string): UsageTelemetry | undefined {
   if (!endpoint?.trim()) return undefined;
   let url: URL;
@@ -54,8 +63,8 @@ export function createOtlpTelemetry(endpoint?: string): UsageTelemetry | undefin
           body: JSON.stringify({
             resourceSpans: [
               {
-                resource: { attributes: attribute('service.name', 'nod') },
-                scopeSpans: [{ scope: { name: 'nod.model' }, spans }],
+                resource: { attributes: attribute('service.name', 'mute') },
+                scopeSpans: [{ scope: { name: 'mute.model' }, spans }],
               },
             ],
           }),
@@ -92,10 +101,10 @@ export function createOtlpTelemetry(endpoint?: string): UsageTelemetry | undefin
           ...attribute('gen_ai.operation.name', 'chat'),
           ...attribute('gen_ai.provider.name', usage.provider),
           ...attribute('gen_ai.request.model', usage.model),
-          ...attribute('nod.category', usage.category),
-          ...attribute('nod.operation', usage.operation),
-          ...attribute('nod.status', usage.status),
-          ...attribute('nod.usage.pricing', usage.pricing),
+          ...usageAttributes('category', usage.category),
+          ...usageAttributes('operation', usage.operation),
+          ...usageAttributes('status', usage.status),
+          ...usageAttributes('usage.pricing', usage.pricing),
           ...attribute(
             'gen_ai.usage.input_tokens',
             usage.inputTokens === undefined &&
@@ -110,8 +119,8 @@ export function createOtlpTelemetry(endpoint?: string): UsageTelemetry | undefin
           ...attribute('gen_ai.usage.output_tokens', usage.outputTokens, true),
           ...attribute('gen_ai.usage.cache_read.input_tokens', usage.cacheReadTokens, true),
           ...attribute('gen_ai.usage.cache_creation.input_tokens', usage.cacheWriteTokens, true),
-          ...attribute('nod.usage.cost_usd', usage.costUsd ?? undefined),
-          ...attribute('nod.usage.estimated_cost_usd', usage.estimateUsd ?? undefined),
+          ...usageAttributes('usage.cost_usd', usage.costUsd ?? undefined),
+          ...usageAttributes('usage.estimated_cost_usd', usage.estimateUsd ?? undefined),
         ],
       });
     },
