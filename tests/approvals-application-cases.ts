@@ -5773,16 +5773,36 @@ export const approvalCases = inParts(
             assert.equal(reply?.text, message);
           };
           const before = injected.length;
+          const refusedSignIn = async (turnId: string) => {
+            const turn = (
+              await pool.query('SELECT status,error,handoff_browser_id FROM turns WHERE id=$1', [
+                turnId,
+              ])
+            ).rows[0];
+            assert.equal(turn.status, 'failed');
+            assert.match(
+              turn.error,
+              /"sign_in" needs the owner present and will not run unattended\./,
+            );
+            assert.equal(turn.handoff_browser_id, null);
+            assert.deepEqual(await approvalsFor(turnId), []);
+          };
+          /*
+           * Since #1589 a task turn refuses sign_in before it runs, so there is no handoff here
+           * any more: no card, no handoff browser id, no vault use. The handoff itself - the real
+           * page handed to the owner - now has no turn kind that produces it: a task turn refuses
+           * the call, and an owner-present turn runs sign_in instead of handing the page over.
+           * That is recorded in the pull request rather than kept alive as a case that cannot run.
+           */
           const unsaved = `Sign in to the synthetic handoff website ${randomUUID()}`;
           asked.add(unsaved);
-          const first = await taskTurn(unsaved, [signIn], { wait: 'waiting' });
-          await handedOver(first.turnId);
+          const first = await taskTurn(unsaved, [signIn], { wait: 'failed' });
+          await refusedSignIn(first.turnId);
           assert.equal(injected.length, before);
           assert.equal(
             (await pool.query('SELECT 1 FROM vault_uses WHERE origin=$1', [origin])).rowCount,
             0,
           );
-          assert.deepEqual(await approvalsFor(first.turnId), []);
 
           const saved = await request('POST', '/api/vault', {
             label: 'Synthetic handoff login',
@@ -5793,13 +5813,12 @@ export const approvalCases = inParts(
           assert.equal(saved.statusCode, 200, saved.body);
           const repeated = `Sign in twice to the synthetic handoff website ${randomUUID()}`;
           asked.add(repeated);
-          const second = await taskTurn(repeated, [signIn, signIn], { wait: 'waiting' });
-          await handedOver(second.turnId);
-          assert.equal(injected.length, before + 1);
-          assert.equal(injected.at(-1)?.password, 'Synthetic handoff password');
+          const second = await taskTurn(repeated, [signIn, signIn], { wait: 'failed' });
+          await refusedSignIn(second.turnId);
+          assert.equal(injected.length, before);
           assert.deepEqual(
             (await pool.query('SELECT status FROM vault_uses WHERE origin=$1', [origin])).rows,
-            [{ status: 'submitted' }],
+            [],
           );
         },
       );
@@ -5826,9 +5845,30 @@ export const approvalCases = inParts(
             message: 'Enter your sign-in code.',
           };
           const before = injected.length;
+          /*
+           * An owner-present turn, not a task turn: since #1589 a task turn refuses sign_in before
+           * it runs, so the consent card this case is about cannot be reached from one. The turn
+           * kind with the owner in it still runs sign_in, and the rule under test - the card names
+           * the account, the confirmation carries no secret, and the code is entered only for the
+           * exact origin - is the vault's, not the turn's.
+           */
+          const ownerSignIn = async (
+            action: string,
+            args: Record<string, unknown>,
+            text?: string,
+          ) => {
+            const prompt = text ?? `Synthetic sign-in ${randomUUID()}`;
+            plans.set(prompt, { tool: 'sign_in', action, args });
+            const response = await request('POST', '/api/messages', { text: prompt });
+            assert.equal(response.statusCode, 200, response.body);
+            ids.push(response.json().threadId as string);
+            const id = response.json().turnId as string;
+            await waitFor(id, 'waiting|succeeded');
+            return id;
+          };
           for (const kind of ['password', 'otp']) {
             const checksFrom = fallbackChecks.length;
-            const held = await propose(
+            const held = await ownerSignIn(
               'Enter saved login',
               kind === 'password'
                 ? {
@@ -5840,7 +5880,6 @@ export const approvalCases = inParts(
                     passwordSelector: '@password',
                   }
                 : input,
-              'sign_in',
             );
             const [card] = await approvalsFor(held);
             assert.equal(card?.action, 'NOD_vault_allow');
@@ -5872,7 +5911,7 @@ export const approvalCases = inParts(
           const text = `Sign in to the synthetic bank ${randomUUID()}`;
           asked.add(text);
           const earliest = authenticatorCode(authenticatorKey(authenticator)!);
-          const entered = await propose('Enter code', input, 'sign_in', text);
+          const entered = await ownerSignIn('Enter code', input, text);
           const latest = authenticatorCode(authenticatorKey(authenticator)!);
           assert.deepEqual(await approvalsFor(entered), []);
           assert.equal(injected.length, before + 1);
