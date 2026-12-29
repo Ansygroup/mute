@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   deliversDroppedFinal,
   droppedFinalEvent,
+  logDroppedFinalAtWriter,
   recordsSilentRun,
 } from '../src/shared/final-drop.ts';
 
@@ -97,4 +98,24 @@ test('a stopped turn records the drop it cannot show, and carries none of the wo
   assert.match(line ?? '', /\(42 characters\)/);
   assert.equal(droppedFinalEvent(0), undefined);
   assert.equal(droppedFinalEvent(Number.NaN), undefined);
+});
+
+test('the writer logs what the result carried, and never the words', () => {
+  const lines: string[] = [];
+  const line = logDroppedFinalAtWriter(
+    { turnId: 'turn-1', status: 'cancelled', stoppedChars: 42 },
+    (written) => lines.push(written),
+  );
+  assert.equal(lines.length, 1);
+  assert.match(line, /turn=turn-1/);
+  assert.match(line, /status=cancelled/);
+  assert.match(line, /carried=42/);
+  assert.equal(line.includes('invoice'), false);
+  assert.equal(line.includes('EGP'), false);
+});
+
+test('a result that carried nothing says so instead of staying quiet', () => {
+  const line = logDroppedFinalAtWriter({ turnId: 'turn-2', status: 'cancelled' }, () => {});
+  assert.match(line, /turn=turn-2/);
+  assert.match(line, /carried=0/);
 });
