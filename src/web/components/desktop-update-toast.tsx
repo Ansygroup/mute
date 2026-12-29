@@ -57,7 +57,11 @@ export function DesktopUpdateToast() {
           </>
         ) : (
           <p>
-            Mute will update when you quit. You can also restart now.{' '}
+            Mute will update when you quit. You can also restart now.
+            {status.whatsNew?.notes ? <> {status.whatsNew.notes}</> : null}
+            {status.rollback ? (
+              <> You can return to Mute {status.rollback.version} if needed.</>
+            ) : null}{' '}
             <a
               href={`https://github.com/Ansygroup/mute/releases/tag/mute-v${encodeURIComponent(version)}`}
               target="_blank"

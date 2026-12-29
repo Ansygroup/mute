@@ -1,7 +1,118 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
-const defaultRepository = 'Ansygroup/mute';
+export const MUTE_UPDATE_REPOSITORY = 'Ansygroup/mute';
+const defaultRepository = MUTE_UPDATE_REPOSITORY;
+export const MUTE_UPDATE_DOWNLOAD_URL = 'https://github.com/Ansygroup/mute/releases/latest';
+const muteTagPattern = /^mute-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+
+// The only update channel is Ansygroup/mute with mute-vX.Y.Z tags. Anything naming the old
+// project, its owner or its site is refused even if a bundle, an environment variable or a
+// redirect asks for it: a configuration value must not be able to re-point the updater.
+export function isForbiddenUpdateHost(hostname) {
+  const host = String(hostname || '').toLowerCase();
+  return host === 'n8n.io' || host.endsWith('.n8n.io') || host === 'n8n-io';
+}
+
+export function parseMuteReleaseTag(tag) {
+  const match = muteTagPattern.exec(String(tag));
+  if (!match) throw new Error(`The desktop update tag is invalid: ${JSON.stringify(tag)}.`);
+  const version = `${match[1]}.${match[2]}.${match[3]}`;
+  versionParts(version);
+  return version;
+}
+
+export function muteReleaseTag(version) {
+  versionParts(version);
+  return `mute-v${version}`;
+}
+
+export function muteReleaseUrl(version) {
+  return `https://github.com/${MUTE_UPDATE_REPOSITORY}/releases/tag/${muteReleaseTag(version)}`;
+}
+
+// What's new comes from the release manifest when it carries bounded notes, and always links to
+// the pinned Ansygroup/mute release page. Notes are display text only: they are length-bounded
+// here and rendered as text by the caller, never as markup or an address to fetch.
+export function whatsNew(manifest, version) {
+  const raw = [manifest?.notes, manifest?.highlights, manifest?.whatsNew].find(
+    (value) => typeof value === 'string' && value.trim(),
+  );
+  return {
+    version,
+    tag: muteReleaseTag(version),
+    url: muteReleaseUrl(version),
+    ...(raw ? { notes: raw.trim().slice(0, 4000) } : {}),
+  };
+}
+
+// Rollback is a plan, not a silent downgrade: it names the exact previous Mute release the user
+// can return to, on the same pinned channel, and nothing installs it without a user press.
+export function rollbackPlan(currentVersion, candidateVersion) {
+  versionParts(currentVersion);
+  if (candidateVersion !== undefined) versionParts(candidateVersion);
+  return {
+    version: currentVersion,
+    tag: muteReleaseTag(currentVersion),
+    url: muteReleaseUrl(currentVersion),
+    ...(candidateVersion ? { fromVersion: candidateVersion } : {}),
+  };
+}
+
+function candidateMeta(manifest, version, currentVersion) {
+  return {
+    tag: muteReleaseTag(version),
+    whatsNew: whatsNew(manifest, version),
+    rollback: rollbackPlan(currentVersion, version),
+  };
+}
+
+// One digest gate for every package, downloaded or already on disk: the byte count and the
+// SHA-256 must both match the manifest entry exactly, or the package is refused whole.
+export function verifyPackageDigest(entry, actual) {
+  if (
+    !entry ||
+    !hash.test(entry.sha256 || '') ||
+    !Number.isSafeInteger(entry.bytes) ||
+    entry.bytes < 1
+  )
+    throw new Error('The desktop update files do not match their metadata.');
+  if (!actual || actual.bytes !== entry.bytes)
+    throw new Error('The desktop update package size does not match.');
+  if (actual.sha256 !== entry.sha256)
+    throw new Error('The desktop update package digest does not match.');
+  return true;
+}
+
+// An offline package is the same manifest the release publishes, read from a local file the user
+// picked, plus the package bytes beside it. It is accepted only for the pinned channel shape:
+// a mute-v tag, a newer version, this platform, and a file entry whose size and SHA-256 the
+// caller verifies against the local bytes with verifyPackageDigest before anything installs.
+// No address in the manifest is fetched: an offline candidate carries no download URL.
+export function offlineUpdateCandidate(manifest, { currentVersion, platform, file } = {}) {
+  versionParts(currentVersion);
+  if (!manifest || typeof manifest !== 'object')
+    throw new Error('The offline update package is invalid.');
+  const version = parseMuteReleaseTag(manifest.tag ?? muteReleaseTag(manifest.version));
+  if (manifest.version !== version) throw new Error('The offline update package is invalid.');
+  if (compareVersions(version, currentVersion) <= 0)
+    throw new Error('The offline update is not newer than this app.');
+  if (manifest.platform !== platform || !sourceHash.test(manifest.source || ''))
+    throw new Error('The offline update package is incompatible.');
+  const entry = [manifest.installer, manifest.update, manifest.rpm].find(
+    (value) => value && (!file || value.file === file),
+  );
+  if (!entry || typeof entry.file !== 'string' || /[\\/]/.test(entry.file))
+    throw new Error('The offline update package is incompatible.');
+  verifyPackageDigest(entry, { bytes: entry.bytes, sha256: entry.sha256 });
+  return {
+    version,
+    source: manifest.source,
+    offline: true,
+    package: { file: entry.file, bytes: entry.bytes, sha256: entry.sha256 },
+    ...candidateMeta(manifest, version, currentVersion),
+  };
+}
 const hash = /^[a-f0-9]{64}$/;
 const sourceHash = /^[a-f0-9]{40}$/;
 const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -29,9 +140,7 @@ function versionParts(value) {
 // Fixed number of characters left the `v` in place, so every check refused the version it had just
 // Read: "The desktop update version is invalid: \"v0.10.13\"", twice a minute, on every launch.
 function tagVersion(tag) {
-  const match = /-v(\d+\.\d+\.\d+)$/.exec(String(tag));
-  if (!match) throw new Error(`The desktop update tag is invalid: ${JSON.stringify(tag)}.`);
-  return match[1];
+  return parseMuteReleaseTag(tag);
 }
 
 function compareVersions(left, right) {
@@ -43,7 +152,13 @@ function compareVersions(left, right) {
 
 function https(value) {
   const url = new URL(value);
-  if (url.protocol !== 'https:' || url.username || url.password || url.hash)
+  if (
+    url.protocol !== 'https:' ||
+    url.username ||
+    url.password ||
+    url.hash ||
+    isForbiddenUpdateHost(url.hostname)
+  )
     throw new Error('The desktop update address is invalid.');
   return url.href;
 }
@@ -151,7 +266,17 @@ export function trustedUpdateSource(value, configured = process.env.MUTE_RELEASE
   try {
     const candidate = new URL(value);
     const trusted = new URL(configured);
-    if (candidate.protocol !== 'https:' || candidate.host !== trusted.host) return undefined;
+    if (
+      candidate.protocol !== 'https:' ||
+      candidate.username ||
+      candidate.password ||
+      candidate.search ||
+      candidate.hash ||
+      isForbiddenUpdateHost(candidate.hostname) ||
+      isForbiddenUpdateHost(trusted.hostname) ||
+      candidate.host !== trusted.host
+    )
+      return undefined;
     return candidate.href;
   } catch {
     return undefined;
@@ -166,8 +291,10 @@ export function createUpdateSource({
   packaging = 'flatpak',
   fetch: request = fetch,
 } = {}) {
-  if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(repository))
+  if (repository !== MUTE_UPDATE_REPOSITORY)
     throw new Error('The desktop update repository is invalid.');
+  if (sourceUrl && isForbiddenUpdateHost(new URL(https(sourceUrl)).hostname))
+    throw new Error('The desktop update address is invalid.');
   if (os === 'darwin' && !['arm64', 'x64'].includes(arch))
     throw new Error('Unsupported Mac update architecture.');
   if (!['darwin', 'linux', 'win32'].includes(os))
@@ -213,9 +340,10 @@ export function createUpdateSource({
               : !hash.test(manifest.commit))
           )
             throw new Error('The desktop update metadata is incompatible.');
+          const meta = candidateMeta(manifest, version, currentVersion);
           return rpm
-            ? { version, source: manifest.source }
-            : { version, source: manifest.source, commit: manifest.commit };
+            ? { version, source: manifest.source, ...meta }
+            : { version, source: manifest.source, commit: manifest.commit, ...meta };
         },
       };
     }
@@ -251,7 +379,13 @@ export function createUpdateSource({
               throw new Error('The desktop update files do not match their metadata.');
             files[key] = { ...entry, url: direct(tag, entry.file) };
           }
-          return { version, source: manifest.source, signing: manifest.signing.mode, ...files };
+          return {
+            version,
+            source: manifest.source,
+            signing: manifest.signing.mode,
+            ...files,
+            ...candidateMeta(manifest, version, currentVersion),
+          };
         },
       };
     const runtimeDownloadUrl = async (runtime) => {
@@ -308,10 +442,7 @@ export function createUpdateSource({
           signal,
           'application/octet-stream',
         );
-        if (
-          feed.url !== direct(tag, manifest.update.file) ||
-          ![`Mute ${version}`, `nod ${version}`].includes(feed.name)
-        )
+        if (feed.url !== direct(tag, manifest.update.file) || feed.name !== `Mute ${version}`)
           throw new Error('The desktop update feed does not match.');
         return {
           version,
@@ -319,6 +450,7 @@ export function createUpdateSource({
           runtime,
           downloadUrl,
           feedUrl: direct(tag, metadataName('update')),
+          ...candidateMeta(manifest, version, currentVersion),
         };
       },
     };
@@ -379,7 +511,7 @@ export function createUpdateSource({
           listed.tag_name,
         );
         if (release.id !== listed.id) throw new Error('The desktop release identity changed.');
-        return await resolve(release);
+        return await resolve(release, currentVersion);
       } catch (error) {
         signal?.throwIfAborted();
         failure ??= error;
@@ -405,7 +537,7 @@ export function createUpdateSource({
         );
       },
       latest: (currentVersion, signal) =>
-        newest(currentVersion, signal, async (release) => {
+        newest(currentVersion, signal, async (release, current) => {
           const version = tagVersion(release.tag_name);
           const manifest = await getAsset(release, 'release-win32-x64.json', signal);
           if (
@@ -434,7 +566,13 @@ export function createUpdateSource({
               url: assetUrl(release, item),
             };
           }
-          return { version, source: manifest.source, signing: manifest.signing.mode, ...files };
+          return {
+            version,
+            source: manifest.source,
+            signing: manifest.signing.mode,
+            ...files,
+            ...candidateMeta(manifest, version, currentVersion),
+          };
         }),
     };
   return {
@@ -476,6 +614,7 @@ export function createUpdateSource({
           runtime,
           downloadUrl,
           feedUrl,
+          ...candidateMeta(manifest, version, currentVersion),
         };
       }),
   };
@@ -501,6 +640,9 @@ export function createDesktopUpdater({
     get ready() {
       return ready;
     },
+    get rollback() {
+      return ready?.rollback ?? rollbackPlan(currentVersion);
+    },
     check() {
       if (disposed) return Promise.reject(new Error('Mute is closing.'));
       if (restarting) return Promise.reject(new Error('Mute is restarting.'));
@@ -511,6 +653,8 @@ export function createDesktopUpdater({
         if (!candidate) return ready;
         if (compareVersions(candidate.version, currentVersion) <= 0)
           throw new Error('The desktop update is not newer than this app.');
+        if (candidate.tag !== undefined && candidate.tag !== muteReleaseTag(candidate.version))
+          throw new Error('The desktop update tag is invalid.');
         if (ready && compareVersions(candidate.version, ready.version) <= 0) return ready;
         if (!native) ready = undefined;
         onStatus('preparing');
@@ -531,7 +675,7 @@ export function createDesktopUpdater({
             const failed = (error) => finish(error);
             const downloaded = (_event, _notes, name) =>
               finish(
-                name === `nod ${candidate.version}` || name === `Mute ${candidate.version}`
+                name === `Mute ${candidate.version}`
                   ? undefined
                   : new Error('The downloaded update does not match the selected version.'),
               );
