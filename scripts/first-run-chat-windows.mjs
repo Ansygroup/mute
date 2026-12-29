@@ -327,6 +327,18 @@ async function turnCounts() {
          (SELECT count(*) FROM turn_events e WHERE e.turn_id = t.id AND e.type = 'step') AS steps
        FROM turns t ORDER BY t.created_at DESC LIMIT 5`,
     );
+    /*
+     * The totals, beside the per-turn numbers. A printed 0 on the newest turn cannot say whether
+     * the app wrote no traces at all or wrote them somewhere this query does not attach them, and
+     * those are different facts: the first means a keyless first reply made no model call, the
+     * second means the count is looking in the wrong place. Three counts settle it.
+     */
+    const totals = await client.query(
+      `SELECT (SELECT count(*) FROM model_call_traces) AS traces,
+         (SELECT count(*) FROM turn_events) AS events,
+         (SELECT count(*) FROM turn_events WHERE type = 'step') AS steps,
+         (SELECT count(*) FROM turns) AS turns`,
+    );
     const rows = result.rows.map((row) => ({
       id: row.id,
       status: row.status,
@@ -334,8 +346,14 @@ async function turnCounts() {
       requests: Number(row.requests),
       steps: Number(row.steps),
     }));
-    if (rows.length === 0) return { error: 'the app has recorded no turns' };
-    return { newest: rows[0], rows };
+    const counts = {
+      modelCalls: Number(totals.rows[0].traces),
+      turnEvents: Number(totals.rows[0].events),
+      steps: Number(totals.rows[0].steps),
+      turns: Number(totals.rows[0].turns),
+    };
+    if (rows.length === 0) return { error: 'the app has recorded no turns', totals: counts };
+    return { newest: rows[0], rows, totals: counts };
   } catch (error) {
     return { error: String(error.message ?? error) };
   } finally {
@@ -1058,6 +1076,10 @@ try {
         ? `turn rows: could not read them (${receipt.turns.error})`
         : `turn rows: steps per task ${receipt.turns.newest.steps}, requests per turn ${receipt.turns.newest.requests} on the newest of ${receipt.turns.rows.length} turns (${receipt.turns.newest.status})`,
     );
+    if (receipt.turns.totals)
+      say(
+        `turn totals: ${receipt.turns.totals.turns} turns, ${receipt.turns.totals.modelCalls} model calls, ${receipt.turns.totals.turnEvents} turn events, ${receipt.turns.totals.steps} of them steps`,
+      );
     receipt.warm = await warmStart();
     say(`warm start: ${receipt.warm.spawnToDebugPortMs ?? '?'}ms to a window`);
     writeFileSync(path.join(outDir, 'receipt.json'), `${JSON.stringify(receipt, null, 2)}\n`);
