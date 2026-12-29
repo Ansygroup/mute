@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 // Reminders: add "text" --at HH:MM or --in Nm/Nh, list what's due or upcoming. Stored as JSON, offline.
 // Usage: remind.mjs add "text" (--at HH:MM | --in 30m|2h) | list [--all] [--json]
-// Data file: --file PATH or MUTE_REMINDERS_FILE or ~/.nod-reminders.json
+// Data file: --file PATH or MUTE_REMINDERS_FILE or ~/.mute-reminders.json
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 const args = process.argv.slice(2);
-let file = process.env.MUTE_REMINDERS_FILE || join(homedir(), '.nod-reminders.json');
+const defaultFile = join(homedir(), '.mute-reminders.json');
+const legacyFile = join(homedir(), '.mute-reminders.json');
+// Migration: an existing legacy file keeps being used until the new one exists, so no data is orphaned.
+let file = process.env.MUTE_REMINDERS_FILE || (existsSync(defaultFile) || !existsSync(legacyFile) ? defaultFile : legacyFile);
 let json = false,
   at = null,
   inMin = null,

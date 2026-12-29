@@ -1,5 +1,6 @@
 const prefix = 'mute.onboarding.';
-const stepCookie = 'nod_onboarding_step';
+const stepCookie = 'mute_onboarding_step';
+const legacyStepCookie = 'nod_onboarding_step';
 
 export function readStored<T>(key: string): T | undefined {
   try {
@@ -23,6 +24,7 @@ export function clearStored() {
   } catch {}
   try {
     document.cookie = `${stepCookie}=; path=/; max-age=0; samesite=strict`;
+    document.cookie = `${legacyStepCookie}=; path=/; max-age=0; samesite=strict`;
   } catch {}
 }
 
@@ -30,10 +32,10 @@ export function readStep<T>(): T | undefined {
   const stored = readStored<T>('step');
   if (stored) return stored;
   try {
-    const value = document.cookie
-      .split('; ')
-      .find((entry) => entry.startsWith(`${stepCookie}=`))
-      ?.slice(stepCookie.length + 1);
+    const entries = document.cookie.split('; ');
+    const read = (name: string) =>
+      entries.find((entry) => entry.startsWith(`${name}=`))?.slice(name.length + 1);
+    const value = read(stepCookie) ?? read(legacyStepCookie);
     return value ? (JSON.parse(decodeURIComponent(value)) as T) : undefined;
   } catch {
     return undefined;

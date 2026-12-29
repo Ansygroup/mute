@@ -7,7 +7,10 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 const args = process.argv.slice(2);
-let file = process.env.MUTE_EXPENSES_FILE || join(homedir(), '.nod-expenses.jsonl');
+const defaultFile = join(homedir(), '.mute-expenses.jsonl');
+const legacyFile = join(homedir(), '.mute-expenses.jsonl');
+// Migration: an existing legacy file keeps being used until the new one exists, so no data is orphaned.
+let file = process.env.MUTE_EXPENSES_FILE || (existsSync(defaultFile) || !existsSync(legacyFile) ? defaultFile : legacyFile);
 let currency = process.env.MUTE_CURRENCY || 'EGP',
   json = false;
 const rest = [];

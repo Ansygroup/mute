@@ -11,7 +11,7 @@ import { registerLocalAccess } from '../src/server/access.ts';
 const port = 4399;
 const token = 'A'.repeat(43);
 const host = `127.0.0.1:${port}`;
-const cookieName = `nod-access-${port}`;
+const cookieName = `mute-access-${port}`;
 
 function desktopApp() {
   const app = Fastify();
@@ -73,5 +73,16 @@ test('the cookie opens the stream route, and a wrong cookie opens nothing', asyn
     headers: { host, cookie: `${cookieName}=${'B'.repeat(43)}` },
   });
   assert.equal(wrong.statusCode, 401);
+  await app.close();
+});
+
+test('a pre-detach access cookie still opens the stream', async () => {
+  const app = desktopApp();
+  const response = await app.inject({
+    method: 'GET',
+    url: '/api/events',
+    headers: { host, cookie: `nod-access-${port}=${token}` },
+  });
+  assert.equal(response.statusCode, 200);
   await app.close();
 });
