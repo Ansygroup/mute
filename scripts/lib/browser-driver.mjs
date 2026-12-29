@@ -720,7 +720,8 @@ export async function openBrowser({
      * the route in the message, is the difference between "no composer on this page" and "a hidden
      * composer on another route".
      */
-    const circle = await evaluate(`(() => {
+    const readCircle = () =>
+      evaluate(`(() => {
       const node = document.querySelector('.composer-circle');
       if (!node) return null;
       const box = node.getBoundingClientRect();
@@ -733,6 +734,21 @@ export async function openBrowser({
         route: (location.hash || location.pathname || '').slice(0, 80),
       };
     })()`);
+    /*
+     * The circle is not in the DOM the instant the chat route paints. Measured on 2026-12-27 in the
+     * docker first run: the walk pressed "Get started" on the card, reached the chat, captured the
+     * screen, and this lookup threw while the page had not drawn the circle yet. The same step passed
+     * on four consecutive commits and failed on one whose only change was a test file the job does
+     * not run, which is what a paint race looks like from the outside. Waiting here keeps the check
+     * as it was - a composer still has to appear, and this still fails when none does - and stops the
+     * race from deciding the verdict.
+     */
+    const circleDeadline = Date.now() + timeoutMs;
+    let circle = await readCircle();
+    while (!circle && Date.now() < circleDeadline) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      circle = await readCircle();
+    }
     if (!circle) throw new Error('no composer on screen');
     if (!circle.connected || circle.hidden || circle.width === 0 || circle.height === 0)
       throw new Error(

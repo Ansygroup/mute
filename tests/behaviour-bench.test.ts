@@ -216,6 +216,57 @@ test(
       };
     };
 
+    /*
+     * The drop is only a record if the owner can read it. A stopped turn that dropped its answer
+     * used to read on this page as a turn that did nothing, which is the same shape as a turn with
+     * nothing to report - the one thing the record exists to separate. This case writes the drop
+     * the way the turn engine writes it and reads the entry the page renders, because the writer is
+     * proven elsewhere (the stopped-run case) and the reader was proven nowhere.
+     */
+    await t.test('a turn that dropped an answer says so on the entry the owner reads', async () => {
+      const { createLedger } = await import('../src/server/ledger.ts');
+      script = async (emit) => emit({ type: 'final', text: 'Done: the two notes are filed.' });
+      const { turnId } = await submitUserMessage('Synthetic task for the behaviour bench');
+      for (let attempt = 0; attempt < 600; attempt++) {
+        const status = (await pool.query('SELECT status FROM turns WHERE id=$1', [turnId])).rows[0]
+          ?.status;
+        if (['succeeded', 'failed', 'cancelled', 'waiting'].includes(status)) break;
+        await delay(20);
+      }
+      const ledger = createLedger({ pool, ownerId });
+      /*
+       * The page lists a turn once it has something to say: it spent something, it did something,
+       * or it carries one of the records of what became of it. This turn has none of the three yet,
+       * so it is not listed - and that is the rule the drop below has to change, which is why it is
+       * asserted rather than assumed.
+       */
+      const ordinary = await ledger.read();
+      assert.equal(
+        ordinary.entries.find((entry) => entry.id === turnId),
+        undefined,
+        'a turn with nothing to show is listed, so the page rule this case rests on has changed',
+      );
+      await pool.query(
+        "INSERT INTO turn_events(id,turn_id,type,summary) VALUES($1,$2,'dropped_final',$3)",
+        [
+          randomUUID(),
+          turnId,
+          'Dropped the answer the model wrote because the turn stopped (188 characters).',
+        ],
+      );
+      const after = await ledger.read();
+      const entry = after.entries.find((row) => row.id === turnId);
+      assert.ok(
+        entry,
+        'the drop is recorded but the page does not list the turn, so the record cannot be read',
+      );
+      assert.match(
+        entry.note ?? '',
+        /Dropped the answer the model wrote because the turn stopped/,
+        'the entry says nothing about the answer that was dropped',
+      );
+    });
+
     await t.test('a reply that claims work with no tool call is false done', async () => {
       const { outcomes } = await runCase('Sent the March invoice to Sam.', caseOf());
       assert.deepEqual(outcomes, ['false done']);

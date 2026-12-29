@@ -61,6 +61,10 @@ mkdirSync(outDir, { recursive: true });
 const redact = (value) => String(value);
 const carries = () => false;
 const say = (line) => console.log(redact(line).slice(0, 400));
+// The check prints its own clock, so a before and after live in the job log and not only in a step's
+// duration: a slow step says which of its parts was slow, or it says nothing worth reading.
+const checkStartedAt = Date.now();
+const elapsed = () => Math.round((Date.now() - checkStartedAt) / 1000);
 // A failure is the one line the run exists to produce, so it is printed whole. `say` cuts at 400
 // Characters, and every failure this check reported was cut there: run 50929112368 lost the
 // "Regions:" and "Tail:" dump that was added to name the page, so the log looked like a check
@@ -448,11 +452,17 @@ if (!(await debuggingPortAnswers())) {
 }
 say(`the debugging port answered on ${port}`);
 
-// The page is replaced when the runtime finishes, so attaching before then takes a session that
-// Dies with the page it was opened on. Wait for the app's own word first, then attach.
-const runtime = await waitForRuntimePrepared();
-if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
-say('the app says its runtime is prepared, so its window can be walked');
+/*
+ * The press comes before the runtime wait, and that order is the point of this check.
+ *
+ * The app starts its runtime when the person asks for it (desktop/main/main.mjs, waitForFirstScreen),
+ * and on a fresh profile the only way to ask before a chat window exists is the setup document's own
+ * button. Waiting for "Local runtime prepared." first therefore waited for the thing the press was
+ * supposed to start, and the check measured its own deadlock: on the 0.10.29 release run nothing was
+ * pressed, the app waited out its 120 second fallback, prepared the runtime in 116 seconds, and only
+ * then showed a window at 262 seconds.
+ */
+say(`timing start=${elapsed()}s, the app has been launched and the check begins`);
 
 let browser;
 try {
@@ -462,12 +472,81 @@ try {
 }
 
 try {
+  // On Windows the first run is two windows, not one. The first is the setup document, which says
+  // "Mute is running on your computer" and offers exactly one control, Open Mute; the chat is a
+  // second window the app creates after that. The walk below drives onboarding inside the chat
+  // document, so on its own it presses nothing here and waits for a composer this document does not
+  // have - measured on the 0.10.29 release: 02-chat.png is that screen with Open Mute on it, and the
+  // walk expired beside it. Press the app's own button, then wait for the composer with the first
+  // run's runtime preparation allowed for, because that preparation is what the window waits on.
+  // The setup document needs a moment to render the one control it has. Waiting for it is the
+  // difference between asking in the first seconds and pressing nothing, then measuring the app's
+  // own fallback as though it were the app's speed.
+  for (let waited = 0; waited < 30_000; waited += 500) {
+    const ready = await browser
+      .evaluate(
+        `(() => {
+        const labels = ['get started', 'open mute'];
+        const controls = [...document.querySelectorAll('button, a, [role="button"]')];
+        const control = controls.find((node) =>
+          labels.includes((node.textContent || '').trim().toLowerCase()) && !node.disabled,
+        );
+        return Boolean(control) || Boolean(document.querySelector('[contenteditable="true"], .composer-circle'));
+      })()`,
+      )
+      .catch(() => false);
+    if (ready) break;
+    await wait(500);
+  }
+  /*
+   * The control that starts the computer on a fresh install is Get started, on the welcome step:
+   * desktop/ui/setup.tsx:449-462 saves the choice, moves the step to waiting and calls prepare, and
+   * the main process starts the computer on that call. Open Mute is the last screen of the setup
+   * document (setup.tsx:576) and is only there once setup has finished, so pressing it on a fresh
+   * install pressed nothing and measured the app's own fallback instead. Get started first, Open Mute
+   * second, and say which one it found.
+   */
+  const opened = await browser
+    .evaluate(
+      `(() => {
+      const labels = ['get started', 'open mute'];
+      const controls = [...document.querySelectorAll('button, a, [role="button"]')];
+      for (const wanted of labels) {
+        const control = controls.find(
+          (node) => (node.textContent || '').trim().toLowerCase() === wanted && !node.disabled,
+        );
+        if (!control) continue;
+        control.click();
+        return (control.textContent || '').trim();
+      }
+      return '';
+    })()`,
+    )
+    .catch(() => '');
+  if (opened)
+    say(`pressed ${JSON.stringify(opened)} on the setup window, which is the app's own way in`);
+  else
+    say(
+      'the setup window offered neither Get started nor Open Mute, so the app asked for itself or is already on its chat document',
+    );
+  say(`timing press=${elapsed()}s, the person's ask is in`);
+  /*
+   * The page is replaced when the runtime finishes, so the session that pressed dies with it. Wait
+   * for the app's own word, then attach to the page it leaves behind: the walk drives that one.
+   */
+  browser.close?.();
+  const runtime = await waitForRuntimePrepared();
+  if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
+  say(`timing runtime-prepared=${elapsed()}s, the app says its runtime is ready`);
+  browser = await openBrowser({ attachTo: port, outDir, redact, carries });
+
   // A fresh install opens onboarding before the thread, so the walk presses onward until the
   // Composer is on screen: the same journey the Linux check walks, on the app's own window.
   await browser.walkSteps({
     until: () => browser.composer().then(Boolean),
     timeoutMs: walkDeadlineMs,
   });
+  say(`timing composer=${elapsed()}s, the walk reached the composer`);
   if (!(await browser.composer())) {
     /*
      * A packaged page that never mounts says nothing about why. The 0.10.28 run reported only "the
@@ -481,16 +560,23 @@ try {
       .evaluate(
         `(async () => {
         const root = document.getElementById('root');
+        // Not fetch: the app's own policy is default-src 'none' with no connect-src, so a fetch of
+        // its script from inside the page is refused by design and this diagnostic used to report
+        // that refusal as the page failing to load. The 0.10.29 release run printed "setup.js ->
+        // Failed to fetch" beside a screenshot of a page that had plainly rendered. What the page
+        // itself recorded is the honest answer, and reading it is not blocked.
         const scripts = [...document.querySelectorAll('script[src]')].map((node) => node.src);
-        const loaded = [];
-        for (const src of scripts) {
-          try {
-            const res = await fetch(src, { cache: 'no-store' });
-            loaded.push({ src, status: res.status, type: res.headers.get('content-type') });
-          } catch (error) {
-            loaded.push({ src, error: String(error && error.message ? error.message : error) });
-          }
-        }
+        const timings = performance.getEntriesByType('resource');
+        const loaded = scripts.map((src) => {
+          const entry = timings.find((item) => item.name === src);
+          if (!entry) return { src, timing: 'no resource timing entry' };
+          return {
+            src,
+            duration: Math.round(entry.duration),
+            transferSize: entry.transferSize,
+            status: entry.responseStatus ?? 'not reported',
+          };
+        });
         return JSON.stringify({
           url: location.href,
           hasRoot: Boolean(root),
@@ -561,6 +647,12 @@ try {
   // The screen is found by the control, not by its sentence: the copy on it changed once already and
   // The check then failed on wording rather than on behaviour. The test id is on the button that
   // Opens Settings > Models; the two labels stay as a fallback for a build that predates it.
+  //
+  // And when there is no card there is still a way in, so the check walks it instead of failing:
+  // the rail's gear is named Settings and the section inside Settings is named Models. Both are
+  // accessible names a person would say out loud, not internal ids - measured on the 0.10.30
+  // release, where the card is correctly absent (a local road that has not given up reports ready)
+  // and the only route to a key is the gear.
   await step('the key screen opens Settings > Models', async () => {
     let openedFrom = '';
     try {
@@ -575,9 +667,16 @@ try {
         break;
       } catch {}
     }
+    if (!openedFrom) {
+      try {
+        await browser.clickText('Settings');
+        await browser.clickText('Models');
+        openedFrom = 'the Settings control in the rail, then Models';
+      } catch {}
+    }
     if (!openedFrom)
       throw new Error(
-        'no control with data-testid="model-setup-action" and no control labelled "Add a key", "Connect a key" or "Open Settings > Models" on the screen',
+        'no control with data-testid="model-setup-action", none labelled "Add a key", "Connect a key" or "Open Settings > Models", and no control named "Settings" that opens a section named "Models"',
       );
     say(`first run: opened Settings > Models from ${openedFrom}`);
   });

@@ -1,5 +1,30 @@
 export type WorkerStatus = 'done' | 'failed' | 'dropped';
 
+/**
+ * One reference and the recorded event it resolved against: what the evidence gate checked, in the
+ * line a reader sees. `detail` is the recorded fact - the command, the file - never the worker's own
+ * sentence about itself, and `outcome` is how that event ended.
+ */
+export interface ResolvedEvidence {
+  reference: string;
+  detail: string;
+  outcome: string;
+  /** False when the record shows the reference ran and did not succeed: a failure cited as done. */
+  succeeded: boolean;
+}
+
+/**
+ * The evidence gate's verdict on one worker, carried as far as the report file so a reader cannot see
+ * a claim without the outcome it resolved against, and so a refusal keeps the reason it was given
+ * instead of being reduced to a task id in a list.
+ */
+export interface EvidenceResult {
+  status: 'done' | 'unverified';
+  reason?: string;
+  /** What each reference resolved against. Empty when nothing resolved. */
+  resolved?: readonly ResolvedEvidence[];
+}
+
 export interface WorkerReport {
   workerId: string;
   taskId: string;
@@ -10,6 +35,8 @@ export interface WorkerReport {
   completionTokens: number;
   summary: string;
   reason?: string;
+  /** The evidence verdict, when the caller computed one. Printed under the summary in `result.md`. */
+  evidence?: EvidenceResult;
 }
 
 export interface RunTotals {

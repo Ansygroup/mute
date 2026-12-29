@@ -15,10 +15,12 @@ import {
   type SpeechSynthesisOptions,
 } from '../../ports/speech.ts';
 import type { ProviderUsageEvent } from '../../ports/provider-usage.ts';
-import { loadEngine, type LocalVoiceEngine } from './engine.ts';
+import { loadEngine, speechChunks, type LocalVoiceEngine } from './engine.ts';
+import { englishDirectory, loadEnglishVoice, speaksEnglish, type EnglishVoice } from './english.ts';
 import { modelDirectory } from './models.ts';
 
 const VOICE_ID = 'local:ar-msa';
+const ENGLISH_VOICE_ID = 'local:en-us';
 
 type State = 'not_downloaded' | 'downloading' | 'ready' | 'failed';
 
@@ -26,6 +28,19 @@ export interface LocalVoiceOptions {
   directory?: string;
   /** Transcription stays with the local speech provider; this voice only speaks. */
   transcription?: SpeechProvider & Partial<LocalSpeechControls>;
+}
+
+/*
+ * Which voice says one piece of a reply. The owner's choice comes first: `voice` is what the caller
+ * passes when a person picked a voice in the settings, and ignoring it made the picker do nothing -
+ * Standard Arabic read a mixed reply's English sentences in a second voice, and picking English
+ * produced the same audio as picking Arabic. The script decides only when nobody chose, which is the
+ * default path.
+ */
+export function voiceFor(piece: string, options?: SpeechSynthesisOptions): 'arabic' | 'english' {
+  if (options?.voice === ENGLISH_VOICE_ID) return 'english';
+  if (options?.voice === VOICE_ID) return 'arabic';
+  return speaksEnglish(piece) ? 'english' : 'arabic';
 }
 
 export function createLocalVoice(options: LocalVoiceOptions = {}): SpeechProvider &
@@ -38,6 +53,10 @@ export function createLocalVoice(options: LocalVoiceOptions = {}): SpeechProvide
   } {
   const directory = options.directory ?? modelDirectory();
   let engine: LocalVoiceEngine | undefined;
+  let english: EnglishVoice | undefined;
+  let englishLoading: Promise<EnglishVoice> | undefined;
+  let englishState: State = 'not_downloaded';
+  let englishProgress: number | undefined;
   let state: State = 'not_downloaded';
   let progress: number | undefined;
   let failure: Error | undefined;
@@ -76,25 +95,81 @@ export function createLocalVoice(options: LocalVoiceOptions = {}): SpeechProvide
     return loading;
   }
 
+  /**
+   * The English voice, fetched the first time a reply has an English sentence in it. It is
+   * not prepared at startup: it is 41 MB, and a reply that never leaves Arabic should not
+   * pay for it. A failure is loud, never a quiet switch to a paid voice.
+   */
+  async function englishReady(signal?: AbortSignal): Promise<EnglishVoice> {
+    signal?.throwIfAborted();
+    if (english) return english;
+    englishState = 'downloading';
+    englishProgress = 0;
+    englishLoading ??= loadEnglishVoice({
+      directory: englishDirectory(directory),
+      onProgress: (value) => {
+        englishProgress = value;
+      },
+    })
+      .then((loaded) => {
+        english = loaded;
+        englishState = 'ready';
+        englishProgress = undefined;
+        return loaded;
+      })
+      .catch((error: unknown) => {
+        englishState = 'failed';
+        englishProgress = undefined;
+        console.error('[local-voice] the English voice did not load:', error);
+        throw error;
+      })
+      .finally(() => {
+        englishLoading = undefined;
+      });
+    return englishLoading;
+  }
+
   async function* stream(
     text: string,
     signal?: AbortSignal,
     _report?: (usage: ProviderUsageEvent) => void,
-    _options?: SpeechSynthesisOptions,
+    options?: SpeechSynthesisOptions,
   ): AsyncGenerator<SpeechStreamChunk> {
-    let audio: LocalVoiceEngine;
-    try {
-      audio = await ready(signal);
-    } catch {
+    /*
+     * The owner's choice comes first. `SpeechSynthesisOptions.voice` is what the caller passes when
+     * a person picked a voice in the settings, and it used to be ignored here - so picking Standard
+     * Arabic read the English sentences of a mixed reply in a second voice, and picking English
+     * produced the same audio as picking Arabic. A picker that does nothing is worse than no
+     * picker: it looks like a setting and it is not one.
+     *
+     * The script decides only when there is no choice to honour, which is the default path: one
+     * reply can hold both languages, and then the listener hears each in the voice that can say it.
+     */
+    for (const piece of speechChunks(text)) {
       signal?.throwIfAborted();
-      // The detail stays owner-side: status().lastError and the log. What a
-      // Caller sees never names a model, a runtime or a file.
-      throw new SpeechProviderError(
-        'The voice is not ready yet. Try again in a moment, or choose another voice.',
-      );
-    }
-    for await (const chunk of audio.stream(text, signal)) {
-      yield { bytes: chunk.wav, mimeType: 'audio/wav', fileName: 'speech.wav' };
+      if (voiceFor(piece, options) === 'english') {
+        const voice = await englishReady(signal);
+        yield {
+          bytes: await voice.say(piece, signal),
+          mimeType: 'audio/wav',
+          fileName: 'speech.wav',
+        };
+        continue;
+      }
+      let audio: LocalVoiceEngine;
+      try {
+        audio = await ready(signal);
+      } catch {
+        signal?.throwIfAborted();
+        // The detail stays owner-side: status().lastError and the log. What a
+        // Caller sees never names a model, a runtime or a file.
+        throw new SpeechProviderError(
+          'The voice is not ready yet. Try again in a moment, or choose another voice.',
+        );
+      }
+      for await (const chunk of audio.stream(piece, signal)) {
+        yield { bytes: chunk.wav, mimeType: 'audio/wav', fileName: 'speech.wav' };
+      }
     }
   }
 
@@ -111,9 +186,17 @@ export function createLocalVoice(options: LocalVoiceOptions = {}): SpeechProvide
         {
           id: VOICE_ID,
           name: 'Standard Arabic',
-          description: 'On this machine, no key needed',
+          description: 'On this machine, 42 MB once, no key needed',
           engine: 'Local' as const,
           language: 'ar',
+          source: 'local' as const,
+        },
+        {
+          id: ENGLISH_VOICE_ID,
+          name: 'English (United States)',
+          description: 'On this machine, 41 MB once, no key needed',
+          engine: 'Local' as const,
+          language: 'en',
           source: 'local' as const,
         },
         ...(options.transcription?.configured ? (options.transcription.voices ?? []) : []),
@@ -155,10 +238,20 @@ export function createLocalVoice(options: LocalVoiceOptions = {}): SpeechProvide
     transcriptionStatus() {
       return options.transcription?.transcriptionStatus?.() ?? { state: 'not_downloaded' as const };
     },
+    englishStatus() {
+      return {
+        state: englishState,
+        ...(englishProgress === undefined ? {} : { progress: englishProgress }),
+      };
+    },
     async close() {
       await engine?.close();
+      await english?.close();
       engine = undefined;
+      english = undefined;
       state = 'not_downloaded';
+      englishState = 'not_downloaded';
+      englishProgress = undefined;
     },
     get lastError() {
       return failure;

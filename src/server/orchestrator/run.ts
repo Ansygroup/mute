@@ -41,10 +41,19 @@ export async function orchestrate(options: OrchestrateOptions): Promise<Orchestr
     const paths = workerPaths(options.runRoot, report.workerId);
     await mkdir(paths.files, { recursive: true });
     const file = join(paths.files, 'result.md');
-    const body = report.reason
-      ? `${report.summary}\n\nWhy it stopped: ${report.reason}\n`
-      : `${report.summary}\n`;
-    await writeFile(file, body);
+    // The evidence lines sit under the summary on purpose: a claim and the outcome it resolved
+    // against have to be readable together, or the reader has to notice a contradiction himself.
+    const body = [
+      report.summary,
+      ...(report.evidence?.resolved?.length
+        ? ['', ...report.evidence.resolved.map((one) => `${one.detail} - ${one.outcome}`)]
+        : []),
+      ...(report.reason ? ['', `Why it stopped: ${report.reason}`] : []),
+      ...(report.evidence?.status === 'unverified' && report.evidence.reason
+        ? ['', `Why it is unverified: ${report.evidence.reason}`]
+        : []),
+    ].join('\n');
+    await writeFile(file, `${body}\n`);
     files[report.taskId] = file;
   }
   return { ...result, files };
