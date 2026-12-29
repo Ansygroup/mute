@@ -18,6 +18,8 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { appLogText, appRecord } from './lib/app-logs.mjs';
+import { appDurationMs, appMark, durationMs, harnessMark, skewMs } from './lib/one-clock.mjs';
 import { openBrowser } from './lib/browser-driver.mjs';
 
 const application = process.env.MUTE_APPLICATION;
@@ -146,7 +148,7 @@ function fail(reason) {
   } catch {
     // Same as above.
   }
-  if (stderr.length) say(`app stderr: ${stderr.join('').slice(0, 800)}`);
+  say(appRecord({ stderr: stderr.join(''), root: appDataRoot }));
   try {
     app.kill('SIGKILL');
   } catch {
@@ -181,38 +183,6 @@ async function debuggingPortAnswers() {
   return false;
 }
 
-// Every line the app logged, joined. The app picks its own profile directory, so reading one fixed
-// Path reported "no log file" while the engine's lines sat elsewhere; this reads every .log under
-// The app data folder instead, whatever path the app chose.
-function appLogText(limitBytes = 4_000_000) {
-  const files = [];
-  const walk = (dir, depth) => {
-    if (depth > 4) return;
-    let entries = [];
-    try {
-      entries = readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) walk(full, depth + 1);
-      else if (entry.name.endsWith('.log')) files.push(full);
-    }
-  };
-  walk(appDataRoot, 0);
-  let text = '';
-  for (const file of files) {
-    try {
-      if (statSync(file).size > limitBytes) continue;
-      text += readFileSync(file, 'utf8');
-    } catch {
-      // A log that vanishes between the listing and the read is not evidence of anything.
-    }
-  }
-  return text;
-}
-
 function appLogTail(lines = 5) {
   const text = appLogText();
   if (!text.trim()) return 'no log file';
@@ -238,15 +208,15 @@ async function powershell(script) {
   return stdout.trim();
 }
 
-// The app's own record of when it finished preparing the runtime. Every line carries an ISO
-// timestamp, so the number comes from the app rather than from a guess about its phases.
-function runtimePreparedAt() {
-  const line = appLogText()
-    .split(/\r?\n/)
-    .find((entry) => entry.includes('Local runtime prepared.'));
-  if (!line) return 0;
-  const stamp = /(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)/.exec(line);
-  return stamp ? Date.parse(stamp[1]) : 0;
+// The app's own line for the finished runtime, kept as the line rather than as a parsed number.
+// The line carries an ISO stamp from the app's clock and an `ms=` from the app's own window; neither
+// is this process's clock, so neither is turned into a duration here (scripts/lib/one-clock.mjs).
+function runtimePreparedLine() {
+  return (
+    appLogText()
+      .split(/\r?\n/)
+      .find((entry) => entry.includes('Local runtime prepared.')) ?? ''
+  );
 }
 
 /*
@@ -443,13 +413,18 @@ const runtimeFailed = /Local runtime failed\..*|Mute needs .*runtime.*/i;
 // Reply clock, five minutes from send, expired with 100 seconds of runtime life behind it. The
 // Message is typed only after the app's own log says the runtime is prepared, and this wait is
 // Bounded by its own deadline and says why when it gives up.
+const preparePollMs = 2000;
+
 async function waitForRuntimePrepared() {
   const started = Date.now();
   let reported = 0;
   for (;;) {
     if (exited) return { ready: false, why: `the app exited with code ${exited.code}` };
     const log = appLogText();
-    if (runtimePrepared.test(log)) return { ready: true };
+    // The harness's own reading of the event, on the harness's clock: the only mark a duration may
+    // be measured from. Its resolution is this poll interval.
+    if (runtimePrepared.test(log))
+      return { ready: true, seenAt: Date.now(), line: runtimePreparedLine() };
     const failure = runtimeFailed.exec(log);
     if (failure) return { ready: false, why: failure[0] };
     if (Date.now() - started >= prepareDeadlineMs)
@@ -467,7 +442,7 @@ async function waitForRuntimePrepared() {
       const last = log.trim().split('\n').at(-1) ?? '';
       if (last) say(`app log: ${last.slice(0, 200)}`);
     }
-    await wait(2000);
+    await wait(preparePollMs);
   }
 }
 
@@ -1325,14 +1300,28 @@ try {
      * needs the app left alone for fifteen minutes, which is the only way to measure what sitting
      * open costs; the warm start is the same window a person sees on their second launch.
      */
-    const preparedAt = runtimePreparedAt();
+    // Three numbers about the same moment, each named for the clock it came from. The duration is
+    // measured on this process's clock at both ends; the app's `ms=` is quoted as the app's own
+    // window; and the difference between the two clocks is reported rather than applied, because a
+    // duration that spans them is the skew plus whatever happened (scripts/lib/one-clock.mjs).
+    const preparedLine = runtime.line ?? runtimePreparedLine();
+    const launchMark = harnessMark(launchedAt);
     const receipt = {
       tag: process.env.TAG ?? '',
       at: new Date().toISOString(),
       installer: process.env.MUTE_APPLICATION ?? '',
       cold: {
         spawnToDebugPortMs: portAnsweredAt ? portAnsweredAt - launchedAt : null,
-        runtimePreparedMs: preparedAt ? preparedAt - launchedAt : null,
+        runtimePreparedMs: durationMs(
+          launchMark,
+          runtime.seenAt ? harnessMark(runtime.seenAt) : null,
+        ),
+        runtimePreparedMsResolutionMs: preparePollMs,
+        runtimePreparedAppMs: appDurationMs(preparedLine),
+        clockSkewMs: skewMs(
+          appMark(preparedLine),
+          runtime.seenAt ? harnessMark(runtime.seenAt) : null,
+        ),
         chatReadyMs: chatReadyAt ? chatReadyAt - launchedAt : null,
         // Which order produced the two numbers above: the chat first, or only after the runtime.
         composerFrom,
@@ -1387,7 +1376,11 @@ try {
     say(
       `receipt: cold ${receipt.cold.spawnToDebugPortMs ?? '?'}ms to a window, ${
         receipt.cold.runtimePreparedMs ?? '?'
-      }ms to a prepared runtime, ${receipt.cold.chatReadyMs ?? '?'}ms to a composer (${receipt.cold.composerFrom}); warm ${receipt.warm.spawnToDebugPortMs ?? '?'}ms; idle ${
+      }ms to a prepared runtime (this clock, +/-${preparePollMs}ms; the app's own ${
+        receipt.cold.runtimePreparedAppMs ?? '?'
+      }ms from its runtime step, clocks ${receipt.cold.clockSkewMs ?? '?'}ms apart), ${
+        receipt.cold.chatReadyMs ?? '?'
+      }ms to a composer (${receipt.cold.composerFrom}); warm ${receipt.warm.spawnToDebugPortMs ?? '?'}ms; idle ${
         Number.isFinite(receipt.idle.totalMb) ? `holds about ${receipt.idle.totalMb}MB` : 'no total'
       } (${receipt.idle.totalWorkingSetMb}MB windows + ${
         receipt.idle.guest?.usedMb ?? '?'
