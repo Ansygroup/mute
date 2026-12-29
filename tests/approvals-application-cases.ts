@@ -6410,7 +6410,7 @@ export const approvalCases = inParts(
             '';
           const gateRefusal =
             /"files" reaches outside the turn\. Nobody is in this turn and it carries no approval\./;
-          const toolSentence = /in Settings, Privacy and data/;
+          const toolSentence = /Local files only open in work the owner started/;
           const eventPrompt = `Synthetic event ${randomUUID()}`;
           plans.set(eventPrompt, { tool: 'files', action: 'list', args: { path: folder } });
           const event = await enqueueTurn(eventPrompt, { source: 'event', background: true });
@@ -6434,9 +6434,14 @@ export const approvalCases = inParts(
             proactive: false,
           });
           await waitOrDump(task);
+          /*
+           * A task turn carries the owner (source task, a parent turn behind it), so the gate
+           * allows the read and the tool is what refuses. The gate's sentence is not promised
+           * here: this half asserts the tool's own words, and asserts the gate's are absent.
+           */
           const taskOutcome = await refusalOf(task);
-          assert.match(taskOutcome, gateRefusal);
-          assert.doesNotMatch(taskOutcome, toolSentence);
+          assert.match(taskOutcome, toolSentence);
+          assert.doesNotMatch(taskOutcome, gateRefusal);
           assert.deepEqual(await approvalsFor(task), []);
           const readText = `Summarize contract.txt ${randomUUID()}`;
           assert.equal((await request('GET', '/api/preferences')).json().localFilesEnabled, false);
