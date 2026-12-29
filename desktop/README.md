@@ -17,3 +17,16 @@ pnpm run desktop:build     # app, DMG and runtime pack in dist/desktop
 ```
 
 Set `MUTE_DESKTOP_USER_DATA` to a new directory for a fresh development profile.
+
+## Why a source change can do nothing
+
+`desktop/main/engine.mjs` imports `src/server/index.bundle.mjs` when that file exists, unless `MUTE_ENGINE_SOURCE=1` is set. `desktop:build` writes that file and `.gitignore` hides it, so a checkout that has been packaged once keeps it, and any run that does not set the variable serves the last build instead of your edit. A change under `src/server` then appears to do nothing, and nothing fails.
+
+`desktop:dev` sets the variable, so a development run reads `src/server/index.ts` through `tsx` and your edit is the code that runs. For any other run, rebuild the bundle or delete it:
+
+```sh
+node desktop/scripts/build-engine.mjs   # rebuild from the current source
+rm src/server/index.bundle.mjs          # run from src/server/index.ts through tsx
+```
+
+`pnpm run dev` is not affected: `scripts/start.mjs` runs `tsx` on `src/server/index.ts` and never looks at the bundle. `desktop/test/engine-entry.test.mjs` pins the order, because a fallback that ran first would put the 2,683 ms transform back without failing anything.

@@ -69,6 +69,10 @@ See [Write docs](/contribute/write-docs/) for the page template, house style, co
 
 To work on the desktop app, follow its [development steps](https://github.com/Ansygroup/mute/blob/main/desktop/README.md). Set `MUTE_DESKTOP_USER_DATA` to a new, absolute folder path to start a development run with a fresh profile.
 
+:::caution[A desktop run can serve a stale build]
+The desktop app imports `src/server/index.bundle.mjs` when that file exists, unless `MUTE_ENGINE_SOURCE=1` is set. `desktop:dev` sets it, so a development run reads the source; any other run after a packaged build serves that build, and a change under `src/server` appears to do nothing. Rebuild the bundle with `node desktop/scripts/build-engine.mjs`, or delete it to run from TypeScript. `pnpm run dev` is not affected. [Desktop development](https://github.com/Ansygroup/mute/blob/main/desktop/README.md) has the details.
+:::
+
 :::note[Separate lockfiles]
 The app, the desktop build tools and the docs site each have their own pnpm lockfile. The app installs a flat `node_modules` folder so the desktop build can copy the whole engine and its dependencies.
 :::
