@@ -198,7 +198,11 @@ export function createFarmStore(db: Queryable, ownerId: string) {
                       AND u.status IN ('queued','running')) < r.workers
                AND (SELECT COALESCE(sum(COALESCE(m.cost_usd,(m.details->>'estimateUsd')::float8)),0)
                       FROM model_usage m JOIN turns u ON u.id=m.turn_id AND u.owner_id=m.owner_id
-                     WHERE u.owner_id=r.owner_id AND u.farm_run_id=r.id) < r.budget_usd)
+                     WHERE u.owner_id=r.owner_id AND u.farm_run_id=r.id) < r.budget_usd
+               AND (SELECT count(*)
+                      FROM model_usage m JOIN turns u ON u.id=m.turn_id AND u.owner_id=m.owner_id
+                     WHERE u.owner_id=r.owner_id AND u.farm_run_id=r.id
+                       AND m.cost_usd IS NULL AND (m.details->>'estimateUsd')::float8 IS NULL) = 0)
          ORDER BY i.position LIMIT 1 FOR UPDATE SKIP LOCKED
        )
        UPDATE farm_items i SET claimed_at=now()
@@ -218,15 +222,24 @@ export function createFarmStore(db: Queryable, ownerId: string) {
     );
   }
 
-  /** What the run has spent, from the only cost ledger there is. */
-  async function spentUsd(runId: string): Promise<number> {
-    const { rows } = await db.query<{ spent: number }>(
-      `SELECT COALESCE(sum(COALESCE(m.cost_usd,(m.details->>'estimateUsd')::float8)),0)::float8 AS spent
+  /**
+   * What the run has spent, and how many of its calls could not be priced at all.
+   *
+   * The money adds up only the calls that recorded a price or an estimate, so it is a floor while
+   * `unpricedCalls` is above zero. Both are read from the same rows in one statement: a caller that
+   * asks for the money alone would take the floor for a total.
+   */
+  async function spend(runId: string): Promise<{ spentUsd: number; unpricedCalls: number }> {
+    const { rows } = await db.query<{ spent: number; unpriced: string }>(
+      `SELECT COALESCE(sum(COALESCE(m.cost_usd,(m.details->>'estimateUsd')::float8)),0)::float8 AS spent,
+         count(*) FILTER (
+           WHERE m.cost_usd IS NULL AND (m.details->>'estimateUsd')::float8 IS NULL
+         ) AS unpriced
        FROM model_usage m JOIN turns u ON u.id=m.turn_id AND u.owner_id=m.owner_id
        WHERE m.owner_id=$1 AND u.farm_run_id=$2`,
       [ownerId, runId],
     );
-    return Number(rows[0]?.spent ?? 0);
+    return { spentUsd: Number(rows[0]?.spent ?? 0), unpricedCalls: Number(rows[0]?.unpriced ?? 0) };
   }
 
   /** The sessions a stop has to reach, which are the workers' own sessions. */
@@ -349,7 +362,7 @@ export function createFarmStore(db: Queryable, ownerId: string) {
     lockRun,
     renewLock,
     unlockRun,
-    spentUsd,
+    spend,
     sessions,
     requestStop,
     finish,

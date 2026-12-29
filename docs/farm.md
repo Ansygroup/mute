@@ -78,7 +78,10 @@ done, and nothing a hundred of them could do between them.
 **3. A budget and a stop per run.** The run carries a dollar ceiling, a wall-clock deadline and a
 worker cap. The scheduler refuses to start the next worker once any of them is reached, and the
 ceiling is also read inside each worker's turn as its check-in, so a run whose scheduler has died
-still stops mid-turn rather than spending to the end. The stop is `state='stopping'` plus
+still stops mid-turn rather than spending to the end. A call whose price was never recorded makes
+the run's spend unknowable rather than zero, so that call stops the run the same way a reached
+ceiling does: it is not counted as free against the cap, and the stop line says how many such
+calls there were. The stop is `state='stopping'` plus
 `cancelTurns` on the run's own sessions plus `abortTurns`, which aborts the turn controllers already
 running: a stop reaches workers in flight, not only the next one. A task mid-flight when the stop
 lands keeps whatever it already wrote in its own folder, is marked `cancelled`, and appears in the
