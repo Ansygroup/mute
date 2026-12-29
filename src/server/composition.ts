@@ -68,6 +68,7 @@ import {
   consumeCommandApproval,
   grantToolApproval,
   raiseToolApproval,
+  toolApprovalOutstanding,
 } from './approvals.ts';
 import { captureConnectionInventory } from './analytics-connections.ts';
 import {
@@ -1319,6 +1320,8 @@ async function initializeApplication(
         });
         return true;
       },
+      outstanding: async ({ action, target, args }) =>
+        toolApprovalOutstanding({ pool, ownerId, action, target, args }),
     },
     toolUsage,
     episodic: { record: (turnId) => episodic.record(turnId) },
