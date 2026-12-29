@@ -1,8 +1,12 @@
 name: gates
 
 # The evidence gate: scripts/pr-evidence.ts reads the pull request body and refuses a change whose
-# claims have no evidence under them. It is a gate and nothing else, so it is cheap: one checkout,
-# one node, no install, about nine seconds.
+# claims have no evidence under them. It also reads the body's `receipt` block, recomputes the
+# digests of every file the evidence rests on in the tree being merged, and shows that the commit
+# the receipt names is in this pull request's history, so a claim about another tree is refused by
+# name rather than taken on faith. It is a gate and nothing else: one checkout, one node, no
+# install. The checkout carries the whole history because an ancestry question cannot be answered
+# from a shallow clone.
 #
 # It has its own workflow because of `edited`. A body edit can add the evidence the gate asks for,
 # so the gate has to re-run on one, and a job cannot have its own trigger, so inside `check` that
@@ -37,9 +41,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # Two commits, not one: the selector diffs the pull request's base against its head. A
-          # docs-only change pays for this clone too, and that is the price of the check reporting
-          # on it at all.
+          # The whole history, not two commits. The selector diffs the pull request's base against
+          # its head and two commits would do for that, but the gate also answers one ancestry
+          # question - is the commit the receipt names in this pull request's history - and a
+          # shallow clone cannot answer it. A wrong answer there is worse than a slower checkout;
+          # the repository is 124 MB as measured on 2026-12-24.
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -54,3 +60,6 @@ jobs:
         run: node --experimental-transform-types scripts/pr-evidence.ts
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          # The one author that cannot carry a receipt: Dependabot writes its own body.
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
