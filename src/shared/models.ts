@@ -43,6 +43,22 @@ export const apiKeyModelProviders = [
 
 export const apiKeyConnectionProviders = [...apiKeyModelProviders, 'elevenlabs'] as const;
 export const modelProviders = [...apiKeyModelProviders, 'compatible'] as const;
+
+/**
+ * The providers the model step shows before "More providers", in the order it shows them.
+ *
+ * Groq leads because the step recommends its free key in words, and a person with no key at all
+ * needs the free road first. A provider that needs a paid account belongs on this list too, saying
+ * so where it sits, rather than where the eye lands first. Add a provider here to show it there.
+ */
+export const commonModelProviders = [
+  'groq',
+  'openai',
+  'anthropic',
+  'openrouter',
+  'hostinger',
+  'google',
+] as const satisfies readonly ModelProvider[];
 export type ModelProvider = (typeof apiKeyConnectionProviders)[number] | 'compatible';
 export type ModelMethod = 'api_key' | 'subscription' | 'oauth';
 export type ModelEffort = 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
@@ -369,7 +385,6 @@ export const modelProviderInfo: Record<
   {
     keyUrl: string;
     env: string;
-    common?: boolean;
     catalog: 'account' | 'bundled';
     speechOnly?: boolean;
   }
@@ -378,31 +393,26 @@ export const modelProviderInfo: Record<
     keyUrl: 'platform.openai.com/api-keys',
     env: 'OPENAI_API_KEY',
     catalog: 'account',
-    common: true,
   },
   anthropic: {
     keyUrl: 'console.anthropic.com/settings/keys',
     env: 'ANTHROPIC_API_KEY',
     catalog: 'account',
-    common: true,
   },
   google: {
     keyUrl: 'aistudio.google.com/api-keys',
     env: 'GEMINI_API_KEY',
     catalog: 'account',
-    common: true,
   },
   openrouter: {
     keyUrl: 'openrouter.ai/settings/keys',
     env: 'OPENROUTER_API_KEY',
     catalog: 'account',
-    common: true,
   },
   hostinger: {
     keyUrl: 'hpanel.hostinger.com/ai-router',
     env: 'HOSTINGER_AI_ROUTER_API_KEY',
     catalog: 'account',
-    common: true,
   },
   elevenlabs: {
     keyUrl: 'elevenlabs.io/app/developers/api-keys',

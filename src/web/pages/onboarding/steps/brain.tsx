@@ -17,6 +17,7 @@ import type { ModelConnection, ModelProvider, ModelsResponse } from '../../../..
 import { describeModelFailure } from '../../../../shared/model-quota';
 import { modelKeyError } from '../../../../shared/model-keys';
 import {
+  commonModelProviders,
   modelProviderInfo,
   modelProviderNames,
   modelProviders,
@@ -61,10 +62,11 @@ type SignInProvider = 'openai' | 'openrouter';
 const providers = modelProviders.map((provider) => ({
   provider,
   name: provider === 'compatible' ? 'Your own server' : modelProviderNames[provider],
-  common: modelProviderInfo[provider].common,
 }));
 
-const common = providers.filter((item) => item.common);
+const common = commonModelProviders.flatMap((provider) =>
+  providers.filter((item) => item.provider === provider),
+);
 
 const hints: Partial<Record<ModelProvider, string>> = {
   openai: 'Sign in with your ChatGPT Plus or Pro plan, no extra cost',
