@@ -167,6 +167,16 @@ jobs:
           # Non-zero $LASTEXITCODE into a failed step. The probe's result is the file, not the code.
           $global:LASTEXITCODE = 0
 
+      # The capture stage reads the app's own turns table to count steps per task and requests per
+      # turn, and it imports `pg` to do it. Nothing installed the repository's dependencies here, so
+      # the import failed and the line read "turn rows: could not read them (Cannot find package
+      # 'pg')" - the third of the three numbers was missing for a missing package, not a measurement.
+      - name: Install the packages the check itself imports
+        shell: pwsh
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+
       - name: Drive the app's own window and read its first reply
         shell: pwsh
         env:
