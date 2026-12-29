@@ -286,6 +286,7 @@ export function Voice({
   const [preparing, setPreparing] = useState<{
     progress?: number;
     stalledMs?: number;
+    overdue?: boolean;
   } | null>(null);
   const [recording, setRecording] = useState(false);
   const [text, setText] = useState('');
