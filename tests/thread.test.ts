@@ -18,6 +18,16 @@ import Fastify from 'fastify';
 import pg from 'pg';
 import { z } from 'zod';
 import type { FeedbackEnvelope } from '../src/ports/feedback.ts';
+
+/*
+ * Every wait in this file is a condition polled against the database, and its ceiling is a wall
+ * clock. A busy runner answers each poll more slowly, so a ceiling that is generous on a quiet
+ * machine is reached before the condition is seen: on 2026-12-29 main's own check failed here at
+ * 15,022 ms for a condition this machine reaches in 67.8 ms, and at 64,451 ms for one it reaches
+ * in 34.8 s. The suite already has a convention for that - CI_TIMEOUT_MULT, set to 3 in check,
+ * first-run, acceptance and audio - and two fixtures honour it. This one did not.
+ */
+const timeoutScale = Number(process.env.CI_TIMEOUT_MULT ?? 1);
 import { createN8nFeedback } from '../src/providers/webhooks/feedback.ts';
 import { registerFeedback } from '../src/server/feedback.ts';
 import { spendingLimitReached, spendingLimitText } from '../src/server/ledger.ts';
@@ -1018,7 +1028,10 @@ test(
     const block = (prompt: string) => waiting.set(prompt, hold(prompt));
     const release = (prompt: string) => gates.get(prompt)?.();
 
-    async function waitFor(predicate: () => Promise<boolean> | boolean, timeout = 15_000) {
+    async function waitFor(
+      predicate: () => Promise<boolean> | boolean,
+      timeout = 15_000 * timeoutScale,
+    ) {
       const deadline = Date.now() + timeout;
       let polls = 0;
       while (Date.now() < deadline) {
@@ -3846,7 +3859,7 @@ test(
             owner_requested: boolean,
             result: string,
             outcome = 'succeeded',
-            timeout = 15_000,
+            timeout = 15_000 * timeoutScale,
           ) => {
             await waitFor(settled(id), timeout);
             await waitFor(() =>
@@ -4490,7 +4503,10 @@ test(
             channel: 'web',
           });
           await waitFor(() => Boolean(ran(stopped.turnId)));
-          await waitFor(async () => (await turnStatus(stopped.turnId)) === 'failed', 10_000);
+          await waitFor(
+            async () => (await turnStatus(stopped.turnId)) === 'failed',
+            10_000 * timeoutScale,
+          );
           const row = (
             await db.pool.query('SELECT status,stop_cause FROM turns WHERE id=$1', [stopped.turnId])
           ).rows[0];
