@@ -454,6 +454,10 @@ async function waitForRuntimePrepared() {
  */
 async function reachComposer(timeoutMs) {
   const deadline = Date.now() + timeoutMs;
+  // What the walk pressed to get here, so the number can say which press produced it. A composer
+  // reached by taking the "Continue without a model" skip is not the same number as one reached
+  // after the free tier connected, and nobody should compare the two as if they were.
+  let walked;
   for (;;) {
     try {
       browser = await openBrowser({
@@ -472,7 +476,7 @@ async function reachComposer(timeoutMs) {
       continue;
     }
     try {
-      await browser.walkSteps({
+      walked = await browser.walkSteps({
         until: () => browser.composer().then(Boolean),
         timeoutMs: Math.max(5_000, deadline - Date.now()),
       });
@@ -481,6 +485,12 @@ async function reachComposer(timeoutMs) {
       // caller falls back to the old order, which walks again and reports the page it ended on.
       say(`the walk stopped before the composer: ${error.message}`);
       return false;
+    }
+    if (walked?.presses?.length) {
+      const last = walked.presses[walked.presses.length - 1];
+      say(
+        `the walk pressed ${JSON.stringify(last.label)} on step ${JSON.stringify(last.step)} last`,
+      );
     }
     return await browser.composer().then(Boolean);
   }

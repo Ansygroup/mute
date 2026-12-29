@@ -590,8 +590,15 @@ export async function openBrowser({
         pick('.ob .ob-step button.button-secondary:not([disabled])') ??
         pick('.ob button.button-primary:not([disabled])');
       if (!control) return '';
+      const label = (control.textContent || '').trim();
+      // A keyless install draws "Continue without a model" as the primary control until the free
+      // tier connects, and pressing it records a choice that cannot be taken back: release-verify
+      // #77 pressed it at 21s, the runtime was ready at 150s, and the app still answered "Connect a
+      // service and choose a model". So the walk waits for the connected label instead of taking
+      // the skip; the wait is the free tier arriving, which is what a person would wait for too.
+      if (/without a model/i.test(label)) return 'wait-for-model';
       control.click();
-      return (control.textContent || '').trim();
+      return label;
     })()`);
   }
 
@@ -622,6 +629,10 @@ export async function openBrowser({
     // that expires here says so by name.
     const preparationBudgetMs = 8 * 60_000;
     let preparationDeadline = 0;
+    // How long the model step may offer only the skip before the walk calls it stuck. The free tier
+    // connects in the same window the runtime does, so this is the runtime's budget, not a new one.
+    const modelWaitBudgetMs = 8 * 60_000;
+    let modelDeadline = 0;
     while (Date.now() < deadline) {
       note('reading the step');
       const step = await onboardingStep();
@@ -686,6 +697,28 @@ export async function openBrowser({
       if (!label) {
         note(`no onward control on step ${JSON.stringify(step)}`);
         await new Promise((resolve) => setTimeout(resolve, 250));
+        continue;
+      }
+      if (label === 'wait-for-model') {
+        /*
+         * The step offers only the skip, so the free tier has not connected yet. Wait for it rather
+         * than recording a choice the person cannot undo. The wait is bounded like the runtime's,
+         * and it extends the walk's deadline the way the preparation wait does, so a slow free tier
+         * is not reported as a walk that ran out of time.
+         */
+        modelDeadline ||= Date.now() + modelWaitBudgetMs;
+        if (Date.now() > modelDeadline)
+          return {
+            reached: false,
+            steps,
+            presses,
+            frames,
+            timedOutWaitingForModelMs: modelWaitBudgetMs,
+          };
+        note('the model step offers only the skip, so the walk waits for the free tier to connect');
+        const waited = 2_000;
+        await new Promise((resolve) => setTimeout(resolve, waited));
+        deadline += waited;
         continue;
       }
       presses.push({ step, label });
