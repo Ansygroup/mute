@@ -41,6 +41,15 @@ export function groupWireNames(sources: Array<{ path: string; text: string }>) {
     for (const match of file.text.matchAll(wire)) {
       const name = match[1]!;
       const header = /^x-/i.test(name);
+      /*
+       * An action name is not a wire name. It is stored data: an approval row and a standing rule
+       * keep the spelling they were written under, and the migration's whole job is that both
+       * spellings keep resolving, so NOD_browser next to MUTE_browser here is the intended state,
+       * not a split. The difference is case: an environment variable is uppercase after the prefix,
+       * an action name is not. Action names are governed by the ceiling and by
+       * src/shared/action-spelling.ts, and this test would otherwise fail on the migration itself.
+       */
+      if (!header && /[a-z]/.test(name.slice(name.indexOf('_') + 1))) continue;
       const prefix = header ? /^x-(nod|mute)-/i : /^(NOD|MUTE)_/;
       const spelling = name.match(prefix)?.[1]?.toLowerCase();
       if (!spelling) continue;

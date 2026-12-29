@@ -85,9 +85,40 @@ test('the one action without a gate keeps its own human title', () => {
   assert.equal(approvalTitle('NOD_read_source').title, 'Change a Mute setting');
 });
 
-test('the raw-name title function would have shown Nod, which is what the early return prevents', () => {
-  // This is the failure the two lines above are holding off. If approvalTitle ever
-  // stops intercepting NOD_ actions, the owner sees this instead.
-  assert.equal(actionTitle('NOD_browser').app, 'Nod');
+test('the raw-name title function sees the current spelling, and the approval table still intercepts', () => {
+  // A stored action reaches this module in the old spelling. actionTitle canonicalises it first,
+  // so the raw path no longer derives "Nod" from the prefix - it derives the current name, and
+  // approvalTitle still intercepts before it can reach the owner.
+  assert.equal(actionTitle('NOD_browser').app, 'Mute');
   assert.equal(approvalTitle('NOD_browser').app, '');
+});
+
+test('a stored action and its current spelling read the same to the owner', () => {
+  // The card is titled from the approval row's action column, which still holds the old spelling
+  // for everything written before the rename. A comparison against the current spelling only would
+  // drop the label and leave the command, which is the quiet version of this defect.
+  for (const verb of [
+    'browser',
+    'vault_allow',
+    'limits_update',
+    'model_select',
+    'schedule_pause',
+    'notification_preferences_update',
+  ]) {
+    assert.deepEqual(
+      approvalTitle(`NOD_${verb}`),
+      approvalTitle(`MUTE_${verb}`),
+      `approvalTitle disagrees for ${verb}`,
+    );
+    assert.equal(
+      recordedTitle(`NOD_${verb}`),
+      recordedTitle(`MUTE_${verb}`),
+      `recordedTitle disagrees for ${verb}`,
+    );
+  }
+  assert.deepEqual(
+    actionTitle('NOD_read_source'),
+    actionTitle('MUTE_read_source'),
+    'the one action named outside the table disagrees',
+  );
 });

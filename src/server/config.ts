@@ -10,6 +10,14 @@ export const ownerId = desktopMode
   ? z.uuid().parse(process.env.MUTE_DESKTOP_OWNER_ID).toLowerCase()
   : 'local-development';
 export const dataRoot = resolve(process.env.MUTE_DATA_ROOT || '.local');
+/*
+ * The root this install used before the app was renamed. The desktop sets it when it knows one: a
+ * profile moved into place still holds rows naming files under the old path, and a reader that
+ * only knows the new root cannot open them.
+ */
+export const previousDataRoot = process.env.MUTE_PREVIOUS_DATA_ROOT
+  ? resolve(process.env.MUTE_PREVIOUS_DATA_ROOT)
+  : undefined;
 export const databaseUrl = process.env.DATABASE_URL || undefined;
 export const webRoot = resolve(process.env.MUTE_WEB_ROOT || 'dist/web');
 export const desktopAccess = desktopMode

@@ -6,6 +6,7 @@ import { moneyGate, privacyGate } from './gates.ts';
 import { commandActions, compositeRuleQualifier } from '../shared/permission-rules.ts';
 import { isAnyOf } from '../shared/action-spelling.ts';
 import type { PermissionRule, PermissionRuleEffect } from '../shared/permission-rules.ts';
+import { actionSpellings, sameAction } from '../shared/action-spelling.ts';
 
 export interface ActivePermissionRule {
   id: string;
@@ -28,7 +29,12 @@ export const allowExcludedActions = Object.freeze([
   'NOD_voice_call',
 ]);
 
-const excluded = new Set<string>(allowExcludedActions);
+/*
+ * Both spellings of every excluded name. A rule and a call meet here, and one of the two may still
+ * carry the previous prefix: an exclusion that only knew one spelling would let a standing rule cover
+ * a payment the moment the tools are renamed, which is the one thing a rule must never do.
+ */
+const excluded = new Set<string>(allowExcludedActions.flatMap((name) => actionSpellings(name)));
 
 /*
  * The excluded list is compared by action rather than by string, because the product prefix is
@@ -96,7 +102,7 @@ export function matchPermissionRule(
 ): ActivePermissionRule | undefined {
   const matches = rules.filter(
     (rule) =>
-      (rule.action === 'any' || rule.action === action) &&
+      (rule.action === 'any' || sameAction(rule.action, action)) &&
       qualifierMatches(rule.qualifier, args) &&
       /*
        * An allow rule with no qualifier names no command, so on a call that carries one it is a yes
@@ -176,7 +182,7 @@ export function allowRuleNamesNoCommand(rule: {
   action: string;
   qualifier: string;
 }): boolean {
-  return rule.effect === 'allow' && rule.action === commandActions[0] && !rule.qualifier;
+  return rule.effect === 'allow' && sameAction(rule.action, commandActions[0]) && !rule.qualifier;
 }
 
 export async function createPermissionRule(input: unknown): Promise<PermissionRule> {

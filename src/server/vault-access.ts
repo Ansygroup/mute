@@ -14,6 +14,7 @@ import { turnOrigin } from './approvals.ts';
 import { turnChainSql } from './turn-chain.ts';
 import { credentialOrigin, VaultError } from './vault.ts';
 import { shorten } from '../shared/text.ts';
+import { actionSpellingsSql } from '../shared/action-spelling.ts';
 
 type Row = {
   id: string;
@@ -93,7 +94,7 @@ export async function createVaultAccess(
 
   async function confirmed(chain: Chain, args: Record<string, unknown>) {
     const { rowCount } = await pool.query(
-      `SELECT 1 FROM approvals WHERE owner_id=$1 AND action='NOD_vault_allow' AND status='completed'
+      `SELECT 1 FROM approvals WHERE owner_id=$1 AND action IN (${actionSpellingsSql('NOD_vault_allow')}) AND status='completed'
        AND turn_id=ANY($2::uuid[]) AND args=$3::jsonb LIMIT 1`,
       [ownerId, chain.ids, args],
     );

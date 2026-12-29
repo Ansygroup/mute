@@ -1,3 +1,5 @@
+import { sameAction } from './action-spelling.ts';
+
 export type PermissionRuleEffect = 'allow' | 'ask';
 
 export interface PermissionRule {
@@ -28,7 +30,8 @@ export const commandActions = ['NOD_workspace_command'] as const;
 
 export function namesCommand(action: string) {
   const name = action.trim();
-  return name === 'any' || (commandActions as readonly string[]).includes(name);
+  // The rule may be saved under either spelling of the action's name; both name the same command.
+  return name === 'any' || commandActions.some((command) => sameAction(command, name));
 }
 
 /**

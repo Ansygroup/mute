@@ -10,6 +10,7 @@ import {
   type ActivePermissionRule,
 } from '../src/server/permission-rules.ts';
 import { commandActions, namesCommand, qualifierProblem } from '../src/shared/permission-rules.ts';
+import { canonicalAction, previousActionPrefix } from '../src/shared/action-spelling.ts';
 
 const rule = (over: Partial<ActivePermissionRule>): ActivePermissionRule => ({
   id: over.id ?? 'r1',
@@ -72,6 +73,39 @@ test('allow never covers excluded actions, but ask still applies', () => {
       matchPermissionRule([rule({ action: 'any', effect: 'ask' })], action, {})?.effect,
       'ask',
       `ask must still cover ${action}`,
+    );
+  }
+});
+
+/*
+ * The half of the rename that cannot be a find-and-replace: a rule is stored under the action name
+ * as it was written when the owner granted it. A build that only looked for the new spelling would
+ * stop applying every standing grant the moment the tools were renamed, and the owner would meet it
+ * as a question they had already answered - or, for an excluded action, as a rule that waved a
+ * payment through. Both directions are asserted, because either row can be the stored one.
+ */
+test('a rule stored under the previous spelling still covers the call under the new one', () => {
+  const stored = [rule({ id: 'stored', action: `${previousActionPrefix}schedule_create` })];
+  assert.equal(matchPermissionRule(stored, 'MUTE_schedule_create', {})?.id, 'stored');
+  const fresh = [rule({ id: 'fresh', action: 'MUTE_schedule_create' })];
+  assert.equal(
+    matchPermissionRule(fresh, `${previousActionPrefix}schedule_create`, {})?.id,
+    'fresh',
+  );
+  assert.equal(matchPermissionRule(stored, 'MUTE_browser', {}), undefined);
+});
+
+test('an excluded action stays excluded under either spelling', () => {
+  for (const action of allowExcludedActions) {
+    assert.equal(
+      matchPermissionRule([rule({ action: 'any' })], canonicalAction(action), {}),
+      undefined,
+      `allow must not cover the renamed ${action}`,
+    );
+    assert.equal(
+      matchPermissionRule([rule({ action: canonicalAction(action) })], action, {}),
+      undefined,
+      `a rule stored under the renamed ${action} must not allow the call`,
     );
   }
 });
@@ -202,9 +236,18 @@ test('an Allow rule for a command-bearing action has to name the command', () =>
 
 test('only a command-bearing action, and "any", needs a command', () => {
   assert.equal(namesCommand(commandActions[0]), true);
+  assert.equal(namesCommand(canonicalAction(commandActions[0])), true);
   assert.equal(namesCommand(' any '), true);
   assert.equal(namesCommand('NOD_browser'), false);
   assert.equal(namesCommand(''), false);
+  assert.equal(
+    allowRuleNamesNoCommand({
+      effect: 'allow',
+      action: canonicalAction(commandActions[0]),
+      qualifier: '',
+    }),
+    true,
+  );
 });
 
 // A standing allow rule with no qualifier names no command. On a call that carries one it is a yes
