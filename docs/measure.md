@@ -190,6 +190,12 @@ This job never installs WSL. `desktop/runtime/windows.mjs` runs `wsl.exe --insta
 Nothing here proves a signed installer. The published builds are unsigned: `signing.mode` is `unsigned` in the release manifest and `deployment/release/signing.txt` is empty, so a green says the published unsigned installer works and says nothing about the build a signing identity would produce.
 
 The browser, computer-use and workspace surfaces therefore stay unverified by CI. They are checked by hand on a real Windows machine, and a row belongs in the table above when that check finds something.
+
+## The macOS voice check has not run
+
+`macos-voice-smoke` was dispatched three times on 2026-12-23, at 14:11:13Z (run 51352573578), 14:41:00Z (run 51358833723) and 14:51:31Z (run 51361055148). Each time the guest-image job built the Apple Silicon images on ubuntu-24.04-arm and uploaded them. Each time the `installed-voice` job on macos-15 was cancelled without reaching a first step: runner_id 0, zero steps, no log blob, 16, 20 and 24 minutes after it was ready.
+
+So the workflow is not what failed. Everything that could run, ran. What has not happened is a macOS machine being offered to this repository. Two candidates, neither settled from here: macos-15 capacity in this org, or something outside the workflow cancelling a queued job. The org audit log is not readable with the token this work had (404), so the difference cannot be settled from here, and a fourth dispatch was not made.
 | 2026-12-23T01:52Z | c316c57c | production | pass | succeeded | 3019 ms | 299452 KB | 419220 | 88.0 | turn_failed= 2 workspace_command_failed= 2 | Intel(R) Xeon(R) 6975P-C, 4 cores, 15.3 GB |
 | 2026-12-23T01:52Z | c316c57c | development | fail | succeeded | 3020 ms | 492944 KB | 632588 | 116.0 | failed_lines=1 | Intel(R) Xeon(R) 6975P-C, 4 cores, 15.3 GB |
 | 2026-12-23T09:51Z | 9172d097 | production | pass | succeeded | 5044 ms | 298536 KB | 419600 | 88.9 | browser_bridge_failed= 1 turn_failed= 1 | AMD EPYC 7763 64-Core Processor, 4 cores, 15.6 GB |
