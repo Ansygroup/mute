@@ -121,7 +121,7 @@ After you pull or load another model, or to change a server’s key, open **Mana
 
 Mute can install a model on your computer itself, so an install with no key can still answer a turn. Without it, a keyless first run has nothing that can carry a conversation: the shared free endpoint answers only very short messages.
 
-This road is **on by default for an install with no key**: it is the only thing that can answer a turn there. An install that has a model of its own never downloads it. To turn it off, start Mute with `MUTE_LOCAL_MODEL=0`.
+This road is **on by default for an install with no key**: it is the only thing that can answer a turn there. An install that has a model of its own never downloads it, and a key added while the download is already running stops it: the bytes are for a road the install will not answer on. To turn it off, start Mute with `MUTE_LOCAL_MODEL=0`.
 
 ### What it installs
 

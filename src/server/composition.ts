@@ -516,11 +516,19 @@ export function createDefaultAdapters(
   if (localRefusal) throw new Error(localRefusal);
   const browserProjects = new Map<string, string>();
   /*
+   * A key added while the model downloads makes that download pointless, and the model is built
+   * before the service that knows about keys, so the probe is bound after it. It reads the service's
+   * live getter, not the snapshot on `adapters.model`, which is taken once at startup: a key saved
+   * during onboarding is exactly the case this has to see.
+   */
+  let providerConfigured = () => false;
+  /*
    * The model on this computer announces its own phase changes: one refresh for the screens that read
    * the phase, and one settle for the turns held on it. A terminal phase ends them with the phase's
    * own sentence rather than leaving a wait over a road that stopped trying.
    */
   const localModel = createLocalModel({
+    configured: () => providerConfigured(),
     onChange: (status) => {
       if (status.state === 'ready') {
         // `prepare()` reloads the model service on ready, and that reload is what refreshes the app,
@@ -541,6 +549,7 @@ export function createDefaultAdapters(
     changed: refresh,
     localModel: () => localModelReport(localModel.status()),
   });
+  providerConfigured = () => models.configured;
   const bootstrap = modelEnvironment(env);
   const { provider } = bootstrap;
   const model = bootstrap.model || agentModels[provider];

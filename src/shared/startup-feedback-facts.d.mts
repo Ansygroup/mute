@@ -55,6 +55,7 @@ export type StartupEvent =
   | 'database_moved'
   | 'database_restart_failed'
   | 'runtime_prepare'
+  | 'runtime_step'
   | 'runtime_ready'
   | 'runtime_failed'
   | 'engine_start'
