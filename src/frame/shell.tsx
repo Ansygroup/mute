@@ -283,7 +283,11 @@ export function Voice({
   type Status = 'unknown' | 'yes' | 'no' | 'off' | 'setup' | 'unreachable';
   const statusRef = useRef<Status>('unknown');
   const [status, setStatus] = useState<Status>('unknown');
-  const [preparing, setPreparing] = useState<{ progress?: number } | null>(null);
+  const [preparing, setPreparing] = useState<{
+    progress?: number;
+    stalledMs?: number;
+    overdue?: boolean;
+  } | null>(null);
   const [recording, setRecording] = useState(false);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -307,29 +311,57 @@ export function Voice({
       const state = await client.input();
       if (!live || state.state === 'ready') return;
       setPreparing({ progress: state.progress });
-      void client.prepare();
-      const started = Date.now();
+      /* The engine's own answer, not just the poll: when it decides nothing needs preparing it
+         says so at once, and a bar that kept saying "getting ready" would be claiming a wait
+         nobody started. A download that did start answers this only when it is over, by which
+         time the poll has already said what happened. */
+      void client.prepare().then((started) => {
+        if (live && !started) setPreparing(null);
+      });
+      /* One clock that runs until the download ends, not a chain that each answer re-arms: a
+         read that fails or hangs must not be able to stop the bar from noticing that nothing is
+         moving. */
+      let last = state.progress;
+      let lastState = state.state;
+      let since = Date.now();
+      const beganAt = Date.now();
       const tick = async () => {
         if (!live) return;
-        const next = await client.input();
-        if (!live) return;
+        const next = await client.input().catch(() => null);
+        if (!live || !next) return;
         if (next.state === 'ready') {
           setPreparing(null);
+          if (timer) window.clearInterval(timer);
           return;
         }
         if (next.state === 'failed') {
           setPreparing(null);
           setError(voicePrepareFailedLine);
+          if (timer) window.clearInterval(timer);
           return;
         }
-        setPreparing({ progress: next.progress });
-        // The server's own deadline for the download is twenty minutes; past it the bar
-        // stops reporting progress rather than promising something that has stopped.
-        if (Date.now() - started < hearPrepareDeadlineMs)
-          timer = window.setTimeout(tick, hearPrepareEveryMs);
-        else setPreparing(null);
+        /* A change of state is a change of what the bar can say: the poll may move from one
+           in-progress state to another, and the clock that decides "stopped moving" starts again
+           when the thing being measured changes. Without this the clock only ever started at the
+           first poll for an engine that reports no percentage, so the line for that case became
+           unreachable after ten seconds. */
+        if (next.progress !== last || next.state !== lastState) {
+          last = next.progress;
+          lastState = next.state;
+          since = Date.now();
+        }
+        setPreparing({
+          progress: next.progress,
+          stalledMs: Date.now() - since,
+          /* The ceiling is a separate clock from the stall clock on purpose: one asks "has this
+             stopped", the other "has this taken unreasonably long", and they deserve different
+             sentences. The bar keeps running at the ceiling rather than going quiet, because a
+             download that is still going and a bar that has given up look the same to the person
+             waiting, and only one of them is true. */
+          overdue: Date.now() - beganAt >= hearPrepareDeadlineMs,
+        });
       };
-      timer = window.setTimeout(tick, hearPrepareEveryMs);
+      timer = window.setInterval(() => void tick(), hearPrepareEveryMs);
     };
 
     const readStatus = async () => {
@@ -368,7 +400,7 @@ export function Voice({
     window.addEventListener('mute:voice-input-changed', changed);
     return () => {
       live = false;
-      if (timer) window.clearTimeout(timer);
+      if (timer) window.clearInterval(timer);
       document.removeEventListener('visibilitychange', recheck);
       window.removeEventListener('focus', recheck);
       window.removeEventListener('mute:voice-input-changed', changed);
