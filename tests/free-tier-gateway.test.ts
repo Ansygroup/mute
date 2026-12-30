@@ -978,7 +978,7 @@ test('a 39-character message is still refused, because the ceiling is 27', async
   });
   alone.handle.close();
   assert.equal(reply.statusCode, 503, 'the size is still refused');
-  assert.match(reply.json().error.message, /27 characters/, 'the ceiling it names is the road\'s');
+  assert.match(reply.json().error.message, /27 characters/, "the ceiling it names is the road's");
   assert.doesNotMatch(reply.json().error.message, /busy/i);
   assert.equal(sent.length, 0, 'nothing was sent to a road that cannot take it');
 });
