@@ -1,0 +1,135 @@
+{
+  "reports": 9,
+  "complete": 3,
+  "mean_score": 5,
+  "of": 6,
+  "median_ms": 0.162,
+  "missing_counts": {
+    "builder": 1,
+    "reviewer": 4,
+    "decision_gate": 0,
+    "evidence": 1,
+    "denominator": 1,
+    "blocked_next": 2
+  },
+  "rows": [
+    {
+      "file": "zero-ecc-added/ECC-ADDED.md",
+      "stations": {
+        "builder": true,
+        "reviewer": true,
+        "decision_gate": true,
+        "evidence": true,
+        "denominator": true,
+        "blocked_next": false
+      },
+      "score": 5,
+      "of": 6
+    },
+    {
+      "file": "mute-argus-idea/ARGUS-IDEA.md",
+      "stations": {
+        "builder": false,
+        "reviewer": false,
+        "decision_gate": true,
+        "evidence": true,
+        "denominator": true,
+        "blocked_next": false
+      },
+      "score": 3,
+      "of": 6
+    },
+    {
+      "file": "mute-phone-huashu-added/HUASHU-ADDED.md",
+      "stations": {
+        "builder": true,
+        "reviewer": false,
+        "decision_gate": true,
+        "evidence": true,
+        "denominator": true,
+        "blocked_next": true
+      },
+      "score": 5,
+      "of": 6
+    },
+    {
+      "file": "zero-tinyasr-idea/TINYASR-IDEA.md",
+      "stations": {
+        "builder": true,
+        "reviewer": false,
+        "decision_gate": true,
+        "evidence": true,
+        "denominator": true,
+        "blocked_next": true
+      },
+      "score": 5,
+      "of": 6
+    },
+    {
+      "file": "zero-hidden-teacher/HIDDEN-TEACHER.md",
+      "stations": {
+        "builder": true,
+        "reviewer": true,
+        "decision_gate": true,
+        "evidence": true,
+        "denominator": true,
+        "blocked_next": true
+      },
+      "score": 6,
+      "of": 6
+    },
+    {
+      "file": "zero-generation-ready/GENERATION-READY.md",
+      "stations": {
+        "builder": true,
+        "reviewer": false,
+        "decision_gate": true,
+        "evidence": true,
+        "denominator": true,
+        "blocked_next": true
+      },
+      "score": 5,
+      "of": 6
+    },
+    {
+      "file": "mute-phone-finish-app-now/FINISH-APP-NOW.md",
+      "stations": {
+        "builder": true,
+        "reviewer": true,
+        "decision_gate": true,
+        "evidence": true,
+        "denominator": true,
+        "blocked_next": true
+      },
+      "score": 6,
+      "of": 6
+    },
+    {
+      "file": "hub-everything-index/START-HERE-ZERO.md",
+      "stations": {
+        "builder": true,
+        "reviewer": true,
+        "decision_gate": true,
+        "evidence": true,
+        "denominator": true,
+        "blocked_next": true
+      },
+      "score": 6,
+      "of": 6
+    },
+    {
+      "file": "hub-everything-index/START-HERE-MUTE-PHONE.md",
+      "stations": {
+        "builder": true,
+        "reviewer": true,
+        "decision_gate": true,
+        "evidence": false,
+        "denominator": false,
+        "blocked_next": true
+      },
+      "score": 4,
+      "of": 6
+    }
+  ],
+  "note": "keyword shape check on real reports, not quality proof"
+}
