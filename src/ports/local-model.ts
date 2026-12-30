@@ -24,6 +24,28 @@ export const localModelId = 'mute-local-4b';
  */
 export const localModelContextTokens = 16_384;
 
+/*
+ * The road on this computer, as one phase at a time. One meaning per phase, and one place that sets
+ * each: `ready` is set by the probe in `install.ts` and by nothing else.
+ *
+ *   off           the road is not wanted.
+ *   not-installed wanted, nothing installed, nothing started. Reported as `waiting`.
+ *   downloading   bytes are arriving.
+ *   starting      the process is being started and its model list is being polled.
+ *   loading       the process is up and lists the installed model, and Mute has not yet seen it
+ *                 answer. The probe is a one-token completion with its own deadline; expiry is
+ *                 `failed`, not a longer `loading`, because a sentence with nothing to press is the
+ *                 state this phase exists to avoid.
+ *   ready         the probe answered and the process is still up. "Ready" means this road has
+ *                 answered since it started, never that it started.
+ *   cannot-run    the machine cannot run it. Terminal.
+ *   failed        it tried and stopped, or it could not answer. Terminal, and the phase that carries
+ *                 the way in.
+ *   unsupported   an older name for `cannot-run`, reported as `cannot-run`.
+ *
+ * A process that ends on its own after `ready` moves to `failed`, so a screen cannot keep saying a
+ * road is answering when nothing is there to answer.
+ */
 export type LocalModelState =
   | 'off'
   | 'unsupported'
@@ -31,6 +53,7 @@ export type LocalModelState =
   | 'not-installed'
   | 'downloading'
   | 'starting'
+  | 'loading'
   | 'ready'
   | 'failed';
 
