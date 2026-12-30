@@ -11,6 +11,7 @@ import type { RuntimeContext } from '../src/ports/agent.ts';
 import type { ExecutionEvent } from '../src/shared/execution.ts';
 import { createPiAgent } from '../src/providers/pi/index.ts';
 import { createAgentRuntime } from '../src/runtime/index.ts';
+import { irreversibleGate } from '../src/server/gates.ts';
 import { spawn } from 'node:child_process';
 import type { Workspace, WorkspaceExecOptions } from '../src/ports/computer.ts';
 import { fakeComputer } from './runtime-fixtures.ts';
@@ -552,4 +553,40 @@ test('a task turn parks on the card instead of dying on the call', async (t) => 
   assert.match(raised[0]!.reason ?? '', /cannot be undone/);
   assert.equal(result.status, 'waiting_user');
   assert.equal(result.waitingFor, 'approval');
+});
+
+/*
+ * The exemption that leaves a committing browser step to the tool is for a turn somebody is in front
+ * of. The tool raises a card and refuses the call, which is a good answer there and the wrong one in
+ * a cron turn: nobody would see the card, and the turn has already been told it cannot ask. So the
+ * floor keeps its verdict when the turn cannot ask, and the call is refused rather than carded.
+ */
+test('a cron turn refuses a browser step instead of raising a card nobody is in front of', async (t) => {
+  const raised: unknown[] = [];
+  const { thrown } = await runScripted(
+    t,
+    'Click the button.',
+    [
+      { tool: { name: 'browser', arguments: { action: 'click', selector: '@e1' } } },
+      { text: 'I did not click it.' },
+    ],
+    { turnKind: 'owner-scheduled', asks: false, automatic: true },
+    {
+      irreversible: (tool, args, asks) =>
+        irreversibleGate(tool, args, { asks })?.gate === 'irreversible',
+      unjudgeable: (tool, args, asks) =>
+        irreversibleGate(tool, args, { asks })?.gate === 'unjudgeable',
+      approvals: {
+        grant: async () => null,
+        raise: async () => {
+          raised.push(1);
+          return true;
+        },
+        outstanding: async () => false,
+      },
+    },
+  );
+  assert.equal(raised.length, 0, 'a turn nobody is in front of must not raise a card');
+  assert.ok(thrown instanceof Error, 'the step is refused rather than parked');
+  assert.match(thrown.message, /could not be judged|nobody is in this turn/);
 });

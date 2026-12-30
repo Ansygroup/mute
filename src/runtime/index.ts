@@ -409,13 +409,13 @@ export function createAgentRuntime(dependencies: {
    * Saying nothing is not a no: a call nobody declared reversible is treated as one that cannot
    * be undone.
    */
-  irreversible?(tool: string, args: Record<string, unknown>): boolean;
+  irreversible?(tool: string, args: Record<string, unknown>, asks: boolean): boolean;
   /*
    * The floor's other answer: nobody could judge this call, because nothing in it said what it would
    * do. It is refused rather than put to the owner, and the two facts are kept apart here because
    * they lead to different behaviour in a turn that can ask.
    */
-  unjudgeable?(tool: string, args: Record<string, unknown>): boolean;
+  unjudgeable?(tool: string, args: Record<string, unknown>, asks: boolean): boolean;
   pendingCalls?: {
     record(
       turnId: string,
@@ -2107,8 +2107,9 @@ export function createAgentRuntime(dependencies: {
           turnId: context.turnId,
           asks,
           irreversible: (call) =>
-            dependencies.irreversible?.(call.action, call.args ?? {}) !== false,
-          unjudgeable: (call) => dependencies.unjudgeable?.(call.action, call.args ?? {}) === true,
+            dependencies.irreversible?.(call.action, call.args ?? {}, asks) !== false,
+          unjudgeable: (call) =>
+            dependencies.unjudgeable?.(call.action, call.args ?? {}, asks) === true,
           onAsk: () => {
             state.asked = true;
           },
@@ -2141,8 +2142,8 @@ export function createAgentRuntime(dependencies: {
                 args,
                 turnId: context.turnId,
                 asks,
-                irreversible: dependencies.irreversible?.(name, args) !== false,
-                unjudgeable: dependencies.unjudgeable?.(name, args) === true,
+                irreversible: dependencies.irreversible?.(name, args, asks) !== false,
+                unjudgeable: dependencies.unjudgeable?.(name, args, asks) === true,
               })
             : { approval: undefined };
         const gate = refused
@@ -2153,8 +2154,8 @@ export function createAgentRuntime(dependencies: {
               target,
               approval,
               read: readsOnly(name, params),
-              irreversible: dependencies.irreversible?.(name, args) !== false,
-              unjudgeable: dependencies.unjudgeable?.(name, args) === true,
+              irreversible: dependencies.irreversible?.(name, args, asks) !== false,
+              unjudgeable: dependencies.unjudgeable?.(name, args, asks) === true,
               asks,
             });
         if (!gate.allow) {

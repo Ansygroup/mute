@@ -488,6 +488,15 @@ function namedWords(args: Record<string, unknown>) {
 export function irreversibleGate(
   action: string,
   args: Record<string, unknown>,
+  /*
+   * Whether the turn this call belongs to can put a question to the owner at all. It decides one
+   * thing only: whether a committing browser step is left to the tool. A tool that raises a card and
+   * refuses the call is a good answer in a turn somebody is in front of, and the wrong one in a cron
+   * turn, where nobody is: the card would be a question nobody sees, raised by a turn that has
+   * already been told it cannot ask. Omitted means the caller is not deciding for a turn - the card
+   * text, a permission rule - and keeps the exemption.
+   */
+  options: { asks?: boolean } = {},
 ): GateHit | undefined {
   if (undoableActions.includes(action)) return undefined;
   if (isKnownRead(action, args)) return undefined;
@@ -521,6 +530,7 @@ export function irreversibleGate(
    * does not check it.
    */
   if (
+    options.asks !== false &&
     action === 'browser' &&
     typeof args.action === 'string' &&
     commitsBrowserStep({
