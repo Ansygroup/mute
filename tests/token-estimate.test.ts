@@ -130,6 +130,22 @@ test('characters are counted by script, code points included', () => {
   assert.deepEqual(countCharacters('ok مرحبا'), { latin: 3, other: 5 });
   // A four-byte emoji is one character here and one token-ish character for the model.
   assert.deepEqual(countCharacters('🙂'), { latin: 0, other: 1 });
+  // CJK is not Latin prose: one character is one count, not a quarter of one.
+  assert.deepEqual(countCharacters('舊'), { latin: 0, other: 1 });
+});
+
+test('a CJK conversation is counted dearer than chars/4 ever counted it', () => {
+  // Why this exists: a downstream fixture sized itself against the old constant, and when the
+  // count became real the fixture overflowed the window and failed a test that had nothing to do
+  // with tokens. Pinning the size here means the next fixture can read what a CJK character costs
+  // instead of assuming it is a quarter of a Latin one.
+  const counts = countCharacters('舊'.repeat(1_000));
+  assert.deepEqual(counts, { latin: 0, other: 1_000 });
+  const estimate = tokensFor(counts, priorRates);
+  assert.ok(
+    estimate > Math.ceil(1_000 / 4) * 2,
+    `a CJK character has to cost more than twice what chars/4 charges: got ${estimate}`,
+  );
 });
 
 test('a whole request adds up its messages and its system prompt', () => {
