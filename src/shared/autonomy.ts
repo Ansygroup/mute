@@ -457,7 +457,7 @@ export async function approvalFor(
         used: granted.used,
       },
     };
-  await port.raise({
+  const placed = await port.raise({
     action: request.tool,
     target: request.target,
     args: request.args,
@@ -470,7 +470,8 @@ export async function approvalFor(
   /*
    * `raised` is what lets the runtime tell a call that has a question in front of it from one no
    * answer could ever let run: a turn that can ask pauses on it, and a turn that cannot keeps the
-   * refusal as the record.
+   * refusal as the record. It is the port's answer, not this function's intent - a port that could
+   * not place the card returns false, and a turn must not park on a card that does not exist.
    */
-  return { raised: true };
+  return placed ? { raised: true } : {};
 }

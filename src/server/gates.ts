@@ -1,5 +1,6 @@
 import type { ModelReview } from '../ports/decisions.ts';
 import { bareAction, isAnyOf, sameAction } from '../shared/action-spelling.ts';
+import { commitsBrowserStep } from '../shared/browser-commits.ts';
 
 export type GateName = 'money' | 'privacy' | 'honesty' | 'irreversible' | 'unjudgeable';
 
@@ -508,6 +509,26 @@ export function irreversibleGate(
   if (words.some((word) => lookOnlySteps.has(word) || reversibleSteps.has(word))) return undefined;
   if (words.some((word) => riskySteps.has(word)))
     return { gate: 'irreversible', reason: `${named} cannot be undone once it runs.` };
+  /*
+   * A browser step the tool itself checks is left to the tool: every click, press, drag, dialog,
+   * script, select, check and newline-terminated type goes through the tool's own review, which
+   * raises the card and pauses the turn. That is the same rule this file already applies to the
+   * desktop hand - a tool whose committing steps ask do not need a second ask from here.
+   *
+   * The exemption is the tool's own list, not a copy of it: `commitsBrowserStep` is the function the
+   * tool reads, so a step added to one is added to both. A step the tool does not check keeps the
+   * verdicts above - an upload is the one that matters, because it carries a risk word and the tool
+   * does not check it.
+   */
+  if (
+    action === 'browser' &&
+    typeof args.action === 'string' &&
+    commitsBrowserStep({
+      action: args.action,
+      ...(typeof args.text === 'string' ? { text: args.text } : {}),
+    })
+  )
+    return undefined;
   /*
    * Mute's own namespace, and the one place this file relies on a convention instead of a list.
    *

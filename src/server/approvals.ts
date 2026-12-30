@@ -1063,7 +1063,7 @@ export async function createApprovals(
      */
     if (approval.turn_id)
       await client.query(
-        "UPDATE turns SET status='cancelled',waiting_reason=NULL,finished_at=now() WHERE id=$1 AND owner_id=$2 AND status='waiting'",
+        "UPDATE turns SET status='cancelled',waiting_reason=NULL,finished_at=now() WHERE id=$1 AND owner_id=$2 AND status='waiting' AND waiting_reason='approval'",
         [approval.turn_id, ownerId],
       );
     afterCommit(client, () =>

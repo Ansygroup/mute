@@ -26,8 +26,12 @@ export interface BatchGateOptions {
   unanswerable(call: BatchCall): boolean;
   /** Whether an answer is already waiting for this call, asked without spending it. */
   outstanding(call: BatchCall): Promise<boolean>;
-  /** Raise the one question this batch needs, for the call that stopped it. */
-  ask(call: BatchCall): Promise<void>;
+  /**
+   * Raise the one question this batch needs, for the call that stopped it, and say whether a card
+   * was actually placed. A turn that could not place one must not be told it asked: a card that does
+   * not exist is a question nobody will answer, and a turn parked on it waits for ever.
+   */
+  ask(call: BatchCall): Promise<boolean>;
   /**
    * Whether this turn can ask at all. A scheduled turn cannot: nobody is in front of it, so the
    * call is refused with the gate's own sentence rather than reported as a question it raised.
@@ -55,7 +59,7 @@ export async function batchGate(
     if (options.unanswerable(call)) return options.refusal(call);
     if (!(await options.outstanding(call))) {
       if (options.asks === false) return options.refusal(call);
-      await options.ask(call);
+      if (!(await options.ask(call))) return options.refusal(call);
       return `Not run: this step asks the owner about "${call.action}" before any of it runs, so nothing in this step ran, including this call. Call it again after they answer.`;
     }
     // An answer is already waiting for this call. The ones after it in the same step are still open.
@@ -145,17 +149,19 @@ export async function stepApproval(request: {
       });
     },
     ask: async (call: BatchCall) => {
-      request.onAsk?.(call);
-      await approvals?.raise({
-        action: call.action,
-        target: targetOf(call.args),
-        args: call.args ?? {},
-        reason:
-          turnKind === 'owner-scheduled'
-            ? `"${call.action}" cannot be undone, and the task the owner started is waiting on his yes.`
-            : `"${call.action}" reaches outside the turn and nothing of the owner's started it.`,
-        ...(turnId ? { turnId } : {}),
-      });
+      const placed =
+        (await approvals?.raise({
+          action: call.action,
+          target: targetOf(call.args),
+          args: call.args ?? {},
+          reason:
+            turnKind === 'owner-scheduled'
+              ? `"${call.action}" cannot be undone, and the task the owner started is waiting on his yes.`
+              : `"${call.action}" reaches outside the turn and nothing of the owner's started it.`,
+          ...(turnId ? { turnId } : {}),
+        })) === true;
+      if (placed) request.onAsk?.(call);
+      return placed;
     },
   });
 }

@@ -31,11 +31,13 @@ test('a browser step that only looks is not irreversible, and a commit is', () =
     irreversibleGate('browser', { action: 'upload', path: '/a.pdf' })?.gate,
     'irreversible',
   );
-  // A click nobody labelled is a click nobody can judge.
-  assert.equal(
-    irreversibleGate('browser', { action: 'click', selector: '@e1' })?.gate,
-    'irreversible',
-  );
+  /*
+   * A click is left to the browser's own card: the tool checks every committing step it runs, so the
+   * floor does not ask a second time - the same rule it already applies to the desktop hand. A click
+   * at a point, which nobody labelled, is refused by the tool itself.
+   */
+  assert.equal(irreversibleGate('browser', { action: 'click', selector: '@e1' }), undefined);
+  assert.equal(irreversibleGate('browser', { action: 'click', x: 0.5, y: 0.5 }), undefined);
 });
 
 test('Mute talking to its owner, and its own record, are never a risk', () => {
@@ -50,9 +52,9 @@ test('the desktop hand is left to its own card, which already asks every time', 
   );
 });
 
-test('a call nobody classified is a risk, and says so', () => {
+test('a call nobody classified cannot be judged, and says so', () => {
   const hit = irreversibleGate('SOME_NEW_TOOL', {});
-  assert.equal(hit?.gate, 'irreversible');
+  assert.equal(hit?.gate, 'unjudgeable');
   assert.match(hit?.reason ?? '', /not declared reversible/);
 });
 
@@ -96,14 +98,14 @@ test("a destructive command is a risk even though its action name is Mute's own"
 
 // Rule 2 cannot rot: an action carried inside a wrapper that nobody classified still asks.
 test('an unclassified action inside a wrapper still asks', () => {
-  assert.equal(irreversibleGate('apps', { tool: 'SOMESERVICE_FROBNICATE' })?.gate, 'irreversible');
-  assert.equal(irreversibleGate('files', { action: 'frobnicate' })?.gate, 'irreversible');
+  assert.equal(irreversibleGate('apps', { tool: 'SOMESERVICE_FROBNICATE' })?.gate, 'unjudgeable');
+  assert.equal(irreversibleGate('files', { action: 'frobnicate' })?.gate, 'unjudgeable');
 });
 
 // Rule 3, the residual: a top-level name nobody classified asks whatever grant covers the account.
 test('a top-level action nobody classified asks', () => {
   const hit = irreversibleGate('ACME_SOMETHING_NEW', {});
-  assert.equal(hit?.gate, 'irreversible');
+  assert.equal(hit?.gate, 'unjudgeable');
   assert.match(hit?.reason ?? '', /not declared reversible/);
 });
 
