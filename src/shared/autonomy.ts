@@ -422,6 +422,12 @@ export async function approvalFor(
     unjudgeable?: boolean;
   },
 ): Promise<{ approval?: Approval; raised?: boolean }> {
+  /*
+   * Nobody is behind an initiative turn, so a card there is a question with no one to answer it:
+   * the turn would park and the thread would never drain. It refuses in the gate's own words
+   * instead, and the route stays ask_user.
+   */
+  if (request.turnKind === 'initiative' && request.asks !== true) return {};
   if (request.turnKind !== 'initiative') {
     /*
      * A task the owner started can ask, so the card is raised and waits for him. A schedule
