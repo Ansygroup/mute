@@ -62,7 +62,14 @@ export function refusalFor(input: {
 }
 
 /** Phases where a turn can start now, or will start as soon as the road is ready. */
-const carrying = new Set(['not-installed', 'waiting', 'downloading', 'starting', 'loading', 'ready']);
+const carrying = new Set([
+  'not-installed',
+  'waiting',
+  'downloading',
+  'starting',
+  'loading',
+  'ready',
+]);
 
 /**
  * Whether a conversation can begin at all: the owner has a provider, or the road on this computer
