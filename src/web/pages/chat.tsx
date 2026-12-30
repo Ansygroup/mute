@@ -448,7 +448,8 @@ export function Chat({
   const settingUp =
     localModel?.phase === 'waiting' ||
     localModel?.phase === 'downloading' ||
-    localModel?.phase === 'starting';
+    localModel?.phase === 'starting' ||
+    localModel?.phase === 'loading';
   const heldTurn = settingUp ? heldTurnOf(state.turns) : undefined;
   const heldLine = heldTurn
     ? localModel?.message ||

@@ -14,21 +14,21 @@ const call = (tool: string, kind: StepKind, status: CallStatus) => ({
 
 test('a turn with nothing in flight continues by itself', () => {
   assert.deepEqual(
-    restartDecision({ resumedAfterRestart: false, outsideAction: false, decisions: [] }),
+    restartDecision({ resumedAfterRestart: false, outsideAction: 'none', decisions: [] }),
     { resume: true },
   );
 });
 
 test('a turn is never resumed twice for the same interruption', () => {
   assert.deepEqual(
-    restartDecision({ resumedAfterRestart: true, outsideAction: false, decisions: [] }),
+    restartDecision({ resumedAfterRestart: true, outsideAction: 'none', decisions: [] }),
     { resume: false, refusal: 'already-resumed', calls: [] },
   );
 });
 
 test('a turn that started an outside action is left for the owner', () => {
   assert.deepEqual(
-    restartDecision({ resumedAfterRestart: false, outsideAction: true, decisions: [] }),
+    restartDecision({ resumedAfterRestart: false, outsideAction: 'unknown', decisions: [] }),
     { resume: false, refusal: 'outside-action', calls: [] },
   );
 });
@@ -37,7 +37,7 @@ test('a call whose result is unknown stops the resume and names the tool', () =>
   assert.deepEqual(
     restartDecision({
       resumedAfterRestart: false,
-      outsideAction: false,
+      outsideAction: 'none',
       decisions: [call('send_message', 'send', 'started'), call('read', 'read', 'done')],
     }),
     { resume: false, refusal: 'call-in-flight', calls: ['send_message'] },
@@ -48,7 +48,7 @@ test('a write that started before the stop is not re-run automatically', () => {
   assert.deepEqual(
     restartDecision({
       resumedAfterRestart: false,
-      outsideAction: false,
+      outsideAction: 'none',
       decisions: [call('bash', 'write', 'started')],
     }),
     { resume: false, refusal: 'call-in-flight', calls: ['bash'] },
@@ -59,7 +59,7 @@ test('calls that finished or never left do not stop the resume', () => {
   assert.deepEqual(
     restartDecision({
       resumedAfterRestart: false,
-      outsideAction: false,
+      outsideAction: 'none',
       decisions: [
         call('read', 'read', 'done'),
         call('read', 'read', 'pending'),
@@ -74,7 +74,7 @@ test('calls that finished or never left do not stop the resume', () => {
 test('every blocked tool is named, not only the first', () => {
   const decision = restartDecision({
     resumedAfterRestart: false,
-    outsideAction: false,
+    outsideAction: 'none',
     decisions: [call('pay', 'pay', 'started'), call('share_file', 'send', 'started')],
   });
   assert.equal(decision.resume, false);
@@ -86,7 +86,7 @@ test('a turn that already answered is not continued, whatever it had in flight',
     restartDecision({
       answered: true,
       resumedAfterRestart: false,
-      outsideAction: false,
+      outsideAction: 'none',
       decisions: [],
     }),
     { resume: false, refusal: 'already-answered', calls: [] },
@@ -96,7 +96,7 @@ test('a turn that already answered is not continued, whatever it had in flight',
     restartDecision({
       answered: true,
       resumedAfterRestart: false,
-      outsideAction: false,
+      outsideAction: 'none',
       decisions: [call('send_message', 'send', 'started')],
     }),
     { resume: false, refusal: 'already-answered', calls: [] },
@@ -105,7 +105,7 @@ test('a turn that already answered is not continued, whatever it had in flight',
     restartDecision({
       answered: true,
       resumedAfterRestart: true,
-      outsideAction: true,
+      outsideAction: 'unknown',
       decisions: [],
     }),
     { resume: false, refusal: 'already-answered', calls: [] },
