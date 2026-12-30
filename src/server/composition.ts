@@ -189,7 +189,8 @@ import { createWorkAdmission, createWorkConsumers } from './work-admission.ts';
 import { createWritingStyleLearning } from './writing-style.ts';
 import { createChatVerification } from './chat-verification.ts';
 import { createAgentReactionService } from './agent-reactions.ts';
-import { createApprovals, turnOrigin } from './approvals.ts';
+import { cardPlacement, createApprovals, turnOrigin } from './approvals.ts';
+import { irreversibleGate } from './gates.ts';
 import { createCommunication, publicText } from './communication.ts';
 import { logFailure } from './failure-log.ts';
 import { createTrust } from './trust.ts';
@@ -1283,6 +1284,12 @@ async function initializeApplication(
   const redactCommand = createCommandRedactor(secrets);
   const runtime = createAgentRuntime({
     replyGate: () => createReplyGate(),
+    /*
+     * The risk floor, for the one question the runtime cannot answer itself: whether a call can be
+     * taken back. It is the same function the trust layer asks, so the gate and the card cannot
+     * disagree about what cannot be undone.
+     */
+    irreversible: (tool, args) => irreversibleGate(tool, args) !== undefined,
     pageReader: createPublicPageReader(),
     agent: lanes ? laneAgent(ledger.agent(adapters.agent), lanes) : ledger.agent(adapters.agent),
     pendingCalls,
@@ -1299,11 +1306,20 @@ async function initializeApplication(
         return { id: granted.id, action, target, expiresAt: granted.expiresAt, used: false };
       },
       raise: async ({ action, target, args, reason, turnId }) => {
-        const thread = await pool.query<{ id: string }>(
-          'SELECT id FROM threads WHERE owner_id=$1 AND archived_at IS NULL ORDER BY updated_at DESC LIMIT 1',
-          [ownerId],
-        );
-        const threadId = thread.rows[0]?.id;
+        /*
+         * The card goes into the thread of the turn that asked, bound to that turn, so the owner's
+         * answer re-enters the turn that asked and the work resumes where it stopped. A turn with
+         * no thread of its own falls back to the owner's most recent thread, as before: a card
+         * somewhere beats no card, and the refusal is recorded either way.
+         */
+        const own = await cardPlacement(pool, ownerId, turnId);
+        const thread = own
+          ? undefined
+          : await pool.query<{ id: string }>(
+              'SELECT id FROM threads WHERE owner_id=$1 AND archived_at IS NULL ORDER BY updated_at DESC LIMIT 1',
+              [ownerId],
+            );
+        const threadId = own?.threadId ?? thread?.rows[0]?.id;
         if (!threadId) return false;
         // The sentence that started the work, quoted on the card, so the owner can answer without
         // Leaving it to go and read the message he already wrote.
@@ -1316,7 +1332,7 @@ async function initializeApplication(
           pool,
           ownerId,
           threadId,
-          turnId: null,
+          turnId: own?.turnId ?? null,
           initiativeId: null,
           action,
           target,

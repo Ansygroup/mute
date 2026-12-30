@@ -1357,6 +1357,28 @@ export async function createApprovals(
  * card that says in words what Mute wants to do and until when. Nothing runs on it until the owner
  * answers.
  */
+/*
+ * Where a card belongs, when the turn that raised it has a thread of its own: that thread, bound to
+ * that turn, so the owner's answer re-enters the turn that asked and the work resumes where it
+ * stopped instead of landing somewhere it cannot be resumed from. A turn with no thread of its own
+ * returns undefined, and the caller keeps its own fallback - a card somewhere beats no card.
+ */
+export async function cardPlacement(
+  pool: import('pg').Pool,
+  ownerId: string,
+  turnId: string | null | undefined,
+): Promise<{ threadId: string; turnId: string } | undefined> {
+  if (!turnId) return undefined;
+  const found = await pool.query<{ thread_id: string }>(
+    `SELECT t.thread_id FROM turns t
+       JOIN threads h ON h.id=t.thread_id AND h.owner_id=t.owner_id
+      WHERE t.id=$1 AND t.owner_id=$2 AND h.archived_at IS NULL`,
+    [turnId, ownerId],
+  );
+  const threadId = found.rows[0]?.thread_id;
+  return threadId ? { threadId, turnId } : undefined;
+}
+
 export async function raiseToolApproval(options: {
   pool: import('pg').Pool;
   ownerId: string;
