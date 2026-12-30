@@ -358,14 +358,35 @@ try {
       walk.preparationTimedOutMs
         ? ` preparation=the setup screen was still preparing after ${walk.preparationTimedOutMs / 60_000} minutes`
         : ''
-    }.`,
+    }${
+      /* The walk knows which of its budgets expired; this message used to leave that out, so a run
+         that ran out of model wait and a run whose page never moved both read "could not reach
+         chat", and the cause had to be found by reading the driver. Run 52807842039 on 2026-12-30
+         spent its whole budget on the model step and the assertion did not say so. */
+      walk.timedOutWaitingForModelMs
+        ? ` model=the free tier did not connect within ${walk.timedOutWaitingForModelMs / 60_000} minutes${
+            walk.note ? ` (${walk.note})` : ''
+          }`
+        : ''
+    }${
+      /* What the app said about its model while the walk waited. A run that waited on a phase the
+         app never left and a run whose page never moved both read "the free tier did not connect"
+         until this was printed; the phases are the app's own words, in the order it said them. */
+      walk.modelStates && walk.modelStates.length
+        ? ` modelStates=${JSON.stringify(walk.modelStates)}`
+        : ''
+    }${walk.conclusion ? ` conclusion=${walk.conclusion}` : ''}.`,
   );
   // Positive evidence for whoever reads this run from outside: the workflow cannot see a browser
   // Page, so the moment chat is reached is written where the rest of the evidence lands. A run
   // That never reaches this line leaves no marker, which is the failure the verdict step reports.
   await writeFile(
     join(outDir, `${phase}-reached-chat.txt`),
-    `${new Date().toISOString()} reached the composer after steps=${JSON.stringify(walk.steps)}\n`,
+    `${new Date().toISOString()} reached the composer after steps=${JSON.stringify(walk.steps)}${
+      walk.modelConnectedAfterMs != null
+        ? ` and the app reported a model connected after ${Math.round(walk.modelConnectedAfterMs / 1000)}s`
+        : ' and the app never reported a model connected'
+    }\n`,
   );
   // The frames the walk took, in the order it took them, so the evidence folder can be read as a
   // sequence without opening the job log to find out which screen each file is.
