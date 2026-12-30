@@ -18,7 +18,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { appLogText, appRecord } from './lib/app-logs.mjs';
+import { appLogFiles, appLogText, appRecord } from './lib/app-logs.mjs';
 import { appDurationMs, appMark, durationMs, harnessMark, skewMs } from './lib/one-clock.mjs';
 import { openBrowser } from './lib/browser-driver.mjs';
 
@@ -144,7 +144,7 @@ function fail(reason) {
   // The app's own log, in the artifact rather than only in a job log: the first question about a
   // slow start is which part was slow, and only the app records that.
   try {
-    writeFileSync(path.join(outDir, 'app-log.txt'), appLogText());
+    writeFileSync(path.join(outDir, 'app-log.txt'), appLogText(appDataRoot));
   } catch {
     // Same as above.
   }
@@ -184,8 +184,8 @@ async function debuggingPortAnswers() {
 }
 
 function appLogTail(lines = 5) {
-  const text = appLogText();
-  if (!text.trim()) return 'no log file';
+  const text = appLogText(appDataRoot);
+  if (!text.trim()) return `no log file under ${appDataRoot}`;
   return text.trim().split('\n').slice(-lines).join(' | ');
 }
 
@@ -213,7 +213,7 @@ async function powershell(script) {
 // is this process's clock, so neither is turned into a duration here (scripts/lib/one-clock.mjs).
 function runtimePreparedLine() {
   return (
-    appLogText()
+    appLogText(appDataRoot)
       .split(/\r?\n/)
       .find((entry) => entry.includes('Local runtime prepared.')) ?? ''
   );
@@ -438,18 +438,28 @@ async function waitForRuntimePrepared() {
   let reported = 0;
   for (;;) {
     if (exited) return { ready: false, why: `the app exited with code ${exited.code}` };
-    const log = appLogText();
+    const log = appLogText(appDataRoot);
     // The harness's own reading of the event, on the harness's clock: the only mark a duration may
     // be measured from. Its resolution is this poll interval.
     if (runtimePrepared.test(log))
       return { ready: true, seenAt: Date.now(), line: runtimePreparedLine() };
     const failure = runtimeFailed.exec(log);
     if (failure) return { ready: false, why: failure[0] };
-    if (Date.now() - started >= prepareDeadlineMs)
+    if (Date.now() - started >= prepareDeadlineMs) {
+      /*
+       * Two different failures wear this one sentence today, and they need different fixes: the app
+       * really did not prepare a runtime, or the check cannot see the app's log at all. A capture run
+       * reported the first while the app's own record said phase=ready, so the second has its own
+       * words and names the directory that was walked.
+       */
+      const files = appLogFiles(appDataRoot);
       return {
         ready: false,
-        why: `the app never logged "Local runtime prepared." within ${prepareDeadlineMs}ms`,
+        why: files.length
+          ? `the app never logged "Local runtime prepared." within ${prepareDeadlineMs}ms; it did write ${files.length} log file${files.length === 1 ? '' : 's'} under ${appDataRoot}`
+          : `the check could not read the app's log: no .log anywhere under ${appDataRoot}, so it cannot see whether the runtime was prepared`,
       };
+    }
     if (Date.now() - reported > 15_000) {
       reported = Date.now();
       say(
@@ -561,6 +571,14 @@ let browser;
 // Whether this run already waited for the app's own "Local runtime prepared." line, so the number is
 // reported once and the check never waits twice for the same thing.
 let runtimeWaited = false;
+/*
+ * The wait's result, held outside the branch that performs it. It used to be declared inside the
+ * fallback, and the receipt below read it unconditionally: a run that reached the chat without the
+ * runtime - which is the fast path this check exists to measure - died at stage=replied with
+ * "runtime is not defined", after the reply and before a single number was written. Release-verify
+ * 52761189752 is that run.
+ */
+let runtime = null;
 try {
   browser = await openBrowser({ attachTo: port, outDir, redact, carries });
 } catch (error) {
@@ -650,7 +668,7 @@ try {
   let composerFrom = 'before the runtime';
   const earlyComposer = chatBeforeRuntimeMs > 0 && (await reachComposer(chatBeforeRuntimeMs));
   if (!earlyComposer) {
-    const runtime = await waitForRuntimePrepared();
+    runtime = await waitForRuntimePrepared();
     if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
     runtimeWaited = true;
     say(`timing runtime-prepared=${elapsed()}s, the app says its runtime is ready`);
@@ -1306,7 +1324,7 @@ try {
    * runtime has already waited for it above and does not wait twice.
    */
   if (!runtimeWaited) {
-    const runtime = await waitForRuntimePrepared();
+    runtime = await waitForRuntimePrepared();
     if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
     say(`timing runtime-prepared=${elapsed()}s, the app says its runtime is ready`);
   }
@@ -1322,7 +1340,7 @@ try {
     // measured on this process's clock at both ends; the app's `ms=` is quoted as the app's own
     // window; and the difference between the two clocks is reported rather than applied, because a
     // duration that spans them is the skew plus whatever happened (scripts/lib/one-clock.mjs).
-    const preparedLine = runtime.line ?? runtimePreparedLine();
+    const preparedLine = runtime?.line ?? runtimePreparedLine();
     const launchMark = harnessMark(launchedAt);
     const receipt = {
       tag: process.env.TAG ?? '',
@@ -1332,13 +1350,13 @@ try {
         spawnToDebugPortMs: portAnsweredAt ? portAnsweredAt - launchedAt : null,
         runtimePreparedMs: durationMs(
           launchMark,
-          runtime.seenAt ? harnessMark(runtime.seenAt) : null,
+          runtime?.seenAt ? harnessMark(runtime.seenAt) : null,
         ),
         runtimePreparedMsResolutionMs: preparePollMs,
         runtimePreparedAppMs: appDurationMs(preparedLine),
         clockSkewMs: skewMs(
           appMark(preparedLine),
-          runtime.seenAt ? harnessMark(runtime.seenAt) : null,
+          runtime?.seenAt ? harnessMark(runtime.seenAt) : null,
         ),
         chatReadyMs: chatReadyAt ? chatReadyAt - launchedAt : null,
         // Which order produced the two numbers above: the chat first, or only after the runtime.
@@ -1391,7 +1409,7 @@ try {
     say(`warm start: ${receipt.warm.spawnToDebugPortMs ?? '?'}ms to a window`);
     writeFileSync(path.join(outDir, 'receipt.json'), `${JSON.stringify(receipt, null, 2)}\n`);
     try {
-      writeFileSync(path.join(outDir, 'app-log.txt'), appLogText());
+      writeFileSync(path.join(outDir, 'app-log.txt'), appLogText(appDataRoot));
     } catch {
       // The receipt is the deliverable; the log is the explanation.
     }
