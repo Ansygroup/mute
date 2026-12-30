@@ -1279,6 +1279,9 @@ test(
             analytics.setUsageData(ownerId, true);
             await db.pool.query('UPDATE turns SET task_id=NULL WHERE id=ANY($1::uuid[])', [turns]);
             await db.pool.query('DELETE FROM tasks WHERE id=ANY($1::uuid[])', [ids]);
+            // A close that is refused now writes a line on the turn, so the turn has rows of its
+            // own to clear before it can go: turn_events references turns and does not cascade.
+            await db.pool.query('DELETE FROM turn_events WHERE turn_id=ANY($1::uuid[])', [turns]);
             await db.pool.query('DELETE FROM turns WHERE id=ANY($1::uuid[])', [turns]);
           });
           const before = analyticsEvents.length;
