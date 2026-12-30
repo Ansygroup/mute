@@ -584,22 +584,46 @@ export async function openBrowser({
   async function pressOnward() {
     return evaluate(`(() => {
       const pick = (selector) => document.querySelector(selector);
+      const primary = pick('.ob-footer-end .ob-next');
       const control =
         pick('.ob-footer-end .ob-next:not([disabled])') ??
         pick('.ob-footer-end button:not(.ob-next):not([disabled])') ??
         pick('.ob .ob-step button.button-secondary:not([disabled])') ??
         pick('.ob button.button-primary:not([disabled])');
-      if (!control) return '';
+      /*
+       * What was on the screen, pressed or not. A red that says "reached brain and stopped" cannot
+       * tell a step whose only control was disabled from a step whose control was never drawn, and
+       * those are different defects: the first is the product refusing to move, the second is the
+       * walk looking at the wrong element. Every attempt carries this, so the job log answers it
+       * without a second run.
+       */
+      const shape = (node) =>
+        node
+          ? {
+              label: (node.textContent || '').trim().slice(0, 80),
+              disabled: node.disabled === true || node.getAttribute('aria-disabled') === 'true',
+              tag: node.tagName.toLowerCase(),
+            }
+          : undefined;
+      const seen = { primary: shape(primary) };
+      if (!control) return JSON.stringify({ pressed: false, seen });
       const label = (control.textContent || '').trim();
       // A keyless install draws "Continue without a model" as the primary control until the free
       // tier connects, and pressing it records a choice that cannot be taken back: release-verify
       // #77 pressed it at 21s, the runtime was ready at 150s, and the app still answered "Connect a
       // service and choose a model". So the walk waits for the connected label instead of taking
       // the skip; the wait is the free tier arriving, which is what a person would wait for too.
-      if (/without a model/i.test(label)) return 'wait-for-model';
+      if (/without a model/i.test(label))
+        return JSON.stringify({ pressed: false, waitForModel: true, seen, skip: shape(control) });
       control.click();
-      return label;
-    })()`);
+      return JSON.stringify({ pressed: true, label, seen, control: shape(control) });
+    })()`).then((raw) => {
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return { pressed: false, seen: {}, unreadable: String(raw).slice(0, 200) };
+      }
+    });
   }
 
   // Walk onboarding until the page satisfies the condition, keeping the steps it passed through.
@@ -611,10 +635,16 @@ export async function openBrowser({
   // workspace and browser", then "Starting Mute..."), and a walk that reads the words is a walk
   // that stops when the words change. The copy is the fallback for the seconds before the record
   // exists at all.
-  async function walkSteps({ until, timeoutMs = 60_000, maxPresses = 20, settling }) {
+  async function walkSteps({ until, timeoutMs = 60_000, maxPresses = 20, settling, phase }) {
     let deadline = Date.now() + timeoutMs;
     const steps = [];
     const presses = [];
+    /*
+     * Every attempt, including the ones that pressed nothing. This is what makes a red readable:
+     * `presses` only ever holds the presses that happened, so a walk that stopped because the only
+     * control on the step was the model skip looks exactly like a walk that found nothing at all.
+     */
+    const attempts = [];
     // The frames this walk took, in the order it took them. A run that fails still keeps the
     // screens it passed through, which is the evidence a red is read from.
     const frames = [];
@@ -624,6 +654,17 @@ export async function openBrowser({
     // answers empty for ever, and waiting the whole timeout for that is what made a two second
     // finding take seven and a half minutes.
     let unnamedSince = 0;
+    /*
+     * A page that answers no step name and draws no control is a page the walk cannot press
+     * through. Run 52764574029 spent about two and a half minutes on one, logging the same empty
+     * read sixty times, and the red it produced could not say where it had been. What ends the walk
+     * is not a timer: it is the app's own claim about itself. A blank page while the record says the
+     * app is still preparing is the app doing what it said it would do; a blank page once it says
+     * ready is a dead end. A clock cannot tell those apart and on a slow runner it guesses wrong in
+     * the direction that abandons a page about to draw.
+     */
+    let blankSince = 0;
+    let blankReads = 0;
     // The runtime import is the slow part of a first run and it is expected to take minutes on a
     // cold runner. Eight is generous on purpose; the number to tune is this one, and a failure
     // that expires here says so by name.
@@ -654,8 +695,11 @@ export async function openBrowser({
           note(`could not capture ${frame}: ${error.message}`);
         }
       }
-      if (step) unnamedSince = 0;
-      else {
+      if (step) {
+        unnamedSince = 0;
+        blankSince = 0;
+        blankReads = 0;
+      } else {
         // The preparation screen is expected to sit there while the runtime imports, so it gets its
         // own budget and the walk's clock does not run during it: a slow import has to read as a
         // slow import, not as a walk that could not find chat.
@@ -668,6 +712,7 @@ export async function openBrowser({
               reached: false,
               steps,
               presses,
+              attempts,
               frames,
               page: await describePage(),
               preparationTimedOutMs: preparationBudgetMs,
@@ -688,20 +733,53 @@ export async function openBrowser({
         if (Date.now() - unnamedSince > 5_000) {
           const page = await describePage();
           note(`the onboarding root is gone; what is on the page: ${JSON.stringify(page)}`);
-          return { reached: false, steps, presses, frames, page };
+          return { reached: false, steps, presses, attempts, frames, page };
         }
       }
       note('asking whether the page is where we want it');
-      if (await until(step)) return { reached: true, steps, presses, frames };
+      if (await until(step)) return { reached: true, steps, presses, attempts, frames };
       if (presses.length >= maxPresses) break;
       note('pressing onward');
-      const label = await pressOnward();
-      if (!label) {
-        note(`no onward control on step ${JSON.stringify(step)}`);
+      const attempt = await pressOnward();
+      attempts.push({ step, ...attempt });
+      if (!attempt.pressed && !attempt.waitForModel) {
+        note(
+          `no onward control on step ${JSON.stringify(step)}; what the footer drew: ${JSON.stringify(attempt.seen ?? attempt)}`,
+        );
+        /*
+         * Nothing to read and nothing to press. Two reads like that are counted, and the walk only
+         * leaves once the app's own record says it is ready: the count says this is not one frame
+         * between screens, and the phase says the app has finished the work it said it was doing.
+         * If the app never reaches ready, the preparation budget below is what ends the walk, which
+         * is the honest bound for "the app never got there".
+         */
+        if (!step) {
+          blankSince ||= Date.now();
+          blankReads += 1;
+          const appPhase = phase ? await phase().catch(() => 'unknown') : 'unknown';
+          if (blankReads >= 2 && appPhase === 'ready') {
+            const page = await describePage();
+            const blankPageMs = Date.now() - blankSince;
+            note(
+              `left a page with no step name and no control on ${blankReads} reads over ${blankPageMs} ms; the app's own record says phase=${appPhase}; what is on it: ${JSON.stringify(page)}`,
+            );
+            return {
+              reached: false,
+              steps,
+              presses,
+              attempts,
+              frames,
+              page,
+              blankPageMs,
+              blankReads,
+              blankPhase: appPhase,
+            };
+          }
+        }
         await new Promise((resolve) => setTimeout(resolve, 250));
         continue;
       }
-      if (label === 'wait-for-model') {
+      if (attempt.waitForModel) {
         /*
          * The step offers only the skip, so the free tier has not connected yet. Wait for it rather
          * than recording a choice the person cannot undo. The wait is bounded like the runtime's,
@@ -714,24 +792,25 @@ export async function openBrowser({
             reached: false,
             steps,
             presses,
+            attempts,
             frames,
             timedOutWaitingForModelMs: modelWaitBudgetMs,
             note: 'the free tier did not appear in time, so the walk fell back to the old order',
           };
         note(
-          `the model step offers only the skip, so the walk waits up to ${Math.round(modelWaitBudgetMs / 1000)}s for the free tier to connect`,
+          `the model step offers only the skip (${JSON.stringify(attempt.skip ?? {})}; the primary was ${JSON.stringify(attempt.seen?.primary ?? {})}), so the walk waits up to ${Math.round(modelWaitBudgetMs / 1000)}s for the free tier to connect`,
         );
         const waited = 2_000;
         await new Promise((resolve) => setTimeout(resolve, waited));
         deadline += waited;
         continue;
       }
-      presses.push({ step, label });
-      note(`pressed ${JSON.stringify(label)} on step ${JSON.stringify(step)}`);
+      presses.push({ step, label: attempt.label });
+      note(`pressed ${JSON.stringify(attempt.label)} on step ${JSON.stringify(step)}`);
       await new Promise((resolve) => setTimeout(resolve, 600));
     }
     note(`gave up after ${presses.length} presses on steps ${JSON.stringify(steps)}`);
-    return { reached: false, steps, presses, frames };
+    return { reached: false, steps, presses, attempts, frames };
   }
 
   // The composer, measured on the real app on 2026-12-10: the chat page draws a contenteditable
