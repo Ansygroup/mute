@@ -40,10 +40,15 @@ test('a change the eval harness imports runs the extras suite', () => {
   assert.ok(verdict.selected.some((file) => file.startsWith('evals/tests/')));
 });
 
-test('a change to a script one test imports runs that test and nothing else', () => {
+test('a change to a script runs every test that imports it', () => {
+  // pr-evidence.ts is read by two: the gate's own cases, and the writer's, which import it to ask
+  // what a body carries. That import is the point - the two have to agree about the block.
   const verdict = suiteScope(['scripts/pr-evidence.ts'], process.cwd(), graph);
   assert.equal(verdict.shard, 'files');
-  assert.deepEqual(verdict.selected, ['tests/pr-evidence.test.ts']);
+  assert.deepEqual(verdict.selected, [
+    'tests/pr-evidence-body.test.ts',
+    'tests/pr-evidence.test.ts',
+  ]);
 });
 
 test('a change to a component a test drives from a template string reaches that test', () => {
