@@ -113,7 +113,7 @@ const failureKinds: Record<string, ModelFailure['kind']> = {
   model_config: 'invalid_request',
 };
 
-export function modelFailure(error: string, overflow = false): ModelFailure {
+export function modelFailure(error: string, overflow = false, localRoad = false): ModelFailure {
   const status = Number([...error.matchAll(/\(HTTP ([1-5]\d{2})\)/g)].at(-1)?.[1]) || undefined;
   const phase = /\[request phase: ([a-z_]+)\]\s*$/.exec(error)?.[1];
   const type = errorType(error, phase as ModelRequestFacts['requestPhase'] | undefined);
@@ -136,7 +136,11 @@ export function modelFailure(error: string, overflow = false): ModelFailure {
                   : status && status >= 400
                     ? 'invalid_request'
                     : 'unknown'));
-  return { kind, ...(status ? { status } : {}) };
+  return {
+    kind,
+    ...(status ? { status } : {}),
+    ...(localRoad ? { localRoad: true as const } : {}),
+  };
 }
 
 function text(content: string | { type: string; text?: string }[]) {
