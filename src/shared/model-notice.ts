@@ -36,6 +36,9 @@ export function modelNotice(input: {
   if (phase === 'downloading')
     return { text: message || 'Mute is downloading a model on this computer.' };
   if (phase === 'starting') return { text: 'Mute is starting the model on this computer.' };
+  // Up and listing its model, not yet seen to answer. A wait, not a stuck screen: the probe has a
+  // deadline and expiry is `failed`, which is the phase that offers the way in.
+  if (phase === 'loading') return { text: 'Mute is loading the model on this computer.' };
   // The setup card below the composer already offers the key or the person's own server, so this
   // states the reason and leaves the choice where it lives.
   if (phase === 'cannot-run')
@@ -84,6 +87,12 @@ export function modelSetupCard(input: {
   if (phase === 'starting')
     return {
       title: 'Mute is starting the model on this computer',
+      note: message || 'This takes a moment.',
+      action: false,
+    };
+  if (phase === 'loading')
+    return {
+      title: 'Mute is loading the model on this computer',
       note: message || 'This takes a moment.',
       action: false,
     };
