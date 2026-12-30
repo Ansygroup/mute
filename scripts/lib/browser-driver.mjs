@@ -623,11 +623,17 @@ export async function openBrowser({
       const status = panel?.querySelector('.setup-progress-status');
       const title = panel?.getAttribute('aria-label') ?? '';
       const failed = status?.getAttribute('role') === 'alert';
+      // What the panel says when it has stopped trying. The status element's role says there is
+      // an error and its text says what it is; only the text is worth a red, because a marker
+      // built from the title names the screen rather than the problem. This is
+      // read here and returned, so the walk can print it instead of expiring a budget in silence.
+      const said = (status?.textContent ?? '').replace(/\\s+/g, ' ').trim().slice(0, 200);
       const working = Boolean(panel) && !failed;
       const preparing = /Preparing your workspace and browser|will prepare in the background|Starting Mute/i.test(text);
       return {
         preparing: Boolean(busy || working || preparing),
         failed,
+        message: said,
         marker: busy
           ? 'setup shell busy'
           : working
@@ -638,7 +644,7 @@ export async function openBrowser({
                 ? 'preparation copy'
                 : '',
       };
-    })()`).catch(() => ({ preparing: false, failed: false, marker: '' }));
+    })()`).catch(() => ({ preparing: false, failed: false, message: '', marker: '' }));
   }
 
   // The control that moves the flow on, measured on the real app on 2026-12-10 by pressing through
@@ -756,6 +762,23 @@ export async function openBrowser({
         // slow import, not as a walk that could not find chat.
         const preparation = await preparationScreen();
         const stillSettling = settling ? await settling().catch(() => false) : false;
+        // The panel says it has stopped trying. Waiting is the wrong answer to that, and expiring a
+        // budget without its sentence is what made the last reds unreadable: the panel had already
+        // written down what went wrong and the walk reported only that it could not reach chat.
+        // `failed` is checked before `preparing` because a panel that has failed is not busy, and a
+        // copy match on the page must not turn an error back into a wait.
+        if (preparation.failed) {
+          const page = await describePage();
+          note(`the setup panel reported an error; what is on the page: ${JSON.stringify(page)}`);
+          return {
+            reached: false,
+            steps,
+            presses,
+            frames,
+            page,
+            conclusion: `the app's setup panel reported an error: ${preparation.message || preparation.marker || 'no message'}`,
+          };
+        }
         if (preparation.preparing || stillSettling) {
           preparationDeadline ||= Date.now() + preparationBudgetMs;
           if (Date.now() > preparationDeadline)
@@ -858,6 +881,10 @@ export async function openBrowser({
             `the app reports a model connected after ${Math.round(modelConnectedAfterMs / 1000)}s; pressing on`,
           );
           modelDeadline = 0;
+          // The same beat every other path takes before it reads the page again. Without it this is
+          // the one branch that polls as fast as two DOM reads allow, which is a busy loop against
+          // the app it is measuring.
+          await new Promise((resolve) => setTimeout(resolve, 600));
           continue;
         }
         if (verdict === 'terminal')
@@ -921,6 +948,7 @@ export async function openBrowser({
       steps,
       presses,
       frames,
+      modelStates,
       conclusion: `gave up after ${presses.length} presses on the last step ${JSON.stringify(steps.at(-1))}`,
     };
   }
