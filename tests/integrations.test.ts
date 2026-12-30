@@ -16450,7 +16450,13 @@ test(
       },
     );
     const selected = await f.connect('gmail');
-    const send = () =>
+    /*
+     * Each send carries its own message id, because the app keys a trigger event on the message it
+     * is about: two posts about the same message are one event, and the insert for the second is a
+     * conflict that does nothing. The first version of this case sent the same message twice and
+     * then expected two events, which is a fact about the payload rather than about the drain.
+     */
+    const send = (messageId: string) =>
       f.app.inject({
         method: 'POST',
         url: '/api/webhooks/fixture',
@@ -16463,15 +16469,22 @@ test(
           subscriptionId: `trigger-${selected.accountId}`,
           trigger: 'gmail-event',
           data: {
-            message_id: '112233445566',
-            thread_id: '998877665544',
+            message_id: messageId,
+            thread_id: `99887766554${messageId.slice(-1)}`,
             intent: 'inspect_message',
           },
         }),
       });
-    await send();
-    await send();
+    await send('112233445566');
+    await send('112233445567');
+    /*
+     * The webhook answers as soon as the event is written and drains in the background, so the
+     * explicit drain below may find the flag already held and return at once. The wait is what
+     * makes this a test of the drain rather than a race with it.
+     */
     await f.service.drain();
+    for (let attempt = 0; attempt < 100 && new Set(offered).size < 2; attempt++)
+      await new Promise((resolve) => setTimeout(resolve, 20));
     assert.equal(new Set(offered).size, 2, 'the event behind the failed one was offered too');
     const rows = (
       await f.pool.query<{ id: string; state: string }>(
