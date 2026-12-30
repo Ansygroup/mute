@@ -1610,8 +1610,9 @@ export async function cancelTurns(
    * re-drains the queue is a worse failure than the disagreement it would fix. So nothing reopens.
    * What the record gains is the disagreement itself - the task says done, the turn says cancelled,
    * and a line names the turn that closed it - because an invisible disagreement is the thing that
-   * cannot be read afterwards. A task with no closing turn recorded is annotated the same way:
-   * provenance that is not known is not evidence for reopening.
+   * cannot be read afterwards. A task with no closing turn recorded is annotated the same way, and
+   * its sentence says the record does not know rather than naming a turn: provenance that was never
+   * written is not evidence for reopening, and it is not evidence for who closed it either.
    */
   if (cancelledIds.length) {
     const kept = await client.query<{
@@ -1624,15 +1625,23 @@ export async function cancelTurns(
        WHERE u.owner_id=$2 AND u.id=ANY($1::uuid[]) AND t.state='done'`,
       [cancelledIds, ownerId],
     );
-    for (const row of kept.rows)
-      await insertEvent(
-        client,
-        row.turn_id,
-        'task_close_kept',
-        row.closed_by_turn === row.turn_id
+    for (const row of kept.rows) {
+      /*
+       * Three cases, three sentences. `closed_by_turn` is a column added with this change, so every
+       * task closed before it existed carries NULL there - which, on the day this lands, is most of
+       * the closed tasks. NULL means the record does not say which turn closed it, and that is a
+       * different fact from "another turn did": claiming a provenance nothing wrote down would put a
+       * confident sentence on the majority of the table.
+       */
+      const closedBy = row.closed_by_turn;
+      const sentence =
+        closedBy === row.turn_id
           ? `Task "${row.title}" stays closed: this turn closed it, and this turn was then cancelled, so the task's done and this turn's cancelled disagree.`
-          : `Task "${row.title}" stays closed: another turn closed it, and cancelling this one does not change the task.`,
-      );
+          : closedBy
+            ? `Task "${row.title}" stays closed: another turn closed it, and cancelling this one does not change the task.`
+            : `Task "${row.title}" stays closed: the record does not say which turn closed it, and cancelling this one does not reopen it.`;
+      await insertEvent(client, row.turn_id, 'task_close_kept', sentence);
+    }
   }
   return {
     tasks,
