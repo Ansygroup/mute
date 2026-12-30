@@ -571,6 +571,14 @@ let browser;
 // Whether this run already waited for the app's own "Local runtime prepared." line, so the number is
 // reported once and the check never waits twice for the same thing.
 let runtimeWaited = false;
+/*
+ * The wait's result, held outside the branch that performs it. It used to be declared inside the
+ * fallback, and the receipt below read it unconditionally: a run that reached the chat without the
+ * runtime - which is the fast path this check exists to measure - died at stage=replied with
+ * "runtime is not defined", after the reply and before a single number was written. Release-verify
+ * 52761189752 is that run.
+ */
+let runtime = null;
 try {
   browser = await openBrowser({ attachTo: port, outDir, redact, carries });
 } catch (error) {
@@ -660,7 +668,7 @@ try {
   let composerFrom = 'before the runtime';
   const earlyComposer = chatBeforeRuntimeMs > 0 && (await reachComposer(chatBeforeRuntimeMs));
   if (!earlyComposer) {
-    const runtime = await waitForRuntimePrepared();
+    runtime = await waitForRuntimePrepared();
     if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
     runtimeWaited = true;
     say(`timing runtime-prepared=${elapsed()}s, the app says its runtime is ready`);
@@ -1316,7 +1324,7 @@ try {
    * runtime has already waited for it above and does not wait twice.
    */
   if (!runtimeWaited) {
-    const runtime = await waitForRuntimePrepared();
+    runtime = await waitForRuntimePrepared();
     if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
     say(`timing runtime-prepared=${elapsed()}s, the app says its runtime is ready`);
   }
@@ -1332,7 +1340,7 @@ try {
     // measured on this process's clock at both ends; the app's `ms=` is quoted as the app's own
     // window; and the difference between the two clocks is reported rather than applied, because a
     // duration that spans them is the skew plus whatever happened (scripts/lib/one-clock.mjs).
-    const preparedLine = runtime.line ?? runtimePreparedLine();
+    const preparedLine = runtime?.line ?? runtimePreparedLine();
     const launchMark = harnessMark(launchedAt);
     const receipt = {
       tag: process.env.TAG ?? '',
@@ -1342,13 +1350,13 @@ try {
         spawnToDebugPortMs: portAnsweredAt ? portAnsweredAt - launchedAt : null,
         runtimePreparedMs: durationMs(
           launchMark,
-          runtime.seenAt ? harnessMark(runtime.seenAt) : null,
+          runtime?.seenAt ? harnessMark(runtime.seenAt) : null,
         ),
         runtimePreparedMsResolutionMs: preparePollMs,
         runtimePreparedAppMs: appDurationMs(preparedLine),
         clockSkewMs: skewMs(
           appMark(preparedLine),
-          runtime.seenAt ? harnessMark(runtime.seenAt) : null,
+          runtime?.seenAt ? harnessMark(runtime.seenAt) : null,
         ),
         chatReadyMs: chatReadyAt ? chatReadyAt - launchedAt : null,
         // Which order produced the two numbers above: the chat first, or only after the runtime.
