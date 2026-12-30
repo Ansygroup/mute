@@ -15,7 +15,12 @@ export type RestartDecision =
 export function restartDecision(input: {
   answered?: boolean;
   resumedAfterRestart: boolean;
-  outsideAction: boolean;
+  /**
+   * Nothing ran, something ran, or something may have: only 'none' may resume. A string 'none' is
+   * truthy, so this is compared explicitly - the old boolean test would refuse every interrupted
+   * turn if it were left as a truthiness check.
+   */
+  outsideAction: 'none' | 'ran' | 'unknown';
   decisions: ReadonlyArray<{ call: { tool: string }; decision: CallDecision }>;
 }): RestartDecision {
   // A turn whose reply is already committed has answered the owner. Running it again would say the
@@ -24,7 +29,8 @@ export function restartDecision(input: {
   // can make a second answer right.
   if (input.answered) return { resume: false, refusal: 'already-answered', calls: [] };
   if (input.resumedAfterRestart) return { resume: false, refusal: 'already-resumed', calls: [] };
-  if (input.outsideAction) return { resume: false, refusal: 'outside-action', calls: [] };
+  if (input.outsideAction !== 'none')
+    return { resume: false, refusal: 'outside-action', calls: [] };
   const blocked = input.decisions.filter(
     ({ decision }) => decision.kind === 'ask' || decision.kind === 'refuse',
   );
