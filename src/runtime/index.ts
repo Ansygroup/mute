@@ -410,6 +410,12 @@ export function createAgentRuntime(dependencies: {
    * be undone.
    */
   irreversible?(tool: string, args: Record<string, unknown>): boolean;
+  /*
+   * The floor's other answer: nobody could judge this call, because nothing in it said what it would
+   * do. It is refused rather than put to the owner, and the two facts are kept apart here because
+   * they lead to different behaviour in a turn that can ask.
+   */
+  unjudgeable?(tool: string, args: Record<string, unknown>): boolean;
   pendingCalls?: {
     record(
       turnId: string,
@@ -2102,6 +2108,7 @@ export function createAgentRuntime(dependencies: {
           asks,
           irreversible: (call) =>
             dependencies.irreversible?.(call.action, call.args ?? {}) !== false,
+          unjudgeable: (call) => dependencies.unjudgeable?.(call.action, call.args ?? {}) === true,
           onAsk: () => {
             state.asked = true;
           },
@@ -2135,6 +2142,7 @@ export function createAgentRuntime(dependencies: {
                 turnId: context.turnId,
                 asks,
                 irreversible: dependencies.irreversible?.(name, args) !== false,
+                unjudgeable: dependencies.unjudgeable?.(name, args) === true,
               })
             : { approval: undefined };
         const gate = refused
@@ -2146,6 +2154,7 @@ export function createAgentRuntime(dependencies: {
               approval,
               read: readsOnly(name, params),
               irreversible: dependencies.irreversible?.(name, args) !== false,
+              unjudgeable: dependencies.unjudgeable?.(name, args) === true,
               asks,
             });
         if (!gate.allow) {

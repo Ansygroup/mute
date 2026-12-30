@@ -150,6 +150,12 @@ export interface ToolCallRequest {
    */
   irreversible?: boolean;
   /**
+   * Whether nobody could judge this call: nothing in it said what it would do, from the risk floor
+   * in `src/server/gates.ts`. It is not the same fact as `irreversible`, and the owner is not the
+   * one who can settle it - a yes would tell them no more than the call did.
+   */
+  unjudgeable?: boolean;
+  /**
    * Whether this turn can put a question to the owner at all. A schedule cannot: nobody is in
    * front of it, so it refuses and the route stays ask_user, which is a new turn when they answer.
    * A task the owner started can: he was in a live session when he started it, so the card is
@@ -194,8 +200,18 @@ export function decideToolCall(request: ToolCallRequest): ToolCallDecision {
    * check below: an approval the owner already gave for this action and this target lets it run,
    * and a turn that can ask raises the card instead of refusing.
    */
-  if (request.turnKind === 'owner-scheduled' && request.irreversible === false)
-    return { allow: true };
+  if (request.turnKind === 'owner-scheduled') {
+    /*
+     * A call nobody could judge is refused, not put to the owner: the card would name a call that
+     * says nothing about what it does, and the tool refuses the same call on its own. Asking would
+     * be a question with no useful answer, which is the thing the gate exists to avoid.
+     */
+    if (request.unjudgeable === true)
+      return no(
+        `"${request.tool}" could not be judged - nothing in the call said what it would act on - so it did not run and nobody was asked. Name what it should act on and try again.`,
+      );
+    if (request.irreversible === false) return { allow: true };
+  }
   /*
    * ask_user reaches the owner, which is the opposite direction from reaching outside the turn:
    * it is how a turn with nobody in it gets the owner back, and the question waits for them. A
@@ -402,6 +418,8 @@ export async function approvalFor(
     asks?: boolean;
     /** Whether the risk floor says this call cannot be undone; see `ToolCallRequest.irreversible`. */
     irreversible?: boolean;
+    /** Whether nobody could judge this call; see `ToolCallRequest.unjudgeable`. */
+    unjudgeable?: boolean;
   },
 ): Promise<{ approval?: Approval; raised?: boolean }> {
   if (request.turnKind !== 'initiative') {
@@ -412,6 +430,7 @@ export async function approvalFor(
      */
     if (request.turnKind !== 'owner-scheduled') return {};
     if (request.asks !== true) return {};
+    if (request.unjudgeable === true) return {};
     if (request.irreversible === false) return {};
   }
   const classification = classificationOf(request.tool);

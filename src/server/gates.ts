@@ -1,7 +1,7 @@
 import type { ModelReview } from '../ports/decisions.ts';
 import { bareAction, isAnyOf, sameAction } from '../shared/action-spelling.ts';
 
-export type GateName = 'money' | 'privacy' | 'honesty' | 'irreversible';
+export type GateName = 'money' | 'privacy' | 'honesty' | 'irreversible' | 'unjudgeable';
 
 export interface GateHit {
   gate: GateName;
@@ -533,14 +533,18 @@ export function irreversibleGate(
   if (ownWords.some((word) => lookOnlySteps.has(word) || reversibleSteps.has(word)))
     return undefined;
   /*
-   * What is left is a top-level action nobody has classified: not Mute's own, not a read, not a name
-   * that says what it does. It is treated as one that cannot be undone, whatever grant covers the
-   * account, because a broad grant answers whether he authorised the work and not whether the work
-   * can be taken back.
+   * What is left is a call nobody has classified: not Mute's own, not a read, not a name that says
+   * what it does. That is a different fact from "this cannot be undone", and it is a different fact
+   * for the owner too: nothing in the call says what it would do, so a yes would not tell them
+   * either. It is unjudgeable, not irreversible - the first means nobody can say, the second means
+   * somebody can and the answer is no.
+   *
+   * It is still not run: an unclassified call is not declared reversible, and a broad grant answers
+   * whether he authorised the work and not whether the work can be taken back.
    */
   return {
-    gate: 'irreversible',
-    reason: `${named || action} is not declared reversible, so it is treated as an action that cannot be undone.`,
+    gate: 'unjudgeable',
+    reason: `${named || action} is not declared reversible and names nothing that could be judged, so it is not run.`,
   };
 }
 

@@ -216,3 +216,23 @@ test('an initiative turn needs an approval for every other owner tool', () => {
     { allow: true },
   );
 });
+
+test('a call nobody could judge is refused, not put to the owner', () => {
+  /*
+   * The floor's two answers are different facts and lead to different behaviour in a turn that can
+   * ask: an irreversible call raises the card, an unjudgeable one does not - the card would name a
+   * call that says nothing about what it does, and a yes would tell the owner no more than the call
+   * did. This is the coordinate click: no label, so nobody can judge it.
+   */
+  const decision = decideToolCall({
+    tool: 'browser',
+    turnKind: 'owner-scheduled',
+    target: 'https://bank.example.test/transfer',
+    irreversible: true,
+    unjudgeable: true,
+    asks: true,
+  });
+  assert.equal(decision.allow, false);
+  assert.match(decision.allow === false ? decision.reason : '', /could not be judged/);
+  assert.doesNotMatch(decision.allow === false ? decision.reason : '', /asked the owner/);
+});

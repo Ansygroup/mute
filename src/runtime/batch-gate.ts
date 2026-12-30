@@ -79,6 +79,11 @@ export async function stepApproval(request: {
    * declared it reversible, which is how the gate already treats a call nobody classified.
    */
   irreversible?: ((call: BatchCall) => boolean) | undefined;
+  /**
+   * The risk floor's other answer for one call: nobody could judge it, which is refused rather than
+   * put to the owner. Omitted means the call was judgeable.
+   */
+  unjudgeable?: ((call: BatchCall) => boolean) | undefined;
   /*
    * Told when the step raised a card, which is the one thing the caller cannot read off the
    * sentence: a turn that can ask pauses on it, and a turn that cannot keeps the refusal. It is a
@@ -90,6 +95,7 @@ export async function stepApproval(request: {
   const { calls, turnKind, approvals, turnId, irreversible } = request;
   const asks = request.asks ?? turnKind !== 'owner-scheduled';
   const cannotUndo = (call: BatchCall) => irreversible?.(call) !== false;
+  const cannotJudge = (call: BatchCall) => request.unjudgeable?.(call) === true;
   const answer = (call: BatchCall) =>
     decideToolCall({
       tool: call.action,
@@ -97,6 +103,7 @@ export async function stepApproval(request: {
       target: targetOf(call.args),
       read: readsOnly(call.action, call.args),
       irreversible: cannotUndo(call),
+      unjudgeable: cannotJudge(call),
       asks,
     });
   /*
@@ -111,6 +118,7 @@ export async function stepApproval(request: {
       target: targetOf(call.args),
       read: readsOnly(call.action, call.args),
       irreversible: cannotUndo(call),
+      unjudgeable: cannotJudge(call),
       asks,
       approval: {
         action: call.action,

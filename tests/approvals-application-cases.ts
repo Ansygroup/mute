@@ -1943,7 +1943,15 @@ export const approvalCases = inParts(
             );
             assert.deepEqual(await approvalsFor(turnId), []);
             assert.equal(browserActs.filter((act) => act.action === 'click').length, before);
-            assert.match(batchErrors.slice(errors).join('\n'), /click target is not identified/);
+            /*
+             * The refusal moved from the tool to the gate, and the two parts the case is really
+             * about are kept: nothing ran and nobody was asked, and the model was told what to fix.
+             * The wording is matched loosely on purpose - a case pinned to a full sentence is a case
+             * that gets weakened the first time someone improves the sentence.
+             */
+            const refusal = batchErrors.slice(errors).join('\n');
+            assert.match(refusal, /did not run and nobody was asked/);
+            assert.match(refusal, /what it should act on/);
           } finally {
             browserControls = [{ role: 'button', name: 'Authorize payment' }];
           }

@@ -1289,7 +1289,13 @@ async function initializeApplication(
      * taken back. It is the same function the trust layer asks, so the gate and the card cannot
      * disagree about what cannot be undone.
      */
-    irreversible: (tool, args) => irreversibleGate(tool, args) !== undefined,
+    irreversible: (tool, args) => irreversibleGate(tool, args)?.gate === 'irreversible',
+    /*
+     * The floor's second verdict, kept apart from the first: a call nobody could judge is refused in
+     * a task turn rather than put to the owner, because a yes would tell them no more than the call
+     * did. `unjudgeable` is not reversible either, so it is not passed as one.
+     */
+    unjudgeable: (tool, args) => irreversibleGate(tool, args)?.gate === 'unjudgeable',
     pageReader: createPublicPageReader(),
     agent: lanes ? laneAgent(ledger.agent(adapters.agent), lanes) : ledger.agent(adapters.agent),
     pendingCalls,
