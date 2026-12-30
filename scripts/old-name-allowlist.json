@@ -1546,6 +1546,11 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
+    "path": "tests/gate-adversarial.test.ts",
+    "count": 14,
+    "reason": "the table runs the money gate on the action names it must recognise, so renaming them would test the gate against names nothing uses"
+  },
+  {
     "path": "tests/integrations.test.ts",
     "count": 20,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+13 other)"
