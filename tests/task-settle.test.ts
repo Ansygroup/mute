@@ -96,23 +96,23 @@ test(
       'a close inside a transaction that did not commit must leave the task open',
     );
 
-    // A late caller cannot close a task for a turn already recorded as cancelled.
+    // A late caller cannot close a task for a turn already recorded as cancelled. The refusal is
+    // the close's own answer rather than a throw, so the caller can write it on the turn: nothing is
+    // written to the task, and the reason names the turn rather than the condition.
     const cancelled = await runningTask();
     await pool.query("UPDATE turns SET status='cancelled' WHERE id=$1", [cancelled.turnId]);
-    await assert.rejects(
-      () =>
-        transaction(
-          (client) =>
-            tasks.settle(
-              { threadId: cancelled.threadId, turnId: cancelled.turnId },
-              'Finished.',
-              client,
-            ),
-          pool,
+    const declined = await transaction(
+      (client) =>
+        tasks.settle(
+          { threadId: cancelled.threadId, turnId: cancelled.turnId },
+          'Finished.',
+          client,
         ),
-      /no longer active/,
-      'a cancelled turn cannot be settled: the guard refuses before anything is written',
+      pool,
     );
+    assert.equal(declined.closed, false, 'a cancelled turn cannot be settled');
+    assert.equal(declined.reason, 'turn_no_longer_running');
+    assert.equal(await stateOf(cancelled.taskId), 'open', 'and the task it named stays open');
     assert.equal(
       await stateOf(cancelled.taskId),
       'open',
