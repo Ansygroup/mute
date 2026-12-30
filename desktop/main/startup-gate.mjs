@@ -69,7 +69,18 @@ export function welcomeTransferStep({
  * - `timeout`: neither happened within the bound, which stays as the last resort for a machine that
  *   cannot show a window at all.
  */
-export function waitForFirstScreen({ chatWindowPresented, askedForApp, timeoutMs }) {
+export function waitForFirstScreen({
+  chatWindowPresented,
+  askedForApp,
+  timeoutMs,
+  /*
+   * The last resort is a timer, and a test that waits for a real one is measuring the runner rather
+   * than the gate: the timer is unref'd, so on a node whose loop empties first the promise never
+   * settles and the case is cancelled instead of failing. Injectable so a case can fire it itself
+   * and assert the answer. Production passes nothing and gets setTimeout, unref'd as before.
+   */
+  armTimeout = (fire, ms) => setTimeout(fire, ms),
+}) {
   return new Promise((resolve) => {
     let settled = false;
     const done = (reason) => {
@@ -79,6 +90,6 @@ export function waitForFirstScreen({ chatWindowPresented, askedForApp, timeoutMs
     };
     void chatWindowPresented.then(done);
     void askedForApp.then(() => done('asked'));
-    setTimeout(() => done('timeout'), timeoutMs).unref?.();
+    armTimeout(() => done('timeout'), timeoutMs).unref?.();
   });
 }
