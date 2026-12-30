@@ -983,6 +983,44 @@ test('a 39-character message is still refused, because the ceiling is 27', async
   assert.equal(sent.length, 0, 'nothing was sent to a road that cannot take it');
 });
 
+/*
+ * A shape the size counter cannot read must not be read as zero. Zero fits every road, so a gate
+ * that cannot see would send a request nobody measured to the road that can take the least, and
+ * would say afterwards that it fitted. The answer says the reading failed, and nothing is sent.
+ */
+test('a request the size counter cannot read is refused, not treated as fitting', async () => {
+  const { freeTierChain } = await import('../src/server/free-tier/providers.ts');
+  const keyless = freeTierChain.filter((provider) => provider.name === 'pollinations');
+  const sent: string[] = [];
+  const fetchFn = (async (_url: string, init?: { body?: unknown }) => {
+    sent.push(String(init?.body ?? ''));
+    return okResponse('a-keyless');
+  }) as unknown as typeof fetch;
+  const alone = gateway([...keyless], fetchFn);
+  const reply = await alone.app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: {
+      model: 'openai',
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'hi' },
+            { type: 'image_url', image_url: { url: 'https://example.invalid/a.png' } },
+          ],
+        },
+      ],
+    },
+  });
+  alone.handle.close();
+  assert.equal(reply.statusCode, 503, 'an unreadable size is not a fit');
+  assert.match(reply.json().error.message, /could not be measured/);
+  assert.match(reply.json().error.message, /not text/);
+  assert.doesNotMatch(reply.json().error.message, /characters/, 'no ceiling it did not exceed');
+  assert.equal(sent.length, 0, 'nothing was sent to a road that was never measured');
+});
+
 test('the self-check removes a model the provider no longer serves', async () => {
   process.env.B_KEY = 'secret';
   const calls: string[] = [];
