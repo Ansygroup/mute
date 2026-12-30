@@ -195,6 +195,9 @@ struct AppState {
     memory: Vec<Note>,
     files: Vec<LocalFile>,
     approvals: Vec<Approval>,
+    /// Held actions that can actually be released: action text, hash, expiry.
+    /// Kept beside the display list so the UI and the JSON stay unchanged.
+    approvals_held: Vec<engine::approval::Held>,
     chat: Vec<ChatLine>,
     /// Diagram edit patch (JSON text): node positions/labels edited
     /// offline in the Diagrams screen. Empty = default layout.
@@ -298,6 +301,12 @@ impl AppState {
             for line in raw.lines() {
                 let f: Vec<&str> = line.split('\t').collect();
                 match f.as_slice() {
+                    ["meta", next, onboarded, provider, bg, _fmt] => {
+                        st.next_id = next.parse().unwrap_or(1);
+                        st.onboarded = *onboarded == "1";
+                        st.provider_opt_in = *provider == "1";
+                        st.background_name = dec(bg);
+                    }
                     ["meta", next, onboarded, provider, bg] => {
                         st.next_id = next.parse().unwrap_or(1);
                         st.onboarded = *onboarded == "1";
@@ -309,6 +318,20 @@ impl AppState {
                     ["memory", id, text] => st.memory.push(Note { id: id.parse().unwrap_or(0), text: dec(text) }),
                     ["file", id, name, content] => st.files.push(LocalFile { id: id.parse().unwrap_or(0), name: dec(name), content: dec(content) }),
                     ["approval", id, status, text] => st.approvals.push(Approval { id: id.parse().unwrap_or(0), status: dec(status), text: dec(text) }),
+                    ["approval2", id, held_state, created, expires, hash, class, route, channel, peer, action] => {
+                        st.approvals_held.push(engine::approval::Held {
+                            id: id.parse().unwrap_or(0),
+                            action: dec(action),
+                            channel: dec(channel),
+                            peer: dec(peer),
+                            class: dec(class),
+                            route: dec(route),
+                            hash: dec(hash),
+                            created_at: created.parse().unwrap_or(0),
+                            expires_at: expires.parse().unwrap_or(0),
+                            state: engine::approval::State::parse(held_state),
+                        });
+                    }
                     ["chat", role, text] => st.chat.push(ChatLine { role: dec(role), text: dec(text) }),
                     ["diagram", patch] => st.diagram_patch = dec(patch),
                     ["drift", baseline] => st.diagram_baseline = dec(baseline),
@@ -389,12 +412,22 @@ impl AppState {
         st
     }
     fn save(&self) {
-        let mut out = format!("meta\t{}\t{}\t{}\t{}\n", self.next_id, self.onboarded as u8, self.provider_opt_in as u8, enc(&self.background_name));
+        // Format 2 adds `approval2` lines and a sixth meta field. Format 1
+        // files still load (see the two meta arms and the legacy `approval`
+        // arm in load); their approvals carry no action hash, so they stay
+        // review-only and can never be released.
+        let mut out = format!("meta\t{}\t{}\t{}\t{}\t2\n", self.next_id, self.onboarded as u8, self.provider_opt_in as u8, enc(&self.background_name));
         for p in &self.projects { out.push_str(&format!("project\t{}\n", enc(p))); }
         for t in &self.tasks { out.push_str(&format!("task\t{}\t{}\t{}\t{}\n", t.id, t.done as u8, enc(&t.project), enc(&t.title))); }
         for n in &self.memory { out.push_str(&format!("memory\t{}\t{}\n", n.id, enc(&n.text))); }
         for f in &self.files { out.push_str(&format!("file\t{}\t{}\t{}\n", f.id, enc(&f.name), enc(&f.content))); }
         for a in &self.approvals { out.push_str(&format!("approval\t{}\t{}\t{}\n", a.id, enc(&a.status), enc(&a.text))); }
+        for h in &self.approvals_held {
+            out.push_str(&format!(
+                "approval2\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+                h.id, h.state.as_str(), h.created_at, h.expires_at,
+                enc(&h.hash), enc(&h.class), enc(&h.route), enc(&h.channel), enc(&h.peer), enc(&h.action)));
+        }
         for c in self.chat.iter().rev().take(100).collect::<Vec<_>>().into_iter().rev() { out.push_str(&format!("chat\t{}\t{}\n", enc(&c.role), enc(&c.text))); }
         if !self.diagram_patch.is_empty() { out.push_str(&format!("diagram\t{}\n", enc(&self.diagram_patch))); }
         if !self.diagram_baseline.is_empty() { out.push_str(&format!("drift\t{}\n", enc(&self.diagram_baseline))); }
@@ -1260,8 +1293,12 @@ fn handle_conn(mut stream: TcpStream, shared: &Mutex<(Engine, AppState, Experts)
                 }
                 if held {
                     let aid = state.id();
+                    let held_action = engine::approval::Held::new(
+                        aid, text.trim(), channel, peer.trim(),
+                        decision.class, decision.route, now_secs());
                     state.approvals.push(Approval { id: aid, text: text.trim().into(),
-                        status: "held — channel danger, not executed".into() });
+                        status: held_action.status_line() });
+                    state.approvals_held.push(held_action);
                 }
                 state.channel_messages.push(ChannelMessage {
                     id, channel: channel.to_string(),
@@ -1808,14 +1845,51 @@ fn handle_conn(mut stream: TcpStream, shared: &Mutex<(Engine, AppState, Experts)
             respond(&mut stream, 400, "application/json", b"{\"error\":\"PCP link: GET snapshot or POST /mcp\"}");
         }
     } else if method == "POST" && clean_path == "/api/approvals/resolve" {
+        // The owner's answer. Approving arms one exact action and releases it
+        // once; the hash has to still match and the approval has to be unspent
+        // and unexpired, or nothing runs.
+        let mut note = "reviewed — not executed".to_string();
         if let Some(id) = json_u64(&body_text, "id") {
             let decision = json_string_field(&body_text, "decision").unwrap_or_else(|| "reviewed".into());
-            if let Some(a) = state.approvals.iter_mut().find(|a| a.id == id) {
-                a.status = if decision == "reject" { "rejected — not executed".into() } else { "reviewed — still not executed by local Mute".into() };
+            let submitted = json_string_field(&body_text, "text");
+            let now = now_secs();
+            let mut reply_line: Option<String> = None;
+            if let Some(h) = state.approvals_held.iter_mut().find(|h| h.id == id) {
+                let action = h.action.clone();
+                let channel = if h.channel.is_empty() { "local".to_string() } else { h.channel.clone() };
+                let peer = if h.peer.is_empty() { "local-user".to_string() } else { h.peer.clone() };
+                let hash = h.hash.clone();
+                match h.resolve(&decision, now, submitted.as_deref()) {
+                    engine::approval::Release::Refused(why) => note = format!("{why} — not executed"),
+                    engine::approval::Release::Granted => match h.consume(now, &action) {
+                        engine::approval::Release::Refused(why) => note = format!("{why} — not executed"),
+                        engine::approval::Release::Granted => {
+                            let msg = Incoming {
+                                channel: "local",
+                                sender: peer,
+                                message_id: format!("approved-{id}-{now}"),
+                                text: action.clone(),
+                            };
+                            let reply = engine.submit_released(&msg, now, &hash);
+                            note = "approved — released once".to_string();
+                            reply_line = Some(reply.text);
+                            let _ = channel;
+                        }
+                    },
+                }
+                let line = h.status_line();
+                if let Some(a) = state.approvals.iter_mut().find(|a| a.id == id) { a.status = line; }
+            } else if let Some(a) = state.approvals.iter_mut().find(|a| a.id == id) {
+                // Format-1 approvals carry no action record: review only, and
+                // there is nothing that could be executed by mistake.
+                a.status = if decision == "reject" { "rejected — not executed".into() } else { "reviewed — not executed (no action record)".into() };
+                note = a.status.clone();
             }
+            if let Some(t) = reply_line { state.chat.push(ChatLine { role: "Mute".into(), text: t }); }
             state.save();
         }
-        respond(&mut stream, 200, "application/json", state.to_json().as_bytes());
+        respond(&mut stream, 200, "application/json",
+            format!("{{\"ok\":true,\"outcome\":{}}}", js(&note)).as_bytes());
     } else {
         respond(&mut stream, 400, "application/json", b"{\"error\":\"not found\"}");
     }

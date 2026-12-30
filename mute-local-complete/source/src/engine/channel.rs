@@ -114,6 +114,9 @@ pub struct Engine {
     /// status, route explanation and reply context. The Diagrams
     /// screen renders/edits this same graph.
     pub graph: Graph,
+    /// Set by `submit_released` for the duration of one call: the hash of an
+    /// action the owner has approved. It lifts exactly one hold, once.
+    release: Option<String>,
 }
 
 impl Engine {
@@ -129,7 +132,18 @@ impl Engine {
             calibration: None,
             context_cap: 4096,
             graph: Graph::default(),
+            release: None,
         }
+    }
+
+    /// Submit one request with a single-use approval attached. The hold is
+    /// lifted for this call only if the text still hashes to `approved_hash`.
+    pub fn submit_released(&mut self, msg: &Incoming, now: u64, approved_hash: &str) -> Reply {
+        let saved = self.release.take();
+        self.release = Some(approved_hash.to_string());
+        let reply = self.submit(msg, now);
+        self.release = saved;
+        reply
     }
 
     /// Set the context-card byte cap (default 4096).
@@ -228,7 +242,17 @@ impl Engine {
                 graph_explanation: self.graph.explain_route(Route::Local),
             };
         }
-        let decision = route(&msg.text);
+        let mut decision = route(&msg.text);
+        // A released approval lifts this hold for this call only, and only
+        // for the exact action it was given for. Everything else stays held.
+        if decision.route == Route::ApprovalHold {
+            if let Some(hash) = self.release.take() {
+                if hash == format!("{:016x}", fingerprint(msg.text.as_bytes())) {
+                    decision.route = Route::Cheap;
+                    decision.reason = "released-by-approval";
+                }
+            }
+        }
         // Calibrated refinement for non-danger routes only. Routing
         // uncertainty escalates to Strong; it never asks the user.
         let (effective_route, p_cheap) = match (decision.route, &self.calibration) {
