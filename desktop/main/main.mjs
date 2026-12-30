@@ -23,9 +23,9 @@ import {
 } from 'electron';
 import { createEngineLog } from './engine-log.mjs';
 import {
+  createComputerTrigger,
   pastWelcome,
   shouldOpenChatWindow,
-  waitForFirstScreen,
   welcomeTransferStep,
 } from './startup-gate.mjs';
 import { spawn } from 'node:child_process';
@@ -331,46 +331,39 @@ let firstChatWindowPresented;
 const chatWindowPresented = new Promise((resolve) => {
   firstChatWindowPresented = resolve;
 });
-// The person asking for the app: pressing Get started. On a fresh profile this is the only first
-// screen that can happen before the chat window, because the window itself waits for the handoff
-// that the press begins.
-let firstAskForApp;
-const askedForApp = new Promise((resolve) => {
-  firstAskForApp = resolve;
-});
-const PRESENT_BEFORE_COMPUTER_MS = 120_000;
-let presentedForComputer;
-function afterFirstScreen() {
-  if (presentedForComputer) return presentedForComputer;
-  presentedForComputer = new Promise((resolve) => {
-    let settled = false;
-    const done = (reason) => {
-      if (settled) return;
-      settled = true;
+/*
+ * When the private computer is allowed to start, and the only place that starts it. It is not on the
+ * launch path: on a fresh profile its 3 GB download, gunzip and import ran beside the engine's own
+ * start, and the measured 0.10.30 first run spent 108.6 s there while the chat window opened at
+ * 14.6 s. Two signals start it, and neither competes with a turn being answered: a tool that
+ * reached for the computer (`mute-computer-needed`), and the first turn finishing
+ * (`mute-working` false). `desktop/main/startup-gate.mjs` holds the decision and its reasons.
+ */
+const computerWanted = createComputerTrigger();
+let computerStart;
+let computerStartReported = false;
+function startComputer() {
+  // A saved server connection has no local computer, and preparing one there would be a second,
+  // unused install of 3 GB.
+  if (status.remote || remoteConnection) return Promise.resolve();
+  computerStart ??= computerWanted.wanted
+    .then((reason) => {
       /*
-       * A first-run log has to say which path it took: the computer starting behind an open window is
-       * the design, and the computer starting with no window at all is the fallback. Without this line
-       * the two are the same log, and the next person reading a first-run failure cannot tell them
-       * apart. The normal path writes nothing, because it is the normal path.
+       * A first-run log has to say which path it took. `need` is the one worth a line: the person
+       * asked for something that lives in the computer and the computer was not there yet, which is
+       * a wait the app caused. `idle` is the design and writes nothing.
        */
-      if (reason !== 'opened')
+      if (reason === 'need' && !computerStartReported) {
+        computerStartReported = true;
         void writeDiagnostic(
-          reason === 'asked'
-            ? 'Preparing the local runtime because the person asked for the app, before any chat window presented.'
-            : reason === 'timeout'
-              ? `Preparing the local runtime without a window: ${PRESENT_BEFORE_COMPUTER_MS / 1000}s passed after the background service answered and no chat window presented.`
-              : 'Preparing the local runtime after the chat window failed to present.',
+          'Preparing the local runtime because a turn reached for the computer before it was ready.',
           { event: 'computer_first_screen', reason },
         ).catch(() => {});
-      resolve(reason);
-    };
-    void waitForFirstScreen({
-      chatWindowPresented,
-      askedForApp,
-      timeoutMs: PRESENT_BEFORE_COMPUTER_MS,
-    }).then(done);
-  });
-  return presentedForComputer;
+      }
+      return lifecycle.prepareComputer();
+    })
+    .catch(() => {});
+  return computerStart;
 }
 let computerState;
 let enginePreferencesReady = false;
@@ -3680,14 +3673,32 @@ async function startEngine({ database, signal }) {
     }
     if (engine === child && message?.type === 'nod-trash') void moveToTrash(child, message);
     if (engine === child && message?.type === 'nod-computer') void answerComputer(child, message);
+    // A tool reached for the computer and it was not there (src/server/computer-readiness.ts). The
+    // person is waiting on that tool, so this is the moment to prepare it.
+    if (engine === child && message?.type === 'mute-computer-needed') {
+      computerWanted.need();
+      void startComputer();
+    }
     if (
       engine === child &&
       !closingEngine &&
       !quitting &&
       message?.type === 'mute-working' &&
       typeof message.working === 'boolean'
-    )
+    ) {
       stayAwake(message.working);
+      /*
+       * The turn is over, so the answer is delivered and the window is the person's again: this is
+       * where the computer is prepared in the background, where it competes with nothing. A turn
+       * *starting* is deliberately not a trigger; preparing 3 GB then would slow the answer the
+       * person is waiting for. A turn that reaches for the computer says so on its own, through
+       * `mute-computer-needed`, and that path is the one that fires mid-turn.
+       */
+      if (!message.working) {
+        computerWanted.idle();
+        void startComputer();
+      }
+    }
   });
   // The engine's provider lines are the only evidence of which road answered and with what
   // Status. They were drained and thrown away, so a failed turn read as "every provider is
@@ -3860,14 +3871,13 @@ async function prepare(options = {}) {
     });
     await lifecycle.start({
       retry: options?.retry === true,
-      /*
-       * The private computer is prepared behind the first screen, not in front of it. On a fresh
-       * profile that work gunzips a 3 GB guest archive and hands it to `wsl --import`; started before
-       * the chat window can present it competes with the window on the same machine, which is what
-       * issue 1608 recorded. Bounded, so a window that never presents still gets a computer.
-       */
-      afterPresent: afterFirstScreen(),
     });
+    /*
+     * The computer is asked for here and starts when the trigger answers: the chat window presenting
+     * (the design) or a turn starting (the unattended path). Nothing about this waits for it, so the
+     * person's window is not held behind a download.
+     */
+    void startComputer();
     return status;
   })()
     .catch((error) => {
@@ -4545,9 +4555,8 @@ else {
       ipcMain.handle('mute:prepare', async (event, options) => {
         if (!isSetup(event) && !isEngine(event)) throw new Error('This action is unavailable.');
         if (isEngine(event) && remoteConnection) throw new Error('Local setup is unavailable.');
-        // Get started is the person asking for the app, so the computer starts here rather than
-        // waiting for a chat window that cannot exist until this press has been recorded.
-        firstAskForApp?.('asked');
+        // The press no longer starts the computer: on a fresh install that put a 3 GB download
+        // beside the engine's own start. The chat window it leads to is what starts it.
         if (options?.retry === true && !enginePreferencesReady) welcomeTransferError = undefined;
         if (options?.retry === true) pendingFeedback = false;
         await transferWelcome();
@@ -4556,7 +4565,7 @@ else {
           if (enginePreferencesReady && status.runtime.phase !== 'error') return status;
         }
         if (engineReady && options?.retry === true && status.runtime.phase === 'error') {
-          void lifecycle.warmup({ retry: true, afterPresent: afterFirstScreen() }).catch(() => {});
+          void lifecycle.prepareComputer({ retry: true }).catch(() => {});
           return status;
         }
         if (engineReady || (!options?.retry && enginePreferencesReady && preparing)) return status;
@@ -4567,7 +4576,7 @@ else {
         const saved = await settings.get();
         if (onboardingCompleted || status.remote || quitting || saved.serverUrl) return;
         if (!(await settings.hasSavedKeys())) lifecycle.allowEngine();
-        void lifecycle.warmup({ afterPresent: afterFirstScreen() }).catch(() => {});
+        lifecycle.warmup();
       });
       ipcMain.handle('mute:runtime:import', (event) => {
         allowLocalRuntime(event);

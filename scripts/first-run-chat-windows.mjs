@@ -558,9 +558,6 @@ say(`timing start=${elapsed()}s, the app has been launched and the check begins`
 }
 
 let browser;
-// Whether this run already waited for the app's own "Local runtime prepared." line, so the number is
-// reported once and the check never waits twice for the same thing.
-let runtimeWaited = false;
 try {
   browser = await openBrowser({ attachTo: port, outDir, redact, carries });
 } catch (error) {
@@ -650,11 +647,14 @@ try {
   let composerFrom = 'before the runtime';
   const earlyComposer = chatBeforeRuntimeMs > 0 && (await reachComposer(chatBeforeRuntimeMs));
   if (!earlyComposer) {
-    const runtime = await waitForRuntimePrepared();
-    if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
-    runtimeWaited = true;
-    say(`timing runtime-prepared=${elapsed()}s, the app says its runtime is ready`);
-    composerFrom = 'after the runtime';
+    /*
+     * The chat did not open inside its own window, so the walk takes it the long way round. What it
+     * must not do is wait for the runtime first: since 2026-12-30 the private computer is prepared
+     * when a turn finishes or a tool reaches for it, never at launch (desktop/main/startup-gate.mjs),
+     * so a wait here would sit out its deadline on a build that is behaving exactly as designed. The
+     * runtime is waited for after the reply below, which is the turn that asks for it.
+     */
+    say('the chat did not open in its own window, so the walk takes it from the app page');
     browser = await openBrowser({ attachTo: port, outDir, redact, carries });
     // A fresh install opens onboarding before the thread, so the walk presses onward until the
     // Composer is on screen: the same journey the Linux check walks, on the app's own window. The
@@ -714,18 +714,14 @@ try {
   say(`timing composer=${elapsed()}s, the walk reached the composer ${composerFrom}`);
   reached('composer');
   /*
-   * Reaching the chat first is the point of this check, but answering needs the computer behind it:
-   * release-verify #76 reached the composer at 46s, sent the ask, and the app answered with its own
-   * key screen for five minutes because the runtime was not up yet. So the runtime is waited for
-   * here, after the chat's number and before the reply is expected, and its number is printed on
-   * its own line. A run that took the fallback above has already waited and does not wait twice.
+   * The runtime is not waited for here any more. It used to be, because release-verify #76 reached
+   * the composer at 46s and the app answered with its own key screen for five minutes. Since
+   * 2026-12-30 the computer is prepared when a turn finishes or a tool reaches for it, so a wait
+   * before the first message would sit out its deadline against an app that is doing exactly what
+   * it should. The reply below is the turn that asks for it, and the runtime's own number is taken
+   * after it. If a first reply genuinely cannot be answered before the computer lands, that is its
+   * own defect and this check is where it should show up, as a reply that is not an answer.
    */
-  if (earlyComposer && !runtimeWaited) {
-    const runtime = await waitForRuntimePrepared();
-    if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
-    runtimeWaited = true;
-    say(`timing runtime-prepared=${elapsed()}s, the app says its runtime is ready`);
-  }
   if (!(await browser.composer())) {
     /*
      * A packaged page that never mounts says nothing about why. The 0.10.28 run reported only "the
@@ -1246,7 +1242,7 @@ try {
        * because it had no key and its runtime was not up. So the runtime's state is part of the
        * failure, not something the reader has to infer from a missing line.
        */
-      `no assistant reply appeared in the window within ${replyDeadlineMs}ms, and the app's runtime ${runtimeWaited ? 'was reported ready' : 'was never reported ready'}: the page holds ${
+      `no assistant reply appeared in the window within ${replyDeadlineMs}ms, and the app's runtime had not been checked yet: the page holds ${
         now.user ?? '?'
       } of its own messages and ${now.assistant ?? '?'} answers, and says "${now.text ?? 'nothing'}"`,
     );
@@ -1302,14 +1298,13 @@ try {
   /*
    * The runtime is the app's background work, so its number is taken after the reply rather than in
    * front of it. A first run that answers in seconds and prepares its computer in two minutes is two
-   * numbers, and only the first is what a person waits for; a run whose chat never came without the
-   * runtime has already waited for it above and does not wait twice.
+   * numbers, and only the first is what a person waits for. This is the only wait for that line in
+   * the walk: the two that used to sit in front of the reply are gone, because a launch no longer
+   * prepares the computer and neither of them could ever have been satisfied there.
    */
-  if (!runtimeWaited) {
-    const runtime = await waitForRuntimePrepared();
-    if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
-    say(`timing runtime-prepared=${elapsed()}s, the app says its runtime is ready`);
-  }
+  const runtime = await waitForRuntimePrepared();
+  if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
+  say(`timing runtime-prepared=${elapsed()}s, the app says its runtime is ready`);
 
   if (capture) {
     /*

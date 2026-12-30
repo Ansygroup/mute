@@ -34,6 +34,7 @@ const parent = (
   process as NodeJS.Process & {
     parentPort?: {
       on(event: 'message', listener: (event: { data: unknown }) => void): void;
+      postMessage(message: unknown): void;
     };
   }
 ).parentPort;
@@ -46,7 +47,14 @@ const computerEnvironment = [
   'TEMP',
   'TMP',
 ];
-const computer = desktopMode && parent ? createComputerReadiness() : undefined;
+const computer =
+  desktopMode && parent
+    ? createComputerReadiness({
+        // A tool that reaches for the computer before it is ready: the app prepares it then, not at
+        // launch and not while a turn is being answered (desktop/main/startup-gate.mjs).
+        onNeeded: () => parent.postMessage({ type: 'mute-computer-needed' }),
+      })
+    : undefined;
 if (computer && parent) {
   parent.on('message', (event) => {
     const message = event.data as {
