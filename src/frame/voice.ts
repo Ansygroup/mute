@@ -20,14 +20,21 @@ export type VoiceInput = {
   available: boolean;
   /** The status read failed, so this build's hearing is unknown rather than off. */
   statusFailed?: boolean;
-  /** The recogniser is being fetched, and how far the first-use download has come. */
-  preparing?: { progress?: number };
+  /** The recogniser is being fetched, how far along it is, how long that number has stood still,
+   * and whether it has outlasted the time a download should take. */
+  preparing?: { progress?: number; stalledMs?: number; overdue?: boolean };
   /** A recording is open right now. */
   recording: boolean;
   /** A message is on its way to the thread. */
   sending: boolean;
   /** A turn is being worked on right now, so a hold is a stop and not a recording. */
   working: boolean;
+  /**
+   * The frame's last read did not come back, so it cannot tell whether a turn is being worked on.
+   * This is not the same as a turn running, and it is not the same as none: the bar says what it
+   * knows, which is that it does not know yet.
+   */
+  unknown?: boolean;
   /** What went wrong, from the microphone, the session or the send. */
   error?: string;
   /** Text already heard and not yet sent, kept after a failed send. */
@@ -42,16 +49,49 @@ export const voiceUnreachableLine =
 export const voiceNoThreadLine = 'Nothing to talk to at this address.';
 export const voiceUnsentLine = 'It did not send. Hold the circle to say it again.';
 export const voiceWorkingLine = 'Working. Hold the circle to stop it.';
+export const voiceUnknownTurnLine =
+  'Mute did not answer, so the circle cannot tell whether it is working. It asks again when the connection comes back.';
 export const voicePrepareFailedLine =
   'The voice could not be got ready on this machine. The circle stays off until it can.';
 
 /** The one line for a first-use download: what is happening, and that it happens once. */
-export function voicePreparingLine(progress?: number): string {
+export function voicePreparingLine(progress: number): string {
+  const percent = Number.isFinite(progress)
+    ? ` (${Math.max(0, Math.min(100, Math.round(progress)))}%)`
+    : '';
+  return `Getting the voice ready${percent}. This happens once, and the words you say before it is ready cannot be heard.`;
+}
+
+/**
+ * The same download when the engine has not said how far along it is. It says that, because a
+ * line that looks identical with and without a number is how a stopped prepare passed for a busy
+ * one: the sentence promised progress the bar could not see.
+ */
+export const voicePreparingUnreportedLine =
+  'Getting the voice ready. This happens once, and the words you say before it is ready cannot be heard. The download has not said how far along it is.';
+
+/** How long one percentage may stand still before the bar says the download stopped. */
+export const voicePrepareStalledMs = 10_000;
+
+/**
+ * The download that has outlasted the time one should take, while the engine still reports no
+ * number to read. This is the ceiling's sentence and it answers a different question from the
+ * stall line: that one says "this has stopped", this one says "this is slow and still running".
+ * It is only reachable when there is no number, because a download that is reporting progress is
+ * already saying something truer and louder than this line could.
+ */
+export const voicePrepareOverdueLine =
+  'Getting the voice ready. This is taking longer than it should, and it is still going.';
+
+/** The download that stopped advancing: the last number, and that it stopped. */
+export function voicePrepareStalledLine(progress?: number): string {
   const percent =
     typeof progress === 'number' && Number.isFinite(progress)
-      ? ` (${Math.max(0, Math.min(100, Math.round(progress)))}%)`
+      ? ` at ${Math.max(0, Math.min(100, Math.round(progress)))}%`
       : '';
-  return `Getting the voice ready${percent}. This happens once, and the words you say before it is ready cannot be heard.`;
+  return `The voice download stopped${percent} and has not moved for ${Math.round(
+    voicePrepareStalledMs / 1000,
+  )} seconds. Nothing can be heard until it finishes.`;
 }
 
 /** Transcript lines join into one message; a later line never replaces an earlier one. */
@@ -78,11 +118,15 @@ export function voiceHold(input: {
   checked: boolean;
   available: boolean;
   statusFailed?: boolean;
-  preparing?: { progress?: number };
+  preparing?: { progress?: number; stalledMs?: number; overdue?: boolean };
   sending: boolean;
   working: boolean;
+  unknown?: boolean;
 }): VoiceHold {
   if (!input.thread) return 'none';
+  // A turn nobody can see is not a turn to stop, and a circle that cannot reach the server has
+  // nothing to send. Both are said in the line under the circle instead of being acted on.
+  if (input.unknown) return 'none';
   if (input.working) return 'stop';
   if (input.preparing) return 'none';
   if (input.checked && input.available && !input.sending) return 'hear';
@@ -95,9 +139,10 @@ export function voiceCanHold(input: {
   checked: boolean;
   available: boolean;
   statusFailed?: boolean;
-  preparing?: { progress?: number };
+  preparing?: { progress?: number; stalledMs?: number; overdue?: boolean };
   sending: boolean;
   working: boolean;
+  unknown?: boolean;
 }) {
   return voiceHold(input) !== 'none';
 }
@@ -111,12 +156,30 @@ export function voiceSends(text: string): boolean {
 export function voiceHint(input: VoiceInput): { text: string; tone: VoiceTone } {
   if (input.error) return { text: input.error, tone: 'error' };
   if (input.sending) return { text: 'Sending', tone: 'hint' };
+  if (input.unknown) return { text: voiceUnknownTurnLine, tone: 'quiet' };
   if (input.working) return { text: voiceWorkingLine, tone: 'hint' };
   if (!input.thread) return { text: voiceNoThreadLine, tone: 'quiet' };
   if (!input.checked) return { text: voiceCheckingLine, tone: 'quiet' };
   if (input.statusFailed) return { text: voiceUnreachableLine, tone: 'quiet' };
   if (!input.available) return { text: voiceOffLine, tone: 'quiet' };
-  if (input.preparing) return { text: voicePreparingLine(input.preparing.progress), tone: 'hint' };
+  if (input.preparing) {
+    const { progress, stalledMs } = input.preparing;
+    // A download that has stopped advancing is not a wait, and saying so is the whole point of
+    // this line: the bar may only claim work it can see happening. A number is what makes
+    // "stopped advancing" a fact: with no percentage to read, nothing has been seen to stop, and
+    // the honest line is that the engine has not reported one.
+    if (
+      typeof progress === 'number' &&
+      typeof stalledMs === 'number' &&
+      stalledMs >= voicePrepareStalledMs
+    )
+      return { text: voicePrepareStalledLine(progress), tone: 'error' };
+    if (typeof progress === 'number') return { text: voicePreparingLine(progress), tone: 'hint' };
+    // No number to read: past the ceiling the bar stops implying that a number is coming and says
+    // the one thing it does know - this is slow, and it has not stopped.
+    if (input.preparing.overdue) return { text: voicePrepareOverdueLine, tone: 'hint' };
+    return { text: voicePreparingUnreportedLine, tone: 'hint' };
+  }
   if (input.recording) return { text: 'Listening', tone: 'hint' };
   if (voiceSends(input.text)) return { text: voiceUnsentLine, tone: 'error' };
   return { text: 'Hold to talk', tone: 'hint' };

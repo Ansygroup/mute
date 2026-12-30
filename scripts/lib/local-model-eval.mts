@@ -25,13 +25,16 @@ export interface EvalCase {
  * without calling anything.
  */
 export const evalCases: readonly EvalCase[] = [
-  { ask: 'Send Sara a message that I will be ten minutes late.', tool: 'send_message' },
+  { ask: 'Send me the summary here when you have finished.', tool: 'send_message' },
   { ask: 'Remember that my passport expires in March 2028.', tool: 'memory' },
   { ask: 'Remind me every Monday at 8am to send the weekly report.', tool: 'mute' },
   { ask: 'Read the file notes.md in my workspace and summarize it.', tool: 'workspace_read' },
-  { ask: 'What does the pricing page on example.com say?', tool: 'site_read' },
+  {
+    ask: 'Open example.com in the browser and tell me what the pricing page says.',
+    tool: 'browser',
+  },
   { ask: 'Start a task to compare three laptop models and report back.', tool: 'task' },
-  { ask: 'Which of your tools can search my older conversations?', tool: 'mute' },
+  { ask: 'Search my older conversations for what I said about the Lisbon trip.', tool: 'memory' },
   { ask: 'What is 17 times 24?', tool: '' },
 ];
 
@@ -134,6 +137,67 @@ export function judge(
   if (missing.length)
     return { ok: false, returned, problem: `the call is missing ${missing.join(', ')}` };
   return { ok: true, returned };
+}
+
+export interface SetReport {
+  /** What this set is called in the table. */
+  name: string;
+  report: EvalReport;
+}
+
+/**
+ * The same cases, the same endpoint, the same model, once per declaration set.
+ *
+ * One function rather than two runs, because a comparison is only worth reading when everything
+ * except the declarations is held still: same process, same loaded model, same case order.
+ */
+export async function runEvalSets(
+  options: Omit<EvalOptions, 'tools'> & { sets: readonly { name: string; tools: EvalTool[] }[] },
+): Promise<SetReport[]> {
+  const reports: SetReport[] = [];
+  for (const set of options.sets) {
+    reports.push({ name: set.name, report: await runEval({ ...options, tools: set.tools }) });
+  }
+  return reports;
+}
+
+/**
+ * The comparison as text: one row per case, one column per set, and the prompt size of each set
+ * above it, because the size is half of what the table means.
+ */
+export function comparisonTable(reports: readonly SetReport[]): string {
+  const lines: string[] = [];
+  lines.push(
+    reports
+      .map(
+        (entry) =>
+          `${entry.name}: ${entry.report.passed}/${entry.report.total} passed, prompt ${entry.report.promptChars.toLocaleString()} characters, about ${entry.report.promptTokens.toLocaleString()} tokens`,
+      )
+      .join('\n'),
+  );
+  lines.push('');
+  const width = Math.max(
+    ...reports.flatMap((entry) => entry.report.results.map((r) => r.expected.length)),
+  );
+  for (let index = 0; index < (reports[0]?.report.results.length ?? 0); index += 1) {
+    const cells = reports.map((entry) => {
+      const result = entry.report.results[index];
+      if (!result) return `${entry.name}: (no case)`;
+      const verdict = result.ok ? 'ok  ' : 'FAIL';
+      return `${verdict} ${result.ok ? (result.returned ?? 'no tool') : (result.returned ?? result.problem ?? '')}`;
+    });
+    const expected = reports[0].report.results[index].expected.padEnd(width);
+    lines.push(`${expected}  ${cells.join('   |   ')}`);
+  }
+  const says = reports.flatMap((entry) =>
+    entry.report.results
+      .filter((result) => !result.ok && result.said)
+      .map(
+        (result) => `  ${entry.name} ${result.expected} said: ${(result.said ?? '').slice(0, 200)}`,
+      ),
+  );
+  if (says.length) lines.push('', ...says);
+  return lines.join('\n');
 }
 
 export async function runEval(options: EvalOptions): Promise<EvalReport> {

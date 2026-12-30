@@ -574,9 +574,6 @@ export function createModelService(options: {
   }
   // The stored choice, read on every reload so the models page can show it and offer the way off.
   let freeTierChosen = false;
-  // What the model on this computer is doing, as of the last reload: the state read reports it, and
-  // `reload` is where it is asked for, so it lives here rather than inside either function.
-  let localState: LocalModelState | undefined;
   async function reload() {
     const state = await store.read();
     rows = state.connections.map(({ credential: saved, ...row }) => {
@@ -607,7 +604,6 @@ export function createModelService(options: {
     // turn: a 4,000-token window is not enough for Mute's prompt. So an install with no connection of
     // its own chooses it as soon as it is ready, without the owner visiting a settings page.
     const local = options.localModel?.();
-    localState = local;
     const localModel = local?.phase === 'ready' ? local.model : undefined;
     const keyless = freeTierChosen || (localModel !== undefined && rows.length === 0);
     // The free row is a connection like any other, not a replacement for the owner's own. It was
@@ -1737,6 +1733,11 @@ export function createModelService(options: {
     view(): ModelsResponse {
       const unpriced = unpricedPreparationModel();
       const selectionIssue = service.current.issue;
+      const localModel = options.localModel?.();
+      // The road's phase changes on its own, so it is read here instead of from the snapshot
+      // `reload` took. A snapshot is why a machine that cannot run the model reported "setting up"
+      // until the app restarted, and why a download's own number would never move: nothing reloads
+      // the service while a download runs, and a terminal phase never reloads at all.
       return {
         connections: rows.map(
           ({ id, provider, method, label, status, managed, models, keyEnding, issue }) => ({
@@ -1765,7 +1766,7 @@ export function createModelService(options: {
         light: lightModel(),
         ...(unpriced ? { unpricedPreparationModel: unpriced } : {}),
         ...(freeTierChosen ? { freeTier: true } : {}),
-        ...(localState ? { localModel: localState } : {}),
+        ...(localModel ? { localModel } : {}),
       };
     },
     /**

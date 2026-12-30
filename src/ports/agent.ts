@@ -17,6 +17,8 @@ import type { ReplyLanguage } from '../shared/language.ts';
 import type { ModelSelection } from '../shared/models.ts';
 import type { TurnUsage, TurnUsageEvent } from '../shared/turn-usage.ts';
 import type { MemoryBrief } from './memory-recall.ts';
+import type { BatchCall } from '../shared/batch-approval.ts';
+import type { TaskState } from '../shared/task-workspace.ts';
 
 export interface ModelUsageObservation {
   type: 'model_usage';
@@ -214,6 +216,10 @@ export interface RuntimeContext {
   sessionCeiling?: SessionCeiling;
   spendingLimitReached?: { monthlyUsd: number };
   previousFailure?: string;
+  /** The turn that error came from, so a reader can tell a fresh failure from an older one. */
+  previousFailureTurn?: string;
+  /** Why the previous turn stopped, when the runtime recorded a cause: circles is the same call failing in a row. */
+  previousStop?: string;
   /** How many older messages were left out of the history this request carries. */
   historyOmitted?: number;
   withdrawnRequest?: 'stopped' | 'failed';
@@ -230,6 +236,11 @@ export interface RuntimeContext {
     project?: string;
     codeGraph?: boolean;
     projectBrief?: string;
+    /**
+     * Where the work got to, as the task's own folder recorded it before this turn, with the reason
+     * it cannot be trusted when the rows have moved past it.
+     */
+    state?: TaskState & { stale: string | null };
   };
   tasks?: import('../shared/contracts.ts').Task[];
   workspacePath: string;
@@ -374,7 +385,7 @@ export interface RuntimeContext {
 }
 export interface RuntimeResult {
   status: 'succeeded' | 'waiting_credentials' | 'waiting_user';
-  waitingFor?: 'question' | 'approval' | 'credentials';
+  waitingFor?: 'question' | 'approval' | 'credentials' | 'model';
   message?: string;
   replyToMessageId?: string | null;
   answerChoices?: AnswerChoices;
@@ -393,6 +404,13 @@ export interface RuntimeResult {
    * An empty turn is a success. Only the memory path sets it, and only when no text was spoken.
    */
   silent?: boolean;
+  /**
+   * The answer a run that does not speak wrote and could not send. A schedule run has no other way
+   * to reach the owner, so the caller decides whether it is delivered instead of dropped.
+   */
+  droppedFinal?: string;
+  /* How much text a stopped turn wrote and lost, so the drop can be counted without the text. */
+  droppedFinalStopped?: number;
   /**
    * The turn finished without doing the thing: either the reply claimed a completed action with no
    * tool call behind it, or it said the action did not happen. Nothing behind either is confirmed.
@@ -429,7 +447,10 @@ export interface AgentToolMetadata {
 export interface AgentTool extends AgentToolMetadata {
   parallel?: boolean;
   early?: boolean;
-  execute(args: Record<string, unknown>, options?: { nested?: boolean }): Promise<AgentToolResult>;
+  execute(
+    args: Record<string, unknown>,
+    options?: { nested?: boolean; step?: readonly BatchCall[] },
+  ): Promise<AgentToolResult>;
 }
 export interface SkillLibrary {
   catalog: Array<{ name: string; description: string }>;
@@ -535,7 +556,15 @@ export interface AgentSessionOptions extends ExecutionScope {
     name: string,
     params: unknown,
     run: (signal?: AbortSignal) => Promise<AgentToolResult>,
-    options?: { nested?: boolean },
+    options?: {
+      nested?: boolean;
+      /**
+       * Every call the assistant message that asked for this one carries, so a step is decided as a
+       * whole before its first call runs. Absent for a nested call, and for a call started early
+       * while the message was still streaming.
+       */
+      step?: readonly BatchCall[];
+    },
   ): Promise<AgentToolResult>;
   onEvent(event: AgentEvent): void;
   shouldStop(results?: AgentToolOutcome[]): boolean;
@@ -598,6 +627,8 @@ export class ModelRequestError extends Error {
 export class ContextLimitError extends ModelRequestError {}
 export class OutputLimitError extends Error {}
 export class ToolFailureError extends Error {}
+/** The turn kept repeating the same failure and was stopped. Not a provider failure, not a bug. */
+export class RepeatedFailureError extends Error {}
 export class InvalidToolCallsError extends ToolFailureError {}
 export const messageFailures = [
   'invalid_presentation',

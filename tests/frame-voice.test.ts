@@ -10,8 +10,13 @@ import {
   voiceOffLine,
   voicePrepareFailedLine,
   voicePreparingLine,
+  voicePrepareOverdueLine,
+  voicePreparingUnreportedLine,
+  voicePrepareStalledLine,
+  voicePrepareStalledMs,
   voiceUnreachableLine,
   voiceSends,
+  voiceUnknownTurnLine,
   voiceUnsentLine,
   voiceWorkingLine,
 } from '../src/frame/voice.ts';
@@ -152,7 +157,6 @@ test('a status read that did not arrive is not a build that cannot hear', () => 
 });
 
 test('the first-use download says what it is doing, and holds no one', () => {
-  assert.equal(voicePreparingLine(undefined), voicePreparingLine());
   assert.match(voicePreparingLine(42), /\(42%\)/);
   // A percentage outside the range cannot be printed as one.
   assert.match(voicePreparingLine(140), /\(100%\)/);
@@ -190,6 +194,94 @@ test('the first-use download says what it is doing, and holds no one', () => {
   });
 });
 
+test('a download with no number says so instead of borrowing the line with one', () => {
+  // The sentence that carried a percentage and the sentence that carried none were the same
+  // sentence, which is how a prepare that had stopped looked exactly like one that was racing.
+  const unreported = voiceHint({ ...idle, preparing: {} });
+  assert.deepEqual(unreported, { text: voicePreparingUnreportedLine, tone: 'hint' });
+  assert.notEqual(voicePreparingUnreportedLine, voicePreparingLine(0));
+  assert.doesNotMatch(voicePreparingUnreportedLine, /%/);
+});
+
+test('a download past the ceiling says it is slow and still going, and a moving one never gets there', () => {
+  // The ceiling answers a different question from the stall clock: not "has this stopped" but
+  // "has this taken unreasonably long". It must be true either way, so it says both things, and
+  // it is unreachable while a number is being reported - a download that is moving is already
+  // saying something better than this line could.
+  const overdue = voiceHint({ ...idle, preparing: { overdue: true } });
+  assert.deepEqual(overdue, { text: voicePrepareOverdueLine, tone: 'hint' });
+  assert.match(voicePrepareOverdueLine, /taking longer than it should/);
+  assert.match(voicePrepareOverdueLine, /still going/);
+  assert.doesNotMatch(voicePrepareOverdueLine, /stopped/);
+  const moving = voiceHint({ ...idle, preparing: { progress: 62, stalledMs: 0, overdue: true } });
+  assert.deepEqual(moving, { text: voicePreparingLine(62), tone: 'hint' });
+});
+
+test('a download with no number is never reported as stopped, however long it has been quiet', () => {
+  // The stall sentence is a claim about a number: "has not moved" needs something that could have
+  // moved. With no percentage to read, the clock says only that the engine has not reported one,
+  // and the honest line for that is the unreported one - at ten seconds, at a minute, at any
+  // duration. Found by the review gate at ca54201.
+  const quiet = voiceHint({ ...idle, preparing: { stalledMs: 20_000 } });
+  assert.deepEqual(quiet, { text: voicePreparingUnreportedLine, tone: 'hint' });
+  const veryQuiet = voiceHint({ ...idle, preparing: { stalledMs: 600_000 } });
+  assert.deepEqual(veryQuiet, { text: voicePreparingUnreportedLine, tone: 'hint' });
+  assert.doesNotMatch(quiet.text, /stopped|not moved/);
+});
+
+test('a download that has not moved for ten seconds says the number and says it stopped', () => {
+  const moving = voiceHint({ ...idle, preparing: { progress: 43, stalledMs: 0 } });
+  assert.deepEqual(moving, { text: voicePreparingLine(43), tone: 'hint' });
+  const nearly = voiceHint({
+    ...idle,
+    preparing: { progress: 43, stalledMs: voicePrepareStalledMs - 1 },
+  });
+  assert.deepEqual(nearly, { text: voicePreparingLine(43), tone: 'hint' });
+  const stopped = voiceHint({
+    ...idle,
+    preparing: { progress: 43, stalledMs: voicePrepareStalledMs },
+  });
+  assert.deepEqual(stopped, { text: voicePrepareStalledLine(43), tone: 'error' });
+  assert.match(stopped.text, /43%/);
+  assert.match(stopped.text, /stopped/);
+  assert.match(stopped.text, /10 seconds/);
+  // A stalled download is not an invitation: a hold would record words nothing can read.
+  assert.equal(
+    voiceHold({
+      thread: true,
+      checked: true,
+      available: true,
+      preparing: { progress: 43, stalledMs: voicePrepareStalledMs },
+      sending: false,
+      working: false,
+    }),
+    'none',
+  );
+});
+
 test('a voice that could not be prepared says so in one line', () => {
   assert.match(voicePrepareFailedLine, /could not be got ready/);
+});
+
+/*
+ * A read that did not come back is not a turn running. The bar drew "Working" from a snapshot it
+ * could not refresh, and offered a stop for a turn it could not see. It says what it knows instead.
+ */
+test('a bar that could not read the turn says so, and offers no stop', () => {
+  assert.deepEqual(voiceHint({ ...idle, unknown: true }), {
+    text: voiceUnknownTurnLine,
+    tone: 'quiet',
+  });
+  assert.equal(voiceHold({ ...idle, unknown: true }), 'none');
+  // Even with a running turn in the last snapshot: the snapshot is what could not be refreshed.
+  assert.equal(voiceHint({ ...idle, unknown: true, working: true }).text, voiceUnknownTurnLine);
+  assert.equal(voiceHold({ ...idle, unknown: true, working: true }), 'none');
+});
+
+test('a bar that read the turn says Working and offers the stop, as before', () => {
+  assert.deepEqual(voiceHint({ ...idle, working: true }), {
+    text: voiceWorkingLine,
+    tone: 'hint',
+  });
+  assert.equal(voiceHold({ ...idle, working: true }), 'stop');
 });

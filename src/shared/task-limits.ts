@@ -33,13 +33,21 @@ export function taskLimits(
   return limits;
 }
 
-export function sandboxEnvironment(limits: TaskLimits): Record<string, string> {
-  const environment: Record<string, string> = {};
-  if (limits.paths) environment.MUTE_SANDBOX_PATHS = limits.paths.join(':');
-  environment.MUTE_SANDBOX_NETWORK = limits.network ? '1' : '0';
-  if (limits.seconds !== undefined) environment.MUTE_SANDBOX_SECONDS = String(limits.seconds);
-  return environment;
-}
+/*
+ * There is deliberately no sandboxEnvironment here any more.
+ *
+ * This module's caller is the shared container - the compose install, where MUTE_TASK_CONTAINERS is
+ * off and a task runs in the server's own container. It used to stamp MUTE_SANDBOX_NETWORK,
+ * MUTE_SANDBOX_PATHS and MUTE_SANDBOX_SECONDS into that container's environment. The only reader of
+ * those names is src/server/sandbox/sandbox-run.sh, a bwrap fixture that nothing calls and no image
+ * installs, so on the compose path the limit was a value a command could look at rather than a
+ * boundary it ran inside - and a limit that is advertised and not enforced is worse than no limit,
+ * because the next person to read the environment believes the task is confined.
+ *
+ * The per-task container keeps its copy of the same names (container-per-task.ts), where they are
+ * documentation of a boundary that is real: the Docker flag at that file's --network argument.
+ * Removing them there would lose a reader-facing description and gain nothing.
+ */
 
 export interface TaskSandbox {
   environment: Record<string, string>;
@@ -51,10 +59,11 @@ export function taskSandbox(
   options: { paths?: string[]; seconds?: number } = {},
 ): TaskSandbox {
   const limits = taskLimits(tools, options);
-  const environment = sandboxEnvironment(limits);
+  // The timeout is enforced by the runtime that calls this, so it stays. The environment does not
+  // carry the sandbox names; see the note above.
   return limits.seconds === undefined
-    ? { environment }
-    : { environment, timeoutMs: limits.seconds * 1000 };
+    ? { environment: {} }
+    : { environment: {}, timeoutMs: limits.seconds * 1000 };
 }
 
 export function cappedTimeout(

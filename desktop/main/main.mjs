@@ -22,8 +22,14 @@ import {
   utilityProcess,
 } from 'electron';
 import { createEngineLog } from './engine-log.mjs';
-import { pastWelcome, shouldOpenChatWindow } from './startup-gate.mjs';
+import {
+  pastWelcome,
+  shouldOpenChatWindow,
+  waitForFirstScreen,
+  welcomeTransferStep,
+} from './startup-gate.mjs';
 import { spawn } from 'node:child_process';
+import { watchEventLoop } from './event-loop-watch.mjs';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import {
@@ -108,6 +114,14 @@ import {
 } from './flatpak-update.mjs';
 import { clearInstalledWindowsUpdates, startWindowsInstall } from './windows-update.mjs';
 import { appOpenPath } from './app-links.mjs';
+import {
+  RENDER_TICK_MS,
+  rearmAfterBlock,
+  renderFailureMessage,
+  renderVerdict,
+  startupRecordLine,
+  tickCanJudge,
+} from './render-deadline.mjs';
 import { trustSystemCertificates } from './system-certificates.mjs';
 import {
   launchedInBackground,
@@ -118,6 +132,7 @@ import {
 } from './login-item.mjs';
 import { createStartupFeedbackClient } from './feedback-client.mjs';
 import { createSystemAwake } from './system-awake.mjs';
+import { STARTUP_LOG_CAP_BYTES, rotatedStartupLog } from './startup-log.mjs';
 
 trustSystemCertificates();
 
@@ -302,6 +317,61 @@ let welcomeNavigation = false;
 let transferringWelcome;
 let welcomeTransferError;
 let engineReady = false;
+// The app's own record that the background service answered: what the render deadline follows.
+let engineListening = false;
+/*
+ * The app's own record that the chat window has presented, which is what the private computer waits
+ * for. Preparing that computer on a fresh profile gunzips a 3 GB guest archive and hands it to
+ * `wsl --import`, and issue 1608 is the run where that work began before the chat window could
+ * present and starved the loop the window needed: the setup window was up, asked for warmup, and the
+ * chat window behind it was called late. It resolves on the chat window presenting, on that window
+ * failing, or after the bound below, so a machine whose window never presents still gets a computer.
+ */
+let firstChatWindowPresented;
+const chatWindowPresented = new Promise((resolve) => {
+  firstChatWindowPresented = resolve;
+});
+// The person asking for the app: pressing Get started. On a fresh profile this is the only first
+// screen that can happen before the chat window, because the window itself waits for the handoff
+// that the press begins.
+let firstAskForApp;
+const askedForApp = new Promise((resolve) => {
+  firstAskForApp = resolve;
+});
+const PRESENT_BEFORE_COMPUTER_MS = 120_000;
+let presentedForComputer;
+function afterFirstScreen() {
+  if (presentedForComputer) return presentedForComputer;
+  presentedForComputer = new Promise((resolve) => {
+    let settled = false;
+    const done = (reason) => {
+      if (settled) return;
+      settled = true;
+      /*
+       * A first-run log has to say which path it took: the computer starting behind an open window is
+       * the design, and the computer starting with no window at all is the fallback. Without this line
+       * the two are the same log, and the next person reading a first-run failure cannot tell them
+       * apart. The normal path writes nothing, because it is the normal path.
+       */
+      if (reason !== 'opened')
+        void writeDiagnostic(
+          reason === 'asked'
+            ? 'Preparing the local runtime because the person asked for the app, before any chat window presented.'
+            : reason === 'timeout'
+              ? `Preparing the local runtime without a window: ${PRESENT_BEFORE_COMPUTER_MS / 1000}s passed after the background service answered and no chat window presented.`
+              : 'Preparing the local runtime after the chat window failed to present.',
+          { event: 'computer_first_screen', reason },
+        ).catch(() => {});
+      resolve(reason);
+    };
+    void waitForFirstScreen({
+      chatWindowPresented,
+      askedForApp,
+      timeoutMs: PRESENT_BEFORE_COMPUTER_MS,
+    }).then(done);
+  });
+  return presentedForComputer;
+}
 let computerState;
 let enginePreferencesReady = false;
 let preparing;
@@ -375,6 +445,29 @@ let status = {
     needsRuntimeArchive: false,
   },
 };
+
+// The loop is watched from here, where the app's own phase is available to name in the record. A gap
+// means the window did not repaint and clicks did not land while it lasted, which looks like a hang to
+// the person in front of it and looks like nothing in the log. The line names the length and the phase
+// the gap started in, because the phase is what says which call was running. Shutdown diagnostics go
+// to startup.log, not stderr, so an empty stderr is not silence - two attributions went wrong on that
+// reading in one night.
+watchEventLoop({
+  onGap: ({ lateMs, phase, stage, runtime }) => {
+    void writeDiagnostic(
+      `The main process was blocked for ${(lateMs / 1000).toFixed(1)}s, so the window could not repaint ` +
+        `or take a click. phase=${phase} stage=${stage} runtime=${runtime}.`,
+      { event: 'event_loop_gap', ms: lateMs },
+    ).catch(() => {});
+  },
+  describe: () => ({
+    phase: status?.phase ?? 'unknown',
+    stage: status?.stage ?? 'unknown',
+    // Which step of the private computer was running, because that is the work that blocks on a
+    // fresh profile and a duration alone named nothing: issue 1608 asked for the operation.
+    runtime: status?.runtime?.phase ?? 'unknown',
+  }),
+});
 const { environmentSecrets } = await import(
   pathToFileURL(join(engineRoot, 'src/shared/environment-secrets.mjs')).href
 );
@@ -476,7 +569,20 @@ const lifecycle = createDesktopLifecycle({
         fetch: chromiumFetch,
         signal,
         onStatus: (value) => {
-          step = typeof value === 'string' ? value : value?.message;
+          const message = typeof value === 'string' ? value : value?.message;
+          /*
+           * Where a first run spends its minutes was not in the log at all: the runtime wrote a start
+           * line and an end line and nothing between them, so a 108-second preparation could only be
+           * guessed at. One line per change of the app's own sentence, with the elapsed milliseconds,
+           * makes the split readable and cannot be wrong about what it names.
+           */
+          if (typeof message === 'string' && message && message !== step) {
+            step = message;
+            void writeDiagnostic(
+              `Local runtime step. ${diagnosticFields({ ms: Date.now() - started, message })}`,
+              { event: 'runtime_step', durationMs: Date.now() - started },
+            ).catch(() => {});
+          }
           onStatus(value);
         },
         database,
@@ -736,7 +842,17 @@ async function readDesktopSettings() {
   return {
     ...(remoteConnection ? { onboardingPreferenceStep: 'complete' } : await settings.get()),
     ...publicPreferences(),
+    // A usage row asks permission to send something. When this build has no destination there is
+    // nothing to send, so the window is not told to show it: a permission with nothing behind it
+    // reads as a claim that data is going somewhere.
+    usageDestination: await usageDestinationAvailable(),
   };
+}
+
+async function usageDestinationAvailable() {
+  if (!posthogConfig.configured) return false;
+  const analytics = await analyticsConfiguration().catch(() => null);
+  return Boolean(analytics?.enabled && analytics.distinctId);
 }
 
 function windowsTitleBar(dark) {
@@ -1003,9 +1119,11 @@ function writeDiagnostic(value, details) {
     const directory = join(profileRoot, 'logs');
     const path = join(directory, 'startup.log');
     await mkdir(directory, { recursive: true, mode: 0o700 });
-    if ((await stat(path).catch(() => undefined))?.size > 64 * 1024) {
-      const newest = (await readFile(path)).subarray(-32 * 1024);
-      await writeFile(path, newest.subarray(newest.indexOf(10) + 1), { mode: 0o600 });
+    // Bounded, and bounded without losing the prologue: the first lines of this file are the start
+    // record and the runtime preparation, which is what a cold-start number is made of, and keeping
+    // only the newest half threw them away on exactly the long runs a benchmark reads.
+    if ((await stat(path).catch(() => undefined))?.size > STARTUP_LOG_CAP_BYTES) {
+      await writeFile(path, rotatedStartupLog(await readFile(path, 'utf8')), { mode: 0o600 });
     }
     const home = homedir() || '<home>';
     const line = bounded(value, 256 * 1024)
@@ -1234,17 +1352,48 @@ function protectWindow(window, origin) {
 }
 
 function waitForRenderer(window, present, failed) {
-  const timeout = setTimeout(
-    () => failed(new Error('the renderer did not present within 30 seconds')),
-    30_000,
-  );
-  timeout.unref?.();
+  // The deadline follows the app's own startup record rather than the clock on the wall: see
+  // render-deadline.mjs for the run that made a flat 30 seconds take the first screen away from a
+  // machine that was slow rather than broken.
+  let openedAt = Date.now();
+  let listeningAt;
+  let dueAt = openedAt + RENDER_TICK_MS;
+  const timer = setInterval(() => {
+    const now = Date.now();
+    if (!tickCanJudge({ now, dueAt })) {
+      /*
+       * The loop was blocked, so this tick cannot tell a window that was slow from one nobody could
+       * have seen present: the callback that records a present was queued behind the same block. So
+       * it re-arms from here rather than failing on a measurement taken while it was not running.
+       */
+      const blockedMs = now - dueAt;
+      ({ openedAt, listeningAt } = rearmAfterBlock({ openedAt, listeningAt, blockedMs }));
+      dueAt = now + RENDER_TICK_MS;
+      void writeDiagnostic(
+        `The window deadline moved by ${(blockedMs / 1000).toFixed(1)}s because the main process was blocked for it.`,
+        { event: 'render_deadline_rearmed', ms: blockedMs },
+      ).catch(() => {});
+      return;
+    }
+    dueAt = now + RENDER_TICK_MS;
+    if (engineListening && listeningAt === undefined) listeningAt = now;
+    const verdict = renderVerdict({
+      listened: engineListening,
+      listeningAt,
+      openedAt,
+      now,
+    });
+    if (verdict.verdict !== 'fail') return;
+    clearInterval(timer);
+    failed(new Error(renderFailureMessage(verdict)), { listened: verdict.listened });
+  }, 1_000);
+  timer.unref?.();
   pendingRenderers.set(window, () => {
-    clearTimeout(timeout);
+    clearInterval(timer);
     present();
   });
   window.once('closed', () => {
-    clearTimeout(timeout);
+    clearInterval(timer);
     pendingRenderers.delete(window);
   });
 }
@@ -1462,6 +1611,25 @@ async function showEngine({ focus = true } = {}) {
   if (process.platform === 'win32') overlayWindows.add(engineWindow);
   protectWindow(engineWindow, engineOrigin);
   const window = engineWindow;
+  /*
+   * The gate above is supposed to make this window impossible before the engine is ready, and a
+   * release run on 2026-12-24 opened one thirty-five seconds before `Local runtime prepared.`, so
+   * either the gate's inputs were not what the gate assumes or a path reached here without it. The
+   * four inputs and the caller are written here because they are the only facts that tell those two
+   * apart, and neither is visible after the fact: `engineReady` is a mutable flag, and every caller
+   * of showEngine() looks the same in a stack once it is gone.
+   */
+  void writeDiagnostic(
+    `Chat window created. ${diagnosticFields({
+      ms: Math.round(performance.now()),
+      enginePreferencesReady,
+      hasOrigin: Boolean(engineOrigin),
+      engineReady,
+      pastWelcome: pastWelcome({ onboardingCompleted, welcomePassed }),
+      from: new Error().stack?.split('\n')[2]?.trim().slice(0, 160),
+    })}`,
+    { event: 'chat_window_created' },
+  ).catch(() => {});
   window.webContents.on('render-process-gone', (_event, details) => {
     if (quitting || window.isDestroyed() || details.reason === 'clean-exit') return;
     void writeDiagnostic(
@@ -1471,18 +1639,27 @@ async function showEngine({ focus = true } = {}) {
     update({ windowError: 'Mute’s window stopped unexpectedly. Try again or report the bug.' });
     void showSettings('general', true);
   });
-  const failed = (cause) => {
+  const failed = (cause, detail) => {
     if (quitting || window.isDestroyed() || !pendingRenderers.has(window)) return;
+    firstChatWindowPresented('failed');
     // The person sees a recovery screen, so the reason has to survive somewhere a run can read:
     // the startup log is what tells "still opening" from "could not open" after the fact.
-    void writeDiagnostic(
-      `Chat window did not open: ${cause instanceof Error ? cause.message : 'the window closed before it presented'}.`,
-      { event: 'chat_window_failed' },
-    ).catch(() => {});
+    const reason = cause instanceof Error ? cause.message : 'the window closed before it presented';
+    void writeDiagnostic(startupRecordLine(reason), {
+      event: 'chat_window_failed',
+      listened: detail?.listened === true,
+    }).catch(() => {});
     welcomeNavigation ||= initialWelcome;
     replayingProductOnboarding ||= initialReplay;
     window.destroy();
-    update({ windowError: 'Mute could not open. Try again.' });
+    // Try again is the only control on the overlay, and when the service has not answered it is the
+    // one thing that cannot help. Say which of the two happened and what does help.
+    update({
+      windowError:
+        detail?.listened === true
+          ? "Mute's window did not finish loading. Quit Mute and open it again; Try again reloads the same window."
+          : "Mute's background service is still starting, so the window has nothing to show yet. It opens when the service answers; if this message stays, quit Mute and open it again.",
+    });
     if (!setupWindow && (!previousSetup || engineFocusRequested))
       void showSettings('general', true);
   };
@@ -1490,6 +1667,7 @@ async function showEngine({ focus = true } = {}) {
     window,
     () => {
       if (quitting || window.isDestroyed()) return;
+      firstChatWindowPresented('opened');
       void writeDiagnostic('Chat window opened.', { event: 'chat_window_opened' }).catch(() => {});
       const startup = setupWindow;
       if (startup && !startup.isDestroyed()) {
@@ -2398,6 +2576,7 @@ async function stopEngine() {
   stayAwake(false);
   enginePreferencesReady = false;
   engineReady = false;
+  engineListening = false;
   stopNotifications?.();
   stopNotifications = undefined;
   unreadBadge?.stop();
@@ -2432,11 +2611,25 @@ async function stopEngine() {
 
 async function transferWelcome() {
   if (transferringWelcome) return transferringWelcome;
-  if (!enginePreferencesReady || quitting) return;
+  if (quitting) return;
   transferringWelcome = (async () => {
-    if (onboardingCompleted || welcomePassed) return;
-    const saved = await settings.get();
-    if (!saved.welcome?.continued) return;
+    const saved = await settings.get().catch(() => undefined);
+    const step = welcomeTransferStep({
+      enginePreferencesReady,
+      onboardingCompleted,
+      welcomePassed,
+      welcomeContinued: Boolean(saved?.welcome?.continued),
+    });
+    // Behind the request log, not in the person's face: a first install that dead-ends has to say
+    // which of the three answers it gave, or the next run can only report the screen it ended on.
+    if (process.env.MUTE_REQUEST_LOG === 'on')
+      console.log(
+        `[welcome] transfer step=${step} enginePreferencesReady=${enginePreferencesReady} ` +
+          `onboardingCompleted=${onboardingCompleted} welcomePassed=${welcomePassed} ` +
+          `continued=${Boolean(saved?.welcome?.continued)}`,
+      );
+    if (step !== 'transfer') return;
+    if (!saved) return;
     if (!saved.welcome.acknowledged) {
       const response = await engineRequest('/api/account', {
         method: 'PATCH',
@@ -2535,6 +2728,11 @@ async function saveRendererSettings(event, value) {
   }
   if (value.welcome?.usageData === false) deferAppOpening();
   if (value.welcome?.continued === false) captureStartupPath('local');
+  // The other half of the same race: if the engine finished preparing before this choice reached
+  // disk, the engine's own path already asked and got `wait`. The save asks again, so both orders
+  // end in the chat instead of only the one where the save happens to arrive first.
+  if (value.welcome?.continued === true && !onboardingCompleted && !welcomePassed)
+    void transferWelcome().catch(() => {});
   if (onboardingCompleted) nativePreferencesPending = false;
   const confirmNotifications = value.notifications === true && !preferences.notifications;
   applyPreferences(saved);
@@ -3227,7 +3425,8 @@ async function quitApp() {
     ]);
     if (installed) return;
     await writeDiagnostic(
-      `The update did not finish installing within ${quitInstallDeadlineMs} ms. Mute is quitting anyway.`,
+      `The update did not finish installing within ${quitInstallDeadlineMs} ms. The step was: ${quitStep}. ` +
+        'Mute is quitting anyway.',
     ).catch(() => {});
     app.exit();
     return;
@@ -3235,27 +3434,61 @@ async function quitApp() {
   await quit(() => app.exit());
 }
 
+// The whole chain has one bound, because every await inside it was unbounded: the engine stop, the
+// database flush and the chat cursor flush run in sequence, and finishQuit can fall into a dialog
+// nobody is there to answer. Thirty seconds is generous for a quit that works - these steps take
+// milliseconds on an idle machine, and the Windows check allows 35 - and short enough that a window
+// that will not close becomes an exit rather than a wait. The line names the last step entered, so
+// the next run says which await held it instead of only saying that one did.
+const QUIT_DEADLINE_MS = 30_000;
+let quitStep = 'not started';
+
+function boundQuit() {
+  const timer = setTimeout(() => {
+    void (async () => {
+      await writeDiagnostic(
+        `Mute did not finish shutting down within ${QUIT_DEADLINE_MS / 1000}s. ` +
+          `The step that did not return was: ${quitStep}. Exiting anyway.`,
+      ).catch(() => {});
+      app.exit();
+    })();
+  }, QUIT_DEADLINE_MS);
+  return () => clearTimeout(timer);
+}
+
 async function quit(complete, failure = 'Mute could not finish shutting down.', update = false) {
   quitting = true;
-  void writeDiagnostic(`Mute is quitting. reason=${quitReason}`).catch(() => {});
-  startupFeedback.close();
-  stayAwake(false);
-  systemAwake?.close();
-  await persistCurrentZoomFactor().catch(
-    (error) => void writeDiagnostic(error.message).catch(() => {}),
-  );
-  await zoomPersistence;
-  stopWakeMonitor?.();
-  stopUpdateChecks?.();
-  const stoppingUpdates = updates?.dispose();
-  updateReadinessNotice();
-  stopNotifications?.();
-  unreadBadge?.stop();
-  unreadBadge = undefined;
-  for (const notification of displayedNotifications) notification.close();
-  await stoppingUpdates;
-  await chatReadCursors.flush().catch(() => {});
-  await finishQuit(complete, failure, update);
+  const release = boundQuit();
+  try {
+    quitStep = 'the quit diagnostic';
+    void writeDiagnostic(`Mute is quitting. reason=${quitReason}`).catch(() => {});
+    quitStep = 'closing the startup feedback';
+    startupFeedback.close();
+    stayAwake(false);
+    systemAwake?.close();
+    quitStep = 'persisting the zoom factor';
+    await persistCurrentZoomFactor().catch(
+      (error) => void writeDiagnostic(error.message).catch(() => {}),
+    );
+    quitStep = 'the zoom factor write';
+    await zoomPersistence;
+    stopWakeMonitor?.();
+    stopUpdateChecks?.();
+    quitStep = 'disposing the updater';
+    const stoppingUpdates = updates?.dispose();
+    updateReadinessNotice();
+    stopNotifications?.();
+    unreadBadge?.stop();
+    unreadBadge = undefined;
+    for (const notification of displayedNotifications) notification.close();
+    await stoppingUpdates;
+    quitStep = 'flushing the chat read cursors';
+    await chatReadCursors.flush().catch(() => {});
+    quitStep = 'finishing the quit';
+    await finishQuit(complete, failure, update);
+  } finally {
+    release();
+  }
 }
 
 async function removeAllData() {
@@ -3291,14 +3524,20 @@ async function finishQuit(complete, failure, update = false) {
   while (true) {
     let installing = false;
     try {
+      quitStep = 'disposing the artifact files';
       await disposeArtifactFiles?.();
+      quitStep = 'closing the lifecycle';
       await lifecycle.close();
       installing = update;
+      quitStep = installing ? 'installing the update' : 'exiting the app';
       await complete();
       return;
     } catch (error) {
       const detail = updateFailureDetails(error);
       await writeDiagnostic(detail).catch(() => {});
+      // A dialog with nobody to answer it is what held the process: the deadline above now names
+      // this step, and the retry loop below is bounded by it like everything else here.
+      quitStep = `asking what to do after: ${detail}`;
       const { response } = await dialog.showMessageBox({
         type: 'warning',
         message: installing ? 'Mute could not install the update.' : failure,
@@ -3500,6 +3739,7 @@ async function startEngine({ database, signal }) {
     engineBound = false;
     authToken = '';
     engineReady = false;
+    engineListening = false;
     update({ engineReady: false });
     if (status.phase !== 'updating') {
       void persistCurrentZoomFactor().catch(
@@ -3534,6 +3774,7 @@ async function startEngine({ database, signal }) {
       lastHealthStatus = response.status;
       if (response.ok && (await response.json()).ok === true) {
         ready = true;
+        engineListening = true;
         break;
       }
       lastFailure = response.ok ? 'unexpected response' : `HTTP ${response.status}`;
@@ -3617,7 +3858,16 @@ async function prepare(options = {}) {
       needsRuntimeArchive: false,
       needsStorage: false,
     });
-    await lifecycle.start({ retry: options?.retry === true });
+    await lifecycle.start({
+      retry: options?.retry === true,
+      /*
+       * The private computer is prepared behind the first screen, not in front of it. On a fresh
+       * profile that work gunzips a 3 GB guest archive and hands it to `wsl --import`; started before
+       * the chat window can present it competes with the window on the same machine, which is what
+       * issue 1608 recorded. Bounded, so a window that never presents still gets a computer.
+       */
+      afterPresent: afterFirstScreen(),
+    });
     return status;
   })()
     .catch((error) => {
@@ -3645,6 +3895,7 @@ async function prepare(options = {}) {
         details: startupErrorDetails(error),
         needsRuntimeArchive: error.code === 'RUNTIME_ARCHIVE_REQUIRED',
         needsWsl: error.code === 'MUTE_WSL_REQUIRED',
+        needsKvm: error.code === 'MUTE_KVM_UNAVAILABLE',
         needsStorage: error.code === 'MUTE_COMPUTER_STORAGE_FULL',
         needsServerConnection: error.code === 'MUTE_SERVER_TOKEN_UNAVAILABLE',
       });
@@ -4294,6 +4545,9 @@ else {
       ipcMain.handle('mute:prepare', async (event, options) => {
         if (!isSetup(event) && !isEngine(event)) throw new Error('This action is unavailable.');
         if (isEngine(event) && remoteConnection) throw new Error('Local setup is unavailable.');
+        // Get started is the person asking for the app, so the computer starts here rather than
+        // waiting for a chat window that cannot exist until this press has been recorded.
+        firstAskForApp?.('asked');
         if (options?.retry === true && !enginePreferencesReady) welcomeTransferError = undefined;
         if (options?.retry === true) pendingFeedback = false;
         await transferWelcome();
@@ -4302,7 +4556,7 @@ else {
           if (enginePreferencesReady && status.runtime.phase !== 'error') return status;
         }
         if (engineReady && options?.retry === true && status.runtime.phase === 'error') {
-          void lifecycle.warmup({ retry: true }).catch(() => {});
+          void lifecycle.warmup({ retry: true, afterPresent: afterFirstScreen() }).catch(() => {});
           return status;
         }
         if (engineReady || (!options?.retry && enginePreferencesReady && preparing)) return status;
@@ -4313,7 +4567,7 @@ else {
         const saved = await settings.get();
         if (onboardingCompleted || status.remote || quitting || saved.serverUrl) return;
         if (!(await settings.hasSavedKeys())) lifecycle.allowEngine();
-        void lifecycle.warmup().catch(() => {});
+        void lifecycle.warmup({ afterPresent: afterFirstScreen() }).catch(() => {});
       });
       ipcMain.handle('mute:runtime:import', (event) => {
         allowLocalRuntime(event);

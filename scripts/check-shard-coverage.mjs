@@ -21,13 +21,19 @@ import { join } from 'node:path';
 /** What a shard's TAP file says it did. */
 export function readShard(directory) {
   const tap = join(directory, 'test-results.tap');
-  if (!existsSync(tap)) return { shard: null, state: 'missing', tests: 0, reason: '' };
+  if (!existsSync(tap))
+    return { shard: null, state: 'missing', tests: 0, planned: undefined, reason: '' };
   const text = readFileSync(tap, 'utf8');
   const count = /^# tests (\d+)$/m.exec(text);
   const skip = /^1\.\.0 # SKIP(?: (.*))?$/m.exec(text);
-  if (skip) return { state: 'nothing', tests: 0, reason: (skip[1] ?? '').trim() };
-  if (count) return { state: 'ran', tests: Number(count[1]), reason: '' };
-  return { state: 'unreadable', tests: 0, reason: '' };
+  // The plan line is how many tests the file list announced. It is read because a count on its own
+  // cannot say whether the run finished: a shard that planned forty and reported three looks like a
+  // pass to every check that only asks for a number above zero.
+  const plan = /^1\.\.(\d+)\s*$/m.exec(text);
+  const planned = plan ? Number(plan[1]) : undefined;
+  if (skip) return { state: 'nothing', tests: 0, planned, reason: (skip[1] ?? '').trim() };
+  if (count) return { state: 'ran', tests: Number(count[1]), planned, reason: '' };
+  return { state: 'unreadable', tests: 0, planned, reason: '' };
 }
 
 /**
@@ -58,7 +64,16 @@ export function coverage(artifacts, shards, mode) {
         );
       else summary.push(`${name}: nothing selected (${result.reason || 'no reason given'})`);
     } else if (result.tests === 0) problems.push(`${name} reported zero tests`);
-    else summary.push(`${name}: ${result.tests} tests`);
+    else if (result.planned !== undefined && result.tests < result.planned)
+      problems.push(
+        `${name} planned ${result.planned} tests and reported ${result.tests}: the run stopped early`,
+      );
+    else
+      summary.push(
+        result.planned === undefined
+          ? `${name}: ${result.tests} tests`
+          : `${name}: ${result.tests} of ${result.planned} planned`,
+      );
   }
   return { ok: problems.length === 0, problems, summary };
 }

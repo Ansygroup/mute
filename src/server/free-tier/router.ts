@@ -107,6 +107,12 @@ export interface KeyState {
   tokenDayStart: number;
   tokenDayCount: number;
   cooldownUntil: number;
+  /**
+   * The moment the provider itself said it would be back, when it said one. `cooldownUntil` also
+   * holds our own defaults, which are a guess about a window nobody named, so a sentence may only
+   * quote a wait from here: "about five minutes" invented is the same defect in better words.
+   */
+  reportedUntil?: number;
   lastStatus?: number;
   lastReason?: FailureReason;
 }
@@ -326,8 +332,14 @@ export interface PickOptions {
  */
 export function requestFit(
   provider: FreeProvider,
-  size: { tokens: number; chars: number },
+  size: { tokens: number; chars: number; unreadable?: string },
 ): string | undefined {
+  /*
+   * A size the counter could not read is not a size of zero: zero fits every road, which would send
+   * a request nobody measured to the road that can take the least. It is reported as not fitting,
+   * and the reason says the reading failed rather than that the request is too big.
+   */
+  if (size.unreadable) return `the request's size could not be read (${size.unreadable})`;
   if (provider.requestChars && size.chars > provider.requestChars)
     return `request is ${size.chars} characters, ${provider.name} takes ${provider.requestChars}`;
   if (provider.tokensPerMinute && size.tokens > provider.tokensPerMinute)
@@ -337,9 +349,85 @@ export function requestFit(
   return undefined;
 }
 
-/** The request size the fit is measured against: characters as sent, tokens at four characters each. */
-export function requestSize(raw: string) {
-  return { chars: raw.length, tokens: Math.ceil(raw.length / 4) };
+/**
+ * The roads that refused this request on its length alone, which is the only one of the three fit
+ * reasons a size sentence may name. A request every road refused on a token budget is not a request
+ * that is too long, and telling its author "the free road takes 27 characters" would state a cause
+ * that did not fire. One filter, used by the sentence in the gateway and by the mixed case in the
+ * router, so the two cannot drift into disagreeing about what too big means.
+ */
+export function sizeRefused(
+  chain: readonly FreeProvider[],
+  size: { chars: number },
+): FreeProvider[] {
+  return chain.filter((provider) => provider.requestChars && size.chars > provider.requestChars);
+}
+
+/**
+ * What a request asks a road to carry, in the two quantities the two kinds of ceiling describe.
+ *
+ * `chars` is the message text, because that is what every `requestChars` was measured on: the
+ * smallest body this endpoint can accept is 62 characters with the message "hi" while the keyless
+ * road's ceiling is 27, and comparing the envelope to that number refused every request for a size
+ * no road had refused.
+ *
+ * `tokens` is everything the road is handed, tools included, because a token budget is about what
+ * the road processes and the tools are part of what it processes. A tools array invisible to the
+ * estimate is a request that fits a day ceiling it cannot actually fit.
+ *
+ * `unreadable` is set when the shape cannot be read at all. A size nobody could read is not a size
+ * of zero: zero fits every road, and a gate that cannot see must not report that it saw nothing.
+ */
+export type RequestSize = {
+  chars: number;
+  tokens: number;
+  unreadable?: string;
+};
+
+export function requestSize(body: unknown): RequestSize {
+  const text = carriedText(body);
+  if (typeof text !== 'string') return { chars: 0, tokens: 0, unreadable: text.reason };
+  const tools = toolChars(body);
+  return { chars: text.length, tokens: Math.ceil((text.length + tools) / 4) };
+}
+
+/** The message text a road is handed, or why this shape could not be read. */
+function carriedText(body: unknown): string | { reason: string } {
+  if (typeof body !== 'object' || body === null) return { reason: 'the request is not an object' };
+  const messages = (body as { messages?: unknown }).messages;
+  if (!Array.isArray(messages)) return { reason: 'the request carries no messages to read' };
+  let text = '';
+  for (const message of messages) {
+    const content = (message as { content?: unknown } | null)?.content;
+    // An assistant turn that only calls tools has no content, and that is readable: it carries none.
+    if (content === undefined || content === null) continue;
+    if (typeof content === 'string') {
+      text += content;
+      continue;
+    }
+    if (!Array.isArray(content)) return { reason: 'a message carries something that is not text' };
+    for (const part of content) {
+      const piece = part as { type?: unknown; text?: unknown } | null;
+      if (piece && piece.type === 'text' && typeof piece.text === 'string') {
+        text += piece.text;
+        continue;
+      }
+      // An image or a file is not characters, and guessing a size for it is the defect this is for.
+      return { reason: 'a message carries a part that is not text' };
+    }
+  }
+  return text;
+}
+
+/** The characters a tools array is sent as, since the road is handed the whole array. */
+function toolChars(body: unknown): number {
+  const tools = (body as { tools?: unknown }).tools;
+  if (tools === undefined || tools === null) return 0;
+  try {
+    return JSON.stringify(tools)?.length ?? 0;
+  } catch {
+    return 0;
+  }
 }
 
 export function pickRoute(
@@ -436,18 +524,25 @@ function bodyWaitMs(detail: string): number | undefined {
  * A body that names missing credit stays a billing failure even if it also asks to retry,
  * And a 402 with nothing to read stays a billing failure as the conservative default.
  */
-function rateLimitWait(outcome: Outcome, now: number): number | undefined {
+function rateLimitWait(
+  outcome: Outcome,
+  now: number,
+): { ms: number; reported: boolean } | undefined {
   const detail = outcome.detail ?? '';
   if (BILLING_BODY.test(detail)) return undefined;
+  // A wait the provider named, in its body or its retry-after, is the only one a sentence may
+  // quote back to the owner; the defaults below are ours and are marked as such.
+  const named = bodyWaitMs(detail) ?? outcome.retryAfterMs;
   if (RATE_LIMIT_BODY.test(detail))
-    return (
-      bodyWaitMs(detail) ??
-      outcome.retryAfterMs ??
-      // A keyless provider's daily cap does not clear in a minute: waiting a minute means
-      // Retrying a door that opens at midnight UTC, once per turn, all day.
-      (!outcome.keyed ? nextUtcMidnight(now) - now : QUOTA_COOLDOWN_MS)
-    );
-  return bodyWaitMs(detail) ?? outcome.retryAfterMs;
+    return {
+      ms:
+        named ??
+        // A keyless provider's daily cap does not clear in a minute: waiting a minute means
+        // Retrying a door that opens at midnight UTC, once per turn, all day.
+        (!outcome.keyed ? nextUtcMidnight(now) - now : QUOTA_COOLDOWN_MS),
+      reported: named !== undefined,
+    };
+  return named === undefined ? undefined : { ms: named, reported: true };
 }
 
 /** The next midnight UTC, in milliseconds, which is when a keyless daily cap resets. */
@@ -472,6 +567,7 @@ export function recordOutcome(
     entry.minuteCount++;
     entry.dayCount++;
     entry.cooldownUntil = 0;
+    entry.reportedUntil = undefined;
     state.accounts.delete(retiredKey(route.provider));
     entry.lastStatus = outcome.status;
     entry.lastReason = undefined;
@@ -487,6 +583,10 @@ export function recordOutcome(
     entry.lastReason = 'quota';
     entry.minuteCount = route.provider.requestsPerMinute ?? Number.MAX_SAFE_INTEGER;
     entry.cooldownUntil = now + (outcome.retryAfterMs ?? QUOTA_COOLDOWN_MS);
+    entry.reportedUntil =
+      outcome.retryAfterMs !== undefined && outcome.retryAfterMs > 0
+        ? now + outcome.retryAfterMs
+        : undefined;
     return;
   }
   if (outcome.status === 402) {
@@ -496,7 +596,8 @@ export function recordOutcome(
       // Answers `FREE_LIMIT ... Retry after 40s` with 402. Cool the key for the wait it names
       // Instead of retiring a working provider for six hours.
       entry.lastReason = 'quota';
-      entry.cooldownUntil = now + wait;
+      entry.cooldownUntil = now + wait.ms;
+      entry.reportedUntil = wait.reported ? now + wait.ms : undefined;
       return;
     }
     entry.lastReason = 'billing';
@@ -542,10 +643,32 @@ export function recordOutcome(
   if (outcome.retryAfterMs !== undefined && outcome.retryAfterMs > 0) {
     entry.lastReason = outcome.status === 0 ? 'network' : 'server';
     entry.cooldownUntil = now + outcome.retryAfterMs;
+    entry.reportedUntil = now + outcome.retryAfterMs;
     return;
   }
   entry.lastReason = outcome.status === 0 ? 'network' : 'server';
   entry.cooldownUntil = now + FAILURE_COOLDOWN_MS;
+  entry.reportedUntil = undefined;
+}
+
+/**
+ * The earliest moment a provider said it would be back, among the roads that are cooling now, or
+ * undefined when every window in force is one of our own defaults. A sentence that offers a wait
+ * may only offer one the provider actually named.
+ */
+export function soonestReported(
+  chain: readonly FreeProvider[],
+  state: RouterState,
+  now = Date.now(),
+): number | undefined {
+  let soonest: number | undefined;
+  for (const provider of chain) {
+    for (const key of providerKeys(provider)) {
+      const until = keyState(state, provider, key, now).reportedUntil ?? 0;
+      if (until > now && (soonest === undefined || until < soonest)) soonest = until;
+    }
+  }
+  return soonest;
 }
 
 /** Record the tokens one served request used, for tpm/tpd limits. */

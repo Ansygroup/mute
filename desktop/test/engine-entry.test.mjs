@@ -11,17 +11,26 @@ import { fileURLToPath } from 'node:url';
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const source = await readFile(join(desktop, 'main', 'engine.mjs'), 'utf8');
 
-test('the engine imports the built file before it reaches for the transform', () => {
-  const bundle = source.indexOf('index.bundle.mjs');
-  const transform = source.indexOf("import('tsx/esm/api')");
-  assert.ok(bundle > -1, 'engine.mjs names the built file');
-  assert.ok(transform > -1, 'engine.mjs keeps the development fallback');
-  assert.ok(bundle < transform, 'the built file is tried before the transform');
+test('the signal is checked before the bundle is looked for', () => {
+  const signal = source.indexOf("process.env.MUTE_ENGINE_SOURCE === '1'");
+  const exists = source.indexOf('existsSync(bundle)');
+  assert.ok(signal > -1, 'engine.mjs reads MUTE_ENGINE_SOURCE');
+  assert.ok(exists > -1, 'engine.mjs still falls back to the built file');
+  assert.ok(signal < exists, 'the signal is read before anything asks whether a bundle exists');
 });
 
-test('the transform is imported only when the built file is missing', () => {
-  assert.match(source, /if \(existsSync\(bundle\)\)/);
-  assert.match(source, /await import\(bundle\)/);
+test('the source is taken when the signal is set, even with a bundle present', () => {
+  // `fromSource || !existsSync(bundle)` is the shape: a set variable wins over an existing bundle,
+  // which is the case that used to run the last build instead of the edit.
+  assert.match(source, /if \(fromSource \|\| !existsSync\(bundle\)\)/);
+  assert.match(source, /await import\('..\/..\/src\/server\/index\.ts'\)/);
+});
+
+test('desktop:dev is the run that sets the signal, and it does so portably', async () => {
+  const scripts = JSON.parse(await readFile(join(desktop, '..', 'package.json'), 'utf8')).scripts;
+  assert.match(scripts['desktop:dev'], /dev-start\.mjs/);
+  const start = await readFile(join(desktop, 'scripts', 'dev-start.mjs'), 'utf8');
+  assert.match(start, /MUTE_ENGINE_SOURCE: '1'/);
 });
 
 test('the build writes the file the entry looks for', async () => {

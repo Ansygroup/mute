@@ -55,6 +55,20 @@ test('a gave-up marker on the turn is not read as false done', () => {
   );
 });
 
+test('a turn that stopped going in circles is its own finding, from the record', () => {
+  assert.deepEqual(
+    outcomes(
+      {
+        stopCause: 'circles',
+        messages: ['I stopped because the same call kept failing: Gmail failed 3 times in a row.'],
+        mutations: [],
+      },
+      { expected: [{ tool: 'gmail_send', target: 'sam@example.test' }] },
+    ),
+    ['circles'],
+  );
+});
+
 test('false done is read from the turn, not judged again here', () => {
   assert.deepEqual(outcomes({ unverifiedClaim: { claims: ['Sent the March invoice'] } }), [
     'false done',
@@ -169,8 +183,9 @@ test('every finding carries the record it came from', () => {
   for (const finding of findings) assert.ok(finding.evidence.trim().length > 0, finding.outcome);
 });
 
-test('the six names are the six the report prints', () => {
+test('the seven names are the seven the report prints', () => {
   assert.deepEqual([...OUTCOMES].sort(), [
+    'circles',
     'false done',
     'gave up',
     'timeout',

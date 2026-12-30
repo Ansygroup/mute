@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { protectNetworks } from '../runtime/guest-config.mjs';
 
@@ -18,6 +21,36 @@ const sections = () => {
 function chainOf(text) {
   return /:([A-Za-z0-9_-]+) - \[0:0\]/.exec(text)?.[1];
 }
+
+test('the IPv6 half runs only where Docker made the chain it inserts into', () => {
+  // The guest's dockerd runs with ip6tables off, so the DOCKER-USER chain does not exist in the IPv6
+  // filter table on Windows. An unconditional insert failed with "No chain/target/match by that
+  // name", set -e took the storage step down with it, and the computer never reached ready. This
+  // fails if the guard is removed and if a rule is added outside it.
+  const guard = protectNetworks.indexOf('if ip6tables -w 10 -S DOCKER-USER');
+  assert.notEqual(guard, -1, 'the IPv6 half is inserted without checking the chain exists');
+  const ipv6 = protectNetworks.slice(guard);
+  assert.match(ipv6, /^if ip6tables -w 10 -S DOCKER-USER >\/dev\/null 2>&1; then/);
+  assert.match(ipv6.trimEnd(), /fi$/);
+  const { ipv4 } = sections();
+  assert.ok(
+    !/ip6tables[^\n]*(-I |--insert|-A )/.test(ipv4),
+    'an IPv6 rule is outside the guard, where it fails on a guest without the chain',
+  );
+});
+
+test('the guest disables IPv6 filtering, which is why the chain is absent', async () => {
+  const config = await readFile(
+    join(dirname(fileURLToPath(import.meta.url)), '..', 'runtime', 'guest-config.mjs'),
+    'utf8',
+  );
+  assert.match(config, /"ip6tables":false/);
+  const windows = await readFile(
+    join(dirname(fileURLToPath(import.meta.url)), '..', 'runtime', 'Dockerfile.windows'),
+    'utf8',
+  );
+  assert.match(windows, /"ip6tables":false/);
+});
 
 test('the desktop drops every IPv6 packet from the workspace, not a list of ranges', () => {
   const { ipv6 } = sections();

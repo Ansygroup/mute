@@ -14,10 +14,15 @@ import {
   type TurnSource,
 } from './thread.ts';
 import { appConfirmation } from '../ports/agent.ts';
+import { isResolutionOutcome, type ResolutionOutcome } from '../shared/approval-resolution.ts';
+import { renewalQuery } from './approval-renewal.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
 import { localTimestamp } from '../shared/date-locale.ts';
 import { lockKey, locksTable } from './locks.ts';
 import { approvalCardText, cardPayload } from '../shared/autonomy.ts';
+import { approvalAnswerTarget } from '../shared/approval-answer.ts';
+import { commandApproval, commandApprovalAction } from '../shared/command-approval.ts';
+import { commandLine } from '../shared/permission-rules.ts';
 import { argsDigest } from '../shared/args-digest.ts';
 import { withdrawnSql } from './turn-chain.ts';
 import { afterCommit, transaction } from './transaction.ts';
@@ -105,16 +110,23 @@ async function channelsReady(connection: Pick<PoolClient, 'query'> = pool) {
 }
 
 function chatConfirmationSql(match: string, delivered = false) {
+  // A card raised by background work has no turn behind it (composition raises it with turnId
+  // Null), and an inner join here is why answering one did nothing at all: the row never matched,
+  // So the click was dropped. The turn columns are read when there is a turn and are null when
+  // There is not; everything that needs a turn says so where it uses it.
   return `SELECT a.*,u.source AS turn_source,u.status AS turn_status,u.background AS turn_background,u.session_id AS turn_session_id,u.prompt AS turn_prompt,to_jsonb(u)->>'task_id' AS turn_task_id
-  FROM approvals a JOIN turns u ON u.id=a.turn_id
+  FROM approvals a LEFT JOIN turns u ON u.id=a.turn_id
   WHERE ${match}
-    AND a.owner_id=$2 AND u.owner_id=$2 AND a.thread_id=$3 AND u.thread_id=$3
-    AND (u.channel=$4 OR a.confirmation_message_id=COALESCE((SELECT m.reply_to_message_id FROM messages m
-      WHERE m.id=$5::uuid AND m.owner_id=$2 AND m.thread_id=$3 AND m.role='assistant' AND m.turn_id IS NULL AND m.hidden_at IS NULL),$5::uuid)${
+    AND a.owner_id=$2 AND a.thread_id=$3
+    AND (a.turn_id IS NULL OR (u.owner_id=$2 AND u.thread_id=$3))
+    AND (
+      a.confirmation_message_id=COALESCE((SELECT m.reply_to_message_id FROM messages m
+        WHERE m.id=$5::uuid AND m.owner_id=$2 AND m.thread_id=$3 AND m.role='assistant' AND m.turn_id IS NULL AND m.hidden_at IS NULL),$5::uuid)
+      OR (a.turn_id IS NOT NULL AND u.channel=$4)${
         delivered ? ` OR ${deliveredSql('a.confirmation_message_id', '$2', '$4')}` : ''
       })
     AND EXISTS (SELECT 1 FROM messages c WHERE c.id=a.confirmation_message_id AND c.owner_id=a.owner_id AND c.hidden_at IS NULL)
-    AND (to_jsonb(u)->>'task_id' IS NULL OR NOT EXISTS (
+    AND (a.turn_id IS NULL OR to_jsonb(u)->>'task_id' IS NULL OR NOT EXISTS (
       SELECT 1 FROM turns n WHERE n.owner_id=u.owner_id AND n.session_id=u.session_id AND n.id<>u.id
         AND n.source IN ('user','task') AND n.message_id IS NOT NULL AND n.status IN ('queued','running')))`;
 }
@@ -360,8 +372,19 @@ export async function createApprovals(
       },
     });
   };
+  /*
+   * An approval that was executing when the process stopped will not run: its outcome is unknown,
+   * and it is settled as such. So is one the owner confirmed whose execution turn is not queued or
+   * running any more - a turn cancelled between the yes and the call, or a restart that found the
+   * turn already gone. Without this the row keeps saying 'confirmed' for ever, the owner cannot
+   * tell whether their yes did anything, and asking again is refused as still pending.
+   */
   await pool.query(`${locksTable};
-    UPDATE approvals SET status='uncertain' WHERE status='executing';
+    UPDATE approvals a SET status='uncertain'
+     WHERE a.status='executing'
+        OR (a.status='confirmed' AND NOT EXISTS (
+              SELECT 1 FROM turns u
+               WHERE u.id=a.execution_turn_id AND u.status IN ('queued','running')));
   `);
 
   async function request(
@@ -527,14 +550,7 @@ export async function createApprovals(
           );
         if (
           renewal &&
-          (
-            await client.query(
-              `SELECT 1 FROM approvals a JOIN approvals original ON original.id=$1 AND original.owner_id=a.owner_id AND original.thread_id=a.thread_id
-               WHERE a.owner_id=$2 AND a.source_message_id=original.source_message_id AND a.action=original.action AND a.args=original.args
-                 AND a.status NOT IN ('completed','expired') LIMIT 1`,
-              [renewal.id, ownerId],
-            )
-          ).rowCount
+          (await client.query(renewalQuery({ originalId: renewal.id, ownerId }))).rowCount
         )
           throw conflict('This exact action already has a pending or uncertain outcome.');
       }
@@ -942,7 +958,8 @@ export async function createApprovals(
     ).rows[0];
     if (approval?.status !== 'pending') return undefined;
     const { approved } = input.answer;
-    const active = ['running', 'waiting'].includes(approval.turn_status);
+    const active =
+      approval.turn_id === null || ['running', 'waiting'].includes(approval.turn_status);
     if (input.clicked && (approved === undefined || !active)) return undefined;
     if (approved === undefined)
       return active && approval.turn_background && input.replyToMessageId
@@ -987,17 +1004,23 @@ export async function createApprovals(
       : input.clicked
         ? 'The user declined the saved action. Do not execute it or ask for it again. Continue only other already-authorized work, or finish quietly.'
         : `The user declined the saved action with the reply below. Do not execute it or ask for it again. Their reply decides the rest of this work: when it asks you to stop, stop now and finish your task as cancelled if you are running one. A reply that only declines lets you continue other already-authorized work, or finish quietly.\nReply: ${JSON.stringify(input.text)}`;
-    const background = Boolean(approval.turn_background);
+    const target = approvalAnswerTarget({
+      turnId: approval.turn_id,
+      turnBackground: approval.turn_background,
+      turnSessionId: approval.turn_session_id,
+    });
     const turnId = await enqueueTurn(
-      background ? `${prompt}\nThe request was: ${approval.turn_prompt}` : prompt,
+      target.background && approval.turn_prompt
+        ? `${prompt}\nThe request was: ${approval.turn_prompt}`
+        : prompt,
       {
-        source: 'resume',
+        source: target.source,
         sourceId:
           input.sourceId ?? `confirmation:${approval.id}:${approved ? 'accepted' : 'declined'}`,
         channel: input.channel,
-        background,
-        sessionId: approval.turn_session_id,
-        parentTurnId: approval.turn_id,
+        background: target.background,
+        sessionId: target.sessionId ?? randomUUID(),
+        parentTurnId: target.parentTurnId ?? undefined,
         client,
       },
     );
@@ -1037,7 +1060,7 @@ export async function createApprovals(
     const approval = await withTurnLock(turnId, async (client) => {
       const selected = (
         await client.query(
-          "SELECT a.*,u.source AS turn_source FROM approvals a JOIN turns u ON u.id=a.turn_id WHERE a.execution_turn_id=$1 AND a.owner_id=$2 AND a.status='confirmed' FOR UPDATE OF a",
+          "SELECT a.*,COALESCE(u.source,'resume') AS turn_source FROM approvals a LEFT JOIN turns u ON u.id=a.turn_id WHERE a.execution_turn_id=$1 AND a.owner_id=$2 AND a.status='confirmed' FOR UPDATE OF a",
           [turnId, ownerId],
         )
       ).rows[0];
@@ -1444,4 +1467,159 @@ export async function grantToolApproval(options: {
     id: row.id,
     expiresAt: row.expires_at ? new Date(row.expires_at).getTime() : Date.now() + 60_000,
   };
+}
+
+/*
+ * The same question as `grantToolApproval` without spending the answer: whether one is waiting for
+ * this action, this target and this exact payload. The batch gate asks it for a step before the
+ * step starts, and a peek that spent the yes would burn it on a step that then had to wait anyway.
+ */
+export async function toolApprovalOutstanding(options: {
+  pool: import('pg').Pool;
+  ownerId: string;
+  action: string;
+  target: string;
+  args: Record<string, unknown>;
+}): Promise<boolean> {
+  const found = await options.pool.query(
+    `SELECT 1 FROM approvals
+     WHERE owner_id=$1 AND action=$2 AND target=$3 AND args_digest=$4 AND status='approved'
+       AND (expires_at IS NULL OR expires_at > now())
+     LIMIT 1`,
+    [options.ownerId, options.action, options.target, argsDigest(options.args)],
+  );
+  return (found.rowCount ?? 0) > 0;
+}
+
+/*
+ * The yes a shell command was waiting for.
+ *
+ * A command approval is an ordinary row: the action is the tool the runtime really has and the
+ * arguments are the command and its directory. What it needs beyond that is a yes that is spent
+ * once, in the same statement that reads it, so two calls in one turn cannot both ride on it. The
+ * matching rule itself is pure and lives in shared/command-approval.ts; this is only the read and
+ * the spending.
+ */
+export async function consumeCommandApproval(options: {
+  pool: import('pg').Pool;
+  ownerId: string;
+  turnId: string;
+  command: string;
+}): Promise<boolean> {
+  const { rows } = await options.pool.query<{
+    id: string;
+    action: string;
+    turn_id: string;
+    command: string | null;
+    status: string;
+    consumed_at: Date | null;
+  }>(
+    `SELECT id,action,turn_id,args->>'command' AS command,status,consumed_at
+     FROM approvals
+     WHERE owner_id=$1 AND turn_id=$2 AND action=$3 AND status='approved' AND consumed_at IS NULL
+     ORDER BY created_at`,
+    [options.ownerId, options.turnId, commandApprovalAction],
+  );
+  const covered = commandApproval({
+    turnId: options.turnId,
+    command: options.command,
+    approvals: rows.map((row) => ({
+      id: row.id,
+      action: row.action,
+      turnId: row.turn_id,
+      command: row.command ?? '',
+      status: row.status,
+      consumedAt: row.consumed_at ? row.consumed_at.toISOString() : null,
+    })),
+  });
+  if (!covered) return false;
+  const spent = await options.pool.query(
+    "UPDATE approvals SET status='used',consumed_at=now() WHERE id=$1 AND owner_id=$2 AND status='approved' RETURNING id",
+    [covered.id, options.ownerId],
+  );
+  return spent.rowCount === 1;
+}
+
+/*
+ * The card for a command an owner rule asks about.
+ *
+ * Raised against the turn that wanted the command, so the yes answers that question in that
+ * conversation and not a later one. The payload is the whole command line: this card is the only
+ * place the owner can read what he is approving, and a clipped line would be a different command.
+ */
+export async function askCommandApproval(options: {
+  pool: import('pg').Pool;
+  ownerId: string;
+  turnId: string;
+  command: string;
+  directory: string;
+  /* The owner's zone, because the card states when the yes expires and a time in a zone he is not
+     in is a different time. */
+  timeZone: string;
+}): Promise<boolean> {
+  const thread = (
+    await options.pool.query<{ thread_id: string }>(
+      'SELECT thread_id FROM turns WHERE id=$1 AND owner_id=$2',
+      [options.turnId, options.ownerId],
+    )
+  ).rows[0];
+  if (!thread) return false;
+  /*
+   * One open card per command per turn. A model that tries the same command three times has already
+   * been told no three times; a second card would ask the owner the same question again and turn one
+   * refusal into a wall of them.
+   *
+   * "Open" is the whole of it: a row that has been answered or spent is not a question still
+   * standing, and counting it made the refusal say a card had been raised for the command when the
+   * card had already been answered. A spent yes and no card at all are the same thing here.
+   */
+  const existing = await options.pool.query(
+    `SELECT 1 FROM approvals
+     WHERE owner_id=$1 AND turn_id=$2 AND action=$3 AND args->>'command'=$4
+       AND status='approved' AND consumed_at IS NULL
+     LIMIT 1`,
+    [options.ownerId, options.turnId, commandApprovalAction, options.command],
+  );
+  if (existing.rowCount) return true;
+  await raiseToolApproval({
+    pool: options.pool,
+    ownerId: options.ownerId,
+    threadId: thread.thread_id,
+    turnId: options.turnId,
+    initiativeId: null,
+    action: commandApprovalAction,
+    target: commandLine(options.command),
+    args: { command: options.command, directory: options.directory },
+    timeZone: options.timeZone,
+    ttlMinutes: 30,
+    reason: 'An owner rule asks before this command.',
+    payload: `command: ${commandLine(options.command)}`,
+  });
+  return true;
+}
+
+/*
+ * What the owner found when he checked an action whose outcome Mute could not confirm.
+ *
+ * Only an `uncertain` row can be resolved: the other states are facts Mute already has. The row is
+ * never granted afterwards whatever he says - `grantToolApproval` only matches `approved` - so a
+ * resolution that says it did not run allows the action to be asked for again, and the next attempt
+ * still needs a fresh yes.
+ */
+export async function resolveUncertainApproval(options: {
+  pool: import('pg').Pool;
+  ownerId: string;
+  id: string;
+  outcome: ResolutionOutcome;
+  note?: string;
+}): Promise<boolean> {
+  // The route's schema is the enum, but a caller can be added without it; this is the guard that
+  // keeps a third word out of a column that only means two things.
+  if (!isResolutionOutcome(options.outcome)) return false;
+  const resolved = await options.pool.query(
+    `UPDATE approvals SET status='resolved',resolved_at=now(),resolved_outcome=$3,resolved_note=$4
+      WHERE id=$1 AND owner_id=$2 AND status='uncertain'`,
+    [options.id, options.ownerId, options.outcome, options.note?.trim() || null],
+  );
+  return (resolved.rowCount ?? 0) > 0;
 }

@@ -8,7 +8,11 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { serverBuilds } from '../src/providers/local-model/registry.ts';
-import { unpackServerArchive, UnpackError } from '../src/providers/local-model/unpack.ts';
+import {
+  requireBinary,
+  unpackServerArchive,
+  UnpackError,
+} from '../src/providers/local-model/unpack.ts';
 
 interface Entry {
   name: string;
@@ -176,4 +180,46 @@ test('a Windows build is not unpacked on this computer', async () => {
       return true;
     },
   );
+});
+
+test('a folder without the server names the folder and what it holds, and not the archive', async () => {
+  // The archive was verified against its sha256 before anything opened it, so the download is the
+  // one thing this failure is never about. A sentence that names it sends the reader to check the
+  // one part that was right, which is how a Windows install that wrote nothing was read as a bad
+  // archive for a day.
+  const path = await archive([{ name: 'llama-b13691/libggml.so', body: 'library' }]);
+  const destination = await mkdtemp(join(tmpdir(), 'local-model-missing-'));
+  await assert.rejects(
+    () => unpackServerArchive(path, destination, linux),
+    (error: Error) => {
+      assert.match(error.message, /llama-server is not in/);
+      assert.match(error.message, /libggml[.]so/);
+      assert.doesNotMatch(error.message, /archive/);
+      return true;
+    },
+  );
+});
+
+test('a Windows launcher with no library beside it is refused before the spawn', async () => {
+  // The Windows run failed with a spawn ENOENT and a zero-byte log: the same error for a missing
+  // file and for a launcher whose own libraries are missing. This decides it where it can be named.
+  const windows = serverBuilds.find((build) => build.platform === 'win32')!;
+  const destination = await mkdtemp(join(tmpdir(), 'local-model-dll-'));
+  await writeFile(join(destination, 'llama-server.exe'), 'MZ');
+  await assert.rejects(
+    () => requireBinary(destination, windows),
+    (error: Error) => {
+      assert.match(error.message, /without the libraries it needs/);
+      assert.match(error.message, /llama-server[.]exe/);
+      return true;
+    },
+  );
+});
+
+test('the binary is returned when it and its library are both there', async () => {
+  const windows = serverBuilds.find((build) => build.platform === 'win32')!;
+  const destination = await mkdtemp(join(tmpdir(), 'local-model-dll-ok-'));
+  await writeFile(join(destination, 'llama-server.exe'), 'MZ');
+  await writeFile(join(destination, 'llama-server-impl.dll'), 'MZ');
+  assert.equal(await requireBinary(destination, windows), join(destination, 'llama-server.exe'));
 });

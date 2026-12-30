@@ -6,7 +6,8 @@
 // That turn a verified download into a write somewhere else on the computer.
 
 import { spawn } from 'node:child_process';
-import { chmod, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { chmod, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 import { createGunzip } from 'node:zlib';
 import type { ServerBuild } from './registry.ts';
@@ -155,8 +156,14 @@ function run(command: string, args: string[]): Promise<void> {
 }
 
 /**
- * Windows ships the server as a zip, and PowerShell opens it on every version Mute supports; the
- * repository already installs a tool this way in `src/runtime/skills/ast-grep/install.ps1`.
+ * Windows ships the server as a zip, and Windows' own `tar` opens it.
+ *
+ * It is bsdtar: it reads a zip, it refuses an entry whose name would write outside the folder it was
+ * given, and it exits non-zero when it refused or failed. PowerShell's Expand-Archive was here first
+ * and reported a failure it could not finish as a success, so an install that wrote nothing arrived
+ * at the next check as an archive that did not contain the server. `tar` is preferred for that
+ * alone. A machine without it still gets Expand-Archive, and the folder check below is the rule in
+ * both cases: a write that did not happen is not a success.
  */
 async function unpackZip(archivePath: string, destination: string) {
   if (process.platform !== 'win32')
@@ -164,8 +171,21 @@ async function unpackZip(archivePath: string, destination: string) {
       'A Windows model server build cannot be opened on this computer. Install Mute on Windows to use it.',
     );
   await mkdir(destination, { recursive: true });
-  const script = `Expand-Archive -LiteralPath '${archivePath.replace(/'/g, "''")}' -DestinationPath '${destination.replace(/'/g, "''")}' -Force`;
-  await run('powershell', ['-NoProfile', '-NonInteractive', '-Command', script]);
+  const opened = await run('tar', ['-x', '-f', archivePath, '-C', destination]).then(
+    () => true,
+    (error: Error & { code?: string }) => {
+      if (error.code === 'ENOENT') return false;
+      throw error;
+    },
+  );
+  if (!opened) {
+    const script = `Expand-Archive -LiteralPath '${archivePath.replace(/'/g, "''")}' -DestinationPath '${destination.replace(/'/g, "''")}' -Force`;
+    await run('powershell', ['-NoProfile', '-NonInteractive', '-Command', script]);
+  }
+  if (!(await readdir(destination)).length)
+    throw new UnpackError(
+      `The model server archive was opened on this computer and nothing was written to ${destination}, so it was not installed. Try again.`,
+    );
 }
 
 /** The archive's contents in `destination`, with the server binary made executable. */
@@ -176,7 +196,30 @@ export async function unpackServerArchive(
 ): Promise<string> {
   if (build.archive.format === 'tar.gz') await unpackTar(archivePath, destination, build.root);
   else await unpackZip(archivePath, destination);
-  const binary = join(destination, build.binary);
+  const binary = await requireBinary(destination, build);
   if (process.platform !== 'win32') await chmod(binary, 0o755).catch(() => {});
+  return binary;
+}
+
+/**
+ * The binary the unpacked folder was supposed to contain, or a sentence naming what is there.
+ *
+ * Windows starts the server by path, and a launcher whose own libraries are missing fails with
+ * ENOENT from `spawn`, which reads as "the file is not there" when the file is there and something
+ * beside it is not. Both cases are caught here, where the directory can be named, rather than at the
+ * spawn, where all the log holds is a path.
+ */
+export async function requireBinary(destination: string, build: ServerBuild): Promise<string> {
+  const entries = await readdir(destination, { recursive: true }).catch(() => [] as string[]);
+  const found = entries.length ? entries.slice(0, 6).join(', ') : 'nothing';
+  const binary = join(destination, build.binary);
+  if (!existsSync(binary))
+    throw new UnpackError(
+      `Mute unpacked the model server and ${build.binary} is not in ${destination}. The folder holds ${found}. Try again.`,
+    );
+  if (build.platform === 'win32' && !entries.some((entry) => entry.toLowerCase().endsWith('.dll')))
+    throw new UnpackError(
+      `The model server unpacked without the libraries it needs, so this computer cannot start it. Mute found ${found} in ${destination}. Try again.`,
+    );
   return binary;
 }
