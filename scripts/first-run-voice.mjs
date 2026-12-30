@@ -350,13 +350,24 @@ try {
   // no presses never found a control to press, which is the check's fault; one that pressed twenty
   // times and stayed on the same screen is the app not moving, which is not. Without both in the
   // message, a red cannot tell those apart and someone has to go looking for the walk's own log.
+  /*
+   * The message has to say why the walk stopped, not only where. Three of the four ways out of this
+   * walk are not "the app did not move": the setup screen was still preparing, the model step offered
+   * only its skip and the free tier never connected, or no control was drawn at all. The first two
+   * were recorded on the result and dropped here, so a red read "it reached 'brain' and stopped" and
+   * someone had to go looking for the walk's own log to find out which it was.
+   */
   assert.ok(
     walk.reached,
     `Could not reach chat with no key; steps=${JSON.stringify(walk.steps)} presses=${JSON.stringify(walk.presses)}${
-      walk.page ? ` page=${JSON.stringify(walk.page)}` : ''
-    }${
+      walk.attempts ? ` attempts=${JSON.stringify(walk.attempts)}` : ''
+    }${walk.page ? ` page=${JSON.stringify(walk.page)}` : ''}${
       walk.preparationTimedOutMs
         ? ` preparation=the setup screen was still preparing after ${walk.preparationTimedOutMs / 60_000} minutes`
+        : ''
+    }${
+      walk.timedOutWaitingForModelMs
+        ? ` model=the step offered only "Continue without a model" and the free tier did not connect within ${walk.timedOutWaitingForModelMs / 60_000} minutes`
         : ''
     }.`,
   );
