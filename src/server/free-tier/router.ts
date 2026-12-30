@@ -357,9 +357,39 @@ export function sizeRefused(
   return chain.filter((provider) => provider.requestChars && size.chars > provider.requestChars);
 }
 
-/** The request size the fit is measured against: characters as sent, tokens at four characters each. */
-export function requestSize(raw: string) {
-  return { chars: raw.length, tokens: Math.ceil(raw.length / 4) };
+/**
+ * What a request asks a road to carry.
+ *
+ * Every `requestChars` a provider publishes was measured by varying the message it is handed, so
+ * the message is the quantity that number describes. Measuring the JSON envelope instead compares a
+ * road's ceiling to something it never described: the smallest body this endpoint can accept is 62
+ * characters with the message "hi", while the keyless road's ceiling is 27, so every request was
+ * refused for a size no road had refused. The envelope grows with every field added to it; the
+ * message does not.
+ */
+export function requestSize(body: unknown) {
+  const chars = carriedChars(body);
+  return { chars, tokens: Math.ceil(chars / 4) };
+}
+
+/** The characters of the message text a road is handed, across every message in the request. */
+function carriedChars(body: unknown): number {
+  const messages = (body as { messages?: unknown } | null)?.messages;
+  if (!Array.isArray(messages)) return 0;
+  return messages.reduce(
+    (total: number, message) =>
+      total + contentChars((message as { content?: unknown } | null)?.content),
+    0,
+  );
+}
+
+function contentChars(content: unknown): number {
+  if (typeof content === 'string') return content.length;
+  if (!Array.isArray(content)) return 0;
+  return content.reduce((total: number, part) => {
+    const text = (part as { text?: unknown } | null)?.text;
+    return total + (typeof text === 'string' ? text.length : 0);
+  }, 0);
 }
 
 export function pickRoute(
