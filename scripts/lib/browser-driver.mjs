@@ -210,6 +210,28 @@ export function frameFileName(index, step) {
   return `${String(index).padStart(2, '0')}-${slug || 'chat'}.png`;
 }
 
+/**
+ * What the model step's wait should do next, from the app's own statement about its model rather
+ * than from a clock. `connected` is a model already there with only the footer behind it,
+ * `coming` is the app saying one is on its way, `terminal` is the app saying it will not arrive
+ * (its own `message` is the sentence to report), and `unknown` is the app not saying - the one
+ * case where the walk has nothing to go on but its own two minutes.
+ *
+ * The phases are `LocalModelPhase` in src/shared/models.ts: `waiting`, `downloading` and
+ * `starting` are a first run setting itself up; `cannot-run` and `failed` are a machine that has
+ * been told why. A free-tier connection carries `loading`, `connected` or `reconnect`.
+ */
+export function modelWaitVerdict(readiness) {
+  if (!readiness || !readiness.answered) return 'unknown';
+  if (readiness.freeTier === 'connected') return 'connected';
+  if (readiness.freeTier === 'reconnect') return 'terminal';
+  if (readiness.phase === 'cannot-run' || readiness.phase === 'failed') return 'terminal';
+  if (readiness.phase === 'waiting' || readiness.phase === 'downloading') return 'coming';
+  if (readiness.phase === 'starting') return 'coming';
+  if (readiness.freeTier === 'loading' || readiness.freeTier === 'listed') return 'coming';
+  return 'unknown';
+}
+
 export async function openBrowser({
   outDir,
   redact,
@@ -557,6 +579,28 @@ export async function openBrowser({
     })()`).catch((error) => ({ error: String(error?.message || error) }));
   }
 
+  // The app's own statement about the model it is bringing up, read from the payload the onboarding
+  // screen itself renders (`localModel` in src/shared/models.ts, served by the app's own models
+  // route). The footer says only "Continue without a model", which is equally true of a free tier
+  // thirty seconds away and one that will never arrive; this says which, and in the app's words.
+  async function modelReadiness() {
+    return evaluate(`fetch('/api/models', { credentials: 'same-origin' })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body) => {
+        if (!body) return { answered: false };
+        const connections = Array.isArray(body.connections) ? body.connections : [];
+        const free = connections.find((item) => item && item.id === 'free-tier');
+        return {
+          answered: true,
+          phase: body.localModel ? body.localModel.phase ?? null : null,
+          message: body.localModel ? body.localModel.message ?? null : null,
+          freeTier: free ? free.status ?? 'listed' : null,
+          connections: connections.length,
+        };
+      })
+      .catch((error) => ({ answered: false, error: String((error && error.message) || error) }))`);
+  }
+
   // The setup window's own working screen, the one it shows while the runtime imports. It has no
   // onboarding root, so a reader looking for a step name sees nothing at all and used to spend its
   // whole timeout there (run 07:37 on 2026-12-24: 1633 empty reads, then a give-up that named
@@ -568,9 +612,33 @@ export async function openBrowser({
       const shell = document.querySelector('.ob-screen');
       const text = (document.body?.innerText ?? '').replace(/\\s+/g, ' ');
       const busy = shell?.getAttribute('aria-busy') === 'true';
+      // The app's own working panel. Every top-level screen that is not the onboarding flow and not
+      // chat draws it: "Opening Mute…" while the session loads (app.tsx), "Updating Mute…", and
+      // "Getting ready…" while onboarding finishes (pages/onboarding/index.tsx). None of them has an
+      // onboarding root, so before this the walk read them as a lost page - run 52825777165 on
+      // 2026-12-30 walked the whole flow and then called "Getting ready…" gone after thirty
+      // seconds. It marks itself with role="status" while working and role="alert" when it has an
+      // error to act on, which is the difference between waiting and pressing.
+      const panel = document.querySelector('.setup-progress');
+      const status = panel?.querySelector('.setup-progress-status');
+      const title = panel?.getAttribute('aria-label') ?? '';
+      const failed = status?.getAttribute('role') === 'alert';
+      const working = Boolean(panel) && !failed;
       const preparing = /Preparing your workspace and browser|will prepare in the background|Starting Mute/i.test(text);
-      return { preparing: Boolean(busy || preparing), marker: busy ? 'setup shell busy' : preparing ? 'preparation copy' : '' };
-    })()`).catch(() => ({ preparing: false, marker: '' }));
+      return {
+        preparing: Boolean(busy || working || preparing),
+        failed,
+        marker: busy
+          ? 'setup shell busy'
+          : working
+            ? 'setup progress: ' + title
+            : failed
+              ? 'setup progress error: ' + title
+              : preparing
+                ? 'preparation copy'
+                : '',
+      };
+    })()`).catch(() => ({ preparing: false, failed: false, marker: '' }));
   }
 
   // The control that moves the flow on, measured on the real app on 2026-12-10 by pressing through
@@ -584,11 +652,17 @@ export async function openBrowser({
   async function pressOnward() {
     return evaluate(`(() => {
       const pick = (selector) => document.querySelector(selector);
+      // Two screens outside the onboarding flow ask for a press and carry no onboarding root: the
+      // session's "Try again" (app.tsx, .initial-loading) and the completion panel's "Try again" /
+      // "Set up a model" (.setup-progress-actions). Without these the walk sat on them until a
+      // budget expired and called a page with a button on it lost.
       const control =
         pick('.ob-footer-end .ob-next:not([disabled])') ??
         pick('.ob-footer-end button:not(.ob-next):not([disabled])') ??
         pick('.ob .ob-step button.button-secondary:not([disabled])') ??
-        pick('.ob button.button-primary:not([disabled])');
+        pick('.ob button.button-primary:not([disabled])') ??
+        pick('.setup-progress-actions button:not([disabled])') ??
+        pick('.initial-loading button:not([disabled])');
       if (!control) return '';
       const label = (control.textContent || '').trim();
       // A keyless install draws "Continue without a model" as the primary control until the free
@@ -611,30 +685,51 @@ export async function openBrowser({
   // workspace and browser", then "Starting Mute..."), and a walk that reads the words is a walk
   // that stops when the words change. The copy is the fallback for the seconds before the record
   // exists at all.
-  async function walkSteps({ until, timeoutMs = 60_000, maxPresses = 20, settling }) {
+  async function walkSteps({ until, timeoutMs = 60_000, maxPresses = 20, settling, modelState }) {
+    const startedAt = Date.now();
     let deadline = Date.now() + timeoutMs;
     const steps = [];
     const presses = [];
+    // What the app said about its model while the walk waited on it, one entry per change, and the
+    // moment it reported a model connected. A red keeps the first and a green keeps the second:
+    // "the free tier did not connect" and "it connected at 94 s" are the same wait seen from the
+    // two sides, and only one of them says whether the wait was measuring the right thing.
+    const modelStates = [];
+    let modelConnectedAfterMs = null;
     // The frames this walk took, in the order it took them. A run that fails still keeps the
     // screens it passed through, which is the evidence a red is read from.
     const frames = [];
     const note = (message) => console.log(`[walk ${new Date().toISOString()}] ${message}`);
     // How long the page has been unable to name its step. A page that has not mounted yet answers
-    // empty for a moment, so this waits a few seconds before calling it gone; a page that is gone
-    // answers empty for ever, and waiting the whole timeout for that is what made a two second
-    // finding take seven and a half minutes.
+    // empty for a moment, so this waits before calling it gone; a page that is gone answers empty
+    // for ever, and waiting the whole timeout for that is what made a two second finding take
+    // seven and a half minutes.
+    //
+    // Thirty seconds rather than five because the page that most often has no onboarding root is
+    // not a lost one: it is the chat page the app draws when onboarding is finished. Run
+    // 52820368383 on 2026-12-30 gave up five seconds into exactly that page, and the assertion's
+    // own `page` field carried the greeting and `marker: "composer-circle"` - the composer was
+    // there moments later. Thirty seconds is still a lost walk, not a slow one.
+    const landingBudgetMs = 30_000;
     let unnamedSince = 0;
     // The runtime import is the slow part of a first run and it is expected to take minutes on a
     // cold runner. Eight is generous on purpose; the number to tune is this one, and a failure
     // that expires here says so by name.
     const preparationBudgetMs = 8 * 60_000;
     let preparationDeadline = 0;
-    // How long the model step may offer only the skip before the walk takes it. Two minutes: the
-    // free tier connects within the same window the runtime does, and a tier that has not appeared
-    // in two minutes is a queue this check should not be measuring - eight turned a busy provider
-    // into a 1040-second composer number.
+    // How long the model step's wait may go on saying the same thing before it gives up. Two
+    // minutes is the measure of a model that is not on its way: the free tier connects within the
+    // same window the runtime does, and a tier that has not appeared in two minutes is a queue this
+    // check should not be measuring - eight turned a busy provider into a 1040-second composer
+    // number. It is not a wait the walk serves out on its own: while the app reports a model that is
+    // still coming (`coming` in modelWaitVerdict) the budget restarts, and `modelComingDeadline` is
+    // the outer bound on that.
     const modelWaitBudgetMs = 2 * 60_000;
     let modelDeadline = 0;
+    let modelComingDeadline = 0;
+    let lastReadiness = null;
+    let readinessAt = 0;
+
     while (Date.now() < deadline) {
       note('reading the step');
       const step = await onboardingStep();
@@ -671,6 +766,7 @@ export async function openBrowser({
               frames,
               page: await describePage(),
               preparationTimedOutMs: preparationBudgetMs,
+              conclusion: `the setup screen was still preparing after ${Math.round(preparationBudgetMs / 60_000)} minutes`,
             };
           // The app is working, so the unnamed budget is not the thing to measure: it is there to
           // catch a walk that is lost, not an app that is preparing. It starts counting again the
@@ -685,14 +781,22 @@ export async function openBrowser({
           continue;
         }
         unnamedSince ||= Date.now();
-        if (Date.now() - unnamedSince > 5_000) {
+        if (Date.now() - unnamedSince > landingBudgetMs) {
           const page = await describePage();
           note(`the onboarding root is gone; what is on the page: ${JSON.stringify(page)}`);
-          return { reached: false, steps, presses, frames, page };
+          return {
+            reached: false,
+            steps,
+            presses,
+            frames,
+            page,
+            conclusion: `no onboarding root and no composer for ${Math.round(landingBudgetMs / 1000)}s`,
+          };
         }
       }
       note('asking whether the page is where we want it');
-      if (await until(step)) return { reached: true, steps, presses, frames };
+      if (await until(step))
+        return { reached: true, steps, presses, frames, modelStates, modelConnectedAfterMs };
       if (presses.length >= maxPresses) break;
       note('pressing onward');
       const label = await pressOnward();
@@ -703,23 +807,104 @@ export async function openBrowser({
       }
       if (label === 'wait-for-model') {
         /*
-         * The step offers only the skip, so the free tier has not connected yet. Wait for it rather
-         * than recording a choice the person cannot undo. The wait is bounded like the runtime's,
-         * and it extends the walk's deadline the way the preparation wait does, so a slow free tier
-         * is not reported as a walk that ran out of time.
+         * The step offers only the skip, so nothing is connected yet. Wait for a model rather than
+         * recording a choice the person cannot undo - but wait on the app's own statement about its
+         * model, not on a clock.
+         *
+         * "Continue without a model" is equally true of a free tier thirty seconds away and of one
+         * that will never arrive, and a flat two minutes reported both as "the free tier did not
+         * connect". Run 52830657896 on 2026-12-30 is what that costs: the app's own startup record
+         * said the runtime was prepared (teardown read it as settled in 0.1 s) while the free tier
+         * still had not appeared, so the walk expired on a budget that measured a different fact
+         * and said nothing about the model. The previous version of this branch restarted on that
+         * same preparation record (`settling`), which is why the red named preparation: readiness
+         * and preparation are two facts and only one of them is what this wait needs.
+         *
+         * `localModel.phase` in the models payload the onboarding screen itself renders is that
+         * fact (`LocalModelPhase`, src/shared/models.ts). `waiting`, `downloading` and `starting`
+         * are the app saying a model is on its way; `cannot-run` and `failed` are it saying one will
+         * not arrive, and its own `message` is the sentence to report; a `free-tier` connection that
+         * is `connected` means the model is here and only the footer has not caught up. While the
+         * app says a model is coming the two-minute budget restarts, and `preparationBudgetMs` is
+         * the outer bound, so a model that never arrives still fails - naming the phase it was stuck
+         * in rather than the walk's clock.
+         *
+         * The payload is the screen's own data source, so it is read at most every five seconds: a
+         * wait that hammered it would be a second load on the app it is measuring.
          */
         modelDeadline ||= Date.now() + modelWaitBudgetMs;
+        let readiness = lastReadiness;
+        if (!readiness || Date.now() - readinessAt >= 5_000) {
+          readiness = await (modelState ?? modelReadiness)().catch((error) => ({
+            answered: false,
+            error: String((error && error.message) || error),
+          }));
+          lastReadiness = readiness;
+          readinessAt = Date.now();
+          if (readiness && readiness.answered) {
+            const seen = `${readiness.phase ?? 'no local model'}/${readiness.freeTier ?? 'no free tier'}`;
+            if (modelStates.at(-1)?.seen !== seen)
+              modelStates.push({
+                at: Math.round((Date.now() - startedAt) / 1000),
+                seen,
+                ...(readiness.message ? { message: readiness.message } : {}),
+              });
+          }
+        }
+        const verdict = modelWaitVerdict(readiness);
+        if (verdict === 'connected') {
+          modelConnectedAfterMs ??= Date.now() - startedAt;
+          note(
+            `the app reports a model connected after ${Math.round(modelConnectedAfterMs / 1000)}s; pressing on`,
+          );
+          modelDeadline = 0;
+          continue;
+        }
+        if (verdict === 'terminal')
+          return {
+            reached: false,
+            steps,
+            presses,
+            frames,
+            modelStates,
+            note: 'the app reported a model state that waiting cannot change',
+            conclusion: `the app says its model cannot answer: ${readiness.message ?? readiness.phase ?? readiness.freeTier ?? 'no reason given'}`,
+          };
+        if (verdict === 'coming') {
+          modelComingDeadline ||= Date.now() + preparationBudgetMs;
+          if (Date.now() > modelComingDeadline)
+            return {
+              reached: false,
+              steps,
+              presses,
+              frames,
+              modelStates,
+              timedOutWaitingForModelMs: preparationBudgetMs,
+              note: 'the app was still bringing a model up when the model wait ran out',
+              conclusion: `the app was still bringing its model up (${readiness.phase ?? readiness.freeTier}) after ${Math.round(preparationBudgetMs / 60_000)} minutes of model wait${readiness.message ? `: ${readiness.message}` : ''}`,
+            };
+          modelDeadline = Date.now() + modelWaitBudgetMs;
+        }
         if (Date.now() > modelDeadline)
           return {
             reached: false,
             steps,
             presses,
             frames,
+            modelStates,
             timedOutWaitingForModelMs: modelWaitBudgetMs,
-            note: 'the free tier did not appear in time, so the walk fell back to the old order',
+            note:
+              readiness && readiness.answered
+                ? `the app reported ${readiness.phase ?? 'no local model'} and the free tier ${readiness.freeTier ?? 'absent'}`
+                : 'the app did not answer for its models, so the wait ran on its own clock',
+            conclusion: `the free tier did not connect within ${Math.round(modelWaitBudgetMs / 60_000)} minutes`,
           };
         note(
-          `the model step offers only the skip, so the walk waits up to ${Math.round(modelWaitBudgetMs / 1000)}s for the free tier to connect`,
+          `the model step offers only the skip, so the walk waits up to ${Math.round(modelWaitBudgetMs / 1000)}s for the free tier to connect${
+            verdict === 'coming'
+              ? ` (the app reports ${readiness.phase ?? readiness.freeTier}, so that budget restarts while it does)`
+              : ''
+          }`,
         );
         const waited = 2_000;
         await new Promise((resolve) => setTimeout(resolve, waited));
@@ -731,7 +916,13 @@ export async function openBrowser({
       await new Promise((resolve) => setTimeout(resolve, 600));
     }
     note(`gave up after ${presses.length} presses on steps ${JSON.stringify(steps)}`);
-    return { reached: false, steps, presses, frames };
+    return {
+      reached: false,
+      steps,
+      presses,
+      frames,
+      conclusion: `gave up after ${presses.length} presses on the last step ${JSON.stringify(steps.at(-1))}`,
+    };
   }
 
   // The composer, measured on the real app on 2026-12-10: the chat page draws a contenteditable
