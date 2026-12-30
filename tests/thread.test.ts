@@ -4661,6 +4661,54 @@ test(
         },
       );
 
+      /*
+       * The debt a failure writes to the database it just failed is not a record. This is the sweep
+       * that finds it afterwards, when the database answers again: a failed turn with no failure
+       * line and no row of its own, marked once, never twice.
+       */
+      await t.test('a failed turn nobody told the owner about is found later', async (t) => {
+        const turnId = randomUUID();
+        await db.pool.query(
+          `INSERT INTO turns(id,owner_id,thread_id,session_id,source,prompt,status,error,started_at,finished_at)
+           VALUES($1,$2,$3,$3,'user','Synthetic failed turn with no line','failed','Synthetic failure',now(),now())`,
+          [turnId, ownerId, threadId],
+        );
+        t.after(async () => {
+          await db.pool.query('DELETE FROM turn_events WHERE turn_id=$1', [turnId]);
+          await db.pool.query('DELETE FROM turns WHERE id=$1', [turnId]);
+        });
+        const marked = await thread.reconcileFailedNotices();
+        assert.ok(
+          marked >= 1,
+          'the sweep found nothing, so a failed turn with no line stays invisible forever',
+        );
+        const rows = (
+          await db.pool.query(
+            "SELECT summary FROM turn_events WHERE turn_id=$1 AND type='notice_lost'",
+            [turnId],
+          )
+        ).rows.map((row) => row.summary as string);
+        assert.equal(rows.length, 1, `the sweep wrote ${rows.length} rows for one failed turn`);
+        assert.match(rows[0] ?? '', /never told/);
+        await thread.reconcileFailedNotices();
+        const again = (
+          await db.pool.query(
+            "SELECT count(*)::int AS n FROM turn_events WHERE turn_id=$1 AND type='notice_lost'",
+            [turnId],
+          )
+        ).rows[0].n as number;
+        assert.equal(again, 1, 'a second sweep rewrote a turn it had already recorded');
+        const { createLedger } = await import('../src/server/ledger.ts');
+        const page = await createLedger({ pool: db.pool, ownerId }).read();
+        const entry = page.entries.find((row) => row.id === turnId);
+        assert.ok(entry, 'the failed turn is not on the page, so the debt cannot be seen');
+        assert.match(
+          entry.note ?? '',
+          /never told/,
+          'the page says nothing about the owner never being told',
+        );
+      });
+
       await t.test('a reached spending limit pauses all but owner messages', async (t) => {
         const raced = await thread.submitUserMessage('limit race fixture');
         await waitFor(settled(raced.turnId));
