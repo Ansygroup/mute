@@ -28,6 +28,12 @@ export interface BatchGateOptions {
   outstanding(call: BatchCall): Promise<boolean>;
   /** Raise the one question this batch needs, for the call that stopped it. */
   ask(call: BatchCall): Promise<void>;
+  /**
+   * Whether this turn can ask at all. A scheduled turn cannot: nobody is in front of it, so the
+   * call is refused with the gate's own sentence rather than reported as a question it raised.
+   * Omitted means the old rule, one card for every kind of turn that has an owner behind it.
+   */
+  asks?: boolean;
 }
 
 /**
@@ -48,6 +54,7 @@ export async function batchGate(
     const call = calls[at]!;
     if (options.unanswerable(call)) return options.refusal(call);
     if (!(await options.outstanding(call))) {
+      if (options.asks === false) return options.refusal(call);
       await options.ask(call);
       return `Not run: this step asks the owner about "${call.action}" before any of it runs, so nothing in this step ran, including this call. Call it again after they answer.`;
     }
@@ -60,19 +67,37 @@ export async function batchGate(
  * One step's verdict, built from the single-call gate and the approval store the turn holds, so the
  * step and the call inside it are answered by the same rule.
  */
+export interface StepVerdict {
+  /** What the step says instead of running, in the gate's own words. */
+  reason: string;
+  /** Whether a card was raised for it, which is what a turn that can ask pauses on. */
+  asked: boolean;
+}
+
 export async function stepApproval(request: {
   calls: readonly BatchCall[];
   turnKind: TurnKind;
   approvals?: ApprovalPort | undefined;
   turnId?: string | undefined;
-}): Promise<string | undefined> {
-  const { calls, turnKind, approvals, turnId } = request;
+  /** Whether this turn can ask the owner; see `BatchGateOptions.asks`. */
+  asks?: boolean | undefined;
+  /**
+   * The risk floor's answer for one call: true when it cannot be undone. Omitted means nobody
+   * declared it reversible, which is how the gate already treats a call nobody classified.
+   */
+  irreversible?: ((call: BatchCall) => boolean) | undefined;
+}): Promise<StepVerdict | undefined> {
+  const { calls, turnKind, approvals, turnId, irreversible } = request;
+  const asks = request.asks ?? turnKind !== 'owner-scheduled';
+  const cannotUndo = (call: BatchCall) => irreversible?.(call) !== false;
   const answer = (call: BatchCall) =>
     decideToolCall({
       tool: call.action,
       turnKind,
       target: targetOf(call.args),
       read: readsOnly(call.action, call.args),
+      irreversible: cannotUndo(call),
+      asks,
     });
   /*
    * Whether an answer could let this call run at all, asked of the gate by offering it one: a tool
@@ -85,6 +110,8 @@ export async function stepApproval(request: {
       turnKind,
       target: targetOf(call.args),
       read: readsOnly(call.action, call.args),
+      irreversible: cannotUndo(call),
+      asks,
       approval: {
         action: call.action,
         target: targetOf(call.args),
@@ -93,8 +120,10 @@ export async function stepApproval(request: {
       },
     }).allow;
   const outstanding = approvals?.outstanding.bind(approvals);
-  return batchGate(calls, {
+  let asked = false;
+  const reason = await batchGate(calls, {
     reads: (call) => answer(call).allow,
+    asks,
     unanswerable,
     refusal: (call) => {
       const decision = answer(call);
@@ -109,6 +138,7 @@ export async function stepApproval(request: {
       });
     },
     ask: async (call: BatchCall) => {
+      asked = true;
       await approvals?.raise({
         action: call.action,
         target: targetOf(call.args),
@@ -118,4 +148,5 @@ export async function stepApproval(request: {
       });
     },
   });
+  return reason ? { reason, asked } : undefined;
 }

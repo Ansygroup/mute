@@ -77,6 +77,7 @@ async function runScripted(
   prompt: string,
   rounds: Round[],
   extra: Partial<RuntimeContext> = {},
+  dependencies: Partial<Parameters<typeof createAgentRuntime>[0]> = {},
 ) {
   const directory = await mkdtemp(join(tmpdir(), 'mute-loop-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
@@ -129,6 +130,7 @@ async function runScripted(
     }),
     computer: fakeComputer(),
     workspace: realWorkspace(directory),
+    ...dependencies,
   });
   t.after(() => runtime.dispose());
   let result: Awaited<ReturnType<typeof runtime.runTurn>> | undefined;
@@ -478,4 +480,60 @@ test('a failure followed by the model’s own sentence delivers that sentence, n
     /did not answer/,
     'the failure text must never shadow a sentence the model did say',
   );
+});
+
+/*
+ * The two halves of the rule at the point where they part: a turn with nobody in front of it keeps
+ * the refusal as its record, and a turn that can ask parks on the card and waits for the answer.
+ * These are the cases that stop the next person tidying the two paths together, which would leave a
+ * cron turn waiting for an owner who is asleep.
+ */
+test('an initiative turn refuses an owner call and does not park on it', async (t) => {
+  const { result, toolResults } = await runScripted(
+    t,
+    'Send the report.',
+    [
+      { tool: { name: 'send_message', arguments: { to: 'telegram:owner', text: 'hello' } } },
+      { text: 'I did not send it.' },
+    ],
+    { turnKind: 'initiative', automatic: true, asks: true },
+  );
+  assert.equal(result.status, 'succeeded');
+  assert.equal(
+    result.waitingFor,
+    undefined,
+    'a turn nobody is in must not wait for an owner who is not there',
+  );
+  assert.match(toolResults()[0] ?? '', /reaches outside the turn/);
+});
+
+test('a task turn parks on the card instead of dying on the call', async (t) => {
+  const raised: Array<{ action: string; target: string }> = [];
+  const { result } = await runScripted(
+    t,
+    'Export the folder.',
+    [
+      { tool: { name: 'files', arguments: { action: 'export', path: '/tmp/fixture-export' } } },
+      { text: 'Waiting for your answer.' },
+    ],
+    { turnKind: 'owner-scheduled', asks: true, automatic: true },
+    {
+      irreversible: () => true,
+      approvals: {
+        grant: async () => null,
+        raise: async (request: { action: string; target: string }) => {
+          raised.push(request);
+          return true;
+        },
+        outstanding: async () => false,
+      },
+    },
+  );
+  assert.equal(
+    raised.length,
+    1,
+    'the card is raised exactly once for the call that stopped the step',
+  );
+  assert.equal(result.status, 'waiting_user');
+  assert.equal(result.waitingFor, 'approval');
 });

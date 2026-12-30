@@ -126,6 +126,12 @@ export interface RuntimeContext {
   background?: boolean;
   /* Which of the three turns this is; the autonomy gate reads this and nothing else. */
   turnKind?: 'interactive' | 'owner-scheduled' | 'initiative';
+  /*
+   * Whether this turn can put a question to the owner at all, which is a different question from
+   * which of the three kinds it is: a schedule and a task are both owner-scheduled, and only the
+   * task has him behind it. Omitted means the turn cannot ask.
+   */
+  asks?: boolean;
   scheduleCache?: 'short' | 'long';
   model?: ModelSelection;
   modelChosen?: boolean;

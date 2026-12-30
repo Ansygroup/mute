@@ -112,7 +112,7 @@ import { cappedTimeout, taskLimits, taskSandbox, type TaskSandbox } from '../sha
 import { delimit } from './untrusted.ts';
 import { repeatedFailure } from './repeated-failure.ts';
 import { deferrablePause } from './pause-deferral.ts';
-import { stepApproval } from './batch-gate.ts';
+import { stepApproval, type StepVerdict } from './batch-gate.ts';
 import type { BatchCall } from '../shared/batch-approval.ts';
 import { browserTools, delimitedTools, parallelTools } from '../shared/tool-classification.ts';
 
@@ -402,6 +402,14 @@ export function createAgentRuntime(dependencies: {
   replyGate?: () => ReplyGate;
   /* The approval store an initiative turn asks before it reaches outside itself. */
   approvals?: import('../shared/autonomy.ts').ApprovalPort;
+  /*
+   * The risk floor, built by the caller: the runtime may not import from the server layer. It
+   * answers one question for one call - would running this be impossible to take back - and a
+   * scheduled turn runs such a call only when this says no, or when the owner already said yes.
+   * Saying nothing is not a no: a call nobody declared reversible is treated as one that cannot
+   * be undone.
+   */
+  irreversible?(tool: string, args: Record<string, unknown>): boolean;
   pendingCalls?: {
     record(
       turnId: string,
@@ -2065,11 +2073,17 @@ export function createAgentRuntime(dependencies: {
             ? 'owner-scheduled'
             : 'initiative');
       /*
+       * Whether this turn can ask the owner at all. A schedule cannot and refuses; a task he
+       * started can and raises the card. The two are both owner-scheduled, so the kind alone
+       * cannot answer this, and a turn that does not say is treated as one that cannot ask.
+       */
+      const asks = context.asks ?? turnKind !== 'owner-scheduled';
+      /*
        * One verdict per step, shared by every call in it: the question is asked once, and no call
        * starts before the answer covers the whole batch. The provider hands in the calls its
        * assistant message asked for, so the verdict exists before the first of them runs.
        */
-      const steps = new WeakMap<readonly BatchCall[], Promise<string | undefined>>();
+      const steps = new WeakMap<readonly BatchCall[], Promise<StepVerdict | undefined>>();
       const stepRefusal = (calls: readonly BatchCall[]) => {
         const known = steps.get(calls);
         if (known) return known;
@@ -2078,6 +2092,9 @@ export function createAgentRuntime(dependencies: {
           turnKind,
           approvals: dependencies.approvals,
           turnId: context.turnId,
+          asks,
+          irreversible: (call) =>
+            dependencies.irreversible?.(call.action, call.args ?? {}) !== false,
         });
         steps.set(calls, pending);
         return pending;
@@ -2097,7 +2114,7 @@ export function createAgentRuntime(dependencies: {
         const target = targetOf(params);
         const args = (params ?? {}) as Record<string, unknown>;
         const refused = step ? await stepRefusal(step) : undefined;
-        const { approval } =
+        const { approval, raised } =
           !refused && dependencies.approvals
             ? await approvalFor(dependencies.approvals, {
                 tool: name,
@@ -2105,16 +2122,20 @@ export function createAgentRuntime(dependencies: {
                 target,
                 args,
                 turnId: context.turnId,
+                asks,
+                irreversible: dependencies.irreversible?.(name, args) !== false,
               })
             : { approval: undefined };
         const gate = refused
-          ? { allow: false as const, reason: refused }
+          ? { allow: false as const, reason: refused.reason }
           : decideToolCall({
               tool: name,
               turnKind,
               target,
               approval,
               read: readsOnly(name, params),
+              irreversible: dependencies.irreversible?.(name, args) !== false,
+              asks,
             });
         if (!gate.allow) {
           // Kept before the throw, so a refusal is visible after the turn that hit it.
@@ -2128,6 +2149,21 @@ export function createAgentRuntime(dependencies: {
               idempotencyKey: randomUUID(),
             })
             .catch(() => {});
+          /*
+           * A turn that can ask raises the card and then waits for the answer, the way an app
+           * confirmation does: it ends as waiting rather than dying on the call, so the owner's
+           * answer resumes the work instead of leaving a task that stopped at its first
+           * irreversible step. A turn that cannot ask has nobody to resume it, and keeps the
+           * refusal as the record - which is the whole difference the rule draws.
+           */
+          if (
+            turnKind === 'owner-scheduled' &&
+            asks &&
+            (refused?.asked === true || raised === true)
+          ) {
+            await pause('approval');
+            throw new TurnAsked();
+          }
           throw new Error(gate.reason);
         }
         return approval;
