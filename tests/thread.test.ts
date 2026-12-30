@@ -4709,6 +4709,50 @@ test(
         );
       });
 
+      /*
+       * A held turn released as failed used to set the status on the pool and post the line in a
+       * separate transaction, so the turn could end failed with no event row of its own. The record
+       * and the line are now written with the status, and this asserts the row rather than the
+       * absence of an exception.
+       */
+      await t.test('a held turn released as failed carries its own record', async (t) => {
+        const turnId = randomUUID();
+        await db.pool.query(
+          `INSERT INTO turns(id,owner_id,thread_id,session_id,source,prompt,status,waiting_reason,background,started_at)
+           VALUES($1,$2,$3,$3,'event','Synthetic held turn','waiting','model',true,now())`,
+          [turnId, ownerId, threadId],
+        );
+        t.after(async () => {
+          await db.pool.query('DELETE FROM turn_events WHERE turn_id=$1', [turnId]);
+          await db.pool.query('DELETE FROM messages WHERE turn_id=$1', [turnId]);
+          await db.pool.query('DELETE FROM turns WHERE id=$1', [turnId]);
+        });
+        const settled = await thread.releaseHeldTurns({
+          message: 'The model could not be reached.',
+        });
+        assert.ok(settled >= 1, 'no held turn was settled, so the case proves nothing');
+        assert.equal(await turnStatus(turnId), 'failed');
+        const rows = (
+          await db.pool.query(
+            "SELECT summary FROM turn_events WHERE turn_id=$1 AND type='failed'",
+            [turnId],
+          )
+        ).rows.map((row) => row.summary as string);
+        assert.equal(
+          rows.length,
+          1,
+          `the released turn has ${rows.length} 'failed' rows; its record does not say it failed`,
+        );
+        assert.match(rows[0] ?? '', /could not be reached/);
+        const line = (
+          await db.pool.query(
+            "SELECT count(*)::int AS n FROM messages WHERE turn_id=$1 AND role='assistant'",
+            [turnId],
+          )
+        ).rows[0].n as number;
+        assert.equal(line, 1, 'the owner was not told the hold ended');
+      });
+
       await t.test('a reached spending limit pauses all but owner messages', async (t) => {
         const raced = await thread.submitUserMessage('limit race fixture');
         await waitFor(settled(raced.turnId));
