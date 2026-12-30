@@ -142,10 +142,34 @@ test('the first screen names which of the four things happened', async () => {
   ask();
   assert.equal(await askFirst, 'asked', 'the ask answers on its own, without the window');
 
-  const timedOut = await waitForFirstScreen({
+  /*
+   * The timeout is fired here rather than waited for. The gate unrefs that timer, so a case that
+   * awaits a real one passes or fails on how fast the machine and the runner are; this asserts the
+   * answer and that nothing answered before the timer fired.
+   */
+  let fireTimeout;
+  let armedWith;
+  let answered = false;
+  const timedOut = waitForFirstScreen({
     chatWindowPresented: new Promise(() => {}),
     askedForApp: new Promise(() => {}),
     timeoutMs: 5,
+    armTimeout: (fire, ms) => {
+      armedWith = ms;
+      fireTimeout = fire;
+      return { unref() {} };
+    },
   });
-  assert.equal(timedOut, 'timeout', 'a machine that can show nothing still gets a computer');
+  void timedOut.then(() => {
+    answered = true;
+  });
+  await Promise.resolve();
+  assert.equal(armedWith, 5, 'the last resort is armed with the bound it was given');
+  assert.equal(
+    answered,
+    false,
+    'nothing answers while neither the window nor the ask has happened',
+  );
+  fireTimeout();
+  assert.equal(await timedOut, 'timeout', 'a machine that can show nothing still gets a computer');
 });

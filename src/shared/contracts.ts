@@ -1,3 +1,4 @@
+import type { ResolutionOutcome } from './approval-resolution.ts';
 import type { PinnedReplyLanguage } from './language';
 import type { Presentation } from './presentation';
 import type { TaskSuggestions } from './onboarding';
@@ -62,7 +63,7 @@ export interface MessageApproval {
   state: ApprovalState;
   failure?: string;
   /** What the owner found when he checked an action Mute could not confirm. */
-  resolution?: { outcome: 'ran' | 'did_not_run'; at: string; note?: string };
+  resolution?: { outcome: ResolutionOutcome; at: string; note?: string };
   title: string;
   decline?: string;
   app: string;
