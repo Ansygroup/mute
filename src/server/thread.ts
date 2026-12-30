@@ -1625,32 +1625,43 @@ export async function cancelTurns(
    * written is not evidence for reopening, and it is not evidence for who closed it either.
    */
   if (cancelledIds.length) {
-    const kept = await client.query<{
-      turn_id: string;
-      title: string;
-      closed_by_turn: string | null;
-    }>(
-      `SELECT DISTINCT u.id AS turn_id,t.title,t.closed_by_turn FROM turns u
-       JOIN tasks t ON t.id=u.task_id AND t.owner_id=u.owner_id
-       WHERE u.owner_id=$2 AND u.id=ANY($1::uuid[]) AND t.state='done'`,
-      [cancelledIds, ownerId],
+    /*
+     * The annotation is best effort, and the check is a question rather than a caught error: a
+     * failed query inside this transaction would abort it, and the rollback would take the
+     * cancellation the caller asked for with it. A schema with no tasks table - a test's minimal
+     * one, or a database from before tasks existed - has nothing to annotate.
+     */
+    const hasTasks = await client.query<{ present: boolean }>(
+      `SELECT to_regclass('tasks') IS NOT NULL AS present`,
     );
-    for (const row of kept.rows) {
-      /*
-       * Three cases, three sentences. `closed_by_turn` is a column added with this change, so every
-       * task closed before it existed carries NULL there - which, on the day this lands, is most of
-       * the closed tasks. NULL means the record does not say which turn closed it, and that is a
-       * different fact from "another turn did": claiming a provenance nothing wrote down would put a
-       * confident sentence on the majority of the table.
-       */
-      const closedBy = row.closed_by_turn;
-      const sentence =
-        closedBy === row.turn_id
-          ? `Task "${row.title}" stays closed: this turn closed it, and this turn was then cancelled, so the task's done and this turn's cancelled disagree.`
-          : closedBy
-            ? `Task "${row.title}" stays closed: another turn closed it, and cancelling this one does not change the task.`
-            : `Task "${row.title}" stays closed: the record does not say which turn closed it, and cancelling this one does not reopen it.`;
-      await insertEvent(client, row.turn_id, 'task_close_kept', sentence);
+    if (hasTasks.rows[0]?.present) {
+      const kept = await client.query<{
+        turn_id: string;
+        title: string;
+        closed_by_turn: string | null;
+      }>(
+        `SELECT DISTINCT u.id AS turn_id,t.title,t.closed_by_turn FROM turns u
+         JOIN tasks t ON t.id=u.task_id AND t.owner_id=u.owner_id
+         WHERE u.owner_id=$2 AND u.id=ANY($1::uuid[]) AND t.state='done'`,
+        [cancelledIds, ownerId],
+      );
+      for (const row of kept.rows) {
+        /*
+         * Three cases, three sentences. `closed_by_turn` is a column added with this change, so
+         * every task closed before it existed carries NULL there - which, on the day this lands, is
+         * most of the closed tasks. NULL means the record does not say which turn closed it, and
+         * that is a different fact from "another turn did": claiming a provenance nothing wrote
+         * down would put a confident sentence on the majority of the table.
+         */
+        const closedBy = row.closed_by_turn;
+        const sentence =
+          closedBy === row.turn_id
+            ? `Task "${row.title}" stays closed: this turn closed it, and this turn was then cancelled, so the task's done and this turn's cancelled disagree.`
+            : closedBy
+              ? `Task "${row.title}" stays closed: another turn closed it, and cancelling this one does not change the task.`
+              : `Task "${row.title}" stays closed: the record does not say which turn closed it, and cancelling this one does not reopen it.`;
+        await insertEvent(client, row.turn_id, 'task_close_kept', sentence);
+      }
     }
   }
   return {
