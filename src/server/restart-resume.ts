@@ -26,7 +26,7 @@ export async function planRestarts(options: {
     id: string;
     thread_id: string;
     restart_resumes: number;
-    outside_action: boolean;
+    outside_action: 'none' | 'ran' | 'unknown';
     answered: boolean;
   }>(
     /*
