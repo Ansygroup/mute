@@ -95,7 +95,7 @@ export function composeEvidence(input) {
   const facts = [];
   if (moves.moved.length) {
     facts.push(
-      `${phrase(moves.moved.map((entry) => `\`${entry.name}\` ${entry.from} -> ${entry.to}`))} moved forward`,
+      `${phrase(moves.moved.map((entry) => `\`${entry.name}\` changed from ${entry.from} to ${entry.to}`))}`,
     );
   }
   if (moves.added.length)
@@ -106,11 +106,11 @@ export function composeEvidence(input) {
     facts.push(
       files.some((file) => file.endsWith('package.json'))
         ? 'no declared dependency changed'
-        : 'no manifest changed, so no dependency moved',
+        : 'no manifest changed, so no dependency version changed',
     );
   }
   const filesCommand = `gh api repos/${repo}/pulls/${pr}/files --jq '.[].filename'`;
-  const adversarial = `Adversarial: a bump can carry a second change or a version that went backwards, so \`${filesCommand}\` printed ${phrase(files.map((file) => `\`${file}\``))}, and comparing the manifests at ${baseSha.slice(0, 9)} and ${short} shows ${facts.join(', ')}.`;
+  const adversarial = `Adversarial: a bump can carry a second change, so \`${filesCommand}\` printed ${phrase(files.map((file) => `\`${file}\``))}, and comparing the manifests at ${baseSha.slice(0, 9)} and ${short} shows ${facts.join(', ')}.`;
   return { verification, adversarial };
 }
 
