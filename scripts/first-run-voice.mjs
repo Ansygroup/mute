@@ -368,7 +368,7 @@ try {
             walk.note ? ` (${walk.note})` : ''
           }`
         : ''
-    }.`,
+    }${walk.conclusion ? ` conclusion=${walk.conclusion}` : ''}.`,
   );
   // Positive evidence for whoever reads this run from outside: the workflow cannot see a browser
   // Page, so the moment chat is reached is written where the rest of the evidence lands. A run
