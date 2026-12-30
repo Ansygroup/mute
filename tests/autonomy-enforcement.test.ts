@@ -136,9 +136,20 @@ test('an interactive turn may call an owner tool with no approval', () => {
   );
 });
 
-test('an owner-scheduled turn may call an owner tool with no approval', () => {
+/*
+ * A schedule still reports to the owner: `send_message` talks into his own chat and the floor
+ * declares it reversible, so the scheduled turn runs it on the schedule's word. A call the floor
+ * does not declare reversible is a different case and is refused - see
+ * tests/scheduled-turn-irreversible.test.ts.
+ */
+test('an owner-scheduled turn may call a reversible owner tool with no approval', () => {
   assert.deepEqual(
-    decideToolCall({ tool: 'send_message', turnKind: 'owner-scheduled', target: 'telegram:owner' }),
+    decideToolCall({
+      tool: 'send_message',
+      turnKind: 'owner-scheduled',
+      target: 'telegram:owner',
+      irreversible: false,
+    }),
     { allow: true },
   );
 });

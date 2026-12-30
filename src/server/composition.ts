@@ -193,6 +193,7 @@ import { createApprovals, turnOrigin } from './approvals.ts';
 import { createCommunication, publicText } from './communication.ts';
 import { logFailure } from './failure-log.ts';
 import { createTrust } from './trust.ts';
+import { irreversibleGate } from './gates.ts';
 import { unrestrictedSettings, type UnrestrictedSettings } from './unrestricted.ts';
 import { ensureSelfReview } from './self-review.ts';
 import { createSelfImprovement } from './self-improvement.ts';
@@ -1283,6 +1284,12 @@ async function initializeApplication(
   const redactCommand = createCommandRedactor(secrets);
   const runtime = createAgentRuntime({
     replyGate: () => createReplyGate(),
+    /*
+     * The risk floor, for the one question the runtime cannot answer itself: a scheduled turn runs
+     * an owner-class call only when this says the call can be taken back. It is the same function
+     * the trust layer asks, so the gate and the card cannot disagree about what cannot be undone.
+     */
+    irreversible: (tool, args) => irreversibleGate(tool, args) !== undefined,
     pageReader: createPublicPageReader(),
     agent: lanes ? laneAgent(ledger.agent(adapters.agent), lanes) : ledger.agent(adapters.agent),
     pendingCalls,

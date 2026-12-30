@@ -28,6 +28,11 @@ export interface BatchGateOptions {
   outstanding(call: BatchCall): Promise<boolean>;
   /** Raise the one question this batch needs, for the call that stopped it. */
   ask(call: BatchCall): Promise<void>;
+  /**
+   * Whether this turn can ask at all. A scheduled turn cannot: nobody is in front of it, so the
+   * call is refused with the gate's own sentence rather than reported as a question it raised.
+   */
+  asks?: boolean;
 }
 
 /**
@@ -48,6 +53,7 @@ export async function batchGate(
     const call = calls[at]!;
     if (options.unanswerable(call)) return options.refusal(call);
     if (!(await options.outstanding(call))) {
+      if (options.asks === false) return options.refusal(call);
       await options.ask(call);
       return `Not run: this step asks the owner about "${call.action}" before any of it runs, so nothing in this step ran, including this call. Call it again after they answer.`;
     }
@@ -65,14 +71,21 @@ export async function stepApproval(request: {
   turnKind: TurnKind;
   approvals?: ApprovalPort | undefined;
   turnId?: string | undefined;
+  /**
+   * The risk floor's answer for one call: true when it cannot be undone. Omitted means nobody
+   * declared it reversible, which is how the gate already treats a call nobody classified.
+   */
+  irreversible?: ((call: BatchCall) => boolean) | undefined;
 }): Promise<string | undefined> {
-  const { calls, turnKind, approvals, turnId } = request;
+  const { calls, turnKind, approvals, turnId, irreversible } = request;
+  const cannotUndo = (call: BatchCall) => irreversible?.(call) !== false;
   const answer = (call: BatchCall) =>
     decideToolCall({
       tool: call.action,
       turnKind,
       target: targetOf(call.args),
       read: readsOnly(call.action, call.args),
+      irreversible: cannotUndo(call),
     });
   /*
    * Whether an answer could let this call run at all, asked of the gate by offering it one: a tool
@@ -85,6 +98,7 @@ export async function stepApproval(request: {
       turnKind,
       target: targetOf(call.args),
       read: readsOnly(call.action, call.args),
+      irreversible: cannotUndo(call),
       approval: {
         action: call.action,
         target: targetOf(call.args),
@@ -108,6 +122,7 @@ export async function stepApproval(request: {
         args: call.args ?? {},
       });
     },
+    asks: turnKind !== 'owner-scheduled',
     ask: async (call: BatchCall) => {
       await approvals?.raise({
         action: call.action,
