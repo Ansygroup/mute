@@ -88,7 +88,7 @@ import { kindOfTool } from '../shared/call-kind.ts';
 import { approvalFor, decideToolCall, readsOnly, targetOf } from '../shared/autonomy.ts';
 import type { Approval } from '../shared/autonomy.ts';
 import { shorten } from '../shared/text.ts';
-import { logDroppedFinal } from '../shared/final-drop.ts';
+import { droppedFinalEvent, logDroppedFinal } from '../shared/final-drop.ts';
 import { currentUserTime, localResultTimes } from './time-context.ts';
 import {
   connectedTools,
@@ -625,6 +625,8 @@ export function createAgentRuntime(dependencies: {
     /* An answer written by a run that does not speak: kept so the turn can deliver it. */
     let droppedFinal: string | undefined;
     let droppedFinalStopped: number | undefined;
+    /* Every character the run has written this turn, cleared by nothing but delivery. */
+    let writtenText = '';
     // Whether anything at all reached the owner's thread this turn. A turn that ends with a failed
     // tool and an empty last step is only a dead turn when this is still false: a pause, a card or
     // a line of text is a visible outcome, and silence beside it is the turn working as designed.
@@ -645,8 +647,32 @@ export function createAgentRuntime(dependencies: {
           .then(() => child?.abort())
           .catch(() => {});
     };
+    /*
+     * The record of an answer that was written and not shown.
+     *
+     * A stopped turn's words are dropped on purpose: the owner stopped it or asked something else.
+     * What must not happen is the drop leaving no trace, because a reply that vanishes looks exactly
+     * like a model that said nothing. The row is appended to turn_events and changes nothing about
+     * the turn, so it is written once, wherever the drop is seen first, and the count goes on the
+     * result for the turn's own record.
+     */
+    let dropRecorded = false;
+    const recordDrop = (chars: number) => {
+      if (dropRecorded) return;
+      const line = droppedFinalEvent(chars);
+      if (!line) return;
+      dropRecorded = true;
+      droppedFinalStopped = chars;
+      void context.emit('dropped_final', line).catch(() => {});
+    };
     const abort = () => {
       stopped = true;
+      /*
+       * The stream dies with the session, so words the run had already written when it was stopped
+       * never reach the handler below: no final arrives, and the text goes with no trace. The count
+       * is taken here, at the stop, from what the run wrote and had not delivered.
+       */
+      if (!finalDelivered) recordDrop(writtenText.trim().length);
       lifecycle.abort();
       abortSession();
     };
@@ -2342,10 +2368,14 @@ export function createAgentRuntime(dependencies: {
             modelIncomplete = undefined;
             if (context.taskContext) taskResult = event.text;
             finalText = event.text;
+            writtenText = event.text;
             capStopped ??= event.incomplete;
             answered ||= Boolean(event.text.trim());
             reportTiming();
           }
+          // Counted before the branch below: a turn that does not speak drops its deltas there, and
+          // the words still exist, so the record of a stop has to know about them.
+          if (event.type === 'text_delta') writtenText += event.text;
           if (stopped || !speaks) {
             if (event.type === 'final') {
               logDroppedFinal({
@@ -2358,7 +2388,7 @@ export function createAgentRuntime(dependencies: {
               // answer here, because the turn that owns it may still have an owner to tell.
               if (!stopped) droppedFinal = event.text;
               // A drop nobody can count is a drop nobody knows about: the count goes on the turn.
-              else droppedFinalStopped = event.text.trim().length;
+              else recordDrop(event.text.trim().length);
             }
             return;
           }

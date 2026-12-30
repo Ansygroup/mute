@@ -5472,6 +5472,42 @@ test(
           }
         }
       });
+      await t.test('a resolution decides whether the same action can be asked again', async () => {
+        for (const outcome of ['did_not_run', 'ran'] as const) {
+          const fixture = await repeatFixture();
+          const before = calls.length;
+          const duplicate = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
+          repeatedAction = 'new';
+          try {
+            await db.pool.query(
+              `INSERT INTO approvals(id,owner_id,thread_id,turn_id,action,args,status,source_message_id,confirmation_message_id,resolved_at,resolved_outcome)
+               SELECT $2,owner_id,thread_id,turn_id,action,args,'resolved',source_message_id,confirmation_message_id,now(),$3 FROM approvals WHERE id=$1`,
+              [fixture.firstId, duplicate, outcome],
+            );
+            if (outcome === 'did_not_run') {
+              // He checked and it did not happen: asking again is allowed, and the new attempt
+              // still asks him first.
+              const result = await approvals.request(fixture.turn, fixture.action, fixture.args, {
+                allowed: true,
+              });
+              assert.ok(result && typeof result === 'object' && appConfirmation in result);
+              assert.equal(calls.length, before);
+              assert.equal((await proposal(fixture.turn.turnId))?.status, 'pending');
+            } else {
+              // It ran: the row stays a fence, because asking again would do it twice.
+              await assert.rejects(
+                approvals.request(fixture.turn, fixture.action, fixture.args, { allowed: true }),
+                /pending or uncertain outcome/,
+              );
+              assert.equal(await proposal(fixture.turn.turnId), undefined);
+              assert.equal(calls.length, before);
+            }
+          } finally {
+            await db.pool.query('DELETE FROM approvals WHERE id=$1', [duplicate]);
+            await finishRepeat(fixture);
+          }
+        }
+      });
       await t.test(
         'a repeated action prepares one confirmation snapshot outside the turn lock',
         async () => {
