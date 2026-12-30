@@ -8,12 +8,19 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { chmod, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve, sep } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { createGunzip } from 'node:zlib';
 import type { ServerBuild } from './registry.ts';
 
 export class UnpackError extends Error {
   readonly statusCode = 500;
+  /** The spawn's own errno, when there was one: the tar fallback tests it for ENOENT. */
+  readonly code?: string;
+
+  constructor(message: string, options?: { code?: string }) {
+    super(message);
+    this.code = options?.code;
+  }
 }
 
 /** A ceiling on what one archive may expand to, so a bad header cannot fill the disk. */
@@ -137,12 +144,49 @@ async function unpackTar(archivePath: string, destination: string, root: string)
   }
 }
 
+/**
+ * What a person reads when the spawn itself failed.
+ *
+ * The errno used to be the message: `spawn powershell ENOENT` appeared on the page under a reply,
+ * which tells the owner about Node's plumbing and nothing about what to do. A spawn that never
+ * started and a spawn that started and failed are different failures and both answer in a sentence
+ * now; the errno still travels on `code`, because the tar fallback below reads it.
+ */
+function spawnFailed(command: string, code?: string): string {
+  if (code === 'ENOENT')
+    return `The model server could not be opened on this computer: the Windows tool Mute uses for it (${basename(
+      command,
+    )}) was not found. Install Mute again, or add the model from Settings.`;
+  return 'The model server could not be opened on this computer. Try again.';
+}
+
+/**
+ * Windows' own tools, found the way every other call site in the product finds them: from
+ * SYSTEMROOT rather than from PATH.
+ *
+ * These two spawns were the only ones in the product that trusted PATH, and a child environment
+ * without System32 on it failed with `spawn tar ENOENT` and then `spawn powershell ENOENT` in the
+ * same call. Both of those binaries live in System32, so that is the environment rather than a
+ * binary that moved. SYSTEMROOT unset falls back to the bare name, which is today's behaviour
+ * rather than a path built out of `undefined`.
+ */
+function systemTool(relative: string[], bare: string): string {
+  const root = process.env.SYSTEMROOT;
+  return root ? join(root, ...relative) : bare;
+}
+
+const tarCommand = () => systemTool(['System32', 'tar.exe'], 'tar');
+const powershellCommand = () =>
+  systemTool(['System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'], 'powershell');
+
 function run(command: string, args: string[]): Promise<void> {
   return new Promise((resolveRun, reject) => {
     const child = spawn(command, args, { stdio: ['ignore', 'ignore', 'pipe'] });
     const errors: Buffer[] = [];
     child.stderr?.on('data', (chunk: Buffer) => errors.push(chunk));
-    child.once('error', reject);
+    child.once('error', (error: Error & { code?: string }) =>
+      reject(new UnpackError(spawnFailed(command, error.code), { code: error.code })),
+    );
     child.once('close', (code) => {
       if (code === 0) return resolveRun();
       const detail = Buffer.concat(errors).toString('utf8').trim().split('\n').pop();
@@ -171,7 +215,7 @@ async function unpackZip(archivePath: string, destination: string) {
       'A Windows model server build cannot be opened on this computer. Install Mute on Windows to use it.',
     );
   await mkdir(destination, { recursive: true });
-  const opened = await run('tar', ['-x', '-f', archivePath, '-C', destination]).then(
+  const opened = await run(tarCommand(), ['-x', '-f', archivePath, '-C', destination]).then(
     () => true,
     (error: Error & { code?: string }) => {
       if (error.code === 'ENOENT') return false;
@@ -180,7 +224,7 @@ async function unpackZip(archivePath: string, destination: string) {
   );
   if (!opened) {
     const script = `Expand-Archive -LiteralPath '${archivePath.replace(/'/g, "''")}' -DestinationPath '${destination.replace(/'/g, "''")}' -Force`;
-    await run('powershell', ['-NoProfile', '-NonInteractive', '-Command', script]);
+    await run(powershellCommand(), ['-NoProfile', '-NonInteractive', '-Command', script]);
   }
   if (!(await readdir(destination)).length)
     throw new UnpackError(
