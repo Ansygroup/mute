@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import test from 'node:test';
 // @ts-expect-error plain .mjs with no declarations
 import { rotatedStartupLog } from '../desktop/main/startup-log.mjs';
-// @ts-expect-error plain .mjs with no declarations
 import { appRecord } from '../scripts/lib/app-logs.mjs';
 // @ts-expect-error plain .mjs with no declarations
 import * as oneClock from '../scripts/lib/one-clock.mjs';
