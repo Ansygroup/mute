@@ -511,7 +511,26 @@ let chatReadCursors = createChatReadCursorStore(join(profileRoot, 'chat-read-cur
   owner: async () => JSON.parse(await readFile(join(profileRoot, 'profile.json'), 'utf8')).ownerId,
 });
 
+/*
+ * When the runtime finished preparing. The ready-path step lines are measured from here, because
+ * the question they answer is "what happened after it was ready", and the preparing clock has
+ * already stopped by then.
+ */
+let runtimeReadyAt = 0;
+
 const lifecycle = createDesktopLifecycle({
+  /*
+   * The ready path, written in the same shape as the runtime's own step lines so the two pair by
+   * timestamp in startup.log without a new reader. Measured from `Local runtime prepared.`, since
+   * what this answers is what happens after it, which is where the main-process blocks sit.
+   */
+  onStep: (message) => {
+    const ms = Date.now() - (runtimeReadyAt || Date.now());
+    void writeDiagnostic(`Local runtime step. ${diagnosticFields({ ms, message })}`, {
+      event: 'runtime_step',
+      durationMs: ms,
+    }).catch(() => {});
+  },
   openDatabase: async ({ signal }) => {
     await mkdir(profileRoot, { recursive: true, mode: 0o700 });
     const started = Date.now();
@@ -600,6 +619,7 @@ const lifecycle = createDesktopLifecycle({
         `Local runtime prepared. ${diagnosticFields({ ms: Date.now() - started })}`,
         { event: 'runtime_ready', durationMs: Date.now() - started },
       ).catch(() => {});
+      runtimeReadyAt = Date.now();
       return prepared;
     } catch (error) {
       await writeDiagnostic(

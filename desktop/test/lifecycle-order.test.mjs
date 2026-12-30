@@ -5,6 +5,7 @@ import { waitForFirstScreen } from '../main/startup-gate.mjs';
 
 function harness() {
   const calls = [];
+  const steps = [];
   const lifecycle = createDesktopLifecycle({
     openDatabase: async () => ({}),
     prepareRuntime: async () => {
@@ -19,8 +20,9 @@ function harness() {
     stopEngine: async () => {},
     onRuntimeStatus: () => {},
     onRuntime: () => {},
+    onStep: (message) => steps.push(message),
   });
-  return { lifecycle, calls };
+  return { lifecycle, calls, steps };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 25));
@@ -148,4 +150,50 @@ test('the first screen names which of the four things happened', async () => {
     timeoutMs: 5,
   });
   assert.equal(timedOut, 'timeout', 'a machine that can show nothing still gets a computer');
+});
+
+/*
+ * The ready path writes a step line for each change of its sentence, in the same shape as the
+ * runtime's own `Local runtime step.` lines, so a blocked-loop line can be read against what the app
+ * was doing when it happened. The preparing path had these; the ready path had nothing, and the
+ * blocks that matter are there.
+ */
+test('the ready path writes one step line per change of its sentence, in order', async () => {
+  const steps = [];
+  const lifecycle = createDesktopLifecycle({
+    openDatabase: async () => ({}),
+    prepareRuntime: async () => ({ environment: {}, computerReady: Promise.resolve() }),
+    stopRuntime: async () => {},
+    validateStart: async () => {},
+    startEngine: async () => {},
+    stopEngine: async () => {},
+    onRuntimeStatus: () => {},
+    onRuntime: () => {},
+    onStep: (message) => steps.push(message),
+  });
+  await lifecycle.start();
+  await settle();
+  assert.deepEqual(
+    steps,
+    ['Mute is ready.', 'Your private computer is ready.'],
+    'the ready path names both transitions, in the order they happen',
+  );
+});
+
+test('a ready path with nothing pending still writes its one line', async () => {
+  const steps = [];
+  const lifecycle = createDesktopLifecycle({
+    openDatabase: async () => ({}),
+    prepareRuntime: async () => ({ environment: {} }),
+    stopRuntime: async () => {},
+    validateStart: async () => {},
+    startEngine: async () => {},
+    stopEngine: async () => {},
+    onRuntimeStatus: () => {},
+    onRuntime: () => {},
+    onStep: (message) => steps.push(message),
+  });
+  await lifecycle.start();
+  await settle();
+  assert.deepEqual(steps, ['Your private computer is ready.']);
 });

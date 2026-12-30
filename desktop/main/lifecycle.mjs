@@ -23,6 +23,7 @@ export function createDesktopLifecycle({
   stopEngine,
   onRuntimeStatus,
   onRuntime,
+  onStep,
 }) {
   let database;
   let opened;
@@ -55,6 +56,17 @@ export function createDesktopLifecycle({
     return new Promise((_, reject) =>
       signal.addEventListener('abort', () => reject(new Error('Mute is closing.')), { once: true }),
     );
+  }
+
+  /*
+   * One line per change of the ready-path sentence, in the same shape as the runtime's own
+   * `Local runtime step.` lines so the two pair by timestamp in startup.log without a new reader.
+   * The preparing path already writes those; the ready path wrote nothing, which is exactly where
+   * the main-process blocks that matter live.
+   */
+  function step(message) {
+    if (closed) return;
+    onStep?.(message);
   }
 
   function report(value) {
@@ -151,11 +163,13 @@ export function createDesktopLifecycle({
         const arriving =
           'Your private computer is still arriving. Chat works now; files, the workspace and the browser open as soon as it lands.';
         if (prepared.computerReady) {
+          step('Mute is ready.');
           report({ phase: 'ready', stage: 'ready', message: 'Mute is ready.' });
           onRuntime?.({ environment: prepared.environment, pending: { message: arriving } });
           prepared.computerReady.then(
             () => {
               if (closed) return;
+              step('Your private computer is ready.');
               report({
                 phase: 'ready',
                 stage: 'ready',
@@ -169,6 +183,7 @@ export function createDesktopLifecycle({
           );
           return prepared;
         }
+        step('Your private computer is ready.');
         report({ phase: 'ready', stage: 'ready', message: 'Your private computer is ready.' });
         onRuntime?.({ environment: prepared.environment });
         return prepared;
