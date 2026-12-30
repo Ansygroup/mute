@@ -27,6 +27,7 @@ import { capHistory, historyWindowChars } from '../shared/history-cap.ts';
 import { detectReplyLanguage, type ReplyLanguage } from '../shared/language.ts';
 import { requestedLocaleForReplyLanguage } from '../shared/reply-locale.ts';
 import {
+  localRoadFailureText,
   modelFailureAdvice,
   modelFailureReason,
   requestTooLong,
@@ -2239,7 +2240,13 @@ function failureParts(error: unknown) {
       );
     // The owner reads one plain sentence for a size refusal; the provider's own words stay in
     // The log line above, and in every structured field that records them.
-    text = requestTooLong(text) ?? modelFailureReason(text);
+    const tooLong = requestTooLong(text);
+    text = tooLong ?? modelFailureReason(text);
+    // The record's own bit is the only thing that knows this ran on the model on this computer, and
+    // the card is built from this sentence. A size refusal keeps its own sentence: that is a fact
+    // about the message, not about the road.
+    if (error.failure?.localRoad && !tooLong && error.failure.kind !== 'context_too_large')
+      text = localRoadFailureText(text);
   }
   const advice = error instanceof ModelRequestError ? modelFailureAdvice(text) : '';
   const safe = redactSecretText(text).trim().slice(0, 2_000);
