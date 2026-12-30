@@ -434,6 +434,11 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
+    "path": "desktop/test/postgres-volume-name.test.mjs",
+    "count": 2,
+    "reason": "the test that pins the postgres volume name to the container name and the volume source to each other; it has to name the literal to refuse a rename of either site alone, and the 24 Dec decision keeps that name as a data identity"
+  },
+  {
     "path": "desktop/test/runtime-assets.test.mjs",
     "count": 71,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+20 other)"
@@ -1546,6 +1551,11 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
+    "path": "tests/gate-adversarial.test.ts",
+    "count": 14,
+    "reason": "the table runs the money gate on the action names it must recognise, so renaming them would test the gate against names nothing uses"
+  },
+  {
     "path": "tests/integrations.test.ts",
     "count": 20,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+13 other)"
@@ -1559,6 +1569,11 @@
     "path": "tests/loaded-tools.test.ts",
     "count": 2,
     "reason": "wire name: a test pins it against the runtime, so both spellings move together"
+  },
+  {
+    "path": "tests/locks.test.ts",
+    "count": 7,
+    "reason": "database table name in the assertions the lock wait is proved by: the table is nod_locks until the migration, and a test that named it differently would be asserting against a table the code does not use"
   },
   {
     "path": "tests/money-gate-spellings.test.ts",
@@ -1704,15 +1719,5 @@
     "path": "tests/wire-names.test.ts",
     "count": 14,
     "reason": "wire name: a test pins it against the runtime, so both spellings move together (+5 other)"
-  },
-  {
-    "path": "desktop/test/postgres-volume-name.test.mjs",
-    "count": 2,
-    "reason": "the test that pins the postgres volume name to the container name and the volume source to each other; it has to name the literal to refuse a rename of either site alone, and the 24 Dec decision keeps that name as a data identity"
-  },
-  {
-    "path": "tests/locks.test.ts",
-    "count": 7,
-    "reason": "database table name in the assertions the lock wait is proved by: the table is nod_locks until the migration, and a test that named it differently would be asserting against a table the code does not use"
   }
 ]
