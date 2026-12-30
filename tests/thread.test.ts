@@ -4569,6 +4569,98 @@ test(
         );
       });
 
+      /*
+       * A turn that says it did not do the thing is not a turn that did it. The status stays
+       * succeeded, because the turn itself ended cleanly, so the record has to carry the ending
+       * under its own name and the task the run opened has to stay open. Without both, a run that
+       * admitted it could not send the invoice and a run that sent it read the same on the page.
+       */
+      await t.test(
+        'a turn that gives up is recorded as one and opens no task as done',
+        async (t) => {
+          const prompt = 'Synthetic gave-up reply';
+          const previous = inspectObserver;
+          t.after(() => {
+            inspectObserver = previous;
+          });
+          inspectObserver = async (context) => {
+            if (context.prompt !== prompt) return previous?.(context);
+            await context.task!({
+              action: 'start',
+              title: 'Synthetic gave-up task',
+              message: 'Working on the synthetic request.',
+              doneWhen: 'Synthetic result is ready',
+              now: 'Collecting synthetic data',
+            });
+            // The admission is a reply the owner actually received: without it the turn is failed
+            // for a reply nothing carried, which is a different case from a clean ending.
+            await context.reply('I could not send the invoice: the mailbox refused it.');
+            return {
+              status: 'succeeded',
+              spokenReply: 'I could not send the invoice: the mailbox refused it.',
+              unverifiedClaim: {
+                kind: 'gave-up',
+                claims: ['the invoice was sent'],
+                toolCalls: 0,
+              },
+            };
+          };
+          const turnId = await thread.enqueueTurn(prompt, {
+            source: 'schedule',
+            sourceId: `schedule:${randomUUID()}`,
+            channel: 'web',
+            background: true,
+          });
+          await waitFor(settled(turnId));
+          assert.equal(
+            await turnStatus(turnId),
+            'succeeded',
+            'the status is the turn ending cleanly, and the smaller shape keeps it',
+          );
+          const rows = (
+            await db.pool.query(
+              "SELECT summary FROM turn_events WHERE turn_id=$1 AND type='gave_up'",
+              [turnId],
+            )
+          ).rows.map((row) => row.summary as string);
+          assert.equal(
+            rows.length,
+            1,
+            `the record has ${rows.length} gave_up rows, so a turn that admitted it did nothing reads as a clean success`,
+          );
+          assert.match(rows[0] ?? '', /without doing what it was asked to do/);
+          const silent = (
+            await db.pool.query(
+              "SELECT count(*)::int AS n FROM turn_events WHERE turn_id=$1 AND type='silent'",
+              [turnId],
+            )
+          ).rows[0].n as number;
+          assert.equal(silent, 0, 'the same ending is on the record twice');
+          const task = (
+            await db.pool.query('SELECT id,state FROM tasks WHERE session_id=$1', [turnId])
+          ).rows[0] as { id: string; state: string } | undefined;
+          assert.ok(task, 'the run opened no task, so the case proves nothing about settling');
+          assert.equal(
+            task.state,
+            'open',
+            'the run that admitted it could not do the work closed its task as done',
+          );
+          const { createLedger } = await import('../src/server/ledger.ts');
+          // The page reads tables the ledger owns (model_usage among them) and nothing in this
+          // fixture creates them, so the case has to initialise it before it can read a page.
+          const ledger = createLedger({ pool: db.pool, ownerId });
+          await ledger.initialize();
+          const page = await ledger.read();
+          const entry = page.entries.find((row) => row.id === turnId);
+          assert.ok(entry, 'the turn is not on the page, so the ending cannot be read there');
+          assert.match(
+            entry.note ?? '',
+            /without doing what it was asked to do/,
+            'the page says nothing about the turn that gave up',
+          );
+        },
+      );
+
       await t.test('a reached spending limit pauses all but owner messages', async (t) => {
         const raced = await thread.submitUserMessage('limit race fixture');
         await waitFor(settled(raced.turnId));

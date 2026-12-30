@@ -4086,12 +4086,18 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     if (taskContext && result.status === 'succeeded' && result.result)
       await post(result.result, shared.splice(0));
     if (taskContext && result.completed) taskSettle = result.completed;
+    /*
+     * The reply admitted the work did not happen. The turn ended cleanly, so its status stays
+     * succeeded, but a turn that says it did not do the thing is not a turn that did it: it must
+     * not close a task as done, and its record must name this ending rather than only the status.
+     */
+    const gaveUp = result.unverifiedClaim?.kind === 'gave-up';
     // A scheduled run can open a task of its own; the run's end is what closes it.
     const opened =
       !taskContext && result.status === 'succeeded'
         ? await dependencies.taskContext?.(ref)
         : undefined;
-    if (opened && !taskSettle) taskSettle = replies.at(-1)?.text.trim() || opened.title;
+    if (opened && !taskSettle && !gaveUp) taskSettle = replies.at(-1)?.text.trim() || opened.title;
     // A reply the owner never received is a failure: the model wrote words and nothing carried
     // Them to the screen, so the request disappears with an answer nobody saw.
     const spoken = (result.spokenReply ?? '').trim();
@@ -4269,6 +4275,22 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           })
         )
           await insertEvent(client, turnId, 'silent', 'The run finished without sending anything.');
+        /*
+         * The ending is written under its own name, for the same reason the silent and delivered
+         * rows exist: the status cannot tell this turn from one that did the work, and a record
+         * that only a hand-written query can read is not a record the page or a count can use.
+         *
+         * One row, never two: a run that gave up and sent nothing is already on the record as
+         * silent, and two rows describing the same ending would make the page pick one by
+         * timestamp.
+         */
+        else if (gaveUp)
+          await insertEvent(
+            client,
+            turnId,
+            'gave_up',
+            'The turn finished without doing what it was asked to do.',
+          );
         /*
          * The task closes here, inside the transaction that is about to record the turn as
          * succeeded, and before that write so the turn is still the running row this is allowed
