@@ -14,7 +14,7 @@ export interface ModelHold {
 }
 
 /** Phases where a turn waits: the road is coming and is not here yet. */
-const pending = new Set(['waiting', 'downloading', 'starting']);
+const pending = new Set(['waiting', 'downloading', 'starting', 'loading']);
 
 /** Phases where a turn must not wait: it is ready, not wanted, or has stopped trying. */
 const settled = new Set(['ready', 'off', 'cannot-run', 'failed']);
@@ -62,7 +62,7 @@ export function refusalFor(input: {
 }
 
 /** Phases where a turn can start now, or will start as soon as the road is ready. */
-const carrying = new Set(['not-installed', 'waiting', 'downloading', 'starting', 'ready']);
+const carrying = new Set(['not-installed', 'waiting', 'downloading', 'starting', 'loading', 'ready']);
 
 /**
  * Whether a conversation can begin at all: the owner has a provider, or the road on this computer

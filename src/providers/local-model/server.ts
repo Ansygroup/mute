@@ -26,6 +26,14 @@ export interface LocalServer {
   baseUrl: string;
   pid: number | undefined;
   stop(): Promise<void>;
+  /**
+   * Ask the server to answer one token, the way the gateway will ask. Resolves only if it answered.
+   * `/v1/models` proves the process is up; this is the only thing that proves it can run the model
+   * on this machine, and it is what `ready` is allowed to mean.
+   */
+  probe(timeoutMs?: number): Promise<void>;
+  /** Called when the process ends on its own. `stop` is ours and does not call it. */
+  onExit(listener: () => void): void;
 }
 
 export interface ServerStart {
@@ -156,7 +164,9 @@ export async function startLocalServer(start: ServerStart): Promise<LocalServer>
     spawnError = error;
   });
 
+  let stopping = false;
   const stop = async () => {
+    stopping = true;
     if (exited) {
       log.end();
       return;
@@ -173,6 +183,51 @@ export async function startLocalServer(start: ServerStart): Promise<LocalServer>
       });
     });
     log.end();
+  };
+
+  /*
+   * One token, asked of the server the way the gateway will ask it. A server that lists a model and
+   * then cannot run it is the state that hid the way in on 0.10.30: the model list answered, the
+   * app said ready, and the first completion was the failure. The deadline belongs to the caller
+   * (`install.ts`, where the judgement is written down), not to the server.
+   */
+  const probe = async (timeoutMs = 90_000) => {
+    if (exited) throw classify(tail.join('\n'));
+    let response: Response;
+    try {
+      response = await request(`${baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          model: modelId,
+          messages: [{ role: 'user', content: 'Ready?' }],
+          max_tokens: 1,
+          stream: false,
+        }),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch {
+      if (exited) throw classify(tail.join('\n'));
+      throw new LocalServerError(
+        'Mute started its own model and it did not answer. Add a key in Models, or connect a server you run yourself.',
+        'timeout',
+      );
+    }
+    if (!response.ok) {
+      if (exited) throw classify(tail.join('\n'));
+      throw new LocalServerError(
+        'Mute started its own model and it did not answer. Add a key in Models, or connect a server you run yourself.',
+        'timeout',
+      );
+    }
+    // Drained, so the connection is released and the next turn is not queued behind this one.
+    await response.json().catch(() => undefined);
+  };
+
+  const onExit = (listener: () => void) => {
+    child.once('exit', () => {
+      if (!stopping) listener();
+    });
   };
 
   const deadline = Date.now() + (start.readyTimeoutMs ?? 120_000);
@@ -202,7 +257,7 @@ export async function startLocalServer(start: ServerStart): Promise<LocalServer>
             'port-in-use',
           );
         }
-        return { baseUrl, pid: child.pid, stop };
+        return { baseUrl, pid: child.pid, stop, probe, onExit };
       }
     } catch (error) {
       if (error instanceof LocalServerError) throw error;
