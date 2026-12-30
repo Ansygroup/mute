@@ -14725,6 +14725,7 @@ test(
       const beforeReset = (await pool.query('SELECT id FROM model_usage')).rows.map(
         (row) => row.id,
       );
+      await pool.query('DELETE FROM turn_events WHERE turn_id=$1', [chat]);
       await pool.query('DELETE FROM turns WHERE id=$1', [chat]);
       await late.prompt('Synthetic model usage after reset', []);
       assert.deepEqual(

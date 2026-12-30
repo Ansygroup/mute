@@ -2964,6 +2964,7 @@ test(
         t.after(async () => {
           await db.pool.query('DELETE FROM approvals WHERE id=ANY($1::uuid[])', [approvalIds]);
           await db.pool.query('DELETE FROM messages WHERE turn_id=ANY($1::uuid[])', [turnIds]);
+          await db.pool.query('DELETE FROM turn_events WHERE turn_id=ANY($1::uuid[])', [turnIds]);
           await db.pool.query('DELETE FROM turns WHERE id=ANY($1::uuid[])', [turnIds]);
         });
         const proposalMessage = async (request: string, text: string) => {

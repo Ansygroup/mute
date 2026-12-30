@@ -1756,6 +1756,7 @@ test(
         ).statusCode,
         200,
       );
+      await pool.query('DELETE FROM turn_events WHERE turn_id=$1', [laterTurn]);
       await pool.query('DELETE FROM turns WHERE id=$1', [laterTurn]);
       const beforeNotEntered = { fills: fills.length, resumes: resumed.length };
       const notEnteredPayment = await payments.request(turn, { ...order, card: card.id });
