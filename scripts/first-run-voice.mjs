@@ -358,6 +358,16 @@ try {
       walk.preparationTimedOutMs
         ? ` preparation=the setup screen was still preparing after ${walk.preparationTimedOutMs / 60_000} minutes`
         : ''
+    }${
+      /* The walk knows which of its budgets expired; this message used to leave that out, so a run
+         that ran out of model wait and a run whose page never moved both read "could not reach
+         chat", and the cause had to be found by reading the driver. Run 52807842039 on 2026-12-30
+         spent its whole budget on the model step and the assertion did not say so. */
+      walk.timedOutWaitingForModelMs
+        ? ` model=the free tier did not connect within ${walk.timedOutWaitingForModelMs / 60_000} minutes${
+            walk.note ? ` (${walk.note})` : ''
+          }`
+        : ''
     }.`,
   );
   // Positive evidence for whoever reads this run from outside: the workflow cannot see a browser
