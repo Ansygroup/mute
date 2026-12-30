@@ -36,10 +36,25 @@ export function modelNotice(input: {
   if (phase === 'downloading')
     return { text: message || 'Mute is downloading a model on this computer.' };
   if (phase === 'starting') return { text: 'Mute is starting the model on this computer.' };
-  // The setup card below the composer already offers the key or the person's own server, so this
-  // states the reason and leaves the choice where it lives.
+  // Up and listing its model, not yet seen to answer. A wait, not a stuck screen: the probe has a
+  // deadline and expiry is `failed`, which is the phase that offers the way in.
+  if (phase === 'loading') return { text: 'Mute is loading the model on this computer.' };
+  /*
+   * The one state where no road can answer: the model cannot run here and no key is configured.
+   * Saying why is not enough on a first screen, because the person is looking at a composer that
+   * will not reply and a reason reads as a diagnosis rather than as something to do. So the line
+   * names the way out and how long it takes, and it names the person's own action - adding a key -
+   * rather than promising what Mute will do with it. The duration belongs to their minute, not to a
+   * claim about Mute, which is why it is allowed here and nowhere else in this file.
+   *
+   * Only this phase and only when nothing is answering: the checks above return first, so a model
+   * that is waiting, downloading, starting or loading never sees this line, and readiness beats all
+   * of them.
+   */
   if (phase === 'cannot-run')
-    return { text: message || 'This computer cannot run Mute’s own model.' };
+    return {
+      text: `${message || 'This computer cannot run Mute’s own model, so a message sent now will not be answered.'} Add a key, which takes about a minute, and Mute can reply.`,
+    };
   // A failure is the one state whose way out nothing else on the screen offers: re-read the state.
   if (phase === 'failed')
     return { text: message || 'The model on this computer did not start.', action: 'reload' };
@@ -86,6 +101,26 @@ export function modelSetupCard(input: {
       title: 'Mute is starting the model on this computer',
       note: message || 'This takes a moment.',
       action: false,
+    };
+  if (phase === 'loading')
+    return {
+      title: 'Mute is loading the model on this computer',
+      note: message || 'This takes a moment.',
+      action: false,
+    };
+  /*
+   * The unkeyed first screen where nothing can answer. The composer stays, because a stranger who
+   * is walled out of the free try never finds out what Mute is, and because preparing the computer
+   * pays minutes and still does not answer. What changes is the card: it says what will happen to a
+   * message sent now, and it names the one thing to do about it and how long that takes. The
+   * duration is the person's minute spent getting a key, not a promise about Mute, which is why it
+   * is allowed here and nowhere else in this file.
+   */
+  if (phase === 'cannot-run')
+    return {
+      title: 'Mute cannot answer on this computer yet',
+      note: `${message ? `${message} ` : ''}A message sent now will not be answered. Add a key, which takes about a minute, and Mute can reply.`,
+      action: true,
     };
   return {
     title: reconnect ? 'Reconnect your model to keep chatting' : 'Choose a model to start chatting',

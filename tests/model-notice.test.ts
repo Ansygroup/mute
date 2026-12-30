@@ -23,17 +23,53 @@ test('the server’s own words are used when it sends them', () => {
     modelNotice({ phase: 'downloading', ready: false, message: 'Downloading 3 of 8 GB.' })?.text,
     'Downloading 3 of 8 GB.',
   );
-  assert.equal(
-    modelNotice({ phase: 'cannot-run', ready: false, message: 'Needs 16GB, this has 8.' })?.text,
-    'Needs 16GB, this has 8.',
-  );
+  // The server's words come first and the way out follows them: a specific reason plus what to do
+  // beats either one alone, and the message is never replaced by a generic sentence.
+  const cannot = modelNotice({
+    phase: 'cannot-run',
+    ready: false,
+    message: 'Needs 16GB, this has 8.',
+  });
+  assert.match(cannot!.text, /^Needs 16GB, this has 8\. Add a key/);
 });
 
-test('a computer that cannot run one states it, and offers no second way out', () => {
+test('a computer that cannot run one states it, names the key, and offers no second way out', () => {
   const cannot = modelNotice({ phase: 'cannot-run', ready: false });
   assert.match(cannot!.text, /cannot run/);
+  // The composer stays, so the line has to say what to do rather than only what is wrong.
+  assert.match(cannot!.text, /will not be answered/);
+  assert.match(cannot!.text, /Add a key, which takes about a minute, and Mute can reply\./);
   // The setup card under the composer carries the key or the person's own server.
   assert.equal(cannot?.action, undefined);
+});
+
+test('the key is named only when nothing is answering', () => {
+  // Every state where the app is doing what it said it would do stays a statement of the work.
+  for (const phase of ['waiting', 'downloading', 'starting', 'loading'] as const)
+    assert.doesNotMatch(modelNotice({ phase, ready: false })!.text, /Add a key/, phase);
+  // And a machine that answers is told nothing at all, key or no key.
+  assert.equal(modelNotice({ ready: true, phase: 'cannot-run' }), null);
+  assert.equal(modelNotice({ ready: true }), null);
+});
+
+test('the card on an unkeyed first screen says what will happen and names the key', () => {
+  const card = modelSetupCard({ phase: 'cannot-run' });
+  assert.match(card.title, /cannot answer on this computer yet/);
+  assert.match(card.note!, /will not be answered/);
+  assert.match(card.note!, /Add a key, which takes about a minute, and Mute can reply\./);
+  // The way in is still offered: the composer stays and the card carries the choice.
+  assert.equal(card.action, true);
+  // A server message is kept, and the way out follows it.
+  const reasoned = modelSetupCard({ phase: 'cannot-run', message: 'Needs 16GB, this has 8.' });
+  assert.match(reasoned.note!, /^Needs 16GB, this has 8\. A message sent now/);
+});
+
+test('the key is named only when nothing can answer, never while the app is working', () => {
+  for (const phase of ['waiting', 'downloading', 'starting', 'loading'] as const) {
+    const card = modelSetupCard({ phase });
+    assert.doesNotMatch(`${card.title} ${card.note ?? ''}`, /Add a key/, phase);
+    assert.equal(card.action, false, phase);
+  }
 });
 
 test('a failure is the one state that offers a retry', () => {
