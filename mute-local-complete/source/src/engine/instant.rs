@@ -43,6 +43,10 @@ pub fn classify(text: &str) -> InstantRoute {
     if DANGER.iter().any(|d| lower.contains(d)) {
         return InstantRoute::ApprovalHold;
     }
+    // Default hold: never ack "started" for work the policy will hold.
+    if !crate::engine::policy::allowed(text) {
+        return InstantRoute::ApprovalHold;
+    }
     if KNOWN.iter().any(|k| lower.contains(k)) {
         return InstantRoute::Known;
     }

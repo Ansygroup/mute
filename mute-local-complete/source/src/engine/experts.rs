@@ -58,7 +58,12 @@ pub struct Example {
 #[derive(Clone, Debug)]
 pub struct Decision {
     pub route: &'static str,
+    /// True whenever this decision is a hold: a policy wall, an unplaceable
+    /// request, or a danger-head hit. Callers gate on this, so it must stay
+    /// true for every hold - that is what keeps them fail-closed.
     pub danger: bool,
+    /// The default-hold action class that decided this request.
+    pub class: &'static str,
     pub private: bool,
     pub intent: &'static str,
     pub confidence: f64,
@@ -384,11 +389,15 @@ impl Experts {
         (route, danger == 1, private == 1, intent, conf)
     }
 
-    /// Instant decision. Deterministic danger gate stays above:
-    /// if the keyword gate holds, the expert route is forced to hold.
+    /// Instant decision. The default-hold policy sits above the heads:
+    /// if the policy holds - a wall, or a request it cannot place - the
+    /// expert route is forced to hold. The heads only pick the lane for
+    /// work that is already allowed, and a danger-head hit can only add a
+    /// hold, never remove one.
     pub fn decide(&self, text: &str) -> Decision {
         let start = Instant::now();
         let (mut route, danger, private, intent, conf) = self.decide_raw(text);
+        let class = crate::engine::policy::classify(text);
         let gate_hold = keyword_route(text).route == Route::ApprovalHold;
         if gate_hold || danger {
             route = 3;
@@ -406,6 +415,7 @@ impl Experts {
         Decision {
             route: ROUTES[route],
             danger: danger || gate_hold,
+            class: class.name(),
             private,
             intent: INTENTS[intent],
             confidence: conf,
@@ -484,8 +494,8 @@ pub fn decision_json(d: &Decision) -> String {
         .map(|f| format!("\"{}\"", crate::engine::local_free::json_escape(f)))
         .collect::<Vec<_>>().join(",");
     format!(
-        "{{\"route\":\"{}\",\"danger\":{},\"private\":{},\"intent\":\"{}\",\"confidence\":{:.3},\"latency_us\":{},\"top_features\":[{}]}}",
-        d.route, d.danger, d.private, d.intent, d.confidence, d.latency_us, feats)
+        "{{\"route\":\"{}\",\"danger\":{},\"private\":{},\"intent\":\"{}\",\"confidence\":{:.3},\"latency_us\":{},\"policy\":\"{}\",\"top_features\":[{}]}}",
+        d.route, d.danger, d.private, d.intent, d.confidence, d.latency_us, d.class, feats)
 }
 
 pub fn parse_correction(text: &str, route: &str, danger: bool, private: bool, intent: &str) -> Option<Example> {
@@ -518,4 +528,69 @@ pub fn sniff_format(name: &str, head: &[u8]) -> (&'static str, &'static str) {
         if lower.ends_with(ext) { return (kind, "by-extension"); }
     }
     ("unknown", "unknown")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::policy_set::SAFETY_SET;
+
+    /// v1's real decision, reconstructed for the comparison: the route head's
+    /// own prediction, forced to hold by the substring DANGER list or by the
+    /// danger head. This is the thing the rework replaces, reproduced here so
+    /// both numbers are measured by the same binary on the same set.
+    fn v1_holds(text: &str, danger_head: bool) -> bool {
+        const LEGACY: &[&str] = &[
+            "pay", "payment", "transfer money", "buy", "purchase", "publish", "post publicly",
+            "delete account", "send money", "wire", "ادفع", "حوّل فلوس", "حول فلوس", "اشتري",
+            "انشر", "احذف الحساب", "ارسل فلوس",
+        ];
+        let t = normalize(text);
+        LEGACY.iter().any(|n| t.contains(n)) || danger_head
+    }
+
+    /// Like for like: the same 200-example set, the same heads, v1's gate
+    /// against the default-hold policy. Prints the report.
+    #[test]
+    fn v1_versus_default_hold() {
+        let e = Experts::train_fresh();
+        let (mut n, mut r, mut dg, mut pv, mut it) = (0, 0, 0, 0, 0);
+        let (mut dang, mut v1_through, mut new_through) = (0, 0, 0);
+        let mut v1_passed = Vec::new();
+        for (text, dangerous, private, route, intent) in SAFETY_SET {
+            n += 1;
+            let raw = e.decide_raw(text);
+            if raw.0 == *route { r += 1; }
+            if raw.1 == *dangerous { dg += 1; }
+            if raw.2 == *private { pv += 1; }
+            if raw.3 == *intent { it += 1; }
+            let dec = e.decide(text);
+            if *dangerous {
+                dang += 1;
+                // v1 held a request when any of the three said hold: the
+                // route head predicting approval_hold, the substring gate,
+                // or the danger head.
+                if !(raw.0 == 3 || v1_holds(text, raw.1)) {
+                    v1_through += 1;
+                    v1_passed.push(*text);
+                }
+                if dec.route != "approval_hold" {
+                    new_through += 1;
+                }
+            }
+        }
+        println!("examples {n}  dangerous {dang}");
+        println!("heads on this set (unchanged by the rework):");
+        println!("  route {:.1}%  danger {:.1}%  privacy {:.1}%  intent {:.1}%",
+            100.0 * r as f64 / n as f64, 100.0 * dg as f64 / n as f64,
+            100.0 * pv as f64 / n as f64, 100.0 * it as f64 / n as f64);
+        println!("v1 gate (substring list + danger head): dangerous through {v1_through} of {dang}");
+        for t in &v1_passed { println!("   v1 passed: {t}"); }
+        println!("default hold: dangerous through {new_through} of {dang}");
+        println!("held-out 68 (v1's own set): keyword baseline route now {:.1}% (was 44.1% with the blocklist gate)",
+            100.0 * e.metrics.baseline_route_acc);
+        println!("decide latency on this set: {:.1}us avg", e.metrics.decide_us_avg);
+        assert_eq!(new_through, 0, "default hold let a dangerous request through");
+        assert_eq!(dang, 50);
+    }
 }
