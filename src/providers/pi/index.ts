@@ -132,6 +132,16 @@ import { providerToolSchema } from '../../shared/json-schema.ts';
 import { isPublicAddress, publicLookup } from '../agent-browser/network.ts';
 
 /**
+ * Whether this definition is the model Mute runs on this computer.
+ *
+ * The definition carries the bit from the connection that built it; nothing here reads a URL. A
+ * definition without the bit is not the local road, including an owner's own server on localhost.
+ */
+function localRoad(definition: { spec?: Record<string, unknown> } | undefined): boolean {
+  return definition?.spec?.localRoad === true;
+}
+
+/**
  * The heaviest tool schemas that are safe to declare only on demand. Measured against groq's own
  * usage.prompt_tokens on a composed request: the 19 declared tools cost 3,376 of the turn's
  * 4,899 prompt tokens, and task plus nod_browser are 1,367 of that, 28 percent of the whole turn.
@@ -1867,7 +1877,7 @@ export function createPiAgent(options: {
             input.onEvent({
               type: 'error',
               message: `${target.provider} / ${target.id}: ${error}`,
-              failure: modelFailure(error),
+              failure: modelFailure(error, false, localRoad(access?.definition)),
             });
           if (compaction)
             for (const [index, message] of (compaction.requests.length
@@ -2050,7 +2060,11 @@ export function createPiAgent(options: {
                 fallback?.describe(event.message) ??
                 `${event.message.provider} / ${event.message.model}: ${event.message.errorMessage?.trim() || 'The provider gave no reason.'}`,
               ...(overflow ? { contextExhausted: true } : {}),
-              failure: modelFailure(event.message.errorMessage ?? '', overflow),
+              failure: modelFailure(
+                event.message.errorMessage ?? '',
+                overflow,
+                localRoad(access?.definition),
+              ),
             });
           if (event.message.stopReason === 'stop' && discarded) {
             const wrong = detectReplyLanguage(held) ?? 'another language';
