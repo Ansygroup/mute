@@ -410,20 +410,38 @@ try {
      * line alone.
      *
      * What the check actually needs is already asserted above - the app reached chat with no key -
-     * so this records which of the two roads it took rather than demanding one of them. A run that
-     * waited for the free tier carries its own number; a run that was offered only the skip carries
-     * the press. Neither is a failure, and saying which it was is what makes the next red readable.
+     * so this records what the run saw rather than demanding one road. Two facts are recorded
+     * separately, because run 52838495715 on 2026-12-30 has them disagreeing: the engine log shows
+     * pollinations answering in 814 ms ("[call] text.pollinations.ai ... status=ok", "[free-tier]
+     * self-check pollinations openai: ok") while the app never reported a connection and its exit
+     * line said engine=not-ready with the computer ready. A model that answered and an app that
+     * says a model is ready are different facts; a check that reads only the app's report calls a
+     * working app broken, which is what that run did.
      */
     const skipped = walk.presses.some(({ label }) => /continue without a model/i.test(label));
-    const road = skipped
-      ? 'the walk pressed the keyless skip'
-      : walk.modelConnectedAfterMs != null
-        ? `the free tier connected after ${Math.round(walk.modelConnectedAfterMs / 1000)}s`
-        : 'neither the skip nor a reported model connection - the composer was reached some other way';
+    const engine = await readFile(join(profile, 'logs', 'engine.log'), 'utf8').catch(() => '');
+    const answered =
+      /\[free-tier\] self-check [^\n]*: ok/.exec(engine)?.[0] ??
+      /\[call\][^\n]*status=ok/.exec(engine)?.[0];
+    const road = [
+      skipped ? 'the walk pressed the keyless skip' : 'the walk was never offered only the skip',
+      walk.modelConnectedAfterMs != null
+        ? `the app reported a model connected after ${Math.round(walk.modelConnectedAfterMs / 1000)}s`
+        : 'the app never reported a model connected',
+      answered
+        ? `a model answered (${answered.trim().slice(0, 160)})`
+        : 'no model call succeeded in the engine log',
+    ].join('; ');
     console.log(`[fresh] first run reached chat with no key: ${road}`);
     await writeFile(
       join(outDir, `${phase}-model-road.txt`),
       `${new Date().toISOString()} ${road}\n`,
+    );
+    // The engine log is the only record of what the model actually did, and until now it had to be
+    // fished out of the run by hand to answer "did a model answer at all". It is redacted at the
+    // source (`desktop/main/engine-log.mjs`), so it can travel with the rest of the evidence.
+    await copyFile(join(profile, 'logs', 'engine.log'), join(outDir, `${phase}-engine.log`)).catch(
+      () => {},
     );
   }
   // The open phase exists for the launch step, which used to time a window handle and call that
