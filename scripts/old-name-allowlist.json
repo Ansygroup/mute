@@ -1407,8 +1407,8 @@
   },
   {
     "path": "tests/agent-loop.test.ts",
-    "count": 3,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+    "count": 4,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall. The cron-turn browser case loads the tool the way a real turn does, so it names the alias once in the round it calls."
   },
   {
     "path": "tests/analytics.test.ts",

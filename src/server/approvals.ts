@@ -1048,6 +1048,24 @@ export async function createApprovals(
       approved ? 'confirmed' : 'declined',
       turnId,
     ]);
+    /*
+     * The turn that parked on this card is over the moment the answer arrives, either way. The turn
+     * above carries what happens next, in the same session: a yes continues the work there, a no
+     * ends it there. Nothing resumes the parked turn, and a turn left at `waiting` has no lease to
+     * expire - `finishTurn` clears `lease_expires_at` when it parks one - so it would sit in
+     * `turns.status` and in the analytics outcome for ever. That is the ending this project keeps
+     * finding: work that stops in silence instead of in a sentence.
+     *
+     * The guard is the whole safety: only a turn still at `waiting` is touched, so a turn that has
+     * moved on is not disturbed. Cancelling it does not settle the task it belongs to - `settleTask`
+     * has exactly one caller, on the succeeded path (thread.ts:4431) - so a task whose turn parked
+     * and was answered keeps its own state and carries on in the answer turn.
+     */
+    if (approval.turn_id)
+      await client.query(
+        "UPDATE turns SET status='cancelled',waiting_reason=NULL,finished_at=now() WHERE id=$1 AND owner_id=$2 AND status='waiting' AND waiting_reason='approval'",
+        [approval.turn_id, ownerId],
+      );
     afterCommit(client, () =>
       changed(approved ? 'approved' : 'declined', approval.action, approval.turn_source),
     );
@@ -1357,6 +1375,28 @@ export async function createApprovals(
  * card that says in words what Mute wants to do and until when. Nothing runs on it until the owner
  * answers.
  */
+/*
+ * Where a card belongs, when the turn that raised it has a thread of its own: that thread, bound to
+ * that turn, so the owner's answer re-enters the turn that asked and the work resumes where it
+ * stopped instead of landing somewhere it cannot be resumed from. A turn with no thread of its own
+ * returns undefined, and the caller keeps its own fallback - a card somewhere beats no card.
+ */
+export async function cardPlacement(
+  pool: import('pg').Pool,
+  ownerId: string,
+  turnId: string | null | undefined,
+): Promise<{ threadId: string; turnId: string } | undefined> {
+  if (!turnId) return undefined;
+  const found = await pool.query<{ thread_id: string }>(
+    `SELECT t.thread_id FROM turns t
+       JOIN threads h ON h.id=t.thread_id AND h.owner_id=t.owner_id
+      WHERE t.id=$1 AND t.owner_id=$2 AND h.archived_at IS NULL`,
+    [turnId, ownerId],
+  );
+  const threadId = found.rows[0]?.thread_id;
+  return threadId ? { threadId, turnId } : undefined;
+}
+
 export async function raiseToolApproval(options: {
   pool: import('pg').Pool;
   ownerId: string;

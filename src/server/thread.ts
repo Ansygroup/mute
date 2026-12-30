@@ -3841,6 +3841,13 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           : turn.background
             ? ('initiative' as const)
             : ('interactive' as const),
+        /*
+         * Whether this turn can put a question to the owner. A cron turn cannot: nobody is in
+         * front of it, so it refuses and the route stays ask_user, which is a new interactive turn
+         * when he answers. A task he started can: he was in a live session one message ago, so the
+         * card is raised and waits rather than the work being refused.
+         */
+        asks: turn.source !== 'schedule',
         ...(scheduleCache ? { scheduleCache } : {}),
         ...(routed ? { model: routed.selection } : {}),
         channel: String(turn.channel).split(':')[0],

@@ -143,6 +143,25 @@ export interface ToolCallRequest {
   approval?: Approval | undefined;
   /** Whether this call only reads, for a tool that reads unattended but acts only for the owner. */
   read?: boolean;
+  /**
+   * Whether this call cannot be undone, from the risk floor in `src/server/gates.ts`. Only `false`
+   * is a claim somebody made: a caller that says nothing has not declared the call reversible, and
+   * a turn with nobody in it treats it the way it treats one that cannot be taken back.
+   */
+  irreversible?: boolean;
+  /**
+   * Whether nobody could judge this call: nothing in it said what it would do, from the risk floor
+   * in `src/server/gates.ts`. It is not the same fact as `irreversible`, and the owner is not the
+   * one who can settle it - a yes would tell them no more than the call did.
+   */
+  unjudgeable?: boolean;
+  /**
+   * Whether this turn can put a question to the owner at all. A schedule cannot: nobody is in
+   * front of it, so it refuses and the route stays ask_user, which is a new turn when they answer.
+   * A task the owner started can: he was in a live session when he started it, so the card is
+   * raised and waits for him.
+   */
+  asks?: boolean;
   /** Clock for the expiry check, so a test can move time without waiting. */
   now?: number;
 }
@@ -169,11 +188,30 @@ export function decideToolCall(request: ToolCallRequest): ToolCallDecision {
    */
   if (classification === 'never' && request.turnKind === 'owner-scheduled')
     return no(`"${request.tool}" needs the owner present and will not run unattended.`);
-  // The owner is behind an interactive or an owner-scheduled turn; nothing else runs there freely.
-  if (request.turnKind === 'interactive' || request.turnKind === 'owner-scheduled')
-    return { allow: true };
+  // The owner is behind an interactive turn, so nothing else has to ask on his behalf.
+  if (request.turnKind === 'interactive') return { allow: true };
   if (classification === 'never')
     return no(`"${request.tool}" is never run by an initiative turn, approval or not.`);
+  /*
+   * A schedule carries the owner's intention, not his presence. #1589 refused the two `never`
+   * tools here because a scheduled turn reached pay with no card; the same argument holds for
+   * every call that cannot be undone. So an owner-scheduled turn runs a call the risk floor
+   * declared reversible on the schedule's word, and everything else falls through to the approval
+   * check below: an approval the owner already gave for this action and this target lets it run,
+   * and a turn that can ask raises the card instead of refusing.
+   */
+  if (request.turnKind === 'owner-scheduled') {
+    /*
+     * A call nobody could judge is refused, not put to the owner: the card would name a call that
+     * says nothing about what it does, and the tool refuses the same call on its own. Asking would
+     * be a question with no useful answer, which is the thing the gate exists to avoid.
+     */
+    if (request.unjudgeable === true)
+      return no(
+        `"${request.tool}" could not be judged - nothing in the call said what it would act on - so it did not run and nobody was asked. Name what it should act on and try again.`,
+      );
+    if (request.irreversible === false) return { allow: true };
+  }
   /*
    * ask_user reaches the owner, which is the opposite direction from reaching outside the turn:
    * it is how a turn with nobody in it gets the owner back, and the question waits for them. A
@@ -185,10 +223,22 @@ export function decideToolCall(request: ToolCallRequest): ToolCallDecision {
    */
   if (request.tool === 'ask_user') return { allow: true };
   const approval = request.approval;
-  if (!approval)
+  if (!approval) {
+    /*
+     * The sentence narrows with the rule. A task the owner started can ask, so the card is up and
+     * this call is waiting on him; a schedule cannot, and the route it names is ask_user, which is
+     * a new interactive turn when he answers.
+     */
+    if (request.turnKind === 'owner-scheduled')
+      return no(
+        request.asks === true
+          ? `"${request.tool}" cannot be undone, so this task asked the owner before running it. Nothing ran; call it again after they answer.`
+          : `"${request.tool}" cannot be undone and nobody is in this turn. A schedule runs it only with an approval the owner already gave for this action and this target.`,
+      );
     return no(
       `"${request.tool}" reaches outside the turn. Nobody is in this turn and it carries no approval.`,
     );
+  }
   if (approval.action !== request.tool)
     return no(`The approval was for "${approval.action}", not "${request.tool}".`);
   if (approval.target !== request.target)
@@ -364,9 +414,25 @@ export async function approvalFor(
     args: Record<string, unknown>;
     now?: number;
     turnId?: string;
+    /** Whether this turn can put the question to the owner at all; see `ToolCallRequest.asks`. */
+    asks?: boolean;
+    /** Whether the risk floor says this call cannot be undone; see `ToolCallRequest.irreversible`. */
+    irreversible?: boolean;
+    /** Whether nobody could judge this call; see `ToolCallRequest.unjudgeable`. */
+    unjudgeable?: boolean;
   },
-): Promise<{ approval?: Approval }> {
-  if (request.turnKind !== 'initiative') return {};
+): Promise<{ approval?: Approval; raised?: boolean }> {
+  if (request.turnKind !== 'initiative') {
+    /*
+     * A task the owner started can ask, so the card is raised and waits for him. A schedule
+     * cannot: it refuses in the gate's own words and nothing is raised, because a card nobody is
+     * in front of is a question answered hours later about work that has moved on.
+     */
+    if (request.turnKind !== 'owner-scheduled') return {};
+    if (request.asks !== true) return {};
+    if (request.unjudgeable === true) return {};
+    if (request.irreversible === false) return {};
+  }
   const classification = classificationOf(request.tool);
   if (classification === 'unattended') return {};
   if (classification === 'never') return {};
@@ -391,12 +457,21 @@ export async function approvalFor(
         used: granted.used,
       },
     };
-  await port.raise({
+  const placed = await port.raise({
     action: request.tool,
     target: request.target,
     args: request.args,
-    reason: `"${request.tool}" reaches outside the turn and nothing of the owner's started it.`,
+    reason:
+      request.turnKind === 'owner-scheduled'
+        ? `"${request.tool}" cannot be undone, and the task the owner started is waiting on his yes.`
+        : `"${request.tool}" reaches outside the turn and nothing of the owner's started it.`,
     ...(request.turnId ? { turnId: request.turnId } : {}),
   });
-  return {};
+  /*
+   * `raised` is what lets the runtime tell a call that has a question in front of it from one no
+   * answer could ever let run: a turn that can ask pauses on it, and a turn that cannot keeps the
+   * refusal as the record. It is the port's answer, not this function's intent - a port that could
+   * not place the card returns false, and a turn must not park on a card that does not exist.
+   */
+  return placed ? { raised: true } : {};
 }
