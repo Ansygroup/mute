@@ -70,7 +70,15 @@ async function launch(name, { limit = 900_000, reported = true, attempts = 1 } =
         failed ? `Mute failed to start: ${name}.` : `Mute did not start in time: ${name}.`,
       );
     }
-    if (prepared && (listening || !reported)) {
+    /*
+     * What a launch is: the service answering. The private computer is no longer prepared at launch
+     * (desktop/main/startup-gate.mjs): it starts when the chat window presents or a turn runs, and
+     * this script opens the app and presses nothing, so waiting for "Local runtime prepared." here
+     * would wait for something the app is now right not to do. `prepared` is still read when a run
+     * produced it, and the runtime's arrival is proven by release-verify, which sends a message and
+     * therefore runs a turn.
+     */
+    if (listening) {
       const steps = Object.fromEntries(
         fresh.flatMap((line) => {
           const match = /Background service step: ([a-z]+) after ([\d.]+)s\./.exec(line);
@@ -80,7 +88,7 @@ async function launch(name, { limit = 900_000, reported = true, attempts = 1 } =
       const result = {
         name,
         seconds: Math.round((Date.now() - started) / 1000),
-        runtimeMs: Number(/ms=(\d+)/.exec(prepared)?.[1]),
+        runtimeMs: prepared ? Number(/ms=(\d+)/.exec(prepared)?.[1]) : undefined,
         version: /start version=(\S+)/.exec(
           fresh.find((line) => line.includes(' start version=')),
         )?.[1],

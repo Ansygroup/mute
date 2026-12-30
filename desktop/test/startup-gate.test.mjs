@@ -13,7 +13,12 @@ import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { pastWelcome, shouldOpenChatWindow, welcomeTransferStep } from '../main/startup-gate.mjs';
+import {
+  createComputerTrigger,
+  pastWelcome,
+  shouldOpenChatWindow,
+  welcomeTransferStep,
+} from '../main/startup-gate.mjs';
 
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const serving = {
@@ -179,4 +184,49 @@ test('both arrivals ask the handoff question', () => {
   const save = body('saveRendererSettings');
   assert.match(save, /welcome\?\.continued === true/, 'the save side asks for a continued choice');
   assert.match(save, /transferWelcome\(\)/, 'and asks the handoff question when it lands second');
+});
+
+// When the private computer starts. It is not on the launch path any more: the 0.10.30 first run
+// spent 108.6 s preparing it while the chat window opened at 14.6 s, and the download ran beside the
+// engine's own start. Two signals start it, and neither competes with a turn being answered: a tool
+// that reached for the computer, and the first turn finishing. A turn starting is deliberately not
+// one of them, because preparing 3 GB then moves the contention from the window to the answer.
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+
+function trigger() {
+  const created = createComputerTrigger();
+  const answers = [];
+  void created.wanted.then((reason) => answers.push(reason));
+  return { created, answers };
+}
+
+test('a launch on its own never starts the computer', async () => {
+  const { answers } = trigger();
+  await tick();
+  assert.deepEqual(answers, [], 'no tool has reached for it and no turn has finished');
+});
+
+test('a tool reaching for the computer is what starts it', async () => {
+  const { created, answers } = trigger();
+  created.need();
+  await tick();
+  assert.deepEqual(answers, ['need'], 'the person is already waiting on that tool');
+  assert.equal(created.reason, 'need');
+});
+
+test('the first turn finishing starts it when nothing reached for it', async () => {
+  const { created, answers } = trigger();
+  created.idle();
+  await tick();
+  assert.deepEqual(answers, ['idle'], 'the answer is delivered and the window is the person again');
+  assert.equal(created.reason, 'idle');
+});
+
+test('the first answer is the only one', async () => {
+  const { created, answers } = trigger();
+  created.need();
+  await tick();
+  created.idle();
+  await tick();
+  assert.deepEqual(answers, ['need'], 'a turn finishing later changes nothing');
 });

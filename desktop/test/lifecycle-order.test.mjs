@@ -1,14 +1,37 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { createDesktopLifecycle } from '../main/lifecycle.mjs';
-import { waitForFirstScreen } from '../main/startup-gate.mjs';
 
-function harness() {
+const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+function harness({ pendingMove = false, fails = 0 } = {}) {
   const calls = [];
+  const saved = { pendingMove };
+  let failures = fails;
   const lifecycle = createDesktopLifecycle({
-    openDatabase: async () => ({}),
-    prepareRuntime: async () => {
+    openDatabase: async () => ({
+      get pendingMove() {
+        return saved.pendingMove;
+      },
+      moved: async () => {
+        saved.pendingMove = false;
+      },
+    }),
+    prepareRuntime: async ({ database, onMoved } = {}) => {
       calls.push('computer');
+      if (failures > 0) {
+        failures -= 1;
+        throw new Error('The computer did not start.');
+      }
+      // The real preparation moves the saved data into the computer and then reports it, in that
+      // order (desktop/runtime/index.mjs, finishRuntime), and the service is waiting for both.
+      if (saved.pendingMove) {
+        await database.moved();
+        await onMoved?.();
+      }
       return { environment: {} };
     },
     stopRuntime: async () => {},
@@ -25,127 +48,113 @@ function harness() {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 25));
 
-test('the private computer waits for the first window when the caller has one to wait for', async () => {
-  const { lifecycle, calls } = harness();
-  let present;
-  const afterPresent = new Promise((resolve) => {
-    present = resolve;
-  });
-  const started = lifecycle.start({ afterPresent });
-  await settle();
-  assert.deepEqual(calls, ['engine'], 'the service comes up first and the computer does not start');
-  present();
-  await started;
-  await settle();
-  assert.deepEqual(calls, ['engine', 'computer']);
-});
-
-test('without a window to wait for, the computer is prepared as soon as the service answers', async () => {
+/*
+ * The computer used to be prepared by `start` (and by `warmup` before it), so a launch paid for a
+ * 3 GB download, gunzip and import beside the engine's own start: issue 1608 is the run where that
+ * starved the window, and the measured 0.10.30 first run spent 108.6 s there while the chat window
+ * opened at 14.6 s. Nothing on the launch path prepares it any more.
+ */
+test('a launch brings the service up and prepares no computer', async () => {
   const { lifecycle, calls } = harness();
   await lifecycle.start();
   await settle();
-  assert.deepEqual(calls, ['engine', 'computer']);
+  assert.deepEqual(calls, ['engine'], 'the launch path is the service and nothing else');
 });
 
-test('a window that presents and is then closed before the install finishes neither cancels nor repeats it', async () => {
+test('warmup brings the service up and prepares no computer', async () => {
+  // The setup window asks for warmup before the chat window exists; that is the path issue 1608 took.
   const { lifecycle, calls } = harness();
-  let present;
-  const afterPresent = new Promise((resolve) => {
-    present = resolve;
-  });
-  const started = lifecycle.start({ afterPresent });
-  present('opened');
-  await started;
+  lifecycle.warmup();
+  lifecycle.allowEngine();
   await settle();
-  assert.deepEqual(calls, ['engine', 'computer'], 'the install runs after the gate, not before it');
-  /*
-   * The window is gone from here on, and nothing the lifecycle holds is tied to it: the gate is a
-   * one-shot answer, so a later ask for the first screen is already answered and the computer is not
-   * prepared a second time. Closing the last window quitting the app is a separate, unchanged path.
-   */
-  await lifecycle.warmup({ afterPresent });
+  assert.deepEqual(calls, ['engine'], 'the service answers and the computer has not started');
+});
+
+test('a computer is prepared when something asks for one, once', async () => {
+  const { lifecycle, calls } = harness();
+  await lifecycle.start();
+  const first = lifecycle.prepareComputer();
+  const second = lifecycle.prepareComputer();
+  assert.equal(await first, await second, 'a second ask joins the preparation in flight');
+  await settle();
+  assert.deepEqual(calls, ['engine', 'computer'], 'and it is prepared exactly once');
+  const prepared = await lifecycle.prepareComputer();
   await settle();
   assert.equal(
     calls.filter((call) => call === 'computer').length,
     1,
-    'a resolved gate never starts a second computer',
+    'a prepared computer is handed back, not prepared again',
   );
+  assert.ok(prepared);
 });
 
-test('warmup brings the service up at once and holds the computer until the first screen', async () => {
-  // The setup window asks for warmup before the chat window exists; that is the path issue 1608 took.
-  const { lifecycle, calls } = harness();
-  let present;
-  const afterPresent = new Promise((resolve) => {
-    present = resolve;
-  });
-  const warmed = lifecycle.warmup({ afterPresent });
-  lifecycle.allowEngine();
+test('a computer that failed starts again when the person asks it to', async () => {
+  const { lifecycle, calls } = harness({ fails: 1 });
+  await lifecycle.start();
+  await assert.rejects(lifecycle.prepareComputer(), /did not start/);
+  await lifecycle.prepareComputer({ retry: true });
   await settle();
-  assert.deepEqual(calls, ['engine'], 'the service answers and the computer has not started');
-  present();
-  await warmed;
-  await settle();
-  assert.deepEqual(calls, ['engine', 'computer']);
+  assert.deepEqual(calls, ['engine', 'computer', 'computer'], 'the retry is a second preparation');
 });
 
-test('the computer starts when the person asks, before any chat window exists', async () => {
-  /*
-   * The bug this test exists for: on a fresh profile the chat window is gated on the welcome
-   * handoff, and the handoff begins with the person pressing Get started. So waiting for that window
-   * before starting the computer waits on something the gate itself forbids, and the two sides
-   * deadlock until the 120 second timer. The clock here is never advanced: if this test can only
-   * pass by running the timer forward, it is testing the timer and not the ordering.
-   */
-  const { lifecycle, calls } = harness();
-  let asked;
-  const askedForApp = new Promise((resolve) => {
-    asked = resolve;
-  });
-  const neverPresents = new Promise(() => {});
-  const started = lifecycle.start({
-    afterPresent: waitForFirstScreen({
-      chatWindowPresented: neverPresents,
-      askedForApp,
-      timeoutMs: 60_000,
-    }),
-  });
-  await settle();
-  assert.deepEqual(calls, ['engine'], 'the computer waits until the person asks');
-  asked();
-  await started;
+/*
+ * The one case a lazy start must not skip. A profile whose saved data still lives in the native
+ * database has to move it into the computer, and the service waits for that: skipping the computer
+ * here would hang the engine instead of losing a tool, which is worse than the two minutes.
+ */
+test('a profile whose saved data has to move still prepares the computer as the service starts', async () => {
+  const { lifecycle, calls } = harness({ pendingMove: true });
+  await lifecycle.start();
   await settle();
   assert.deepEqual(
     calls,
-    ['engine', 'computer'],
-    'the ask is a first screen, so the computer starts on it with no window in sight',
+    ['computer', 'engine'],
+    'the move happens first, and the service starts after it',
   );
 });
 
-test('the first screen names which of the four things happened', async () => {
-  const windowFirst = await waitForFirstScreen({
-    chatWindowPresented: Promise.resolve('opened'),
-    askedForApp: new Promise(() => {}),
-    timeoutMs: 60_000,
-  });
-  assert.equal(windowFirst, 'opened', 'a window that presents is still the design');
-
-  let ask;
-  const askedForApp = new Promise((resolve) => {
-    ask = resolve;
-  });
-  const askFirst = waitForFirstScreen({
-    chatWindowPresented: new Promise(() => {}),
-    askedForApp,
-    timeoutMs: 60_000,
-  });
-  ask();
-  assert.equal(await askFirst, 'asked', 'the ask answers on its own, without the window');
-
-  const timedOut = await waitForFirstScreen({
-    chatWindowPresented: new Promise(() => {}),
-    askedForApp: new Promise(() => {}),
-    timeoutMs: 5,
-  });
-  assert.equal(timedOut, 'timeout', 'a machine that can show nothing still gets a computer');
+/*
+ * The tests above prove the lifecycle no longer prepares anything on its own. What asks for the
+ * computer is in the main process, so the two call sites are asserted by name: a change that drops
+ * the turn ask, or puts the launch path back, leaves every test above green and puts a first run
+ * back on a two minute download before anything can use it.
+ */
+test('a turn asks for the computer, and the launch path does not', () => {
+  const source = readFileSync(join(desktop, 'main', 'main.mjs'), 'utf8');
+  const body = (marker, end = '\n') => {
+    const at = source.indexOf(marker);
+    assert.ok(at >= 0, `${marker} is in the main process`);
+    return source.slice(
+      at,
+      source.indexOf(end, at) === -1 ? source.length : source.indexOf(end, at),
+    );
+  };
+  assert.match(
+    body("message?.type === 'mute-working'", '\n  });'),
+    /computerWanted\.idle\(\)/,
+    'a turn finishing is what asks for the computer on the unattended path',
+  );
+  assert.ok(
+    !/computerWanted\.ask\(/.test(source),
+    'a turn starting is not a trigger: 3 GB of download would slow the answer',
+  );
+  assert.match(
+    body("message?.type === 'mute-computer-needed'", '\n    }'),
+    /computerWanted\.need\(\)/,
+    'a tool that reached for the computer asks for it at once',
+  );
+  assert.match(
+    body('async function prepare(', '\n  })()'),
+    /void startComputer\(\)/,
+    'the local launch path asks for the computer through the trigger',
+  );
+  assert.ok(
+    !/lifecycle\.start\(\{[^}]*afterPresent/.test(source),
+    'the launch no longer hands the computer to the lifecycle',
+  );
+  assert.match(
+    body('function startComputer(', '\n}'),
+    /lifecycle\.prepareComputer\(\)/,
+    'the trigger is what prepares it',
+  );
 });

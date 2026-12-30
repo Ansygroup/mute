@@ -7,8 +7,11 @@ export type ComputerUpdate =
   | { pending: { message: string } }
   | { error: { code?: string; message: string } };
 
-export function createComputerReadiness() {
+export function createComputerReadiness(options: { onNeeded?: () => void } = {}) {
   let state: ComputerUpdate | undefined;
+  // One message per lifetime. The app prepares the computer on it, and a turn that reaches for the
+  // computer twenty times is still one person waiting once.
+  let announced = false;
   const waiters = new Set<Waiter>();
   const failure = (error: { code?: string; message: string }) =>
     Object.assign(new Error(`Mute’s private computer is unavailable. ${error.message}`), {
@@ -37,6 +40,16 @@ export function createComputerReadiness() {
     ready(signal?: AbortSignal): Promise<void> {
       if (signal?.aborted) return Promise.reject(signal.reason);
       if (state && 'ready' in state) return Promise.resolve();
+      /*
+       * Something is reaching for the computer and it is not there yet. That is the one moment the
+       * person is waiting on it, so the app is told now rather than after the turn: preparing it
+       * here cannot compete with anything the person is still waiting for, because they are already
+       * waiting for this.
+       */
+      if (!announced) {
+        announced = true;
+        options.onNeeded?.();
+      }
       if (state && 'pending' in state) return Promise.reject(pending(state.pending));
       if (state && 'error' in state) return Promise.reject(failure(state.error));
       return new Promise<void>((resolve, reject) => {

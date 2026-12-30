@@ -53,32 +53,51 @@ export function welcomeTransferStep({
 }
 
 /**
- * The first screen, as one answer with four reasons.
+ * When the private computer is allowed to start.
  *
- * The chat window is not the only thing that means the person is with us: pressing Get started is
- * them telling the app they want it, and on a fresh profile it is the only thing that can happen
- * first, because the chat window itself is gated on the welcome handoff that the press begins.
- * Waiting only for the window therefore waits on something the gate forbids, and the two sides
- * deadlock until the timer: a fresh first run where nobody presses the button burns the full bound
- * before the runtime starts, on every platform. That is issue 1608's bound doing its job while the
- * ordering underneath it is wrong.
+ * It used to start at launch, and on a fresh install at the press that begins one. Either way a
+ * fresh profile's 3 GB download, gunzip and import ran beside the engine's own start on the same
+ * disk: issue 1608 is the run where that starved the window, and the measured 0.10.30 first run
+ * spent 108.6 s preparing the computer while the chat window opened at 14.6 s.
  *
- * - `opened`: the chat window presented. The design.
- * - `asked`: the person asked for the app. The computer starts now, not after a window appears.
- * - `failed`: the window could not open, so the computer starts anyway.
- * - `timeout`: neither happened within the bound, which stays as the last resort for a machine that
- *   cannot show a window at all.
+ * So it starts on one of two signals, and neither of them competes with anything a person is
+ * waiting for:
+ *
+ * - `need`: something reached for the computer - a workspace read, a shell command, a browser
+ *   action - while it was not there. The person is already waiting on that tool, so preparing the
+ *   computer now adds nothing to a wait that has started.
+ * - `idle`: the first turn finished, with the window open and the answer already delivered. This is
+ *   what makes an install that never uses a tool still prepare its computer, and it is the reason
+ *   the checks that wait for `Local runtime prepared.` still have a line to read.
+ *
+ * A turn *starting* is deliberately not one of them. It was the obvious signal and it is the wrong
+ * one: starting 3 GB of download and import at that moment moves the contention from the window to
+ * the answer, which is a worse trade - the person would be waiting on the thing they asked for
+ * instead of on a screen they can ignore.
  */
-export function waitForFirstScreen({ chatWindowPresented, askedForApp, timeoutMs }) {
-  return new Promise((resolve) => {
-    let settled = false;
-    const done = (reason) => {
+export function createComputerTrigger() {
+  let settled;
+  let settle;
+  const wanted = new Promise((resolve) => {
+    settle = (reason) => {
       if (settled) return;
-      settled = true;
+      settled = reason;
       resolve(reason);
     };
-    void chatWindowPresented.then(done);
-    void askedForApp.then(() => done('asked'));
-    setTimeout(() => done('timeout'), timeoutMs).unref?.();
   });
+  return {
+    wanted,
+    /** Which reason answered, once one has. */
+    get reason() {
+      return settled;
+    },
+    /** A tool reached for the computer before it was ready: the person is waiting on it now. */
+    need() {
+      settle('need');
+    },
+    /** The first turn finished, so the computer can be prepared where it competes with nothing. */
+    idle() {
+      settle('idle');
+    },
+  };
 }

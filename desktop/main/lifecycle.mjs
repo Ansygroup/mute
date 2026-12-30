@@ -102,20 +102,16 @@ export function createDesktopLifecycle({
     for (const resolve of movedWaiters.splice(0)) resolve();
   }
 
-  function warmup({ retry = false, afterPresent } = {}) {
+  /*
+   * The service only. The setup window asks for warmup before the chat window exists, and the
+   * computer used to start here and compete with the window it was preparing for (issue 1608).
+   * Nothing prepares it at launch any more: a turn or an opened window asks for it through
+   * `prepareComputer`, and `desktop/main/startup-gate.mjs` decides which one.
+   */
+  function warmup() {
     checkOpen();
     void serve().catch((error) => {
       if (!closed) runtimeFailure(error);
-    });
-    /*
-     * The setup window asks for warmup before the chat window exists, so the computer used to start
-     * here and compete with the window it was preparing for. With `afterPresent` the service still
-     * comes up at once and only the computer waits for the first screen.
-     */
-    if (!afterPresent) return computer({ retry });
-    return afterPresent.then(() => {
-      if (closed) return undefined;
-      return computer({ retry });
     });
   }
 
@@ -215,19 +211,24 @@ export function createDesktopLifecycle({
   function start(options) {
     checkOpen();
     choose();
-    return validateStart()
-      .then(() => serve(options))
-      .then(async () => {
-        /*
-         * The first screen comes first. Preparing the computer is the work that starves it on a
-         * fresh profile - a 3 GB guest archive to gunzip and import - so a caller that has a window
-         * to wait for passes `afterPresent` and the computer is prepared behind it.
-         */
-        if (options?.afterPresent) await options.afterPresent;
-        if (closed) return;
-        if (!runtime && !warming && !installing && (!failure || options?.retry))
-          void computer(options).catch(() => {});
-      });
+    /*
+     * The service, and only the service. Preparing the computer is the work that starves the first
+     * window on a fresh profile - a 3 GB guest archive to gunzip and import - so it is not on this
+     * path at all; the caller asks for it with `prepareComputer` when a turn or an opened window
+     * says the person is in the app. The exception is a profile whose saved data still has to move
+     * into the computer, which `serve` waits for below.
+     */
+    return validateStart().then(() => serve(options));
+  }
+
+  /**
+   * Prepare the private computer now. Idempotent: an ask that arrives while one is in flight joins
+   * it, and an already prepared computer is returned as it is. This is the only way in, apart from
+   * `install` and the move that `serve` waits for.
+   */
+  function prepareComputer(options) {
+    checkOpen();
+    return computer(options);
   }
 
   function install(installer, { warmup: prepare = true } = {}) {
@@ -285,6 +286,7 @@ export function createDesktopLifecycle({
   return {
     warmup,
     start,
+    prepareComputer,
     allowEngine: () => choose(),
     install,
     close,

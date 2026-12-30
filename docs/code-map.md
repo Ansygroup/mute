@@ -1285,3 +1285,26 @@ three answer the ones that follow, and each has a file and a number behind it.
 - `.github/workflows/jarvis-windows.yml` — the bench on `windows-latest`, which is the only way this
   repository gets a real Windows number instead of an estimate: it downloads the models, installs the
   two native packages and writes the run's numbers into the job summary.
+
+## 42. Recorded 2026-12-30: the first launch no longer pays for the private computer
+
+The measured 0.10.30 first run spent 108.6 s preparing the private computer (`Local runtime prepared.
+ms=108588`) while its chat window was created at 14,635 ms; the 125 s the number is quoted as is that
+span plus the launch before it. The computer is a WSL2/Lima VM holding Docker, the workspace and the
+browser. It is not a model, and nothing in startup prepares one: `llmReady` is
+`adapters.model.configured` (`src/server/composition.ts`).
+
+What changed: `desktop/main/lifecycle.mjs` no longer prepares the computer from `start` or from
+`warmup`, and `desktop/main/startup-gate.mjs` replaces `waitForFirstScreen` with
+`createComputerTrigger`. Two signals start it, and neither competes with a turn being answered:
+`need`, when a tool reaches for the computer while it is not there (`computer.ready()` in
+`src/server/computer-readiness.ts` posts `mute-computer-needed`), and `idle`, when the first turn
+finishes (`mute-working` false in `desktop/main/main.mjs`). A turn _starting_ is deliberately not a
+trigger: 3 GB of download and import at that moment would move the contention from the window to the
+answer, which is a worse trade. The press no longer starts it either, and the 120 s bound is gone,
+because a machine with no window now gets a computer the moment anything asks for one.
+
+What still waits for it, unchanged: a profile whose saved data has to move into the computer, because
+`serve` blocks on the move; and every workspace command and browser call, which await
+`computer.ready()` and are answered with "Your private computer is still arriving" until it lands
+(`src/server/computer-readiness.ts`).
