@@ -10,12 +10,17 @@ import {
   type Model,
   type SimpleStreamOptions,
 } from '@earendil-works/pi-ai';
-import { estimateTokens } from '@earendil-works/pi-coding-agent';
 import type { ModelAccess } from '../../ports/models.ts';
 import type { createPiModelRuntime } from './models.ts';
 import { hasNativeAudio, readsNativeAudio } from './audio.ts';
 import { isQuotaRefusal } from '../../shared/model-quota.ts';
 import { modelContext } from './context.ts';
+import {
+  estimateRequestTokens,
+  modelTokenKey,
+  requestCharacterCounts,
+  tokenCalibration,
+} from '../../shared/token-estimate.ts';
 import { providerTokenCeiling } from '../../shared/provider-limits.ts';
 
 type Connection = Awaited<ReturnType<typeof createPiModelRuntime>>;
@@ -31,9 +36,10 @@ function fits(choice: ModelAccess['definition']['choice'], context: Context, pro
       Array.isArray(message.content) && message.content.some((part) => part.type === 'image'),
   );
   if (images && !choice.images) return false;
-  const tokens =
-    context.messages.reduce((total, message) => total + estimateTokens(message as never), 0) +
-    (context.systemPrompt?.length ?? 0) / 4;
+  // The estimate is per model, because the tokeniser that reads the request belongs to the
+  // model: chars/4 under-counts Arabic by 14% on the shipped free-tier tokeniser and by 73%
+  // on the weakest one in the catalog. See src/shared/token-estimate.ts.
+  const tokens = estimateRequestTokens(context, modelTokenKey(provider, choice.id));
   // A provider's per-minute ceiling refuses the request before the model reads it, so a
   // Request above it must skip this provider instead of coming back as a 413.
   const ceiling = providerTokenCeiling(provider, choice.id);
@@ -64,6 +70,27 @@ function failedRequest(
     errorMessage: error instanceof Error ? error.message : String(error),
     timestamp: Date.now(),
   };
+}
+
+/**
+ * Feed the provider's own prompt count back into the pre-flight estimate.
+ *
+ * `usage.input` is what the model really read; the characters are what the estimate counted
+ * for the same request. Pairing them is a measurement, not a guess, and it is the only place
+ * Mute can learn what a model's tokeniser charges without shipping a tokeniser per provider.
+ */
+function learnTokenRate(
+  access: ModelAccess,
+  context: Context,
+  usage: AssistantMessage['usage'] | undefined,
+) {
+  if (!usage) return;
+  const tokens = (usage.input ?? 0) + (usage.cacheRead ?? 0) + (usage.cacheWrite ?? 0);
+  if (!(tokens > 0)) return;
+  tokenCalibration.observe(modelTokenKey(access.provider, access.definition.choice.id), {
+    characters: requestCharacterCounts(context),
+    tokens,
+  });
 }
 
 /**
@@ -240,6 +267,7 @@ export function createTurnFallback(options: {
             if (!failure) {
               const result = await opened.upstream.result();
               ranOn.set(result, model);
+              learnTokenRate(access, context, result.usage);
               if (!last && !stopped() && truncatedOnFreeModel(result, access, model)) {
                 move(index + 1);
                 truncationMoved = true;
