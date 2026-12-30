@@ -2392,6 +2392,16 @@ test(
           );
           await db.pool.query('UPDATE turns SET task_id=$1 WHERE id=$2', [savedTask, taskTurn]);
           await db.pool.query('UPDATE turns SET outside_action_at=now() WHERE id=$1', [foreground]);
+          /*
+           * The turn whose only outside action is an approval the owner resolved as run. On the old
+           * count it reached the interrupted line with outside_action false, so the app told him
+           * nothing had been sent when something had. It is here to keep that from coming back.
+           */
+          await db.pool.query(
+            `INSERT INTO approvals(id,owner_id,thread_id,turn_id,action,args,status,resolved_at,resolved_outcome,resolved_note)
+             VALUES($1,$2,$3,$4,'gmail_send','{}'::jsonb,'resolved',now(),'ran','sent to sam@example.test')`,
+            [randomUUID(), ownerId, threadId, background],
+          );
           const presented: unknown[] = [];
           const presentBefore = presentInterruption;
           presentInterruption = async (_threadId, input) => {
@@ -2419,10 +2429,25 @@ test(
           }
           assert.equal(ran(firstUserTurnId)?.firstConversationTurn, true);
           const outside = presented.map(
-            (input) => (input as { outsideAction?: boolean }).outsideAction,
+            (input) =>
+              (input as { outsideAction?: 'none' | 'ran' | 'unknown'; outsideDone?: unknown })
+                .outsideAction,
           );
-          assert.equal(outside.filter((value) => value === true).length, 1);
-          assert.ok(outside.filter((value) => value === false).length >= 2);
+          assert.equal(outside.filter((value) => value === 'unknown').length, 1);
+          assert.ok(outside.filter((value) => value === 'none').length >= 1);
+          /*
+           * The assertion that would have failed on the old count: a turn whose approval the owner
+           * resolved as run was reported as having done nothing, and the line it produced said so.
+           */
+          assert.ok(
+            outside.includes('ran'),
+            'a turn whose approval the owner resolved as run was not reported as having run, so the interrupted line can say nothing was sent',
+          );
+          const ranDone = presented.find(
+            (input) => (input as { outsideAction?: string }).outsideAction === 'ran',
+          ) as { outsideDone?: { action?: string; note?: string | null } } | undefined;
+          assert.equal(ranDone?.outsideDone?.action, 'gmail_send');
+          assert.match(String(ranDone?.outsideDone?.note ?? ''), /sam@example\.test/);
           const interruptedReplies = async (id: string) =>
             (
               await db.pool.query(
