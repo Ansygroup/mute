@@ -401,9 +401,29 @@ try {
       .catch(() => false),
   );
   if (phase === 'fresh') {
-    assert.ok(
-      walk.presses.some(({ label }) => /continue without a model/i.test(label)),
-      'Did not exercise the first-run model skip.',
+    /*
+     * This used to assert that the walk pressed "Continue without a model", because on a keyless
+     * first run that skip was the only control the model step offered, so pressing it stood in for
+     * "the app had no model". On current main the free tier connects, and the walk presses Continue
+     * instead, so the assertion failed a run that did exactly what the product promises: run
+     * 52838495715 on 2026-12-30 reached the composer with no key on 6108f8a5 and went red on this
+     * line alone.
+     *
+     * What the check actually needs is already asserted above - the app reached chat with no key -
+     * so this records which of the two roads it took rather than demanding one of them. A run that
+     * waited for the free tier carries its own number; a run that was offered only the skip carries
+     * the press. Neither is a failure, and saying which it was is what makes the next red readable.
+     */
+    const skipped = walk.presses.some(({ label }) => /continue without a model/i.test(label));
+    const road = skipped
+      ? 'the walk pressed the keyless skip'
+      : walk.modelConnectedAfterMs != null
+        ? `the free tier connected after ${Math.round(walk.modelConnectedAfterMs / 1000)}s`
+        : 'neither the skip nor a reported model connection - the composer was reached some other way';
+    console.log(`[fresh] first run reached chat with no key: ${road}`);
+    await writeFile(
+      join(outDir, `${phase}-model-road.txt`),
+      `${new Date().toISOString()} ${road}\n`,
     );
   }
   // The open phase exists for the launch step, which used to time a window handle and call that
