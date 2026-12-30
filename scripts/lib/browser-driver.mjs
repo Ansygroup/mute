@@ -635,6 +635,11 @@ export async function openBrowser({
     // into a 1040-second composer number.
     const modelWaitBudgetMs = 2 * 60_000;
     let modelDeadline = 0;
+    // The free tier comes from the local runtime, so a runtime that is still importing is not a
+    // model that failed to appear. While the startup record says it is preparing, the model budget
+    // restarts; this is the outer bound, so a runtime that never settles still fails, and fails
+    // saying that rather than saying the walk could not reach chat.
+    let modelSettlingDeadline = 0;
     while (Date.now() < deadline) {
       note('reading the step');
       const step = await onboardingStep();
@@ -707,8 +712,31 @@ export async function openBrowser({
          * than recording a choice the person cannot undo. The wait is bounded like the runtime's,
          * and it extends the walk's deadline the way the preparation wait does, so a slow free tier
          * is not reported as a walk that ran out of time.
+         *
+         * The free tier comes from the local runtime, so it cannot arrive while that runtime is
+         * still importing. A flat budget measured the wrong thing there: on a cold Windows runner
+         * the import is allowed eight minutes (`preparationBudgetMs`) but this wait allowed two, so
+         * the walk gave up on the model two minutes into an import it would have waited eight for
+         * and reported "could not reach chat" (run 52807842039 on 2026-12-30 sat here from 18:26
+         * onward, reading "the model step offers only the skip" every two seconds). While the app's
+         * own startup record says it is preparing, the model budget restarts. The preparation budget
+         * is the outer bound, so a runtime that never settles still fails, and names that instead.
          */
         modelDeadline ||= Date.now() + modelWaitBudgetMs;
+        const stillSettling = settling ? await settling().catch(() => false) : false;
+        if (stillSettling) {
+          modelSettlingDeadline ||= Date.now() + preparationBudgetMs;
+          if (Date.now() > modelSettlingDeadline)
+            return {
+              reached: false,
+              steps,
+              presses,
+              frames,
+              timedOutWaitingForModelMs: preparationBudgetMs,
+              note: 'the runtime was still preparing when the model wait ran out',
+            };
+          modelDeadline = Date.now() + modelWaitBudgetMs;
+        }
         if (Date.now() > modelDeadline)
           return {
             reached: false,
@@ -719,7 +747,9 @@ export async function openBrowser({
             note: 'the free tier did not appear in time, so the walk fell back to the old order',
           };
         note(
-          `the model step offers only the skip, so the walk waits up to ${Math.round(modelWaitBudgetMs / 1000)}s for the free tier to connect`,
+          `the model step offers only the skip, so the walk waits up to ${Math.round(modelWaitBudgetMs / 1000)}s for the free tier to connect${
+            stillSettling ? ' (the runtime is still preparing, so that budget restarts while it does)' : ''
+          }`,
         );
         const waited = 2_000;
         await new Promise((resolve) => setTimeout(resolve, waited));
