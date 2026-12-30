@@ -61,7 +61,8 @@ test('the two lines quote the command each one ran and what it printed', () => {
   );
   assert.match(evidence.adversarial, /^Adversarial: /);
   assert.match(evidence.adversarial, /`package\.json` and `pnpm-lock\.yaml`/);
-  assert.match(evidence.adversarial, /`tar` 8\.0\.2 -> 8\.1\.6 moved forward/);
+  assert.match(evidence.adversarial, /`tar` changed from 8\.0\.2 to 8\.1\.6/);
+  assert.doesNotMatch(evidence.adversarial, /moved forward|went backwards/);
 });
 
 test('a check that failed is written down as failed, not left out', () => {
@@ -120,6 +121,18 @@ test('what a person wrote outside the block survives a rewrite', () => {
   assert.equal(missingEvidence(body, head).length, 0);
 });
 
+test('a version that went backwards is written as a change, not as progress', () => {
+  // The line is composed from a diff, not from a comparison: nothing here knows which way is
+  // forward, and a prerelease or a major-zero bump is where a comparator would start lying.
+  const before = JSON.stringify({ dependencies: { tar: '8.1.6' } });
+  const after = JSON.stringify({ dependencies: { tar: '8.0.2' } });
+  const moves = manifestMove(before, after);
+  assert.deepEqual(moves.moved, [{ name: 'tar', from: '8.1.6', to: '8.0.2' }]);
+  const evidence = composeEvidence({ ...input, moves });
+  assert.match(evidence.adversarial, /`tar` changed from 8\.1\.6 to 8\.0\.2/);
+  assert.doesNotMatch(evidence.adversarial, /moved forward|went backwards/);
+});
+
 test('a bump that adds or drops a dependency is reported as one', () => {
   const before = JSON.stringify({ dependencies: { tar: '8.0.2', gone: '1.0.0' } });
   const after = JSON.stringify({ dependencies: { tar: '8.1.6', fresh: '2.0.0' } });
@@ -138,7 +151,7 @@ test('a change with no manifest says so rather than claiming a version moved', (
     files: ['.github/workflows/check.yml'],
     moves: { moved: [], added: [], removed: [] },
   });
-  assert.match(evidence.adversarial, /no manifest changed, so no dependency moved/);
+  assert.match(evidence.adversarial, /no manifest changed, so no dependency version changed/);
 });
 
 test('a check that never reported is named as missing rather than counted as a pass', () => {
