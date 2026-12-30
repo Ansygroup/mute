@@ -124,8 +124,17 @@ test('the app-log reader is red when it is given no root, rather than reporting 
   // empty string that read as "the app logged nothing" - a claim about the app made by a reader that
   // had never looked. The fix is on ready/means-answered and reaches main with #1665; this row is
   // red until then, and it stays red rather than being skipped.
-  assert.throws(() => appLogText(), /need the app data directory/);
-  assert.throws(() => appLogFiles(undefined), /need the app data directory/);
+  // Asserted as the fact, not the sentence: the reader throws, the throw carries a message, and the
+  // message names the thing it could not read. The wording on ready/means-answered (18451385e) is
+  // "appLogFiles/appLogText need the app data directory: a reader with no root reports silence for
+  // every app." - pinning that verbatim would fail on an improvement to it, which is the defect this
+  // table exists to catch in other people's assertions.
+  const saysWhatItNeeded = (error: unknown) =>
+    error instanceof Error &&
+    error.message.trim().length > 0 &&
+    /app data directory/i.test(error.message);
+  assert.throws(() => appLogText(), saysWhatItNeeded);
+  assert.throws(() => appLogFiles(undefined), saysWhatItNeeded);
 
   // The accepting case: a real root returns a string, including when it holds no logs.
   assert.equal(typeof appLogText(tmpdir()), 'string');
