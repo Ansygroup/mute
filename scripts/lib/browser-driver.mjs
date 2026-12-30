@@ -568,9 +568,33 @@ export async function openBrowser({
       const shell = document.querySelector('.ob-screen');
       const text = (document.body?.innerText ?? '').replace(/\\s+/g, ' ');
       const busy = shell?.getAttribute('aria-busy') === 'true';
+      // The app's own working panel. Every top-level screen that is not the onboarding flow and not
+      // chat draws it: "Opening Mute…" while the session loads (app.tsx), "Updating Mute…", and
+      // "Getting ready…" while onboarding finishes (pages/onboarding/index.tsx). None of them has an
+      // onboarding root, so before this the walk read them as a lost page - run 52825777165 on
+      // 2026-12-30 walked the whole flow and then called "Getting ready…" gone after thirty
+      // seconds. It marks itself with role="status" while working and role="alert" when it has an
+      // error to act on, which is the difference between waiting and pressing.
+      const panel = document.querySelector('.setup-progress');
+      const status = panel?.querySelector('.setup-progress-status');
+      const title = panel?.getAttribute('aria-label') ?? '';
+      const failed = status?.getAttribute('role') === 'alert';
+      const working = Boolean(panel) && !failed;
       const preparing = /Preparing your workspace and browser|will prepare in the background|Starting Mute/i.test(text);
-      return { preparing: Boolean(busy || preparing), marker: busy ? 'setup shell busy' : preparing ? 'preparation copy' : '' };
-    })()`).catch(() => ({ preparing: false, marker: '' }));
+      return {
+        preparing: Boolean(busy || working || preparing),
+        failed,
+        marker: busy
+          ? 'setup shell busy'
+          : working
+            ? 'setup progress: ' + title
+            : failed
+              ? 'setup progress error: ' + title
+              : preparing
+                ? 'preparation copy'
+                : '',
+      };
+    })()`).catch(() => ({ preparing: false, failed: false, marker: '' }));
   }
 
   // The control that moves the flow on, measured on the real app on 2026-12-10 by pressing through
@@ -584,11 +608,17 @@ export async function openBrowser({
   async function pressOnward() {
     return evaluate(`(() => {
       const pick = (selector) => document.querySelector(selector);
+      // Two screens outside the onboarding flow ask for a press and carry no onboarding root: the
+      // session's "Try again" (app.tsx, .initial-loading) and the completion panel's "Try again" /
+      // "Set up a model" (.setup-progress-actions). Without these the walk sat on them until a
+      // budget expired and called a page with a button on it lost.
       const control =
         pick('.ob-footer-end .ob-next:not([disabled])') ??
         pick('.ob-footer-end button:not(.ob-next):not([disabled])') ??
         pick('.ob .ob-step button.button-secondary:not([disabled])') ??
-        pick('.ob button.button-primary:not([disabled])');
+        pick('.ob button.button-primary:not([disabled])') ??
+        pick('.setup-progress-actions button:not([disabled])') ??
+        pick('.initial-loading button:not([disabled])');
       if (!control) return '';
       const label = (control.textContent || '').trim();
       // A keyless install draws "Continue without a model" as the primary control until the free
