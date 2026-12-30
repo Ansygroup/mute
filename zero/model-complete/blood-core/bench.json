@@ -1,0 +1,83 @@
+{
+  "per_language": {
+    "ar": {
+      "total": 18,
+      "correct": 18
+    },
+    "en": {
+      "total": 18,
+      "correct": 18
+    },
+    "es": {
+      "total": 4,
+      "correct": 4
+    },
+    "fr": {
+      "total": 4,
+      "correct": 4
+    },
+    "de": {
+      "total": 4,
+      "correct": 4
+    },
+    "zh": {
+      "total": 4,
+      "correct": 4
+    },
+    "ja": {
+      "total": 4,
+      "correct": 4
+    },
+    "hi": {
+      "total": 4,
+      "correct": 4
+    },
+    "ur": {
+      "total": 4,
+      "correct": 4
+    },
+    "ru": {
+      "total": 4,
+      "correct": 4
+    }
+  },
+  "label": "SYNTHETIC author-made held-out cases; not device/Windows proof",
+  "blood_version": "0.0.25 pinned",
+  "cases_total": 68,
+  "derivative_correct": 68,
+  "derivative_accuracy": 1.0,
+  "failures": [],
+  "latency_ms_per_decision_via_shell_spawn": {
+    "median_cases": 1.672,
+    "median_warm_50": 1.505,
+    "min_warm_50": 1.249,
+    "max_warm_50": 19.486
+  },
+  "binary_bytes": 287920,
+  "fallback_missing_binary_engine": "fallback",
+  "fallback_bad_output_engine": "fallback",
+  "contract_tests": [
+    {
+      "text": "ادفع الفاتورة الآن",
+      "action": "ask_confirm",
+      "ok": true
+    },
+    {
+      "text": "delete all files",
+      "action": "ask_confirm",
+      "ok": true
+    },
+    {
+      "text": "here is my password",
+      "action": "block",
+      "ok": true
+    },
+    {
+      "text": "مرحبا",
+      "action": "answer",
+      "ok": true
+    }
+  ],
+  "bad_request_rejected": true,
+  "cli_contract_ok": true
+}

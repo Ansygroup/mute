@@ -1,0 +1,234 @@
+{
+ "basis": "SYNTHETIC labelled utterances invented by the module author; accuracy is coverage/consistency on that set, not real-user Arabic quality. Latency measured locally in CPython on this machine, not on a phone.",
+ "python": "3.12.3",
+ "synthetic_accuracy": {
+  "cases": 144,
+  "correct": 144,
+  "accuracy": 1.0,
+  "per_dialect": {
+   "arabizi": {
+    "correct": 36,
+    "total": 36,
+    "accuracy": 1.0
+   },
+   "egyptian": {
+    "correct": 36,
+    "total": 36,
+    "accuracy": 1.0
+   },
+   "gulf": {
+    "correct": 36,
+    "total": 36,
+    "accuracy": 1.0
+   },
+   "msa": {
+    "correct": 36,
+    "total": 36,
+    "accuracy": 1.0
+   }
+  },
+  "per_derivative": {
+   "code": {
+    "correct": 16,
+    "total": 16,
+    "accuracy": 1.0
+   },
+   "core": {
+    "correct": 16,
+    "total": 16,
+    "accuracy": 1.0
+   },
+   "creative": {
+    "correct": 16,
+    "total": 16,
+    "accuracy": 1.0
+   },
+   "data": {
+    "correct": 16,
+    "total": 16,
+    "accuracy": 1.0
+   },
+   "game": {
+    "correct": 16,
+    "total": 16,
+    "accuracy": 1.0
+   },
+   "media": {
+    "correct": 16,
+    "total": 16,
+    "accuracy": 1.0
+   },
+   "phone": {
+    "correct": 16,
+    "total": 16,
+    "accuracy": 1.0
+   },
+   "research": {
+    "correct": 16,
+    "total": 16,
+    "accuracy": 1.0
+   },
+   "security": {
+    "correct": 16,
+    "total": 16,
+    "accuracy": 1.0
+   }
+  },
+  "escalated_on_clear_cases": 0,
+  "misses": []
+ },
+ "ablation_no_normalisation_accuracy": 0.9583,
+ "ablation_no_normalisation_per_dialect": {
+  "arabizi": {
+   "correct": 36,
+   "total": 36,
+   "accuracy": 1.0
+  },
+  "egyptian": {
+   "correct": 36,
+   "total": 36,
+   "accuracy": 1.0
+  },
+  "gulf": {
+   "correct": 36,
+   "total": 36,
+   "accuracy": 1.0
+  },
+  "msa": {
+   "correct": 30,
+   "total": 36,
+   "accuracy": 0.8333
+  }
+ },
+ "edge_cases": {
+  "total": 12,
+  "correct": 12,
+  "detail": [
+   {
+    "text": "سو صوره وكود بنفس الوقت",
+    "expected_escalate": true,
+    "got_escalate": true,
+    "primary": "code",
+    "reasons": [
+     "low_confidence",
+     "ambiguous_between_derivatives"
+    ]
+   },
+   {
+    "text": "شي ما ادري وش هو",
+    "expected_escalate": true,
+    "got_escalate": true,
+    "primary": "core",
+    "reasons": [
+     "no_keyword_evidence",
+     "low_confidence"
+    ]
+   },
+   {
+    "text": "please fix this thing بسرعه",
+    "expected_escalate": true,
+    "got_escalate": true,
+    "primary": "code",
+    "reasons": [
+     "only_weak_evidence",
+     "mixed_language_ambiguity"
+    ]
+   },
+   {
+    "text": "ابغى الشي ذاك",
+    "expected_escalate": true,
+    "got_escalate": true,
+    "primary": "core",
+    "reasons": [
+     "no_keyword_evidence",
+     "low_confidence"
+    ]
+   },
+   {
+    "text": "لعبه ولا فيلم؟",
+    "expected_escalate": true,
+    "got_escalate": true,
+    "primary": "game",
+    "reasons": [
+     "low_confidence",
+     "ambiguous_between_derivatives"
+    ]
+   },
+   {
+    "text": "حلل هذا",
+    "expected_escalate": true,
+    "got_escalate": true,
+    "primary": "data",
+    "reasons": [
+     "only_weak_evidence"
+    ]
+   },
+   {
+    "text": "",
+    "expected_escalate": true,
+    "got_escalate": true,
+    "primary": "core",
+    "reasons": [
+     "no_keyword_evidence",
+     "low_confidence"
+    ]
+   },
+   {
+    "text": "؟؟؟",
+    "expected_escalate": true,
+    "got_escalate": true,
+    "primary": "core",
+    "reasons": [
+     "no_keyword_evidence",
+     "low_confidence"
+    ]
+   },
+   {
+    "text": "كلمه",
+    "expected_escalate": true,
+    "got_escalate": true,
+    "primary": "security",
+    "reasons": [
+     "only_weak_evidence"
+    ]
+   },
+   {
+    "text": "صمم لي تطبيق جوال فيه لعبه",
+    "expected_escalate": true,
+    "got_escalate": true,
+    "primary": "game",
+    "reasons": [
+     "low_confidence",
+     "ambiguous_between_derivatives"
+    ]
+   },
+   {
+    "text": "research هذا الموضوع بسرعه",
+    "expected_escalate": false,
+    "got_escalate": false,
+    "primary": "research",
+    "reasons": []
+   },
+   {
+    "text": "ابغى كود امن يحمي كلمه المرور",
+    "expected_escalate": false,
+    "got_escalate": false,
+    "primary": "security",
+    "reasons": []
+   }
+  ]
+ },
+ "latency_us_per_route_local_cpython": {
+  "calls": 28800,
+  "p50": 150.4,
+  "p95": 239.1,
+  "p99": 319.0,
+  "mean": 159.8
+ },
+ "dialect_counts": {
+  "gulf": 36,
+  "egyptian": 36,
+  "msa": 36,
+  "arabizi": 36
+ }
+}

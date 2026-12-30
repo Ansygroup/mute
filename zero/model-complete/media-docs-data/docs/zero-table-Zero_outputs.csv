@@ -1,0 +1,8 @@
+Kind,File,Bytes,Seconds,SHA-256,Method,Honesty
+text,zero-text.txt,1006,76.56399999999999,10ca9bff6abfefc5f4e98926d35b4a12df1a9297a960f475f665161631fecad4,"local LLM generation: llama.cpp + qwen2.5-0.5b-instruct-q4_k_m.gguf (CPU, on-device)",real generation by a local model; quality is small-model quality
+audio-ar,zero-voice-ar.mp3,90153,24.325,bbf67bc0acf361013d8adff944f4942c893eca6b0efc74598901455520866949,local TTS: piper (ar_JO-clartts-medium.onnx) -> ffmpeg MP3,real speech synthesis by a local model; not a human recording
+audio-en,zero-voice-en.mp3,61864,15.604,4fc486a0c3e5ec9ec89822b25dc2bb9714a6e36b66cf1abe6c333e5537a4a0c2,local TTS: piper (en_US-joe-medium.onnx) -> ffmpeg MP3,real speech synthesis by a local model; not a human recording
+image,zero-image.png,190330,10.671,0ee01c5d1e082cb465b589e28b5d7a31ee61cda19086f92c271f0a95c0d050a1,programmatic drawing with PIL (geometry + typography),"NOT AI/diffusion image generation: code-drawn poster, no people"
+video,zero-video.mp4,351613,89.392,bbc3f1eb58ebea87b5ede481a2c87b0250adf3fd020a121397a76eabb95c85fc,"PIL frames (192 @ 24fps, 1280x720) -> ffmpeg libx264 + TTS audio muxed (aac)",NOT AI video generation: programmatic frame composition/animation
+docx,zero-document.docx,37937,1.1,f27fdbf73ff045ed4015451ad1e16022d760dd26befc67f25db95ac1cc6e38ce,python-docx (local library),real editable document
+TOTAL (rows above),,=SUM(C2:C7),=SUM(D2:D7),,,

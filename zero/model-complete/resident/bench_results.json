@@ -1,0 +1,59 @@
+{
+  "label": "synthetic requests, local CPython on this machine, not phone numbers",
+  "python": "3.12.3",
+  "cold_start_spawn_to_health": {
+    "n": 5,
+    "p50_ms": 185.189,
+    "p95_ms": 222.535,
+    "mean_ms": 189.394,
+    "min_ms": 156.277,
+    "max_ms": 222.535
+  },
+  "resident_persistent_conn": {
+    "n": 300,
+    "p50_ms": 0.95,
+    "p95_ms": 2.326,
+    "mean_ms": 1.576,
+    "min_ms": 0.486,
+    "max_ms": 32.393
+  },
+  "resident_ack_inside_decide": {
+    "n": 300,
+    "p50_ms": 0.043,
+    "p95_ms": 0.314,
+    "mean_ms": 0.081,
+    "min_ms": 0.026,
+    "max_ms": 0.611
+  },
+  "resident_new_conn_each": {
+    "n": 100,
+    "p50_ms": 1.442,
+    "p95_ms": 5.212,
+    "mean_ms": 2.704,
+    "min_ms": 0.856,
+    "max_ms": 41.521
+  },
+  "graceful_shutdown": {
+    "exit_code": 0,
+    "ms": 113.794
+  },
+  "resident_peak_rss_mb": 26.26,
+  "rss_note": "ru_maxrss of waited server children (same program, incl. cold-start spawns)",
+  "spawn_per_request_baseline": {
+    "n": 60,
+    "p50_ms": 140.949,
+    "p95_ms": 236.522,
+    "mean_ms": 154.419,
+    "min_ms": 123.62,
+    "max_ms": 302.152
+  },
+  "p50_speedup_vs_spawn": 148.4,
+  "auth": {
+    "header": "X-Zero-Token",
+    "required_on_every_request": true,
+    "token_file_mode": "0600",
+    "state_dir_mode": "0700",
+    "token_length_chars": 43,
+    "note": "per-request token-file revalidation included in resident latencies; token value never recorded"
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "basis": "SYNTHETIC scenarios (invented mix/frames/texts); timings measured locally in CPython; energy/RAM are the router's synthetic planning units, not device measurements",
+  "events": 600,
+  "frame_events": 420,
+  "vision": {
+    "pipeline_calls": 60,
+    "baseline_always_vision_calls": 420,
+    "avoided": 360,
+    "avoided_pct": 85.7
+  },
+  "expert_load_proxy_energy_units": {
+    "pipeline_total": 1074.6,
+    "baseline_all_experts_total": 9300.0,
+    "pipeline_pct_of_baseline": 11.6,
+    "peak_resident_mb_pipeline": 1280,
+    "load_all_mb_baseline": 4480
+  },
+  "sync_bytes": {
+    "pipeline_total": 36320,
+    "baseline_full_sync_total": 3687000,
+    "full_graph_bytes_once": 6145,
+    "note": "pipeline delta prepared (not sent) only on consented online events; uncommitted delta re-prepares identically, so repeats count"
+  },
+  "escalations_to_big_zero": 42,
+  "arabic_router": {
+    "hint_applied_events": 100,
+    "failsafe_error_events": 0,
+    "note": "Arabic-script text in the synthetic mix only; English events never reach the Arabic router"
+  },
+  "blood_core": {
+    "hint_applied_events": 600,
+    "shell_fallback_events": 0,
+    "failsafe_error_events": 0,
+    "safety_block_events": 100,
+    "needs_confirmation_events": 0,
+    "took_ms_p50": 0.234,
+    "took_ms_p95": 0.401,
+    "resident_stats": {
+      "decisions": 600,
+      "blood": 600,
+      "fallback": 0,
+      "timeouts": 0,
+      "restarts": 0,
+      "spawn_failures": 0,
+      "budget_exhausted": 0
+    },
+    "note": "global lane consulted after the ack on every event; one warm resident Blood process for the pipeline lifetime via the Python safety shell (no spawn per decision); block events (password text in the mix) prepare no sync delta"
+  },
+  "decision_latency_ms": {
+    "p50": 2.202,
+    "p95": 3.532,
+    "ack_p50": 0.033,
+    "ack_p95": 0.261
+  },
+  "wall_seconds": 1.301
+}

@@ -1,0 +1,151 @@
+{
+ "component": "zero-sync",
+ "date": "2026-12-29",
+ "data": "synthetic only (seed 20261229), no real user data",
+ "timing": "measured on this machine at run time",
+ "caveat": "routing/recall gain is a constructed vocab-shift mechanism test, not field accuracy",
+ "big_ingest": {
+  "docs": 1200,
+  "seconds_measured": 0.016,
+  "nodes": 1200,
+  "tombstones": 0,
+  "edges": 0,
+  "lamport": 1200,
+  "watermark": 0,
+  "watermarks": {
+   "aggregates": 0,
+   "prototypes": 0,
+   "confidence": 0
+  },
+  "db_bytes": 469496
+ },
+ "persistence_reload": {
+  "docs": 1200,
+  "hash_match": true,
+  "includes": "open + full content-hash verify + close (not bare open)",
+  "p50_ms": 11.185,
+  "min_ms": 10.931,
+  "max_ms": 11.823,
+  "reps": 9
+ },
+ "delta_vs_full": {
+  "delta_bytes_measured": 1986,
+  "full_graph_bytes_measured_local_only": 511562,
+  "db_file_bytes_measured": 417792,
+  "delta_pct_of_full": 0.388,
+  "report": {
+   "consent": true,
+   "bytes": 1986,
+   "suppressed_groups": 0,
+   "trimmed": false,
+   "dropped": {},
+   "held_back": [],
+   "scopes": [
+    "aggregates",
+    "prototypes",
+    "confidence"
+   ],
+   "watermarks": {
+    "aggregates": 0,
+    "prototypes": 0,
+    "confidence": 0
+   },
+   "base": 0,
+   "lamport": 1200,
+   "agg": 6,
+   "proto": 6,
+   "conf": 0
+  },
+  "private_marker_in_delta": false,
+  "bounded_1024_bytes": 1024
+ },
+ "incremental_delta": {
+  "new_docs": 6,
+  "delta_bytes_measured": 232,
+  "vs_first_delta_pct": 11.68,
+  "report": {
+   "consent": true,
+   "bytes": 232,
+   "suppressed_groups": 0,
+   "trimmed": false,
+   "dropped": {},
+   "held_back": [],
+   "scopes": [
+    "aggregates",
+    "prototypes",
+    "confidence"
+   ],
+   "watermarks": {
+    "aggregates": 1200,
+    "prototypes": 1200,
+    "confidence": 1200
+   },
+   "base": 1200,
+   "lamport": 1206,
+   "agg": 1,
+   "proto": 1,
+   "conf": 1
+  },
+  "conf_delta_present": [
+   [
+    "code",
+    13,
+    10
+   ]
+  ]
+ },
+ "consent_off_leak_bytes": {
+  "none": 0,
+  "default": 0,
+  "revoked": 0,
+  "expired": 0,
+  "malformed": 0,
+  "total": 0
+ },
+ "sync_effect_synthetic": {
+  "small_docs": 300,
+  "before": {
+   "route_accuracy": 0.0,
+   "recall_at_5": 0.0,
+   "queries": 120
+  },
+  "after": {
+   "route_accuracy": 0.9667,
+   "recall_at_5": 0.9667,
+   "queries": 120
+  },
+  "apply_report": {
+   "applied": 12,
+   "duplicate": false,
+   "stale": 0,
+   "conflicts": 0,
+   "rejected": null
+  },
+  "reapply_duplicate": {
+   "applied": 0,
+   "duplicate": true,
+   "stale": 0,
+   "conflicts": 0,
+   "rejected": null
+  },
+  "route_latency_after_20_queries_total": {
+   "p50_ms": 77.657,
+   "min_ms": 76.767,
+   "max_ms": 78.518,
+   "reps": 5
+  }
+ },
+ "small_stats": {
+  "nodes": 306,
+  "tombstones": 0,
+  "edges": 0,
+  "lamport": 1200,
+  "watermark": 0,
+  "watermarks": {
+   "aggregates": 0,
+   "prototypes": 0,
+   "confidence": 0
+  },
+  "db_bytes": 226416
+ }
+}

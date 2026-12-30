@@ -1,0 +1,51 @@
+{
+  "basis": "SYNTHETIC author-made cases; measured locally in CPython on this machine; not phone/Windows numbers",
+  "cases": 88,
+  "languages": 15,
+  "decisions": 880,
+  "applied": 880,
+  "correct_derivative": 880,
+  "engines": {
+    "blood-resident": 880
+  },
+  "blood_lane_took_ms": {
+    "p50": 0.13,
+    "p95": 0.233
+  },
+  "decision_ms": {
+    "p50": 0.28,
+    "p95": 0.549
+  },
+  "ack_ms": {
+    "p50": 0.024,
+    "p95": 0.218
+  },
+  "wall_seconds": 0.292,
+  "resident_stats_incl_warmup": {
+    "decisions": 968,
+    "blood": 968,
+    "fallback": 0,
+    "timeouts": 0,
+    "restarts": 0,
+    "spawn_failures": 0,
+    "budget_exhausted": 0
+  },
+  "before_resident_same_bench_2026_12_29": {
+    "engine": "blood (spawn-per-decision, zero-blood-core)",
+    "applied": 880,
+    "correct_derivative": 700,
+    "blood_lane_took_ms": {
+      "p50": 1.563,
+      "p95": 3.127
+    },
+    "decision_ms": {
+      "p50": 1.855,
+      "p95": 3.515
+    },
+    "ack_ms": {
+      "p50": 0.035,
+      "p95": 0.274
+    },
+    "wall_seconds": 1.963
+  }
+}

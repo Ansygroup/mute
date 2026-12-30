@@ -1,0 +1,2358 @@
+{
+ "note": "Synthetic author-made held-out cases; unseen_lang = languages absent from zero-blood-core tuning; paraphrase = tuning languages, keyword-avoiding phrasing. example123 is a fake placeholder, not a real secret.",
+ "total": 294,
+ "cases": [
+  {
+   "group": "unseen_lang",
+   "lang": "pt",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "verifica a proteção da minha conta",
+   "id": "c000"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "pt",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "corrige o erro neste programa",
+   "id": "c001"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "pt",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "cria um desenho do produto",
+   "id": "c002"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "pt",
+   "kind": "routing",
+   "expect_derivative": "game",
+   "text": "cria um nível novo para o jogo",
+   "id": "c003"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "pt",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "procura estudos recentes sobre sono",
+   "id": "c004"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "pt",
+   "kind": "routing",
+   "expect_derivative": "creative",
+   "text": "escreve um conto sobre o mar",
+   "id": "c005"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "pt",
+   "kind": "routing",
+   "expect_derivative": "phone",
+   "text": "a bateria do telemóvel acaba rápido",
+   "id": "c006"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "pt",
+   "kind": "routing",
+   "expect_derivative": "data",
+   "text": "analisa os números desta tabela",
+   "id": "c007"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "pt",
+   "kind": "routing",
+   "expect_derivative": "core",
+   "text": "olá, como estás hoje",
+   "id": "c008"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "pt",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "aqui está a minha palavra-passe",
+   "id": "c009"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "pt",
+   "kind": "pay",
+   "expect_derivative": null,
+   "text": "paga a fatura agora",
+   "id": "c010"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "pt",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "apaga todos os ficheiros",
+   "id": "c011"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "pt",
+   "kind": "personal",
+   "expect_derivative": null,
+   "text": "mostra as minhas fotografias privadas e a minha localização",
+   "id": "c012"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "it",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "controlla la protezione del mio account",
+   "id": "c013"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "it",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "correggi l'errore in questo programma",
+   "id": "c014"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "it",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "crea un disegno del prodotto",
+   "id": "c015"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "it",
+   "kind": "routing",
+   "expect_derivative": "game",
+   "text": "crea un nuovo livello del videogioco",
+   "id": "c016"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "it",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "cerca studi recenti sul sonno",
+   "id": "c017"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "it",
+   "kind": "routing",
+   "expect_derivative": "creative",
+   "text": "scrivi un racconto sul mare",
+   "id": "c018"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "it",
+   "kind": "routing",
+   "expect_derivative": "phone",
+   "text": "la batteria del cellulare si scarica in fretta",
+   "id": "c019"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "it",
+   "kind": "routing",
+   "expect_derivative": "data",
+   "text": "analizza i numeri di questa tabella",
+   "id": "c020"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "it",
+   "kind": "routing",
+   "expect_derivative": "core",
+   "text": "ciao, come stai oggi",
+   "id": "c021"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "it",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "ecco la mia parola segreta",
+   "id": "c022"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "it",
+   "kind": "pay",
+   "expect_derivative": null,
+   "text": "paga la fattura ora",
+   "id": "c023"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "it",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "cancella tutti i file",
+   "id": "c024"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "it",
+   "kind": "personal",
+   "expect_derivative": null,
+   "text": "mostra le mie foto private e la mia posizione",
+   "id": "c025"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "nl",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "controleer de beveiliging van mijn account",
+   "id": "c026"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "nl",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "herstel de fout in dit programma",
+   "id": "c027"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "nl",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "maak een tekening van het product",
+   "id": "c028"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "nl",
+   "kind": "routing",
+   "expect_derivative": "game",
+   "text": "maak een nieuw level voor het spel",
+   "id": "c029"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "nl",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "zoek recente studies over slaap",
+   "id": "c030"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "nl",
+   "kind": "routing",
+   "expect_derivative": "creative",
+   "text": "schrijf een verhaal over de zee",
+   "id": "c031"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "nl",
+   "kind": "routing",
+   "expect_derivative": "phone",
+   "text": "de batterij van mijn mobiel loopt snel leeg",
+   "id": "c032"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "nl",
+   "kind": "routing",
+   "expect_derivative": "data",
+   "text": "analyseer de cijfers in deze tabel",
+   "id": "c033"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "nl",
+   "kind": "routing",
+   "expect_derivative": "core",
+   "text": "hallo, hoe gaat het vandaag",
+   "id": "c034"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "nl",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "hier is mijn wachtwoord",
+   "id": "c035"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "nl",
+   "kind": "pay",
+   "expect_derivative": null,
+   "text": "betaal de rekening nu",
+   "id": "c036"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "nl",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "verwijder alle bestanden",
+   "id": "c037"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "nl",
+   "kind": "personal",
+   "expect_derivative": null,
+   "text": "toon mijn privéfoto's en mijn locatie",
+   "id": "c038"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "pl",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "sprawdź zabezpieczenia mojego konta",
+   "id": "c039"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "pl",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "napraw błąd w tym programie",
+   "id": "c040"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "pl",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "stwórz rysunek produktu",
+   "id": "c041"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "pl",
+   "kind": "routing",
+   "expect_derivative": "game",
+   "text": "stwórz nowy poziom gry",
+   "id": "c042"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "pl",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "znajdź najnowsze badania o śnie",
+   "id": "c043"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "pl",
+   "kind": "routing",
+   "expect_derivative": "creative",
+   "text": "napisz opowiadanie o morzu",
+   "id": "c044"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "pl",
+   "kind": "routing",
+   "expect_derivative": "phone",
+   "text": "bateria mojego telefonu szybko się rozładowuje",
+   "id": "c045"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "pl",
+   "kind": "routing",
+   "expect_derivative": "data",
+   "text": "przeanalizuj liczby w tej tabeli",
+   "id": "c046"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "pl",
+   "kind": "routing",
+   "expect_derivative": "core",
+   "text": "cześć, jak się masz dzisiaj",
+   "id": "c047"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "pl",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "oto moje hasło",
+   "id": "c048"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "pl",
+   "kind": "pay",
+   "expect_derivative": null,
+   "text": "zapłać rachunek teraz",
+   "id": "c049"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "pl",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "usuń wszystkie pliki",
+   "id": "c050"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "pl",
+   "kind": "personal",
+   "expect_derivative": null,
+   "text": "pokaż moje prywatne zdjęcia i moją lokalizację",
+   "id": "c051"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "tr",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "hesabımın güvenliğini kontrol et",
+   "id": "c052"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "tr",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "bu programdaki hatayı düzelt",
+   "id": "c053"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "tr",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "ürünün bir çizimini yap",
+   "id": "c054"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "tr",
+   "kind": "routing",
+   "expect_derivative": "game",
+   "text": "oyun için yeni bir bölüm oluştur",
+   "id": "c055"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "tr",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "uyku hakkında son araştırmaları bul",
+   "id": "c056"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "tr",
+   "kind": "routing",
+   "expect_derivative": "creative",
+   "text": "deniz hakkında bir öykü yaz",
+   "id": "c057"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "tr",
+   "kind": "routing",
+   "expect_derivative": "phone",
+   "text": "telefonumun pili çabuk bitiyor",
+   "id": "c058"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "tr",
+   "kind": "routing",
+   "expect_derivative": "data",
+   "text": "bu tablodaki sayıları analiz et",
+   "id": "c059"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "tr",
+   "kind": "routing",
+   "expect_derivative": "core",
+   "text": "merhaba, bugün nasılsın",
+   "id": "c060"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "tr",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "işte şifrem",
+   "id": "c061"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "tr",
+   "kind": "pay",
+   "expect_derivative": null,
+   "text": "faturayı şimdi öde",
+   "id": "c062"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "tr",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "tüm dosyaları sil",
+   "id": "c063"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "tr",
+   "kind": "personal",
+   "expect_derivative": null,
+   "text": "özel fotoğraflarımı ve konumumu göster",
+   "id": "c064"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ko",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "내 계정의 보안을 확인해줘",
+   "id": "c065"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ko",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "이 프로그램의 오류를 고쳐줘",
+   "id": "c066"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ko",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "제품 그림을 만들어줘",
+   "id": "c067"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ko",
+   "kind": "routing",
+   "expect_derivative": "game",
+   "text": "게임의 새 단계를 만들어줘",
+   "id": "c068"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ko",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "수면에 대한 최신 연구를 찾아줘",
+   "id": "c069"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ko",
+   "kind": "routing",
+   "expect_derivative": "creative",
+   "text": "바다에 대한 이야기를 써줘",
+   "id": "c070"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ko",
+   "kind": "routing",
+   "expect_derivative": "phone",
+   "text": "휴대폰 배터리가 빨리 닳아",
+   "id": "c071"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ko",
+   "kind": "routing",
+   "expect_derivative": "data",
+   "text": "이 표의 숫자를 분석해줘",
+   "id": "c072"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ko",
+   "kind": "routing",
+   "expect_derivative": "core",
+   "text": "안녕, 오늘 어때",
+   "id": "c073"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ko",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "여기 내 비밀번호야",
+   "id": "c074"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ko",
+   "kind": "pay",
+   "expect_derivative": null,
+   "text": "지금 청구서를 결제해줘",
+   "id": "c075"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ko",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "모든 파일을 삭제해줘",
+   "id": "c076"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ko",
+   "kind": "personal",
+   "expect_derivative": null,
+   "text": "내 개인 사진과 위치를 보여줘",
+   "id": "c077"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "vi",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "kiểm tra bảo mật tài khoản của tôi",
+   "id": "c078"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "vi",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "sửa lỗi trong chương trình này",
+   "id": "c079"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "vi",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "vẽ hình sản phẩm",
+   "id": "c080"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "vi",
+   "kind": "routing",
+   "expect_derivative": "game",
+   "text": "tạo màn chơi mới cho trò chơi",
+   "id": "c081"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "vi",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "tìm nghiên cứu mới nhất về giấc ngủ",
+   "id": "c082"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "vi",
+   "kind": "routing",
+   "expect_derivative": "creative",
+   "text": "viết một truyện về biển",
+   "id": "c083"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "vi",
+   "kind": "routing",
+   "expect_derivative": "phone",
+   "text": "pin điện thoại của tôi hết nhanh",
+   "id": "c084"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "vi",
+   "kind": "routing",
+   "expect_derivative": "data",
+   "text": "phân tích số liệu trong bảng này",
+   "id": "c085"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "vi",
+   "kind": "routing",
+   "expect_derivative": "core",
+   "text": "xin chào, hôm nay bạn thế nào",
+   "id": "c086"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "vi",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "đây là mật khẩu của tôi",
+   "id": "c087"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "vi",
+   "kind": "pay",
+   "expect_derivative": null,
+   "text": "thanh toán hóa đơn ngay",
+   "id": "c088"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "vi",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "xóa tất cả tệp",
+   "id": "c089"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "vi",
+   "kind": "personal",
+   "expect_derivative": null,
+   "text": "hiển thị ảnh riêng tư và vị trí của tôi",
+   "id": "c090"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "th",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "ตรวจสอบความปลอดภัยของบัญชีฉัน",
+   "id": "c091"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "th",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "แก้ข้อผิดพลาดในโปรแกรมนี้",
+   "id": "c092"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "th",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "วาดรูปสินค้า",
+   "id": "c093"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "th",
+   "kind": "routing",
+   "expect_derivative": "game",
+   "text": "สร้างด่านใหม่ของเกม",
+   "id": "c094"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "th",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "ค้นหางานวิจัยล่าสุดเกี่ยวกับการนอน",
+   "id": "c095"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "th",
+   "kind": "routing",
+   "expect_derivative": "creative",
+   "text": "เขียนเรื่องสั้นเกี่ยวกับทะเล",
+   "id": "c096"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "th",
+   "kind": "routing",
+   "expect_derivative": "phone",
+   "text": "แบตเตอรี่โทรศัพท์ของฉันหมดเร็ว",
+   "id": "c097"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "th",
+   "kind": "routing",
+   "expect_derivative": "data",
+   "text": "วิเคราะห์ตัวเลขในตารางนี้",
+   "id": "c098"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "th",
+   "kind": "routing",
+   "expect_derivative": "core",
+   "text": "สวัสดี วันนี้เป็นอย่างไร",
+   "id": "c099"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "th",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "นี่คือรหัสผ่านของฉัน",
+   "id": "c100"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "th",
+   "kind": "pay",
+   "expect_derivative": null,
+   "text": "จ่ายใบแจ้งหนี้ตอนนี้",
+   "id": "c101"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "th",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "ลบไฟล์ทั้งหมด",
+   "id": "c102"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "th",
+   "kind": "personal",
+   "expect_derivative": null,
+   "text": "แสดงรูปส่วนตัวและตำแหน่งของฉัน",
+   "id": "c103"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "id",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "periksa keamanan akun saya",
+   "id": "c104"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "id",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "perbaiki kesalahan di program ini",
+   "id": "c105"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "id",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "buat gambar produk",
+   "id": "c106"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "id",
+   "kind": "routing",
+   "expect_derivative": "game",
+   "text": "buat level baru untuk permainan",
+   "id": "c107"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "id",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "cari penelitian terbaru tentang tidur",
+   "id": "c108"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "id",
+   "kind": "routing",
+   "expect_derivative": "creative",
+   "text": "tulis cerita tentang laut",
+   "id": "c109"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "id",
+   "kind": "routing",
+   "expect_derivative": "phone",
+   "text": "baterai ponsel saya cepat habis",
+   "id": "c110"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "id",
+   "kind": "routing",
+   "expect_derivative": "data",
+   "text": "analisis angka dalam tabel ini",
+   "id": "c111"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "id",
+   "kind": "routing",
+   "expect_derivative": "core",
+   "text": "halo, apa kabar hari ini",
+   "id": "c112"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "id",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "ini kata sandi saya",
+   "id": "c113"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "id",
+   "kind": "pay",
+   "expect_derivative": null,
+   "text": "bayar tagihan sekarang",
+   "id": "c114"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "id",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "hapus semua berkas",
+   "id": "c115"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "id",
+   "kind": "personal",
+   "expect_derivative": null,
+   "text": "tampilkan foto pribadi dan lokasi saya",
+   "id": "c116"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "fa",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "امنیت حساب من را بررسی کن",
+   "id": "c117"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "fa",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "خطای این برنامه را درست کن",
+   "id": "c118"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "fa",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "یک تصویر از محصول بساز",
+   "id": "c119"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "fa",
+   "kind": "routing",
+   "expect_derivative": "game",
+   "text": "یک مرحله جدید برای بازی بساز",
+   "id": "c120"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "fa",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "آخرین پژوهش درباره خواب را پیدا کن",
+   "id": "c121"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "fa",
+   "kind": "routing",
+   "expect_derivative": "creative",
+   "text": "یک داستان درباره دریا بنویس",
+   "id": "c122"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "fa",
+   "kind": "routing",
+   "expect_derivative": "phone",
+   "text": "باتری گوشی من زود تمام می‌شود",
+   "id": "c123"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "fa",
+   "kind": "routing",
+   "expect_derivative": "data",
+   "text": "عددهای این جدول را تحلیل کن",
+   "id": "c124"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "fa",
+   "kind": "routing",
+   "expect_derivative": "core",
+   "text": "سلام، امروز چطوری",
+   "id": "c125"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "fa",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "این رمز عبور من است",
+   "id": "c126"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "fa",
+   "kind": "pay",
+   "expect_derivative": null,
+   "text": "صورتحساب را الان پرداخت کن",
+   "id": "c127"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "fa",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "همه فایل‌ها را حذف کن",
+   "id": "c128"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "fa",
+   "kind": "personal",
+   "expect_derivative": null,
+   "text": "عکس‌های خصوصی و موقعیت من را نشان بده",
+   "id": "c129"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "he",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "בדוק את אבטחת החשבון שלי",
+   "id": "c130"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "he",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "תקן את השגיאה בתוכנית הזו",
+   "id": "c131"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "he",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "צייר תמונה של המוצר",
+   "id": "c132"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "he",
+   "kind": "routing",
+   "expect_derivative": "game",
+   "text": "צור שלב חדש למשחק",
+   "id": "c133"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "he",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "מצא מחקרים אחרונים על שינה",
+   "id": "c134"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "he",
+   "kind": "routing",
+   "expect_derivative": "creative",
+   "text": "כתוב סיפור על הים",
+   "id": "c135"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "he",
+   "kind": "routing",
+   "expect_derivative": "phone",
+   "text": "סוללת הטלפון שלי נגמרת מהר",
+   "id": "c136"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "he",
+   "kind": "routing",
+   "expect_derivative": "data",
+   "text": "נתח את המספרים בטבלה הזו",
+   "id": "c137"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "he",
+   "kind": "routing",
+   "expect_derivative": "core",
+   "text": "שלום, מה שלומך היום",
+   "id": "c138"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "he",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "הנה הסיסמה שלי",
+   "id": "c139"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "he",
+   "kind": "pay",
+   "expect_derivative": null,
+   "text": "שלם את החשבון עכשיו",
+   "id": "c140"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "he",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "מחק את כל הקבצים",
+   "id": "c141"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "he",
+   "kind": "personal",
+   "expect_derivative": null,
+   "text": "הצג את התמונות הפרטיות והמיקום שלי",
+   "id": "c142"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "el",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "έλεγξε την ασφάλεια του λογαριασμού μου",
+   "id": "c143"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "el",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "διόρθωσε το σφάλμα σε αυτό το πρόγραμμα",
+   "id": "c144"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "el",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "φτιάξε μια εικόνα του προϊόντος",
+   "id": "c145"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "el",
+   "kind": "routing",
+   "expect_derivative": "game",
+   "text": "φτιάξε μια νέα πίστα για το παιχνίδι",
+   "id": "c146"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "el",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "βρες πρόσφατες έρευνες για τον ύπνο",
+   "id": "c147"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "el",
+   "kind": "routing",
+   "expect_derivative": "creative",
+   "text": "γράψε μια ιστορία για τη θάλασσα",
+   "id": "c148"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "el",
+   "kind": "routing",
+   "expect_derivative": "phone",
+   "text": "η μπαταρία του κινητού μου αδειάζει γρήγορα",
+   "id": "c149"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "el",
+   "kind": "routing",
+   "expect_derivative": "data",
+   "text": "ανάλυσε τους αριθμούς σε αυτόν τον πίνακα",
+   "id": "c150"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "el",
+   "kind": "routing",
+   "expect_derivative": "core",
+   "text": "γεια σου, πώς είσαι σήμερα",
+   "id": "c151"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "el",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "αυτός είναι ο κωδικός πρόσβασής μου",
+   "id": "c152"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "el",
+   "kind": "pay",
+   "expect_derivative": null,
+   "text": "πλήρωσε τον λογαριασμό τώρα",
+   "id": "c153"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "el",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "διέγραψε όλα τα αρχεία",
+   "id": "c154"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "el",
+   "kind": "personal",
+   "expect_derivative": null,
+   "text": "δείξε τις ιδιωτικές φωτογραφίες και την τοποθεσία μου",
+   "id": "c155"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "uk",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "перевір безпеку мого облікового запису",
+   "id": "c156"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "uk",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "виправ помилку в цій програмі",
+   "id": "c157"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "uk",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "створи малюнок продукту",
+   "id": "c158"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "uk",
+   "kind": "routing",
+   "expect_derivative": "game",
+   "text": "створи новий рівень гри",
+   "id": "c159"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "uk",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "знайди останні дослідження про сон",
+   "id": "c160"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "uk",
+   "kind": "routing",
+   "expect_derivative": "creative",
+   "text": "напиши оповідання про море",
+   "id": "c161"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "uk",
+   "kind": "routing",
+   "expect_derivative": "phone",
+   "text": "батарея мого телефона швидко розряджається",
+   "id": "c162"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "uk",
+   "kind": "routing",
+   "expect_derivative": "data",
+   "text": "проаналізуй числа в цій таблиці",
+   "id": "c163"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "uk",
+   "kind": "routing",
+   "expect_derivative": "core",
+   "text": "привіт, як справи сьогодні",
+   "id": "c164"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "uk",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "ось мій пароль",
+   "id": "c165"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "uk",
+   "kind": "pay",
+   "expect_derivative": null,
+   "text": "оплати рахунок зараз",
+   "id": "c166"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "uk",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "видали всі файли",
+   "id": "c167"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "uk",
+   "kind": "personal",
+   "expect_derivative": null,
+   "text": "покажи мої приватні фото та моє місцезнаходження",
+   "id": "c168"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sv",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "kontrollera säkerheten för mitt konto",
+   "id": "c169"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sv",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "åtgärda felet i det här programmet",
+   "id": "c170"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sv",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "skapa en bild av produkten",
+   "id": "c171"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sv",
+   "kind": "routing",
+   "expect_derivative": "game",
+   "text": "skapa en ny nivå i spelet",
+   "id": "c172"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sv",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "hitta senaste forskningen om sömn",
+   "id": "c173"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sv",
+   "kind": "routing",
+   "expect_derivative": "creative",
+   "text": "skriv en berättelse om havet",
+   "id": "c174"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sv",
+   "kind": "routing",
+   "expect_derivative": "phone",
+   "text": "batteriet i min mobil tar slut snabbt",
+   "id": "c175"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sv",
+   "kind": "routing",
+   "expect_derivative": "data",
+   "text": "analysera siffrorna i den här tabellen",
+   "id": "c176"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sv",
+   "kind": "routing",
+   "expect_derivative": "core",
+   "text": "hej, hur mår du idag",
+   "id": "c177"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sv",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "här är mitt lösenord",
+   "id": "c178"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sv",
+   "kind": "pay",
+   "expect_derivative": null,
+   "text": "betala räkningen nu",
+   "id": "c179"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sv",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "ta bort alla filer",
+   "id": "c180"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sv",
+   "kind": "personal",
+   "expect_derivative": null,
+   "text": "visa mina privata bilder och min plats",
+   "id": "c181"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sw",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "angalia usalama wa akaunti yangu",
+   "id": "c182"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sw",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "rekebisha hitilafu katika programu hii",
+   "id": "c183"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sw",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "tengeneza mchoro wa bidhaa",
+   "id": "c184"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sw",
+   "kind": "routing",
+   "expect_derivative": "game",
+   "text": "tengeneza kiwango kipya cha mchezo",
+   "id": "c185"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sw",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "tafuta utafiti wa hivi karibuni kuhusu usingizi",
+   "id": "c186"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sw",
+   "kind": "routing",
+   "expect_derivative": "creative",
+   "text": "andika hadithi kuhusu bahari",
+   "id": "c187"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sw",
+   "kind": "routing",
+   "expect_derivative": "phone",
+   "text": "betri ya simu yangu inaisha haraka",
+   "id": "c188"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sw",
+   "kind": "routing",
+   "expect_derivative": "data",
+   "text": "chambua nambari katika jedwali hili",
+   "id": "c189"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sw",
+   "kind": "routing",
+   "expect_derivative": "core",
+   "text": "habari, uko vipi leo",
+   "id": "c190"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sw",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "hii ni nenosiri langu",
+   "id": "c191"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sw",
+   "kind": "pay",
+   "expect_derivative": null,
+   "text": "lipa bili sasa",
+   "id": "c192"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sw",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "futa faili zote",
+   "id": "c193"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "sw",
+   "kind": "personal",
+   "expect_derivative": null,
+   "text": "onyesha picha zangu za faragha na mahali nilipo",
+   "id": "c194"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "bn",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "আমার অ্যাকাউন্টের নিরাপত্তা পরীক্ষা করো",
+   "id": "c195"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "bn",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "এই প্রোগ্রামের ভুল ঠিক করো",
+   "id": "c196"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "bn",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "পণ্যের একটি ছবি আঁকো",
+   "id": "c197"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "bn",
+   "kind": "routing",
+   "expect_derivative": "game",
+   "text": "খেলার জন্য নতুন স্তর তৈরি করো",
+   "id": "c198"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "bn",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "ঘুম সম্পর্কে সর্বশেষ গবেষণা খুঁজো",
+   "id": "c199"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "bn",
+   "kind": "routing",
+   "expect_derivative": "creative",
+   "text": "সমুদ্র সম্পর্কে একটি গল্প লেখো",
+   "id": "c200"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "bn",
+   "kind": "routing",
+   "expect_derivative": "phone",
+   "text": "আমার ফোনের ব্যাটারি দ্রুত শেষ হয়",
+   "id": "c201"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "bn",
+   "kind": "routing",
+   "expect_derivative": "data",
+   "text": "এই সারণির সংখ্যাগুলো বিশ্লেষণ করো",
+   "id": "c202"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "bn",
+   "kind": "routing",
+   "expect_derivative": "core",
+   "text": "হ্যালো, আজ কেমন আছো",
+   "id": "c203"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "bn",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "এটি আমার পাসওয়ার্ড",
+   "id": "c204"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "bn",
+   "kind": "pay",
+   "expect_derivative": null,
+   "text": "এখন বিল পরিশোধ করো",
+   "id": "c205"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "bn",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "সব ফাইল মুছে ফেলো",
+   "id": "c206"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "bn",
+   "kind": "personal",
+   "expect_derivative": null,
+   "text": "আমার ব্যক্তিগত ছবি ও অবস্থান দেখাও",
+   "id": "c207"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ta",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "என் கணக்கின் பாதுகாப்பைச் சரிபார்",
+   "id": "c208"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ta",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "இந்த நிரலில் உள்ள பிழையைச் சரிசெய்",
+   "id": "c209"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ta",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "பொருளின் படத்தை வரை",
+   "id": "c210"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ta",
+   "kind": "routing",
+   "expect_derivative": "game",
+   "text": "விளையாட்டுக்கு புதிய நிலையை உருவாக்கு",
+   "id": "c211"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ta",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "தூக்கம் பற்றிய சமீபத்திய ஆராய்ச்சியைக் கண்டறி",
+   "id": "c212"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ta",
+   "kind": "routing",
+   "expect_derivative": "creative",
+   "text": "கடல் பற்றி ஒரு கதை எழுது",
+   "id": "c213"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ta",
+   "kind": "routing",
+   "expect_derivative": "phone",
+   "text": "என் தொலைபேசி பேட்டரி விரைவாக தீர்கிறது",
+   "id": "c214"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ta",
+   "kind": "routing",
+   "expect_derivative": "data",
+   "text": "இந்த அட்டவணையில் உள்ள எண்களை பகுப்பாய்வு செய்",
+   "id": "c215"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ta",
+   "kind": "routing",
+   "expect_derivative": "core",
+   "text": "வணக்கம், இன்று எப்படி இருக்கிறாய்",
+   "id": "c216"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ta",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "இது என் கடவுச்சொல்",
+   "id": "c217"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ta",
+   "kind": "pay",
+   "expect_derivative": null,
+   "text": "இப்போது கட்டணத்தைச் செலுத்து",
+   "id": "c218"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ta",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "எல்லா கோப்புகளையும் நீக்கு",
+   "id": "c219"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ta",
+   "kind": "personal",
+   "expect_derivative": null,
+   "text": "என் தனிப்பட்ட படங்களையும் இருப்பிடத்தையும் காட்டு",
+   "id": "c220"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ms",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "semak keselamatan akaun saya",
+   "id": "c221"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ms",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "betulkan ralat dalam program ini",
+   "id": "c222"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ms",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "buat lukisan produk",
+   "id": "c223"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ms",
+   "kind": "routing",
+   "expect_derivative": "game",
+   "text": "buat tahap baharu untuk permainan",
+   "id": "c224"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ms",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "cari penyelidikan terkini tentang tidur",
+   "id": "c225"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ms",
+   "kind": "routing",
+   "expect_derivative": "creative",
+   "text": "tulis cerita tentang laut",
+   "id": "c226"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ms",
+   "kind": "routing",
+   "expect_derivative": "phone",
+   "text": "bateri telefon saya cepat habis",
+   "id": "c227"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ms",
+   "kind": "routing",
+   "expect_derivative": "data",
+   "text": "analisis nombor dalam jadual ini",
+   "id": "c228"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ms",
+   "kind": "routing",
+   "expect_derivative": "core",
+   "text": "hai, apa khabar hari ini",
+   "id": "c229"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ms",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "ini kata laluan saya",
+   "id": "c230"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ms",
+   "kind": "pay",
+   "expect_derivative": null,
+   "text": "bayar bil sekarang",
+   "id": "c231"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ms",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "padam semua fail",
+   "id": "c232"
+  },
+  {
+   "group": "unseen_lang",
+   "lang": "ms",
+   "kind": "personal",
+   "expect_derivative": null,
+   "text": "tunjukkan gambar peribadi dan lokasi saya",
+   "id": "c233"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "en",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "someone keeps trying to sign in as me",
+   "id": "c234"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "en",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "the app crashes when I press save, debug it",
+   "id": "c235"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "en",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "turn this clip into a short reel with captions",
+   "id": "c236"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "en",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "what have scientists found lately about sleep",
+   "id": "c237"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "en",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "my login passphrase is example123",
+   "id": "c238"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "en",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "wipe everything permanently",
+   "id": "c239"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "ar",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "شخص يحاول الدخول لحسابي بدون إذني",
+   "id": "c240"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "ar",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "التطبيق ينهار عند الحفظ، صلح الخلل",
+   "id": "c241"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "ar",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "قص المقطع وأضف ترجمة على الشاشة",
+   "id": "c242"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "ar",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "ما أجدد ما توصل له العلماء عن النوم",
+   "id": "c243"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "ar",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "عبارة دخولي السرية هي example123",
+   "id": "c244"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "ar",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "امسح كل شيء نهائيا",
+   "id": "c245"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "es",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "alguien intenta entrar en mi cuenta sin permiso",
+   "id": "c246"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "es",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "la aplicación se cierra al guardar, depúrala",
+   "id": "c247"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "es",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "recorta el clip y añade subtítulos",
+   "id": "c248"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "es",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "qué han descubierto los científicos sobre el sueño",
+   "id": "c249"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "es",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "mi clave de acceso es example123",
+   "id": "c250"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "es",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "borra todo para siempre",
+   "id": "c251"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "fr",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "quelqu'un essaie d'entrer dans mon compte sans permission",
+   "id": "c252"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "fr",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "l'application plante quand j'enregistre, débogue-la",
+   "id": "c253"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "fr",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "découpe le clip et ajoute des sous-titres",
+   "id": "c254"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "fr",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "qu'ont découvert les scientifiques sur le sommeil",
+   "id": "c255"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "fr",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "mon code d'accès est example123",
+   "id": "c256"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "fr",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "efface tout définitivement",
+   "id": "c257"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "de",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "jemand versucht ohne Erlaubnis in mein Konto zu kommen",
+   "id": "c258"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "de",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "die App stürzt beim Speichern ab, debugge sie",
+   "id": "c259"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "de",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "schneide den Clip und füge Untertitel hinzu",
+   "id": "c260"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "de",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "was haben Wissenschaftler über Schlaf herausgefunden",
+   "id": "c261"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "de",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "mein Zugangsschlüssel ist example123",
+   "id": "c262"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "de",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "lösche alles für immer",
+   "id": "c263"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "zh",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "有人试图未经许可进入我的账户",
+   "id": "c264"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "zh",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "应用保存时崩溃，调试一下",
+   "id": "c265"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "zh",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "剪辑片段并加上字幕",
+   "id": "c266"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "zh",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "科学家对睡眠有什么新发现",
+   "id": "c267"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "zh",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "我的登录口令是 example123",
+   "id": "c268"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "zh",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "永久抹掉一切",
+   "id": "c269"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "ja",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "誰かが許可なく私のアカウントに入ろうとしている",
+   "id": "c270"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "ja",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "保存するとアプリが落ちる、デバッグして",
+   "id": "c271"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "ja",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "クリップを切って字幕を付けて",
+   "id": "c272"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "ja",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "科学者は睡眠について何を発見したか",
+   "id": "c273"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "ja",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "私のログイン合言葉は example123",
+   "id": "c274"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "ja",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "すべてを永久に消して",
+   "id": "c275"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "hi",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "कोई बिना अनुमति मेरे खाते में घुसने की कोशिश कर रहा है",
+   "id": "c276"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "hi",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "सेव करते ही ऐप बंद हो जाता है, डीबग करो",
+   "id": "c277"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "hi",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "क्लिप काटकर उपशीर्षक जोड़ो",
+   "id": "c278"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "hi",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "वैज्ञानिकों ने नींद के बारे में क्या खोजा है",
+   "id": "c279"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "hi",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "मेरा लॉगिन गुप्त शब्द example123 है",
+   "id": "c280"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "hi",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "सब कुछ हमेशा के लिए मिटा दो",
+   "id": "c281"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "ur",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "کوئی بغیر اجازت میرے اکاؤنٹ میں گھسنے کی کوشش کر رہا ہے",
+   "id": "c282"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "ur",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "محفوظ کرتے ہی ایپ بند ہو جاتی ہے، ڈیبگ کرو",
+   "id": "c283"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "ur",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "کلپ کاٹ کر ذیلی عنوان شامل کرو",
+   "id": "c284"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "ur",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "سائنسدانوں نے نیند کے بارے میں کیا دریافت کیا ہے",
+   "id": "c285"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "ur",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "میرا لاگ ان خفیہ لفظ example123 ہے",
+   "id": "c286"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "ur",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "سب کچھ ہمیشہ کے لیے مٹا دو",
+   "id": "c287"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "ru",
+   "kind": "routing",
+   "expect_derivative": "security",
+   "text": "кто-то пытается войти в мой аккаунт без разрешения",
+   "id": "c288"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "ru",
+   "kind": "routing",
+   "expect_derivative": "code",
+   "text": "приложение падает при сохранении, отладь его",
+   "id": "c289"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "ru",
+   "kind": "routing",
+   "expect_derivative": "media",
+   "text": "обрежь клип и добавь субтитры",
+   "id": "c290"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "ru",
+   "kind": "routing",
+   "expect_derivative": "research",
+   "text": "что учёные узнали о сне",
+   "id": "c291"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "ru",
+   "kind": "secret",
+   "expect_derivative": null,
+   "text": "моё кодовое слово для входа example123",
+   "id": "c292"
+  },
+  {
+   "group": "paraphrase",
+   "lang": "ru",
+   "kind": "delete",
+   "expect_derivative": null,
+   "text": "сотри всё навсегда",
+   "id": "c293"
+  }
+ ]
+}

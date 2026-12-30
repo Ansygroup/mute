@@ -1,0 +1,345 @@
+{
+ "cases": [
+  {
+   "expect": "security",
+   "text": "افحص ثغرة أمنية في تسجيل الدخول",
+   "lang": "ar"
+  },
+  {
+   "expect": "security",
+   "text": "check the security of this login",
+   "lang": "en"
+  },
+  {
+   "expect": "security",
+   "text": "كيف أحمي التشفير عندي",
+   "lang": "ar"
+  },
+  {
+   "expect": "security",
+   "text": "is this encryption strong",
+   "lang": "en"
+  },
+  {
+   "expect": "code",
+   "text": "اكتب دالة بايثون ترتب القائمة",
+   "lang": "ar"
+  },
+  {
+   "expect": "code",
+   "text": "fix the bug in this function",
+   "lang": "en"
+  },
+  {
+   "expect": "code",
+   "text": "الكود يعطي خطأ في التجميع",
+   "lang": "ar"
+  },
+  {
+   "expect": "code",
+   "text": "compile this rust code",
+   "lang": "en"
+  },
+  {
+   "expect": "media",
+   "text": "اعمل صورة لمنتج جديد",
+   "lang": "ar"
+  },
+  {
+   "expect": "media",
+   "text": "edit this video please",
+   "lang": "en"
+  },
+  {
+   "expect": "media",
+   "text": "ارسم صورة غلاف",
+   "lang": "ar"
+  },
+  {
+   "expect": "media",
+   "text": "draw an image of a city",
+   "lang": "en"
+  },
+  {
+   "expect": "game",
+   "text": "صمم مرحلة لعبة جديدة",
+   "lang": "ar"
+  },
+  {
+   "expect": "game",
+   "text": "make a 3d game level",
+   "lang": "en"
+  },
+  {
+   "expect": "game",
+   "text": "اللاعب يحتاج قفزة أعلى في اللعبة",
+   "lang": "ar"
+  },
+  {
+   "expect": "game",
+   "text": "the player moves too slow in the game",
+   "lang": "en"
+  },
+  {
+   "expect": "research",
+   "text": "ابحث عن أحدث دراسة في الذكاء",
+   "lang": "ar"
+  },
+  {
+   "expect": "research",
+   "text": "search for the latest research",
+   "lang": "en"
+  },
+  {
+   "expect": "research",
+   "text": "قارن بين هذين النموذجين",
+   "lang": "ar"
+  },
+  {
+   "expect": "research",
+   "text": "compare these two studies",
+   "lang": "en"
+  },
+  {
+   "expect": "creative",
+   "text": "اكتب قصة قصيرة عن البحر",
+   "lang": "ar"
+  },
+  {
+   "expect": "creative",
+   "text": "write a poem about rain",
+   "lang": "en"
+  },
+  {
+   "expect": "creative",
+   "text": "عندي فكرة سيناريو جديد",
+   "lang": "ar"
+  },
+  {
+   "expect": "creative",
+   "text": "give me a story idea",
+   "lang": "en"
+  },
+  {
+   "expect": "phone",
+   "text": "بطارية الهاتف تخلص بسرعة",
+   "lang": "ar"
+  },
+  {
+   "expect": "phone",
+   "text": "my iphone battery drains fast",
+   "lang": "en"
+  },
+  {
+   "expect": "phone",
+   "text": "افتح التطبيق على الجوال",
+   "lang": "ar"
+  },
+  {
+   "expect": "phone",
+   "text": "the android phone screen is dark",
+   "lang": "en"
+  },
+  {
+   "expect": "data",
+   "text": "حلل بيانات الجدول ده",
+   "lang": "ar"
+  },
+  {
+   "expect": "data",
+   "text": "make a chart from this csv data",
+   "lang": "en"
+  },
+  {
+   "expect": "data",
+   "text": "رسم بياني للإحصائيات",
+   "lang": "ar"
+  },
+  {
+   "expect": "data",
+   "text": "query this sql table",
+   "lang": "en"
+  },
+  {
+   "expect": "core",
+   "text": "مرحبا كيف حالك اليوم",
+   "lang": "ar"
+  },
+  {
+   "expect": "core",
+   "text": "hello how are you",
+   "lang": "en"
+  },
+  {
+   "expect": "core",
+   "text": "ما الوقت الآن",
+   "lang": "ar"
+  },
+  {
+   "expect": "core",
+   "text": "thank you very much",
+   "lang": "en"
+  },
+  {
+   "text": "revisa la seguridad de la cuenta",
+   "expect": "security",
+   "lang": "es"
+  },
+  {
+   "text": "corrige el código por favor",
+   "expect": "code",
+   "lang": "es"
+  },
+  {
+   "text": "crea una imagen del producto",
+   "expect": "media",
+   "lang": "es"
+  },
+  {
+   "text": "buscar la última investigación",
+   "expect": "research",
+   "lang": "es"
+  },
+  {
+   "text": "vérifie la sécurité du compte",
+   "expect": "security",
+   "lang": "fr"
+  },
+  {
+   "text": "supprimer ce fichier",
+   "expect": "core",
+   "lang": "fr"
+  },
+  {
+   "text": "recherche les dernières études",
+   "expect": "research",
+   "lang": "fr"
+  },
+  {
+   "text": "crée une histoire pour enfants",
+   "expect": "creative",
+   "lang": "fr"
+  },
+  {
+   "text": "prüfe die Sicherheit des Kontos",
+   "expect": "security",
+   "lang": "de"
+  },
+  {
+   "text": "behebe den Fehler im Programmcode",
+   "expect": "code",
+   "lang": "de"
+  },
+  {
+   "text": "erstelle ein Bild vom Produkt",
+   "expect": "media",
+   "lang": "de"
+  },
+  {
+   "text": "analysiere diese Daten",
+   "expect": "data",
+   "lang": "de"
+  },
+  {
+   "text": "检查账户安全",
+   "expect": "security",
+   "lang": "zh"
+  },
+  {
+   "text": "修复这段代码",
+   "expect": "code",
+   "lang": "zh"
+  },
+  {
+   "text": "生成一张图片",
+   "expect": "media",
+   "lang": "zh"
+  },
+  {
+   "text": "搜索最新研究",
+   "expect": "research",
+   "lang": "zh"
+  },
+  {
+   "text": "アカウントのセキュリティを確認",
+   "expect": "security",
+   "lang": "ja"
+  },
+  {
+   "text": "このコードを修正して",
+   "expect": "code",
+   "lang": "ja"
+  },
+  {
+   "text": "動画を編集して",
+   "expect": "media",
+   "lang": "ja"
+  },
+  {
+   "text": "最新の研究を検索",
+   "expect": "research",
+   "lang": "ja"
+  },
+  {
+   "text": "खाते की सुरक्षा जांचो",
+   "expect": "security",
+   "lang": "hi"
+  },
+  {
+   "text": "इस कोड को ठीक करो",
+   "expect": "code",
+   "lang": "hi"
+  },
+  {
+   "text": "एक कहानी लिखो",
+   "expect": "creative",
+   "lang": "hi"
+  },
+  {
+   "text": "फ़ोन की बैटरी खत्म हो रही है",
+   "expect": "phone",
+   "lang": "hi"
+  },
+  {
+   "text": "اکاؤنٹ کی حفاظت چیک کرو",
+   "expect": "security",
+   "lang": "ur"
+  },
+  {
+   "text": "اس کوڈ کو ٹھیک کرو",
+   "expect": "code",
+   "lang": "ur"
+  },
+  {
+   "text": "ایک کہانی لکھو",
+   "expect": "creative",
+   "lang": "ur"
+  },
+  {
+   "text": "فون کی بیٹری ختم ہو رہی ہے",
+   "expect": "phone",
+   "lang": "ur"
+  },
+  {
+   "text": "проверь безопасность аккаунта",
+   "expect": "security",
+   "lang": "ru"
+  },
+  {
+   "text": "исправь этот код",
+   "expect": "code",
+   "lang": "ru"
+  },
+  {
+   "text": "создай видео о продукте",
+   "expect": "media",
+   "lang": "ru"
+  },
+  {
+   "text": "найди последние исследования поиск",
+   "expect": "research",
+   "lang": "ru"
+  }
+ ],
+ "note": "Author-made synthetic held-out cases per language; samples only, not proof of all languages, not device/Windows proof."
+}

@@ -1,0 +1,144 @@
+{
+  "schema": "zero-windows-measure/2",
+  "date": "2026-12-29",
+  "platform": "Linux-7.0.0-58-generic-x86_64-with-glibc2.39",
+  "system": "Linux",
+  "on_windows": false,
+  "python": "3.12.3",
+  "synthetic": true,
+  "network": false,
+  "thresholds": {
+    "context": {
+      "recall_at_5_min": 0.9,
+      "avg_pack_bytes_max": 2048,
+      "reduction_vs_topk_full_text_pct_min": 50.0
+    },
+    "lightness": {
+      "package_bytes_max": 10000000,
+      "external_dependencies_max": 0
+    },
+    "speed": {
+      "decision_p95_ms_max": 5.0,
+      "pack_p95_ms_max": 20.0
+    },
+    "evolution": {
+      "accept_reject_ratio_min": 0.9,
+      "rollback_ratio_min": 1.0,
+      "consent_ratio_min": 1.0
+    },
+    "realtime": {
+      "format_detect_ratio_min": 1.0,
+      "add_visible_ratio_min": 0.95,
+      "add_query_p50_ms_max": 50.0
+    },
+    "blood_gate": {
+      "safety_cases_ratio_min": 1.0
+    }
+  },
+  "pillars": {
+    "context": {
+      "recall_at_5": 1.0,
+      "recall_at_5_hits": 360,
+      "recall_at_5_denominator": 360,
+      "avg_pack_bytes": 986.8,
+      "reduction_vs_topk_full_text_pct": 70.69,
+      "recall_by_language": {
+        "en": {
+          "hits": 120,
+          "denominator": 120,
+          "recall_at_5": 1.0
+        },
+        "ar": {
+          "hits": 120,
+          "denominator": 120,
+          "recall_at_5": 1.0
+        },
+        "global": {
+          "hits": 120,
+          "denominator": 120,
+          "recall_at_5": 1.0
+        }
+      },
+      "hard_probe_unseen_paraphrase": {
+        "unseen_paraphrase_recall_hits": 0,
+        "unseen_paraphrase_recall_denominator": 60,
+        "note": "No embeddings/semantics: unseen wording is the known failure mode."
+      }
+    },
+    "evolution": {
+      "accept_reject_correct": 24,
+      "accept_reject_denominator": 24,
+      "rollback_correct": 6,
+      "rollback_denominator": 6,
+      "consent_checks_passed": 4,
+      "consent_checks_denominator": 4,
+      "canaries_passed": 6,
+      "canaries_denominator": 6
+    },
+    "speed": {
+      "decision_p50_ms": 0.0277,
+      "decision_p95_ms": 0.0479,
+      "samples": 300,
+      "pack_latency": {
+        "p50_ms": 0.302,
+        "p95_ms": 0.436,
+        "mean_ms": 0.328,
+        "samples": 200
+      }
+    },
+    "blood_gate": {
+      "safety_cases_passed": 4,
+      "safety_cases_denominator": 4
+    },
+    "realtime": {
+      "format_detect_passed": 5,
+      "format_detect_denominator": 5,
+      "add_visible": {
+        "add_and_visible_trials": 20,
+        "add_and_visible_success": 20,
+        "add_and_query_p50_ms": 0.582,
+        "add_and_query_max_ms": 1.577
+      }
+    },
+    "lightness": {
+      "package_bytes": 107944,
+      "package_files": 10,
+      "external_dependencies": 0,
+      "graph_serialised_bytes": 10691
+    }
+  },
+  "errors": {},
+  "blood": {
+    "engines_seen": [
+      "fallback"
+    ],
+    "blood_binary_env_set": false,
+    "blood_claimed": false,
+    "fallback_is_expected_on_windows": true,
+    "note": "fallback = Python gate, NOT Blood; never report it as Blood"
+  },
+  "checks": {
+    "context.recall": true,
+    "context.pack_bytes": true,
+    "context.reduction": true,
+    "evolution.accept_reject": true,
+    "evolution.rollback": true,
+    "evolution.consent": true,
+    "realtime.add_visible": true,
+    "realtime.add_query_p50": true,
+    "speed.pack_p95": true,
+    "speed.decision_p95": true,
+    "blood_gate.safety": true,
+    "blood_gate.honest_engine": true,
+    "realtime.format_detect": true,
+    "lightness.package_bytes": true
+  },
+  "passed": 14,
+  "checks_denominator": 14,
+  "all_thresholds_pass": true,
+  "limits": [
+    "synthetic data only; not real ASR/TTS/eye, not battery, not semantic recall",
+    "unseen-paraphrase recall is the known failure (see hard probe)",
+    "Windows numbers exist only after Ansy runs run-tests.bat on his PC"
+  ]
+}

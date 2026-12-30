@@ -1,0 +1,5 @@
+faster-whisper==1.2.1
+piper-tts==1.9.2
+# huggingface-hub 2.x breaks faster-whisper model download (measured
+# 2026-12-28: open() got an unexpected keyword argument 'metadata_errors')
+huggingface-hub>=0.23,<1.0

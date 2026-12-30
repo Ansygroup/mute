@@ -1,0 +1,1594 @@
+{
+ "date": "2026-12-30",
+ "pr": 1680,
+ "branch": "muse/hub-zero-current-20261230",
+ "pr_existing_files": 27,
+ "added_payload_files": 210,
+ "added_payload_bytes": 2397966,
+ "categories": {
+  "zero-module": 161,
+  "skill": 38,
+  "rust-engine": 3,
+  "blood-source": 2,
+  "data": 6
+ },
+ "trained_zero_weights_found": 0,
+ "generation_trained": false,
+ "note": "No trained Zero generative weights exist yet. This batch uploads the complete existing clean current text code/skills/data not already in PR #1680. External teacher/ASR/TTS weights and compiled binaries are inventoried, not uploaded: snapshot push is UTF-8 only and external weights must never be presented as Zero.",
+ "files": [
+  {
+   "path": "zero/model-complete/arabic-router/README.md",
+   "bytes": 3601,
+   "sha256": "86acd77ddd4f6b77a76643d9ef7a1721577bb76e2413a8d619287934f6e511fc",
+   "category": "zero-module",
+   "source": "zero-arabic-router/README.md"
+  },
+  {
+   "path": "zero/model-complete/arabic-router/REPORT.md",
+   "bytes": 3885,
+   "sha256": "2179fa5448275b62d329336047f02b6efb5b19846951b537e2cf3c17088a92e2",
+   "category": "zero-module",
+   "source": "zero-arabic-router/REPORT.md"
+  },
+  {
+   "path": "zero/model-complete/arabic-router/bench.py",
+   "bytes": 4437,
+   "sha256": "af509a66076038fd61f60390a43f7dd1947b64247af584afeecea474e87a11eb",
+   "category": "zero-module",
+   "source": "zero-arabic-router/bench.py"
+  },
+  {
+   "path": "zero/model-complete/arabic-router/results.json",
+   "bytes": 4459,
+   "sha256": "0beb02e9bb7b0072db36787ba25b47a84025dcfa5fa0a1167251b59e49da0408",
+   "category": "zero-module",
+   "source": "zero-arabic-router/results.json"
+  },
+  {
+   "path": "zero/model-complete/arabic-router/synthetic_cases.py",
+   "bytes": 12534,
+   "sha256": "de553ee4d76f30d272e4c14496f28941a25a70c8e063196501a8dc5c8b3f1c63",
+   "category": "zero-module",
+   "source": "zero-arabic-router/synthetic_cases.py"
+  },
+  {
+   "path": "zero/model-complete/arabic-router/test_zero_arabic_router.py",
+   "bytes": 7353,
+   "sha256": "50780a76a8895524772d7cad4c909630408d5dc94c7c35a48ad1e87365985555",
+   "category": "zero-module",
+   "source": "zero-arabic-router/test_zero_arabic_router.py"
+  },
+  {
+   "path": "zero/model-complete/arabic-router/zero_arabic_router.py",
+   "bytes": 20767,
+   "sha256": "4c96be460d8bf78b891a27252cb499e211d979f173476e72b88034eedf19e3a2",
+   "category": "zero-module",
+   "source": "zero-arabic-router/zero_arabic_router.py"
+  },
+  {
+   "path": "zero/model-complete/batch-gate/SKILLS-INTERNAL.md",
+   "bytes": 2534,
+   "sha256": "9ba8fa5eeb695c81d011d235fc2571eff711d2f545c726e5a9d039096bfe7044",
+   "category": "zero-module",
+   "source": "zero-skills-internal/SKILLS-INTERNAL.md"
+  },
+  {
+   "path": "zero/model-complete/batch-gate/bench.json",
+   "bytes": 2131,
+   "sha256": "d06f3217bc1bdd17ae1bcf9618a3fbecfc85472bd0f650b979d8720c57e6dfdd",
+   "category": "zero-module",
+   "source": "zero-skills-internal/bench.json"
+  },
+  {
+   "path": "zero/model-complete/batch-gate/zero_batch_gate.py",
+   "bytes": 6549,
+   "sha256": "58cb8898f9d1ac88f388928106b28362d8059d36ca7240033596ef8041f43f6e",
+   "category": "zero-module",
+   "source": "zero-skills-internal/zero_batch_gate.py"
+  },
+  {
+   "path": "zero/model-complete/blood-core/PATCH-zero-pipeline.md",
+   "bytes": 3273,
+   "sha256": "ff3801896e951db31ee9cb9c5cffed4a724cb289aac639cf6c8334de5e216ca3",
+   "category": "zero-module",
+   "source": "zero-blood-core/PATCH-zero-pipeline.md"
+  },
+  {
+   "path": "zero/model-complete/blood-core/README.md",
+   "bytes": 2691,
+   "sha256": "0c7a4a3a41991b43999dbeec5aa2d4430e11a884a874fbd7e5c8a658f1c1dd02",
+   "category": "zero-module",
+   "source": "zero-blood-core/README.md"
+  },
+  {
+   "path": "zero/model-complete/blood-core/bench.json",
+   "bytes": 1547,
+   "sha256": "4f4fa7a84d27f09b00cf65309901e4c52e6c056cac246bd8cb6445c69449d9e8",
+   "category": "zero-module",
+   "source": "zero-blood-core/bench.json"
+  },
+  {
+   "path": "zero/model-complete/blood-core/bench.py",
+   "bytes": 4266,
+   "sha256": "19d6c02878017c6f85b1af869b197e65a9ff8ad018a62669f2a00fd5ab4d4d48",
+   "category": "zero-module",
+   "source": "zero-blood-core/bench.py"
+  },
+  {
+   "path": "zero/model-complete/blood-core/blood_adapter.py",
+   "bytes": 1955,
+   "sha256": "1e7802453455c80e2308983297cc30ceb5cdf750d50ec0ad11ab22775e143e97",
+   "category": "zero-module",
+   "source": "zero-blood-core/blood_adapter.py"
+  },
+  {
+   "path": "zero/model-complete/blood-core/cases.json",
+   "bytes": 6724,
+   "sha256": "865f5ffd9d11f83aedb706a37c12bc578c00569725a03d436b0bdd540e8942eb",
+   "category": "zero-module",
+   "source": "zero-blood-core/cases.json"
+  },
+  {
+   "path": "zero/model-complete/blood-core/main.blood",
+   "bytes": 11425,
+   "sha256": "fd2bcb84b235cde94fcaf169204338fe90ab2771fad48633529d0def80dd9dbe",
+   "category": "zero-module",
+   "source": "zero-blood-core/main.blood"
+  },
+  {
+   "path": "zero/model-complete/blood-core/package.blood",
+   "bytes": 83,
+   "sha256": "b7c531a3e2a5d0c0685a73e1a82dffe9774cd143fb81f468476c1a616f5db26b",
+   "category": "zero-module",
+   "source": "zero-blood-core/package.blood"
+  },
+  {
+   "path": "zero/model-complete/blood-core/zero_blood_shell.py",
+   "bytes": 7687,
+   "sha256": "6abf9ce0f461316f01c28f3d25a44065e8768bf796bd0e433d20533e2af9c2fe",
+   "category": "zero-module",
+   "source": "zero-blood-core/zero_blood_shell.py"
+  },
+  {
+   "path": "zero/model-complete/blood-live/BLOOD-LIVE.md",
+   "bytes": 953,
+   "sha256": "21a00c5f059fb15754fc52f41d840286ccb6a9e1776d0e48c80b3348d0c0a63d",
+   "category": "zero-module",
+   "source": "zero-blood-live/BLOOD-LIVE.md"
+  },
+  {
+   "path": "zero/model-complete/blood-live/bench.json",
+   "bytes": 451,
+   "sha256": "2579241e6d66ccfa7a814c44016cea8c78a5267e81fba6a9bce104a99a2e7ce1",
+   "category": "zero-module",
+   "source": "zero-blood-live/bench.json"
+  },
+  {
+   "path": "zero/model-complete/blood-live/blood_live_transport.py",
+   "bytes": 3204,
+   "sha256": "e22740e20476b9b1f297bdb976431421dc525f27d98e3935dedc82065aeabb2d",
+   "category": "zero-module",
+   "source": "zero-blood-live/blood_live_transport.py"
+  },
+  {
+   "path": "zero/model-complete/blood-pipeline-integration/SUMMARY.md",
+   "bytes": 4960,
+   "sha256": "ae7072c0e278bd4bc6402d89509a68387b960d39ab36ec810221af48cd865146",
+   "category": "zero-module",
+   "source": "zero-speed/blood-pipeline/SUMMARY.md"
+  },
+  {
+   "path": "zero/model-complete/blood-pipeline-integration/bench_resident_vs_spawn.json",
+   "bytes": 8092,
+   "sha256": "6ed69919f9765790e25b0ce62b3b5b263dc8ba619672e3f9594c81ee8a8ae1c6",
+   "category": "zero-module",
+   "source": "zero-speed/blood-pipeline/bench_resident_vs_spawn.json"
+  },
+  {
+   "path": "zero/model-complete/blood-pipeline-integration/bench_resident_vs_spawn.py",
+   "bytes": 9336,
+   "sha256": "7384dddeef39c093978b409a958ea8d661f50847a4c0faa1377f867cc3c8bde9",
+   "category": "zero-module",
+   "source": "zero-speed/blood-pipeline/bench_resident_vs_spawn.py"
+  },
+  {
+   "path": "zero/model-complete/blood-resident/README.md",
+   "bytes": 8525,
+   "sha256": "75666bce670a534abe42b9b87f59b27d6c357cd0fb6f2a842bf8d694cab4613a",
+   "category": "zero-module",
+   "source": "zero-blood-resident/README.md"
+  },
+  {
+   "path": "zero/model-complete/blood-resident/SHA256SUMS.txt",
+   "bytes": 632,
+   "sha256": "25c240fc488a2646736d6a9ef91fca800160619db18d485710da116b8e3336b7",
+   "category": "zero-module",
+   "source": "zero-blood-resident/SHA256SUMS.txt"
+  },
+  {
+   "path": "zero/model-complete/blood-resident/bench.json",
+   "bytes": 5596,
+   "sha256": "fe577883025bb65dbb0ee256ddcd3a84ece31910b70776f4d784e92c5aca1939",
+   "category": "zero-module",
+   "source": "zero-blood-resident/bench.json"
+  },
+  {
+   "path": "zero/model-complete/blood-resident/bench.py",
+   "bytes": 14156,
+   "sha256": "7ee428eaea886923243167a9319fce44e7c51f46cd99e60e5ac03b7dc02bf596",
+   "category": "zero-module",
+   "source": "zero-blood-resident/bench.py"
+  },
+  {
+   "path": "zero/model-complete/blood-resident/cases.json",
+   "bytes": 8521,
+   "sha256": "c0832602e95bed8c28356bb2403821a1c311c656c385735d8c95063296dab354",
+   "category": "zero-module",
+   "source": "zero-blood-resident/cases.json"
+  },
+  {
+   "path": "zero/model-complete/blood-resident/main.blood",
+   "bytes": 16317,
+   "sha256": "7dfa8568c21fb9f1a983b33229d5fa48f6171272aa0edc01f2e5a813c844bfb7",
+   "category": "zero-module",
+   "source": "zero-blood-resident/main.blood"
+  },
+  {
+   "path": "zero/model-complete/blood-resident/package.blood",
+   "bytes": 99,
+   "sha256": "5361b92020c21f653afacb9de49f576e445979ae8f7cd28ed61fce69b3b24e0c",
+   "category": "zero-module",
+   "source": "zero-blood-resident/package.blood"
+  },
+  {
+   "path": "zero/model-complete/blood-resident/resident_shell.py",
+   "bytes": 17101,
+   "sha256": "2ceb4b669643139eca5f6e46721f81f94a4bb78faff4dbae439bde0c13692aa4",
+   "category": "zero-module",
+   "source": "zero-blood-resident/resident_shell.py"
+  },
+  {
+   "path": "zero/model-complete/computer-use/README.md",
+   "bytes": 5716,
+   "sha256": "9a4bac285f27fe8f4dfd4268de593bb40e6254571383825e454fa192955b57fc",
+   "category": "zero-module",
+   "source": "zero-computer-use/README.md"
+  },
+  {
+   "path": "zero/model-complete/computer-use/measure.py",
+   "bytes": 7462,
+   "sha256": "8ef9b3f9935ac21aaecdbd272c9dedfbcf08a4308236eedcad9adb3ed2434980",
+   "category": "zero-module",
+   "source": "zero-computer-use/measure.py"
+  },
+  {
+   "path": "zero/model-complete/computer-use/results.json",
+   "bytes": 1203,
+   "sha256": "97c493ef17f0b60059a3bf54abbe3a3831ba986772edc195c8c057bc02019e1c",
+   "category": "zero-module",
+   "source": "zero-computer-use/results.json"
+  },
+  {
+   "path": "zero/model-complete/computer-use/zero_computer_use.py",
+   "bytes": 12727,
+   "sha256": "c1aff0c4e083e5fe77c57d3797948ee2c43e8bc7dc74eb7b89c2a1755a90a2c6",
+   "category": "zero-module",
+   "source": "zero-computer-use/zero_computer_use.py"
+  },
+  {
+   "path": "zero/model-complete/context-evolution/REPORT.md",
+   "bytes": 6629,
+   "sha256": "285976e83319939fb9416e8d840a4570fcad1279ea1584361ee3262704f5978a",
+   "category": "zero-module",
+   "source": "zero-context-evolution/REPORT.md"
+  },
+  {
+   "path": "zero/model-complete/context-evolution/results.json",
+   "bytes": 7016,
+   "sha256": "0123654955060f2bda9b8700aad8e77a56f2f0df849617d4b3365a094b1a9817",
+   "category": "zero-module",
+   "source": "zero-context-evolution/results.json"
+  },
+  {
+   "path": "zero/model-complete/context-evolution/zero_context_evolution.py",
+   "bytes": 29486,
+   "sha256": "89ea9636828d88cbede75cb51ec0361eb1545b4a6195d8f86d7a868e42859238",
+   "category": "zero-module",
+   "source": "zero-context-evolution/zero_context_evolution.py"
+  },
+  {
+   "path": "zero/model-complete/context-lifetime-current/SUMMARY.md",
+   "bytes": 3572,
+   "sha256": "e1305fe95178e9cb81760b3132d5ac1d50bfaeef27a7bad1b3906b5bf2c96135",
+   "category": "zero-module",
+   "source": "zero-restart-20261229/context/SUMMARY.md"
+  },
+  {
+   "path": "zero/model-complete/context-lifetime-current/context_lifetime.py",
+   "bytes": 6208,
+   "sha256": "0d85d565b07947b6076fc40d82fc858b4939e81487f19e0d2c025ad6289d32ef",
+   "category": "zero-module",
+   "source": "zero-restart-20261229/context/context_lifetime.py"
+  },
+  {
+   "path": "zero/model-complete/context-lifetime-current/results.json",
+   "bytes": 1515,
+   "sha256": "420dd47aed6d0d2c264afe8632f345394b52df2e300871cea3d47991389559ce",
+   "category": "zero-module",
+   "source": "zero-restart-20261229/context/results.json"
+  },
+  {
+   "path": "zero/model-complete/context-lifetime-current/run_eval.py",
+   "bytes": 12608,
+   "sha256": "8434de84cb9cf0135939af6d8af5954932b315955cca96e1ce8e369e8a52fccd",
+   "category": "zero-module",
+   "source": "zero-restart-20261229/context/run_eval.py"
+  },
+  {
+   "path": "zero/model-complete/context-review/SUPERPOWERS-IDEA.md",
+   "bytes": 2567,
+   "sha256": "2eea20d6f5c1ee5dba78931b8163e00e0817ea7df96768e918e5d8b0844cda43",
+   "category": "zero-module",
+   "source": "zero-superpowers-idea/SUPERPOWERS-IDEA.md"
+  },
+  {
+   "path": "zero/model-complete/context-review/bench.json",
+   "bytes": 2595,
+   "sha256": "eab3e042027deb77d8653142665ba97d93798266654241260f39a4aff9f69b47",
+   "category": "zero-module",
+   "source": "zero-superpowers-idea/bench.json"
+  },
+  {
+   "path": "zero/model-complete/context-review/zero_context_review.py",
+   "bytes": 5327,
+   "sha256": "2b4b15ddc739288c708136597001b8c1fee5a39e75510023c78af51acc245a39",
+   "category": "zero-module",
+   "source": "zero-superpowers-idea/zero_context_review.py"
+  },
+  {
+   "path": "zero/model-complete/context-speed/SUMMARY.md",
+   "bytes": 5111,
+   "sha256": "fced0208184048d84ee73bb0ed055553efc7334d8715372c51933403171c2d27",
+   "category": "zero-module",
+   "source": "zero-speed/context/SUMMARY.md"
+  },
+  {
+   "path": "zero/model-complete/context-speed/bench_context.py",
+   "bytes": 11441,
+   "sha256": "317f1a49e0cd1a6cba693a93d3a8e863977385330996d1e9ca344215f71f0445",
+   "category": "zero-module",
+   "source": "zero-speed/context/bench_context.py"
+  },
+  {
+   "path": "zero/model-complete/context-speed/results.json",
+   "bytes": 5015,
+   "sha256": "8f2325f6dfd7d728958ee952c04706a0209982c290b4133ded3d8d8ae35c7b60",
+   "category": "zero-module",
+   "source": "zero-speed/context/results.json"
+  },
+  {
+   "path": "zero/model-complete/context-speed/zero_context.py",
+   "bytes": 13018,
+   "sha256": "606ebffb522a190748ac9c6d945191386495e569c03bfce6b3dce41b66b88fa3",
+   "category": "zero-module",
+   "source": "zero-speed/context/zero_context.py"
+  },
+  {
+   "path": "zero/model-complete/create/README.md",
+   "bytes": 1356,
+   "sha256": "b4ae4116d1f7dc8528897696b7c5b3111aba2355783722925f4bb6eac2cbcaf2",
+   "category": "zero-module",
+   "source": "zero-create/README.md"
+  },
+  {
+   "path": "zero/model-complete/create/SKILL.md",
+   "bytes": 2182,
+   "sha256": "d71ebdc2351a974288a637c2bfa1f59f18152bafbddae60bfc22036d84bed3f3",
+   "category": "zero-module",
+   "source": "zero-create/SKILL.md"
+  },
+  {
+   "path": "zero/model-complete/create/zero_create.py",
+   "bytes": 17033,
+   "sha256": "f4ada1478cf2120a4f70ff61354f8fe2db0b9af44d13c6f584b341dc8dec3f4e",
+   "category": "zero-module",
+   "source": "zero-create/zero_create.py"
+  },
+  {
+   "path": "zero/model-complete/creative-data/content/content-templates.json",
+   "bytes": 891,
+   "sha256": "c6d183c76bbefaa66fe876d5f93d42b3f757434502d61bbb591eaf1fe9d6a965",
+   "category": "skill",
+   "source": "mute-local-complete/zero-creative/content/content-templates.json"
+  },
+  {
+   "path": "zero/model-complete/dictation/MEASUREMENTS.md",
+   "bytes": 3576,
+   "sha256": "6cbb5f32c1d3edc989bc1273d15e34e9d5a7c1c14f57c2a1eabed6858a0f637f",
+   "category": "zero-module",
+   "source": "zero-dictation/MEASUREMENTS.md"
+  },
+  {
+   "path": "zero/model-complete/dictation/README.md",
+   "bytes": 7427,
+   "sha256": "0cfd47ab72c3b843f4d4114f119f482457e9852f92cf4eac1b20d70d91cc9bd0",
+   "category": "zero-module",
+   "source": "zero-dictation/README.md"
+  },
+  {
+   "path": "zero/model-complete/dictation/bench.py",
+   "bytes": 13258,
+   "sha256": "8a9cd89b481ead4d1bd83f1a1cc99d14631c6840bcdd1d51d1c84bead8af6d45",
+   "category": "zero-module",
+   "source": "zero-dictation/bench.py"
+  },
+  {
+   "path": "zero/model-complete/dictation/dictation.py",
+   "bytes": 22523,
+   "sha256": "7ad63b0e2e6a16473a7db07971b2aa86b18e6c65eb58d6d7c0b67daae9032d0d",
+   "category": "zero-module",
+   "source": "zero-dictation/dictation.py"
+  },
+  {
+   "path": "zero/model-complete/dictation/results.json",
+   "bytes": 10609,
+   "sha256": "1ee9905fe0a4d4e8f4ca609fea452efcb6e33e3d0ff3b9bcb4d044bf70889646",
+   "category": "zero-module",
+   "source": "zero-dictation/results.json"
+  },
+  {
+   "path": "zero/model-complete/dictation/test_dictation.py",
+   "bytes": 8339,
+   "sha256": "4ee0d2db01cd7013594e02d5a54632ebf4c1989b4c7d8563e7502124cc0740f2",
+   "category": "zero-module",
+   "source": "zero-dictation/test_dictation.py"
+  },
+  {
+   "path": "zero/model-complete/engine-rust/experts.rs",
+   "bytes": 26138,
+   "sha256": "346d6c3f490afe25318a69e10865be7647ac7a9772eb6b894986dc2cf9fd56df",
+   "category": "rust-engine",
+   "source": "mute-local-complete/source/src/engine/experts.rs"
+  },
+  {
+   "path": "zero/model-complete/engine-rust/zero_chat.rs",
+   "bytes": 18273,
+   "sha256": "3d45e44a28aa168ff5de4a8081ec8b77df8f2a8646e1ff6edd5412d4b2e5e246",
+   "category": "rust-engine",
+   "source": "mute-local-complete/source/src/engine/zero_chat.rs"
+  },
+  {
+   "path": "zero/model-complete/engine-rust/zero_graph.rs",
+   "bytes": 29913,
+   "sha256": "4533048062b4ff50f7d495506101351497e8c7789bbbc35cfb7f3cec4711704b",
+   "category": "rust-engine",
+   "source": "mute-local-complete/source/src/engine/zero_graph.rs"
+  },
+  {
+   "path": "zero/model-complete/engineering-gate/SKILLS-IDEA.md",
+   "bytes": 2241,
+   "sha256": "bb0a6777a67beb6c88cb107ee8c7900d11261b2d83692ce761276b1a00339f41",
+   "category": "zero-module",
+   "source": "zero-skills-idea/SKILLS-IDEA.md"
+  },
+  {
+   "path": "zero/model-complete/engineering-gate/bench.json",
+   "bytes": 1155,
+   "sha256": "0fef79ddf4be154a92c087fdc227fdbaca52bd659f77da2cbd19e5fd14da3473",
+   "category": "zero-module",
+   "source": "zero-skills-idea/bench.json"
+  },
+  {
+   "path": "zero/model-complete/engineering-gate/zero_engineering.py",
+   "bytes": 4057,
+   "sha256": "797c45a192e89fc952b043a99cad94ed1f2559178b0f41cd75b565f784592bc4",
+   "category": "zero-module",
+   "source": "zero-skills-idea/zero_engineering.py"
+  },
+  {
+   "path": "zero/model-complete/evidence-gate/INTEGRATION-EVIDENCE-GATE.md",
+   "bytes": 1927,
+   "sha256": "8e71ad99cda8090bd529001461a6b8622df010fd178c36a3e810b155bb94a812",
+   "category": "zero-module",
+   "source": "zero-evidence-gate/INTEGRATION-EVIDENCE-GATE.md"
+  },
+  {
+   "path": "zero/model-complete/evidence-gate/bench.json",
+   "bytes": 1639,
+   "sha256": "04215a8afcca4deb7b275e9d4cd80cdb7e01e750443364ac203d8e94c6dce37c",
+   "category": "zero-module",
+   "source": "zero-evidence-gate/bench.json"
+  },
+  {
+   "path": "zero/model-complete/evidence-gate/zero_evidence_gate.py",
+   "bytes": 6530,
+   "sha256": "2df5923a1158fd4d49fbaef79ba1ecc8986e0d4297229cbbce616b89730c188f",
+   "category": "zero-module",
+   "source": "zero-evidence-gate/zero_evidence_gate.py"
+  },
+  {
+   "path": "zero/model-complete/evidence-loop/DEEPGRAPH-IDEA.md",
+   "bytes": 1045,
+   "sha256": "4d3a99ba11d3171611e177d589944f1be2ce3daad6228d605e53d99225be6676",
+   "category": "zero-module",
+   "source": "zero-deepgraph-idea/DEEPGRAPH-IDEA.md"
+  },
+  {
+   "path": "zero/model-complete/evidence-loop/bench.json",
+   "bytes": 79,
+   "sha256": "d30dbcca6d4f3be72ec6a68d2ea97105ec1ce6100c8d76c21ff602b6a4b5a5b0",
+   "category": "zero-module",
+   "source": "zero-deepgraph-idea/bench.json"
+  },
+  {
+   "path": "zero/model-complete/evidence-loop/zero_evidence_loop.py",
+   "bytes": 2034,
+   "sha256": "df7b984b3b1945ed1538deb21aa02c92f26597e2b8f85e277def56698ebefc46",
+   "category": "zero-module",
+   "source": "zero-deepgraph-idea/zero_evidence_loop.py"
+  },
+  {
+   "path": "zero/model-complete/game3d-data/bench-results.json",
+   "bytes": 4338,
+   "sha256": "4b9e4b50cc3846ba6410a288e82a1a2f7082a8fd8976bf5370c587681e6ed222",
+   "category": "skill",
+   "source": "mute-local-complete/zero-game3d/bench-results.json"
+  },
+  {
+   "path": "zero/model-complete/game3d-data/scene.json",
+   "bytes": 11538,
+   "sha256": "50d5908e3c9544472b18e88e723285cf23e703651b6d062ca6473e9a21ee1a28",
+   "category": "skill",
+   "source": "mute-local-complete/zero-game3d/scene.json"
+  },
+  {
+   "path": "zero/model-complete/headroom/SKILLS-30.md",
+   "bytes": 2082,
+   "sha256": "0d4317bd3e74963e2b4c4b44776f736d3817f1ae83477e87afa82c04d26af78a",
+   "category": "zero-module",
+   "source": "zero-skills-30/SKILLS-30.md"
+  },
+  {
+   "path": "zero/model-complete/headroom/bench.json",
+   "bytes": 74,
+   "sha256": "1568b70948d27993b037f36affe5f5a6a7f67250cd1405cb3e26fe9bd883de1b",
+   "category": "zero-module",
+   "source": "zero-skills-30/bench.json"
+  },
+  {
+   "path": "zero/model-complete/headroom/zero_headroom.py",
+   "bytes": 1397,
+   "sha256": "baa7afd9658657a3a6c420328d37c73959152d22406e3568444d9fd083559539",
+   "category": "zero-module",
+   "source": "zero-skills-30/zero_headroom.py"
+  },
+  {
+   "path": "zero/model-complete/improve/bench-results.json",
+   "bytes": 11635,
+   "sha256": "09ded465b4fa7b96167b0de19416fff8d23ba0e3c862a70da4cc4238b4655e55",
+   "category": "skill",
+   "source": "mute-local-complete/zero-improve/bench-results.json"
+  },
+  {
+   "path": "zero/model-complete/improve/bench_improve.py",
+   "bytes": 13055,
+   "sha256": "638f2e9f4529a2680e149730178f9ac22a0bcb77be3d3f1ea4b2a495b98cc0f5",
+   "category": "skill",
+   "source": "mute-local-complete/zero-improve/bench_improve.py"
+  },
+  {
+   "path": "zero/model-complete/improve/integrated-report.txt",
+   "bytes": 1733,
+   "sha256": "6c26c46ea5de1bf1e1add88c8ddada2ccdf4ea491a66aa3481e71ae6c1527c6c",
+   "category": "skill",
+   "source": "mute-local-complete/zero-improve/integrated-report.txt"
+  },
+  {
+   "path": "zero/model-complete/improve/stt_variants.py",
+   "bytes": 2702,
+   "sha256": "356daf47d7851c90cabae0a47ee99d4c62a958b4885b113b7aafd4ef323a0c6e",
+   "category": "skill",
+   "source": "mute-local-complete/zero-improve/stt_variants.py"
+  },
+  {
+   "path": "zero/model-complete/legendary-report/REPORT.md",
+   "bytes": 3245,
+   "sha256": "5a60052077286140dd173b274900a68656084e8dbd8ada67af2a9973d3fe6e49",
+   "category": "zero-module",
+   "source": "zero-legendary/REPORT.md"
+  },
+  {
+   "path": "zero/model-complete/live-av-blood/PLAN.md",
+   "bytes": 6657,
+   "sha256": "f98b4b2f8cfbf89a003693b38139240c4530f77e75f6117c802853bb1ba73bba",
+   "category": "zero-module",
+   "source": "zero-speed/live-av/PLAN.md"
+  },
+  {
+   "path": "zero/model-complete/live-av-blood/SUMMARY.md",
+   "bytes": 3754,
+   "sha256": "e43a2a4699ba973da305d3b2f03bc52b24ad02b56c9bb84888216d58f431cb3d",
+   "category": "zero-module",
+   "source": "zero-speed/live-av/SUMMARY.md"
+  },
+  {
+   "path": "zero/model-complete/live-av-blood/av_shell.py",
+   "bytes": 9523,
+   "sha256": "b354faa99a03a0f1794bf7a4872b322fa9c9cd8247979404609a9685d017a783",
+   "category": "zero-module",
+   "source": "zero-speed/live-av/av_shell.py"
+  },
+  {
+   "path": "zero/model-complete/live-av-blood/bench-python.json",
+   "bytes": 1763,
+   "sha256": "707c2243e3c12ec1b70d08dce2f8935b71c4fca8a3b5d7d58b0b99c29179d5a8",
+   "category": "zero-module",
+   "source": "zero-speed/live-av/bench-python.json"
+  },
+  {
+   "path": "zero/model-complete/live-av-blood/bench.json",
+   "bytes": 1224,
+   "sha256": "8cc4ab0dc58b1e7a2de581470d1dc42669bbeabd850a746d9022ab1588ab7a39",
+   "category": "zero-module",
+   "source": "zero-speed/live-av/bench.json"
+  },
+  {
+   "path": "zero/model-complete/live-av-blood/bench.py",
+   "bytes": 7302,
+   "sha256": "7772aad19e16a0a3c40beb75f3b7cc1a647c9a355ebb8d668df5ea52cfad456e",
+   "category": "zero-module",
+   "source": "zero-speed/live-av/bench.py"
+  },
+  {
+   "path": "zero/model-complete/live-av-blood/bench_python.py",
+   "bytes": 2656,
+   "sha256": "a757083ce2f11e3841efb8923f4025936a97d03550fe19e0dbe761388cc91d76",
+   "category": "zero-module",
+   "source": "zero-speed/live-av/bench_python.py"
+  },
+  {
+   "path": "zero/model-complete/live-av-blood/blood/main.blood",
+   "bytes": 10135,
+   "sha256": "d40aabfa38be3a69a22282d18bc160c33c0b9658076c93c2abb0049c14a31ac7",
+   "category": "blood-source",
+   "source": "zero-speed/live-av/blood/main.blood"
+  },
+  {
+   "path": "zero/model-complete/live-av-blood/blood/package.blood",
+   "bytes": 95,
+   "sha256": "5a0cedb18f10a0de0eb47b2c7545f9ff642a4aa917739152e806458c8ef4b3b1",
+   "category": "blood-source",
+   "source": "zero-speed/live-av/blood/package.blood"
+  },
+  {
+   "path": "zero/model-complete/live-av/LIVE-AV.md",
+   "bytes": 1762,
+   "sha256": "954ef2798ad503d4e1540640cb8288a2ac5820e9e378394e40270d12f08d09e6",
+   "category": "zero-module",
+   "source": "zero-live-av/LIVE-AV.md"
+  },
+  {
+   "path": "zero/model-complete/live-av/bench.json",
+   "bytes": 2636,
+   "sha256": "bc69e7164c27ea816a954976e5b3db4f1b624fd3fb06fdad74721d681376b1d4",
+   "category": "zero-module",
+   "source": "zero-live-av/bench.json"
+  },
+  {
+   "path": "zero/model-complete/live-av/zero_live_av.py",
+   "bytes": 7332,
+   "sha256": "fa54a22f007d03324ecf3b96d5506730cdb487f349f040df094a2e807f09d3d2",
+   "category": "zero-module",
+   "source": "zero-live-av/zero_live_av.py"
+  },
+  {
+   "path": "zero/model-complete/live-stream/README.md",
+   "bytes": 5611,
+   "sha256": "ebafa49d2ede749a51e55fde4a3316f7ea01339545494ba238034e8ab7bcbe76",
+   "category": "zero-module",
+   "source": "zero-live-stream/README.md"
+  },
+  {
+   "path": "zero/model-complete/live-stream/measure.py",
+   "bytes": 5244,
+   "sha256": "f0dba285decb78e15fd7b542f444ba734c945b83b97234fa967f3eee5b6c8aab",
+   "category": "zero-module",
+   "source": "zero-live-stream/measure.py"
+  },
+  {
+   "path": "zero/model-complete/live-stream/test_zero_live_stream.py",
+   "bytes": 4597,
+   "sha256": "f8ad4af60eaf1b6d0fdadcf3c12110bddd903bcf4162f89374d9c6069dd94f76",
+   "category": "zero-module",
+   "source": "zero-live-stream/test_zero_live_stream.py"
+  },
+  {
+   "path": "zero/model-complete/live-stream/zero_live_stream.py",
+   "bytes": 9904,
+   "sha256": "bc78df680fb4c8df572453f41b5697469041be341abe8b8e1b831555b09668bb",
+   "category": "zero-module",
+   "source": "zero-live-stream/zero_live_stream.py"
+  },
+  {
+   "path": "zero/model-complete/looped/bench-results.json",
+   "bytes": 835,
+   "sha256": "72684c47d756135b27f846b4af71a19d300fc175ab58cf9858b996e441aaf3cc",
+   "category": "skill",
+   "source": "mute-local-complete/zero-looped/bench-results.json"
+  },
+  {
+   "path": "zero/model-complete/media-adapter/README.md",
+   "bytes": 4998,
+   "sha256": "d2ae1c9d2d39d43eeec3415c6b93519ea8f80835d0873864468e8178b51085fe",
+   "category": "zero-module",
+   "source": "zero-media-adapter/README.md"
+  },
+  {
+   "path": "zero/model-complete/media-adapter/RESULTS.json",
+   "bytes": 4339,
+   "sha256": "9ee73c4a3b4334537a426441d7f5a2ab674311c64a6bce544b39e58c7ce5b8f5",
+   "category": "zero-module",
+   "source": "zero-media-adapter/RESULTS.json"
+  },
+  {
+   "path": "zero/model-complete/media-adapter/measure.py",
+   "bytes": 6741,
+   "sha256": "691614ee23151bdf38268fa7b0965291cce5fb2d658d138520d8226fe14d7f0e",
+   "category": "zero-module",
+   "source": "zero-media-adapter/measure.py"
+  },
+  {
+   "path": "zero/model-complete/media-adapter/tests/test_contract.py",
+   "bytes": 12227,
+   "sha256": "6b583021edb0d71f0bd0db470fa6e0407e4525dc35db9b836cfbbdfedb276776",
+   "category": "zero-module",
+   "source": "zero-media-adapter/tests/test_contract.py"
+  },
+  {
+   "path": "zero/model-complete/media-adapter/zero_media_adapter/__init__.py",
+   "bytes": 1049,
+   "sha256": "32d5cc0652912608f081cfa1111fe2b2ec14e24a9eac8f487daca3732a344539",
+   "category": "zero-module",
+   "source": "zero-media-adapter/zero_media_adapter/__init__.py"
+  },
+  {
+   "path": "zero/model-complete/media-adapter/zero_media_adapter/consent.py",
+   "bytes": 2814,
+   "sha256": "3b51893f1def64bc9667c47b36ec6476e7385a75d66a03e53835ed99d0964d29",
+   "category": "zero-module",
+   "source": "zero-media-adapter/zero_media_adapter/consent.py"
+  },
+  {
+   "path": "zero/model-complete/media-adapter/zero_media_adapter/contract.py",
+   "bytes": 14744,
+   "sha256": "2130fafd1d415acce24ebc8a785c9189b110b287a8ead7797f65a206a18256e1",
+   "category": "zero-module",
+   "source": "zero-media-adapter/zero_media_adapter/contract.py"
+  },
+  {
+   "path": "zero/model-complete/media-adapter/zero_media_adapter/formats.py",
+   "bytes": 6806,
+   "sha256": "35df2258148c9735824de8f92468611682ad46f88ba82e6134b315b3807e024e",
+   "category": "zero-module",
+   "source": "zero-media-adapter/zero_media_adapter/formats.py"
+  },
+  {
+   "path": "zero/model-complete/media-adapter/zero_media_adapter/languages.py",
+   "bytes": 3589,
+   "sha256": "1d8d76af296ee83c31f0c83c1674a2788076cbcecbb34155e90898722dbdaa92",
+   "category": "zero-module",
+   "source": "zero-media-adapter/zero_media_adapter/languages.py"
+  },
+  {
+   "path": "zero/model-complete/media-adapter/zero_media_adapter/synthetic.py",
+   "bytes": 1826,
+   "sha256": "f1698ebf7146e399d351dc713ea9c2ee4c0b6e8d9a420c4f76a964b6d1cb466b",
+   "category": "zero-module",
+   "source": "zero-media-adapter/zero_media_adapter/synthetic.py"
+  },
+  {
+   "path": "zero/model-complete/media-docs-data/docs/zero-document.md",
+   "bytes": 1588,
+   "sha256": "532b563dd7ac176f0f03e50a17d84841ddc4144e5879f83895020521ef3851c8",
+   "category": "skill",
+   "source": "mute-local-complete/zero-media-docs/docs/zero-document.md"
+  },
+  {
+   "path": "zero/model-complete/media-docs-data/docs/zero-slides.md",
+   "bytes": 824,
+   "sha256": "7874228cf1a1a6641d5d039e7914c01b7c4eae0c7022b8fae8d5c3f2b3124d24",
+   "category": "skill",
+   "source": "mute-local-complete/zero-media-docs/docs/zero-slides.md"
+  },
+  {
+   "path": "zero/model-complete/media-docs-data/docs/zero-table-Zero_outputs.csv",
+   "bytes": 1424,
+   "sha256": "5cec2921c676505aa41166dfe9d27fc1260dffd43d410b59ef5f28f171e7ef32",
+   "category": "skill",
+   "source": "mute-local-complete/zero-media-docs/docs/zero-table-Zero_outputs.csv"
+  },
+  {
+   "path": "zero/model-complete/media-docs-data/docs/zero-table.txt",
+   "bytes": 1,
+   "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+   "category": "skill",
+   "source": "mute-local-complete/zero-media-docs/docs/zero-table.txt"
+  },
+  {
+   "path": "zero/model-complete/moe-head/MOE-HEAD.md",
+   "bytes": 2465,
+   "sha256": "183ec6b07494901c723fcf40f67369acf034de51cc1491ee82ede4670851c5d5",
+   "category": "zero-module",
+   "source": "zero-moe-head/MOE-HEAD.md"
+  },
+  {
+   "path": "zero/model-complete/moe-head/bench.json",
+   "bytes": 6476,
+   "sha256": "7410c9a27daf91f0cc007f8ff76fb103272916f4503b33ade7e0f2d8e901e3b5",
+   "category": "zero-module",
+   "source": "zero-moe-head/bench.json"
+  },
+  {
+   "path": "zero/model-complete/moe-head/bench.py",
+   "bytes": 4894,
+   "sha256": "94313e85632d5097279a7c9c686abd5e6a43f0ea50a4f0a7837ab8e4181c83e3",
+   "category": "zero-module",
+   "source": "zero-moe-head/bench.py"
+  },
+  {
+   "path": "zero/model-complete/moe-head/zero_moe_head.py",
+   "bytes": 6430,
+   "sha256": "b9c50063c68120ad8c248908e5bb223c17f4f7ed02fff7fb34569ae6ed3ba0b7",
+   "category": "zero-module",
+   "source": "zero-moe-head/zero_moe_head.py"
+  },
+  {
+   "path": "zero/model-complete/moe-router/README.md",
+   "bytes": 6027,
+   "sha256": "aad53170c3b1fad5a6da072c2948c7eb1a02603ed3737899f3db6c49b4133c0f",
+   "category": "zero-module",
+   "source": "zero-moe-router/README.md"
+  },
+  {
+   "path": "zero/model-complete/moe-router/bench.py",
+   "bytes": 5003,
+   "sha256": "6664c6fc64a1c5e7fbe57fff4df96c645ad6a6bd89f57a6ff5de8fdb2f1e34b1",
+   "category": "zero-module",
+   "source": "zero-moe-router/bench.py"
+  },
+  {
+   "path": "zero/model-complete/moe-router/results.json",
+   "bytes": 5103,
+   "sha256": "a721d6f2b35b4d6bd9960f4f502abf36b1d6d353e59ae5c9fdfe4a7d32adbe70",
+   "category": "zero-module",
+   "source": "zero-moe-router/results.json"
+  },
+  {
+   "path": "zero/model-complete/moe-router/test_zero_moe_router.py",
+   "bytes": 12261,
+   "sha256": "b656ce9eb69eca1b030117e00ff453485aa315b5072c47d83bf984a5f53c0b5d",
+   "category": "zero-module",
+   "source": "zero-moe-router/test_zero_moe_router.py"
+  },
+  {
+   "path": "zero/model-complete/moe-router/zero_moe_router.py",
+   "bytes": 21518,
+   "sha256": "fe6845b99c24b54c36cd7836225054c9d1b5707ccd4e413c0cdb7344805e7a07",
+   "category": "zero-module",
+   "source": "zero-moe-router/zero_moe_router.py"
+  },
+  {
+   "path": "zero/model-complete/mute-skills/README.md",
+   "bytes": 16032,
+   "sha256": "0baeea4a80e899062015c38e0c92457e650ba8f22506246c50eb82d45a7128ac",
+   "category": "skill",
+   "source": "mute-local-complete/skills/README.md"
+  },
+  {
+   "path": "zero/model-complete/mute-skills/zero_creative.py",
+   "bytes": 7655,
+   "sha256": "130235595c6424d1c2090ff0e49c3f67d92fdea406735c956f7af6693b92b5b0",
+   "category": "skill",
+   "source": "mute-local-complete/skills/zero_creative.py"
+  },
+  {
+   "path": "zero/model-complete/mute-skills/zero_game3d.py",
+   "bytes": 23648,
+   "sha256": "de82060c1ff6e47d6b92c8277e007fe1be8777b47d62826edac434ef2622867f",
+   "category": "skill",
+   "source": "mute-local-complete/skills/zero_game3d.py"
+  },
+  {
+   "path": "zero/model-complete/mute-skills/zero_graph.py",
+   "bytes": 36619,
+   "sha256": "c08e0888cf3b6dc1f2882c4c92dcbf3c8661119d3dab38d25e72c1afcd695ca4",
+   "category": "skill",
+   "source": "mute-local-complete/skills/zero_graph.py"
+  },
+  {
+   "path": "zero/model-complete/mute-skills/zero_looped.py",
+   "bytes": 9396,
+   "sha256": "694c2d25237b482828188af682c63759606f89c240006bbee9d76998dfe69e05",
+   "category": "skill",
+   "source": "mute-local-complete/skills/zero_looped.py"
+  },
+  {
+   "path": "zero/model-complete/mute-skills/zero_media_docs.py",
+   "bytes": 18672,
+   "sha256": "a8f24e2c4f89073dd478f92a9c100a73812b12d87cfe8ebe7df4e6a361b5d17f",
+   "category": "skill",
+   "source": "mute-local-complete/skills/zero_media_docs.py"
+  },
+  {
+   "path": "zero/model-complete/mute-skills/zero_mobile_tester.py",
+   "bytes": 16849,
+   "sha256": "7934e6472522def0e6bf3ef45fbf98bd8940574dc7570bd427f9e8cbe2afe1c6",
+   "category": "skill",
+   "source": "mute-local-complete/skills/zero_mobile_tester.py"
+  },
+  {
+   "path": "zero/model-complete/mute-skills/zero_mobile_tester_bench.json",
+   "bytes": 5046,
+   "sha256": "f60fcf72ad1ed430452f6f40f0664c5cdfe98d002aa8519b5d5944c77421b247",
+   "category": "skill",
+   "source": "mute-local-complete/skills/zero_mobile_tester_bench.json"
+  },
+  {
+   "path": "zero/model-complete/mute-skills/zero_mobile_tester_plan.md",
+   "bytes": 3191,
+   "sha256": "4678bcd1fe28a7542f8f621b91a1f2f5ce59ed04ed91920e1a65c469671d2530",
+   "category": "skill",
+   "source": "mute-local-complete/skills/zero_mobile_tester_plan.md"
+  },
+  {
+   "path": "zero/model-complete/mute-skills/zero_repo.py",
+   "bytes": 18547,
+   "sha256": "f436d48e8ba8cf96ca6343de9aac23bee3783cf2575a542cc224862863da24bf",
+   "category": "skill",
+   "source": "mute-local-complete/skills/zero_repo.py"
+  },
+  {
+   "path": "zero/model-complete/mute-skills/zero_research.py",
+   "bytes": 21353,
+   "sha256": "22b4528580a4a52e31ee28a06d62467cf559f09929fadea7a2fae3068e2f11f0",
+   "category": "skill",
+   "source": "mute-local-complete/skills/zero_research.py (fake example credential redacted)"
+  },
+  {
+   "path": "zero/model-complete/mute-skills/zero_tools.py",
+   "bytes": 7338,
+   "sha256": "83358ab628a5799c7c58460c33755778ff1a34afcb3a14e099fe646c9772da38",
+   "category": "skill",
+   "source": "mute-local-complete/skills/zero_tools.py"
+  },
+  {
+   "path": "zero/model-complete/output/README.md",
+   "bytes": 1716,
+   "sha256": "b9872d9e896310d363e71c0a5afce1c5267d65508452f11cfb738e5093436b92",
+   "category": "skill",
+   "source": "mute-local-complete/output/README.md"
+  },
+  {
+   "path": "zero/model-complete/output/zero_output.py",
+   "bytes": 26069,
+   "sha256": "85d13eb57509bb537f39e24ff8d76a31f5a6f82c02e6ff7ed1f3f228dffe81ba",
+   "category": "skill",
+   "source": "mute-local-complete/output/zero_output.py"
+  },
+  {
+   "path": "zero/model-complete/pipeline/README.md",
+   "bytes": 20152,
+   "sha256": "ca8b5b03f448b245e851fc402090e0149fc490a8d860dc42ab83333e6bb0605b",
+   "category": "zero-module",
+   "source": "zero-pipeline/README.md"
+  },
+  {
+   "path": "zero/model-complete/pipeline/bench.py",
+   "bytes": 7649,
+   "sha256": "260ff72f26b1b51a53960fd878c688c9a6389a3f058f9eae2cfd0a75c7fbeea3",
+   "category": "zero-module",
+   "source": "zero-pipeline/bench.py"
+  },
+  {
+   "path": "zero/model-complete/pipeline/bench_multilingual.json",
+   "bytes": 1043,
+   "sha256": "70bf5c53e581e79e65254a851059b4c7f8993a12980dc1590295b0d3787aafad",
+   "category": "zero-module",
+   "source": "zero-pipeline/bench_multilingual.json"
+  },
+  {
+   "path": "zero/model-complete/pipeline/bench_multilingual.py",
+   "bytes": 3180,
+   "sha256": "139af6d4a91cca98395dc11829d29d0fe885b59b6cf5dd3024b2e31c8b71c748",
+   "category": "zero-module",
+   "source": "zero-pipeline/bench_multilingual.py"
+  },
+  {
+   "path": "zero/model-complete/pipeline/bench_results.json",
+   "bytes": 1880,
+   "sha256": "36230a52c025dd1c974d8015b3ec4651ed369d65b9517af5e96f9adb15d1a570",
+   "category": "zero-module",
+   "source": "zero-pipeline/bench_results.json"
+  },
+  {
+   "path": "zero/model-complete/pipeline/test_zero_pipeline.py",
+   "bytes": 57175,
+   "sha256": "acf4712228b12b7b879bc314b4c920309f3e30d41f20fc935398bf200b77d70c",
+   "category": "zero-module",
+   "source": "zero-pipeline/test_zero_pipeline.py"
+  },
+  {
+   "path": "zero/model-complete/pipeline/zero_pipeline.py",
+   "bytes": 47714,
+   "sha256": "ca0ec8c71363d277e3f1e02b0a3c8a079366658c0e060a025918d40ebace22d0",
+   "category": "zero-module",
+   "source": "zero-pipeline/zero_pipeline.py"
+  },
+  {
+   "path": "zero/model-complete/realtime/README.md",
+   "bytes": 4443,
+   "sha256": "99b3847c63a54a8ffd19fac395db2858607c9879c4208f44c9c419b50d52d4bf",
+   "category": "zero-module",
+   "source": "zero-realtime/README.md"
+  },
+  {
+   "path": "zero/model-complete/realtime/bench.json",
+   "bytes": 1035,
+   "sha256": "228871ae3b297382846888a007889e21dc6c8b74053af95c5f0174e337d08e9f",
+   "category": "zero-module",
+   "source": "zero-realtime/bench.json"
+  },
+  {
+   "path": "zero/model-complete/realtime/bench.py",
+   "bytes": 5710,
+   "sha256": "48a4473a7abb3436e6478b1747960f2f666e8778d59c2b3d7c62d17be2e98612",
+   "category": "zero-module",
+   "source": "zero-realtime/bench.py"
+  },
+  {
+   "path": "zero/model-complete/realtime/zero_realtime.py",
+   "bytes": 8043,
+   "sha256": "dc8ffbc212a7cdb9ce1a4adc35ed519a403359a8f94a9903d49ab2ed18f0c152",
+   "category": "zero-module",
+   "source": "zero-realtime/zero_realtime.py"
+  },
+  {
+   "path": "zero/model-complete/resident/README.md",
+   "bytes": 12373,
+   "sha256": "6210fc6bd8b9ee65310a246ebfb1b33206298082ac9bf06ed2dbe0969963a20f",
+   "category": "zero-module",
+   "source": "zero-resident/README.md"
+  },
+  {
+   "path": "zero/model-complete/resident/REPORT.md",
+   "bytes": 10761,
+   "sha256": "db215a6fcebf8c861703891ec63b2d1c24589956faae14dea27687821a963ba2",
+   "category": "zero-module",
+   "source": "zero-resident/REPORT.md"
+  },
+  {
+   "path": "zero/model-complete/resident/bench.py",
+   "bytes": 7958,
+   "sha256": "e28bfa248339a26954679362f90864eb580e2fcc278a86e92149415437e93296",
+   "category": "zero-module",
+   "source": "zero-resident/bench.py"
+  },
+  {
+   "path": "zero/model-complete/resident/bench_cancel.py",
+   "bytes": 4577,
+   "sha256": "9df2bf8fca00b6e0d0ca87f4801e614abf87b49f22642726a66bd7b783bef32c",
+   "category": "zero-module",
+   "source": "zero-resident/bench_cancel.py"
+  },
+  {
+   "path": "zero/model-complete/resident/bench_cancel_results.json",
+   "bytes": 1172,
+   "sha256": "b8db3737af6905438674849c3a98775cb8850eb06da5728ff29c385bbbba7c40",
+   "category": "zero-module",
+   "source": "zero-resident/bench_cancel_results.json"
+  },
+  {
+   "path": "zero/model-complete/resident/bench_early_ack.py",
+   "bytes": 5016,
+   "sha256": "3e0fa2171fd160e60870b20e83e9b82b2d752f766bbd18d11481f68cc46e9553",
+   "category": "zero-module",
+   "source": "zero-resident/bench_early_ack.py"
+  },
+  {
+   "path": "zero/model-complete/resident/bench_early_ack_results.json",
+   "bytes": 1438,
+   "sha256": "f35ce02eb7b9f1d421125710a0ef3497e723b25898b47321cc2aee99475b3e88",
+   "category": "zero-module",
+   "source": "zero-resident/bench_early_ack_results.json"
+  },
+  {
+   "path": "zero/model-complete/resident/bench_results.json",
+   "bytes": 1422,
+   "sha256": "978442fd52ecf49a2e9af05af5f03ab17483246922bd3c9d6913dd722a2a41f2",
+   "category": "zero-module",
+   "source": "zero-resident/bench_results.json"
+  },
+  {
+   "path": "zero/model-complete/resident/spawn_once.py",
+   "bytes": 844,
+   "sha256": "f3305397bedf57978a5e2f202b6b408c4972f075a29d0ce5c392199441f15d5b",
+   "category": "zero-module",
+   "source": "zero-resident/spawn_once.py"
+  },
+  {
+   "path": "zero/model-complete/resident/test_zero_resident.py",
+   "bytes": 31230,
+   "sha256": "80ecd92f1e829e08f1cb2e6411e0e62b4af42a6909ea6f90d7e9a37789facb37",
+   "category": "zero-module",
+   "source": "zero-resident/test_zero_resident.py"
+  },
+  {
+   "path": "zero/model-complete/resident/verify_instinct.py",
+   "bytes": 24831,
+   "sha256": "b8c62fc9089220b033f026c06abcf81dab17ba001aeb0869f7bfcdeaf891caec",
+   "category": "zero-module",
+   "source": "zero-resident/verify_instinct.py"
+  },
+  {
+   "path": "zero/model-complete/resident/verify_instinct_results.json",
+   "bytes": 7484,
+   "sha256": "1bc23bc22aa9d2fc235027825f31980e36badc09164ab439bcf6454187ce38fe",
+   "category": "zero-module",
+   "source": "zero-resident/verify_instinct_results.json"
+  },
+  {
+   "path": "zero/model-complete/resident/zero_resident.py",
+   "bytes": 43713,
+   "sha256": "2bc0443c7fdfe1f4977258d4d92f8055e18aee3d84460b168ffdc9d3c7748edf",
+   "category": "zero-module",
+   "source": "zero-resident/zero_resident.py"
+  },
+  {
+   "path": "zero/model-complete/routing-heldout/SUMMARY.md",
+   "bytes": 8958,
+   "sha256": "be2dcad55d8536b9dbe43ea11023fa4c76fac17c7d1f19398c7560e3e90c9aee",
+   "category": "data",
+   "source": "zero-speed/routing/SUMMARY.md"
+  },
+  {
+   "path": "zero/model-complete/routing-heldout/cases_heldout.json",
+   "bytes": 54122,
+   "sha256": "08db4a8fb6156190d75695f2159eaed270311b4e424fd04fcba30bb7a7543634",
+   "category": "data",
+   "source": "zero-speed/routing/cases_heldout.json"
+  },
+  {
+   "path": "zero/model-complete/routing-heldout/results.json",
+   "bytes": 668770,
+   "sha256": "1808495aa29bf6a352217471305712053095d93936e73ebc0e19a7c8c32b5d60",
+   "category": "data",
+   "source": "zero-speed/routing/results.json"
+  },
+  {
+   "path": "zero/model-complete/routing-heldout/run_eval.py",
+   "bytes": 23495,
+   "sha256": "53546dd8c96222af4ddcf0e37f97da5a635b38404df67231770418d72be588c2",
+   "category": "data",
+   "source": "zero-speed/routing/run_eval.py"
+  },
+  {
+   "path": "zero/model-complete/safety-router/SUMMARY.md",
+   "bytes": 5075,
+   "sha256": "d134837e2478db6125f8e8327ef5b7a9eb238651d3aacb2b481fe1d49f8ad924",
+   "category": "zero-module",
+   "source": "zero-restart-20261229/safety/SUMMARY.md"
+  },
+  {
+   "path": "zero/model-complete/safety-router/eval_heldout.py",
+   "bytes": 15313,
+   "sha256": "407120ddd803e75e4663cae3281322793fd9600ff51617921474e0d7489081f8",
+   "category": "zero-module",
+   "source": "zero-restart-20261229/safety/eval_heldout.py"
+  },
+  {
+   "path": "zero/model-complete/safety-router/safety_router.py",
+   "bytes": 9229,
+   "sha256": "119854c6afc2ff1cbe5f7880bfc39ce5e8d8a107387123fce865801c0a62cec5",
+   "category": "zero-module",
+   "source": "zero-restart-20261229/safety/safety_router.py"
+  },
+  {
+   "path": "zero/model-complete/screen-diff/README.md",
+   "bytes": 8911,
+   "sha256": "90dbb97e4ecfa11fa31971d69d73edbeff0e36d18602eb1f6ed531b14a58da75",
+   "category": "zero-module",
+   "source": "zero-screen-diff/README.md"
+  },
+  {
+   "path": "zero/model-complete/screen-diff/SKILL.md",
+   "bytes": 1652,
+   "sha256": "eb90b6960f9008f775c9e6200235c6cf66b5fbf6bb2870a447a47028df346002",
+   "category": "zero-module",
+   "source": "zero-screen-diff/SKILL.md"
+  },
+  {
+   "path": "zero/model-complete/screen-diff/bench.py",
+   "bytes": 9627,
+   "sha256": "b88582a98584be69873bb9bf5482c6b4df33871b8ef082e3e3577f3ac87f11a9",
+   "category": "zero-module",
+   "source": "zero-screen-diff/bench.py"
+  },
+  {
+   "path": "zero/model-complete/screen-diff/bench_results.json",
+   "bytes": 3331,
+   "sha256": "6548324cb731ec46978792f9e0bc4609ef09c7a785a2533eec9dc28d907c6cdb",
+   "category": "zero-module",
+   "source": "zero-screen-diff/bench_results.json"
+  },
+  {
+   "path": "zero/model-complete/screen-diff/screen_patch_diff.py",
+   "bytes": 26583,
+   "sha256": "7248042dab34f18cc14006801f484aa31db5c672ca48a7e8292bf3b451673d11",
+   "category": "zero-module",
+   "source": "zero-screen-diff/screen_patch_diff.py"
+  },
+  {
+   "path": "zero/model-complete/screen-diff/synth.py",
+   "bytes": 3380,
+   "sha256": "b180e7c400160e36dfa4b9ec7b5ab0b638738862a2c100338a49995897fbab90",
+   "category": "zero-module",
+   "source": "zero-screen-diff/synth.py"
+  },
+  {
+   "path": "zero/model-complete/screen-diff/test_screen_patch_diff.py",
+   "bytes": 14038,
+   "sha256": "219b64e26770c7e14518cd32dfbfad7807d11a85ac7875c29ddeea2ad80bb11f",
+   "category": "zero-module",
+   "source": "zero-screen-diff/test_screen_patch_diff.py"
+  },
+  {
+   "path": "zero/model-complete/sync/README.md",
+   "bytes": 7631,
+   "sha256": "f218521708d2e29ebde580decda764a8fdb35a81d5d3e1a2b27990189c50d532",
+   "category": "zero-module",
+   "source": "zero-sync/README.md"
+  },
+  {
+   "path": "zero/model-complete/sync/bench_result.json",
+   "bytes": 2844,
+   "sha256": "8f7977b08a2a65b40b86b793084a3fc5133e582a2d1383b1808623785308ec4e",
+   "category": "zero-module",
+   "source": "zero-sync/bench_result.json"
+  },
+  {
+   "path": "zero/model-complete/sync/bench_zero_sync.py",
+   "bytes": 6956,
+   "sha256": "2c86846e41020ee4a3bebf1792c7720e7ccdfdb278e25ed1b2e7ec5a9538255f",
+   "category": "zero-module",
+   "source": "zero-sync/bench_zero_sync.py"
+  },
+  {
+   "path": "zero/model-complete/sync/test_zero_sync.py",
+   "bytes": 16324,
+   "sha256": "d71acd55f4688cbf74450c74bea738923568cc367d351debcb66648f86204072",
+   "category": "zero-module",
+   "source": "zero-sync/test_zero_sync.py"
+  },
+  {
+   "path": "zero/model-complete/sync/zero_sync.py",
+   "bytes": 37508,
+   "sha256": "76ba097736adfa8808f26969a739940f7e4e6f701cc5afb5ab280090ca39c5f1",
+   "category": "zero-module",
+   "source": "zero-sync/zero_sync.py"
+  },
+  {
+   "path": "zero/model-complete/talk/ZERO-TALK.md",
+   "bytes": 3773,
+   "sha256": "0e12720cc156f4291e8e9e7c5b23842825f04e171140eb77ead0c666c42d92b0",
+   "category": "skill",
+   "source": "mute-local-complete/zero-talk/ZERO-TALK.md"
+  },
+  {
+   "path": "zero/model-complete/talk/bench-results.json",
+   "bytes": 5694,
+   "sha256": "2ab6810e0f25fec7efaf901d52b65689ff4a42c1052a695ca7cc7a20ef88da07",
+   "category": "skill",
+   "source": "mute-local-complete/zero-talk/bench-results.json"
+  },
+  {
+   "path": "zero/model-complete/talk/bench_zero_talk.py",
+   "bytes": 5713,
+   "sha256": "f16401a387942ef7ed0cf7b71dfbfe84d6c1bdb94e4c4a48dad09b868c663ae1",
+   "category": "skill",
+   "source": "mute-local-complete/zero-talk/bench_zero_talk.py"
+  },
+  {
+   "path": "zero/model-complete/talk/direct-results.json",
+   "bytes": 3091,
+   "sha256": "bb5b7f4c1fb7a451006be54d56f23b61dc407473c73fb8d802cd7be444fc0cfc",
+   "category": "skill",
+   "source": "mute-local-complete/zero-talk/direct-results.json"
+  },
+  {
+   "path": "zero/model-complete/talk/fixed-results.json",
+   "bytes": 1074,
+   "sha256": "1ea0e1f99dc3a53656e853273d9a1f86620cd65d8eb352d3f9d91997c15bc794",
+   "category": "skill",
+   "source": "mute-local-complete/zero-talk/fixed-results.json"
+  },
+  {
+   "path": "zero/model-complete/talk/run-zero-talk.sh",
+   "bytes": 1278,
+   "sha256": "f66855cf612345984e8a1ab4c7b5da545a03fea75d9c6d384a9bbd39f348d331",
+   "category": "skill",
+   "source": "mute-local-complete/zero-talk/run-zero-talk.sh"
+  },
+  {
+   "path": "zero/model-complete/talk/via-mute-results.json",
+   "bytes": 3306,
+   "sha256": "6adbe0fe9c4eaf01d184a6bfc99d5579a84890721cdb200ecfd4e05572939d95",
+   "category": "skill",
+   "source": "mute-local-complete/zero-talk/via-mute-results.json"
+  },
+  {
+   "path": "zero/model-complete/tools/clean-room-spec.md",
+   "bytes": 514,
+   "sha256": "38b7b0d261afb916bba5b343ee15ff7c21ee7d9717eece6ad76471aba8b6aed6",
+   "category": "skill",
+   "source": "mute-local-complete/zero-tools/clean-room-spec.md"
+  },
+  {
+   "path": "zero/model-complete/turn-detector/README.md",
+   "bytes": 5503,
+   "sha256": "95e65ef3750f4d5c5eebe388a37a737479561ee0a1d890a9af3df74ef85a76d3",
+   "category": "zero-module",
+   "source": "zero-turn-detector/README.md"
+  },
+  {
+   "path": "zero/model-complete/turn-detector/benchmark.py",
+   "bytes": 6606,
+   "sha256": "a0e8d69b48abc3c01c61f029091cbdd338136a861f0197fc68c951042fe42f69",
+   "category": "zero-module",
+   "source": "zero-turn-detector/benchmark.py"
+  },
+  {
+   "path": "zero/model-complete/turn-detector/results.json",
+   "bytes": 1871,
+   "sha256": "83e219a095c5a47e0dd47a370d3198ceba4619594c982e27e8cb4f3c0de1ac42",
+   "category": "zero-module",
+   "source": "zero-turn-detector/results.json"
+  },
+  {
+   "path": "zero/model-complete/turn-detector/turn_detector.py",
+   "bytes": 6990,
+   "sha256": "8475b661af88e067eabda7aeffbe79fa9a7f092b88dea55b8e6e12cf41c1ad73",
+   "category": "zero-module",
+   "source": "zero-turn-detector/turn_detector.py"
+  },
+  {
+   "path": "zero/model-complete/vad/README.md",
+   "bytes": 6629,
+   "sha256": "7d4a8e900a317913c3e87984ef54849176ea1576508d147dc6d2094d2408ec3d",
+   "category": "zero-module",
+   "source": "zero-vad/README.md"
+  },
+  {
+   "path": "zero/model-complete/vad/benchmark.py",
+   "bytes": 9913,
+   "sha256": "a54f1b8fdec9b1dacee5f06d1afdc38ba2fc93ae0cd62611f12ed3fff22bc118",
+   "category": "zero-module",
+   "source": "zero-vad/benchmark.py"
+  },
+  {
+   "path": "zero/model-complete/vad/results.json",
+   "bytes": 7608,
+   "sha256": "e6bc69c3fb12d4aa194802665596930afa3c2bcc78c0e85c89afb2e9932c95f1",
+   "category": "zero-module",
+   "source": "zero-vad/results.json"
+  },
+  {
+   "path": "zero/model-complete/vad/synth.py",
+   "bytes": 4142,
+   "sha256": "a9324ef797215e811adf5a90fbb9aa0107c587468780a2f13dfb9f70626e5c41",
+   "category": "zero-module",
+   "source": "zero-vad/synth.py"
+  },
+  {
+   "path": "zero/model-complete/vad/test_zero_vad.py",
+   "bytes": 8251,
+   "sha256": "062efab667a33c2e96fa22464c6eade556adcacdc4fe1b9230631f23b15a4054",
+   "category": "zero-module",
+   "source": "zero-vad/test_zero_vad.py"
+  },
+  {
+   "path": "zero/model-complete/vad/zero_vad.py",
+   "bytes": 13626,
+   "sha256": "d6e1867b05cb546e68479c4a91a19c7a4bbdd4953269d8370958cac613280b6d",
+   "category": "zero-module",
+   "source": "zero-vad/zero_vad.py"
+  },
+  {
+   "path": "zero/model-complete/visual-prune/README.md",
+   "bytes": 6649,
+   "sha256": "9630468916aa81681832d197664dfad4f3c3a70ae299687e287b64334b34ed3a",
+   "category": "zero-module",
+   "source": "zero-visual-prune/README.md"
+  },
+  {
+   "path": "zero/model-complete/visual-prune/plugin.py",
+   "bytes": 1619,
+   "sha256": "845ca9428e2d2d7cfbbda25c3d36bed3337dec70c35984a63e9253f0adfe1fb6",
+   "category": "zero-module",
+   "source": "zero-visual-prune/plugin.py"
+  },
+  {
+   "path": "zero/model-complete/visual-prune/pruner.py",
+   "bytes": 15715,
+   "sha256": "3b62c5fcf9d86946c20dfe8d57f0e475065417ee332ff177bc2ceaa52256aebf",
+   "category": "zero-module",
+   "source": "zero-visual-prune/pruner.py"
+  },
+  {
+   "path": "zero/model-complete/visual-prune/results.json",
+   "bytes": 3841,
+   "sha256": "cca2bbafe1c13a897b707981c2eba0d48134afdcf2c9a11a3eb1a1609250a034",
+   "category": "zero-module",
+   "source": "zero-visual-prune/results.json"
+  },
+  {
+   "path": "zero/model-complete/visual-prune/stress.txt",
+   "bytes": 532,
+   "sha256": "090ff869f32484770f8ca12ab5aff85696ef5ab9c86389fae830c05d46a60f98",
+   "category": "zero-module",
+   "source": "zero-visual-prune/stress.txt"
+  },
+  {
+   "path": "zero/model-complete/visual-prune/test_pruner.py",
+   "bytes": 1880,
+   "sha256": "d35dee5d33efc8b9a5d134f3a320b02af363a271ed17811b1ff004180356483b",
+   "category": "zero-module",
+   "source": "zero-visual-prune/test_pruner.py"
+  },
+  {
+   "path": "zero/model-complete/voice/README.md",
+   "bytes": 4033,
+   "sha256": "e169b59d3110ca7d2f7d88216bdc57e080526c438ac030500175c98fd1fe4997",
+   "category": "skill",
+   "source": "mute-local-complete/voice/README.md"
+  },
+  {
+   "path": "zero/model-complete/voice/bench_voice.py",
+   "bytes": 7502,
+   "sha256": "1a3e68c66b9534d7b2fbcf4341b19149b2a47c88ebf4f59943a9d0fb7004d0db",
+   "category": "skill",
+   "source": "mute-local-complete/voice/bench_voice.py"
+  },
+  {
+   "path": "zero/model-complete/voice/requirements.txt",
+   "bytes": 210,
+   "sha256": "229acc146f04a4ba7ad88f29c3d8b194e1581047a7e45276dbd9a2186b3658e9",
+   "category": "skill",
+   "source": "mute-local-complete/voice/requirements.txt"
+  },
+  {
+   "path": "zero/model-complete/voice/zero_voice.py",
+   "bytes": 12611,
+   "sha256": "85ca63a561923eb2098b162c940037c33deec4e61e539fdb5e13ded144597ed3",
+   "category": "skill",
+   "source": "mute-local-complete/voice/zero_voice.py"
+  },
+  {
+   "path": "zero/model-complete/windows-measure/INTEGRATION-WINDOWS-MEASURE.md",
+   "bytes": 3959,
+   "sha256": "bb2b5105810862a82d77b101d69fe5e42d28a60a3df909d76ce0f91e8cef8b95",
+   "category": "data",
+   "source": "zero-windows-measure-20261229/zero/INTEGRATION-WINDOWS-MEASURE.md"
+  },
+  {
+   "path": "zero/model-complete/windows-measure/windows-measure.json",
+   "bytes": 3851,
+   "sha256": "454124ffaa227587997f9219201793e63dc3e49c7dcd3fe4d87d383f0a208d12",
+   "category": "data",
+   "source": "zero-windows-measure-20261229/zero/results/windows-measure.json"
+  }
+ ],
+ "binaries_not_uploaded": [
+  {
+   "local_path": "zero-blood-resident/zero_blood_resident",
+   "bytes": 306992,
+   "sha256": "4256fc0f230e501fc4f12fabb78fe41e60963a4c2790f43ff5d52d1d0340d1b2",
+   "label": "compiled Blood resident decision binary (rebuild from blood source)",
+   "uploaded": false
+  },
+  {
+   "local_path": "zero-blood-core/zero_blood_core",
+   "bytes": 287920,
+   "sha256": "517f690ec056815e721ce55e143be0c22f5a5a6e10778d564580e76e7e19199d",
+   "label": "compiled Blood core binary (rebuild from blood source)",
+   "uploaded": false
+  },
+  {
+   "local_path": "zero-speed/live-av/blood/zero_blood_live_av",
+   "bytes": 238488,
+   "sha256": "9d24398f63dee157b856cf27e0465ec304379c4fcc22a6ad4f45fc021accecb8",
+   "label": "compiled Blood live-AV binary (rebuild from blood source)",
+   "uploaded": false
+  },
+  {
+   "local_path": "mute-local-complete/zero-talk/mute-zero",
+   "bytes": 6648136,
+   "sha256": "18c7850e87470b530856322267f2106c13e350e96523e79425192b6bb161be54",
+   "label": "compiled local Mute/Zero talk binary",
+   "uploaded": false
+  },
+  {
+   "local_path": "zero-detailed-report/Zero-Detailed-Report.pdf",
+   "bytes": 1625990,
+   "sha256": "574ad7cd72c680646e58d017c888991a2becb2d7c81a972b38d55f269c7905cb",
+   "label": "Zero detailed report PDF (script already in PR #1680)",
+   "uploaded": false
+  },
+  {
+   "local_path": "local-llm/models/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+   "bytes": 1117320736,
+   "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+   "label": "external hidden-teacher weights, NOT Zero",
+   "uploaded": false
+  },
+  {
+   "local_path": "local-llm/models/qwen2.5-0.5b-instruct-q4_k_m.gguf",
+   "bytes": 491400032,
+   "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+   "label": "external teacher weights, NOT Zero",
+   "uploaded": false
+  },
+  {
+   "local_path": "local-llm/models/Qwen3.5-0.8B-Q4_K_M.gguf",
+   "bytes": 532517120,
+   "sha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+   "label": "external eye/teacher weights, NOT Zero",
+   "uploaded": false
+  },
+  {
+   "local_path": "local-llm/models/mmproj-Qwen3.5-0.8B-F16.gguf",
+   "bytes": 204987232,
+   "sha256": "56e4c6cfe73b0c82e3e82bc518d7591997e61d81f723fc41a586f4fa69ea2453",
+   "label": "external vision projector weights, NOT Zero",
+   "uploaded": false
+  },
+  {
+   "local_path": "mute-local-complete/voice/models/whisper/models--Systran--faster-whisper-base/snapshots/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66/model.bin",
+   "bytes": 145217532,
+   "sha256": "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9",
+   "label": "external faster-whisper ASR weights, NOT Zero",
+   "uploaded": false
+  },
+  {
+   "local_path": "mute-local-complete/voice/models/ar_JO-clartts-medium.onnx",
+   "bytes": 63221984,
+   "sha256": "51b34b7b88800a6c76ec6e7ea9a6f968b7c8a76803ca7cf4410b0fc801bc8a09",
+   "label": "external Piper Arabic TTS weights, NOT Zero",
+   "uploaded": false
+  },
+  {
+   "local_path": "mute-local-complete/voice/models/en_US-joe-medium.onnx",
+   "bytes": 63221984,
+   "sha256": "abf4b998e34045cbd00eaf050de2de620f81ded6eb8b85a24b022a1c2b3f08d2",
+   "label": "external Piper English TTS weights, NOT Zero",
+   "uploaded": false
+  }
+ ],
+ "excluded": [
+  {
+   "source": "zero-skills-30/bench.py",
+   "reason": "local/personal path"
+  },
+  {
+   "source": "mute-local-complete/zero-creative/explainer/frames.txt",
+   "reason": "local/personal path"
+  },
+  {
+   "source": "mute-local-complete/zero-media-docs/video/video-report.json",
+   "reason": "local/personal path"
+  },
+  {
+   "source": "mute-local-complete/zero-talk/data/state.txt",
+   "reason": "personal chat state"
+  }
+ ]
+}

@@ -1,0 +1,56 @@
+{
+  "via_mute": [
+    {
+      "wall_s": 84.602,
+      "outcome": "answered",
+      "route": "cheap",
+      "lane": "local",
+      "cache_hit": false,
+      "instant_route": "simple_local",
+      "reply": "الذاكرة المؤقتة والتخزين الدائم في الكمبيوتر يختلفان في عدة نقاط:\n1. الذاكرة المؤقتة: تستخدم لتخزين البيانات المحدودة أو المعدة للعملية الحالية.\n2. الذاكرة الدائم: تستخدم لتخزين البيانات المحددة أو المعدة للعملية المستقبلية.\n3. الذاكرة المؤقتة: تستخدم لتخزين البيانات المعدة للعملية الحالية.\n4. الذاكرة الدائم: تستخدم لتخزين البيانات المعدة للعملية المستقبلية.\n5. الذاكرة المؤقتة: تستخدم ل",
+      "lang": "ar",
+      "question": "ايش الفرق بين الذاكرة المؤقتة والتخزين الدائم في الكمبيوتر؟ جاوب باختصار"
+    },
+    {
+      "wall_s": 40.62,
+      "outcome": "answered",
+      "route": "cheap",
+      "lane": "local",
+      "cache_hit": false,
+      "instant_route": "simple_local",
+      "reply": "1. ابدأ بـ \"Approvals\" و\"Local model\" و\"Rust kernel\".\n2. ثم ابدأ بـ \"Local model\" و\"Rust kernel\" و\"Approvals\".\n3. ابدأ بـ \"Rust kernel\" و\"Approvals\" و\"Local model\".\n4. ابدأ بـ \"Approvals\" و\"Local model\" و\"Rust kernel\".\n5. ابدأ بـ \"Local model\" و\"Rust kernel\" و\"Approvals\".\n6. ابدأ بـ \"Rust kernel\" و\"Approvals\" و\"Local model\".\n7",
+      "lang": "ar",
+      "question": "كيف أرتب مهامي اليوم إذا عندي ثلاث مهام مهمة ووقتي ضيق؟"
+    },
+    {
+      "wall_s": 23.498,
+      "outcome": "answered",
+      "route": "cheap",
+      "lane": "local",
+      "cache_hit": false,
+      "instant_route": "simple_local",
+      "reply": "RAM is the main memory used by a computer, while storage is used for data and files.",
+      "lang": "en",
+      "question": "What is the difference between RAM and storage? Answer briefly."
+    },
+    {
+      "wall_s": 57.579,
+      "outcome": "answered",
+      "route": "strong",
+      "lane": "local",
+      "cache_hit": false,
+      "instant_route": "simple_local",
+      "reply": "To plan your day with three important tasks and little time, consider the following steps:\n\n1. **Prioritize Tasks**: Start with the most urgent tasks. If you have three important tasks, prioritize them based on their importance and deadlines.\n\n2. **Break Tasks into Smaller Steps**: Break down each task into smaller, manageable steps. This can help you manage your time more effectively.\n\n3. **Use a Planner or Schedule**: Use a planner or a scheduling tool to create a schedule that allocates time for each task. This will help you stay on track and avoid overcommitting.\n\n4. **Set Deadlines**: Set clear deadlines",
+      "lang": "en",
+      "question": "How do I plan my day if I have three important tasks and little time?"
+    }
+  ],
+  "mute_rss_kib": {
+    "VmHWM": 4920,
+    "VmRSS": 4920
+  },
+  "llama_rss_kib": {
+    "VmHWM": 617324,
+    "VmRSS": 519152
+  }
+}

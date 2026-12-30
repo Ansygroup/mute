@@ -1,0 +1,19 @@
+{
+  "runs": 20,
+  "played_median": 1518.0,
+  "lost_median": 30.5,
+  "packets_per_sec_median": 2409082.5,
+  "interrupt_ok": true,
+  "sample": {
+    "sent_packets": 1550,
+    "delivered_packets": 1515,
+    "played": 1515,
+    "lost_declared": 34,
+    "late_reordered": 0,
+    "playout_ms": 0.683,
+    "packets_per_sec": 2270417,
+    "interrupt_ok": true,
+    "synthetic": true,
+    "limits": "no network/mic/camera/ASR/TTS/WebRTC/crypto measured"
+  }
+}

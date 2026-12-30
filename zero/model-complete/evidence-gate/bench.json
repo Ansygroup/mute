@@ -1,0 +1,78 @@
+{
+  "cases": 14,
+  "passed": 14,
+  "ms_per_evidence_gate": 0.0026,
+  "label": "synthetic author-made",
+  "detail": [
+    {
+      "name": "untested asserted blocks review",
+      "got": "False",
+      "want": "False"
+    },
+    {
+      "name": "untested verdict not supported",
+      "got": "untested",
+      "want": "untested"
+    },
+    {
+      "name": "stage unchanged on block",
+      "got": "evidence",
+      "want": "evidence"
+    },
+    {
+      "name": "supported after measure",
+      "got": "supported",
+      "want": "supported"
+    },
+    {
+      "name": "review passes when measured",
+      "got": "True",
+      "want": "True"
+    },
+    {
+      "name": "ready passes when measured",
+      "got": "True",
+      "want": "True"
+    },
+    {
+      "name": "refuted asserted blocks review",
+      "got": "False",
+      "want": "False"
+    },
+    {
+      "name": "refuted kept in ledger as rejected",
+      "got": "(1, 'refuted', 'rejected-recorded')",
+      "want": "(1, 'refuted', 'rejected-recorded')"
+    },
+    {
+      "name": "rejected-recorded does not block",
+      "got": "True",
+      "want": "True"
+    },
+    {
+      "name": "rejected still in ledger after pass",
+      "got": "refuted",
+      "want": "refuted"
+    },
+    {
+      "name": "contradiction edge preserved",
+      "got": "True",
+      "want": "True"
+    },
+    {
+      "name": "open questions named",
+      "got": "['a']",
+      "want": "['a']"
+    },
+    {
+      "name": "batch gate still blocks no-red",
+      "got": "False",
+      "want": "False"
+    },
+    {
+      "name": "no claims passes review",
+      "got": "True",
+      "want": "True"
+    }
+  ]
+}

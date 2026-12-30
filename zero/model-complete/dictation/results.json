@@ -1,0 +1,499 @@
+{
+  "label": "synthetic stand-in pipeline; NOT ASR, no microphone",
+  "frame_ms": 20,
+  "main": {
+    "utterances_requested": 2000,
+    "acks": 2000,
+    "first_partials": 2000,
+    "partial_events_total": 10658,
+    "finals": 2000,
+    "chunks": 2000,
+    "frames_fed": 86089,
+    "synthetic_timeline_seconds": 1721.8,
+    "processing_wall_seconds": 0.9055,
+    "frames_per_second_processing": 95073,
+    "first_ack_synthetic": {
+      "n": 2000,
+      "unit": "ms_on_frame_clock",
+      "p50": 20,
+      "p95": 20,
+      "p99": 20,
+      "max": 20,
+      "mean": 20.0
+    },
+    "first_partial_synthetic": {
+      "n": 2000,
+      "unit": "ms_on_frame_clock",
+      "p50": 60,
+      "p95": 60,
+      "p99": 60,
+      "max": 60,
+      "mean": 60.0
+    },
+    "final_endpoint_delay_synthetic": {
+      "n": 2000,
+      "unit": "ms_after_last_speech_frame",
+      "p50": 300,
+      "p95": 300,
+      "p99": 300,
+      "max": 300,
+      "mean": 300.0
+    },
+    "first_ack_processing_wall": {
+      "n": 2000,
+      "unit": "microseconds",
+      "p50": 5.97,
+      "p95": 13.14,
+      "p99": 42.79,
+      "max": 1037.37,
+      "mean": 8.825
+    },
+    "first_partial_processing_wall": {
+      "n": 2000,
+      "unit": "microseconds",
+      "p50": 18.36,
+      "p95": 40.68,
+      "p99": 229.74,
+      "max": 1413.46,
+      "mean": 24.714
+    },
+    "accounting": {
+      "total_frames": 86089,
+      "speech_candidate_frames": 37974,
+      "silence_frames": 48115,
+      "chunked_frames": 37974,
+      "rejected_frames": 0,
+      "open_frames": 0,
+      "lost_speech_frames": 0,
+      "chunk_loss_rate": 0.0,
+      "tokens_fed": 12658,
+      "tokens_in_finals": 12658,
+      "tokens_discarded": 0
+    }
+  },
+  "interrupt": {
+    "scenarios_total": 360,
+    "correct": 360,
+    "accuracy": 1.0,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "per_kind": {
+      "barge_in": {
+        "correct": 60,
+        "total": 60
+      },
+      "redirect": {
+        "correct": 60,
+        "total": 60
+      },
+      "barge_other_lang": {
+        "correct": 60,
+        "total": 60
+      },
+      "cough_3f": {
+        "correct": 60,
+        "total": 60
+      },
+      "click_1f": {
+        "correct": 60,
+        "total": 60
+      },
+      "silence": {
+        "correct": 60,
+        "total": 60
+      }
+    },
+    "lost_speech_frames": 0,
+    "speech_candidate_frames": 1680
+  },
+  "language_samples": [
+    {
+      "input": "ar-EG",
+      "canonical": "ar-EG",
+      "primary": "ar",
+      "script": null,
+      "region": "EG",
+      "rtl": true,
+      "fallback_chain": [
+        "ar-EG",
+        "ar",
+        "und"
+      ],
+      "ack": "أسمعك",
+      "sample_stand_in_text": "افتح مشروع الآن"
+    },
+    {
+      "input": "ar-SA",
+      "canonical": "ar-SA",
+      "primary": "ar",
+      "script": null,
+      "region": "SA",
+      "rtl": true,
+      "fallback_chain": [
+        "ar-SA",
+        "ar",
+        "und"
+      ],
+      "ack": "أسمعك",
+      "sample_stand_in_text": "افتح مشروع الآن"
+    },
+    {
+      "input": "en-US",
+      "canonical": "en-US",
+      "primary": "en",
+      "script": null,
+      "region": "US",
+      "rtl": false,
+      "fallback_chain": [
+        "en-US",
+        "en",
+        "und"
+      ],
+      "ack": "Listening",
+      "sample_stand_in_text": "open project now"
+    },
+    {
+      "input": "en-GB",
+      "canonical": "en-GB",
+      "primary": "en",
+      "script": null,
+      "region": "GB",
+      "rtl": false,
+      "fallback_chain": [
+        "en-GB",
+        "en",
+        "und"
+      ],
+      "ack": "Listening",
+      "sample_stand_in_text": "open project now"
+    },
+    {
+      "input": "es-ES",
+      "canonical": "es-ES",
+      "primary": "es",
+      "script": null,
+      "region": "ES",
+      "rtl": false,
+      "fallback_chain": [
+        "es-ES",
+        "es",
+        "und"
+      ],
+      "ack": "Te escucho",
+      "sample_stand_in_text": "abre proyecto ahora"
+    },
+    {
+      "input": "es-MX",
+      "canonical": "es-MX",
+      "primary": "es",
+      "script": null,
+      "region": "MX",
+      "rtl": false,
+      "fallback_chain": [
+        "es-MX",
+        "es",
+        "und"
+      ],
+      "ack": "Te escucho",
+      "sample_stand_in_text": "abre proyecto ahora"
+    },
+    {
+      "input": "fr-FR",
+      "canonical": "fr-FR",
+      "primary": "fr",
+      "script": null,
+      "region": "FR",
+      "rtl": false,
+      "fallback_chain": [
+        "fr-FR",
+        "fr",
+        "und"
+      ],
+      "ack": "Je t'écoute",
+      "sample_stand_in_text": "ouvre projet maintenant"
+    },
+    {
+      "input": "de-DE",
+      "canonical": "de-DE",
+      "primary": "de",
+      "script": null,
+      "region": "DE",
+      "rtl": false,
+      "fallback_chain": [
+        "de-DE",
+        "de",
+        "und"
+      ],
+      "ack": "Ich höre zu",
+      "sample_stand_in_text": "öffne Projekt jetzt"
+    },
+    {
+      "input": "pt-BR",
+      "canonical": "pt-BR",
+      "primary": "pt",
+      "script": null,
+      "region": "BR",
+      "rtl": false,
+      "fallback_chain": [
+        "pt-BR",
+        "pt",
+        "und"
+      ],
+      "ack": "Estou ouvindo",
+      "sample_stand_in_text": "abre projeto agora"
+    },
+    {
+      "input": "hi-IN",
+      "canonical": "hi-IN",
+      "primary": "hi",
+      "script": null,
+      "region": "IN",
+      "rtl": false,
+      "fallback_chain": [
+        "hi-IN",
+        "hi",
+        "und"
+      ],
+      "ack": "सुन रहा हूँ",
+      "sample_stand_in_text": "खोलो परियोजना अभी"
+    },
+    {
+      "input": "ja-JP",
+      "canonical": "ja-JP",
+      "primary": "ja",
+      "script": null,
+      "region": "JP",
+      "rtl": false,
+      "fallback_chain": [
+        "ja-JP",
+        "ja",
+        "und"
+      ],
+      "ack": "聞いています",
+      "sample_stand_in_text": "開いてプロジェクト今"
+    },
+    {
+      "input": "zh-CN",
+      "canonical": "zh-Hans-CN",
+      "primary": "zh",
+      "script": "Hans",
+      "region": "CN",
+      "rtl": false,
+      "fallback_chain": [
+        "zh-Hans-CN",
+        "zh-Hans",
+        "zh",
+        "und"
+      ],
+      "ack": "我在听",
+      "sample_stand_in_text": "打开项目现在"
+    },
+    {
+      "input": "zh-TW",
+      "canonical": "zh-Hant-TW",
+      "primary": "zh",
+      "script": "Hant",
+      "region": "TW",
+      "rtl": false,
+      "fallback_chain": [
+        "zh-Hant-TW",
+        "zh-Hant",
+        "zh",
+        "und"
+      ],
+      "ack": "我在听",
+      "sample_stand_in_text": "打开项目现在"
+    },
+    {
+      "input": "ru-RU",
+      "canonical": "ru-RU",
+      "primary": "ru",
+      "script": null,
+      "region": "RU",
+      "rtl": false,
+      "fallback_chain": [
+        "ru-RU",
+        "ru",
+        "und"
+      ],
+      "ack": "Слушаю",
+      "sample_stand_in_text": "открой проект сейчас"
+    },
+    {
+      "input": "tr-TR",
+      "canonical": "tr-TR",
+      "primary": "tr",
+      "script": null,
+      "region": "TR",
+      "rtl": false,
+      "fallback_chain": [
+        "tr-TR",
+        "tr",
+        "und"
+      ],
+      "ack": "Dinliyorum",
+      "sample_stand_in_text": "aç projeyi şimdi"
+    },
+    {
+      "input": "id-ID",
+      "canonical": "id-ID",
+      "primary": "id",
+      "script": null,
+      "region": "ID",
+      "rtl": false,
+      "fallback_chain": [
+        "id-ID",
+        "id",
+        "und"
+      ],
+      "ack": "Saya mendengarkan",
+      "sample_stand_in_text": "buka proyek sekarang"
+    },
+    {
+      "input": "ur-PK",
+      "canonical": "ur-PK",
+      "primary": "ur",
+      "script": null,
+      "region": "PK",
+      "rtl": true,
+      "fallback_chain": [
+        "ur-PK",
+        "ur",
+        "und"
+      ],
+      "ack": "سن رہا ہوں",
+      "sample_stand_in_text": "کھولو منصوبہ ابھی"
+    },
+    {
+      "input": "ko-KR",
+      "canonical": "ko-KR",
+      "primary": "ko",
+      "script": null,
+      "region": "KR",
+      "rtl": false,
+      "fallback_chain": [
+        "ko-KR",
+        "ko",
+        "und"
+      ],
+      "ack": "듣고 있어요",
+      "sample_stand_in_text": "열어 프로젝트 지금"
+    },
+    {
+      "input": "sw-KE",
+      "canonical": "sw-KE",
+      "primary": "sw",
+      "script": null,
+      "region": "KE",
+      "rtl": false,
+      "fallback_chain": [
+        "sw-KE",
+        "sw",
+        "und"
+      ],
+      "ack": "Listening",
+      "sample_stand_in_text": "[t0] [t2] [t3]"
+    },
+    {
+      "input": "und",
+      "canonical": "und",
+      "primary": "und",
+      "script": null,
+      "region": null,
+      "rtl": false,
+      "fallback_chain": [
+        "und"
+      ],
+      "ack": "Listening",
+      "sample_stand_in_text": "[t0] [t2] [t3]"
+    },
+    {
+      "input": "ar_eg",
+      "canonical": "ar-EG",
+      "primary": "ar",
+      "script": null,
+      "region": "EG",
+      "rtl": true,
+      "fallback_chain": [
+        "ar-EG",
+        "ar",
+        "und"
+      ],
+      "ack": "أسمعك",
+      "sample_stand_in_text": "افتح مشروع الآن"
+    },
+    {
+      "input": "EN-us",
+      "canonical": "en-US",
+      "primary": "en",
+      "script": null,
+      "region": "US",
+      "rtl": false,
+      "fallback_chain": [
+        "en-US",
+        "en",
+        "und"
+      ],
+      "ack": "Listening",
+      "sample_stand_in_text": "open project now"
+    },
+    {
+      "input": "iw",
+      "canonical": "he",
+      "primary": "he",
+      "script": null,
+      "region": null,
+      "rtl": true,
+      "fallback_chain": [
+        "he",
+        "und"
+      ],
+      "ack": "Listening",
+      "sample_stand_in_text": "[t0] [t2] [t3]"
+    },
+    {
+      "input": "zh-Hant-TW",
+      "canonical": "zh-Hant-TW",
+      "primary": "zh",
+      "script": "Hant",
+      "region": "TW",
+      "rtl": false,
+      "fallback_chain": [
+        "zh-Hant-TW",
+        "zh-Hant",
+        "zh",
+        "und"
+      ],
+      "ack": "我在听",
+      "sample_stand_in_text": "打开项目现在"
+    },
+    {
+      "input": "xx-YY",
+      "canonical": "xx-YY",
+      "primary": "xx",
+      "script": null,
+      "region": "YY",
+      "rtl": false,
+      "fallback_chain": [
+        "xx-YY",
+        "xx",
+        "und"
+      ],
+      "ack": "Listening",
+      "sample_stand_in_text": "[t0] [t2] [t3]"
+    },
+    {
+      "input": "",
+      "canonical": "und",
+      "primary": "und",
+      "script": null,
+      "region": null,
+      "rtl": false,
+      "fallback_chain": [
+        "und"
+      ],
+      "ack": "Listening",
+      "sample_stand_in_text": "[t0] [t2] [t3]"
+    }
+  ]
+}

@@ -1,0 +1,271 @@
+{
+ "machine_load_start": [
+  1.365234375,
+  1.65576171875,
+  0.94580078125
+ ],
+ "llama_ready_s": 6.05,
+ "mute_ready_s": 1.0,
+ "streaming": {
+  "turn1": {
+   "ttft_s": 0.785,
+   "wall_s": 1.182,
+   "deltas": 11,
+   "text": "أنيس، أحب القهوة العربية."
+  },
+  "turn2_memory": {
+   "ttft_s": 0.213,
+   "wall_s": 0.537,
+   "deltas": 7,
+   "text": "أنا وش أحب."
+  },
+  "danger_held": {
+   "ttft_s": 0.001,
+   "wall_s": 0.001,
+   "deltas": 1,
+   "text": "واقف عند موافقتك، ما نفذت شيء."
+  },
+  "memory_hit": false
+ },
+ "voice_daemon_ready_s": 3.0,
+ "voice_warm": {
+  "stt_cold_wall_s": 5.983,
+  "stt_cold": {
+   "ok": true,
+   "text": "والحباً أنا زير نموذج ميوت المحلي استطيع أن أسمعك وأن أتكلم معك الآن دون أن يغادي رسوطك هذا الجهاز",
+   "segments": [
+    {
+     "start": 0.0,
+     "end": 3.64,
+     "text": "والحباً أنا زير نموذج ميوت المحلي"
+    },
+    {
+     "start": 3.64,
+     "end": 7.32,
+     "text": "استطيع أن أسمعك وأن أتكلم معك الآن"
+    },
+    {
+     "start": 7.32,
+     "end": 9.64,
+     "text": "دون أن يغادي رسوطك هذا الجهاز"
+    }
+   ],
+   "language": "ar",
+   "language_probability": 1.0,
+   "audio_seconds": 9.66,
+   "model": "base",
+   "load_ms": 2740.3,
+   "transcribe_ms": 2899.2,
+   "total_ms": 5639.5,
+   "realtime_factor": 0.3
+  },
+  "stt_warm1_wall_s": 2.201,
+  "stt_warm2_wall_s": 2.087,
+  "stt_warm": {
+   "ok": true,
+   "resident": true,
+   "text": "والحباً أنا زير نموذج ميوت المحلي استطيع أن أسمعك وأن أتكلم معك الآن دون أن يغادي رسوطك هذا الجهاز",
+   "segments": [
+    {
+     "start": 0.0,
+     "end": 3.64,
+     "text": "والحباً أنا زير نموذج ميوت المحلي"
+    },
+    {
+     "start": 3.64,
+     "end": 7.32,
+     "text": "استطيع أن أسمعك وأن أتكلم معك الآن"
+    },
+    {
+     "start": 7.32,
+     "end": 9.64,
+     "text": "دون أن يغادي رسوطك هذا الجهاز"
+    }
+   ],
+   "language": "ar",
+   "language_probability": 1.0,
+   "audio_seconds": 9.66,
+   "model": "base",
+   "load_ms": 0,
+   "transcribe_ms": 2085.6,
+   "total_ms": 2085.6
+  },
+  "speak_cold_wall_s": 2.033,
+  "speak_warm_wall_s": 0.553
+ },
+ "arabic_stt_note": "faster-whisper small incomplete (no model.bin); base multilingual used",
+ "eye_cold": {
+  "wall_s": 29.63,
+  "rc": 0,
+  "text": "\n<think>\n\n</think>\n\n```json\n[\n\t{\"bbox_2d\": [100, 160, 888, 280], \"text_content\": \"Zero — Mute's model\"},\n\t{\"bbox_2d\": [100, 280, 888, 399], \"text_content\": \"Zero, Mute's own model: decision experts now, multimodal understanding/generation and people-device training (consent only) as later stages. Decision experts, trained and measured on this device. Instant routing, danger privacy and intent in Arabic and English — before any model call. Not a general LLM, the deterministic danger gate stays above the experts.\"},\n\t{\"bbox_2\n\n"
+ },
+ "eye_server_ready_s": 3.01,
+ "eye_warm": {
+  "wall1_s": 21.359,
+  "wall2_s": 7.343,
+  "resp": {
+   "ok": true,
+   "skill": "image",
+   "expert": "eye",
+   "name": "screenshot-zero.png",
+   "mode": "describe",
+   "format": "png",
+   "bytes": 370045,
+   "elapsed_ms": 7330,
+   "backend": "llama-server loopback (warm)",
+   "model": "Qwen3.5-0.8B local",
+   "text": "Mute — on this device\nHome\nTasks\nMemory\nFiles\nDiagrams\nApprovals\nSettings\nZero\nStatus\nZero — Mute's model\nZero, Mute's own model: decision experts now, multimodal understanding/generation and people-device training (consent only) as later stages. Decision experts, trained and measured on this device. Instant routing, danger privacy and intent in Arabic and English — before any model call. Not a general LLM, the deterministic danger gate stays above the experts.\nExperts: hashed linear decision experts (Rust, on-device) version 1\nHeld-out accuracy: route 79% · danger 94% · privacy 84% · intent 69% on 68 unseen examples\nKeyword",
+   "note": "local reading by a small 0.8B model; verify exact numbers/small text before acting"
+  }
+ },
+ "field_context": {
+  "questions": 29,
+  "lexical_top1": 0.0,
+  "semantic_top1": 0.0,
+  "semantic_top3": 0.0,
+  "misses": [
+   "q=إذا ناديته باسمه وش يصير؟ ومتى يرجع ينام؟ expected=memory#channels got=memory#wake",
+   "q=Are WhatsApp and Telegram already hooked up, or do I still need to set them up myself? expected=memory#cooking got=memory#channels",
+   "q=الأرز بيتنقع قد إيه والملح بيتحط إمتى في الوصفة؟ expected=memory#approval got=memory#cooking",
+   "q=فيك تدفع أو تنشر شي لحالك ولا لازم تستنى إذني؟ expected=memory#phone got=memory#free",
+   "q=Which platform comes first for the phone app, and how does it control the device? expected=memory#battery got=memory#phone",
+   "q=هو هيفضل يسجل طول الوقت في الخلفية ويخلص الشحن؟ expected=file#travel got=memory#battery",
+   "q=وش تفاصيل سفرة الرياض من ناحية الطيارة والفندق والحجز؟ expected=memory#zero got=file#travel",
+   "q=شنو فكرة النموذج الخاص بيكم؟ شلون يتقسم ويتأقلم وياي؟ expected=memory#ci got=memory#zero",
+   "q=Who actually checks the code, and can branches get merged or shipped without my say-so? expected=memory#weather got=memory#ci",
+   "q=شو طقس بكرا؟ في مطر ورياح؟ expected=memory#design got=memory#weather",
+   "q=شنو هو الشكل المعتمد ديال الواجهة؟ بغيت غير وصف قصير expected=memory#voice got=memory#cooking",
+   "q=ابعت الصوت بأي صيغة؟ والصوت الافتراضي راجل ولا ست وبأي لغة؟ expected=file#meeting got=memory#voice",
+   "q=اجتماعنا إمتى وهنناقش فيه إيه؟ expected=memory#rag got=file#meeting",
+   "q=ذاكرتي تنبحث عندي بالجهاز ولا تطلع برا؟ وبتذكر لي المصدر؟ expected=memory#speed got=memory#rag",
+   "q=What matters more here, a heavy smart model or an instant lightweight reply on my laptop? expected=memory#car got=memory#speed",
+   "q=قبل السفر الطويل وش لازم أفحص بالسيارة وأغير؟ expected=memory#pcp got=memory#car",
+   "q=روابط الوصول المؤقتة، فيني ألغيها؟ وشو حدود صلاحياتها؟ expected=memory#shrink got=memory#pcp",
+   "q=ليه بنصغّر الفيديو قبل ما نفهمه أصلاً؟ expected=memory#diagram got=memory#shrink",
+   "q=Can it draw me a map of how the system, tasks and projects relate, from local state? expected=memory#free got=memory#diagram",
+   "q=واش غادي نصرف شي فلوس ولا نستعمل حسابات ديال ناس آخرين؟ expected=file#code got=memory#free",
+   "q=ليش الاختبارات حمرا بالمشروع؟ شنو سبب كسر البناء؟ expected=memory#swarm got=file#code",
+   "q=إذا الشغل كبير، كيف يتوزع وبعدين شلون تتجمع النتيجة ونتأكد منها؟ expected=memory#health got=memory#swarm",
+   "q=موعد الطبيب على شنو، وشنو النتائج اللي غادي نراجع؟ expected=memory#merge-rule got=memory#health",
+   "q=مسموح تدفع عالفرع الرئيسي أو تغيّر الموقع الحي مباشرة؟ expected=memory#context-budget got=memory#merge-rule",
+   "q=كل خبير بياخد قد إيه من السياق؟ على حسب إيه؟ expected=file#data got=memory#context-budget",
+   "q=جدول المبيعات شنو خاصو يدار ليه باش نقارنو الشهور؟ expected=memory#evidence got=file#data",
+   "q=سجل الأدلة يقدر أحد يعدله أو يحذف منه؟ وش يربط ببعض؟ expected=memory#intake got=memory#evidence",
+   "q=من أستلم ملفات من كل نوع، شلون تنفرز؟ والملفات التنفيذية شنو وضعها؟ expected=file#image got=memory#intake",
+   "q=وين مختفي زر الموافقة بالصورة؟ وش مغطي عليه؟ expected=file#audio got=file#image"
+  ]
+ },
+ "author_bench": {
+  "ok": true,
+  "bench": "zero-context",
+  "corpus_chunks": 42,
+  "questions": 41,
+  "lexical": {
+   "top1": 0.439,
+   "top3": 0.537,
+   "us_avg": 727.4,
+   "us_scaled_420": 44563.8
+  },
+  "semantic": {
+   "top1": 1.0,
+   "top3": 1.0,
+   "us_avg": 1569.5,
+   "us_indexed_avg": 118.8,
+   "index_build_us": 1313,
+   "us_scaled_420_indexed": 1060.5
+  },
+  "context": {
+   "pack_chars_avg": 168,
+   "naive_top5_chars_avg": 272,
+   "pack_contains_expected": 1.0,
+   "pack_long_chars_avg": 2571,
+   "naive_long_chars_avg": 8288
+  },
+  "misses": [],
+  "note": "authored realistic corpus/questions, no user data; lexical is the untouched pre-stage TF-IDF, semantic is concepts+stemming+trigrams over TF-IDF"
+ },
+ "arabic_stt_variants": {
+  "egy:beam5_ar": {
+   "wer": 0.833,
+   "wall_s": 1.64,
+   "hyp": "أهلا بك تحب تحجوز من عادي انتا"
+  },
+  "egy:beam1_ar": {
+   "wer": 0.667,
+   "wall_s": 1.32,
+   "hyp": "أهلا بك تحب تحجوز من عادئنته"
+  },
+  "egy:beam5_auto": {
+   "wer": 0.833,
+   "wall_s": 2.36,
+   "hyp": "أهلا بك تحب تحجوز من عادي انتا"
+  },
+  "egy:beam5_prompt": {
+   "wer": 1.0,
+   "wall_s": 1.41,
+   "hyp": "أهلا بك تحبت حجزة من عاد إنته"
+  },
+  "gulf:beam5_ar": {
+   "wer": 0.375,
+   "wall_s": 1.63,
+   "hyp": "هلا والله شلون أكثر أساعدك تبيت حجوز موعد"
+  },
+  "gulf:beam1_ar": {
+   "wer": 0.375,
+   "wall_s": 1.48,
+   "hyp": "هلا والله شلون أكثر أساعدك تبيت حجوز موعد"
+  },
+  "gulf:beam5_auto": {
+   "wer": 0.375,
+   "wall_s": 2.24,
+   "hyp": "هلا والله شلون أكثر أساعدك تبيت حجوز موعد"
+  },
+  "gulf:beam5_prompt": {
+   "wer": 0.375,
+   "wall_s": 1.48,
+   "hyp": "هلا والله شلون أقتر أساعدك تبيت حجوز موعد"
+  },
+  "msa2:beam5_ar": {
+   "wer": 0.25,
+   "wall_s": 1.54,
+   "hyp": "نفتح من الأحد إلى الخميس من الساعة التسعة صباحاً حتى الخاميسه مساءاً"
+  },
+  "msa2:beam1_ar": {
+   "wer": 0.25,
+   "wall_s": 1.29,
+   "hyp": "نفتح من الأحد إلى الخميس من الساعة التسعة صباحاً حتى الخاميسه مساءاً"
+  },
+  "msa2:beam5_auto": {
+   "wer": 0.25,
+   "wall_s": 2.64,
+   "hyp": "نفتح من الأحد إلى الخميس من الساعة التسعة صباحاً حتى الخاميسه مساءاً"
+  },
+  "msa2:beam5_prompt": {
+   "wer": 0.25,
+   "wall_s": 1.55,
+   "hyp": "نفتح من الأحد إلى الخميس من الساعة التسعة صباحاً حتى الخاميسه مساءاً"
+  }
+ },
+ "arabic_stt_variants_wall_s": 29.0,
+ "integrated": {
+  "steps_s": {
+   "eye_s": 9.036,
+   "voice_s": 2.292,
+   "search_s": 0.053,
+   "context_s": 0.001,
+   "speak_s": 0.404
+  },
+  "total_s": 11.82,
+  "eye_ok": true,
+  "voice_text": "والحباً أنا زير نموذج ميوت المحلي استطيع أن أسمعك وأن أتكلم معك الآن دون أن يغادي رسوطك هذا الجهاز",
+  "search_ok": false,
+  "context_ok": true,
+  "report_bytes": 1733,
+  "voice_wav_bytes": 88108
+ },
+ "machine_load_end": [
+  1.6220703125,
+  1.625,
+  1.0263671875
+ ]
+}

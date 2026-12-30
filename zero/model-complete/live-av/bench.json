@@ -1,0 +1,120 @@
+{
+  "headline_heldout_seed99": {
+    "frames": 4000,
+    "near_threshold_frames": 1399,
+    "tp": 1788,
+    "fp_false_accept": 155,
+    "fn_false_reject": 11,
+    "tn": 2046,
+    "false_accept_rate": 0.0704,
+    "false_reject_rate": 0.0061,
+    "accuracy": 0.9585
+  },
+  "vad_threshold_sweep_heldout": [
+    {
+      "thresh": 0.01,
+      "accuracy": 0.631,
+      "false_accept_rate": 0.6701,
+      "false_reject_rate": 0.0006
+    },
+    {
+      "thresh": 0.015,
+      "accuracy": 0.889,
+      "false_accept_rate": 0.1995,
+      "false_reject_rate": 0.0028
+    },
+    {
+      "thresh": 0.02,
+      "accuracy": 0.9585,
+      "false_accept_rate": 0.0704,
+      "false_reject_rate": 0.0061
+    },
+    {
+      "thresh": 0.025,
+      "accuracy": 0.9635,
+      "false_accept_rate": 0.0554,
+      "false_reject_rate": 0.0133
+    },
+    {
+      "thresh": 0.03,
+      "accuracy": 0.9643,
+      "false_accept_rate": 0.0463,
+      "false_reject_rate": 0.0228
+    },
+    {
+      "thresh": 0.04,
+      "accuracy": 0.9425,
+      "false_accept_rate": 0.035,
+      "false_reject_rate": 0.085
+    },
+    {
+      "thresh": 0.05,
+      "accuracy": 0.8695,
+      "false_accept_rate": 0.0236,
+      "false_reject_rate": 0.2613
+    },
+    {
+      "thresh": 0.06,
+      "accuracy": 0.7235,
+      "false_accept_rate": 0.0104,
+      "false_reject_rate": 0.602
+    }
+  ],
+  "silence_cost_heldout": [
+    {
+      "seconds": 60,
+      "fps": 50,
+      "thresh": 0.01,
+      "activations": 269,
+      "activations_per_sec": 4.483,
+      "active_fraction": 0.6107
+    },
+    {
+      "seconds": 60,
+      "fps": 50,
+      "thresh": 0.02,
+      "activations": 4,
+      "activations_per_sec": 0.067,
+      "active_fraction": 0.004
+    },
+    {
+      "seconds": 60,
+      "fps": 50,
+      "thresh": 0.03,
+      "activations": 0,
+      "activations_per_sec": 0.0,
+      "active_fraction": 0.0
+    },
+    {
+      "seconds": 60,
+      "fps": 50,
+      "thresh": 0.04,
+      "activations": 0,
+      "activations_per_sec": 0.0,
+      "active_fraction": 0.0
+    }
+  ],
+  "vad_tuning_seed": {
+    "frames": 4000,
+    "near_threshold_frames": 1388,
+    "tp": 1565,
+    "fp_false_accept": 142,
+    "fn_false_reject": 13,
+    "tn": 2280,
+    "false_accept_rate": 0.0586,
+    "false_reject_rate": 0.0082,
+    "accuracy": 0.9613
+  },
+  "camera_perceptual": {
+    "static_noise_looks_of_100": 1,
+    "scene_change_look": true,
+    "scene_change_diff": 0.363,
+    "gradual_fade_looks_of_20": 10
+  },
+  "dictation_partials": 4,
+  "dictation_final": "افتح ملف زيرو الان",
+  "partial_ms": 0.018,
+  "interrupt_final": "stop",
+  "events_per_sec": 3328,
+  "synthetic": true
+}

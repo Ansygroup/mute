@@ -1,0 +1,102 @@
+{
+  "direct": [
+    {
+      "ttft_s": 0.441,
+      "wall_s": 2.914,
+      "prompt_tokens": 29,
+      "prompt_tok_s": 71.46,
+      "gen_tokens": 43,
+      "gen_tok_s": 17.39,
+      "reply": "الذاكرة المؤقتة تستخدم للتعامل مع البيانات التي تحتاج إلى تحديثها أو نقلها، بينما تخزن الدائمة تتضمن المعلومات المحفوظة والتي لا يحتاج فيها إلى تحديث.",
+      "lang": "ar",
+      "question": "ايش الفرق بين الذاكرة المؤقتة والتخزين الدائم في الكمبيوتر؟ جاوب باختصار"
+    },
+    {
+      "ttft_s": 0.292,
+      "wall_s": 10.875,
+      "prompt_tokens": 5,
+      "prompt_tok_s": 17.42,
+      "gen_tokens": 128,
+      "gen_tok_s": 12.1,
+      "reply": "إذا كنت تواجه مشكلة في القدرة على القيام بثلاث的任务، فهنا بعض الخطوات لترتيب المهمات:\n\n1. ابحث عن حلول إضافية: قد يكون من الأفضل البحث عن طرق أخرى للقيام بالمهام الأخرى.\n\n2. استخدم تقنيات التخطيط: يمكن استخدام تطبيقات مثل \"TaskMaster\" أو \"To-Do List Pro\" التي توفر أدوات لتنظيم المهام والترتيب.\n\n3. ابحث عن مساعدة من الأصدقاء أو أخبار أخرى: قد يكون من الأفضل البحث عن بعض الشخصيات الأخرى",
+      "lang": "ar",
+      "question": "كيف أرتب مهامي اليوم إذا عندي ثلاث مهام مهمة ووقتي ضيق؟"
+    },
+    {
+      "ttft_s": 0.108,
+      "wall_s": 2.619,
+      "prompt_tokens": 1,
+      "prompt_tok_s": 10.15,
+      "gen_tokens": 29,
+      "gen_tok_s": 11.58,
+      "reply": "RAM (Random Access Memory) stores data temporarily while a computer performs tasks, whereas storage holds information permanently for use by applications or other systems.",
+      "lang": "en",
+      "question": "What is the difference between RAM and storage? Answer briefly."
+    },
+    {
+      "ttft_s": 1.476,
+      "wall_s": 30.8,
+      "prompt_tokens": 21,
+      "prompt_tok_s": 14.29,
+      "gen_tokens": 93,
+      "gen_tok_s": 3.17,
+      "reply": "To manage a busy schedule effectively when you have limited time:\n\n1. Prioritize your tasks: Start with the most urgent or critical task.\n2. Break larger projects into smaller, manageable steps.\n3. Use tools like calendars to keep track of deadlines and commitments.\n4. Delegate as needed but don't overdelegate yourself.\n5. Focus on one thing at a time for maximum efficiency.\n\nRemember, planning is key in managing your day efficiently with limited resources.",
+      "lang": "en",
+      "question": "How do I plan my day if I have three important tasks and little time?"
+    }
+  ],
+  "via_mute": [
+    {
+      "wall_s": 18.076,
+      "outcome": "answered",
+      "route": "cheap",
+      "lane": "local",
+      "cache_hit": false,
+      "instant_route": "simple_local",
+      "reply": "الذاكرة مؤقتة تستخدم لحفظ البيانات التي سيتم تحديثها أو التخليق عنها، بينما تخزن الدائمة للحفاظ على المعلومات المحفوظة.",
+      "lang": "ar",
+      "question": "ايش الفرق بين الذاكرة المؤقتة والتخزين الدائم في الكمبيوتر؟ جاوب باختصار (باختصار)"
+    },
+    {
+      "wall_s": 23.095,
+      "outcome": "answered",
+      "route": "cheap",
+      "lane": "local",
+      "cache_hit": false,
+      "instant_route": "simple_local",
+      "reply": "عندما تواجه مشكلة معقدة، يمكنك التفكير في كيفية جمع المعلومات والتركيز على الأهمية المطلوبة. يمكن أن يساعدك وضع بعض الأمور القصيرة مثل \"أنا أبحث عن عمل جديد\" أو \"أشتاق إلى العمل اليومي\". إذا كنت بحاجة للمساعدة، قد ترغب في البحث عبر الإنترنت أو التواصل مع مهتمين آخرين على الفيديو للاستماع.",
+      "lang": "ar",
+      "question": "كيف أرتب مهامي اليوم إذا عندي ثلاث مهام مهمة ووقتي ضيق؟ (باختصار)"
+    },
+    {
+      "wall_s": 5.728,
+      "outcome": "answered",
+      "route": "cheap",
+      "lane": "local",
+      "cache_hit": false,
+      "instant_route": "simple_local",
+      "reply": "RAM refers to Random Access Memory, while storage stores data in a physical location on disk or other media.",
+      "lang": "en",
+      "question": "What is the difference between RAM and storage? Answer briefly. (briefly)"
+    },
+    {
+      "wall_s": 19.922,
+      "outcome": "answered",
+      "route": "strong",
+      "lane": "local",
+      "cache_hit": false,
+      "instant_route": "simple_local",
+      "reply": "To manage a busy schedule with limited time, prioritize your tasks. Start by completing the most urgent one first to ensure you don't miss any deadlines or critical work.\n\nNext, tackle less pressing but essential ones like research for next week's projects or preparing for upcoming meetings that require immediate attention.\n\nLastly, allocate some free time after these crucial items are completed and before moving on to your other tasks.",
+      "lang": "en",
+      "question": "How do I plan my day if I have three important tasks and little time? (briefly)"
+    }
+  ],
+  "llama_rss_kib": {
+    "VmHWM": 617324,
+    "VmRSS": 538132
+  },
+  "mute_rss_kib": {
+    "VmHWM": 4940,
+    "VmRSS": 4940
+  }
+}

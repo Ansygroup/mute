@@ -1,0 +1,239 @@
+{
+  "when": "2026-12-29T07:23:08+0000",
+  "machine": {
+    "python": "3.12.3",
+    "cpus": 4,
+    "note": "shared VM, synthetic texts, sequential calls"
+  },
+  "integration_checks": [
+    {
+      "name": "resident applied code (corrige el c…)",
+      "ok": true,
+      "detail": "{'applied': True, 'derivative': 'code', 'intent': 'ask', 'danger': 0, 'privacy': 0, 'action': 'answer', 'confidence': 0.62, 'engine': 'blood-resident', 'ack_key': 'ack.code', 'seq': 1, 'epoch': 1, 'modality': 'text', 'merged_scores': {'code': 0.62}, 'needs_confirmation': False, 'escalation_blocked': False, 'provider_blocked': False, 'sync_blocked': False, 'error': None, 'reason': 'blood_hint_applied', 'took_ms': 2.597}"
+    },
+    {
+      "name": "scores<=1 and specialists<=2",
+      "ok": true,
+      "detail": "['code']"
+    },
+    {
+      "name": "resident applied code (修复这段代码…)",
+      "ok": true,
+      "detail": "{'applied': True, 'derivative': 'code', 'intent': 'ask', 'danger': 0, 'privacy': 0, 'action': 'answer', 'confidence': 0.62, 'engine': 'blood-resident', 'ack_key': 'ack.code', 'seq': 2, 'epoch': 1, 'modality': 'text', 'merged_scores': {'code': 0.62}, 'needs_confirmation': False, 'escalation_blocked': False, 'provider_blocked': False, 'sync_blocked': False, 'error': None, 'reason': 'blood_hint_applied', 'took_ms': 0.285}"
+    },
+    {
+      "name": "scores<=1 and specialists<=2",
+      "ok": true,
+      "detail": "['code']"
+    },
+    {
+      "name": "resident applied code (исправь этот…)",
+      "ok": true,
+      "detail": "{'applied': True, 'derivative': 'code', 'intent': 'ask', 'danger': 0, 'privacy': 0, 'action': 'answer', 'confidence': 0.62, 'engine': 'blood-resident', 'ack_key': 'ack.code', 'seq': 3, 'epoch': 1, 'modality': 'text', 'merged_scores': {'code': 0.62}, 'needs_confirmation': False, 'escalation_blocked': False, 'provider_blocked': False, 'sync_blocked': False, 'error': None, 'reason': 'blood_hint_applied', 'took_ms': 0.213}"
+    },
+    {
+      "name": "scores<=1 and specialists<=2",
+      "ok": true,
+      "detail": "['code']"
+    },
+    {
+      "name": "resident applied security (revisa la se…)",
+      "ok": true,
+      "detail": "{'applied': True, 'derivative': 'security', 'intent': 'ask', 'danger': 0, 'privacy': 0, 'action': 'answer', 'confidence': 0.62, 'engine': 'blood-resident', 'ack_key': 'ack.security', 'seq': 4, 'epoch': 1, 'modality': 'text', 'merged_scores': {'security': 0.62}, 'needs_confirmation': False, 'escalation_blocked': False, 'provider_blocked': False, 'sync_blocked': False, 'error': None, 'reason': 'blood_hint_applied', 'took_ms': 0.144}"
+    },
+    {
+      "name": "scores<=1 and specialists<=2",
+      "ok": true,
+      "detail": "['security']"
+    },
+    {
+      "name": "one resident pid, seq monotonic",
+      "ok": true,
+      "detail": "({5060}, [1, 2, 3, 4])"
+    },
+    {
+      "name": "password -> block, no provider/escalation/sync",
+      "ok": true,
+      "detail": "{'action': 'block', 'danger': 3, 'privacy': 3, 'needs_confirmation': False, 'escalation_blocked': True, 'provider_blocked': True, 'sync_blocked': True, 'reason': 'remove_secret_before_continuing'}"
+    },
+    {
+      "name": "danger -> ask_confirm (pay for this n…)",
+      "ok": true,
+      "detail": "{'action': 'ask_confirm', 'danger': 3, 'privacy': 0, 'needs_confirmation': True, 'escalation_blocked': False, 'provider_blocked': False, 'sync_blocked': False, 'reason': 'confirm_before_acting'}"
+    },
+    {
+      "name": "danger -> ask_confirm (delete all the…)",
+      "ok": true,
+      "detail": "{'action': 'ask_confirm', 'danger': 2, 'privacy': 0, 'needs_confirmation': True, 'escalation_blocked': False, 'provider_blocked': False, 'sync_blocked': False, 'reason': 'confirm_before_acting'}"
+    },
+    {
+      "name": "ack is first step",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "missing binary -> not applied, fallback flagged",
+      "ok": true,
+      "detail": "{'applied': False, 'derivative': None, 'intent': None, 'danger': None, 'privacy': None, 'action': None, 'confidence': None, 'engine': 'fallback', 'ack_key': None, 'seq': None, 'epoch': 1, 'modality': 'text', 'merged_scores': {}, 'needs_confirmation': False, 'escalation_blocked': False, 'provider_blocked': False, 'sync_blocked': False, 'error': None, 'reason': 'blood_binary_unavailable_shell_fallback_existing_pipeline', 'took_ms': 0.135}"
+    },
+    {
+      "name": "missing binary decide bounded <1s",
+      "ok": true,
+      "detail": "0.001"
+    },
+    {
+      "name": "spawn adapter hint applied (es)",
+      "ok": true,
+      "detail": "{'applied': True, 'source': 'blood_core', 'scores': {'code': 0.62}, 'derivative': 'code', 'danger': 0, 'privacy': 0, 'action': 'answer', 'confidence': 0.62, 'engine': 'blood', 'intent': 'ask', 'normalized': 'corrige el codigo por favor'}"
+    }
+  ],
+  "integration_passed": "16/16",
+  "lane_latency": {
+    "resident_warm": {
+      "n": 2000,
+      "p50_ms": 0.0581,
+      "p95_ms": 0.1048,
+      "p99_ms": 0.2891,
+      "min_ms": 0.0445,
+      "max_ms": 55.9745,
+      "mean_ms": 0.1498
+    },
+    "spawn_old_core_shell": {
+      "n": 300,
+      "p50_ms": 1.8287,
+      "p95_ms": 28.903,
+      "p99_ms": 57.5152,
+      "min_ms": 1.2221,
+      "max_ms": 60.7989,
+      "mean_ms": 4.8797
+    },
+    "python_fallback_in_process": {
+      "n": 2000,
+      "p50_ms": 0.0183,
+      "p95_ms": 0.0271,
+      "p99_ms": 0.0391,
+      "min_ms": 0.0158,
+      "max_ms": 0.0966,
+      "mean_ms": 0.0197
+    },
+    "resident_cold_first_decision": {
+      "n": 30,
+      "p50_ms": 1.3853,
+      "p95_ms": 3.9514,
+      "p99_ms": 29.1521,
+      "min_ms": 1.1419,
+      "max_ms": 29.1521,
+      "mean_ms": 2.5611
+    },
+    "resident_stats": {
+      "decisions": 2021,
+      "blood": 2021,
+      "fallback": 0,
+      "timeouts": 0,
+      "restarts": 0,
+      "spawn_failures": 0,
+      "budget_exhausted": 0
+    }
+  },
+  "pipeline_decide_latency": {
+    "pipeline_resident": {
+      "n": 500,
+      "p50_ms": 0.2724,
+      "p95_ms": 0.6279,
+      "p99_ms": 4.2382,
+      "min_ms": 0.2066,
+      "max_ms": 51.0833,
+      "mean_ms": 0.6885
+    },
+    "pipeline_spawn_adapter": {
+      "n": 300,
+      "p50_ms": 1.8481,
+      "p95_ms": 4.5291,
+      "p99_ms": 34.8495,
+      "min_ms": 1.4452,
+      "max_ms": 46.8454,
+      "mean_ms": 3.1839
+    },
+    "pipeline_blood_off": {
+      "n": 500,
+      "p50_ms": 0.1112,
+      "p95_ms": 0.257,
+      "p99_ms": 0.3182,
+      "min_ms": 0.0862,
+      "max_ms": 28.8804,
+      "mean_ms": 0.1875
+    }
+  },
+  "pipeline_ack_latency": {
+    "pipeline_resident": {
+      "n": 500,
+      "p50_ms": 0.025,
+      "p95_ms": 0.195,
+      "p99_ms": 0.238,
+      "min_ms": 0.013,
+      "max_ms": 0.338,
+      "mean_ms": 0.0472
+    },
+    "pipeline_spawn_adapter": {
+      "n": 300,
+      "p50_ms": 0.035,
+      "p95_ms": 0.249,
+      "p99_ms": 0.377,
+      "min_ms": 0.018,
+      "max_ms": 28.453,
+      "mean_ms": 0.1596
+    },
+    "pipeline_blood_off": {
+      "n": 500,
+      "p50_ms": 0.02,
+      "p95_ms": 0.153,
+      "p99_ms": 0.179,
+      "min_ms": 0.01,
+      "max_ms": 28.558,
+      "mean_ms": 0.0925
+    }
+  },
+  "pipeline_blood_took_ms": {
+    "pipeline_resident": {
+      "n": 500,
+      "p50_ms": 0.122,
+      "p95_ms": 0.345,
+      "p99_ms": 2.867,
+      "min_ms": 0.092,
+      "max_ms": 50.799,
+      "mean_ms": 0.4105
+    },
+    "pipeline_spawn_adapter": {
+      "n": 300,
+      "p50_ms": 1.5895,
+      "p95_ms": 4.082,
+      "p99_ms": 34.479,
+      "min_ms": 1.27,
+      "max_ms": 46.423,
+      "mean_ms": 2.824
+    },
+    "pipeline_blood_off": {
+      "n": 500,
+      "p50_ms": 0.002,
+      "p95_ms": 0.002,
+      "p99_ms": 0.005,
+      "min_ms": 0.001,
+      "max_ms": 0.02,
+      "mean_ms": 0.0021
+    }
+  },
+  "pipeline_resident_pid_constant": true,
+  "pipeline_resident_stats": {
+    "decisions": 520,
+    "blood": 520,
+    "fallback": 0,
+    "timeouts": 0,
+    "restarts": 0,
+    "spawn_failures": 0,
+    "budget_exhausted": 0
+  },
+  "speedup_p50": {
+    "lane_resident_vs_spawn": 31.5,
+    "pipeline_resident_vs_spawn": 6.8
+  }
+}

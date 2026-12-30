@@ -1,0 +1,198 @@
+{
+  "piece": "zero-media-adapter 6/7",
+  "synthetic_only": true,
+  "tests": {
+    "tests_run": 27,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "passed": 27
+  },
+  "detection": {
+    "formats": 15,
+    "correct_with_hint": 15,
+    "correct_without_hint": 15,
+    "per_format": {
+      "txt": {
+        "with_hint": true,
+        "without_hint": true,
+        "bytes": 32
+      },
+      "json": {
+        "with_hint": true,
+        "without_hint": true,
+        "bytes": 22
+      },
+      "csv": {
+        "with_hint": true,
+        "without_hint": true,
+        "bytes": 26
+      },
+      "pdf": {
+        "with_hint": true,
+        "without_hint": true,
+        "bytes": 21
+      },
+      "zip": {
+        "with_hint": true,
+        "without_hint": true,
+        "bytes": 109
+      },
+      "docx": {
+        "with_hint": true,
+        "without_hint": true,
+        "bytes": 254
+      },
+      "xlsx": {
+        "with_hint": true,
+        "without_hint": true,
+        "bytes": 250
+      },
+      "pptx": {
+        "with_hint": true,
+        "without_hint": true,
+        "bytes": 260
+      },
+      "png": {
+        "with_hint": true,
+        "without_hint": true,
+        "bytes": 24
+      },
+      "jpg": {
+        "with_hint": true,
+        "without_hint": true,
+        "bytes": 20
+      },
+      "mp3": {
+        "with_hint": true,
+        "without_hint": true,
+        "bytes": 21
+      },
+      "wav": {
+        "with_hint": true,
+        "without_hint": true,
+        "bytes": 24
+      },
+      "ogg": {
+        "with_hint": true,
+        "without_hint": true,
+        "bytes": 21
+      },
+      "mp4": {
+        "with_hint": true,
+        "without_hint": true,
+        "bytes": 20
+      },
+      "code": {
+        "with_hint": true,
+        "without_hint": true,
+        "bytes": 30
+      }
+    }
+  },
+  "selection": {
+    "scenarios": 9,
+    "correct": 9,
+    "rows": [
+      {
+        "scenario": "apple_full",
+        "expected": "apple-vision-speech",
+        "got": "apple-vision-speech",
+        "ok": true,
+        "score": 163,
+        "missing": [],
+        "fallback_used": false
+      },
+      {
+        "scenario": "android_full",
+        "expected": "android-vision-speech",
+        "got": "android-vision-speech",
+        "ok": true,
+        "score": 163,
+        "missing": [],
+        "fallback_used": false
+      },
+      {
+        "scenario": "windows_full",
+        "expected": "windows-vision-speech",
+        "got": "windows-vision-speech",
+        "ok": true,
+        "score": 163,
+        "missing": [],
+        "fallback_used": false
+      },
+      {
+        "scenario": "linux_full",
+        "expected": "linux-local-runtime",
+        "got": "linux-local-runtime",
+        "ok": true,
+        "score": 163,
+        "missing": [],
+        "fallback_used": false
+      },
+      {
+        "scenario": "web_full",
+        "expected": "web-speech-capture",
+        "got": "web-speech-capture",
+        "ok": true,
+        "score": 163,
+        "missing": [],
+        "fallback_used": false
+      },
+      {
+        "scenario": "unknown_platform",
+        "expected": "fallback-text-file",
+        "got": "fallback-text-file",
+        "ok": true,
+        "score": -2,
+        "missing": [
+          "vision_ocr"
+        ],
+        "fallback_used": true
+      },
+      {
+        "scenario": "no_platform",
+        "expected": "fallback-text-file",
+        "got": "fallback-text-file",
+        "ok": true,
+        "score": 13,
+        "missing": [],
+        "fallback_used": true
+      },
+      {
+        "scenario": "linux_partial",
+        "expected": "linux-local-runtime",
+        "got": "linux-local-runtime",
+        "ok": true,
+        "score": 98,
+        "missing": [
+          "speech_in"
+        ],
+        "fallback_used": true
+      },
+      {
+        "scenario": "android_file_only",
+        "expected": "android-vision-speech",
+        "got": "android-vision-speech",
+        "ok": true,
+        "score": 143,
+        "missing": [],
+        "fallback_used": false
+      }
+    ]
+  },
+  "latency": {
+    "rounds": 2000,
+    "select_plus_detect_ms": {
+      "p50": 0.0437,
+      "p95": 0.0664,
+      "max": 0.4236
+    },
+    "detect_only_ms": {
+      "p50": 0.0067,
+      "p95": 0.0162,
+      "max": 0.0923
+    },
+    "note": "contract overhead only; no model inference measured"
+  }
+}
