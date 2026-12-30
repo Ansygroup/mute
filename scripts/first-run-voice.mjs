@@ -340,23 +340,50 @@ try {
       !/Local runtime (prepared|failed)\./.test(record)
     );
   };
+  /*
+   * The app's own phase, as it now writes it down whenever it changes (desktop/main/main.mjs,
+   * `update`). The walk needs this rather than a timeout: a blank page while the record says the app
+   * is preparing is the app doing what it said it would do, and a blank page once it says ready is a
+   * dead end. 'unknown' means no Status line has been written yet, which is not ready either.
+   */
+  const appPhase = async () => {
+    const record = await readFile(startupRecord, 'utf8').catch(() => '');
+    const phases = [...record.matchAll(/Status\. phase=(\S+)/g)].map((match) => match[1]);
+    return phases.at(-1) ?? 'unknown';
+  };
   const walk = await browser.walkSteps({
     until: () => browser.composer().then(Boolean),
     timeoutMs: 420_000,
     settling: appIsPreparing,
+    phase: appPhase,
   });
   const chatMs = Date.now() - launchedAt;
   // The presses matter as much as the steps when this fails. A run that stopped on a screen with
   // no presses never found a control to press, which is the check's fault; one that pressed twenty
   // times and stayed on the same screen is the app not moving, which is not. Without both in the
   // message, a red cannot tell those apart and someone has to go looking for the walk's own log.
+  /*
+   * The message has to say why the walk stopped, not only where. Three of the four ways out of this
+   * walk are not "the app did not move": the setup screen was still preparing, the model step offered
+   * only its skip and the free tier never connected, or no control was drawn at all. The first two
+   * were recorded on the result and dropped here, so a red read "it reached 'brain' and stopped" and
+   * someone had to go looking for the walk's own log to find out which it was.
+   */
   assert.ok(
     walk.reached,
     `Could not reach chat with no key; steps=${JSON.stringify(walk.steps)} presses=${JSON.stringify(walk.presses)}${
-      walk.page ? ` page=${JSON.stringify(walk.page)}` : ''
+      walk.attempts ? ` attempts=${JSON.stringify(walk.attempts)}` : ''
+    }${walk.page ? ` page=${JSON.stringify(walk.page)}` : ''}${
+      walk.blankPageMs
+        ? ` blank=the page named no step and drew no control on ${walk.blankReads} reads over ${walk.blankPageMs} ms, while the app's own record said phase=${walk.blankPhase}, so the walk left it instead of waiting out its timeout`
+        : ''
     }${
       walk.preparationTimedOutMs
         ? ` preparation=the setup screen was still preparing after ${walk.preparationTimedOutMs / 60_000} minutes`
+        : ''
+    }${
+      walk.timedOutWaitingForModelMs
+        ? ` model=the step offered only "Continue without a model" and the free tier did not connect within ${walk.timedOutWaitingForModelMs / 60_000} minutes`
         : ''
     }.`,
   );
