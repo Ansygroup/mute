@@ -112,7 +112,7 @@ import { cappedTimeout, taskLimits, taskSandbox, type TaskSandbox } from '../sha
 import { delimit } from './untrusted.ts';
 import { repeatedFailure } from './repeated-failure.ts';
 import { deferrablePause } from './pause-deferral.ts';
-import { stepApproval, type StepVerdict } from './batch-gate.ts';
+import { stepApproval } from './batch-gate.ts';
 import type { BatchCall } from '../shared/batch-approval.ts';
 import { browserTools, delimitedTools, parallelTools } from '../shared/tool-classification.ts';
 
@@ -2083,10 +2083,17 @@ export function createAgentRuntime(dependencies: {
        * starts before the answer covers the whole batch. The provider hands in the calls its
        * assistant message asked for, so the verdict exists before the first of them runs.
        */
-      const steps = new WeakMap<readonly BatchCall[], Promise<StepVerdict | undefined>>();
+      const steps = new WeakMap<readonly BatchCall[], Promise<string | undefined>>();
+      /*
+       * Whether the step raised a card, kept beside the verdict: the sentence says the step did not
+       * run, and only the hook knows whether that was a question put to the owner or a refusal no
+       * answer could buy.
+       */
+      const stepAsked = new WeakMap<readonly BatchCall[], { asked: boolean }>();
       const stepRefusal = (calls: readonly BatchCall[]) => {
         const known = steps.get(calls);
         if (known) return known;
+        const state = { asked: false };
         const pending = stepApproval({
           calls,
           turnKind,
@@ -2095,8 +2102,12 @@ export function createAgentRuntime(dependencies: {
           asks,
           irreversible: (call) =>
             dependencies.irreversible?.(call.action, call.args ?? {}) !== false,
+          onAsk: () => {
+            state.asked = true;
+          },
         });
         steps.set(calls, pending);
+        stepAsked.set(calls, state);
         return pending;
       };
       /*
@@ -2127,7 +2138,7 @@ export function createAgentRuntime(dependencies: {
               })
             : { approval: undefined };
         const gate = refused
-          ? { allow: false as const, reason: refused.reason }
+          ? { allow: false as const, reason: refused }
           : decideToolCall({
               tool: name,
               turnKind,
@@ -2156,11 +2167,8 @@ export function createAgentRuntime(dependencies: {
            * irreversible step. A turn that cannot ask has nobody to resume it, and keeps the
            * refusal as the record - which is the whole difference the rule draws.
            */
-          if (
-            turnKind === 'owner-scheduled' &&
-            asks &&
-            (refused?.asked === true || raised === true)
-          ) {
+          const stepAskedTheOwner = step ? stepAsked.get(step)?.asked === true : false;
+          if (turnKind === 'owner-scheduled' && asks && (stepAskedTheOwner || raised === true)) {
             await pause('approval');
             throw new TurnAsked();
           }

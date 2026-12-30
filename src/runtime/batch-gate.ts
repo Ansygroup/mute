@@ -67,13 +67,6 @@ export async function batchGate(
  * One step's verdict, built from the single-call gate and the approval store the turn holds, so the
  * step and the call inside it are answered by the same rule.
  */
-export interface StepVerdict {
-  /** What the step says instead of running, in the gate's own words. */
-  reason: string;
-  /** Whether a card was raised for it, which is what a turn that can ask pauses on. */
-  asked: boolean;
-}
-
 export async function stepApproval(request: {
   calls: readonly BatchCall[];
   turnKind: TurnKind;
@@ -86,7 +79,14 @@ export async function stepApproval(request: {
    * declared it reversible, which is how the gate already treats a call nobody classified.
    */
   irreversible?: ((call: BatchCall) => boolean) | undefined;
-}): Promise<StepVerdict | undefined> {
+  /*
+   * Told when the step raised a card, which is the one thing the caller cannot read off the
+   * sentence: a turn that can ask pauses on it, and a turn that cannot keeps the refusal. It is a
+   * hook rather than a wider return type because every other caller wants the sentence and nothing
+   * else, and nine of them read this result as a string.
+   */
+  onAsk?: ((call: BatchCall) => void) | undefined;
+}): Promise<string | undefined> {
   const { calls, turnKind, approvals, turnId, irreversible } = request;
   const asks = request.asks ?? turnKind !== 'owner-scheduled';
   const cannotUndo = (call: BatchCall) => irreversible?.(call) !== false;
@@ -120,8 +120,7 @@ export async function stepApproval(request: {
       },
     }).allow;
   const outstanding = approvals?.outstanding.bind(approvals);
-  let asked = false;
-  const reason = await batchGate(calls, {
+  return batchGate(calls, {
     reads: (call) => answer(call).allow,
     asks,
     unanswerable,
@@ -138,15 +137,17 @@ export async function stepApproval(request: {
       });
     },
     ask: async (call: BatchCall) => {
-      asked = true;
+      request.onAsk?.(call);
       await approvals?.raise({
         action: call.action,
         target: targetOf(call.args),
         args: call.args ?? {},
-        reason: `"${call.action}" reaches outside the turn and nothing of the owner's started it.`,
+        reason:
+          turnKind === 'owner-scheduled'
+            ? `"${call.action}" cannot be undone, and the task the owner started is waiting on his yes.`
+            : `"${call.action}" reaches outside the turn and nothing of the owner's started it.`,
         ...(turnId ? { turnId } : {}),
       });
     },
   });
-  return reason ? { reason, asked } : undefined;
 }
