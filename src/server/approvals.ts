@@ -15,6 +15,7 @@ import {
 } from './thread.ts';
 import { appConfirmation } from '../ports/agent.ts';
 import { isResolutionOutcome, type ResolutionOutcome } from '../shared/approval-resolution.ts';
+import { renewalQuery } from './approval-renewal.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
 import { localTimestamp } from '../shared/date-locale.ts';
 import { lockKey, locksTable } from './locks.ts';
@@ -549,15 +550,7 @@ export async function createApprovals(
           );
         if (
           renewal &&
-          (
-            await client.query(
-              `SELECT 1 FROM approvals a JOIN approvals original ON original.id=$1 AND original.owner_id=a.owner_id AND original.thread_id=a.thread_id
-               WHERE a.owner_id=$2 AND a.source_message_id=original.source_message_id AND a.action=original.action AND a.args=original.args
-                 AND a.status NOT IN ('completed','expired')
-                 AND NOT (a.status='resolved' AND a.resolved_outcome='did_not_run') LIMIT 1`,
-              [renewal.id, ownerId],
-            )
-          ).rowCount
+          (await client.query(renewalQuery({ originalId: renewal.id, ownerId }))).rowCount
         )
           throw conflict('This exact action already has a pending or uncertain outcome.');
       }
