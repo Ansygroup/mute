@@ -555,7 +555,11 @@ export interface ThreadDependencies {
   ) => Promise<unknown>;
   taskContext?: (turn: TurnRef) => Promise<RuntimeContext['taskContext']>;
   /* The task's close runs in the caller's transaction, with the write that records the turn. */
-  settleTask?: (turn: TurnRef, result: string, client?: PoolClient) => Promise<void>;
+  settleTask?: (
+    turn: TurnRef,
+    result: string,
+    client?: PoolClient,
+  ) => Promise<{ closed: boolean; reason?: string } | void>;
   taskLedger?: (threadId: string) => Promise<NonNullable<RuntimeContext['tasks']>>;
   startTurn?: (turn: TurnRef) => Promise<void>;
   runTurn: (context: RuntimeContext) => Promise<RuntimeResult>;
@@ -642,8 +646,16 @@ function httpError(message: string, statusCode = 409) {
  */
 const turnStopped = () =>
   Object.assign(httpError('This turn is no longer active.'), { code: 'turn_stopped' });
-const isTurnStopped = (error: unknown) =>
-  (error as { code?: unknown } | null)?.code === 'turn_stopped';
+/**
+ * Whether an error means the turn stopped underneath the caller rather than the caller failing.
+ *
+ * `withTurnLock` refuses in two ways - an aborted signal, or a row that is no longer the running
+ * one - and both are refusals: the work must not happen, and the caller is expected to say so
+ * rather than treat it as a fault. Everything else is a real error and stays one.
+ */
+export const isTurnStopped = (error: unknown) =>
+  (error as { code?: unknown } | null)?.code === 'turn_stopped' ||
+  (error as { name?: unknown } | null)?.name === 'AbortError';
 const messageIdInUse = () =>
   httpError('This message ID is already in use. Send this as a new message.');
 
@@ -1599,6 +1611,58 @@ export async function cancelTurns(
       for (const _task of tasks)
         capture?.({ event: 'task_finished', properties: { status: 'cancelled', actor } });
     });
+  }
+  /*
+   * A task whose closing turn is cancelled here keeps its state and is only annotated.
+   *
+   * The close that committed was the agent's statement that the work was done, and the stop came
+   * after it: undoing the close would resurrect the work the stop was meant to stop, and a stop that
+   * re-drains the queue is a worse failure than the disagreement it would fix. So nothing reopens.
+   * What the record gains is the disagreement itself - the task says done, the turn says cancelled,
+   * and a line names the turn that closed it - because an invisible disagreement is the thing that
+   * cannot be read afterwards. A task with no closing turn recorded is annotated the same way, and
+   * its sentence says the record does not know rather than naming a turn: provenance that was never
+   * written is not evidence for reopening, and it is not evidence for who closed it either.
+   */
+  if (cancelledIds.length) {
+    /*
+     * The annotation is best effort, and the check is a question rather than a caught error: a
+     * failed query inside this transaction would abort it, and the rollback would take the
+     * cancellation the caller asked for with it. A schema with no tasks table - a test's minimal
+     * one, or a database from before tasks existed - has nothing to annotate.
+     */
+    const hasTasks = await client.query<{ present: boolean }>(
+      `SELECT to_regclass('tasks') IS NOT NULL AS present`,
+    );
+    if (hasTasks.rows[0]?.present) {
+      const kept = await client.query<{
+        turn_id: string;
+        title: string;
+        closed_by_turn: string | null;
+      }>(
+        `SELECT DISTINCT u.id AS turn_id,t.title,t.closed_by_turn FROM turns u
+         JOIN tasks t ON t.id=u.task_id AND t.owner_id=u.owner_id
+         WHERE u.owner_id=$2 AND u.id=ANY($1::uuid[]) AND t.state='done'`,
+        [cancelledIds, ownerId],
+      );
+      for (const row of kept.rows) {
+        /*
+         * Three cases, three sentences. `closed_by_turn` is a column added with this change, so
+         * every task closed before it existed carries NULL there - which, on the day this lands, is
+         * most of the closed tasks. NULL means the record does not say which turn closed it, and
+         * that is a different fact from "another turn did": claiming a provenance nothing wrote
+         * down would put a confident sentence on the majority of the table.
+         */
+        const closedBy = row.closed_by_turn;
+        const sentence =
+          closedBy === row.turn_id
+            ? `Task "${row.title}" stays closed: this turn closed it, and this turn was then cancelled, so the task's done and this turn's cancelled disagree.`
+            : closedBy
+              ? `Task "${row.title}" stays closed: another turn closed it, and cancelling this one does not change the task.`
+              : `Task "${row.title}" stays closed: the record does not say which turn closed it, and cancelling this one does not reopen it.`;
+        await insertEvent(client, row.turn_id, 'task_close_kept', sentence);
+      }
+    }
   }
   return {
     tasks,
@@ -4458,7 +4522,20 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
          * under. A turn that ends any other way never reaches this line, and a write that fails
          * takes the closed task back with it.
          */
-        if (taskSettle) await dependencies.settleTask?.(ref, taskSettle, client);
+        if (taskSettle) {
+          const settled = await dependencies.settleTask?.(ref, taskSettle, client);
+          /*
+           * A close that declined is written on the turn. Without this the only trace is the task
+           * still being open, which looks exactly like a turn that never asked to close it.
+           */
+          if (settled && !settled.closed)
+            await insertEvent(
+              client,
+              turnId,
+              'task_close_declined',
+              `Task left open: the close did not take (${settled.reason ?? 'unknown'}).`,
+            );
+        }
         await cardInteractions.fulfillSession(client, turn.session_id);
         return finishTurn(client, turnId, 'succeeded', {
           ...(result.unverifiedClaim
