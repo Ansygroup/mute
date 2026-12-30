@@ -119,3 +119,18 @@ test('the reader finds the log wherever the app put it under its data folder', (
   assert.equal(appLogFiles(root).length, 1);
   assert.match(appLogText(root), /Local runtime prepared\./);
 });
+
+test('a database journal is not counted as one of the app records', () => {
+  // LevelDB keeps 000003.log beside startup.log, and the capture run's app record listed it four
+  // times. A count that includes it reads as evidence about the app and is a fact about its database.
+  const root = profile();
+  const nested = join(root, 'profiles', 'local', 'logs');
+  mkdirSync(nested, { recursive: true });
+  writeFileSync(join(nested, 'startup.log'), '2026-12-30T10:00:00.000Z Local runtime prepared.\n');
+  const database = join(root, 'profiles', 'local', 'database', 'data');
+  mkdirSync(database, { recursive: true });
+  writeFileSync(join(database, '000003.log'), 'journal\n');
+  const files = appLogFiles(root);
+  assert.equal(files.length, 1);
+  assert.match(files[0], /startup\.log$/);
+});

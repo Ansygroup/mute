@@ -28,7 +28,15 @@ function requireRoot(root) {
   return root;
 }
 
-/** Every `.log` under the app's data folder, whatever path the app picked for itself. */
+/*
+ * LevelDB keeps its journal as `000003.log` beside the app's own records, and a walk that counts it
+ * as one is reporting a number that reads as evidence and is not: the app's log count and its
+ * database's journal count are different facts. The app's own files are named, and a bare number is
+ * a database journal, so those are skipped rather than counted.
+ */
+const databaseJournal = /^\d+\.log$/i;
+
+/** Every `.log` the app wrote under its data folder, whatever path it picked for itself. */
 export function appLogFiles(root, depth = 4) {
   requireRoot(root);
   const files = [];
@@ -43,7 +51,7 @@ export function appLogFiles(root, depth = 4) {
     for (const entry of entries) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) walk(full, level + 1);
-      else if (entry.name.endsWith('.log')) files.push(full);
+      else if (entry.name.endsWith('.log') && !databaseJournal.test(entry.name)) files.push(full);
     }
   };
   walk(root, 0);
