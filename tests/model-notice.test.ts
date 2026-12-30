@@ -6,7 +6,7 @@ import { modelNotice, modelSetupCard } from '../src/shared/model-notice.ts';
 // doing, and ask the owner for something only when nothing else on the screen does.
 
 test('a first run that is setting up its own model asks for nothing', () => {
-  for (const phase of ['waiting', 'downloading', 'starting'] as const) {
+  for (const phase of ['waiting', 'downloading', 'starting', 'loading'] as const) {
     const notice = modelNotice({ phase, ready: false });
     assert.ok(notice, phase);
     assert.equal(notice.action, undefined, `${phase} asked the owner for something`);
@@ -91,4 +91,18 @@ test('a download says how much, when the server says, and never how long', () =>
     modelSetupCard({ phase: 'downloading', message: 'Downloading 3 of 8 GB.' }).note,
     'Downloading 3 of 8 GB.',
   );
+});
+
+test('a model that is up and has not answered asks for nothing, and says it is loading', () => {
+  // `loading` is the phase that used to be called `ready`. It gets no link for the same reason
+  // waiting does: a person is waiting, not stuck - and unlike waiting, this one has a deadline, so
+  // the card is only without a way in while something is actually happening.
+  const notice = modelNotice({ phase: 'loading', ready: false });
+  assert.ok(notice);
+  assert.equal(notice.action, undefined);
+  assert.match(notice.text, /loading the model on this computer/);
+  const card = modelSetupCard({ phase: 'loading' });
+  assert.equal(card.action, false);
+  assert.match(card.title, /loading the model on this computer/);
+  assert.equal(modelNotice({ phase: 'loading', ready: true }), null, 'readiness wins');
 });

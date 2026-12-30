@@ -2419,10 +2419,10 @@ test(
           }
           assert.equal(ran(firstUserTurnId)?.firstConversationTurn, true);
           const outside = presented.map(
-            (input) => (input as { outsideAction?: boolean }).outsideAction,
+            (input) => (input as { outsideAction?: 'none' | 'ran' | 'unknown' }).outsideAction,
           );
-          assert.equal(outside.filter((value) => value === true).length, 1);
-          assert.ok(outside.filter((value) => value === false).length >= 2);
+          assert.equal(outside.filter((value) => value === 'unknown').length, 1);
+          assert.ok(outside.filter((value) => value === 'none').length >= 2);
           const interruptedReplies = async (id: string) =>
             (
               await db.pool.query(

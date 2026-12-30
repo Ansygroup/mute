@@ -124,11 +124,25 @@ const reportPhase: Record<LocalModelState, LocalModelReport['phase']> = {
   'not-installed': 'waiting',
   downloading: 'downloading',
   starting: 'starting',
+  loading: 'loading',
   ready: 'ready',
   unsupported: 'cannot-run',
   'cannot-run': 'cannot-run',
   failed: 'failed',
 };
+
+/*
+ * How long the probe may take. It is the only judgement in the phase machine, and it is one: the
+ * weights load before the model list answers, so what the probe measures is one token out of a model
+ * that is already up, on a machine that may be paging. 90 s is three quarters of the 120 s the model
+ * list itself gets, and short enough that nobody is left on a card with nothing to press. Expiry is
+ * `failed`, which is the phase that carries the way in.
+ */
+const localModelProbeTimeoutMs = 90_000;
+
+/** Said when the road stops after it had started, so the screen never keeps claiming it answers. */
+const localModelStopped =
+  'Mute’s own model stopped answering. Add a key in Models, or restart Mute to start it again.';
 
 export function createLocalModel(options: LocalModelOptions = {}): LocalModelControls {
   const directory = options.directory ?? localModelDirectory();
@@ -315,7 +329,7 @@ export function createLocalModel(options: LocalModelOptions = {}): LocalModelCon
       state = 'starting';
       announce();
       message = `Starting ${localModel.name} on this computer.`;
-      server = await startLocalServer({
+      const started = await startLocalServer({
         binary: installed.binary,
         modelPath: installed.modelPath,
         logPath,
@@ -325,6 +339,23 @@ export function createLocalModel(options: LocalModelOptions = {}): LocalModelCon
         modelId: localModelId,
         port: localModelPort,
       });
+      server = started;
+      /*
+       * The process is up and lists the model. That is not readiness: on 0.10.30 it was taken as
+       * readiness, the setup card went away, and the first completion was where the machine said no.
+       * So the phase is `loading` until the model answers one token.
+       */
+      state = 'loading';
+      announce();
+      message = `Loading ${localModel.name} on this computer.`;
+      started.onExit(() => {
+        // A restart already in flight is not a failure: the phase it is about to report is the truth,
+        // and a screen that flaps failed-then-loading under a person is worse than the wait.
+        if (running) return;
+        if (state !== 'ready' && state !== 'loading') return;
+        fail('failed', localModelStopped);
+      });
+      await started.probe(localModelProbeTimeoutMs);
       state = 'ready';
       announce();
       message = undefined;
@@ -369,7 +400,7 @@ export function createLocalModel(options: LocalModelOptions = {}): LocalModelCon
     async close() {
       await server?.stop();
       server = undefined;
-      if (state === 'ready') {
+      if (state === 'ready' || state === 'loading') {
         state = 'not-installed';
         announce();
       }
