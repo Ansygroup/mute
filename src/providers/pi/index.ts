@@ -110,6 +110,7 @@ import {
 } from './checkpoint.ts';
 import { threadIdentity } from '../../ports/thread-identity.ts';
 import { historyCharacters, rememberRequestCharacters, requestCharacters } from './request-size.ts';
+import { estimateMessageTokens, modelTokenKey } from '../../shared/token-estimate.ts';
 import { currentPurpose } from '../../shared/request-priority.ts';
 import {
   needsSummary,
@@ -1730,7 +1731,11 @@ export function createPiAgent(options: {
         for (const { sourceEntry, messages } of manager.buildSessionProjection().entries) {
           if (messages.length !== 1) continue;
           const message = messages[0]!;
-          const next = await output.bound(message, model.contextWindow / 2, signal);
+          // Counted the way the model reads it: a tool result in Arabic is up to three times
+          // the tokens chars/4 says, and this decides whether it is sent whole or pointed at.
+          const next = await output.bound(message, model.contextWindow / 2, signal, (counted) =>
+            estimateMessageTokens(counted, modelTokenKey(model.provider, model.id)),
+          );
           signal?.throwIfAborted();
           if (next === message || !('content' in next)) continue;
           if (sourceEntry.type === 'compaction')
