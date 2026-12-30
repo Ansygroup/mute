@@ -620,9 +620,16 @@ export async function openBrowser({
     const frames = [];
     const note = (message) => console.log(`[walk ${new Date().toISOString()}] ${message}`);
     // How long the page has been unable to name its step. A page that has not mounted yet answers
-    // empty for a moment, so this waits a few seconds before calling it gone; a page that is gone
-    // answers empty for ever, and waiting the whole timeout for that is what made a two second
-    // finding take seven and a half minutes.
+    // empty for a moment, so this waits before calling it gone; a page that is gone answers empty
+    // for ever, and waiting the whole timeout for that is what made a two second finding take
+    // seven and a half minutes.
+    //
+    // Thirty seconds rather than five because the page that most often has no onboarding root is
+    // not a lost one: it is the chat page the app draws when onboarding is finished. Run
+    // 52820368383 on 2026-12-30 gave up five seconds into exactly that page, and the assertion's
+    // own `page` field carried the greeting and `marker: "composer-circle"` - the composer was
+    // there moments later. Thirty seconds is still a lost walk, not a slow one.
+    const landingBudgetMs = 30_000;
     let unnamedSince = 0;
     // The runtime import is the slow part of a first run and it is expected to take minutes on a
     // cold runner. Eight is generous on purpose; the number to tune is this one, and a failure
@@ -676,6 +683,7 @@ export async function openBrowser({
               frames,
               page: await describePage(),
               preparationTimedOutMs: preparationBudgetMs,
+              conclusion: `the setup screen was still preparing after ${Math.round(preparationBudgetMs / 60_000)} minutes`,
             };
           // The app is working, so the unnamed budget is not the thing to measure: it is there to
           // catch a walk that is lost, not an app that is preparing. It starts counting again the
@@ -690,10 +698,17 @@ export async function openBrowser({
           continue;
         }
         unnamedSince ||= Date.now();
-        if (Date.now() - unnamedSince > 5_000) {
+        if (Date.now() - unnamedSince > landingBudgetMs) {
           const page = await describePage();
           note(`the onboarding root is gone; what is on the page: ${JSON.stringify(page)}`);
-          return { reached: false, steps, presses, frames, page };
+          return {
+            reached: false,
+            steps,
+            presses,
+            frames,
+            page,
+            conclusion: `no onboarding root and no composer for ${Math.round(landingBudgetMs / 1000)}s`,
+          };
         }
       }
       note('asking whether the page is where we want it');
@@ -734,6 +749,7 @@ export async function openBrowser({
               frames,
               timedOutWaitingForModelMs: preparationBudgetMs,
               note: 'the runtime was still preparing when the model wait ran out',
+              conclusion: `the runtime was still preparing after ${Math.round(preparationBudgetMs / 60_000)} minutes of model wait`,
             };
           modelDeadline = Date.now() + modelWaitBudgetMs;
         }
@@ -745,6 +761,7 @@ export async function openBrowser({
             frames,
             timedOutWaitingForModelMs: modelWaitBudgetMs,
             note: 'the free tier did not appear in time, so the walk fell back to the old order',
+            conclusion: `the free tier did not connect within ${Math.round(modelWaitBudgetMs / 60_000)} minutes`,
           };
         note(
           `the model step offers only the skip, so the walk waits up to ${Math.round(modelWaitBudgetMs / 1000)}s for the free tier to connect${
@@ -763,7 +780,13 @@ export async function openBrowser({
       await new Promise((resolve) => setTimeout(resolve, 600));
     }
     note(`gave up after ${presses.length} presses on steps ${JSON.stringify(steps)}`);
-    return { reached: false, steps, presses, frames };
+    return {
+      reached: false,
+      steps,
+      presses,
+      frames,
+      conclusion: `gave up after ${presses.length} presses on the last step ${JSON.stringify(steps.at(-1))}`,
+    };
   }
 
   // The composer, measured on the real app on 2026-12-10: the chat page draws a contenteditable
