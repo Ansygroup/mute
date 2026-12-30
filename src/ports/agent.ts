@@ -620,6 +620,14 @@ export interface ModelFailure {
     | 'output_limit'
     | 'invalid_tool_calls';
   status?: number;
+  /**
+   * The failure happened on the model Mute runs on this computer.
+   *
+   * Set only where the connection itself knows it - the free-tier row carries the local model when
+   * one is installed - and never derived from a loopback address, which a person's own server also
+   * has. Absent means "not the local road", which is what the card needs to tell them apart.
+   */
+  localRoad?: true;
 }
 export class ModelRequestError extends Error {
   failure?: ModelFailure;
