@@ -366,8 +366,15 @@ try {
         ? ` preparation=the setup screen was still preparing after ${walk.preparationTimedOutMs / 60_000} minutes`
         : ''
     }${
+      /* The walk knows which of its budgets expired; this message used to leave that out, so a run
+         that ran out of model wait and a run whose page never moved both read "could not reach
+         chat", and the cause had to be found by reading the driver. Run 52807842039 on 2026-12-30
+         spent its whole budget on the model step and the assertion did not say so. Main's wording
+         names the step; the note says whether the runtime was still preparing while it waited. */
       walk.timedOutWaitingForModelMs
-        ? ` model=the step offered only "Continue without a model" and the free tier did not connect within ${walk.timedOutWaitingForModelMs / 60_000} minutes`
+        ? ` model=the step offered only "Continue without a model" and the free tier did not connect within ${walk.timedOutWaitingForModelMs / 60_000} minutes${
+            walk.note ? ` (${walk.note})` : ''
+          }`
         : ''
     }.`,
   );
