@@ -7,7 +7,7 @@ settings:
 overrides:
   '@huggingface/transformers>onnxruntime-node': file:./stubs/empty-onnx-runtime
   domutils: 4.1.0
-  tar: 8.1.9
+  tar: 8.2.2
   css-select@5>css-what: 8.1.0
   semver@7.8.5: 7.8.6
   minimatch@11.0.9: 11.0.23
@@ -157,8 +157,8 @@ importers:
         specifier: 2.0.4
         version: 2.0.4
       tar:
-        specifier: 8.1.9
-        version: 8.1.9
+        specifier: 8.2.2
+        version: 8.2.2
       tldts:
         specifier: 7.5.5
         version: 7.5.5
@@ -4497,8 +4497,8 @@ packages:
     resolution: {integrity: sha512-PLvwBVHOkT+I3o03s88ZTNf9xid1+7kS5qGKxIXUsC8iEfpmvRYCzptLiajDcpbS8tVmMUlAFQk9NdgF1UUQWA==}
     engines: {node: '>=6'}
 
-  tar@8.1.9:
-    resolution: {integrity: sha512-Plyss5boVYRxjz6MJKWsEvXdCsIHqIheY/E/ZqbNIbsPhh0IBIvfumnSHzjeZT3tNV3k5+37+YR5sGoFi9ZIBg==}
+  tar@8.2.2:
+    resolution: {integrity: sha512-SD0n5qq4mQyn/g6I2TpxzUPzMiCquZOH2E6dRmJ/E9PfV6XFz9Al2lKnGjFIBEVG69k8xnkBCmw+RmD1y7M90w==}
     engines: {node: '>=22'}
 
   temml@0.13.5:
@@ -9620,7 +9620,7 @@ snapshots:
 
   tapable@2.3.6: {}
 
-  tar@8.1.9: {}
+  tar@8.2.2: {}
 
   temml@0.13.5:
     optional: true
