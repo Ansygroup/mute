@@ -56,3 +56,25 @@ test('the day ceiling is checked too', () => {
   const small: FreeProvider = { ...groq, tokensPerMinute: undefined, tokensPerDay: 1_000 };
   assert.match(String(requestFit(small, sized(8_000))), /per day/);
 });
+
+test('a size the counter could not read does not fit any road that publishes a ceiling', () => {
+  const unreadable = requestSize({ messages: [{ role: 'user', content: { odd: true } }] });
+  assert.equal(unreadable.unreadable !== undefined, true, 'the reading failed and says so');
+  assert.equal(unreadable.chars, 0);
+  assert.match(String(requestFit(pollinations, unreadable)), /could not be read/);
+  assert.match(String(requestFit(groq, unreadable)), /could not be read/);
+});
+
+test('the token estimate counts the tools, because the road is handed them', () => {
+  const tools = [
+    {
+      type: 'function',
+      function: { name: 'look', description: 'y'.repeat(4_000), parameters: {} },
+    },
+  ];
+  const size = requestSize({ model: 'openai', messages: [{ role: 'user', content: 'hi' }], tools });
+  assert.equal(size.chars, 2, 'the character ceiling is still the message');
+  assert.equal(size.tokens > 1_000, true, 'the tools are part of what the road processes');
+  const small: FreeProvider = { ...groq, tokensPerMinute: undefined, tokensPerDay: 100 };
+  assert.match(String(requestFit(small, size)), /per day/);
+});
