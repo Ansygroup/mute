@@ -39,6 +39,8 @@ export const localModelContextTokens = 16_384;
  *   ready         the probe answered and the process is still up. "Ready" means this road has
  *                 answered since it started, never that it started.
  *   cannot-run    the machine cannot run it. Terminal.
+ *   reasoning-only it ran, and answered with reasoning and no text. Not ready to carry a turn, and
+ *                 not broken: the card offers the key rather than reporting a crash.
  *   failed        it tried and stopped, or it could not answer. Terminal, and the phase that carries
  *                 the way in.
  *   unsupported   an older name for `cannot-run`, reported as `cannot-run`.
@@ -55,6 +57,7 @@ export type LocalModelState =
   | 'starting'
   | 'loading'
   | 'ready'
+  | 'reasoning-only'
   | 'failed';
 
 export interface LocalModelStatus {

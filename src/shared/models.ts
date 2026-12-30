@@ -286,7 +286,16 @@ export interface ModelIssue {
  * and `cannot-run` is a machine that has been told why in `message`.
  */
 export type LocalModelPhase =
-  'off' | 'waiting' | 'downloading' | 'starting' | 'loading' | 'ready' | 'cannot-run' | 'failed';
+  | 'off'
+  | 'waiting'
+  | 'downloading'
+  | 'starting'
+  | 'loading'
+  | 'ready'
+  // Up, and answering with reasoning and no text. Not ready to carry a turn, and not broken.
+  | 'reasoning-only'
+  | 'cannot-run'
+  | 'failed';
 
 export interface LocalModelState {
   phase: LocalModelPhase;

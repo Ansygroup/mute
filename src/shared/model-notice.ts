@@ -39,6 +39,15 @@ export function modelNotice(input: {
   // Up and listing its model, not yet seen to answer. A wait, not a stuck screen: the probe has a
   // deadline and expiry is `failed`, which is the phase that offers the way in.
   if (phase === 'loading') return { text: 'Mute is loading the model on this computer.' };
+  // It answered, and said nothing: reasoning with no text. Naming that is the whole point of the
+  // phase, so this states it rather than calling the model broken or claiming it is ready.
+  if (phase === 'reasoning-only')
+    return {
+      text:
+        message ||
+        'The model on this computer produced reasoning and no answer, so Mute cannot use it yet.',
+      action: 'reload',
+    };
   // The setup card below the composer already offers the key or the person's own server, so this
   // states the reason and leaves the choice where it lives.
   if (phase === 'cannot-run')

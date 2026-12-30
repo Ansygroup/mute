@@ -17,7 +17,7 @@ export interface ModelHold {
 const pending = new Set(['waiting', 'downloading', 'starting', 'loading']);
 
 /** Phases where a turn must not wait: it is ready, not wanted, or has stopped trying. */
-const settled = new Set(['ready', 'off', 'cannot-run', 'failed']);
+const settled = new Set(['ready', 'off', 'reasoning-only', 'cannot-run', 'failed']);
 
 export function holdForModel(input: {
   /** Whether the owner has a model connection of their own. A key means nothing to wait for. */
@@ -57,7 +57,8 @@ export function refusalFor(input: {
   if (phase === 'ready') return undefined;
   const said = input.local?.message?.trim();
   // A road that stopped trying says why in its own words: that sentence is the person's only clue.
-  if ((phase === 'failed' || phase === 'cannot-run') && said) return said;
+  if ((phase === 'failed' || phase === 'cannot-run' || phase === 'reasoning-only') && said)
+    return said;
   return 'Add an AI provider in Settings, or turn on the free tier, before starting a conversation.';
 }
 

@@ -126,6 +126,7 @@ const reportPhase: Record<LocalModelState, LocalModelReport['phase']> = {
   starting: 'starting',
   loading: 'loading',
   ready: 'ready',
+  'reasoning-only': 'reasoning-only',
   unsupported: 'cannot-run',
   'cannot-run': 'cannot-run',
   failed: 'failed',
@@ -355,7 +356,19 @@ export function createLocalModel(options: LocalModelOptions = {}): LocalModelCon
         if (state !== 'ready' && state !== 'loading') return;
         fail('failed', localModelStopped);
       });
-      await started.probe(localModelProbeTimeoutMs);
+      const verdict = await started.probe(localModelProbeTimeoutMs);
+      if (verdict === 'reasoning-only') {
+        /*
+         * It ran and said nothing: reasoning with no answer. That is not readiness, and it is not
+         * the machine failing either, so it gets its own phase rather than the nearest of those two.
+         * A turn held for this road is released with this sentence, and the card offers the key.
+         */
+        state = 'reasoning-only';
+        message =
+          'The model on this computer produced reasoning and no answer, so Mute cannot use it. Add a key in Models, or connect a server you run yourself.';
+        announce();
+        return status();
+      }
       state = 'ready';
       announce();
       message = undefined;

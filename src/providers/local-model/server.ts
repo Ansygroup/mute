@@ -22,16 +22,55 @@ export class LocalServerError extends Error {
   }
 }
 
+/**
+ * What the probe's one token turned out to be. An answer is words; `reasoning-only` is a model that
+ * produced reasoning and no answer, which is a state of its own: it is not ready to carry a turn and
+ * it is not broken, so it is reported as neither.
+ */
+export type LocalProbeVerdict = 'answered' | 'reasoning-only';
+
+/**
+ * The three shapes a completion can have, read from the body rather than the status code. `empty` is
+ * a server that said nothing at all, which is the failure the probe already knew how to report.
+ */
+export function probeAnswer(body: unknown): LocalProbeVerdict | 'empty' {
+  const choice = (body as { choices?: unknown[] } | undefined)?.choices?.[0] as
+    { message?: Record<string, unknown>; text?: unknown; finish_reason?: unknown } | undefined;
+  const message = (choice?.message ?? {}) as Record<string, unknown>;
+  const content = message.content ?? choice?.text;
+  if (typeof content === 'string' && content.trim()) return 'answered';
+  // A content array is how some servers send parts; a text part is an answer like any other.
+  if (
+    Array.isArray(content) &&
+    content.some((part) => {
+      const text = (part as { text?: unknown }).text;
+      return typeof text === 'string' && text.trim();
+    })
+  )
+    return 'answered';
+  if (Array.isArray(message.tool_calls) && message.tool_calls.length > 0) return 'answered';
+  const reasoning = message.reasoning_content ?? message.reasoning;
+  if (typeof reasoning === 'string' && reasoning.trim()) return 'reasoning-only';
+  // The one token ran out while it was still thinking: nothing in the body, and the cap is what
+  // stopped it, which is the same state as reasoning with no answer.
+  if (choice?.finish_reason === 'length') return 'reasoning-only';
+  return 'empty';
+}
+
 export interface LocalServer {
   baseUrl: string;
   pid: number | undefined;
   stop(): Promise<void>;
   /**
-   * Ask the server to answer one token, the way the gateway will ask. Resolves only if it answered.
-   * `/v1/models` proves the process is up; this is the only thing that proves it can run the model
-   * on this machine, and it is what `ready` is allowed to mean.
+   * Ask the server to answer one token, the way the gateway will ask. `/v1/models` proves the
+   * process is up; this is the only thing that proves it can run the model on this machine, and it
+   * is what `ready` is allowed to mean.
+   *
+   * It resolves with what came back, not just that something did: `answered` is a content token,
+   * and `reasoning-only` is a model that thought and said nothing, which is neither ready nor
+   * broken. A server that answered with nothing at all still throws.
    */
-  probe(timeoutMs?: number): Promise<void>;
+  probe(timeoutMs?: number): Promise<LocalProbeVerdict>;
   /** Called when the process ends on its own. `stop` is ours and does not call it. */
   onExit(listener: () => void): void;
 }
@@ -191,7 +230,7 @@ export async function startLocalServer(start: ServerStart): Promise<LocalServer>
    * app said ready, and the first completion was the failure. The deadline belongs to the caller
    * (`install.ts`, where the judgement is written down), not to the server.
    */
-  const probe = async (timeoutMs = 90_000) => {
+  const probe = async (timeoutMs = 90_000): Promise<LocalProbeVerdict> => {
     if (exited) throw classify(tail.join('\n'));
     let response: Response;
     try {
@@ -220,8 +259,17 @@ export async function startLocalServer(start: ServerStart): Promise<LocalServer>
         'timeout',
       );
     }
-    // Drained, so the connection is released and the next turn is not queued behind this one.
-    await response.json().catch(() => undefined);
+    // Drained, so the connection is released and the next turn is not queued behind this one. What
+    // it carried is the answer: a 200 is the server saying it took the request, and only the body
+    // says whether anything came back. A reasoning model spends this one token thinking and returns
+    // content: "", which was read as ready: the app said the model was up and the first real turn
+    // was where the person found out.
+    const said = probeAnswer(await response.json().catch(() => undefined));
+    if (said !== 'empty') return said;
+    throw new LocalServerError(
+      'Mute started its own model and it did not answer. Add a key in Models, or connect a server you run yourself.',
+      'timeout',
+    );
   };
 
   const onExit = (listener: () => void) => {

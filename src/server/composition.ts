@@ -537,7 +537,11 @@ export function createDefaultAdapters(
         return;
       }
       refresh();
-      if (status.state === 'failed' || status.state === 'cannot-run')
+      if (
+        status.state === 'failed' ||
+        status.state === 'cannot-run' ||
+        status.state === 'reasoning-only'
+      )
         void releaseHeldTurns({
           message:
             status.message ??

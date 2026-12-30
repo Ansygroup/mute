@@ -45,6 +45,28 @@ if (mode === 'hang') {
       );
       return;
     }
+    // A reasoning model: it thought, the one token ran out, and content is empty. The 200 is real
+    // and the body says it never answered.
+    if (request.url?.endsWith('/chat/completions') && mode === 'reasoning') {
+      response.setHeader('content-type', 'application/json');
+      response.end(
+        JSON.stringify({
+          choices: [
+            {
+              message: { role: 'assistant', content: '', reasoning_content: 'The user asks' },
+              finish_reason: 'length',
+            },
+          ],
+        }),
+      );
+      return;
+    }
+    // A 200 with nothing in it at all.
+    if (request.url?.endsWith('/chat/completions') && mode === 'empty') {
+      response.setHeader('content-type', 'application/json');
+      response.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: '' } }] }));
+      return;
+    }
     response.statusCode = 404;
     response.end();
   }).listen(port, '127.0.0.1');
@@ -151,7 +173,7 @@ test('a server that lists its model and cannot answer is not ready, and the prob
   // where the machine said no. The probe is the only thing that turns "listed" into "answering".
   const serving = await start('serve');
   const server = await serving.started;
-  await server.probe(5_000);
+  assert.equal(await server.probe(5_000), 'answered', 'words are the only thing that is ready');
   await server.stop();
   delete process.env.FAKE_MODE;
 
@@ -166,5 +188,29 @@ test('a server that lists its model and cannot answer is not ready, and the prob
     return true;
   });
   await listed.stop();
+  delete process.env.FAKE_MODE;
+});
+
+test('a model that thinks and says nothing is neither ready nor broken, and the probe names it', async () => {
+  // The state one level in from 0.10.30: the server answered 200, so a probe that reads only the
+  // status calls the model ready, and the first turn is where the person finds out. Reasoning with
+  // no content is its own answer, so it is reported as its own state rather than as failure.
+  const thinking = await start('reasoning');
+  const server = await thinking.started;
+  assert.equal(await server.probe(5_000), 'reasoning-only');
+  await server.stop();
+  delete process.env.FAKE_MODE;
+});
+
+test('a 200 with an empty body does not pass the probe either', async () => {
+  const blank = await start('empty');
+  const server = await blank.started;
+  await assert.rejects(server.probe(5_000), (error: Error) => {
+    assert.ok(error instanceof LocalServerError);
+    assert.match(error.message, /did not answer/);
+    assert.match(error.message, /Add a key in Models/);
+    return true;
+  });
+  await server.stop();
   delete process.env.FAKE_MODE;
 });

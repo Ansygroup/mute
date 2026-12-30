@@ -106,3 +106,21 @@ test('a model that is up and has not answered asks for nothing, and says it is l
   assert.match(card.title, /loading the model on this computer/);
   assert.equal(modelNotice({ phase: 'loading', ready: true }), null, 'readiness wins');
 });
+
+test('a model that thought and said nothing is named as that, not as ready or as broken', () => {
+  // The middle state. Calling it ready is the defect the probe was fixed for; calling it broken
+  // sends someone to fix a machine that works, so the notice says which of the three it is.
+  const thinking = modelNotice({
+    phase: 'reasoning-only',
+    ready: false,
+    message: 'The model on this computer produced reasoning and no answer.',
+  });
+  assert.match(thinking!.text, /reasoning and no answer/);
+  assert.equal(thinking?.action, 'reload');
+  assert.match(
+    modelNotice({ phase: 'reasoning-only', ready: false })!.text,
+    /reasoning and no answer/,
+  );
+  // A model the app can actually use is not told any of this.
+  assert.equal(modelNotice({ phase: 'reasoning-only', ready: true }), null);
+});
