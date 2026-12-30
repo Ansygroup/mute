@@ -134,3 +134,48 @@ export function busyLogLine(
     )
     .join('; ');
 }
+
+/**
+ * The sentence the owner reads when the clock, not the work, ended the turn. It states the limit
+ * the code runs with rather than a number of its own: the caller passes the wall clock it actually
+ * enforces, so the sentence and the limit cannot drift apart.
+ */
+export function runtimeLimitText(limitMs: number): string {
+  const minutes = Math.max(1, Math.round(limitMs / 60_000));
+  return `This turn reached its ${minutes}-minute runtime limit and was stopped.`;
+}
+
+/**
+ * What a stop reason recorded on the row says to the owner, or undefined when the row carries no
+ * reason this code knows. The lease sweep settles a turn whose body never noticed the abort, and
+ * this is how it says why that turn stopped instead of calling every one of them interrupted.
+ */
+export function stopReasonText(
+  stopReason: string | null | undefined,
+  limitMs: number,
+): string | undefined {
+  return stopReason === 'runtime_limit' ? runtimeLimitText(limitMs) : undefined;
+}
+
+/**
+ * The same fact for a scheduled run's notice, where the person reads about the run in the third
+ * person. It is built from the same limit for the same reason: a notice that states a different
+ * number from the row is two stories about one event.
+ */
+export function runtimeLimitNotice(limitMs: number): string {
+  const minutes = Math.max(1, Math.round(limitMs / 60_000));
+  return `It reached its ${minutes}-minute runtime limit and was stopped.`;
+}
+
+/**
+ * What the notice says about a run whose row recorded a reason, or undefined when the row recorded
+ * none. A run the clock stopped is not one that stopped partway because Mute was closed, and the
+ * notice is the one place a scheduled run talks to the person, so it is chosen from the reason the
+ * row carries rather than from the path that settled it.
+ */
+export function stopNoticeReason(
+  stopReason: string | null | undefined,
+  limitMs: number,
+): string | undefined {
+  return stopReason === 'runtime_limit' ? runtimeLimitNotice(limitMs) : undefined;
+}

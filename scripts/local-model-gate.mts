@@ -22,7 +22,14 @@ import {
 import { systemPrompt } from '../src/runtime/prompt.ts';
 import { toolDefinitions } from '../src/runtime/tools.ts';
 import { briefDeclaration } from '../src/shared/tool-declaration.ts';
-import { runEval, type EvalTool } from './lib/local-model-eval.mts';
+import { comparisonTable, runEvalSets } from './lib/local-model-eval.mts';
+import { declarationSets, declarationSizes } from './lib/local-model-sets.mts';
+
+// `--declarations both` measures the same cases twice, once with the catalogue a free-tier turn
+// ships and once with the same tools cut down, so one dispatch answers whether a smaller catalogue
+// is enough for this model. It defaults to the one the product sends.
+const declarationsAt = process.argv.indexOf('--declarations');
+const declarations = declarationsAt >= 0 ? (process.argv[declarationsAt + 1] ?? 'brief') : 'brief';
 
 const model = createLocalModel({ enabled: true });
 const status = await model.prepare();
@@ -37,18 +44,28 @@ if (!status.ready) {
   process.exit(2);
 }
 
-const tools: EvalTool[] = Object.values(toolDefinitions as unknown as Record<string, EvalTool>).map(
-  (tool) => briefDeclaration(tool),
-);
+const sets = declarationSets(declarations);
 const system = systemPrompt({} as never);
+console.log(`declarations: ${declarationSizes(sets)}`);
 
 try {
-  const report = await runEval({
+  const reports = await runEvalSets({
     baseUrl: `http://127.0.0.1:${localModelPort}/v1`,
     model: localModelId,
-    tools,
     system,
+    sets: sets.map((set) => ({ name: set.kind, tools: set.tools })),
   });
+  if (reports.length > 1) {
+    console.log(comparisonTable(reports));
+    const tested = reports[reports.length - 1];
+    if (tested.report.passed < tested.report.total) {
+      console.log(
+        `The ${tested.name} set did not carry the tools either: ${tested.report.total - tested.report.passed} of ${tested.report.total} cases failed with it. The road stays off.`,
+      );
+    }
+    process.exit(tested.report.passed === tested.report.total ? 0 : 1);
+  }
+  const report = reports[0].report;
   console.log(
     `prompt ${report.promptChars.toLocaleString()} characters, about ${report.promptTokens.toLocaleString()} tokens, context ${localModelContextTokens.toLocaleString()}`,
   );

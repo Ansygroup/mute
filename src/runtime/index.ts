@@ -22,10 +22,11 @@ import {
 import { pathsFromArguments } from '../shared/tool-paths.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { appPages } from '../shared/app-links.ts';
-import { admittedFailures, judgeReply, writtenPaths } from '../shared/action-claims.ts';
+import { admittedFailures, judgeReply, noticeOwed, writtenPaths } from '../shared/action-claims.ts';
 import { splitQuestion } from '../shared/answer-choices.ts';
 import type { OutputEvidence } from '../shared/output-rules.ts';
 import { claimsCompletion } from '../shared/output-rules.ts';
+import { requestedLocaleForReplyLanguage } from '../shared/reply-locale.ts';
 import type { Claim } from '../shared/corrections.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
@@ -85,8 +86,9 @@ import { rejectedToolName } from '../shared/tool-rejection.ts';
 import { resumeCallNote, type CallDecision, type PendingCall } from '../shared/pending-call.ts';
 import { kindOfTool } from '../shared/call-kind.ts';
 import { approvalFor, decideToolCall, readsOnly, targetOf } from '../shared/autonomy.ts';
+import type { Approval } from '../shared/autonomy.ts';
 import { shorten } from '../shared/text.ts';
-import { logDroppedFinal } from '../shared/final-drop.ts';
+import { droppedFinalEvent, logDroppedFinal } from '../shared/final-drop.ts';
 import { currentUserTime, localResultTimes } from './time-context.ts';
 import {
   connectedTools,
@@ -110,6 +112,8 @@ import { cappedTimeout, taskLimits, taskSandbox, type TaskSandbox } from '../sha
 import { delimit } from './untrusted.ts';
 import { repeatedFailure } from './repeated-failure.ts';
 import { deferrablePause } from './pause-deferral.ts';
+import { stepApproval } from './batch-gate.ts';
+import type { BatchCall } from '../shared/batch-approval.ts';
 import { browserTools, delimitedTools, parallelTools } from '../shared/tool-classification.ts';
 
 const imageBytes = (5 * 1024 * 1024 * 3) / 4;
@@ -345,6 +349,8 @@ function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
 export interface ReplyGate {
   record(tool: string, output: unknown): void;
   check(text: string, plain: boolean, retryable?: boolean): string;
+  /** The locale this turn's reply was requested in; undefined clears it (fail open). */
+  setRequestedLocale?(locale: string | undefined): void;
 }
 
 const MEMORY_SELECT_BOX_MS = 2_000;
@@ -377,6 +383,16 @@ export function createAgentRuntime(dependencies: {
   pageReader?: PageReader;
   redactError?(text: string): string;
   redactCommand?(text: string): string;
+  /*
+   * What an owner rule that asks before a command needs from the server: the rule's verdict, the card
+   * that lets the owner say yes, and the yes itself, spent once. The runtime asks and obeys; it never
+   * reads the rules or the approvals table itself.
+   */
+  commandAsk?(input: {
+    command: string;
+    directory: string;
+    turnId: string;
+  }): Promise<{ refusal?: string } | undefined>;
   observe?(turnId: string, event: RuntimeObservation): void;
   /*
    * The reply gate, built by the caller: the runtime may not import from the server layer. One gate
@@ -609,6 +625,8 @@ export function createAgentRuntime(dependencies: {
     /* An answer written by a run that does not speak: kept so the turn can deliver it. */
     let droppedFinal: string | undefined;
     let droppedFinalStopped: number | undefined;
+    /* Every character the run has written this turn, cleared by nothing but delivery. */
+    let writtenText = '';
     // Whether anything at all reached the owner's thread this turn. A turn that ends with a failed
     // tool and an empty last step is only a dead turn when this is still false: a pause, a card or
     // a line of text is a visible outcome, and silence beside it is the turn working as designed.
@@ -629,8 +647,32 @@ export function createAgentRuntime(dependencies: {
           .then(() => child?.abort())
           .catch(() => {});
     };
+    /*
+     * The record of an answer that was written and not shown.
+     *
+     * A stopped turn's words are dropped on purpose: the owner stopped it or asked something else.
+     * What must not happen is the drop leaving no trace, because a reply that vanishes looks exactly
+     * like a model that said nothing. The row is appended to turn_events and changes nothing about
+     * the turn, so it is written once, wherever the drop is seen first, and the count goes on the
+     * result for the turn's own record.
+     */
+    let dropRecorded = false;
+    const recordDrop = (chars: number) => {
+      if (dropRecorded) return;
+      const line = droppedFinalEvent(chars);
+      if (!line) return;
+      dropRecorded = true;
+      droppedFinalStopped = chars;
+      void context.emit('dropped_final', line).catch(() => {});
+    };
     const abort = () => {
       stopped = true;
+      /*
+       * The stream dies with the session, so words the run had already written when it was stopped
+       * never reach the handler below: no final arrives, and the text goes with no trace. The count
+       * is taken here, at the stop, from what the run wrote and had not delivered.
+       */
+      if (!finalDelivered) recordDrop(writtenText.trim().length);
       lifecycle.abort();
       abortSession();
     };
@@ -1396,6 +1438,17 @@ export function createAgentRuntime(dependencies: {
                   (typeof input.timeout !== 'number' || !Number.isFinite(input.timeout)))
               )
                 throw new Error('The workspace command or timeout is invalid.');
+              /*
+               * An owner rule that asks before a command is decided before the command runs. With no
+               * such rule this returns nothing and the call runs exactly as it did before the rule
+               * could reach a command at all.
+               */
+              const asked = await dependencies.commandAsk?.({
+                command: input.command,
+                directory: cwd,
+                turnId: context.turnId,
+              });
+              if (asked?.refusal) throw new Error(asked.refusal);
               return untilAborted(run(signal), signal);
             },
             { ...options, execution: source },
@@ -1467,6 +1520,13 @@ export function createAgentRuntime(dependencies: {
                 assertActive();
                 if (browserTools.has(name)) await take();
                 assertActive();
+                /*
+                 * The mute tools are gated here, where they are built, and not in the provider:
+                 * which tools are gated is not the provider's to decide. A proactive turn keeps its
+                 * own cut - guard offers it five tools, and ask_user is how the observer reaches the
+                 * owner, which the map marks as the owner's.
+                 */
+                if (!context.proactivity) await gateCall(name, params, options?.step);
                 const admitted = deferred || orderedTools.has(name) ? admission() : undefined;
                 const rejected = (card: boolean, message: string) =>
                   name === 'send_message'
@@ -1661,6 +1721,7 @@ export function createAgentRuntime(dependencies: {
           if (memory.note) text = `${withoutSaveClaim(text)}\n\n${memory.note}`;
           const gate = gateFor(context.threadId);
           if (!gate) return text;
+          gate.setRequestedLocale?.(requestedLocaleForReplyLanguage(context.replyLanguage));
           try {
             return gate.check(text, true, true);
           } catch (error) {
@@ -1992,6 +2053,85 @@ export function createAgentRuntime(dependencies: {
         );
         return files.length ? { files, fallback } : undefined;
       };
+      /*
+       * Which of the three turns this is. A turn the owner is in, or one his own schedule started,
+       * has him behind it; an automatic turn with no task behind it does not.
+       */
+      const turnKind =
+        context.turnKind ??
+        (!context.automatic
+          ? 'interactive'
+          : context.taskContext
+            ? 'owner-scheduled'
+            : 'initiative');
+      /*
+       * One verdict per step, shared by every call in it: the question is asked once, and no call
+       * starts before the answer covers the whole batch. The provider hands in the calls its
+       * assistant message asked for, so the verdict exists before the first of them runs.
+       */
+      const steps = new WeakMap<readonly BatchCall[], Promise<string | undefined>>();
+      const stepRefusal = (calls: readonly BatchCall[]) => {
+        const known = steps.get(calls);
+        if (known) return known;
+        const pending = stepApproval({
+          calls,
+          turnKind,
+          approvals: dependencies.approvals,
+          turnId: context.turnId,
+        });
+        steps.set(calls, pending);
+        return pending;
+      };
+      /*
+       * The one gate, for every call a turn makes. A turn with nobody in it may only read or write
+       * inside its own scope; anything that reaches outside needs an approval bound to this action
+       * and this target, and is refused before its implementation runs. The tools the provider wraps
+       * and the mute tools built in this file both come through here, so no group is gated by
+       * accident of where the provider happens to call runTool.
+       */
+      const gateCall = async (
+        name: string,
+        params: unknown,
+        step?: readonly BatchCall[],
+      ): Promise<Approval | undefined> => {
+        const target = targetOf(params);
+        const args = (params ?? {}) as Record<string, unknown>;
+        const refused = step ? await stepRefusal(step) : undefined;
+        const { approval } =
+          !refused && dependencies.approvals
+            ? await approvalFor(dependencies.approvals, {
+                tool: name,
+                turnKind,
+                target,
+                args,
+                turnId: context.turnId,
+              })
+            : { approval: undefined };
+        const gate = refused
+          ? { allow: false as const, reason: refused }
+          : decideToolCall({
+              tool: name,
+              turnKind,
+              target,
+              approval,
+              read: readsOnly(name, params),
+            });
+        if (!gate.allow) {
+          // Kept before the throw, so a refusal is visible after the turn that hit it.
+          await dependencies.pendingCalls
+            ?.recordBlocked?.(context.turnId, {
+              id: randomUUID(),
+              tool: name,
+              kind: kindOfTool(name),
+              target,
+              reason: gate.reason,
+              idempotencyKey: randomUUID(),
+            })
+            .catch(() => {});
+          throw new Error(gate.reason);
+        }
+        return approval;
+      };
       await context.emit('agent_start', 'Main agent', { execution });
       let compactedDuringTurn = false;
       const opening = agent.open({
@@ -2023,53 +2163,12 @@ export function createAgentRuntime(dependencies: {
         timeZone: context.timeZone,
         runTool: async (name, params, run, options) => {
           /*
-           * The one gate: a turn with nobody in it may only read or write inside its own scope.
-           * Anything that reaches outside needs an approval bound to this action and this target,
-           * which this turn does not carry yet, so it is refused before its implementation runs.
+           * The step is decided as a whole before its first call runs: when one call in it needs the
+           * owner's answer, every call in it is refused, including the reads, so the step cannot
+           * partly run before the question.
            */
+          const approval = await gateCall(name, params, options?.step);
           const target = targetOf(params);
-          /*
-           * Which of the three turns this is. A turn the owner is in, or one his own schedule
-           * started, has him behind it; an automatic turn with no task behind it does not.
-           */
-          const turnKind =
-            context.turnKind ??
-            (!context.automatic
-              ? 'interactive'
-              : context.taskContext
-                ? 'owner-scheduled'
-                : 'initiative');
-          const args = (params ?? {}) as Record<string, unknown>;
-          const { approval } = dependencies.approvals
-            ? await approvalFor(dependencies.approvals, {
-                tool: name,
-                turnKind,
-                target,
-                args,
-                turnId: context.turnId,
-              })
-            : { approval: undefined };
-          const gate = decideToolCall({
-            tool: name,
-            turnKind,
-            target,
-            approval,
-            read: readsOnly(name, params),
-          });
-          if (!gate.allow) {
-            // Kept before the throw, so a refusal is visible after the turn that hit it.
-            await dependencies.pendingCalls
-              ?.recordBlocked?.(context.turnId, {
-                id: randomUUID(),
-                tool: name,
-                kind: kindOfTool(name),
-                target,
-                reason: gate.reason,
-                idempotencyKey: randomUUID(),
-              })
-              .catch(() => {});
-            throw new Error(gate.reason);
-          }
           const inner = sandboxTool(execution, workspace.path);
           const store = dependencies.pendingCalls;
           if (!store || options?.nested) {
@@ -2269,10 +2368,14 @@ export function createAgentRuntime(dependencies: {
             modelIncomplete = undefined;
             if (context.taskContext) taskResult = event.text;
             finalText = event.text;
+            writtenText = event.text;
             capStopped ??= event.incomplete;
             answered ||= Boolean(event.text.trim());
             reportTiming();
           }
+          // Counted before the branch below: a turn that does not speak drops its deltas there, and
+          // the words still exist, so the record of a stop has to know about them.
+          if (event.type === 'text_delta') writtenText += event.text;
           if (stopped || !speaks) {
             if (event.type === 'final') {
               logDroppedFinal({
@@ -2285,7 +2388,7 @@ export function createAgentRuntime(dependencies: {
               // answer here, because the turn that owns it may still have an owner to tell.
               if (!stopped) droppedFinal = event.text;
               // A drop nobody can count is a drop nobody knows about: the count goes on the turn.
-              else droppedFinalStopped = event.text.trim().length;
+              else recordDrop(event.text.trim().length);
             }
             return;
           }
@@ -2601,7 +2704,7 @@ export function createAgentRuntime(dependencies: {
        * what did not happen, so a second line saying it again is one turn speaking twice. The
        * admission still rides on the record as kind 'gave-up', which is where it is read from.
        */
-      if (unverifiedClaim?.kind === 'claim' && speaks)
+      if (noticeOwed(unverifiedClaim) && speaks)
         await deliverReply(noToolNotice(), undefined, undefined, undefined, undefined, true).catch(
           () => {},
         );

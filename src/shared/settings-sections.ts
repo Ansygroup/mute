@@ -8,9 +8,9 @@
  * each other so the next section cannot land on one side only.
  */
 export const settingsSections = [
+  { id: 'general', label: 'General', path: '/settings' },
   { id: 'agents', label: 'Agents', path: '/settings/agents' },
   { id: 'skills', label: 'Skills', path: '/settings/skills' },
-  { id: 'general', label: 'General', path: '/settings' },
   { id: 'notifications', label: 'Notifications', path: '/settings/notifications' },
   { id: 'models', label: 'Models', path: '/settings/models' },
   { id: 'voice', label: 'Voice & audio', path: '/settings/voice' },

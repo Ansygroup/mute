@@ -83,14 +83,55 @@ All sessions use the same workspace for the owner's conversation:
 ├── shared/
 └── tasks/
     ├── <task A>/
+    │   ├── task.md
+    │   ├── state.json
+    │   ├── journal.jsonl
+    │   ├── inputs/
+    │   │   └── manifest.json
     │   ├── drafts/
     │   └── outputs/
     └── <task B>/
-        ├── drafts/
-        └── outputs/
+        └── …
 ```
 
-Task folders organize working files. They are not security boundaries. A task can read another task's output by its path. It must not overwrite another task's working files.
+Task folders organize working files. They are not security boundaries: a task can read another task's output by its path, and it must not overwrite another task's working files. Their shape is a contract rather than a convention, and Mute checks it.
+
+## What a task's folder holds
+
+The same six entries every time, so a person who opens a task's folder knows its state in under a minute.
+
+| Path                   | Holds                            |
+| ---------------------- | -------------------------------- |
+| `task.md`              | what the task is                 |
+| `state.json`           | where it has got to              |
+| `journal.jsonl`        | what was tried and what happened |
+| `inputs/manifest.json` | what it was given                |
+| `drafts/`              | work in progress                 |
+| `outputs/`             | what it produced                 |
+
+`task.md` carries the goal, the completion condition and the planned steps. `inputs/manifest.json` names the owner message the task answers and the files it was handed; the files themselves stay where the request points at them, so nothing a task already writes moves.
+
+`state.json` is one line of JSON, so the first thing in it is a verdict rather than prose:
+
+```json
+{
+  "verdict": "waiting",
+  "task": "…",
+  "turn": "…",
+  "written": "2026-12-24T19:02:11.000Z",
+  "build": "0.9.4",
+  "step": "2 of 4",
+  "reason": "needs the accountant address"
+}
+```
+
+The verdict is one of `planned`, `running`, `waiting`, `done`, `failed`, `interrupted`, `cancelled` or `stale`. `planned` is a task whose row exists and whose first turn has not started: it says so, instead of being an empty folder nobody can tell apart from a broken one. Every line names the build that wrote it and the time it was written, so a resumed task can see that the world moved. `journal.jsonl` keeps one such line per transition, up to 200, and `stale` is never written: it is what a reader reports when the file disagrees with the rows, or when it says a turn is running and that turn's process is gone.
+
+`task.md` ends with a **Do not load** list, and it is derived rather than carried by a task field: another task's folder as context (a single named file from it is still readable, as this page says below), anything `inputs/manifest.json` does not list, and the folder's own plumbing. A field would be a product change for a rule that costs nothing to state, and a rule that costs nothing is worth making unconditional. The list bounds what a task loads, not what it may read.
+
+Three ceilings are checked, not just described: `task.md` at 60 lines and 6,000 bytes, `state.json` at 900 bytes and one line, and `task.md` plus `state.json` plus `inputs/manifest.json` at 32,000 bytes, about 8,000 tokens. A brief that runs past them is reported rather than truncated, because a truncated brief is a contract that lies about what the task was. Done is recomputed from what exists: a task is done when `outputs/` holds something or the row carries a result, so a state file that says done with nothing produced fails the check.
+
+Rows stay the source of truth. `tasks` and `turns` own the goal and the execution state; these files are a view of them, written by the server at each transition and never by the model, in the same transaction that moved the row. A turn that was stopped, refused or fenced out never reached that statement, so it cannot write the file either. The task's turn reads the state file at the start instead of relying on the conversation, which is what makes a task that died mid-way, or one resumed a day later, start from where the work actually got to. See [Sandbox and browser](/how-it-works/sandbox-and-browser/) for why the folder is not an isolation boundary.
 
 Each session has its own saved Pi transcript. Owner memory is shared and stays outside the sandbox. Sessions load current memory and task state when they start or continue. The main chat receives reports from other sessions in its conversation context.
 

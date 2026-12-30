@@ -84,7 +84,7 @@ export function speechChunks(text: string): string[] {
   return chunks;
 }
 
-function wavHeader(samples: number): Buffer {
+function wavHeader(samples: number, sampleRate: number = SAMPLE_RATE): Buffer {
   const header = Buffer.alloc(44);
   header.write('RIFF', 0);
   header.writeUInt32LE(36 + samples * 2, 4);
@@ -93,8 +93,8 @@ function wavHeader(samples: number): Buffer {
   header.writeUInt32LE(16, 16);
   header.writeUInt16LE(1, 20);
   header.writeUInt16LE(1, 22);
-  header.writeUInt32LE(SAMPLE_RATE, 24);
-  header.writeUInt32LE(SAMPLE_RATE * 2, 28);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(sampleRate * 2, 28);
   header.writeUInt16LE(2, 32);
   header.writeUInt16LE(16, 34);
   header.write('data', 36);
@@ -102,14 +102,35 @@ function wavHeader(samples: number): Buffer {
   return header;
 }
 
-/** 24 kHz float samples to a 16-bit mono WAV file. */
-export function toWav(audio: Float32Array): Buffer {
+/** Float samples at a known rate to a 16-bit mono WAV file. */
+export function toWav(audio: Float32Array, sampleRate: number = SAMPLE_RATE): Buffer {
   const pcm = Buffer.alloc(audio.length * 2);
   for (let index = 0; index < audio.length; index += 1) {
     const value = Math.max(-1, Math.min(1, audio[index] ?? 0));
     pcm.writeInt16LE(Math.round(value * 32767), index * 2);
   }
-  return Buffer.concat([wavHeader(audio.length), pcm]);
+  return Buffer.concat([wavHeader(audio.length, sampleRate), pcm]);
+}
+
+/**
+ * Linear resampling, so a voice trained at another rate still speaks in the one format a
+ * reply is joined in. Speech at these rates loses nothing a listener can hear, and the
+ * alternative - two rates in one file - plays one of them at the wrong speed.
+ */
+export function resample(samples: Float32Array, from: number, to: number): Float32Array {
+  if (!(from > 0) || !(to > 0) || !Number.isFinite(from) || !Number.isFinite(to)) return samples;
+  if (from === to) return samples;
+  const length = Math.max(1, Math.round((samples.length * to) / from));
+  const out = new Float32Array(length);
+  const step = from / to;
+  for (let index = 0; index < length; index += 1) {
+    const position = index * step;
+    const before = Math.floor(position);
+    const after = Math.min(before + 1, samples.length - 1);
+    const weight = position - before;
+    out[index] = (samples[before] ?? 0) * (1 - weight) + (samples[after] ?? 0) * weight;
+  }
+  return out;
 }
 
 /** Join WAV files that share a format into one. */

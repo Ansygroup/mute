@@ -804,6 +804,36 @@ export function computerNames(dataRoot) {
   };
 }
 
+// The volume the saved database lives on, named from the container name rather than rebuilt, so the
+// two cannot drift: a mismatch here mounts an empty volume and Mute opens on a fresh database with
+// no error.
+export function postgresVolumeSource(names) {
+  return `${names.postgres}:/var/lib/postgresql/data`;
+}
+
+// The postgres container's own arguments, so a test can read the volume source this call actually
+// mounts rather than a copy of it.
+export function postgresContainerArgs({ names, identity, port, lowMemory }) {
+  return [
+    '--network',
+    computerNetworks(identity).control,
+    '--publish',
+    `127.0.0.1:${process.platform === 'win32' ? port : 54329}:5432`,
+    '--memory',
+    lowMemory ? '256m' : '512m',
+    '--cpus',
+    '1',
+    '--env',
+    'POSTGRES_USER=nod',
+    '--env',
+    'POSTGRES_DB=nod',
+    '--env',
+    'POSTGRES_PASSWORD',
+    '--volume',
+    postgresVolumeSource(names),
+  ];
+}
+
 async function moveComputerDatabase({
   database,
   names,
@@ -824,24 +854,7 @@ async function moveComputerDatabase({
     runDocker,
     names.postgres,
     image('postgres'),
-    [
-      '--network',
-      computerNetworks(identity).control,
-      '--publish',
-      `127.0.0.1:${process.platform === 'win32' ? port : 54329}:5432`,
-      '--memory',
-      lowMemory ? '256m' : '512m',
-      '--cpus',
-      '1',
-      '--env',
-      'POSTGRES_USER=nod',
-      '--env',
-      'POSTGRES_DB=nod',
-      '--env',
-      'POSTGRES_PASSWORD',
-      '--volume',
-      `nod-postgres-${identity}:/var/lib/postgresql/data`,
-    ],
+    postgresContainerArgs({ names, identity, port, lowMemory }),
     { env: { ...dockerEnvironment, POSTGRES_PASSWORD: saved.password } },
   );
   const source = `postgresql://nod:${saved.password}@127.0.0.1:${port}/nod`;

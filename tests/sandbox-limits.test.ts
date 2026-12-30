@@ -90,22 +90,24 @@ test('sandbox limits: a bad second limit is refused before anything runs', { ski
   assert.match(result.stderr, /whole number of seconds/);
 });
 
-test('sandbox limits: a task session carries the limits its tools allow', () => {
+test('sandbox limits: a task session carries the timeout it allows, and no sandbox claim', () => {
+  // The shared container used to be handed MUTE_SANDBOX_NETWORK, MUTE_SANDBOX_PATHS and
+  // MUTE_SANDBOX_SECONDS. Nothing on that path reads them - the only reader is the bwrap fixture
+  // nothing calls - so the environment said a task was confined while the task sat on the compose
+  // network. The names are gone from this path and the timeout, which the runtime does enforce,
+  // stays. A test that asserted the value was written was never a test that anything read it.
   const quiet = taskSandbox(['read_source', 'files']);
-  assert.equal(quiet.environment.MUTE_SANDBOX_NETWORK, '0');
-  assert.equal(quiet.environment.MUTE_SANDBOX_PATHS, undefined);
+  assert.deepEqual(quiet.environment, {});
   assert.equal(quiet.timeoutMs, undefined);
 
   const browsing = taskSandbox(['browser', 'files'], {
     paths: ['tasks/t1/drafts', 'tasks/t1/outputs'],
     seconds: 30,
   });
-  assert.equal(browsing.environment.MUTE_SANDBOX_NETWORK, '1');
-  assert.equal(browsing.environment.MUTE_SANDBOX_PATHS, 'tasks/t1/drafts:tasks/t1/outputs');
-  assert.equal(browsing.environment.MUTE_SANDBOX_SECONDS, '30');
+  assert.deepEqual(browsing.environment, {});
   assert.equal(browsing.timeoutMs, 30_000);
 
-  assert.equal(taskSandbox(undefined).environment.MUTE_SANDBOX_NETWORK, '1');
+  assert.deepEqual(taskSandbox(undefined).environment, {});
   assert.equal(cappedTimeout(600_000, 30_000), 30_000);
   assert.equal(cappedTimeout(1_000, 30_000), 1_000);
   assert.equal(cappedTimeout(undefined, 30_000), 30_000);
