@@ -157,9 +157,15 @@ test('the first screen names which of the four things happened', async () => {
  * runtime's own `Local runtime step.` lines, so a blocked-loop line can be read against what the app
  * was doing when it happened. The preparing path had these; the ready path had nothing, and the
  * blocks that matter are there.
+ *
+ * The wait is on the writer, not on a clock: `step()` awaits `onStep`, so a test that resolves a
+ * promise from inside `onStep` knows the line was written. A sleep here would be racing the write,
+ * which is how these cases came back cancelled on node 22 while passing on 24.
  */
 test('the ready path writes one step line per change of its sentence, in order', async () => {
   const steps = [];
+  let written;
+  const bothWritten = new Promise((resolve) => (written = resolve));
   const lifecycle = createDesktopLifecycle({
     openDatabase: async () => ({}),
     prepareRuntime: async () => ({ environment: {}, computerReady: Promise.resolve() }),
@@ -169,10 +175,13 @@ test('the ready path writes one step line per change of its sentence, in order',
     stopEngine: async () => {},
     onRuntimeStatus: () => {},
     onRuntime: () => {},
-    onStep: (message) => steps.push(message),
+    onStep: (message) => {
+      steps.push(message);
+      if (steps.length === 2) written();
+    },
   });
   await lifecycle.start();
-  await settle();
+  await bothWritten;
   assert.deepEqual(
     steps,
     ['Mute is ready.', 'Your private computer is ready.'],
@@ -182,6 +191,8 @@ test('the ready path writes one step line per change of its sentence, in order',
 
 test('a ready path with nothing pending still writes its one line', async () => {
   const steps = [];
+  let written;
+  const oneWritten = new Promise((resolve) => (written = resolve));
   const lifecycle = createDesktopLifecycle({
     openDatabase: async () => ({}),
     prepareRuntime: async () => ({ environment: {} }),
@@ -191,9 +202,12 @@ test('a ready path with nothing pending still writes its one line', async () => 
     stopEngine: async () => {},
     onRuntimeStatus: () => {},
     onRuntime: () => {},
-    onStep: (message) => steps.push(message),
+    onStep: (message) => {
+      steps.push(message);
+      written();
+    },
   });
   await lifecycle.start();
-  await settle();
+  await oneWritten;
   assert.deepEqual(steps, ['Your private computer is ready.']);
 });

@@ -526,7 +526,9 @@ const lifecycle = createDesktopLifecycle({
    */
   onStep: (message) => {
     const ms = Date.now() - (runtimeReadyAt || Date.now());
-    void writeDiagnostic(`Local runtime step. ${diagnosticFields({ ms, message })}`, {
+    // Returned rather than voided: the lifecycle awaits it, so a caller can wait for the line
+    // instead of racing the write. A failed write still cannot fail the lifecycle.
+    return writeDiagnostic(`Local runtime step. ${diagnosticFields({ ms, message })}`, {
       event: 'runtime_step',
       durationMs: ms,
     }).catch(() => {});

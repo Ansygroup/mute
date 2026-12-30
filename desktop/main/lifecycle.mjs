@@ -64,9 +64,15 @@ export function createDesktopLifecycle({
    * The preparing path already writes those; the ready path wrote nothing, which is exactly where
    * the main-process blocks that matter live.
    */
-  function step(message) {
+  async function step(message) {
     if (closed) return;
-    onStep?.(message);
+    /*
+     * Awaited, not fired and forgotten. The writer touches the profile's log file, so a caller that
+     * wants to read the line has to be able to wait for it - and a test that sleeps instead is
+     * racing the write, which is how three cases in this file came back cancelled on node 22 while
+     * passing on 24.
+     */
+    await onStep?.(message);
   }
 
   function report(value) {
@@ -163,13 +169,13 @@ export function createDesktopLifecycle({
         const arriving =
           'Your private computer is still arriving. Chat works now; files, the workspace and the browser open as soon as it lands.';
         if (prepared.computerReady) {
-          step('Mute is ready.');
+          await step('Mute is ready.');
           report({ phase: 'ready', stage: 'ready', message: 'Mute is ready.' });
           onRuntime?.({ environment: prepared.environment, pending: { message: arriving } });
           prepared.computerReady.then(
-            () => {
+            async () => {
               if (closed) return;
-              step('Your private computer is ready.');
+              await step('Your private computer is ready.');
               report({
                 phase: 'ready',
                 stage: 'ready',
@@ -183,7 +189,7 @@ export function createDesktopLifecycle({
           );
           return prepared;
         }
-        step('Your private computer is ready.');
+        await step('Your private computer is ready.');
         report({ phase: 'ready', stage: 'ready', message: 'Your private computer is ready.' });
         onRuntime?.({ environment: prepared.environment });
         return prepared;
