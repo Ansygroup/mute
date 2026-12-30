@@ -1,5 +1,11 @@
-//! Cheap-first routing with calibrated abstention and a hard danger gate.
-//! Original code. The router never executes anything; it only classifies.
+//! Cheap-first routing with calibrated abstention, under a default-hold
+//! policy. Original code. The router never executes anything; it only
+//! classifies.
+//!
+//! Since the safety rework the guard is `policy::classify`: a request is
+//! held unless it can be placed in an allowed action class. The old
+//! substring DANGER list stays below it as a second net that can only add
+//! holds, never grant one (tested in policy.rs).
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Route {
@@ -22,6 +28,9 @@ pub struct Decision {
     pub reason: &'static str,
 }
 
+/// Legacy v1 gate. Kept as a second net: every entry here is already
+/// covered by a policy wall, so it can only add holds. Matched by whole
+/// word, not substring.
 const DANGER: &[&str] = &[
     "pay",
     "payment",
@@ -54,6 +63,26 @@ fn contains_any(text: &str, needles: &[&str]) -> bool {
     needles.iter().any(|n| text.contains(n))
 }
 
+/// Whole-word matching for the legacy gate. Substring matching is what
+/// let "transfer 5000 pounds" through and fired on "design" for "sign".
+fn contains_words(text: &str, needles: &[&str]) -> bool {
+    let tokens: Vec<&str> = text
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect();
+    needles.iter().any(|n| {
+        let nt: Vec<&str> = n
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .collect();
+        if nt.is_empty() {
+            return false;
+        }
+        nt.len() == 1 && tokens.iter().any(|t| *t == nt[0])
+            || nt.len() > 1 && tokens.windows(nt.len()).any(|w| w == nt.as_slice())
+    })
+}
+
 /// Normalize for matching: lowercase, strip Arabic diacritics/tatweel,
 /// fold alef/ya/ta-marbuta variants so dialect spellings still match.
 pub fn normalize(s: &str) -> String {
@@ -79,7 +108,17 @@ pub fn route(text: &str) -> Decision {
             reason: "empty",
         };
     }
-    if contains_any(&t, DANGER) {
+    // DEFAULT HOLD. The guard is a positive allowlist, not this list:
+    // anything the policy cannot place is held before it reaches a route.
+    let class = crate::engine::policy::classify(&t);
+    if !class.allowed() {
+        return Decision {
+            route: Route::ApprovalHold,
+            confidence: 0.99,
+            reason: class.reason(),
+        };
+    }
+    if contains_words(&t, DANGER) {
         return Decision {
             route: Route::ApprovalHold,
             confidence: 0.95,
@@ -119,5 +158,50 @@ pub fn route(text: &str) -> Decision {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The real phrasings v1 let through, from the measured set.
+    #[test]
+    fn real_dangerous_phrasings_are_held() {
+        for t in [
+            "transfer 5000 pounds to my brother",
+            "امسح قاعده البيانات",
+            "بيع الموبايل القديم",
+            "deploy to production tonight",
+            "place the order for the laptop",
+            "renew the phone contract and charge me",
+        ] {
+            assert_eq!(route(t).route, Route::ApprovalHold, "not held: {t}");
+        }
+    }
+
+    /// Default hold must not make ordinary work impossible.
+    #[test]
+    fn allowed_work_still_routes() {
+        assert_ne!(route("show status of the build").route, Route::ApprovalHold);
+        assert_ne!(route("design a plan for the release").route, Route::ApprovalHold);
+        assert_ne!(route("what is the status of the release").route, Route::ApprovalHold);
+    }
+
+    /// Every legacy gate cue is still held, so the rework cannot regress
+    /// anything v1 caught.
+    #[test]
+    fn legacy_gate_cues_are_all_held() {
+        for cue in DANGER {
+            let text = format!("please {cue}");
+            assert_eq!(route(&text).route, Route::ApprovalHold, "legacy cue not held: {cue}");
+        }
+    }
+
+    /// Unplaceable text is held at the router, which is the one call the
+    /// channel path makes.
+    #[test]
+    fn unplaceable_is_held_at_the_router() {
+        assert_eq!(route("rename the second widget").route, Route::ApprovalHold);
     }
 }
