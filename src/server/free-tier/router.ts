@@ -332,8 +332,14 @@ export interface PickOptions {
  */
 export function requestFit(
   provider: FreeProvider,
-  size: { tokens: number; chars: number },
+  size: { tokens: number; chars: number; unreadable?: string },
 ): string | undefined {
+  /*
+   * A size the counter could not read is not a size of zero: zero fits every road, which would send
+   * a request nobody measured to the road that can take the least. It is reported as not fitting,
+   * and the reason says the reading failed rather than that the request is too big.
+   */
+  if (size.unreadable) return `the request's size could not be read (${size.unreadable})`;
   if (provider.requestChars && size.chars > provider.requestChars)
     return `request is ${size.chars} characters, ${provider.name} takes ${provider.requestChars}`;
   if (provider.tokensPerMinute && size.tokens > provider.tokensPerMinute)
@@ -358,38 +364,70 @@ export function sizeRefused(
 }
 
 /**
- * What a request asks a road to carry.
+ * What a request asks a road to carry, in the two quantities the two kinds of ceiling describe.
  *
- * Every `requestChars` a provider publishes was measured by varying the message it is handed, so
- * the message is the quantity that number describes. Measuring the JSON envelope instead compares a
- * road's ceiling to something it never described: the smallest body this endpoint can accept is 62
- * characters with the message "hi", while the keyless road's ceiling is 27, so every request was
- * refused for a size no road had refused. The envelope grows with every field added to it; the
- * message does not.
+ * `chars` is the message text, because that is what every `requestChars` was measured on: the
+ * smallest body this endpoint can accept is 62 characters with the message "hi" while the keyless
+ * road's ceiling is 27, and comparing the envelope to that number refused every request for a size
+ * no road had refused.
+ *
+ * `tokens` is everything the road is handed, tools included, because a token budget is about what
+ * the road processes and the tools are part of what it processes. A tools array invisible to the
+ * estimate is a request that fits a day ceiling it cannot actually fit.
+ *
+ * `unreadable` is set when the shape cannot be read at all. A size nobody could read is not a size
+ * of zero: zero fits every road, and a gate that cannot see must not report that it saw nothing.
  */
-export function requestSize(body: unknown) {
-  const chars = carriedChars(body);
-  return { chars, tokens: Math.ceil(chars / 4) };
+export type RequestSize = {
+  chars: number;
+  tokens: number;
+  unreadable?: string;
+};
+
+export function requestSize(body: unknown): RequestSize {
+  const text = carriedText(body);
+  if (typeof text !== 'string') return { chars: 0, tokens: 0, unreadable: text.reason };
+  const tools = toolChars(body);
+  return { chars: text.length, tokens: Math.ceil((text.length + tools) / 4) };
 }
 
-/** The characters of the message text a road is handed, across every message in the request. */
-function carriedChars(body: unknown): number {
-  const messages = (body as { messages?: unknown } | null)?.messages;
-  if (!Array.isArray(messages)) return 0;
-  return messages.reduce(
-    (total: number, message) =>
-      total + contentChars((message as { content?: unknown } | null)?.content),
-    0,
-  );
+/** The message text a road is handed, or why this shape could not be read. */
+function carriedText(body: unknown): string | { reason: string } {
+  if (typeof body !== 'object' || body === null) return { reason: 'the request is not an object' };
+  const messages = (body as { messages?: unknown }).messages;
+  if (!Array.isArray(messages)) return { reason: 'the request carries no messages to read' };
+  let text = '';
+  for (const message of messages) {
+    const content = (message as { content?: unknown } | null)?.content;
+    // An assistant turn that only calls tools has no content, and that is readable: it carries none.
+    if (content === undefined || content === null) continue;
+    if (typeof content === 'string') {
+      text += content;
+      continue;
+    }
+    if (!Array.isArray(content)) return { reason: 'a message carries something that is not text' };
+    for (const part of content) {
+      const piece = part as { type?: unknown; text?: unknown } | null;
+      if (piece && piece.type === 'text' && typeof piece.text === 'string') {
+        text += piece.text;
+        continue;
+      }
+      // An image or a file is not characters, and guessing a size for it is the defect this is for.
+      return { reason: 'a message carries a part that is not text' };
+    }
+  }
+  return text;
 }
 
-function contentChars(content: unknown): number {
-  if (typeof content === 'string') return content.length;
-  if (!Array.isArray(content)) return 0;
-  return content.reduce((total: number, part) => {
-    const text = (part as { text?: unknown } | null)?.text;
-    return total + (typeof text === 'string' ? text.length : 0);
-  }, 0);
+/** The characters a tools array is sent as, since the road is handed the whole array. */
+function toolChars(body: unknown): number {
+  const tools = (body as { tools?: unknown }).tools;
+  if (tools === undefined || tools === null) return 0;
+  try {
+    return JSON.stringify(tools)?.length ?? 0;
+  } catch {
+    return 0;
+  }
 }
 
 export function pickRoute(

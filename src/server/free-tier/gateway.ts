@@ -37,6 +37,7 @@ import { noteProviderLimit } from '../../shared/provider-limit.ts';
 import { REQUEST_OVER_BUDGET, fitRequestBody } from '../../shared/request-budget.ts';
 import {
   noKeyForSizeBody,
+  unreadableSizeBody,
   sizeRefusalBody,
   sizeRefusalPhrase,
   sizeRefusalWhileBusyBody,
@@ -998,6 +999,13 @@ export function registerFreeTierGateway(
     // Provider answers 413 and the turn loses its answer. The fit is checked
     // Here, before the call, against the size of the body as it will be sent.
     const size = requestSize(body);
+    /*
+     * A shape the counter cannot read is answered here, before a road is picked: the size of zero it
+     * would otherwise report fits every road, and the one road that can take the least would be sent
+     * a request nobody measured.
+     */
+    if (size.unreadable)
+      return reply.code(503).type('application/json').send(unreadableSizeBody(size.unreadable));
     const tooBig = chain
       .map((provider) => [provider.name, requestFit(provider, size)] as const)
       .filter(([, reason]) => reason);
