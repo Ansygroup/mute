@@ -748,7 +748,9 @@ export async function openBrowser({
           };
         note(
           `the model step offers only the skip, so the walk waits up to ${Math.round(modelWaitBudgetMs / 1000)}s for the free tier to connect${
-            stillSettling ? ' (the runtime is still preparing, so that budget restarts while it does)' : ''
+            stillSettling
+              ? ' (the runtime is still preparing, so that budget restarts while it does)'
+              : ''
           }`,
         );
         const waited = 2_000;
