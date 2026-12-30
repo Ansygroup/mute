@@ -94,7 +94,7 @@
     "remark-parse": "^11.0.0",
     "remark-stringify": "11.0.0",
     "sherpa-onnx-node": "2.0.4",
-    "tar": "8.1.9",
+    "tar": "8.2.1",
     "tldts": "7.5.5",
     "tsx": "^4.23.16",
     "typebox": "1.4.4",
@@ -166,10 +166,10 @@
     "overrides": {
       "@huggingface/transformers>onnxruntime-node": "file:./stubs/empty-onnx-runtime",
       "domutils": "4.1.0",
-      "tar": "8.1.9",
+      "tar": "8.2.1",
       "css-select@5>css-what": "8.1.0",
       "semver@7.8.5": "7.8.6",
-      "minimatch@11.0.9": "11.0.23"
+      "minimatch@11.0.9": "11.0.25"
     }
   }
 }
