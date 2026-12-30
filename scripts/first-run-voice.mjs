@@ -369,14 +369,25 @@ try {
       walk.timedOutWaitingForModelMs
         ? ` model=the step offered only "Continue without a model" and the free tier did not connect within ${walk.timedOutWaitingForModelMs / 60_000} minutes`
         : ''
-    }.`,
+    }${
+      /* What the app said about its model while the walk waited. A run that waited on a phase the
+         app never left and a run whose page never moved both read "the free tier did not connect"
+         until this was printed; the phases are the app's own words, in the order it said them. */
+      walk.modelStates && walk.modelStates.length
+        ? ` modelStates=${JSON.stringify(walk.modelStates)}`
+        : ''
+    }${walk.conclusion ? ` conclusion=${walk.conclusion}` : ''}.`,
   );
   // Positive evidence for whoever reads this run from outside: the workflow cannot see a browser
   // Page, so the moment chat is reached is written where the rest of the evidence lands. A run
   // That never reaches this line leaves no marker, which is the failure the verdict step reports.
   await writeFile(
     join(outDir, `${phase}-reached-chat.txt`),
-    `${new Date().toISOString()} reached the composer after steps=${JSON.stringify(walk.steps)}\n`,
+    `${new Date().toISOString()} reached the composer after steps=${JSON.stringify(walk.steps)}${
+      walk.modelConnectedAfterMs != null
+        ? ` and the app reported a model connected after ${Math.round(walk.modelConnectedAfterMs / 1000)}s`
+        : ' and the app never reported a model connected'
+    }\n`,
   );
   // The frames the walk took, in the order it took them, so the evidence folder can be read as a
   // sequence without opening the job log to find out which screen each file is.
@@ -391,9 +402,45 @@ try {
       .catch(() => false),
   );
   if (phase === 'fresh') {
-    assert.ok(
-      walk.presses.some(({ label }) => /continue without a model/i.test(label)),
-      'Did not exercise the first-run model skip.',
+    /*
+     * This used to assert that the walk pressed "Continue without a model", because on a keyless
+     * first run that skip was the only control the model step offered, so pressing it stood in for
+     * "the app had no model". On current main the free tier connects, and the walk presses Continue
+     * instead, so the assertion failed a run that did exactly what the product promises: run
+     * 52838495715 on 2026-12-30 reached the composer with no key and went red on this line alone.
+     *
+     * What the check actually needs is already asserted above - the app reached chat with no key -
+     * so this records what the run saw rather than demanding one road. Two facts are recorded
+     * separately, because they disagree: run 52838495715's engine log shows pollinations answering
+     * in 814 ms while the app never reported a connection and its exit line said engine=not-ready
+     * with the computer ready. A model that answered and an app that says a model is ready are
+     * different facts; a check that reads only the app's report calls a working app broken, which
+     * is what that run did.
+     */
+    const skipped = walk.presses.some(({ label }) => /continue without a model/i.test(label));
+    const engine = await readFile(join(profile, 'logs', 'engine.log'), 'utf8').catch(() => '');
+    const answered =
+      /\[free-tier\] self-check [^\n]*: ok/.exec(engine)?.[0] ??
+      /\[call\][^\n]*status=ok/.exec(engine)?.[0];
+    const road = [
+      skipped ? 'the walk pressed the keyless skip' : 'the walk was never offered only the skip',
+      walk.modelConnectedAfterMs != null
+        ? `the app reported a model connected after ${Math.round(walk.modelConnectedAfterMs / 1000)}s`
+        : 'the app never reported a model connected',
+      answered
+        ? `a model answered (${answered.trim().slice(0, 160)})`
+        : 'no model call succeeded in the engine log',
+    ].join('; ');
+    console.log(`[fresh] first run reached chat with no key: ${road}`);
+    await writeFile(
+      join(outDir, `${phase}-model-road.txt`),
+      `${new Date().toISOString()} ${road}\n`,
+    );
+    // The engine log is the only record of what the model actually did, and until now it had to be
+    // fished out of the run by hand to answer "did a model answer at all". It is redacted at the
+    // source (`desktop/main/engine-log.mjs`), so it can travel with the rest of the evidence.
+    await copyFile(join(profile, 'logs', 'engine.log'), join(outDir, `${phase}-engine.log`)).catch(
+      () => {},
     );
   }
   // The open phase exists for the launch step, which used to time a window handle and call that
