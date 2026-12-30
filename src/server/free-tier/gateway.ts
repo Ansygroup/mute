@@ -997,7 +997,7 @@ export function registerFreeTierGateway(
     // A request bigger than a provider's own ceiling is never sent to it: the
     // Provider answers 413 and the turn loses its answer. The fit is checked
     // Here, before the call, against the size of the body as it will be sent.
-    const size = requestSize(raw);
+    const size = requestSize(body);
     const tooBig = chain
       .map((provider) => [provider.name, requestFit(provider, size)] as const)
       .filter(([, reason]) => reason);

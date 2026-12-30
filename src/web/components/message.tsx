@@ -1,3 +1,4 @@
+import type { ResolutionOutcome } from '../../shared/approval-resolution.ts';
 import {
   lazy,
   memo,
@@ -409,7 +410,7 @@ export const MessageBubble = memo(function MessageBubble({
   answersDisabled?: boolean;
   onApprove?(approved: boolean, label: string): Promise<boolean | 'unavailable'>;
   /** What the owner found on an action Mute could not confirm; it records the fact, not a yes. */
-  onResolve?(outcome: 'ran' | 'did_not_run'): Promise<boolean>;
+  onResolve?(outcome: ResolutionOutcome): Promise<boolean>;
   onStopTask?(): Promise<void>;
   taskStopped?: boolean;
   codeRequest?: boolean;
