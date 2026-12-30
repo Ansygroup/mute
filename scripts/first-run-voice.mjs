@@ -368,6 +368,13 @@ try {
             walk.note ? ` (${walk.note})` : ''
           }`
         : ''
+    }${
+      /* What the app said about its model while the walk waited. A run that waited on a phase the
+         app never left and a run whose page never moved both read "the free tier did not connect"
+         until this was printed; the phases are the app's own words, in the order it said them. */
+      walk.modelStates && walk.modelStates.length
+        ? ` modelStates=${JSON.stringify(walk.modelStates)}`
+        : ''
     }${walk.conclusion ? ` conclusion=${walk.conclusion}` : ''}.`,
   );
   // Positive evidence for whoever reads this run from outside: the workflow cannot see a browser
@@ -375,7 +382,11 @@ try {
   // That never reaches this line leaves no marker, which is the failure the verdict step reports.
   await writeFile(
     join(outDir, `${phase}-reached-chat.txt`),
-    `${new Date().toISOString()} reached the composer after steps=${JSON.stringify(walk.steps)}\n`,
+    `${new Date().toISOString()} reached the composer after steps=${JSON.stringify(walk.steps)}${
+      walk.modelConnectedAfterMs != null
+        ? ` and the app reported a model connected after ${Math.round(walk.modelConnectedAfterMs / 1000)}s`
+        : ' and the app never reported a model connected'
+    }\n`,
   );
   // The frames the walk took, in the order it took them, so the evidence folder can be read as a
   // sequence without opening the job log to find out which screen each file is.
