@@ -12,8 +12,25 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
+/*
+ * A reader with no root is not a quiet reader, it is a blind one: readdirSync(undefined) throws, the
+ * throw is swallowed by the walk below, and the caller is told the app wrote nothing. That is how a
+ * capture run came to report "the app never logged Local runtime prepared." against an app whose own
+ * record said ready - the check was reading a path that did not exist and blaming the app for it.
+ * A missing root is a fault in the caller, so it is raised where it is made rather than reported as
+ * evidence about the app.
+ */
+function requireRoot(root) {
+  if (typeof root !== 'string' || !root.trim())
+    throw new Error(
+      'appLogFiles/appLogText need the app data directory: a reader with no root reports silence for every app.',
+    );
+  return root;
+}
+
 /** Every `.log` under the app's data folder, whatever path the app picked for itself. */
 export function appLogFiles(root, depth = 4) {
+  requireRoot(root);
   const files = [];
   const walk = (dir, level) => {
     if (level > depth) return;
@@ -35,6 +52,7 @@ export function appLogFiles(root, depth = 4) {
 
 /** Every line the app logged, joined, newest last. */
 export function appLogText(root, { limitBytes = 4_000_000 } = {}) {
+  requireRoot(root);
   let text = '';
   for (const file of appLogFiles(root)) {
     try {

@@ -6,7 +6,7 @@ import test from 'node:test';
 // @ts-expect-error plain .mjs with no declarations
 import { rotatedStartupLog } from '../desktop/main/startup-log.mjs';
 // @ts-expect-error plain .mjs with no declarations
-import { appRecord } from '../scripts/lib/app-logs.mjs';
+import { appLogFiles, appLogText, appRecord } from '../scripts/lib/app-logs.mjs';
 // @ts-expect-error plain .mjs with no declarations
 import * as oneClock from '../scripts/lib/one-clock.mjs';
 
@@ -98,4 +98,24 @@ test('the app stamps and its own millisecond field are read, not invented', () =
   assert.equal(oneClock.appDurationMs(line), 98512);
   assert.equal(oneClock.appMark('no stamp here'), null);
   assert.equal(oneClock.appDurationMs('no field here'), null);
+});
+
+test('a reader with no root is a fault, not evidence that the app said nothing', () => {
+  // The capture runs reported "the app never logged Local runtime prepared." against an app whose own
+  // record said phase=ready: the harness called appLogText() with no root, readdirSync(undefined)
+  // threw, the throw was swallowed, and the check blamed the app for the silence it had invented.
+  assert.throws(() => appLogText(), /need the app data directory/);
+  assert.throws(() => appLogFiles(''), /need the app data directory/);
+  assert.throws(() => appLogFiles(undefined), /need the app data directory/);
+  // The one caller that may have no root is appRecord, which reports "none" rather than reading.
+  assert.match(appRecord({ stderr: '', root: '' }), /app record: none/);
+});
+
+test('the reader finds the log wherever the app put it under its data folder', () => {
+  const root = profile();
+  const nested = join(root, 'profiles', 'local', 'logs');
+  mkdirSync(nested, { recursive: true });
+  writeFileSync(join(nested, 'startup.log'), '2026-12-30T10:00:00.000Z Local runtime prepared.\n');
+  assert.equal(appLogFiles(root).length, 1);
+  assert.match(appLogText(root), /Local runtime prepared\./);
 });
