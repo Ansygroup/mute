@@ -36,10 +36,18 @@ export async function planRestarts(options: {
      * the phase's answer. That is why the filter is on `status='running'` and not on `<>'succeeded'`.
      */
     `SELECT u.id,u.thread_id,u.restart_resumes,u.answered_at IS NOT NULL AS answered,
-       (u.outside_action_at IS NOT NULL OR EXISTS (
-         SELECT 1 FROM approvals a WHERE a.owner_id=u.owner_id
-           AND a.status IN ('confirmed','executing','uncertain','completed')
-           AND (a.turn_id=u.id OR a.execution_turn_id=u.id))) AS outside_action
+       CASE
+         WHEN u.outside_action_at IS NOT NULL THEN 'unknown'
+         WHEN EXISTS (
+           SELECT 1 FROM approvals a WHERE a.owner_id=u.owner_id
+             AND a.status IN ('confirmed','executing','uncertain')
+             AND (a.turn_id=u.id OR a.execution_turn_id=u.id)) THEN 'unknown'
+         WHEN EXISTS (
+           SELECT 1 FROM approvals a WHERE a.owner_id=u.owner_id
+             AND (a.status='completed' OR (a.status='resolved' AND COALESCE(a.resolved_outcome,'')<>'did_not_run'))
+             AND (a.turn_id=u.id OR a.execution_turn_id=u.id)) THEN 'ran'
+         ELSE 'none'
+       END AS outside_action
      FROM turns u WHERE u.owner_id=$1 AND u.status='running' ORDER BY u.created_at,u.id`,
     [options.ownerId],
   );
