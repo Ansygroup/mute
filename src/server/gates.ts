@@ -40,7 +40,12 @@ const moneyActions = Object.freeze([
 ]);
 
 const moneyWords = Object.freeze([
-  /\b(pay|pays|paying|payment|payments|checkout|check out|purchase|purchasing|buy|buy now|order now|place order|place your order|complete order|subscribe|subscription|upgrade plan|donate|tip|top up|top-up|wire|transfer|send money|withdraw|refund|billing)\b/i,
+  // The words a person uses for moving money, not only the ones the first incident named. A
+  // gate whose job is "this moves money" that does not know `charge` or `settle` is a list with a
+  // hole in it, and the hole is invisible until the action that falls through it runs. Erring
+  // towards a false positive is deliberate: an unnecessary approval prompt costs a yes, a missed
+  // one costs money.
+  /\b(pay|pays|paying|payment|payments|checkout|check out|purchase|purchasing|buy|buy now|order now|place order|place your order|complete order|subscribe|subscription|upgrade plan|donate|tip|top up|top-up|topup|wire|transfer|send money|withdraw|withdrawing|withdrawal|refund|billing|charge|charges|charged|charging|settle|settles|settled|settlement|debit|debits|invoice|invoices)\b/i,
   /\b(card number|cardnumber|cc-number|cc-csc|cvc|cvv|csc|security code|securitycode|expiry|expiration|iban|swift|bic|sort code|routing number)\b/i,
   /(دفع|ادفع|الدفع|شراء|اشتر|اشتري|سداد|تحويل|اشتراك|بطاقة|الفاتورة)/u,
 ]);
