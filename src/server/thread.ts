@@ -98,6 +98,11 @@ import {
   logDroppedFinalAtWriter,
   recordsSilentRun,
 } from '../shared/final-drop.ts';
+import {
+  interruptedOutside,
+  type OutsideAction,
+  type OutsideDone,
+} from '../shared/failure-text.ts';
 import { defaultPreferences, isQuietTime } from './preferences.ts';
 import { formattingLocale, timeZoneRegion } from '../shared/date-locale.ts';
 import { initiativeEnabled } from './initiative-slice.ts';
@@ -458,7 +463,12 @@ export interface ThreadDependencies {
   present?: (
     threadId: string,
     input:
-      | { kind: 'interrupted'; work?: string; outsideAction: boolean }
+      | {
+          kind: 'interrupted';
+          work?: string;
+          outsideAction: OutsideAction;
+          outsideDone?: OutsideDone;
+        }
       | { kind: 'failed'; error: string; next?: string; work?: string },
     signal?: AbortSignal,
     turnId?: string,
@@ -2328,7 +2338,8 @@ async function failTurn(
         task_id: string | null;
         work: string | null;
         latest_user_message_id: string | null;
-        outside_action: boolean;
+        outside_action: 'none' | 'ran' | 'unknown';
+        outside_done: { action?: string; outcome?: string | null; note?: string | null } | null;
         handed_off: boolean;
       }>(
         `${turnChainSql()}, origin AS (
@@ -2343,9 +2354,23 @@ async function failTurn(
               OR (author.created_at,author.id)<(SELECT created_at,id FROM origin)
               OR (author.id IS NULL AND m.created_at<(SELECT created_at FROM origin)))
           ORDER BY m.created_at DESC,m.id DESC LIMIT 1) AS latest_user_message_id
-         ,(EXISTS (SELECT 1 FROM turns x JOIN chain c ON c.id=x.id WHERE x.outside_action_at IS NOT NULL)
-           OR EXISTS (SELECT 1 FROM approvals a JOIN chain c ON c.id IN (a.turn_id,a.execution_turn_id)
-             WHERE a.owner_id=u.owner_id AND a.status IN ('executing','uncertain','completed'))) AS outside_action
+         ,CASE
+           WHEN EXISTS (SELECT 1 FROM turns x JOIN chain c ON c.id=x.id WHERE x.outside_action_at IS NOT NULL)
+             THEN 'unknown'
+           WHEN EXISTS (SELECT 1 FROM approvals a JOIN chain c ON c.id IN (a.turn_id,a.execution_turn_id)
+             WHERE a.owner_id=u.owner_id AND a.status IN ('confirmed','executing','uncertain'))
+             THEN 'unknown'
+           WHEN EXISTS (SELECT 1 FROM approvals a JOIN chain c ON c.id IN (a.turn_id,a.execution_turn_id)
+             WHERE a.owner_id=u.owner_id AND (a.status='completed'
+               OR (a.status='resolved' AND COALESCE(a.resolved_outcome,'')<>'did_not_run')))
+             THEN 'ran'
+           ELSE 'none'
+         END AS outside_action
+         ,(SELECT jsonb_build_object('action',a.action,'outcome',a.resolved_outcome,'note',a.resolved_note)
+           FROM approvals a JOIN chain c ON c.id IN (a.turn_id,a.execution_turn_id)
+           WHERE a.owner_id=u.owner_id AND (a.status='completed'
+             OR (a.status='resolved' AND COALESCE(a.resolved_outcome,'')<>'did_not_run'))
+           ORDER BY a.created_at DESC LIMIT 1) AS outside_done
          ,(to_jsonb(u)->>'task_id' IS NULL
            AND EXISTS (SELECT 1 FROM messages m JOIN chain c ON c.id=m.turn_id WHERE m.owner_id=$2 AND m.role='user')
            AND NOT EXISTS (SELECT 1 FROM messages m JOIN chain c ON c.id=m.turn_id
@@ -2395,7 +2420,12 @@ async function failTurn(
     : await present?.(
         turn.thread_id,
         error === interrupted
-          ? { kind: 'interrupted', outsideAction: turn.outside_action, ...(work ? { work } : {}) }
+          ? {
+              kind: 'interrupted',
+              outsideAction: turn.outside_action,
+              ...(turn.outside_done ? { outsideDone: turn.outside_done } : {}),
+              ...(work ? { work } : {}),
+            }
           : { kind: 'failed', error, ...(next ? { next } : {}), ...(work ? { work } : {}) },
         undefined,
         turnId,
@@ -2404,7 +2434,7 @@ async function failTurn(
     typeof presented === 'string' && presented.trim()
       ? presented
       : error === interrupted
-        ? `I was interrupted before I finished${work ? ` “${work}”` : ''}. ${turn.outside_action ? 'Something I started outside Mute may not have finished, so check it before you ask me to continue.' : 'Nothing was sent, submitted or deleted since your last message. Reply to continue.'}`
+        ? `I was interrupted before I finished${work ? ` “${work}”` : ''}. ${interruptedOutside(turn.outside_action, turn.outside_done)}`
         : `I couldn't finish ${work ? `“${work}”` : 'this'}. ${error}${next && (work || failure !== 'offline') ? ` ${next}` : ''}`;
   const message =
     failure === 'model'
