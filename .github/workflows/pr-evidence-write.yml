@@ -1,0 +1,57 @@
+name: pr-evidence-write
+
+# The two evidence lines on a Dependabot pull request, written from that pull request's own runs.
+#
+# Dependabot rebuilds the body from its template every time it force-pushes the branch, so a line
+# pasted there by hand is gone at the next rebase: #1620 and #1622 lost every hand-written line at
+# 15:22 on 28 December, and #1618 - a branch the bot does not own - kept its body through its
+# merge. What survives a rebase is a line a run writes, because the run runs again after it.
+#
+# `pull_request_target`, not `pull_request`, for one reason: on a pull request from Dependabot the
+# `pull_request` token is read-only, and writing the body is the whole job. Nothing here runs the
+# pull request's code - the workflow file and the script are read from the base branch, and the
+# only other input is the API's answers. It reports no check on the pull request's head either,
+# because a run from this event belongs to the base ref; the lines it writes are what the `gates`
+# check reads.
+#
+# The cost is one runner holding nothing but a poll, once per Dependabot push, for as long as the
+# required checks take: about eight minutes on #1653. The alternative - a `workflow_run` on the
+# checks finishing - starts a second workflow on every push to main and every pull request, which
+# is the count this repository is already complaining about.
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions:
+  contents: read
+  pull-requests: write
+  checks: read
+  actions: write
+
+# A newer event on the same pull request supersedes the older one: a run still waiting on the
+# checks of a sha that has moved on has nothing left to say.
+concurrency:
+  group: pr-evidence-write-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  write:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - name: Write the two lines from the head's own runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/pr-evidence-body.mjs
