@@ -504,11 +504,20 @@ test('an initiative turn refuses an owner call and does not park on it', async (
     undefined,
     'a turn nobody is in must not wait for an owner who is not there',
   );
-  assert.match(toolResults()[0] ?? '', /reaches outside the turn/);
+  /*
+   * The refusal reaches the model as the tool result of the second request: index 0 is the opening
+   * prompt, which has no tool results by construction, so reading it there is how a case goes red
+   * on its own indexing rather than on the sentence. The step's own words are the sentence here,
+   * because a batched call is refused before any of the step runs.
+   */
+  const refusal = toolResults()[1] ?? '';
+  assert.notEqual(refusal, '', 'a refusal with no reason is worse than one with the wrong reason');
+  assert.match(refusal, /send_message/);
+  assert.match(refusal, /asks the owner|reaches outside the turn/);
 });
 
 test('a task turn parks on the card instead of dying on the call', async (t) => {
-  const raised: Array<{ action: string; target: string }> = [];
+  const raised: Array<{ action: string; target: string; reason?: string }> = [];
   const { result } = await runScripted(
     t,
     'Export the folder.',
@@ -521,7 +530,7 @@ test('a task turn parks on the card instead of dying on the call', async (t) => 
       irreversible: () => true,
       approvals: {
         grant: async () => null,
-        raise: async (request: { action: string; target: string }) => {
+        raise: async (request: { action: string; target: string; reason?: string }) => {
           raised.push(request);
           return true;
         },
@@ -534,6 +543,13 @@ test('a task turn parks on the card instead of dying on the call', async (t) => 
     1,
     'the card is raised exactly once for the call that stopped the step',
   );
+  /*
+   * A park with an empty card is the same defect as a refusal with an empty reason, wearing the
+   * other outcome: the owner comes back to a question with no sentence in it. The parked path is
+   * asserted for text before it is asserted for shape.
+   */
+  assert.notEqual(raised[0]!.reason ?? '', '', 'a card the owner comes back to has to say why');
+  assert.match(raised[0]!.reason ?? '', /cannot be undone/);
   assert.equal(result.status, 'waiting_user');
   assert.equal(result.waitingFor, 'approval');
 });

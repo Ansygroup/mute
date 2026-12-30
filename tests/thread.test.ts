@@ -12501,6 +12501,14 @@ test(
                 const runtime = createAgentRuntime({
                   workspace: fakeWorkspace(),
                   computer: fakeComputer(),
+                  /*
+                   * This case is about Stop and reset releasing a publication that is blocked
+                   * mid-read, not about the gate: the publication is declared reversible so the send
+                   * runs and the read blocks, which is the state the case needs to exist. What the
+                   * gate does with an undeclared call is pinned in tests/agent-loop.test.ts, where a
+                   * task turn parks on the card instead of dying on the call.
+                   */
+                  irreversible: () => false,
                   agent: {
                     open: async (input) => ({
                       resumed: false,

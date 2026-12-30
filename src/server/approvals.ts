@@ -1048,6 +1048,24 @@ export async function createApprovals(
       approved ? 'confirmed' : 'declined',
       turnId,
     ]);
+    /*
+     * The turn that parked on this card is over the moment the answer arrives, either way. The turn
+     * above carries what happens next, in the same session: a yes continues the work there, a no
+     * ends it there. Nothing resumes the parked turn, and a turn left at `waiting` has no lease to
+     * expire - `finishTurn` clears `lease_expires_at` when it parks one - so it would sit in
+     * `turns.status` and in the analytics outcome for ever. That is the ending this project keeps
+     * finding: work that stops in silence instead of in a sentence.
+     *
+     * The guard is the whole safety: only a turn still at `waiting` is touched, so a turn that has
+     * moved on is not disturbed. Cancelling it does not settle the task it belongs to - `settleTask`
+     * has exactly one caller, on the succeeded path (thread.ts:4431) - so a task whose turn parked
+     * and was answered keeps its own state and carries on in the answer turn.
+     */
+    if (approval.turn_id)
+      await client.query(
+        "UPDATE turns SET status='cancelled',waiting_reason=NULL,finished_at=now() WHERE id=$1 AND owner_id=$2 AND status='waiting'",
+        [approval.turn_id, ownerId],
+      );
     afterCommit(client, () =>
       changed(approved ? 'approved' : 'declined', approval.action, approval.turn_source),
     );
