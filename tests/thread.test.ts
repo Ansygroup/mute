@@ -210,7 +210,6 @@ test(
             ['cancelled', 'queued', 'queued'],
           );
         } finally {
-          await db.pool.query('DELETE FROM turn_events WHERE turn_id=ANY($1::uuid[])', [ids]);
           await db.pool.query('DELETE FROM turns WHERE id=ANY($1::uuid[])', [ids]);
         }
       },
@@ -423,9 +422,6 @@ test(
           2,
         );
       } finally {
-        await db.pool.query('DELETE FROM turn_events WHERE turn_id=ANY($1::uuid[])', [
-          [mine, theirs],
-        ]);
         await db.pool.query('DELETE FROM turns WHERE id=ANY($1::uuid[])', [[mine, theirs]]);
       }
     });
@@ -1525,10 +1521,6 @@ test(
             [owner, otherOwner],
           ]);
           await db.pool.query('DELETE FROM messages WHERE owner_id=$1', [owner]);
-          await db.pool.query(
-            'DELETE FROM turn_events WHERE turn_id IN (SELECT id FROM turns WHERE owner_id=$1)',
-            [owner],
-          );
           await db.pool.query('DELETE FROM turns WHERE owner_id=$1', [owner]);
           await db.pool.query('DELETE FROM threads WHERE id=$1', [conversation]);
         });
@@ -1830,7 +1822,6 @@ test(
             assert.equal(await count(), 3);
           } finally {
             await db.pool.query('DELETE FROM messages WHERE turn_id=$1', [turnId]);
-            await db.pool.query('DELETE FROM turn_events WHERE turn_id=$1', [turnId]);
             await db.pool.query('DELETE FROM turns WHERE id=$1', [turnId]);
             await db.pool.query('DELETE FROM artifacts WHERE id=ANY($1::uuid[])', [
               [image.id, otherImage.id, vector.id],
