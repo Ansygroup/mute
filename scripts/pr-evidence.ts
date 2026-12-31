@@ -47,8 +47,25 @@ function withoutFencedBlocks(body: string): string {
   return kept.join('\n');
 }
 
+/*
+ * The requirement name may be dressed as markdown, because a heading is how a person writes a
+ * section and `## Verification:` is the same evidence as `Verification:`.
+ *
+ * It used to have to start at the beginning of the line, so a body whose evidence was under a
+ * heading was refused for its punctuation. The refusal read as missing evidence, which teaches the
+ * author that the gate is wrong - and a gate people route around is worse than no gate. What is
+ * being asked for is the evidence, not the typography.
+ *
+ * A bullet is still not a heading and is still refused: a list item is a claim about what was done,
+ * and the template does not put these lines in one.
+ */
+const decoration = String.raw`\s*(?:#{1,6}\s+)?(?:\*\*|__)?`;
+
 function valueOf(body: string, key: string): string | null {
-  const match = new RegExp(`^\\s*${key}\\s*:\\s*(.+)$`, 'im').exec(body);
+  const match = new RegExp(
+    `^${decoration}${key}(?:\\*\\*|__)?\\s*:\\s*(?:\\*\\*)?\\s*(.+)$`,
+    'im',
+  ).exec(body);
   return match ? match[1].trim() : null;
 }
 
@@ -73,7 +90,20 @@ function main(): number {
   }
   const missing = missingEvidence(body);
   if (missing.length) {
-    console.error('pr-evidence: this pull request is refused until the body carries:');
+    /*
+     * Say what it wants and where it looked. A refusal that reads as "you did not show evidence"
+     * sends the author looking for a check they already ran; this one sends them to the line.
+     */
+    console.error(
+      'pr-evidence: this pull request is refused until the body carries the lines below.',
+    );
+    console.error(
+      'A heading counts: `Verification: ...`, `## Verification: ...` and `**Verification:** ...` are all read.',
+    );
+    console.error(
+      'They are read outside fenced code blocks only, so an example inside ``` is not evidence.',
+    );
+    console.error('Missing:');
     for (const line of missing) console.error(`  - ${line}`);
     return 1;
   }

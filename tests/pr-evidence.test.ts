@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -75,4 +76,36 @@ test('a bulleted line is refused, because the template says it is', () => {
     '- Verification: `pnpm test` printed `pass 1`.\n' +
     '- Adversarial: the bullet was accepted until this case existed.';
   assert.equal(missingEvidence(body).length, 2);
+});
+
+test('a heading is the same evidence as a bare line, because a heading is how a section is written', () => {
+  const command = '`npm test` printed 9 pass';
+  for (const head of [
+    'Verification: ',
+    '## Verification: ',
+    '### Verification: ',
+    '**Verification:** ',
+  ]) {
+    const body = `${head}${command}\nAdversarial: tried the empty case and it held.`;
+    assert.deepEqual(missingEvidence(body), [], `${head.trim()} should be read as the requirement`);
+  }
+});
+
+test('the refusal names the forms it accepts, so a heading is not read as missing evidence', () => {
+  let stderr = '';
+  assert.throws(
+    () =>
+      execFileSync(process.execPath, ['--experimental-transform-types', 'scripts/pr-evidence.ts'], {
+        env: { ...process.env, PR_BODY: 'A body with no evidence at all.' },
+        encoding: 'utf8',
+        stdio: 'pipe',
+      }),
+    (error: { status?: number; stderr?: string }) => {
+      stderr = error.stderr ?? '';
+      return error.status === 1;
+    },
+    'a body with no evidence is refused',
+  );
+  assert.match(stderr, /## Verification: /, 'the refusal shows the heading form it accepts');
+  assert.match(stderr, /fenced code blocks only/, 'and where it looked');
 });
