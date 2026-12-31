@@ -2104,18 +2104,25 @@ async function finishTurn(
     // did not reach this statement has no folder line either.
     const taskId = updated.rows[0]?.task_id;
     if (taskId) await recordTaskFolder(client, taskId);
-    await insertEvent(
-      client,
-      turnId,
-      status,
-      status === 'succeeded'
-        ? fields.unverifiedClaim
-          ? unconfirmedEvent(fields.unverifiedClaim)
-          : 'Turn finished.'
-        : status === 'waiting'
-          ? 'Waiting for your input.'
-          : (fields.error ?? status),
-    );
+    /*
+     * A give-up already wrote its own row, with its own sentence, before this ran - and it writes
+     * only when the run sent something, so a silent give-up stays one row rather than two. Writing
+     * the status row here as well is what put two `gave_up` rows on one turn, which is the exact
+     * thing that record's own comment says must never happen.
+     */
+    if (status !== 'gave_up')
+      await insertEvent(
+        client,
+        turnId,
+        status,
+        status === 'succeeded'
+          ? fields.unverifiedClaim
+            ? unconfirmedEvent(fields.unverifiedClaim)
+            : 'Turn finished.'
+          : status === 'waiting'
+            ? 'Waiting for your input.'
+            : (fields.error ?? status),
+      );
   }
   return Boolean(updated.rowCount);
 }

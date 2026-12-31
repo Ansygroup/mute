@@ -1043,8 +1043,17 @@ test(
     const turnStatus = async (turnId: string) =>
       (await db.pool.query('SELECT status FROM turns WHERE id=$1', [turnId])).rows[0]?.status as
         string | undefined;
+    /*
+     * A give-up is a settled turn: it finished, it wrote its status, and nothing is running. It was
+     * missing from this list, so every case that waits for a give-up turn to settle waited the full
+     * timeout and failed with "the fixture did not reach the expected state" - which reads like a
+     * broken fixture rather than a status the list had not been told about. The same omission as the
+     * readers that enumerate statuses explicitly, one layer inside the tests.
+     */
     const settled = (turnId: string) => async () =>
-      ['succeeded', 'waiting', 'failed', 'cancelled'].includes((await turnStatus(turnId)) ?? '');
+      ['succeeded', 'waiting', 'failed', 'cancelled', 'gave_up'].includes(
+        (await turnStatus(turnId)) ?? '',
+      );
     const ran = (turnId: string) => runs.find((context) => context.turnId === turnId);
     const settledThread = async () =>
       !(
