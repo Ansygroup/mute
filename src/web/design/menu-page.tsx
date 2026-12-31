@@ -1,11 +1,10 @@
 import { useEffect } from 'react';
 import {
-  Blocks,
-  Folder,
-  Gauge,
-  Lightbulb,
+  CalendarClock,
+  KeyRound,
+  ListChecks,
+  MessageSquare,
   Monitor,
-  Plus,
   Settings,
   type IconComponent,
 } from '../components/icons';
@@ -27,24 +26,14 @@ type Row = {
 };
 
 const ROWS: Row[] = [
-  /* The name and the line under it are his. The destination is a stand-in: the app
-     has no Ideas surface, so this row opens Templates, the closest real one. When
-     Ideas exists, this row moves and the stand-in goes. */
-  { label: 'Ideas', note: 'Things to try', href: '/templates', icon: Lightbulb },
-  /* Same again: his name, no Library surface in the app yet, so Vault stands in. */
-  { label: 'Library', note: 'Files and media', href: '/vault', icon: Folder },
-  { label: 'Connectors', note: 'Apps and services', href: '/apps', icon: Blocks },
-  { label: 'Activity', note: 'Tasks and history', href: '/tasks', icon: Gauge },
-  { label: 'New Space', note: 'Start a space', href: '/', icon: Plus },
-  {
-    label: 'Settings',
-    note: 'Voice, wake, battery',
-    href: '/settings',
-    icon: Settings,
-    current: true,
-  },
+  /* The four places are the four cards on the first screen he approved, in his order and
+     his words. This sheet is that screen's structure, not a menu of the app's own nouns. */
+  { label: 'Chat', note: 'Hand over work', href: '/', icon: MessageSquare },
+  { label: 'Tasks', note: 'Own workspace', href: '/tasks', icon: ListChecks },
+  { label: 'Schedules', note: 'Runs while away', href: '/tasks', icon: CalendarClock },
+  { label: 'Vault', note: 'Keys and logins', href: '/vault', icon: KeyRound },
+  { label: 'Settings', note: 'How Mute runs', href: '/settings', icon: Settings },
 ];
-
 export function MenuPage({
   open,
   onClose,
@@ -76,7 +65,7 @@ export function MenuPage({
         >
           <MuteBack size={20} />
         </button>
-        <h2 className="mute-menu-title">Menu</h2>
+        <h2 className="mute-menu-title">Mute</h2>
         <span className="mute-head-control mute-head-control-static" aria-hidden="true">
           <MuteMenu size={20} />
         </span>
