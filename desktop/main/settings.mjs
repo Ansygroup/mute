@@ -28,6 +28,7 @@ export function setupResource(value) {
         '/Geist-Variable.woff2',
         // The approved first screen's own artwork: the doodle ground and the creature.
         '/mute/ground.png',
+        '/mute/plush.png',
         '/mute/idle.png',
       ].includes(url.pathname)
     )

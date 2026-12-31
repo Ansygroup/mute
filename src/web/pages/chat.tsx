@@ -2502,7 +2502,7 @@ export function Chat({
           </button>
           <div className="mute-head-id">
             <span className="mute-face">
-              <img src="/mute/face.png" alt="" />
+              <img src="/mute/plush.png" alt="" />
               <span className="mute-presence" aria-hidden="true" />
             </span>
             <span className="mute-head-name">Mute</span>
@@ -2515,7 +2515,18 @@ export function Chat({
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen(true)}
           >
-            <MuteMenu size={20} />
+            <svg
+              width={18}
+              height={18}
+              viewBox="0 0 18 18"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.7}
+              strokeLinecap="round"
+            >
+              <path d="M2.5 6.25h13M2.5 11.75h8.5" />
+            </svg>
           </button>
         </header>
         <MenuPage

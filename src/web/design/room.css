@@ -1186,9 +1186,64 @@ html[data-surface='room'] .ob-bubble {
 }
 
 html[data-surface='room'] .ob-chip {
+  position: relative;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 20px 0 14px;
   border: 1px solid rgba(255, 255, 255, 0.11);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.03));
-  backdrop-filter: blur(18px) saturate(140%);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.03));
+  backdrop-filter: blur(22px) saturate(140%);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.16);
+  color: #dfe4ec;
+  font-size: 15px;
+  text-align: left;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease,
+    box-shadow 160ms ease;
+}
+
+/* The mark is drawn, not a native control: a ring that fills with the one violet and takes a
+   tick when the chip is chosen. Nothing here can fall back to a browser checkbox. */
+html[data-surface='room'] .ob-chip .ob-chip-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition:
+    background 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+html[data-surface='room'] .ob-chip[aria-pressed='true'] {
+  border-color: rgba(124, 92, 255, 0.65);
+  background: linear-gradient(180deg, rgba(124, 92, 255, 0.26), rgba(124, 92, 255, 0.12));
+  box-shadow:
+    0 0 0 1px rgba(124, 92, 255, 0.35),
+    0 10px 24px -14px rgba(124, 92, 255, 0.8),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.22);
+  color: #f4f6fa;
+}
+
+html[data-surface='room'] .ob-chip[aria-pressed='true'] .ob-chip-mark {
+  border-color: transparent;
+  background: linear-gradient(180deg, #8062ff, #5f3fe0);
+  box-shadow:
+    0 0 0 1px rgba(163, 145, 255, 0.55),
+    0 0 14px rgba(124, 92, 255, 0.5);
+}
+
+/* The frame's old mark and wordmark are the previous language; the creature is the mark now. */
+html[data-surface='room'] .ob-header .ob-brand {
+  visibility: hidden;
 }
 
 html[data-surface='room'] .ob-chip[aria-pressed='true'] {
@@ -1202,4 +1257,101 @@ html[data-surface='room'] .ob-chip[aria-pressed='true'] {
 html[data-surface='room'] .ob-chip-input {
   border: 1px solid rgba(255, 255, 255, 0.11);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.025));
+}
+
+/* The sequence's speech bubble: the task step draws it through .ob-grow, whose own rule ties on
+   specificity with the glass block above and wins on order. Stated here with the extra class. */
+html[data-surface='room'] .ob .ob-grow > div > .ob-bubble,
+html[data-surface='room'] .ob-task .ob-bubble {
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.035));
+  backdrop-filter: blur(24px) saturate(140%);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.16);
+}
+
+/* ---- Vault: the doors are glass, the icon sits in a glass disc ------------- */
+html[data-surface='room'] .vault-door {
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.028));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 20px 44px -36px rgba(0, 0, 0, 0.95);
+  transition:
+    border-color 160ms ease,
+    background 160ms ease,
+    transform 160ms ease;
+}
+html[data-surface='room'] .vault-door:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.05));
+}
+html[data-surface='room'] .vault-door-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.035));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  color: #cbbcff;
+}
+html[data-surface='room'] .vault-door-text strong {
+  color: var(--ink);
+}
+html[data-surface='room'] .vault-hero-title {
+  letter-spacing: -0.02em;
+}
+
+/* ---- Settings: the rail is a panel, the sections are quieter --------------- */
+html[data-surface='room'] .settings-sidebar {
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+  background: linear-gradient(180deg, rgba(10, 11, 16, 0.72), rgba(6, 7, 12, 0.66));
+}
+html[data-surface='room'] .account-region > h3,
+html[data-surface='room'] .settings-category > h3 {
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+html[data-surface='room'] .account-theme-scene {
+  border-radius: 12px;
+}
+html[data-surface='room'] .settings-nav-item[aria-current='page'] {
+  border: 1px solid rgba(124, 92, 255, 0.5);
+  background: linear-gradient(180deg, rgba(124, 92, 255, 0.3), rgba(124, 92, 255, 0.14));
+  box-shadow:
+    0 0 0 1px rgba(124, 92, 255, 0.25),
+    0 10px 24px -16px rgba(124, 92, 255, 0.9);
+}
+
+/* ---- Chat: the head has room to sit, and the old mark is not in the card --- */
+.chat-page .mute-head {
+  padding-top: 48px;
+}
+.chat-page .model-setup .brand-glyph,
+.chat-page .model-setup > svg {
+  display: none;
+}
+.chat-page .model-setup h2 {
+  max-width: 100%;
+  text-wrap: balance;
+}
+
+/* The desktop drag strip is the window's chrome, not a surface: on the room it is transparent so
+   the ground runs to the top edge and the mark is not cut by a band. */
+html[data-surface='room'] .desktop-toolbar {
+  border-bottom-color: transparent;
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+/* The appearance previews still carried the old rose accent in their little mock cards. */
+html[data-surface='room'] .account-theme-scene b:first-child {
+  background: #d5c8ff;
+}
+html[data-surface='room'] .account-theme-scene.dark b:first-child {
+  background: #4a3a94;
 }

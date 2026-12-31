@@ -765,7 +765,7 @@ export function Brain({ arrived, onNext, onBack, onSkip }: StepProps) {
       <section className="ob-step ob-model">
         <div className="ob-model-stack">
           <div className="ob-welcome-disc" aria-hidden="true">
-            <img src="/mute/idle.png" alt="" draggable={false} />
+            <img src="/mute/plush.png" alt="" draggable={false} />
           </div>
           <p className="ob-welcome-pill">Mute</p>
           <div className="ob-model-panel">
