@@ -13,13 +13,20 @@ import {
 import { flushSync } from 'react-dom';
 import {
   ArrowDown,
+  Camera,
   Check,
   CornerUpLeft,
   LoaderCircle,
   MessageSquareText,
   Mic,
+  Paperclip,
+  Plus,
   Repeat,
 } from '../components/icons';
+import { ConsentSheet } from '../components/consent-sheet';
+import { MuteBack, MuteCamera, MuteMenu, MuteMic, MutePlus } from '../design/mute-icons';
+import { MenuPage } from '../design/menu-page';
+import { BrowserPanel } from '../design/browser-panel';
 import { TraceDrawer } from '../components/trace-drawer';
 import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
 import type {
@@ -922,7 +929,9 @@ export function Chat({
     if (!firstArrival.current || allMessages.length || working) return;
     if (!state.configuration.llmReady) return;
     firstArrival.current = false;
-    setComposerOpen(true);
+    /* The resting composer already shows a field, so an empty thread keeps his shape instead
+       of opening the app's own bar over it. */
+    void setComposerOpen;
     window.setTimeout(() => composer.current?.focus(), 0);
   }, [allMessages.length, working, state.configuration.llmReady]);
   const lastMessage = allMessages.at(-1);
@@ -2448,6 +2457,31 @@ export function Chat({
       if (threadRef.current === stoppedThread) setStopping(false);
     }
   }
+  // The avatar is the chat's presence: it shows what Mute is doing. The sheet has
+  // idle / listening / working / speaking as states of MOTION, not four faces, so
+  // the word beside it carries the state and the sprite carries the presence.
+  const runningTurn = state.turns.some(
+    (turn) => turn.status === 'running' || turn.status === 'queued',
+  );
+  const doing = live[0]?.doing;
+  /* One face, four states, read off what the app is already doing: a turn on a tool is working,
+     a turn thinking is working and says so, a task that wants the person is waiting, and rest is
+     idle. Listening and speaking need the recorder and the voice player, which live inside the
+     composer and the message list, so those two are not wired yet. */
+  const needsYou = Boolean(
+    state.tasks?.some((task) => task.status === 'needs_you'),
+  );
+  const muteState = needsYou
+    ? { sprite: 'waiting', word: 'Waiting for you' }
+    : !runningTurn
+      ? { sprite: 'idle', word: 'Ready' }
+      : doing === 'tool'
+        ? { sprite: 'working', word: 'Working' }
+        : { sprite: 'working', word: 'Thinking' };
+  const muteStep = live[0]?.step ?? live[0]?.title ?? '';
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [browserOpen, setBrowserOpen] = useState(false);
+
   return (
     <PrivateEntryWorkspace key={`${ownerId}.${threadId}`} active={visible}>
       <ArtifactWorkspace
@@ -2456,6 +2490,40 @@ export function Chat({
         aside={tracing && <TraceDrawer changed={state.turns} onClose={() => toggleTrace(false)} />}
       >
         <h1 className="sr-only">Chat</h1>
+        <ConsentSheet />
+        <header className="mute-head">
+          <button
+            type="button"
+            className="mute-head-control mute-head-back"
+            aria-label="Back"
+            onClick={() => window.history.back()}
+          >
+            <MuteBack size={20} />
+          </button>
+          <div className="mute-head-id">
+            <span className="mute-face">
+              <img src="/mute/face.png" alt="" />
+              <span className="mute-presence" aria-hidden="true" />
+            </span>
+            <span className="mute-head-name">Mute</span>
+            <span className="mute-head-word">{muteState.word}</span>
+          </div>
+          <button
+            type="button"
+            className="mute-head-control mute-head-menu"
+            aria-label="Menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(true)}
+          >
+            <MuteMenu size={20} />
+          </button>
+        </header>
+        <MenuPage
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          onOpenBrowser={() => setBrowserOpen(true)}
+        />
+        <BrowserPanel open={browserOpen} onClose={() => setBrowserOpen(false)} />
         <button
           type="button"
           className="work-toggle"
@@ -2583,11 +2651,7 @@ export function Chat({
                 ) : null}
               </div>
             )}
-            {visibleMessages.length === 0 &&
-              !welcoming &&
-              !working &&
-              !sending &&
-              (answerable ? <Welcome /> : modelSetup)}
+            {/* His approved screens carry no welcome surface: an empty thread stays empty. */}
             <div
               className="messages"
               role="log"
@@ -3114,26 +3178,56 @@ export function Chat({
                  the circle inside it. A circle alone on the floor read as a control that had come
                  loose from a field, and an empty surface above it read as a broken one. */
               <div className="composer-resting">
-                <div className="composer-resting-bar" onClick={() => setComposerOpen(true)}>
-                  <span className="composer-resting-placeholder" aria-hidden="true">
-                    Message Mute…
-                  </span>
+                {/* His order, as his screen draws it left to right: plus, field,
+                    camera, then the navy mic. */}
+                <div className="composer-resting-bar">
                   <button
                     type="button"
-                    className="composer-circle"
+                    className="composer-circle composer-add"
+                    aria-label="Add to your message"
+                    onClick={() => setComposerOpen(true)}
+                  >
+                    <MutePlus size={20} />
+                  </button>
+                  <button
+                    type="button"
+                    className="composer-resting-field"
+                    onClick={() => setComposerOpen(true)}
+                  >
+                    <span className="composer-resting-placeholder">Talk or type</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="composer-circle composer-attach"
+                    aria-label="Attach files"
+                    onClick={() => setComposerOpen(true)}
+                  >
+                    <MuteCamera size={20} />
+                  </button>
+                  <button
+                    type="button"
+                    className="composer-circle composer-send"
                     aria-label={canHear ? 'Talk to Mute' : 'Message Mute'}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setComposerOpen(true);
-                    }}
+                    onClick={() => setComposerOpen(true)}
                   >
                     {canHear ? (
-                      <Mic size={20} aria-hidden="true" />
+                      <MuteMic size={20} />
                     ) : (
                       <MessageSquareText size={20} aria-hidden="true" />
                     )}
                   </button>
                 </div>
+              </div>
+            )}
+            {runningTurn && (
+              <div className="mute-strip" role="status">
+                <span className="mute-dot" aria-hidden="true" />
+                <span className="mute-what">{muteState.word}</span>
+                <span>{muteStep}</span>
+                <span className="spacer" />
+                <button type="button" className="mute-stop" onClick={() => void stop()}>
+                  وقّف
+                </button>
               </div>
             )}
             {composerOpen && (

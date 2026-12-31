@@ -1,0 +1,683 @@
+/* The Mute chat surface: the approved dark design, applied to the chat page only.
+   Tokens are the sheet's (bg #05070D, card #171C26, raised #1E2530, text #F5F7FA,
+   muted #8A94A6, presence #3B82F6, userBubble #1D4ED8). The window frame is the
+   band accepted on 30 Dec: rim #0C2264 at 2px, neutral bloom peaking at luma 20,
+   40px sides and top, 30px bottom, falloff (1-x)^0.56. */
+
+.chat-page {
+  --background: #05070d;
+  --canvas: #05070d;
+  --surface: #171c26;
+  --surface-subtle: #171c26;
+  --surface-inset: #1e2530;
+  --surface-overlay: #1e2530;
+  --foreground: #f5f7fa;
+  --text-secondary: #aab3c0;
+  --muted-foreground: #8a94a6;
+  --placeholder: #8a94a6;
+  --border: rgba(245, 247, 250, 0.08);
+  --border-strong: rgba(245, 247, 250, 0.14);
+  --hairline: rgba(245, 247, 250, 0.08);
+  --accent: #2563eb;
+  --accent-soft: rgba(59, 130, 246, 0.16);
+  --primary: #1d4ed8;
+  --primary-hover: #2563eb;
+  --chat-sent: #1d4ed8;
+  --chat-sent-foreground: #fff;
+  --hover: rgba(245, 247, 250, 0.06);
+  --control: rgba(245, 247, 250, 0.08);
+  --control-hover: rgba(245, 247, 250, 0.12);
+  --input-background: #171c26;
+  --ring: #3b82f6;
+  --focus-border: rgba(59, 130, 246, 0.55);
+  --focus-halo: 0 0 0 4px rgba(29, 78, 216, 0.18);
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/* The marks are his, and they belong to the menu, not to the chat. His approved
+   screens settle it: the chat cell is a plain dark ground with no marks anywhere
+   on it (measured, not eyeballed), while the menu and the pages behind it carry
+   them. APPROVED-CHAT.md says the same in words - "clean plain dark background, no
+   doodle pattern". So this layer stays OFF on the chat and ON in .mute-menu below.
+   Do not move it either way without his screens: putting it back on the chat
+   contradicts the approval, and taking it off the menu drops a surface he drew. */
+.chat-page::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  /* background-image: url('/mute/doodle.png'); */
+  background-image: none;
+  background-size: 1440px 900px;
+  background-position: center;
+  background-repeat: repeat;
+  opacity: 0.055;
+}
+
+/* No edge band, no rim, no gutters. He said the strips down the left and right
+   carry nothing, and the set agrees: the navy smoke frame is the surface OUTSIDE
+   the app, after it has taken a task, and this page is inside it. So the ground
+   runs edge to edge like his screen, and the app's own room is off below. If a
+   window treatment is ever wanted it is the outside surface, and it needs his
+   frame rather than a drawn strip. */
+
+/* Composer, rebuilt as the four separate elements the sheet draws: plus, field,
+   camera, navy mic, 10px apart. The app has no camera action, so the third slot
+   stays empty until it has one. */
+.chat-page .composer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.chat-page .composer:focus-within {
+  border: 0;
+  box-shadow: none;
+}
+.chat-page .composer-editor,
+.chat-page .composer .tiptap,
+.chat-page .composer .ProseMirror {
+  min-height: 44px;
+}
+.chat-page .composer {
+  --field-bg: #171c26;
+}
+.chat-page .composer > .composer-editor,
+.chat-page .composer > .tiptap {
+  order: 2;
+  flex: 1;
+  padding: 11px 16px;
+  border-radius: 24px;
+  background: #171c26;
+}
+.chat-page .composer-tools {
+  display: contents;
+}
+.chat-page .composer-left {
+  order: 1;
+  gap: 10px;
+}
+.chat-page .composer-right {
+  order: 3;
+  gap: 10px;
+}
+.chat-page .composer-left .button,
+.chat-page .composer-right .button {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #171c26;
+  color: #aab3c0;
+}
+.chat-page .composer-right .button[type='submit'],
+.chat-page .composer-right .button.primary {
+  background: #1d4ed8;
+  color: #fff;
+}
+
+/* The composer at rest, to the sheet: a plus circle at the start, the field, a camera,
+   then the send circle in the accent. 40px circles, 10px gaps, one 44px field. */
+.chat-page .composer-resting {
+  padding: 0 0 10px;
+}
+.chat-page .composer-resting-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  cursor: default;
+}
+.chat-page .composer-resting-bar .composer-circle {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #171c26;
+  color: #aab3c0;
+  box-shadow: none;
+  flex: none;
+}
+.chat-page .composer-resting-bar .composer-circle:hover {
+  background: #1e2530;
+}
+.chat-page .composer-resting-bar .composer-send {
+  background: #1d4ed8;
+  color: #f5f7fa;
+}
+.chat-page .composer-resting-bar .composer-send:hover {
+  background: #2a5ae0;
+}
+.chat-page .composer-resting-field {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 24px;
+  background: #171c26;
+  text-align: start;
+  cursor: text;
+}
+.chat-page .composer-resting-field:hover {
+  background: #1e2530;
+}
+.chat-page .composer-resting-placeholder {
+  color: #8a94a6;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.chat-page .messages {
+  padding-top: 96px;
+}
+
+/* The shell is his panel, not the app's old shell: no rail, no Work pill, no
+   connection notice, no day divider. What the rail carried is not in this design,
+   so it is not here - it waits rather than getting a surface of its own. */
+.app-shell:has(.chat-page) .sidebar {
+  display: none;
+}
+.app-shell:has(.chat-page) .connection-notice {
+  display: none;
+}
+.chat-page .work-toggle,
+.chat-page .day-divider,
+.chat-page .unread-divider {
+  display: none;
+}
+/* The app's ambient room is not his ground. It paints a horizon line across the
+   composition at 70.5% and a glow at the top; his ground is flat, with the marks
+   over it. Off on this surface, so the page's own #05070D shows. */
+body:has(.chat-page) .room-ground {
+  display: none;
+}
+
+/* The header, as his screen draws it: back at the left, the face in the centre
+   with the presence dot on its lower right and the name and status stacked under
+   it, and the menu at the right. No title and no name beside the face - his screen
+   puts the name under the face, not in the row. */
+.chat-page .mute-head {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 41;
+  display: grid;
+  grid-template-columns: 40px 1fr 40px;
+  align-items: start;
+  justify-items: center;
+  padding: 12px 24px 0;
+  pointer-events: none;
+}
+.chat-page .mute-head-control {
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(245, 247, 250, 0.06);
+  color: #f5f7fa;
+  cursor: pointer;
+}
+.chat-page .mute-head-control:hover {
+  background: rgba(245, 247, 250, 0.12);
+}
+.chat-page .mute-head-back {
+  justify-self: start;
+}
+.chat-page .mute-head-menu {
+  justify-self: end;
+}
+.chat-page .mute-head-id {
+  display: grid;
+  justify-items: center;
+  gap: 0;
+}
+.chat-page .mute-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #ffffff;
+  overflow: visible;
+}
+.chat-page .mute-face img {
+  display: block;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.chat-page .mute-presence {
+  position: absolute;
+  right: -1px;
+  bottom: 1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #3b82f6;
+  box-shadow: 0 0 0 2px #05070d;
+}
+.chat-page .mute-head-name {
+  margin-top: 6px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #f5f7fa;
+}
+.chat-page .mute-head-word {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.2;
+  color: #8a94a6;
+}
+
+/* A time under each bubble, not a divider over the day. */
+.chat-page .message-bubble {
+  position: relative;
+  overflow: visible;
+}
+.chat-page .message {
+  margin-bottom: 18px;
+}
+/* The meta row: name and time under the bubble, name at the outer edge, as his
+   approved chat spec draws it ("Mute" + time on the left, time + "You" on the right).
+   No ticks: the app records no delivery or read state, so none is drawn. */
+.chat-page .message .message-meta {
+  position: absolute;
+  top: 100%;
+  left: 2px;
+  margin-top: 5px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  direction: ltr;
+  font-size: 11px;
+  line-height: 1.2;
+  color: #5f6a7d;
+  white-space: nowrap;
+}
+.chat-page .message-user .message-meta {
+  left: auto;
+  right: 2px;
+}
+.chat-page .message .message-meta .message-time {
+  position: static;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 11px;
+  line-height: 1.2;
+  color: inherit;
+  opacity: 1;
+  pointer-events: auto;
+}
+.chat-page .mute-ticks {
+  align-self: center;
+  color: #2563eb;
+}
+.chat-page .message-name {
+  color: #8a94a6;
+  font-weight: 500;
+}
+.chat-page .message-actions {
+  display: none;
+}
+
+/* The strip: what it is doing, in words, beside the queue and stop controls. */
+.mute-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 0 4px;
+  font-size: 13px;
+  color: #aab3c0;
+}
+.mute-strip .mute-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #3b82f6;
+  flex: none;
+}
+.mute-strip .mute-what {
+  color: #f5f7fa;
+}
+.mute-strip .spacer {
+  flex: 1;
+}
+.mute-strip .mute-stop {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(245, 247, 250, 0.16);
+  background: none;
+  color: #f5f7fa;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+/* S2, the consent panel: the ask over the conversation, with the default for the
+   unknown visible above the buttons and changeable in place. */
+.consent-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.consent-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 7, 13, 0.74);
+  backdrop-filter: blur(2px);
+}
+.consent-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto 30px;
+  padding: 12px 28px 22px;
+  border-radius: 24px;
+  background: #171c26;
+  box-shadow: 0 -1px 0 rgba(245, 247, 250, 0.06) inset, 0 24px 60px rgba(0, 0, 0, 0.55);
+  color: #f5f7fa;
+}
+.consent-handle {
+  display: block;
+  width: 44px;
+  height: 4px;
+  margin: 0 auto 14px;
+  border-radius: 2px;
+  background: rgba(245, 247, 250, 0.22);
+}
+.consent-title {
+  margin: 0 0 6px;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.consent-reason {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: #aab3c0;
+}
+.consent-consequence {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #f5f7fa;
+}
+.consent-outcomes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.consent-outcome {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #1e2530;
+}
+.consent-outcome p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #aab3c0;
+}
+.consent-outcome-when {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #8a94a6;
+}
+.consent-unknown {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  background: rgba(59, 130, 246, 0.07);
+  margin-bottom: 16px;
+}
+.consent-unknown-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.consent-unknown-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f5f7fa;
+}
+.consent-unknown-value {
+  font-size: 13px;
+  color: #93b4f7;
+}
+.consent-modes {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0 8px;
+}
+.consent-mode {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(245, 247, 250, 0.14);
+  background: none;
+  color: #aab3c0;
+  font-size: 13px;
+  cursor: pointer;
+}
+.consent-mode.is-on {
+  border-color: rgba(59, 130, 246, 0.6);
+  background: rgba(59, 130, 246, 0.18);
+  color: #f5f7fa;
+}
+.consent-unknown-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #8a94a6;
+}
+.consent-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+.consent-error {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: #f5a3a3;
+}
+
+/* The menu page: his separate full page behind the hamburger. His ground, his
+   marks, his six rows in his order, Settings carrying the filled navy card. */
+.mute-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 12px 24px 32px;
+  background: #05070d;
+  color: #f5f7fa;
+  overflow: auto;
+}
+.mute-menu::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: url('/mute/doodle.png');
+  background-size: 1440px 900px;
+  background-position: center;
+  background-repeat: repeat;
+  /* 0.10, derived, not chosen by eye. His marks read about +25 luminance over their
+     ground in his lossless menu mock (eq-02-menu, the band between the Settings card
+     and the Mute block: ground p50 0, marks p99 8, p99.9 18, max 27, brightest
+     pixels #181818). The app's ground is #05070D rather than his pure black, so the
+     layer is computed against the app's ground: 8 + 247k = 33 gives k = 0.10. The
+     sprite's alpha is itself a luminance transcription of his rendered page - there
+     is no source alpha to have - so any strength is a separate decision on top of
+     the asset, which is why the number is written down here with its derivation. */
+  opacity: 0.1;
+}
+.mute-menu > * {
+  position: relative;
+  z-index: 1;
+}
+.mute-menu-head {
+  display: grid;
+  grid-template-columns: 40px 1fr 40px;
+  align-items: center;
+  justify-items: center;
+}
+.mute-menu-head .mute-head-control {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid rgba(59, 130, 246, 0.45);
+  border-radius: 50%;
+  background: rgba(29, 78, 216, 0.14);
+  color: #f5f7fa;
+  cursor: pointer;
+}
+.mute-menu-head .mute-head-control-static {
+  cursor: default;
+}
+.mute-menu-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #f5f7fa;
+}
+.chat-page:has(.mute-menu) .mute-head,
+.chat-page:has(.mute-browser) .mute-head {
+  visibility: hidden;
+}
+.mute-menu-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 6px;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+}
+.mute-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: #171c26;
+  color: inherit;
+  text-decoration: none;
+}
+.mute-menu-row:hover {
+  background: #1e2530;
+}
+.mute-menu-row-current {
+  border-color: rgba(59, 130, 246, 0.55);
+  background: rgba(29, 78, 216, 0.5);
+}
+.mute-menu-row-current:hover {
+  background: rgba(29, 78, 216, 0.6);
+}
+.mute-menu-glyph {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: #aebbd6;
+}
+.mute-menu-row-current .mute-menu-glyph {
+  color: #dbe6ff;
+}
+.mute-menu-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.mute-menu-label {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #f5f7fa;
+}
+.mute-menu-note {
+  font-size: 12.5px;
+  line-height: 1.25;
+  color: #8a94a6;
+}
+.mute-menu-row-current .mute-menu-note {
+  color: #c3d2ef;
+}
+
+/* The browser panel: his page anatomy over the chat, carrying the app's own live
+   browser surface so he watches the tab Mute is on. */
+.mute-browser {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 12px 24px 24px;
+  background: #05070d;
+  color: #f5f7fa;
+  overflow: auto;
+}
+.mute-browser-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.mute-browser-note {
+  margin: 0 0 8px;
+  color: #8a94a6;
+  font-size: 13px;
+}
+.mute-menu-row-browser {
+  border-color: rgba(245, 247, 250, 0.1);
+}
+.mute-menu-head .mute-head-spacer {
+  display: block;
+  width: 40px;
+  height: 40px;
+}

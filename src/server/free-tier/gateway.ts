@@ -279,6 +279,32 @@ export function firstContent(text: string): string {
   return '';
 }
 
+
+/**
+ * The assistant's answer inside a whole JSON body.
+ *
+ * A road that answers one object instead of a stream puts the answer at
+ * `choices[0].message.content`. Reading the body as text handed the whole envelope - ids, usage,
+ * finish_reason - to the caller as if the model had said it, and the agent layer then read the
+ * envelope as an unconfirmed claim and printed it twice. A body that is not a chat completion is
+ * returned unchanged, so a plain text answer still passes through.
+ */
+export function answerTextOf(body: string): string {
+  const trimmed = body.trim();
+  if (!trimmed.startsWith('{')) return body;
+  try {
+    const parsed = JSON.parse(trimmed) as {
+      choices?: Array<{ message?: { content?: unknown }; delta?: { content?: unknown } }>;
+    };
+    const choice = parsed.choices?.[0];
+    const content = choice?.message?.content ?? choice?.delta?.content;
+    if (typeof content === 'string') return content;
+  } catch {
+    // Not JSON: the body is the answer.
+  }
+  return body;
+}
+
 /** True when an SSE chunk carries at least one character of the assistant's answer. */
 export function carriesContent(text: string): boolean {
   for (const line of text.split('\n')) {
@@ -1265,7 +1291,12 @@ export function registerFreeTierGateway(
       // A stream is answered as soon as the upstream headers arrive: the caller reads each
       // Token as the provider writes it instead of waiting for the whole answer. Nothing is
       // Cached, because a stream is not a body that can be replayed.
-      if (wantsStream && status >= 200 && status < 300 && upstream?.body) {
+      // A road whose normalizer dropped `stream` answers one JSON body, not an SSE stream. Reading
+      // that body as SSE found no `data:` lines and reported "no content" for a reply that carried
+      // 249 characters - the keyless road does exactly this. The decision follows what was sent,
+      // not what the caller asked for.
+      const streamingSent = wantsStream && sentBody.stream === true;
+      if (streamingSent && status >= 200 && status < 300 && upstream?.body) {
         // The first character of content decides whether this stream is an answer at all.
         // Nothing has been sent to the caller yet, so an empty one can still fail over.
         const peeked = await untilContent(upstream.body);
@@ -1351,7 +1382,7 @@ export function registerFreeTierGateway(
             ),
           );
       }
-      if (upstream) text = await upstream.text();
+      if (upstream) text = answerTextOf(await upstream.text());
       const ok = status >= 200 && status < 300;
       const tokens = ok ? tokensFrom(text) : 0;
       const at = Date.now();
@@ -1450,8 +1481,14 @@ export function registerFreeTierGateway(
         // Always reads instead of a JSON body it never asked for.
         if (wantsStream) {
           const whole = typeof answer === 'string' ? answer : JSON.stringify(answer);
+          // The end marker alone is not an end: a streaming reader waits for a chunk that carries
+          // `finish_reason`, and without it the turn failed with "Stream ended without
+          // finish_reason (HTTP 200)" after the answer had already arrived. The last chunk says the
+          // answer is finished, then the terminator.
           const frame = `data: ${JSON.stringify({
             choices: [{ index: 0, delta: { content: whole }, finish_reason: null }],
+          })}\n\ndata: ${JSON.stringify({
+            choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
           })}\n\ndata: [DONE]\n\n`;
           return reply
             .code(status)
