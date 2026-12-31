@@ -10,11 +10,17 @@
 // imported by at least one file outside `tests/`. A module with no such importer is either dead
 // code or a contract the product does not hold, and both are worth a red.
 //
-// The baseline is the tree as it was when this landed: 53 modules that only their own tests import,
+// The baseline is the tree as it was when this landed: 52 modules that only their own tests import,
 // almost all of them in `src/shared/`. They are not exceptions - they are the finding - so the list
 // may only shrink.
 // A new module with no caller fails here, and an entry that gains a caller fails the second case
 // until it is removed from the baseline.
+//
+// An entry is `{ path }`, and an entry may also carry a `reason`. Four modules were seeded on
+// 31 Dec: they are real code with real cases and no caller yet, so deleting them would delete the
+// cases that prove them once they are wired. A seed says when and why on its own line, in the file
+// the gate reads, rather than in a comment somebody has to find - so the baseline cannot quietly
+// become the place orphans go to be forgotten.
 //
 // What this cannot see: whether the importer that exists actually reaches the code at runtime (a
 // module imported by a file nothing calls still passes), and whether a test's mock is wired to the
@@ -27,6 +33,13 @@ import test from 'node:test';
 const ROOT = resolve(import.meta.dirname, '..');
 const TESTS = join(ROOT, 'tests');
 const BASELINE = join(TESTS, 'test-subject-imported-baseline.json');
+
+/* A module with no caller outside tests/, and for a seeded one, when and why it was seeded. */
+type BaselineEntry = { path: string; reason?: string };
+
+async function readBaseline(): Promise<BaselineEntry[]> {
+  return JSON.parse(await readFile(BASELINE, 'utf8')) as BaselineEntry[];
+}
 
 /* Directories that are "outside tests": a module imported from here has a caller in the product. */
 const PRODUCT = ['src', 'scripts', 'desktop'].map((name) => join(ROOT, name));
@@ -123,7 +136,7 @@ function scan() {
 
 test('every module a test imports from src/ is imported by something outside tests/', async () => {
   const { imports } = await scan();
-  const baseline = new Set<string>(JSON.parse(await readFile(BASELINE, 'utf8')) as string[]);
+  const baseline = new Set((await readBaseline()).map((entry) => entry.path));
   const orphans = [...imports.entries()]
     .filter(([, who]) => who.tests.length > 0 && who.product.length === 0)
     .map(([target, who]) => ({ path: relative(ROOT, target), tests: who.tests }))
@@ -144,12 +157,13 @@ test('every module a test imports from src/ is imported by something outside tes
 
 test('the baseline holds no entry that has since gained a caller or been deleted', async () => {
   const { imports, existing } = await scan();
-  const baseline = JSON.parse(await readFile(BASELINE, 'utf8')) as string[];
-  const stale = baseline.filter((path) => {
-    const full = join(ROOT, path);
-    const who = imports.get(full);
-    return !existing.has(full) || (who?.product.length ?? 0) > 0;
-  });
+  const stale = (await readBaseline())
+    .map((entry) => entry.path)
+    .filter((path) => {
+      const full = join(ROOT, path);
+      const who = imports.get(full);
+      return !existing.has(full) || (who?.product.length ?? 0) > 0;
+    });
   assert.deepEqual(
     stale,
     [],

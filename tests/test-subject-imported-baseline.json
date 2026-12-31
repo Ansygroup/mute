@@ -1,55 +1,174 @@
 [
-  "src/providers/child-script.ts",
-  "src/providers/container-browser/bridge.ts",
-  "src/runtime/project-store.ts",
-  "src/server/api-anything/index.ts",
-  "src/server/autonomy.ts",
-  "src/server/farm/schedule.ts",
-  "src/server/fix-loop/signature.ts",
-  "src/server/follow-ups.ts",
-  "src/server/initiative-closures.ts",
-  "src/server/orchestrator/caller.ts",
-  "src/server/orchestrator/turns.ts",
-  "src/server/voice-timing.ts",
-  "src/shared/ad-placements.ts",
-  "src/shared/agent-runs.ts",
-  "src/shared/alert-throttle.ts",
-  "src/shared/check-in.ts",
-  "src/shared/check-plan.ts",
-  "src/shared/context-budget.ts",
-  "src/shared/continuity-eval.ts",
-  "src/shared/cost-baseline.ts",
-  "src/shared/egress.ts",
-  "src/shared/env-allowlist.ts",
-  "src/shared/failure-fingerprint.ts",
-  "src/shared/failure-report.ts",
-  "src/shared/film-studio.ts",
-  "src/shared/fs-scope.ts",
-  "src/shared/lazy-tool-schemas.ts",
-  "src/shared/limit-record.ts",
-  "src/shared/lock-release.ts",
-  "src/shared/media-buyer.ts",
-  "src/shared/ops.ts",
-  "src/shared/output-cap.ts",
-  "src/shared/owner-slot.ts",
-  "src/shared/process-cleanup.ts",
-  "src/shared/prompt-prefix.ts",
-  "src/shared/release-tag.ts",
-  "src/shared/repeated-calls.ts",
-  "src/shared/request-limits.ts",
-  "src/shared/retry.ts",
-  "src/shared/run-context.ts",
-  "src/shared/sensitivity.ts",
-  "src/shared/skill-scan.ts",
-  "src/shared/source-fingerprint.ts",
-  "src/shared/stop-check.ts",
-  "src/shared/task-tier.ts",
-  "src/shared/tier-routing.ts",
-  "src/shared/tool-offers.ts",
-  "src/shared/tool-result-trim.ts",
-  "src/shared/trust-gate.ts",
-  "src/shared/turn-watchdog.ts",
-  "src/shared/voice-turn.ts",
-  "src/shared/watcher-heartbeat.ts",
-  "src/shared/wordmark.ts"
+  {
+    "path": "src/frame/gate.ts",
+    "reason": "seeded 31 Dec: the voice gate the frame is meant to feed has no caller yet; it gets wired or deleted deliberately"
+  },
+  {
+    "path": "src/providers/child-script.ts"
+  },
+  {
+    "path": "src/providers/container-browser/bridge.ts"
+  },
+  {
+    "path": "src/runtime/project-store.ts"
+  },
+  {
+    "path": "src/server/api-anything/index.ts"
+  },
+  {
+    "path": "src/server/autonomy.ts"
+  },
+  {
+    "path": "src/server/farm/live.ts",
+    "reason": "seeded 31 Dec: the module that wires the farm to the runtime; nothing starts the farm yet"
+  },
+  {
+    "path": "src/server/fix-loop/signature.ts"
+  },
+  {
+    "path": "src/server/follow-ups.ts"
+  },
+  {
+    "path": "src/server/free-tier/corpus.ts",
+    "reason": "seeded 31 Dec: the teacher corpus has no writer until the free tier records a turn"
+  },
+  {
+    "path": "src/server/initiative-closures.ts"
+  },
+  {
+    "path": "src/server/orchestrator/caller.ts"
+  },
+  {
+    "path": "src/server/orchestrator/turns.ts"
+  },
+  {
+    "path": "src/server/voice-timing.ts"
+  },
+  {
+    "path": "src/shared/ad-placements.ts"
+  },
+  {
+    "path": "src/shared/agent-runs.ts"
+  },
+  {
+    "path": "src/shared/alert-throttle.ts"
+  },
+  {
+    "path": "src/shared/check-in.ts"
+  },
+  {
+    "path": "src/shared/check-plan.ts"
+  },
+  {
+    "path": "src/shared/context-budget.ts"
+  },
+  {
+    "path": "src/shared/continuity-eval.ts"
+  },
+  {
+    "path": "src/shared/cost-baseline.ts"
+  },
+  {
+    "path": "src/shared/egress.ts"
+  },
+  {
+    "path": "src/shared/env-allowlist.ts"
+  },
+  {
+    "path": "src/shared/failure-fingerprint.ts"
+  },
+  {
+    "path": "src/shared/failure-report.ts"
+  },
+  {
+    "path": "src/shared/film-studio.ts"
+  },
+  {
+    "path": "src/shared/fs-scope.ts"
+  },
+  {
+    "path": "src/shared/lazy-tool-schemas.ts"
+  },
+  {
+    "path": "src/shared/limit-record.ts"
+  },
+  {
+    "path": "src/shared/lock-release.ts"
+  },
+  {
+    "path": "src/shared/media-buyer.ts"
+  },
+  {
+    "path": "src/shared/ops.ts"
+  },
+  {
+    "path": "src/shared/output-cap.ts"
+  },
+  {
+    "path": "src/shared/owner-slot.ts"
+  },
+  {
+    "path": "src/shared/process-cleanup.ts"
+  },
+  {
+    "path": "src/shared/prompt-prefix.ts"
+  },
+  {
+    "path": "src/shared/release-tag.ts"
+  },
+  {
+    "path": "src/shared/repeated-calls.ts"
+  },
+  {
+    "path": "src/shared/request-limits.ts"
+  },
+  {
+    "path": "src/shared/retry.ts"
+  },
+  {
+    "path": "src/shared/run-context.ts"
+  },
+  {
+    "path": "src/shared/sensitivity.ts"
+  },
+  {
+    "path": "src/shared/skill-scan.ts"
+  },
+  {
+    "path": "src/shared/source-fingerprint.ts"
+  },
+  {
+    "path": "src/shared/stop-check.ts"
+  },
+  {
+    "path": "src/shared/task-tier.ts"
+  },
+  {
+    "path": "src/shared/tier-routing.ts"
+  },
+  {
+    "path": "src/shared/tool-offers.ts"
+  },
+  {
+    "path": "src/shared/tool-result-trim.ts"
+  },
+  {
+    "path": "src/shared/tool-wording.ts",
+    "reason": "seeded 31 Dec: a measured wording catalogue, imported by its comparison test only"
+  },
+  {
+    "path": "src/shared/trust-gate.ts"
+  },
+  {
+    "path": "src/shared/turn-watchdog.ts"
+  },
+  {
+    "path": "src/shared/voice-turn.ts"
+  },
+  {
+    "path": "src/shared/watcher-heartbeat.ts"
+  },
+  {
+    "path": "src/shared/wordmark.ts"
+  }
 ]
