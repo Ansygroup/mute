@@ -243,22 +243,57 @@ jobs:
 
       - name: Check the runtime that the first run fetched
         # This reads the evidence of the download, so it has to run even when the drive step failed:
-        # without this the only question that matters (did the 3 GB runtime arrive?) went unanswered.
+        # without this the only question that matters (did the published runtime arrive?) went
+        # unanswered.
+        #
+        # It used to answer that question by summing %APPDATA%\Mute and %LOCALAPPDATA%\Mute and
+        # asserting the sum was over 100MB, while printing the published pack size beside it. Two
+        # things were wrong with that, and both are the same shape: the number it named was not the
+        # number it checked, and the place it looked was not the place the runtime lands.
+        #   - Those two folders hold the profile, the database and the logs. The app's data passes
+        #     100MB on its own, so the step could not fail for the reason it is named after.
+        #   - The unpacked runtime is not there at all. desktop/runtime/assets.mjs:136-140 puts the
+        #     cache at <home>/Library/Application Support/nod/runtime/<release id> on every platform
+        #     that is not Linux, and desktop/runtime/index.mjs:260-266 opens the assets without
+        #     passing a cacheRoot, so the default is what a first run uses.
+        # The archive itself is deleted once it unpacks (the finish handler on the saved-archive
+        # road), so the pack's own bytes are never on disk to compare with the manifest. What is on
+        # disk is the unpacked runtime, which is larger than the archive it came from: the
+        # comparison is therefore "at least the published pack", with both numbers named when it
+        # fails. Equality would red on every honest run.
         if: always()
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $expected = [int64]$env:RUNTIME_BYTES
-          $roots = @((Join-Path $env:APPDATA 'Mute'), (Join-Path $env:LOCALAPPDATA 'Mute')) | Where-Object { Test-Path $_ }
-          if ($roots.Count -eq 0) { throw 'The first run wrote nothing under the app data folders, so the runtime never arrived.' }
-          $total = 0
-          foreach ($root in $roots) {
-            $sum = (Get-ChildItem -Path $root -Recurse -File -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
-            if ($sum) { $total += $sum }
-            Write-Host "$root holds $sum bytes"
+          $cache = Join-Path $env:USERPROFILE 'Library/Application Support/nod/runtime'
+          # The cache first, then the two app data folders, so a runtime that lands elsewhere on
+          # this platform is still found and the failure below can say where it looked.
+          $search = @($cache, (Join-Path $env:APPDATA 'Mute'), (Join-Path $env:LOCALAPPDATA 'Mute')) | Where-Object { Test-Path $_ }
+          if ($search.Count -eq 0) { throw "The first run wrote nothing under $cache, %APPDATA%\Mute or %LOCALAPPDATA%\Mute, so there is nowhere a runtime could be." }
+          $markers = @()
+          foreach ($root in $search) {
+            $found = @(Get-ChildItem -Path $root -Recurse -File -Force -Filter '.ready.json' -ErrorAction SilentlyContinue)
+            Write-Host "$root holds $($found.Count) runtime readiness marker(s)"
+            $markers += $found
           }
-          Write-Host "app data holds $total bytes in total; the published runtime pack is $expected bytes"
-          if ($total -lt 100MB) { throw "The first run fetched $total bytes, which is not a runtime." }
+          if ($markers.Count -eq 0) {
+            throw "The first run left no .ready.json under any of $($search -join ', '), so the runtime never finished unpacking."
+          }
+          $runtimes = foreach ($marker in $markers) {
+            $bytes = (Get-ChildItem -Path $marker.Directory.FullName -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
+            [pscustomobject]@{
+              Path = $marker.Directory.FullName
+              Bytes = [int64]($bytes)
+              Id = "$((Get-Content -LiteralPath $marker.FullName -Raw | ConvertFrom-Json).id)"
+            }
+          }
+          $runtime = $runtimes | Sort-Object Bytes -Descending | Select-Object -First 1
+          Write-Host "the runtime the first run unpacked is $($runtime.Path), id $($runtime.Id), $($runtime.Bytes) bytes"
+          Write-Host "the published runtime pack is $expected bytes; the unpacked runtime is larger than the archive it came from, so the comparison is at least"
+          if ($runtime.Bytes -lt $expected) {
+            throw "The runtime the first run unpacked holds $($runtime.Bytes) bytes and the published runtime pack is $expected bytes: an unpacked runtime smaller than its own archive did not arrive whole."
+          }
 
       # One folder the artifact can take, holding what the run actually wrote. The old upload named
       # Three paths a failed run never writes - mute.log, mute.log.err and reply.txt at the runner's
