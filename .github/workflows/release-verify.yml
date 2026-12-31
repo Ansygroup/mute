@@ -320,4 +320,6 @@ jobs:
         with:
           name: ${{ steps.tag.outputs.artifact }}
           path: ${{ runner.temp }}/evidence
-          if-no-files-found: warn
+          # `error`, not `warn`: the collect step above writes summary.txt unconditionally, so an
+          # upload that finds nothing means the collect step did not run, which is a failure.
+          if-no-files-found: error
