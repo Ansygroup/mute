@@ -137,12 +137,41 @@ async function unpackTar(archivePath: string, destination: string, root: string)
   }
 }
 
-function run(command: string, args: string[]): Promise<void> {
+/**
+ * What a person reads when the tool Mute opens the archive with could not be started at all.
+ *
+ * A spawn that never started a process reports on `error`, not on `close`, and that path used to
+ * reject with the raw spawn error: ENOENT on Windows put "spawn powershell ENOENT" on the screen,
+ * inside the app's own sentence. An errno is the system reporting its plumbing; the person needs
+ * what happened and what to do, and neither of them is the name of a binary.
+ */
+export function unpackToolFailure(error: NodeJS.ErrnoException) {
+  return error.code === 'ENOENT'
+    ? 'Mute could not start the tool it uses to open the model server archive on this computer. Try again.'
+    : 'The model server archive could not be opened on this computer. Try again.';
+}
+
+/**
+ * A Windows system tool by absolute path, or the bare name when SYSTEMROOT is not set.
+ *
+ * Every other PowerShell spawn in the product builds its path from SYSTEMROOT; these two trusted
+ * PATH, and on a packaged Windows app the child's environment can arrive without it. The fallback
+ * is deliberate: an unset SYSTEMROOT must degrade to exactly today's behaviour, because
+ * `undefined\System32\...` is worse than the bug this fixes.
+ */
+export function windowsSystemTool(relative: string, bare: string) {
+  const root = process.env.SYSTEMROOT || process.env.SystemRoot;
+  return root ? join(root, 'System32', relative) : bare;
+}
+
+export function run(command: string, args: string[]): Promise<void> {
   return new Promise((resolveRun, reject) => {
     const child = spawn(command, args, { stdio: ['ignore', 'ignore', 'pipe'] });
     const errors: Buffer[] = [];
     child.stderr?.on('data', (chunk: Buffer) => errors.push(chunk));
-    child.once('error', reject);
+    child.once('error', (error: NodeJS.ErrnoException) =>
+      reject(new UnpackError(unpackToolFailure(error))),
+    );
     child.once('close', (code) => {
       if (code === 0) return resolveRun();
       const detail = Buffer.concat(errors).toString('utf8').trim().split('\n').pop();
@@ -171,7 +200,13 @@ async function unpackZip(archivePath: string, destination: string) {
       'A Windows model server build cannot be opened on this computer. Install Mute on Windows to use it.',
     );
   await mkdir(destination, { recursive: true });
-  const opened = await run('tar', ['-x', '-f', archivePath, '-C', destination]).then(
+  const opened = await run(windowsSystemTool('tar.exe', 'tar'), [
+    '-x',
+    '-f',
+    archivePath,
+    '-C',
+    destination,
+  ]).then(
     () => true,
     (error: Error & { code?: string }) => {
       if (error.code === 'ENOENT') return false;
@@ -180,7 +215,12 @@ async function unpackZip(archivePath: string, destination: string) {
   );
   if (!opened) {
     const script = `Expand-Archive -LiteralPath '${archivePath.replace(/'/g, "''")}' -DestinationPath '${destination.replace(/'/g, "''")}' -Force`;
-    await run('powershell', ['-NoProfile', '-NonInteractive', '-Command', script]);
+    await run(windowsSystemTool('WindowsPowerShell/v1.0/powershell.exe', 'powershell'), [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      script,
+    ]);
   }
   if (!(await readdir(destination)).length)
     throw new UnpackError(
