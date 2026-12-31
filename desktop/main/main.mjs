@@ -512,6 +512,12 @@ let chatReadCursors = createChatReadCursorStore(join(profileRoot, 'chat-read-cur
 });
 
 const lifecycle = createDesktopLifecycle({
+  /*
+   * The lifecycle owns the ready path's two calls; the log line is written here, synchronously, for
+   * the same reason the rest of the ready-path marks are: the loop is what blocks, and a queued
+   * writer lands after the block or never.
+   */
+  onStep: (line) => writeDiagnosticSync(`Ready path step. ${line}`),
   openDatabase: async ({ signal }) => {
     await mkdir(profileRoot, { recursive: true, mode: 0o700 });
     const started = Date.now();
@@ -1135,6 +1141,32 @@ function writeDiagnostic(value, details) {
   });
   diagnosticWrites = written.catch(() => {});
   return written;
+}
+
+/*
+ * A diagnostic that is on disk before the work it names starts.
+ *
+ * `writeDiagnostic` chains on a promise, so a line queued immediately before a blocked event loop is
+ * written after the block - or never, because the loop never turns. The ready path is exactly where
+ * those lines are needed: the block the app already reports names its length and the phase it began
+ * in, and the phase was `ready` for all 99.2 seconds of it. These lines are written synchronously,
+ * so a call that never returns leaves its begin line and no end line, which names it as precisely as
+ * a pair does.
+ */
+function writeDiagnosticSync(value) {
+  try {
+    const directory = join(profileRoot, 'logs');
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    const home = homedir() || '<home>';
+    const line = bounded(value, 4096)
+      .replaceAll(home, '<home>')
+      .replaceAll(home.replaceAll('\\', '/'), '<home>')
+      .replace(/https?:\/\/\S+/g, '<url>')
+      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '<address>');
+    appendFileSync(join(directory, 'startup.log'), `${line}\n`, { mode: 0o600 });
+  } catch {
+    // A diagnostic that cannot be written must never change what the app does.
+  }
 }
 
 function diagnosticFields(details) {
@@ -2776,9 +2808,22 @@ async function reconcileLocalSetup(required = false) {
 }
 
 async function finishEnginePreparation() {
+  /*
+   * The ready path, timed from here. Every call below is marked before and after, and the marks are
+   * written synchronously: the block this is measuring began with `phase=ready stage=ready
+   * runtime=ready`, which is set in this function, so one of these is what held the loop for 99.2
+   * seconds on a first run and no line existed to say which.
+   */
+  const readyAt = Date.now();
+  const mark = (step, edge) =>
+    writeDiagnosticSync(`Ready path step. step=${step} edge=${edge} ms=${Date.now() - readyAt}`);
+  mark('preferences', 'begin');
   await appPreferences.sync();
+  mark('preferences', 'end');
   if (quitting || !engine) throw new Error(engineFailure || 'Mute is closing.');
+  mark('reconcileLocalSetup', 'begin');
   await reconcileLocalSetup();
+  mark('reconcileLocalSetup', 'end');
   if (quitting || !engine) throw new Error(engineFailure || 'Mute is closing.');
   engineReady = true;
   sendComputerState();
@@ -2791,18 +2836,40 @@ async function finishEnginePreparation() {
     secondsLeft: undefined,
     engineReady: true,
   });
+  mark('transferWelcome', 'begin');
   if (!welcomeTransferError) await transferWelcome().catch(() => {});
+  mark('transferWelcome', 'end');
   if (welcomeTransferError)
     update({ phase: 'error', error: welcomeTransferError, message: welcomeTransferError });
   // The other half of the gate: the window was held back while the engine started, so the one
   // Place that knows the engine is ready has to open it. Same question, same answer.
   if (pastWelcome({ onboardingCompleted, welcomePassed })) {
-    if (pendingFeedback || foregroundWindow()) showEngine();
-    else if (setupWindow && !setupWindow.isDestroyed()) showEngine({ focus: false });
+    mark('showEngine', 'begin');
+    /*
+     * Not awaited, which is how it was: awaiting here would make the window's first paint part of
+     * the startup chain. The end mark rides the promise instead, so the line is written when the
+     * call settles without changing when anything else runs.
+     */
+    const shown =
+      pendingFeedback || foregroundWindow()
+        ? showEngine()
+        : setupWindow && !setupWindow.isDestroyed()
+          ? showEngine({ focus: false })
+          : undefined;
+    void shown?.then(
+      () => mark('showEngine', 'end'),
+      () => mark('showEngine', 'error'),
+    );
   }
+  mark('synchronizeNotifications', 'begin');
   synchronizeNotifications();
+  mark('synchronizeNotifications', 'end');
+  mark('updateReadinessNotice', 'begin');
   updateReadinessNotice();
+  mark('updateReadinessNotice', 'end');
+  mark('checkWaiting', 'begin');
   void checkWaiting();
+  mark('checkWaiting', 'end');
   return status;
 }
 

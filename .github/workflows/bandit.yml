@@ -45,7 +45,28 @@ jobs:
           # confidence: # optional, default is UNDEFINED
           # comma-separated list of paths (glob patterns supported) to exclude from scan (note that these are in addition to the excluded paths provided in the config file) (default: .svn,CVS,.bzr,.hg,.git,__pycache__,.tox,.eggs,*.egg)
           # excluded_paths: # optional, default is DEFAULT
-          # comma-separated list of test IDs to skip
-          # skips: # optional, default is DEFAULT
+          # Rules off repo-wide by decision, not omission. Each one was read
+          # across every open alert before it was switched off:
+          # B603 subprocess call - check for execution of untrusted input.
+          #   The tree has no shell=True, no os.system and no os.popen anywhere.
+          #   Every call site passes an argv list, so a quote in an argument is a
+          #   character rather than syntax. The one path that carries a value from
+          #   outside the process is windows-guest.py, which validates the
+          #   directory against /workspace/[a-zA-Z0-9_-]{1,100} and the container
+          #   against mute-workspace-[a-f0-9]{12}, passes -- before the path, then
+          #   execs with no shell. The residual risk is argument injection, a value
+          #   read as a flag; the positional arguments were checked and are paths
+          #   the app computes.
+          # B607 Starting a process with a partial executable path.
+          #   Fires on every bare binary name resolved through PATH (docker,
+          #   flatpak, ffmpeg, say, rsvg-convert, inkscape, taskkill, qlmanage).
+          #   The threat is a hijacked PATH, which needs write access to a PATH
+          #   directory, which means code already running as this user. The rule's
+          #   own fix, absolute paths, would break the same scripts across macOS,
+          #   Linux and Windows.
+          # B404 Consider possible security implications associated with the
+          #   subprocess module. It fires on the import statement, before any call
+          #   exists to read.
+          skips: B603,B607,B404
           # path to a .bandit file that supplies command line arguments
           # ini_path: # optional, default is DEFAULT
