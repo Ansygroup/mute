@@ -19,9 +19,21 @@ export interface DeclarationSet {
 
 export function declarationSet(kind: DeclarationKind): DeclarationSet {
   const all = Object.values(toolDefinitions as unknown as Record<string, EvalTool>);
-  const build =
-    kind === 'lean' ? leanDeclaration : kind === 'wording' ? wordingDeclaration : briefDeclaration;
-  return { kind, tools: all.map((tool) => build(tool as never) as EvalTool) };
+  /*
+   * One callable with one signature, chosen once, rather than a union of the three builders called
+   * as one. The three are generic - `briefDeclaration<T>`, `leanDeclaration<T>`,
+   * `wordingDeclaration<T>` - and a union of generic signatures is not callable, which is what
+   * `tsc` reported at this line: "This expression is not callable". A common signature says what is
+   * true of all three - a tool in, that tool's declaration out - so no cast is needed to make the
+   * call legal, and a builder that stops honouring it fails here rather than at the call site.
+   */
+  const build: (tool: EvalTool) => EvalTool =
+    kind === 'lean'
+      ? (tool) => leanDeclaration(tool)
+      : kind === 'wording'
+        ? (tool) => wordingDeclaration(tool)
+        : (tool) => briefDeclaration(tool);
+  return { kind, tools: all.map((tool) => build(tool)) };
 }
 
 /**
