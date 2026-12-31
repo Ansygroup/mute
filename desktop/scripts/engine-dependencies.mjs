@@ -61,6 +61,33 @@ function runtimeEntries(value) {
     .flatMap(([, entry]) => runtimeEntries(entry));
 }
 
+/**
+ * Whether a file under onnxruntime-web/dist is the wasm build the Node path loads.
+ *
+ * The package ships four builds of the same kernel: the plain simd-threaded one, plus jsep
+ * (WebGPU/WebNN), jspi (JSPI) and asyncify (the proxy build). The Node entry point the engine
+ * imports is dist/ort.node.min.mjs, which fetches ort-wasm-simd-threaded.wasm; nothing in src/
+ * asks for webgpu, webnn, JSPI or asyncify, so the other three cannot load here. Measured
+ * 2026-12-31: the four are 82.2 MB of the packaged tree, and the three that never load are 68.6 MB.
+ */
+export function onnxWasmShipped(normalized) {
+  const match = normalized.match(/\/onnxruntime-web\/dist\/(ort-wasm-[^/]+)\.wasm$/);
+  return !match || match[1] === 'ort-wasm-simd-threaded';
+}
+
+/**
+ * Whether a file from @napi-rs/canvas (34 MB of Skia) belongs in the packaged engine.
+ *
+ * pdfjs-dist and unpdf name it as an optional dependency, and the engine only reads the text out of
+ * a PDF (src/shared/pdf-text.ts) rather than rasterising a page, so the native canvas never loads.
+ * Proved rather than assumed: tests/workspace-pdf.test.ts passes with node_modules/@napi-rs moved
+ * away. The repository keeps the package as a devDependency for scripts/eval-rtk-report.mjs, which
+ * is not part of the packaged app.
+ */
+export function canvasShipped(normalized) {
+  return !/\/node_modules\/(?:@napi-rs\/canvas|@napi-rs\/canvas-[^/]+)(?:\/|$)/.test(normalized);
+}
+
 export async function copyEngineDependencies({
   root,
   target,
@@ -141,6 +168,7 @@ export async function copyEngineDependencies({
       if (item && (!supports(item.os, platform) || !supports(item.cpu, arch))) return false;
     }
     if (/\/node_modules\/@agent-browser(?:\/|$)/.test(normalized)) return false;
+    if (!onnxWasmShipped(normalized) || !canvasShipped(normalized)) return false;
     const browserBinary = normalized.match(/\/agent-browser\/bin\/agent-browser-([^/]+)$/);
     if (browserBinary)
       return browserBinary[1] === `${platform}-${arch}${platform === 'win32' ? '.exe' : ''}`;
