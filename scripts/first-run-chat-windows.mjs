@@ -297,11 +297,20 @@ async function idleFootprint() {
 }
 
 /*
- * Steps per task and requests per turn, from the app's own rows rather than from anything this
- * script counts. `turns` carries one row per user message, `model_call_traces` one row per model
- * call, and `turn_events` a `step` row per tool step. Read over the same connection the app uses -
- * Postgres runs beside it on this machine, and the port and the password are the app's own - so the
- * number is the app's account of itself, not an outside guess at what it did.
+ * Steps per task, requests per turn, turns per task and seconds per turn, from the app's own rows
+ * rather than from anything this script counts. `turns` carries one row per user message,
+ * `model_call_traces` one row per model call, and `turn_events` a `step` row per tool step. Read
+ * over the same connection the app uses - Postgres runs beside it on this machine, and the port and
+ * the password are the app's own - so the number is the app's account of itself, not an outside
+ * guess at what it did.
+ *
+ * The last two are the pair the speed work is named for, and the names are the thing that has been
+ * ambiguous for days, so they are defined where they are computed: turns per task is the turns the
+ * app recorded divided by the tasks that finished, and seconds per turn is the summed per-turn
+ * duration divided by the number of turns that have one. A turn's duration is its finish minus its
+ * start, or minus its creation when it never started, so a turn the provider killed still counts.
+ * The durations were always in `turns.finished_at` and `turns.started_at`; this query counted rows
+ * and never subtracted them.
  *
  * A failure returns the reason and never a zero: a zero here would read as "one request per turn"
  * and be exactly the kind of number this work exists to stop quoting.
@@ -328,7 +337,9 @@ async function turnCounts() {
     const result = await client.query(
       `SELECT t.id, t.status, t.created_at,
          (SELECT count(*) FROM model_call_traces m WHERE m.turn_id = t.id) AS requests,
-         (SELECT count(*) FROM turn_events e WHERE e.turn_id = t.id AND e.type = 'step') AS steps
+         (SELECT count(*) FROM turn_events e WHERE e.turn_id = t.id AND e.type = 'step') AS steps,
+         CASE WHEN t.finished_at IS NULL THEN NULL
+              ELSE EXTRACT(EPOCH FROM (t.finished_at - COALESCE(t.started_at, t.created_at))) END AS seconds
        FROM turns t ORDER BY t.created_at DESC LIMIT 5`,
     );
     /*
@@ -341,7 +352,10 @@ async function turnCounts() {
       `SELECT (SELECT count(*) FROM model_call_traces) AS traces,
          (SELECT count(*) FROM turn_events) AS events,
          (SELECT count(*) FROM turn_events WHERE type = 'step') AS steps,
-         (SELECT count(*) FROM turns) AS turns`,
+         (SELECT count(*) FROM turns) AS turns,
+         (SELECT count(*) FROM turns WHERE finished_at IS NOT NULL) AS timed,
+         (SELECT coalesce(sum(EXTRACT(EPOCH FROM (finished_at - COALESCE(started_at, created_at)))), 0)
+            FROM turns WHERE finished_at IS NOT NULL) AS seconds`,
     );
     const rows = result.rows.map((row) => ({
       id: row.id,
@@ -349,12 +363,15 @@ async function turnCounts() {
       at: row.created_at,
       requests: Number(row.requests),
       steps: Number(row.steps),
+      seconds: row.seconds === null ? null : Number(row.seconds),
     }));
     const counts = {
       modelCalls: Number(totals.rows[0].traces),
       turnEvents: Number(totals.rows[0].events),
       steps: Number(totals.rows[0].steps),
       turns: Number(totals.rows[0].turns),
+      timed: Number(totals.rows[0].timed),
+      seconds: Number(totals.rows[0].seconds),
     };
     if (rows.length === 0) return { error: 'the app has recorded no turns', totals: counts };
     return { newest: rows[0], rows, totals: counts };
@@ -1405,6 +1422,39 @@ try {
       say(
         `turn totals: ${receipt.turns.totals.turns} turns, ${receipt.turns.totals.modelCalls} model calls, ${receipt.turns.totals.turnEvents} turn events, ${receipt.turns.totals.steps} of them steps`,
       );
+    /*
+     * The pair the speed work is named for, each with the arithmetic that produced it so the number
+     * can be checked against the receipt rather than believed. Neither is printed when its
+     * denominator is zero: an absence is not a zero, and "0 turns per task" would be read as a
+     * measurement of no work.
+     */
+    if (receipt.turns.totals) {
+      const completedTasks = replyOutcome === 'answered' ? 1 : 0;
+      const totals = receipt.turns.totals;
+      const turnsPerTask = completedTasks ? totals.turns / completedTasks : null;
+      const secondsPerTurn = totals.timed ? totals.seconds / totals.timed : null;
+      receipt.speed = {
+        tasksCompleted: completedTasks,
+        turns: totals.turns,
+        turnsPerTask,
+        turnsTimed: totals.timed,
+        secondsSummed: totals.seconds,
+        secondsPerTurn,
+        replyOutcome,
+      };
+      const turnsWord = totals.turns === 1 ? 'turn' : 'turns';
+      const timedWord = totals.timed === 1 ? 'turn' : 'turns';
+      say(
+        turnsPerTask === null
+          ? `turns per task: no number - ${totals.turns} ${turnsWord} recorded and no task completed (reply outcome ${replyOutcome})`
+          : `turns per task: ${turnsPerTask.toFixed(2)} - ${totals.turns} ${turnsWord} divided by ${completedTasks} completed task`,
+      );
+      say(
+        secondsPerTurn === null
+          ? 'seconds per turn: no number - no turn recorded both a start and a finish'
+          : `seconds per turn: ${secondsPerTurn.toFixed(1)}s - ${totals.seconds.toFixed(1)}s summed across ${totals.timed} ${timedWord} that finished`,
+      );
+    }
     receipt.warm = await warmStart();
     say(`warm start: ${receipt.warm.spawnToDebugPortMs ?? '?'}ms to a window`);
     writeFileSync(path.join(outDir, 'receipt.json'), `${JSON.stringify(receipt, null, 2)}\n`);
