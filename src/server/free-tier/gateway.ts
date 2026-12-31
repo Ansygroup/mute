@@ -29,6 +29,8 @@ import { chainForDifficulty, freeTierChain } from './providers.ts';
 import { roadBudget } from './budget.ts';
 import type { LocalModelStatus } from '../../ports/local-model.ts';
 import { newestAsk } from './ask-text.ts';
+import type { CredentialKeyStore } from '../../ports/key-store.ts';
+import { hydrateProviderKeys, openProviderKey, sealProviderKey } from './keys.ts';
 import { reviewAnswerBody } from '../reply-review.ts';
 import { journalRequest, journalRouting } from '../request-journal.ts';
 import { requestDifficulty } from '../../shared/request-difficulty.ts';
@@ -183,6 +185,15 @@ export const COLD_PROBE_MS = 6 * 60 * 60_000;
 
 /** Owner-side only: the app's access check guards everything under /api. */
 export const STATUS_PATH = '/api/free-tier/status';
+/** Where the page saves and removes a provider key. */
+export const KEYS_PATH = '/api/free-tier/keys';
+/** A key is tested by asking the provider for content; this is how long it may take. */
+const KEY_TEST_TIMEOUT_MS = 20_000;
+/**
+ * What a sealed key is bound to. One owner per install, which is the assumption the vault itself
+ * makes; if that changes, this is the one place that has to learn the owner's id.
+ */
+const KEY_OWNER = 'owner';
 
 const PROBE_HISTORY_MS = 24 * 60 * 60_000;
 
@@ -297,8 +308,13 @@ export function answerTextOf(body: string): string {
       choices?: Array<{ message?: { content?: unknown }; delta?: { content?: unknown } }>;
     };
     const choice = parsed.choices?.[0];
-    const content = choice?.message?.content ?? choice?.delta?.content;
-    if (typeof content === 'string') return content;
+    // A chat completion whose content is null or missing is an empty answer, not a body to pass
+    // through: that is the "200 with reasoning and no content" case, and handing the envelope on
+    // would make an empty call look like an answer.
+    if (Array.isArray(parsed.choices))
+      return typeof (choice?.message?.content ?? choice?.delta?.content) === 'string'
+        ? ((choice?.message?.content ?? choice?.delta?.content) as string)
+        : '';
   } catch {
     // Not JSON: the body is the answer.
   }
@@ -786,6 +802,11 @@ export function registerFreeTierGateway(
      * gateway and the install drift apart, and the compiler cannot see the drift until they do.
      */
     localModel?: () => LocalModelStatus;
+    /**
+     * The secure store the owner's provider keys are sealed with. Absent means keys can only come
+     * from the environment, and the page says so instead of writing them somewhere else.
+     */
+    keyStore?: CredentialKeyStore;
   } = {},
 ): FreeTierGateway {
   const chain = options.chain ?? freeTierChain;
@@ -796,6 +817,74 @@ export function registerFreeTierGateway(
   const state = createRouterState();
   const cache = new Map<string, CacheEntry>();
   const cacheOn = options.cache !== false;
+
+  const keyStore = options.keyStore;
+  /** Re-read the sealed keys into the map the router consults. Never logs a key or its ciphertext. */
+  const refreshKeys = async () => {
+    if (!keyStore?.configured) return;
+    try {
+      const key = await keyStore.getKey();
+      const rows = await store.keys();
+      const opened: Array<readonly [string, string]> = [];
+      for (const row of rows) {
+        try {
+          opened.push([row.provider, openProviderKey(key, KEY_OWNER, row.provider, row.ciphertext)]);
+        } catch {
+          // A row that will not open belongs to another owner or was written by another store.
+          // Skipping it leaves the provider reading as "no key", which is the truth the page shows.
+          console.warn(`[free-tier] a stored key for ${row.provider} did not open; ignoring it`);
+        }
+      }
+      hydrateProviderKeys(opened);
+    } catch (error) {
+      console.warn(`[free-tier] could not read stored keys: ${(error as Error).message}`);
+    }
+  };
+
+  /**
+   * Test a key the owner just entered, by asking the provider for an answer.
+   *
+   * A 200 is not the test: tonight's keyless road answered 200 with reasoning and no content, and
+   * a key saved on that evidence would show as working while never answering a question. The test
+   * is the same one the turn needs - did content come back.
+   */
+  const testKey = async (provider: FreeProvider, secret: string) => {
+    const started = performance.now();
+    let status = 0;
+    let text = '';
+    try {
+      const response = await fetchFn(`${provider.baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: authHeaders(secret, provider),
+        body: JSON.stringify(
+          outboundBody(
+            {
+              model: provider.model,
+              messages: [{ role: 'user', content: 'Reply with the word OK.' }],
+              max_tokens: 8,
+            },
+            provider,
+            secret,
+          ),
+        ),
+        signal: AbortSignal.timeout(KEY_TEST_TIMEOUT_MS),
+      });
+      status = response.status;
+      text = await response.text();
+    } catch {
+      return { ok: false as const, reason: 'The provider did not answer.' };
+    }
+    const answer = answerTextOf(text).trim();
+    if (status >= 200 && status < 300 && answer)
+      return { ok: true as const, latencyMs: Math.round(performance.now() - started) };
+    return {
+      ok: false as const,
+      reason:
+        status >= 200 && status < 300
+          ? 'The provider answered, but with no content.'
+          : `The provider refused the key (status ${status}).`,
+    };
+  };
 
   const authHeaders = (secret?: string, provider?: FreeProvider) => {
     const headers: Record<string, string> = { 'content-type': 'application/json' };
@@ -917,6 +1006,8 @@ export function registerFreeTierGateway(
       await probeProvider(provider, !live);
     }
   };
+
+  void refreshKeys();
 
   const scheduled =
     options.probe !== false ? setInterval(() => void probeChain(), PROBE_INTERVAL_MS) : undefined;
@@ -1445,7 +1536,9 @@ export function registerFreeTierGateway(
           console.warn(
             `[free-tier] reply review ${route.provider.name}: ${reviewed.findings.map((finding) => finding.name).join(',')} repaired=${reviewed.repaired} chars=${reviewed.text.length}`,
           );
-        if (reviewed.unusable) {
+        // Nothing at all is the emptiest answer there is: a body whose only text was reasoning
+        // arrives here as an empty string, and it must fail over like any other empty call.
+        if (reviewed.unusable || !reviewed.text.trim()) {
           // A 200 with nothing usable in it is a failed attempt, not the end of the request. It used
           // To answer 502 here, which spent the turn on the first road while the others were untried:
           // The same defect as an empty stream, with the opposite mistake.
@@ -1535,6 +1628,52 @@ export function registerFreeTierGateway(
   // Owner-side only. Everything under /api is behind the access key the app
   // Installs, so a customer or an anonymous request never reaches this payload,
   // Which does name providers and models.
+  /*
+   * Save a provider key, after proving it answers.
+   *
+   * The key is tested by the same measure a turn uses - did content come back - and only a key that
+   * passed is sealed and stored. A refusal is reported as a refusal, never saved as a key that might
+   * work later: the page shows what works, not what has been configured.
+   */
+  app.post(KEYS_PATH, async (request, reply) => {
+    const body = (request.body ?? {}) as { provider?: unknown; key?: unknown };
+    const name = typeof body.provider === 'string' ? body.provider.trim() : '';
+    const secret = typeof body.key === 'string' ? body.key.trim() : '';
+    const provider = chain.find((entry) => entry.name === name);
+    if (!provider) return reply.code(404).send({ error: { message: 'Unknown provider.' } });
+    if (!secret) return reply.code(400).send({ error: { message: 'A key is required.' } });
+    if (!keyStore?.configured)
+      return reply
+        .code(503)
+        .send({ error: { message: 'The secure key store is not configured on this install.' } });
+    const outcome = await testKey(provider, secret);
+    // The test is a health check like any other, so it is recorded as one: the page's row then
+    // says what this provider did the last time it was asked, whichever way it went.
+    store.probe({
+      provider: provider.name,
+      model: provider.model,
+      ok: outcome.ok,
+      status: outcome.ok ? 200 : 0,
+      reason: outcome.ok ? undefined : outcome.reason,
+      latencyMs: outcome.ok ? outcome.latencyMs : undefined,
+      at: Date.now(),
+    });
+    if (!outcome.ok) return reply.code(200).send({ state: 'rejected', reason: outcome.reason });
+    await store.saveKey(provider.name, sealProviderKey(await keyStore.getKey(), KEY_OWNER, provider.name, secret));
+    await refreshKeys();
+    return reply.code(200).send({ state: 'working', model: provider.model, latencyMs: outcome.latencyMs });
+  });
+
+  app.delete(KEYS_PATH, async (request, reply) => {
+    const body = (request.body ?? {}) as { provider?: unknown };
+    const name = typeof body.provider === 'string' ? body.provider.trim() : '';
+    if (!chain.some((entry) => entry.name === name))
+      return reply.code(404).send({ error: { message: 'Unknown provider.' } });
+    await store.removeKey(name);
+    await refreshKeys();
+    return reply.code(200).send({ state: 'no key' });
+  });
+
   app.get(STATUS_PATH, async () => {
     const history = await store.probes(Date.now() - PROBE_HISTORY_MS, 100);
     const now = Date.now();
@@ -1542,6 +1681,9 @@ export function registerFreeTierGateway(
     for (const probe of history)
       if (!lastByProvider.has(probe.provider)) lastByProvider.set(probe.provider, probe);
     const rows = describeChain(chain, state, now).map((provider) => {
+      // Whether a provider has a key is read now, not when the chain was built: a key entered on
+      // the page has to change this row without a restart.
+      const source = chain.find((entry) => entry.name === provider.name) ?? provider;
       const last = lastByProvider.get(provider.name);
       // Every row says what it can do right now, so a provider that cannot
       // Answer never reads as if it were in the chain.
@@ -1557,6 +1699,10 @@ export function registerFreeTierGateway(
       return {
         ...provider,
         health,
+        // The three states the page shows, and nothing else. A provider with a key that has never
+        // answered is not "untested" to the person reading: it has not worked yet, which is what
+        // "rejected" says. "No key" means there is nothing to try.
+        state: !providerConfigured(source) ? 'no key' : last?.ok ? 'working' : 'rejected',
         lastCheckedAt: last ? new Date(last.at).toISOString() : undefined,
         lastLatencyMs: last?.latencyMs ?? undefined,
         lastProbeStatus: last?.status ?? undefined,

@@ -4081,6 +4081,8 @@ async function initializeApplication(
       : freeTierChain.filter((provider) => provider.name !== 'flm');
   registerFreeTierGateway(app, {
     store: createPostgresStore(pool),
+    // The owner's provider keys are sealed with the same key store the vault and the channels use.
+    ...(adapters.keyStore ? { keyStore: adapters.keyStore } : {}),
     ...(localModel ? { localModel: () => localModel.status() } : {}),
     // Flm publishes no terms and no privacy policy and says nothing about whether requests are
     // Kept, so it is left out unless the process declares its inputs synthetic. The first-run

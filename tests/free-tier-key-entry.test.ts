@@ -1,0 +1,80 @@
+// A key is saved only after it proves it answers.
+//
+// Measured 2026-12-31 on the keyless road: a provider answered 200 with reasoning and no content.
+// A key stored on that evidence would show as working on the page and never answer a question, so
+// the entry test is the same one a turn needs - did content come back - and a refusal is reported
+// as a refusal rather than saved for later.
+
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import test from 'node:test';
+import Fastify from 'fastify';
+import { KEYS_PATH, STATUS_PATH, registerFreeTierGateway } from '../src/server/free-tier/gateway.ts';
+import { createMemoryStore } from '../src/server/free-tier/state-store.ts';
+import type { FreeProvider } from '../src/server/free-tier/router.ts';
+
+const provider: FreeProvider = {
+  name: 'groq',
+  model: 'llama-free',
+  baseUrl: 'https://provider.test/openai/v1',
+  keyEnv: 'GROQ_API_KEY',
+};
+
+// One key per test run: the same bytes seal and open, which is what the real store does.
+const vaultKey = randomBytes(32);
+const keyStore = { id: 'test', configured: true, getKey: async () => vaultKey };
+
+function answer(content: unknown) {
+  return new Response(
+    JSON.stringify({ choices: [{ index: 0, message: { role: 'assistant', content } }] }),
+    { status: 200, headers: { 'content-type': 'application/json' } },
+  );
+}
+
+async function gateway(fetchFn: typeof fetch) {
+  const app = Fastify();
+  const store = createMemoryStore();
+  registerFreeTierGateway(app, {
+    chain: [provider],
+    fetchFn,
+    probe: false,
+    store,
+    keyStore,
+  });
+  await app.ready();
+  return { app, store };
+}
+
+test('a key that returns content is saved sealed, and the row reads working', async () => {
+  delete process.env.GROQ_API_KEY;
+  const { app, store } = await gateway(async () => answer('OK'));
+  const saved = await app.inject({
+    method: 'POST',
+    url: KEYS_PATH,
+    payload: { provider: 'groq', key: 'gsk-owner-key' },
+  });
+  assert.equal(saved.statusCode, 200);
+  assert.equal(saved.json().state, 'working');
+  const rows = await store.keys();
+  assert.equal(rows.length, 1);
+  assert.doesNotMatch(rows[0]!.ciphertext, /gsk-owner-key/);
+  const status = (await app.inject({ method: 'GET', url: STATUS_PATH })).json();
+  assert.equal(status.providers[0].state, 'working');
+  await app.close();
+});
+
+test('a key whose provider answers with no content is refused, not saved', async () => {
+  delete process.env.GROQ_API_KEY;
+  const { app, store } = await gateway(async () => answer(null));
+  const saved = await app.inject({
+    method: 'POST',
+    url: KEYS_PATH,
+    payload: { provider: 'groq', key: 'gsk-owner-key' },
+  });
+  assert.equal(saved.statusCode, 200);
+  assert.equal(saved.json().state, 'rejected');
+  assert.equal((await store.keys()).length, 0);
+  const status = (await app.inject({ method: 'GET', url: STATUS_PATH })).json();
+  assert.equal(status.providers[0].state, 'no key');
+  await app.close();
+});
