@@ -8,7 +8,7 @@
 Name:           mute
 Version:        %{mute_version}
 Release:        1%{?dist}
-Summary:        The open source personal agent from n8n
+Summary:        A personal agent that works across your connected apps
 License:        Apache-2.0 AND LicenseRef-Electron-Chromium
 URL:            https://github.com/Ansygroup/mute
 AutoReqProv:    no

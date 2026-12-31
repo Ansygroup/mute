@@ -7850,7 +7850,7 @@ test('the first automatic update check still notifies when saved notification pr
   const updater = createNoticeUpdater({
     source: { latest: async () => ({ version: '0.5.2', source: 'a'.repeat(40) }) },
     currentVersion: '0.5.0',
-    command: 'sudo dnf upgrade nod',
+    command: 'sudo dnf upgrade mute',
   });
   t.after(() => updater.dispose());
   const f = await runningDesktop(t, () => assert.fail('No engine request is needed.'), {
@@ -7866,7 +7866,7 @@ test('an RPM install announces a newer release once across restarts, shows the p
   const updater = createNoticeUpdater({
     source: { latest: async () => ({ version: '0.5.2', source: 'a'.repeat(40) }) },
     currentVersion: '0.5.0',
-    command: 'sudo dnf upgrade nod',
+    command: 'sudo dnf upgrade mute',
   });
   t.after(() => updater.dispose());
   const prompts = [];
@@ -7892,8 +7892,8 @@ test('an RPM install announces a newer release once across restarts, shows the p
   await f.checkUpdates(updater);
   assert.equal(prompts.length, 1);
   assert.match(prompts[0].message, /0\.5\.2 is available/);
-  assert.match(prompts[0].detail, /sudo dnf upgrade nod/);
-  assert.deepEqual(f.clipboardText, ['sudo dnf upgrade nod']);
+  assert.match(prompts[0].detail, /sudo dnf upgrade mute/);
+  assert.deepEqual(f.clipboardText, ['sudo dnf upgrade mute']);
   assert.equal(updater.ready, undefined);
   assert.equal(f.restartMenu.enabled, false);
   const restarted = await runningDesktop(t, () => assert.fail('No engine request is needed.'), {
@@ -7911,7 +7911,7 @@ test('an RPM install announces a newer release once across restarts, shows the p
   const sameVersion = createNoticeUpdater({
     source: { latest: async () => ({ version: '0.5.2', source: 'a'.repeat(40) }) },
     currentVersion: '0.5.0',
-    command: 'sudo dnf upgrade nod',
+    command: 'sudo dnf upgrade mute',
   });
   t.after(() => sameVersion.dispose());
   await restarted.checkUpdates(sameVersion, false);
@@ -7919,7 +7919,7 @@ test('an RPM install announces a newer release once across restarts, shows the p
   const newerVersion = createNoticeUpdater({
     source: { latest: async () => ({ version: '0.5.3', source: 'a'.repeat(40) }) },
     currentVersion: '0.5.0',
-    command: 'sudo dnf upgrade nod',
+    command: 'sudo dnf upgrade mute',
   });
   t.after(() => newerVersion.dispose());
   await restarted.checkUpdates(newerVersion, false);
@@ -7932,7 +7932,7 @@ test('an RPM updater reports its checking and idle phases so the menu can show p
   const updater = createNoticeUpdater({
     source: { latest: () => latest.promise },
     currentVersion: '0.5.0',
-    command: 'sudo dnf upgrade nod',
+    command: 'sudo dnf upgrade mute',
     onStatus: (phase) => phases.push(phase),
   });
   t.after(() => updater.dispose());
@@ -9939,7 +9939,7 @@ test('manual update failures offer only the official download page without anoth
     },
   });
   assert.equal(checks, 1);
-  assert.deepEqual(f.externalURLs, ['https://nod.n8n.io/docs/get-started/install-desktop/']);
+  assert.deepEqual(f.externalURLs, ['https://github.com/Ansygroup/mute/releases']);
 });
 
 test('update release lookup and metadata failures keep their HTTP status', async () => {
@@ -10140,7 +10140,7 @@ test('native update installation failures show the reason and retry or open the 
       assert.equal(exits, platform === 'win32' || choice !== 0 ? 1 : 0);
       assert.deepEqual(
         f.externalURLs,
-        choice === 1 ? ['https://nod.n8n.io/docs/get-started/install-desktop/'] : [],
+        choice === 1 ? ['https://github.com/Ansygroup/mute/releases'] : [],
       );
     }
 });
@@ -10205,10 +10205,7 @@ test('a failed browser open keeps an explicit retry and lets a stopped app quit'
         if (options.message === 'Mute could not open the download page.') {
           openingPrompts++;
           assert.match(options.detail, /EACCES/);
-          assert.match(
-            options.detail,
-            /https:\/\/nod\.n8n\.io\/docs\/get-started\/install-desktop\//,
-          );
+          assert.match(options.detail, /https:\/\/github\.com\/Ansygroup\/mute\/releases/);
           assert.equal(options.buttons[1], stopped ? 'Quit Mute' : 'Not now');
           return { response: openingPrompts === 1 ? 0 : 1 };
         }
@@ -10305,7 +10302,7 @@ test('the update notice shows failure recovery and keeps newer status after a la
   assert.match(document.querySelector('[role="alert"]').textContent, /timed out/);
   assert.equal(
     document.querySelector('a').href,
-    'https://nod.n8n.io/docs/get-started/install-desktop/',
+    'https://github.com/Ansygroup/mute/blob/main/docs/src/content/docs/get-started/install-desktop.mdx',
   );
   view.flushSync(() => document.querySelector('a').click());
   assert.equal(downloads, 1);

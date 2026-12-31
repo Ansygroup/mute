@@ -2,7 +2,7 @@
 <component type="desktop-application">
   <id>io.mute.mute</id>
   <name>Mute</name>
-  <summary>The open source personal agent from n8n</summary>
+  <summary>A personal agent that works across your connected apps</summary>
   <developer id="io.mute">
     <name>n8n GmbH</name>
   </developer>

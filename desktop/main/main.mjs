@@ -2990,7 +2990,7 @@ function updateFailureDetails(error) {
 async function openUpdateDownload() {
   while (!installingUpdate) {
     try {
-      await shell.openExternal('https://nod.n8n.io/docs/get-started/install-desktop/');
+      await shell.openExternal('https://github.com/Ansygroup/mute/releases');
       return;
     } catch (error) {
       const detail = updateFailureDetails(error);
@@ -2998,7 +2998,7 @@ async function openUpdateDownload() {
       const { response } = await dialog.showMessageBox({
         type: 'info',
         message: 'Mute could not open the download page.',
-        detail: `${detail}\n\nhttps://nod.n8n.io/docs/get-started/install-desktop/`,
+        detail: `${detail}\n\nhttps://github.com/Ansygroup/mute/releases`,
         buttons: ['Try again', quitting ? 'Quit Mute' : 'Not now'],
         defaultId: 1,
         cancelId: 1,
@@ -4253,7 +4253,7 @@ else {
         updates = createNoticeUpdater({
           source: createUpdateSource({ os: 'linux', packaging: 'rpm', fetch: chromiumFetch }),
           currentVersion: app.getVersion(),
-          command: 'sudo dnf upgrade nod',
+          command: 'sudo dnf upgrade mute',
           onStatus: reportUpdateStatus,
         });
         stopUpdateChecks = startDesktopUpdateChecks({
