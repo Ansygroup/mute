@@ -69,11 +69,15 @@ export class ReplyMarks {
     }
     /*
      * Safe by the invariant `#setText` owns: this line is reached only when `answer` is non-empty
-     * and equal to `#text`, so `#text` is non-empty, so `#stableSince` was set with it. The cast is
-     * the JavaScript form of a non-null assertion, and it is provable rather than a promise.
+     * and equal to `#text`, so `#text` is non-empty, so `#stableSince` was set with it.
+     *
+     * The null check below is unreachable, and it is written out rather than cast away: a cast is a
+     * promise to the checker, while the check is the same proof the reader needs, in the same place.
+     * An inline JSDoc cast here is also a lint error (a comment inline with code), which is how this
+     * line was found.
      */
-    const stableSince = /** @type {number} */ (this.#stableSince);
-    if (this.#settledMs === null && atMs - stableSince >= this.#settleMs) {
+    const stableSince = this.#stableSince;
+    if (this.#settledMs === null && stableSince !== null && atMs - stableSince >= this.#settleMs) {
       this.#settledMs = atMs;
     }
     return this;
