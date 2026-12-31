@@ -139,7 +139,7 @@ def main():
     print("| --- | ---: | ---: | ---: | ---: | --- |")
     for q, r in results["quants"].items():
         print("| %s | %.0f | %.0f | %.1f | %.0f | %s |"
-              % (q, r["llm_bytes"] / 1e6, r["mmproj_bytes"] / 1e6,
+              % (q, r["llm_bytes"] / 1e6, results["mmproj_bytes"] / 1e6,
                  r["wall_s"], r["peak_rss_mb"],
                  "no (OOM)" if r["killed"] else "yes"))
 

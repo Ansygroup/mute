@@ -287,13 +287,13 @@ the most expensive kind of ceremony.
 Zero as it exists now: four hashed-perceptron heads over 1024 features, deciding intent, route,
 danger and privacy before any model is called.
 
-|                        |                                                                                                                                            |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| size                   | 22 label-rows x 1024 doubles = 180,224 B, about **176 KB** on disk (11 intent + 5 route + 3 danger + 3 privacy, after ROUTINE was removed) |
-| latency                | **57 us mean, 83 us at p95** _(measured, reference port, 1,115 decisions)_                                                                 |
-| cold train             | 0.20 s in the port; 96 training steps in the app, once per launch unless a weights artifact loads                                          |
-| cost to train          | already trained from the 337-row curriculum; retraining is seconds, no GPU                                                                 |
-| what breaks without it | every turn pays a model call, nothing decides "this is money, ask first", and the dangerous-action gate has no input at all                |
+|                        |                                                                                                                                                |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| size                   | 23 label-rows x 1024 doubles = 188,416 B, about **184 KB** on disk (11 intent + 6 route + 3 danger + 3 privacy; ROUTINE is a live route class) |
+| latency                | **57 us mean, 83 us at p95** _(measured, reference port, 1,115 decisions)_                                                                     |
+| cold train             | 0.20 s in the port; 96 training steps in the app, once per launch unless a weights artifact loads                                              |
+| cost to train          | already trained from the 336-row curriculum; retraining is seconds, no GPU                                                                     |
+| what breaks without it | every turn pays a model call, nothing decides "this is money, ask first", and the dangerous-action gate has no input at all                    |
 
 This is the part that is cheapest and does the most per microsecond. It is also the part most likely
 to be quietly dropped by someone who thinks "the LLM can decide" - and the answer to that is the
@@ -798,6 +798,24 @@ because something on the laptop was easier to move than to keep split.
    though the laptop could run a bigger reader, because the eye has to work with the lid shut and it is
    the component that fires on every screen change. Moving it to the laptop would trade a fixed 82 MB
    for a network round trip on the hottest path in the system.
+
+**Measured, and excluded: the two teachers that live on the laptop.** Both were run on a real runner
+tonight. Both fit the runner. Neither fits a phone, and the numbers are here so the question stays
+closed when someone notices that either model looks good on paper.
+
+| teacher      | weights + projector       | measured                                                          | peak RSS | why it is not on the phone                                                   |
+| ------------ | ------------------------- | ----------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------- |
+| Lahgtna      | 3.21 GB of files          | RTF 9.99 on four cores - a 2.4-second sentence takes 23.6 seconds | 7378 MB  | 7.4 GB resident is more than a phone has, before anything else runs          |
+| Qari, Q4_K_M | 986 MB + 710 MB projector | 73.2 seconds for one page                                         | 2957 MB  | 3.0 GB resident and 73 seconds, for one page                                 |
+| Qari, Q3_K_M | 824 MB + 710 MB projector | 73.8 seconds for one page                                         | 2298 MB  | the smaller quantisation buys 0.6 seconds and 659 MB, and still does not fit |
+
+Lahgtna's 3.21 GB is what its files measure; the 3.6 GB quoted earlier in this document is the
+published figure, and the measured one is the one to trust.
+
+Qari's numbers are a measured exclusion, not a target: 73 seconds a page is not a speed to optimise,
+it is a reason the job does not belong on the phone. waraqa is the eye - 26 ms per changed region and
+69 MB idle - and that is the measured answer for reading the screen. Both teachers stay on the laptop
+as training data, which is what the cut list already says they are.
 
 ### The wire is not free, even when the compute is
 
