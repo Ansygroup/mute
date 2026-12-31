@@ -69,7 +69,15 @@ async function turn(
   await pool.query(
     `INSERT INTO turns(id,owner_id,thread_id,session_id,source,prompt,message_id,status,created_at,finished_at)
      VALUES($1,$2,$3,$3,'user',$4,$5,$7,COALESCE($6::timestamptz,now()),COALESCE($6::timestamptz,now()))`,
-    [turnId, ownerId, threadId, input.asked, askedId, input.at ?? null, input.status ?? 'succeeded'],
+    [
+      turnId,
+      ownerId,
+      threadId,
+      input.asked,
+      askedId,
+      input.at ?? null,
+      input.status ?? 'succeeded',
+    ],
   );
   await pool.query(
     `INSERT INTO messages(id,owner_id,role,text,thread_id,turn_id,created_at)
