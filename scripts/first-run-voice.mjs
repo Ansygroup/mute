@@ -21,6 +21,12 @@
 //   and the cached result must not be read as offline.
 // - "The signed installer behaves the same" needs this script run against the signed release
 //   artifact. A green on the unsigned build is not evidence about it.
+//
+// Three faults end this walk and all three are intermittent - the workspace image failing to
+// install, the main process blocking long enough that a press does not land, and the free tier not
+// connecting - so each is named separately, with its own sentence and its own exit code (see
+// scripts/lib/first-run-outcome.mjs), and the walk is attempted twice inside one budget. A stage
+// that fails once and passes once is a flake, which is reported as a flake and is not a green.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { spawn } from 'node:child_process';
@@ -32,6 +38,12 @@ import { fileURLToPath } from 'node:url';
 import { appRecord } from './lib/app-logs.mjs';
 import { openBrowser } from './lib/browser-driver.mjs';
 import { keylessProblem, keylessSummary } from './lib/first-run-keyless.mjs';
+import {
+  classifySafely,
+  FIRST_RUN_EXIT,
+  flakeSentence,
+  withRetry,
+} from './lib/first-run-outcome.mjs';
 import { run } from '../desktop/scripts/release-tools.mjs';
 
 const phase = process.argv[2];
@@ -298,6 +310,31 @@ async function quit() {
   );
 }
 
+/*
+ * Why the walk stopped, in one sentence, from the result it returned. Three of the four ways out of
+ * this walk are not "the app did not move": the setup screen was still preparing, the model step
+ * offered only its skip and the free tier never connected, or no control was drawn at all. The
+ * message names which, because a red that only says where it stopped sends someone to the walk's own
+ * log to find out why.
+ */
+function reachMessage(walk) {
+  return (
+    `Could not reach chat with no key; steps=${JSON.stringify(walk.steps)} ` +
+    `presses=${JSON.stringify(walk.presses)}` +
+    (walk.attempts ? ` attempts=${JSON.stringify(walk.attempts)}` : '') +
+    (walk.page ? ` page=${JSON.stringify(walk.page)}` : '') +
+    (walk.preparationTimedOutMs
+      ? ` preparation=the setup screen was still preparing after ${walk.preparationTimedOutMs / 60_000} minutes`
+      : '') +
+    (walk.timedOutWaitingForModelMs
+      ? ` model=the step offered only "Continue without a model" and the free tier did not connect within ${walk.timedOutWaitingForModelMs / 60_000} minutes${
+          walk.note ? ` (${walk.note})` : ''
+        }`
+      : '') +
+    '.'
+  );
+}
+
 try {
   const launchedAt = Date.now();
   app = spawn(command, appArgs, { env: testEnvironment, stdio: ['ignore', 'ignore', 'pipe'] });
@@ -340,12 +377,30 @@ try {
       !/Local runtime (prepared|failed)\./.test(record)
     );
   };
-  const walk = await browser.walkSteps({
-    until: () => browser.composer().then(Boolean),
-    timeoutMs: 420_000,
-    settling: appIsPreparing,
+  /*
+   * Two attempts inside the budget this stage always had, so a retry cannot double it: the first
+   * attempt gets half of what is left and the second gets the rest. The point is the second attempt
+   * itself - the thing that makes a flake a flake is that it passes the second time, and until now
+   * nothing captured that, so one failure was a red and the retry never happened.
+   */
+  const walkDeadline = launchedAt + 420_000;
+  let lastWalk;
+  const reach = await withRetry('reach chat', async (attemptNumber) => {
+    const remaining = Math.max(60_000, walkDeadline - Date.now());
+    const timeoutMs = attemptNumber === 1 ? Math.round(remaining / 2) : remaining;
+    console.log(
+      `Walk attempt ${attemptNumber}: up to ${(timeoutMs / 1000).toFixed(0)} s for this attempt.`,
+    );
+    lastWalk = await browser.walkSteps({
+      until: () => browser.composer().then(Boolean),
+      timeoutMs,
+      settling: appIsPreparing,
+    });
+    if (!lastWalk.reached) throw new Error(reachMessage(lastWalk));
+    return lastWalk;
   });
-  const chatMs = Date.now() - launchedAt;
+  const walk = reach.value ?? lastWalk;
+  const chatMs = walk.reached ? Date.now() - launchedAt : undefined;
   // The presses matter as much as the steps when this fails. A run that stopped on a screen with
   // no presses never found a control to press, which is the check's fault; one that pressed twenty
   // times and stayed on the same screen is the app not moving, which is not. Without both in the
@@ -357,27 +412,62 @@ try {
    * were recorded on the result and dropped here, so a red read "it reached 'brain' and stopped" and
    * someone had to go looking for the walk's own log to find out which it was.
    */
-  assert.ok(
-    walk.reached,
-    `Could not reach chat with no key; steps=${JSON.stringify(walk.steps)} presses=${JSON.stringify(walk.presses)}${
-      walk.attempts ? ` attempts=${JSON.stringify(walk.attempts)}` : ''
-    }${walk.page ? ` page=${JSON.stringify(walk.page)}` : ''}${
-      walk.preparationTimedOutMs
-        ? ` preparation=the setup screen was still preparing after ${walk.preparationTimedOutMs / 60_000} minutes`
-        : ''
-    }${
-      /* The walk knows which of its budgets expired; this message used to leave that out, so a run
-         that ran out of model wait and a run whose page never moved both read "could not reach
-         chat", and the cause had to be found by reading the driver. Run 52807842039 on 2026-12-30
-         spent its whole budget on the model step and the assertion did not say so. Main's wording
-         names the step; the note says whether the runtime was still preparing while it waited. */
-      walk.timedOutWaitingForModelMs
-        ? ` model=the step offered only "Continue without a model" and the free tier did not connect within ${walk.timedOutWaitingForModelMs / 60_000} minutes${
-            walk.note ? ` (${walk.note})` : ''
-          }`
-        : ''
-    }.`,
-  );
+  if (reach.status !== 'passed') {
+    const record = await readFile(startupRecord, 'utf8').catch(() => '');
+    const outcome = classifySafely({ walk, record, message: reach.attempts.at(-1)?.message });
+    await writeFile(
+      join(outDir, `${phase}-outcome.json`),
+      JSON.stringify(
+        { phase, status: reach.status, attempts: reach.attempts, ...outcome },
+        null,
+        2,
+      ),
+    );
+    const error = new Error(
+      `${outcome.sentence}\n` +
+        `outcome=${outcome.stage} exit=${FIRST_RUN_EXIT[outcome.stage]} ` +
+        `attempts=${JSON.stringify(reach.attempts.map((record) => record.result))}\n` +
+        reachMessage(walk),
+    );
+    error.firstRunExit = FIRST_RUN_EXIT[outcome.stage];
+    error.outcome = outcome;
+    throw error;
+  }
+  /*
+   * A stage that failed once and passed once is a flake. It is written where the evidence lands and
+   * it is not a green: the walk reached chat on the second attempt, which is a different report from
+   * a clean run and must not be read as one.
+   */
+  if (reach.status === 'flaked')
+    await writeFile(
+      join(outDir, `${phase}-outcome.json`),
+      JSON.stringify(
+        {
+          phase,
+          status: 'flaked',
+          stage: reach.stage,
+          sentence: flakeSentence(reach),
+          attempts: reach.attempts,
+        },
+        null,
+        2,
+      ),
+    );
+  else
+    await writeFile(
+      join(outDir, `${phase}-outcome.json`),
+      JSON.stringify(
+        {
+          phase,
+          status: 'passed',
+          stage: reach.stage,
+          sentence: `The walk reached the composer with no key on attempt 1.`,
+          attempts: reach.attempts,
+        },
+        null,
+        2,
+      ),
+    );
   // Positive evidence for whoever reads this run from outside: the workflow cannot see a browser
   // Page, so the moment chat is reached is written where the rest of the evidence lands. A run
   // That never reaches this line leaves no marker, which is the failure the verdict step reports.
@@ -623,7 +713,19 @@ try {
       `${phase}: Arabic words appeared with no key; end of audio to observed draft ${latencyMs} ms.`,
     );
   }
-} catch (error) {
+  if (reach.status === 'flaked') {
+    console.log(`OUTCOME: flaked (exit ${FIRST_RUN_EXIT.flaked}) ${flakeSentence(reach)}`);
+    process.exitCode = FIRST_RUN_EXIT.flaked;
+  } else
+    console.log(
+      `OUTCOME: reached (exit 0) The walk reached the composer with no key on attempt 1.`,
+    );
+} catch (thrown) {
+  /*
+   * Nothing here may leave the exit code at 0, and nothing may escape as a bare 1: a value thrown
+   * that is not an Error, or a classifier that fails, still lands on a named outcome.
+   */
+  const error = thrown instanceof Error ? thrown : new Error(String(thrown));
   const detail = `${error.message}\n${terminal}\n`;
   await writeFile(join(outDir, `${phase}-failure.txt`), detail);
   // The app keeps its own startup log beside the profile, and it is the only thing that says
@@ -652,7 +754,23 @@ try {
   if (composerState)
     await writeFile(join(outDir, `${phase}-composer.json`), JSON.stringify(composerState, null, 2));
   await browser?.shot(`${phase}-failure.png`).catch(() => {});
-  throw error;
+  /*
+   * The exit code is the outcome, so the workflow and a person reading the job can tell the three
+   * faults apart without opening this log: 21 the workspace image, 22 the block, 23 the free-tier
+   * connect, 24 something this check does not name. The sentence is printed last so it is the line
+   * a reader sees, and it is written to the artifact beside the evidence.
+   */
+  const code =
+    Number.isInteger(error.firstRunExit) && error.firstRunExit > 0
+      ? error.firstRunExit
+      : FIRST_RUN_EXIT.unclassified;
+  const named = error.outcome ?? { stage: 'unclassified', sentence: error.message };
+  await writeFile(
+    join(outDir, `${phase}-outcome.json`),
+    JSON.stringify({ phase, status: 'failed', exit: code, ...named }, null, 2),
+  ).catch(() => {});
+  console.log(`OUTCOME: ${named.stage} (exit ${code}) ${named.sentence}`);
+  process.exitCode = code;
 } finally {
   browser?.close();
   try {
