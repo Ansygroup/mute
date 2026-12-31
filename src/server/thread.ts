@@ -24,6 +24,11 @@ import { cancelTurnOperations } from './turn-cancellation.ts';
 import { planRestarts, requeueRestartedTurn, type PendingCallReader } from './restart-resume.ts';
 import { unverifiedClaimLine, unverifiedClaimView } from '../shared/unverified-claim.ts';
 import { capHistory, historyWindowChars } from '../shared/history-cap.ts';
+import {
+  contextGapInsertSql,
+  contextGapMessage,
+  contextGapStreamId,
+} from '../shared/context-gap.ts';
 import { detectReplyLanguage, type ReplyLanguage } from '../shared/language.ts';
 import { requestedLocaleForReplyLanguage } from '../shared/reply-locale.ts';
 import {
@@ -4279,10 +4284,26 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         )
         .catch((error) => logFailure('turn_usage_write_failed', error, { threadId, turnId }));
     if (result.trimmedContext && turn.channel === 'web' && !turn.background) {
-      const noticed = await pool.query(
-        'UPDATE threads SET trimmed_noticed_at = now() WHERE id = $1 AND trimmed_noticed_at IS NULL RETURNING id',
-        [threadId],
-      );
+      /*
+       * One statement, so the marker exists only where the stamp was newly set: a second turn
+       * cannot post it twice, and a failed insert cannot leave a stamp that means "already told"
+       * with nothing told. The transient line under the composer says what this reply is missing;
+       * this row is the durable half, at the boundary, for when the person scrolls back to it.
+       *
+       * The stamp is set by a turn the person is part of, never by a background or scheduled one:
+       * nobody was watching that turn, so it does not spend the notice. The next turn they are in
+       * posts the marker. That is deliberate - do not "fix" it by stamping the background turn,
+       * which would tell a person about a boundary they never saw start.
+       */
+      const noticed = await pool.query<{ id: string }>(contextGapInsertSql, [
+        threadId,
+        randomUUID(),
+        ownerId,
+        threadId,
+        turnId,
+        contextGapMessage(loaded.context.replyLanguage),
+        contextGapStreamId(turnId),
+      ]);
       if (noticed.rowCount)
         trimmed({
           ownerId,
