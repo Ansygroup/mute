@@ -287,15 +287,101 @@ test(
       );
       assert.deepEqual(outcomes, ['gave up']);
       /*
-       * The turn finished, so it says succeeded; what separates it from a finished task is the
-       * marker the runtime now writes on it, and nothing else in the record would have. This
-       * assertion used to pin the gap (todo-01MAKAAKNBK4K3Y8958DHTNXNS) and now pins its fix.
+       * The record says what happened, not what the turn's plumbing did: a reply that admits it
+       * could not do the thing is a give-up, and the status carries it. This assertion used to pin
+       * the gap (todo-01MAKAAKNBK4K3Y8958DHTNXNS) and now pins its fix. It was missed when the
+       * status changed because it compares a string literal rather than switching on the union, so
+       * the typechecker had nothing to say about it - the same reason thread.test.ts:4619 had to be
+       * found by hand.
        */
-      assert.equal(record.status, 'succeeded');
+      assert.equal(record.status, 'gave_up');
       assert.equal(record.unverifiedClaim?.kind, 'gave-up');
       assert.deepEqual(record.unverifiedClaim?.claims, [
         'I could not send the invoice: the mailbox refused it.',
       ]);
+    });
+
+    /*
+     * The other half of the same rule, on the stop path: a run stopped while the model is still
+     * writing loses the stream with the session, so no final ever arrives and the words exist
+     * nowhere. The turn must still say an answer existed and how much of it went - the count is
+     * asserted against the characters actually written, because a row with the wrong count is the
+     * same failure in a new place.
+     */
+    await t.test('a stopped run records the answer it dropped, and how much', async () => {
+      const { enqueueTurn } = await import('../src/server/thread.ts');
+      const thread = await import('../src/server/thread.ts');
+      const { transaction } = await import('../src/server/transaction.ts');
+      const written = 'The three invoices this week came to 4,180 EGP; the largest was the host.';
+      let release: () => void = () => {};
+      const holding = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let wrote: () => void = () => {};
+      const wroteText = new Promise<void>((resolve) => {
+        wrote = resolve;
+      });
+      script = async (emit) => {
+        emit({ type: 'text_delta', text: written });
+        wrote();
+        await holding;
+      };
+      const turnId = await enqueueTurn('Synthetic stop with an answer in hand', {
+        source: 'event',
+        sourceId: `notification:dropped-final:${randomUUID()}`,
+      });
+      for (let attempt = 0; attempt < 600; attempt++) {
+        const status = (await pool.query('SELECT status FROM turns WHERE id=$1', [turnId])).rows[0]
+          ?.status;
+        if (status === 'running') break;
+        await delay(20);
+      }
+      await wroteText;
+      await delay(150);
+      const running = (
+        await pool.query('SELECT thread_id,session_id FROM turns WHERE id=$1', [turnId])
+      ).rows[0];
+      await transaction(async (client) => {
+        await thread.lockThread(client);
+        await thread.cancelTurns(client, running.thread_id, { sessionId: running.session_id });
+      }, pool);
+      release();
+      let status: string | undefined;
+      for (let attempt = 0; attempt < 600; attempt++) {
+        status = (await pool.query('SELECT status FROM turns WHERE id=$1', [turnId])).rows[0]
+          ?.status;
+        if (['succeeded', 'failed', 'cancelled', 'waiting'].includes(status ?? '')) break;
+        await delay(20);
+      }
+      let events: string[] = [];
+      for (let attempt = 0; attempt < 100; attempt++) {
+        events = (
+          await pool.query(
+            "SELECT summary FROM turn_events WHERE turn_id=$1 AND type='dropped_final'",
+            [turnId],
+          )
+        ).rows.map((row) => row.summary as string);
+        if (events.length) break;
+        await delay(20);
+      }
+      assert.equal(
+        events.length,
+        1,
+        `the stopped run left ${events.length} dropped_final rows; the words it wrote were dropped and the record does not say so`,
+      );
+      assert.match(
+        events[0] ?? '',
+        new RegExp(`\\b${written.trim().length} characters\\b`),
+        `the recorded drop does not carry the ${written.trim().length} characters that were dropped, so it cannot be counted`,
+      );
+      assert.ok(
+        !events[0]?.includes('4,180'),
+        "the recorded drop carries the dropped text, which is the owner's own content",
+      );
+      const messages = (
+        await pool.query('SELECT count(*)::int AS n FROM messages WHERE turn_id=$1', [turnId])
+      ).rows[0].n as number;
+      assert.equal(messages, 0, 'the stopped run delivered the words it should have dropped');
     });
 
     await t.test('a claim made after a failed tool is still false done', async () => {

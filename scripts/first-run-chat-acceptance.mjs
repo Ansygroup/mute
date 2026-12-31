@@ -11,12 +11,20 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { accessKeyFrom, openBrowser, redactor } from './lib/browser-driver.mjs';
+import { ReplyMarks } from './lib/reply-marks.mjs';
 
 const origin = process.env.FIRST_RUN_ORIGIN ?? 'http://127.0.0.1:4310';
 const outDir =
   process.env.FIRST_RUN_OUT ?? path.join(process.env.TMPDIR ?? '/tmp', 'first-run-chat');
 const logPath = process.env.FIRST_RUN_LOG ?? 'mute.log';
 const prompt = process.env.SYNTHETIC_CHAT_PROMPT ?? 'Say hello to prove the first run works.';
+// The two marks this check reports, and the definitions behind them: the reply is read every
+// REPLY_POLL_MS, `firstReplyMs` is the first read that showed it in a painted bubble, and
+// `settledMs` is the first read at which it had been unchanged for REPLY_SETTLE_MS. One definition
+// for every turn (scripts/lib/reply-marks.mjs).
+const REPLY_POLL_MS = 100;
+const REPLY_SETTLE_MS = 1000;
+const REPLY_WINDOW_MS = 60_000;
 const expected = process.env.SYNTHETIC_MODEL_REPLY ?? 'Synthetic local reply: the first run works.';
 
 // Two ways to run this: against the stub, whose sentence is known in advance, and against a real
@@ -122,11 +130,9 @@ try {
   // Now both recorded with their times and the timeline between them.
   const sentAt = Date.now();
   const timeline = [];
-  let firstSeenAt = null;
-  let settledAt = null;
   let previous = null;
-  let stable = 0;
-  const deadline = Date.now() + 60_000;
+  const marks = new ReplyMarks({ settleMs: REPLY_SETTLE_MS });
+  const deadline = Date.now() + REPLY_WINDOW_MS;
   const sampleReply = () =>
     browser.evaluate(`(() => {
       const live = ${JSON.stringify(live)};
@@ -186,15 +192,17 @@ try {
       timeline.push({ at, ...sample });
       previous = shaped;
     }
-    if (sample.inDom && firstSeenAt === null) firstSeenAt = at;
-    const ready = sample.inDom && sample.visible && Boolean(sample.bubble);
-    stable = ready ? stable + 1 : 0;
-    if (stable >= 3) {
-      settledAt = at;
-      break;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    // What the marks see is the reply as a person would: text in a painted bubble on the page. A
+    // sample that is present but unpainted, or one that left the page, is not the reply - and a
+    // reply that leaves after appearing has not settled. Before 2026-12-29 this loop counted three
+    // ready samples and called the third `settled`, whatever the text was doing, so a streaming
+    // reply was recorded as settled about 200 ms after it appeared.
+    marks.observe(at, reached && sample.visible && sample.bubble ? `${shaped}|${sample.text}` : '');
+    if (marks.settledMs !== null) break;
+    await new Promise((resolve) => setTimeout(resolve, REPLY_POLL_MS));
   }
+  const firstSeenAt = marks.firstReplyMs;
+  const settledAt = marks.settledMs;
 
   const readAt = Date.now();
   await browser.shot('03-reply-visible.png');
@@ -258,6 +266,8 @@ try {
   record('reply-timeline', {
     firstSeenMs: firstSeenAt,
     settledMs: settledAt,
+    firstSeenResolutionMs: REPLY_POLL_MS,
+    settleMs: REPLY_SETTLE_MS,
     readAtMs: readAt - sentAt,
     shotAtMs: shotAt - sentAt,
     samples: timeline,
@@ -384,27 +394,24 @@ try {
     await browser.typeMessage(prompt);
     const startedAt = Date.now();
     await browser.submitMessage();
-    let seenAt = null;
-    let doneAt = null;
-    let last = '';
-    let stable = 0;
+    // The same two marks, by the same definition as the first turn. They used to differ - two
+    // identical samples here, three ready samples there - so "settled" meant one thing on turn 1
+    // and another on turns 2 and 3, and the row in docs/measure.md quotes turn 1.
+    const turnMarks = new ReplyMarks({ settleMs: REPLY_SETTLE_MS });
     let answer = '';
-    while (Date.now() - startedAt < 60_000) {
+    while (Date.now() - startedAt < REPLY_WINDOW_MS && turnMarks.settledMs === null) {
       const now = await sampleReply();
       const reached = now.count > before;
-      if (reached && now.visible && now.bubble) {
-        if (seenAt === null) seenAt = Date.now() - startedAt;
-        const shaped = JSON.stringify(now);
-        stable = shaped === last ? stable + 1 : 0;
-        last = shaped;
-        answer = now.text;
-        if (stable >= 2) {
-          doneAt = Date.now() - startedAt;
-          break;
-        }
-      }
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      if (reached && now.visible && now.bubble) answer = now.text;
+      turnMarks.observe(
+        Date.now() - startedAt,
+        reached && now.visible && now.bubble ? JSON.stringify(now) : '',
+      );
+      if (turnMarks.settledMs === null)
+        await new Promise((resolve) => setTimeout(resolve, REPLY_POLL_MS));
     }
+    const seenAt = turnMarks.firstReplyMs;
+    const doneAt = turnMarks.settledMs;
     const judged = realAnswer(answer);
     turns.push({
       turn,
@@ -415,7 +422,7 @@ try {
       why: judged.why,
     });
     if (doneAt === null)
-      throw new Error(`turn ${turn} never settled as a visible bubble after ${60_000} ms`);
+      throw new Error(`turn ${turn} never settled as a visible bubble after ${REPLY_WINDOW_MS} ms`);
   }
   record('turns', { turns: turns.map((entry) => ({ ...entry, text: redact(entry.text) })) });
 

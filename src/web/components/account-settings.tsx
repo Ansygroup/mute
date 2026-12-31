@@ -16,6 +16,7 @@ import {
   ListChecks,
   Mic,
   Monitor,
+  Server,
   Settings,
   ShieldCheck,
   Sparkles,
@@ -34,6 +35,7 @@ import { DataSharing } from './data-sharing';
 import { LocalFilesSettings } from './local-files-settings';
 import { ComputerUseSettings } from './computer-use-settings';
 import { ModelSettings } from './models';
+import { FreeLlmSettings } from './free-llm-settings';
 import { VoiceSettings } from './voice-settings';
 import { Memory, type MemoryNavigationState } from '../pages/memory';
 import { GeneralPreferences, QuietHours } from './settings-preferences';
@@ -141,6 +143,7 @@ const sectionIcons: Record<SettingsSectionId, typeof Settings> = {
   general: Settings,
   notifications: Bell,
   models: KeyRound,
+  'free-llm': Server,
   voice: Mic,
   memory: Brain,
   rules: ListChecks,
@@ -682,6 +685,12 @@ export function AccountSettings({
                       Models
                     </h2>
                     <ModelSettings />
+                  </section>
+                  <section className="settings-category" aria-labelledby={`${id}-free-llm`}>
+                    <h2 id={`${id}-free-llm`} tabIndex={-1}>
+                      Free LLM API
+                    </h2>
+                    <FreeLlmSettings />
                   </section>
                   <section className="settings-category" aria-labelledby={`${id}-voice`}>
                     <h2 id={`${id}-voice`} tabIndex={-1}>

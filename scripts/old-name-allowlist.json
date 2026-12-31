@@ -90,6 +90,11 @@
     "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
   },
   {
+    "path": "DEFECTS.md",
+    "count": 2,
+    "reason": "the money-gate row quotes the two stored action names the gate missed (the card charge and the invoice settle), so renaming them in the row would leave it citing names nothing stores; the row is the evidence for a merged fix"
+  },
+  {
     "path": "DEFERRED-WORK.md",
     "count": 5,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+2 other)"
@@ -316,7 +321,7 @@
   {
     "path": "desktop/runtime/index.mjs",
     "count": 27,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+12 other); the one added is the cleanup of the networks a pre-rename build created, which can go when those builds are out of use"
+    "reason": "the postgres volume name is a data identity, not copy: it must not be renamed, and it is excluded from the rename work by decision (24 Dec) because a renamed volume mounts empty and Mute opens on a fresh database with no error. The rest of the file is copy and can be renamed; listed here so the ceiling can only fall (+12 other); the one added is the cleanup of the networks a pre-rename build created, which can go when those builds are out of use"
   },
   {
     "path": "desktop/runtime/windows.mjs",
@@ -371,7 +376,7 @@
   {
     "path": "desktop/scripts/check-windows.mjs",
     "count": 9,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+5 other)"
+    "reason": "the postgres volume name this check mounts is the same data identity as desktop/runtime/index.mjs and is excluded from the rename work by decision (24 Dec): a renamed volume mounts empty and the check would prove nothing about an existing install. The rest of the file is copy and can be renamed; listed here so the ceiling can only fall (+5 other)"
   },
   {
     "path": "desktop/scripts/engine-source.mjs",
@@ -1546,6 +1551,11 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
+    "path": "tests/gate-adversarial.test.ts",
+    "count": 14,
+    "reason": "the table runs the money gate on the action names it must recognise, so renaming them would test the gate against names nothing uses"
+  },
+  {
     "path": "tests/integrations.test.ts",
     "count": 20,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+13 other)"
@@ -1704,5 +1714,15 @@
     "path": "tests/wire-names.test.ts",
     "count": 14,
     "reason": "wire name: a test pins it against the runtime, so both spellings move together (+5 other)"
+  },
+  {
+    "path": "desktop/test/postgres-volume-name.test.mjs",
+    "count": 2,
+    "reason": "the test that pins the postgres volume name to the container name and the volume source to each other; it has to name the literal to refuse a rename of either site alone, and the 24 Dec decision keeps that name as a data identity"
+  },
+  {
+    "path": "tests/locks.test.ts",
+    "count": 7,
+    "reason": "database table name in the assertions the lock wait is proved by: the table is nod_locks until the migration, and a test that named it differently would be asserting against a table the code does not use"
   }
 ]

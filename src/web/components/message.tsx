@@ -1,3 +1,4 @@
+import type { ResolutionOutcome } from '../../shared/approval-resolution.ts';
 import {
   lazy,
   memo,
@@ -16,6 +17,7 @@ import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
+import { unverifiedClaimLine } from '../../shared/unverified-claim';
 import { choiceAnswerText, splitQuestion } from '../../shared/answer-choices';
 import type { Activity, Message } from '../../shared/contracts';
 import { describeModelFailure } from '../../shared/model-quota';
@@ -29,6 +31,7 @@ import {
   presentationSchema,
   presentationText,
 } from '../../shared/presentation';
+import { isContextGap } from '../../shared/context-gap';
 import { Button, Checkbox, Loading, Notice } from './ui';
 import { ActionMenuItem, ActionMenuSurface, actionMenuTabTarget } from './action-menu';
 import { errorMessage, post } from '../lib/api';
@@ -59,6 +62,7 @@ import { AnswerChoices, ChoiceAnswer, type AnswerChoicesProps } from './answer-c
 import { ApprovalCard, ApprovalChoiceCard, ApprovalFields, CodeRequestCard } from './action-card';
 import { MessageLinkTooltip } from './message-link-tooltip';
 import { Tooltip } from './tooltip';
+import { MuteTicks } from '../design/mute-icons';
 import type { ImagePreview } from './attachment-images';
 import { MessagePresentation } from './message-presentation';
 import { CardPickContext, type CardPick } from './presentation-cards';
@@ -408,7 +412,7 @@ export const MessageBubble = memo(function MessageBubble({
   answersDisabled?: boolean;
   onApprove?(approved: boolean, label: string): Promise<boolean | 'unavailable'>;
   /** What the owner found on an action Mute could not confirm; it records the fact, not a yes. */
-  onResolve?(outcome: 'ran' | 'did_not_run'): Promise<boolean>;
+  onResolve?(outcome: ResolutionOutcome): Promise<boolean>;
   onStopTask?(): Promise<void>;
   taskStopped?: boolean;
   codeRequest?: boolean;
@@ -944,6 +948,14 @@ export const MessageBubble = memo(function MessageBubble({
     message.streamId?.startsWith('model-failure:')
       ? describeModelFailure(message.text)
       : undefined;
+  // The boundary marker: a rule across the transcript, not a bubble. It marks a place in the
+  // conversation rather than something Mute said, so it has no bubble, no actions and no role.
+  if (isContextGap(message.streamId))
+    return (
+      <p className="context-gap-marker" role="note">
+        <span dir="auto">{message.text}</span>
+      </p>
+    );
   return (
     <article
       ref={articleElement}
@@ -957,6 +969,14 @@ export const MessageBubble = memo(function MessageBubble({
       <div className="message-content">
         {work && <WorkLabel work={work} />}
         {run && <ScheduleRunTrack run={run} />}
+        {message.delivery && (
+          <p className="message-delivery" data-state={message.delivery.state}>
+            {message.delivery.note}
+          </p>
+        )}
+        {message.unverifiedClaim && (
+          <p className="message-unverified">{unverifiedClaimLine(message.unverifiedClaim)}</p>
+        )}
         {modelFailure && <ModelFailureCard failure={modelFailure} />}
         <div
           className="message-row"
@@ -1127,11 +1147,24 @@ export const MessageBubble = memo(function MessageBubble({
                     </button>
                   </Tooltip>
                 )}
-                <Tooltip content={formatFullDateTime(message.createdAt, dateFormat)}>
-                  <time className="message-time" dateTime={message.createdAt}>
-                    {formatTime(message.createdAt, dateFormat)}
-                  </time>
-                </Tooltip>
+                {/* His meta row: the name and the time under the bubble, name at the
+                    outer edge. No ticks - the app records no delivery or read state for
+                    a message, so the row says only what is known. */}
+                <span className="message-meta">
+                  {message.role === 'assistant' && <span className="message-name">Mute</span>}
+                  <Tooltip content={formatFullDateTime(message.createdAt, dateFormat)}>
+                    <time className="message-time" dateTime={message.createdAt}>
+                      {formatTime(message.createdAt, dateFormat)}
+                    </time>
+                  </Tooltip>
+                  {/* His mark on the person's own message: time, the blue double tick,
+                      then "You". The app records no delivery state, so the tick is his
+                      mark and not a claim about delivery: it is decoration until there
+                      is a delivery record behind it, and it must not be trusted as one
+                      before then. */}
+                  {message.role === 'user' && <MuteTicks size={13} />}
+                  {message.role === 'user' && <span className="message-name">You</span>}
+                </span>
                 <div className="message-actions" role="group" aria-label="Message actions">
                   {onReply && (
                     <Tooltip content="Reply">

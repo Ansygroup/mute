@@ -21,6 +21,11 @@ on:
         description: The release tag to measure, for example mute-v0.9.4. Empty measures the branch.
         required: false
         type: string
+      declarations:
+        description: brief (what the product ships), wording (the same tools in the person's words), lean (cut down), both (brief then wording), or all three.
+        required: false
+        type: string
+        default: brief
 
 permissions:
   contents: read
@@ -58,9 +63,10 @@ jobs:
       - name: Install the model and measure it
         env:
           MUTE_LOCAL_MODEL_DIR: ${{ runner.temp }}/local-model
+          DECLARATIONS: ${{ inputs.declarations }}
         run: |
           set -o pipefail
-          pnpm run gate:local-model 2>&1 | tee local-model-gate.log
+          pnpm run gate:local-model -- --declarations "${DECLARATIONS:-brief}" 2>&1 | tee local-model-gate.log
       - name: What the server directory holds
         if: always()
         run: |
@@ -106,8 +112,9 @@ jobs:
         shell: pwsh
         env:
           MUTE_LOCAL_MODEL_DIR: ${{ runner.temp }}\local-model
+          DECLARATIONS: ${{ inputs.declarations }}
         run: |
-          pnpm run gate:local-model 2>&1 | Tee-Object -FilePath local-model-gate.log
+          pnpm run gate:local-model -- --declarations "$(if ($env:DECLARATIONS) { $env:DECLARATIONS } else { 'brief' })" 2>&1 | Tee-Object -FilePath local-model-gate.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: What the server directory holds
         if: always()

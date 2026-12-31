@@ -132,6 +132,7 @@ import {
 } from './login-item.mjs';
 import { createStartupFeedbackClient } from './feedback-client.mjs';
 import { createSystemAwake } from './system-awake.mjs';
+import { STARTUP_LOG_CAP_BYTES, rotatedStartupLog } from './startup-log.mjs';
 
 trustSystemCertificates();
 
@@ -568,7 +569,20 @@ const lifecycle = createDesktopLifecycle({
         fetch: chromiumFetch,
         signal,
         onStatus: (value) => {
-          step = typeof value === 'string' ? value : value?.message;
+          const message = typeof value === 'string' ? value : value?.message;
+          /*
+           * Where a first run spends its minutes was not in the log at all: the runtime wrote a start
+           * line and an end line and nothing between them, so a 108-second preparation could only be
+           * guessed at. One line per change of the app's own sentence, with the elapsed milliseconds,
+           * makes the split readable and cannot be wrong about what it names.
+           */
+          if (typeof message === 'string' && message && message !== step) {
+            step = message;
+            void writeDiagnostic(
+              `Local runtime step. ${diagnosticFields({ ms: Date.now() - started, message })}`,
+              { event: 'runtime_step', durationMs: Date.now() - started },
+            ).catch(() => {});
+          }
           onStatus(value);
         },
         database,
@@ -1105,9 +1119,11 @@ function writeDiagnostic(value, details) {
     const directory = join(profileRoot, 'logs');
     const path = join(directory, 'startup.log');
     await mkdir(directory, { recursive: true, mode: 0o700 });
-    if ((await stat(path).catch(() => undefined))?.size > 64 * 1024) {
-      const newest = (await readFile(path)).subarray(-32 * 1024);
-      await writeFile(path, newest.subarray(newest.indexOf(10) + 1), { mode: 0o600 });
+    // Bounded, and bounded without losing the prologue: the first lines of this file are the start
+    // record and the runtime preparation, which is what a cold-start number is made of, and keeping
+    // only the newest half threw them away on exactly the long runs a benchmark reads.
+    if ((await stat(path).catch(() => undefined))?.size > STARTUP_LOG_CAP_BYTES) {
+      await writeFile(path, rotatedStartupLog(await readFile(path, 'utf8')), { mode: 0o600 });
     }
     const home = homedir() || '<home>';
     const line = bounded(value, 256 * 1024)
