@@ -16,6 +16,7 @@ function port(overrides: Partial<ApprovalPort> = {}): ApprovalPort & { raised: s
       raised.push(`${request.action} ${request.target}`);
       return true;
     },
+    outstanding: async () => false,
     ...overrides,
   };
 }
@@ -33,6 +34,8 @@ test('a granted approval is handed to the decision and spent', async () => {
   const result = await approvalFor(store, {
     tool: 'send_message',
     turnKind: 'initiative',
+    // The owner is behind this turn, so it may ask: what this test is about is the store beneath it.
+    asks: true,
     target: 'to=telegram:owner',
     args: { to: 'telegram:owner', text: 'the report is ready' },
     now,
@@ -47,6 +50,8 @@ test('without a grant the call raises a card naming the tool and the target', as
   const result = await approvalFor(store, {
     tool: 'share_file',
     turnKind: 'initiative',
+    // The owner is behind this turn, so it may ask: what this test is about is the store beneath it.
+    asks: true,
     target: 'path=/workspace/report.pdf',
     args: { path: '/workspace/report.pdf' },
     now,
@@ -86,6 +91,8 @@ test('an unattended tool never asks the store', async () => {
   await approvalFor(store, {
     tool: 'workspace_read',
     turnKind: 'initiative',
+    // The owner is behind this turn, so it may ask: what this test is about is the store beneath it.
+    asks: true,
     target: 'a.txt',
     args: { path: 'a.txt' },
     now,
@@ -98,6 +105,8 @@ test('a never tool raises nothing: no approval can buy it', async () => {
   await approvalFor(store, {
     tool: 'pay',
     turnKind: 'initiative',
+    // The owner is behind this turn, so it may ask: what this test is about is the store beneath it.
+    asks: true,
     target: 'shop:1',
     args: { total: '42.00', currency: 'USD' },
     now,
@@ -120,6 +129,8 @@ test('the store is asked for the exact payload, not only the target', async () =
   await approvalFor(store, {
     tool: 'send_message',
     turnKind: 'initiative',
+    // The owner is behind this turn, so it may ask: what this test is about is the store beneath it.
+    asks: true,
     target: 'to=telegram:owner',
     args: { to: 'telegram:owner', text: 'the report is ready' },
     now,

@@ -1,10 +1,34 @@
 export interface ModelFailureSummary {
-  kind: 'credits_depleted' | 'zero_quota' | 'daily_quota' | 'tpm_limit' | 'rate_limit';
+  kind:
+    | 'credits_depleted'
+    | 'zero_quota'
+    | 'daily_quota'
+    | 'tpm_limit'
+    | 'rate_limit'
+    // The turn ran on the model Mute runs on this computer, and it did not answer. Not a provider
+    // limit and not a network fault the owner can wait out.
+    | 'local_model';
   title: string;
   guidance: string;
   model?: string;
   status?: string;
   details: string;
+}
+
+/**
+ * The sentence a failed turn on the model Mute runs here leads with.
+ *
+ * The card is built from the message text, and the record's own bit does not cross that wire, so
+ * the fact has to travel in words. Without it a local-road failure matched none of the shapes
+ * below and the owner got no card at all: the one road whose fix is a key on this machine read as
+ * silence, which is the defect this whole road keeps producing.
+ */
+export const localModelFailureLead = 'The model on this computer did not answer.';
+
+/** What the owner reads when that model failed: the fact first, the provider's words after it. */
+export function localRoadFailureText(text: string) {
+  const cause = text.trim();
+  return cause ? `${localModelFailureLead} ${cause}` : localModelFailureLead;
 }
 
 function formatRetryDelay(retryAfterMs?: number) {
@@ -58,6 +82,18 @@ export function describeModelFailure(text: string): ModelFailureSummary | undefi
   if (!text.trim()) return undefined;
   const details = cleanFailureDetails(text);
   const normalized = details.replace(/["']/g, '').replace(/\\n/g, ' ');
+  // Named before any limit is read: a local-road failure can carry a 429-shaped or timeout-shaped
+  // body, and telling the owner to wait out a provider limit for a model on his own machine sends
+  // him to wait for something that will never clear.
+  if (details.includes(localModelFailureLead)) {
+    return {
+      kind: 'local_model',
+      title: 'The model on this computer did not answer',
+      guidance:
+        'Mute runs this model here, so nothing was sent anywhere. Add a key in Models, or connect a server you run yourself, and try again.',
+      details: details.replace(localModelFailureLead, '').trim(),
+    };
+  }
   const quota = modelQuotaFailure(details);
   const oversized = details.match(
     /\brequest too large\b.{0,250}?\btokens per minute\s*\(TPM\):\s*Limit\s+(\d{1,9}),\s*Requested\s+(\d{1,9})/is,

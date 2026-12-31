@@ -265,17 +265,20 @@ function Workspace({
   }
   return (
     <div
-      className={`app-shell ${collapsed && path !== '/' ? 'sidebar-collapsed' : ''} ${entering ? 'shell-entering' : ''} ${settingsPage(path) ? 'settings-open' : ''}`}
+      className={`app-shell ${collapsed ? 'sidebar-collapsed' : ''} ${entering ? 'shell-entering' : ''} ${settingsPage(path) ? 'settings-open' : ''}`}
     >
       <a href="#workspace" className="skip-link">
         Skip to content
       </a>
       {desktopSettingsAvailable() && <DesktopToolbar actionsRef={setToolbarActions} />}
-      {!settingsPage(path) && path !== '/' && (
+      {/* Chat is the home screen, not an exception: it gets the same rail as
+          every other route. */}
+      {!settingsPage(path) && (
         <Sidebar
           path={path}
           collapsed={collapsed}
           unreadCount={unread.count}
+          unreadMore={unread.more}
           unreadPending={unread.pending}
           presence={
             !connected
@@ -884,6 +887,14 @@ export function App({ sessionState }: { sessionState: ReturnType<typeof useSessi
   }, [sessionReady]);
   return (
     <>
+      {/* The room behind the glass: the user's own image under a scrim, and
+          the room drawn over it. No sun, no lamp; the Orbit is the only light
+          in the frame. See design/room.css. */}
+      <div className="room-ground" aria-hidden="true">
+        <div className="room-ground__image" />
+        <div className="room-ground__scrim" />
+        <div className="room-ground__floor" />
+      </div>
       {desktopSettingsAvailable() && <div className="desktop-titlebar" aria-hidden="true" />}
       {updating ? (
         <SetupProgress title="Updating Mute…" description="Mute reopens when it’s done." />

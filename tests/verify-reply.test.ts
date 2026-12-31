@@ -66,9 +66,12 @@ test('ordinary replies with times and no tool result are sent unchanged', () => 
     assert.equal(sent([], draft), 'send', draft);
 });
 
-test('Arabic replies are not checked', () => {
-  assert.equal(sent([], 'مرحبا، موعدك الساعة 9:00'), 'send');
-  assert.equal(sent(CALENDAR, 'عندك اجتماع الساعة 9:00 مع فريق التصميم'), 'send');
+test('Arabic replies are checked against the tool result like any other', () => {
+  // The tool result has nothing at 09:00, and this reply states one as fact.
+  assert.deepEqual(kinds(CALENDAR, 'عندك اجتماع الساعة 9:00 مع فريق التصميم'), ['invented_event']);
+  assert.equal(sent(CALENDAR, 'عندك اجتماع الساعة 9:00 مع فريق التصميم'), 'cannot_verify');
+  // A time the tool result does have passes, in Arabic as in English.
+  assert.deepEqual(checkDraft(CALENDAR, 'تمام، عندك غداء الساعة 12:30.'), []);
 });
 
 test('a correct reminder confirmation passes against its tool result', () => {

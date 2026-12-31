@@ -10,6 +10,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 
+const escapeRegExp = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 function cleanText(s, maxLen = 68) {
   if (!s || typeof s !== "string") return "";
   // Strip markdown badges/links and excess whitespace
@@ -187,7 +189,10 @@ export async function fetchGitHubRepository(slugInfo) {
       if (htmlRes.ok) {
         const html = await htmlRes.text();
         const ogDesc = (html.match(/<meta property="og:description" content="([^"]+)"/i) || [])[1] || "";
-        const cleanOg = cleanText(ogDesc.replace(new RegExp(`\\s*-\\s*${owner}/${name}.*$`, "i"), ""), 64);
+        const cleanOg = cleanText(
+          ogDesc.replace(new RegExp(`\\s*-\\s*${escapeRegExp(owner)}/${escapeRegExp(name)}.*$`, "i"), ""),
+          64,
+        );
         data = {
           name,
           full_name: fullName,

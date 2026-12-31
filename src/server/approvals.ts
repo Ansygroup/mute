@@ -15,10 +15,12 @@ import {
 } from './thread.ts';
 import { appConfirmation } from '../ports/agent.ts';
 import { isResolutionOutcome, type ResolutionOutcome } from '../shared/approval-resolution.ts';
+import { renewalQuery } from './approval-renewal.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
 import { localTimestamp } from '../shared/date-locale.ts';
 import { lockKey, locksTable } from './locks.ts';
 import { approvalCardText, cardPayload } from '../shared/autonomy.ts';
+import { approvalAnswerTarget } from '../shared/approval-answer.ts';
 import { commandApproval, commandApprovalAction } from '../shared/command-approval.ts';
 import { commandLine } from '../shared/permission-rules.ts';
 import { argsDigest } from '../shared/args-digest.ts';
@@ -108,16 +110,23 @@ async function channelsReady(connection: Pick<PoolClient, 'query'> = pool) {
 }
 
 function chatConfirmationSql(match: string, delivered = false) {
+  // A card raised by background work has no turn behind it (composition raises it with turnId
+  // Null), and an inner join here is why answering one did nothing at all: the row never matched,
+  // So the click was dropped. The turn columns are read when there is a turn and are null when
+  // There is not; everything that needs a turn says so where it uses it.
   return `SELECT a.*,u.source AS turn_source,u.status AS turn_status,u.background AS turn_background,u.session_id AS turn_session_id,u.prompt AS turn_prompt,to_jsonb(u)->>'task_id' AS turn_task_id
-  FROM approvals a JOIN turns u ON u.id=a.turn_id
+  FROM approvals a LEFT JOIN turns u ON u.id=a.turn_id
   WHERE ${match}
-    AND a.owner_id=$2 AND u.owner_id=$2 AND a.thread_id=$3 AND u.thread_id=$3
-    AND (u.channel=$4 OR a.confirmation_message_id=COALESCE((SELECT m.reply_to_message_id FROM messages m
-      WHERE m.id=$5::uuid AND m.owner_id=$2 AND m.thread_id=$3 AND m.role='assistant' AND m.turn_id IS NULL AND m.hidden_at IS NULL),$5::uuid)${
+    AND a.owner_id=$2 AND a.thread_id=$3
+    AND (a.turn_id IS NULL OR (u.owner_id=$2 AND u.thread_id=$3))
+    AND (
+      a.confirmation_message_id=COALESCE((SELECT m.reply_to_message_id FROM messages m
+        WHERE m.id=$5::uuid AND m.owner_id=$2 AND m.thread_id=$3 AND m.role='assistant' AND m.turn_id IS NULL AND m.hidden_at IS NULL),$5::uuid)
+      OR (a.turn_id IS NOT NULL AND u.channel=$4)${
         delivered ? ` OR ${deliveredSql('a.confirmation_message_id', '$2', '$4')}` : ''
       })
     AND EXISTS (SELECT 1 FROM messages c WHERE c.id=a.confirmation_message_id AND c.owner_id=a.owner_id AND c.hidden_at IS NULL)
-    AND (to_jsonb(u)->>'task_id' IS NULL OR NOT EXISTS (
+    AND (a.turn_id IS NULL OR to_jsonb(u)->>'task_id' IS NULL OR NOT EXISTS (
       SELECT 1 FROM turns n WHERE n.owner_id=u.owner_id AND n.session_id=u.session_id AND n.id<>u.id
         AND n.source IN ('user','task') AND n.message_id IS NOT NULL AND n.status IN ('queued','running')))`;
 }
@@ -541,15 +550,7 @@ export async function createApprovals(
           );
         if (
           renewal &&
-          (
-            await client.query(
-              `SELECT 1 FROM approvals a JOIN approvals original ON original.id=$1 AND original.owner_id=a.owner_id AND original.thread_id=a.thread_id
-               WHERE a.owner_id=$2 AND a.source_message_id=original.source_message_id AND a.action=original.action AND a.args=original.args
-                 AND a.status NOT IN ('completed','expired')
-                 AND NOT (a.status='resolved' AND a.resolved_outcome='did_not_run') LIMIT 1`,
-              [renewal.id, ownerId],
-            )
-          ).rowCount
+          (await client.query(renewalQuery({ originalId: renewal.id, ownerId }))).rowCount
         )
           throw conflict('This exact action already has a pending or uncertain outcome.');
       }
@@ -957,7 +958,8 @@ export async function createApprovals(
     ).rows[0];
     if (approval?.status !== 'pending') return undefined;
     const { approved } = input.answer;
-    const active = ['running', 'waiting'].includes(approval.turn_status);
+    const active =
+      approval.turn_id === null || ['running', 'waiting'].includes(approval.turn_status);
     if (input.clicked && (approved === undefined || !active)) return undefined;
     if (approved === undefined)
       return active && approval.turn_background && input.replyToMessageId
@@ -1002,17 +1004,23 @@ export async function createApprovals(
       : input.clicked
         ? 'The user declined the saved action. Do not execute it or ask for it again. Continue only other already-authorized work, or finish quietly.'
         : `The user declined the saved action with the reply below. Do not execute it or ask for it again. Their reply decides the rest of this work: when it asks you to stop, stop now and finish your task as cancelled if you are running one. A reply that only declines lets you continue other already-authorized work, or finish quietly.\nReply: ${JSON.stringify(input.text)}`;
-    const background = Boolean(approval.turn_background);
+    const target = approvalAnswerTarget({
+      turnId: approval.turn_id,
+      turnBackground: approval.turn_background,
+      turnSessionId: approval.turn_session_id,
+    });
     const turnId = await enqueueTurn(
-      background ? `${prompt}\nThe request was: ${approval.turn_prompt}` : prompt,
+      target.background && approval.turn_prompt
+        ? `${prompt}\nThe request was: ${approval.turn_prompt}`
+        : prompt,
       {
-        source: 'resume',
+        source: target.source,
         sourceId:
           input.sourceId ?? `confirmation:${approval.id}:${approved ? 'accepted' : 'declined'}`,
         channel: input.channel,
-        background,
-        sessionId: approval.turn_session_id,
-        parentTurnId: approval.turn_id,
+        background: target.background,
+        sessionId: target.sessionId ?? randomUUID(),
+        parentTurnId: target.parentTurnId ?? undefined,
         client,
       },
     );
@@ -1040,6 +1048,24 @@ export async function createApprovals(
       approved ? 'confirmed' : 'declined',
       turnId,
     ]);
+    /*
+     * The turn that parked on this card is over the moment the answer arrives, either way. The turn
+     * above carries what happens next, in the same session: a yes continues the work there, a no
+     * ends it there. Nothing resumes the parked turn, and a turn left at `waiting` has no lease to
+     * expire - `finishTurn` clears `lease_expires_at` when it parks one - so it would sit in
+     * `turns.status` and in the analytics outcome for ever. That is the ending this project keeps
+     * finding: work that stops in silence instead of in a sentence.
+     *
+     * The guard is the whole safety: only a turn still at `waiting` is touched, so a turn that has
+     * moved on is not disturbed. Cancelling it does not settle the task it belongs to - `settleTask`
+     * has exactly one caller, on the succeeded path (thread.ts:4431) - so a task whose turn parked
+     * and was answered keeps its own state and carries on in the answer turn.
+     */
+    if (approval.turn_id)
+      await client.query(
+        "UPDATE turns SET status='cancelled',waiting_reason=NULL,finished_at=now() WHERE id=$1 AND owner_id=$2 AND status='waiting' AND waiting_reason='approval'",
+        [approval.turn_id, ownerId],
+      );
     afterCommit(client, () =>
       changed(approved ? 'approved' : 'declined', approval.action, approval.turn_source),
     );
@@ -1052,7 +1078,7 @@ export async function createApprovals(
     const approval = await withTurnLock(turnId, async (client) => {
       const selected = (
         await client.query(
-          "SELECT a.*,u.source AS turn_source FROM approvals a JOIN turns u ON u.id=a.turn_id WHERE a.execution_turn_id=$1 AND a.owner_id=$2 AND a.status='confirmed' FOR UPDATE OF a",
+          "SELECT a.*,COALESCE(u.source,'resume') AS turn_source FROM approvals a LEFT JOIN turns u ON u.id=a.turn_id WHERE a.execution_turn_id=$1 AND a.owner_id=$2 AND a.status='confirmed' FOR UPDATE OF a",
           [turnId, ownerId],
         )
       ).rows[0];
@@ -1349,6 +1375,28 @@ export async function createApprovals(
  * card that says in words what Mute wants to do and until when. Nothing runs on it until the owner
  * answers.
  */
+/*
+ * Where a card belongs, when the turn that raised it has a thread of its own: that thread, bound to
+ * that turn, so the owner's answer re-enters the turn that asked and the work resumes where it
+ * stopped instead of landing somewhere it cannot be resumed from. A turn with no thread of its own
+ * returns undefined, and the caller keeps its own fallback - a card somewhere beats no card.
+ */
+export async function cardPlacement(
+  pool: import('pg').Pool,
+  ownerId: string,
+  turnId: string | null | undefined,
+): Promise<{ threadId: string; turnId: string } | undefined> {
+  if (!turnId) return undefined;
+  const found = await pool.query<{ thread_id: string }>(
+    `SELECT t.thread_id FROM turns t
+       JOIN threads h ON h.id=t.thread_id AND h.owner_id=t.owner_id
+      WHERE t.id=$1 AND t.owner_id=$2 AND h.archived_at IS NULL`,
+    [turnId, ownerId],
+  );
+  const threadId = found.rows[0]?.thread_id;
+  return threadId ? { threadId, turnId } : undefined;
+}
+
 export async function raiseToolApproval(options: {
   pool: import('pg').Pool;
   ownerId: string;
@@ -1459,6 +1507,28 @@ export async function grantToolApproval(options: {
     id: row.id,
     expiresAt: row.expires_at ? new Date(row.expires_at).getTime() : Date.now() + 60_000,
   };
+}
+
+/*
+ * The same question as `grantToolApproval` without spending the answer: whether one is waiting for
+ * this action, this target and this exact payload. The batch gate asks it for a step before the
+ * step starts, and a peek that spent the yes would burn it on a step that then had to wait anyway.
+ */
+export async function toolApprovalOutstanding(options: {
+  pool: import('pg').Pool;
+  ownerId: string;
+  action: string;
+  target: string;
+  args: Record<string, unknown>;
+}): Promise<boolean> {
+  const found = await options.pool.query(
+    `SELECT 1 FROM approvals
+     WHERE owner_id=$1 AND action=$2 AND target=$3 AND args_digest=$4 AND status='approved'
+       AND (expires_at IS NULL OR expires_at > now())
+     LIMIT 1`,
+    [options.ownerId, options.action, options.target, argsDigest(options.args)],
+  );
+  return (found.rowCount ?? 0) > 0;
 }
 
 /*

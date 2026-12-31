@@ -130,7 +130,7 @@ Section "Mute"
   RMDir /r "$INSTDIR\previous-resources"
   StrCpy $R0 "$EXEDIR\mute-Runtime-win32-x64.tar.gz"
   IfFileExists "$EXEDIR\mute-Runtime-win32-x64.tar.gz" runtime_pack_ready 0
-  IfFileExists "$EXEDIR\mute-Runtime-win32-x64.tar.gz.part2" 0 runtime_pack_ready
+  IfFileExists "$EXEDIR\mute-Runtime-win32-x64.tar.gz.part2" 0 runtime_pack_missing
     DetailPrint "Joining the runtime parts..."
     nsExec::ExecToLog 'cmd /c copy /b "$EXEDIR\mute-Runtime-win32-x64.tar.gz.part1"+"$EXEDIR\mute-Runtime-win32-x64.tar.gz.part2" "$TEMP\mute-runtime.tar.gz"'
     Pop $0
@@ -139,6 +139,16 @@ Section "Mute"
     Goto runtime_pack_ready
   runtime_join_failed:
     MessageBox MB_ICONSTOP "Mute could not join the runtime parts. Download both part1 and part2 next to the installer, then run it again." /SD IDOK
+    SetErrorLevel 1
+    Abort
+  # Neither the whole pack nor its second part is beside the installer. Until this label existed
+  # that case fell through to runtime_pack_ready with the register pointing at a file that was
+  # never there, jumped past the copy, and finished with exit 0 and no runtime on the machine:
+  # a successful-looking install whose app fails at its first task. The two failures above and
+  # below already had a message and an abort; this is the third case, and it is the one a person
+  # reaches by running the installer on its own.
+  runtime_pack_missing:
+    MessageBox MB_ICONSTOP "Mute could not find its runtime. The runtime sits beside the installer in two files: download mute-Runtime-win32-x64.tar.gz.part1 and mute-Runtime-win32-x64.tar.gz.part2 into the same folder as the installer, then run it again." /SD IDOK
     SetErrorLevel 1
     Abort
   runtime_pack_ready:

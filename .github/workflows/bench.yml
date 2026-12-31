@@ -1,0 +1,332 @@
+# Benchmark the local model server and the OCR models.
+#
+# THE FLOOR TIER DECIDES
+# Ahmed's rule is that the system has to be legendary on the weakest hardware,
+# not the strongest. So the default benchmark is `floor`: the same three
+# requests at 2 threads under a 4 GB memory cap, with one verdict per model -
+# runs / runs but too slow / does not fit - and a behaviour verdict over hear,
+# see, think-answer and speak. A 16 GB runner saying a model is fine is exactly
+# the number that misleads.
+#
+# WHAT THIS IS FOR
+# Our own development box is 1 vCPU with 1.99 GB of RAM. Two questions cannot
+# be answered there at all:
+#   - whether thread tuning is worth anything (there is only one core)
+#   - whether Qari-OCR fits anywhere at its native size (it does not fit in 2 GB)
+# A GitHub runner has 4 vCPUs and 16 GB, so it can answer both.
+#
+# LIMITS, STATED UP FRONT
+#   - No GPU. Every number here is CPU-only, and a GPU would change them all.
+#   - 16 GB is not a server. It is a laptop. Do not quote these as server figures.
+#   - The runner is ephemeral: a cold runner downloads ~4 GB of models. The cache
+#     step below exists so repeat runs do not pay that again, but the first run
+#     after a cache eviction will.
+#   - There is no audio output device on a runner. Speech samples come back as
+#     wav files in the artifacts, not as sound.
+#   - `ubuntu-latest` today is 4 vCPU / 16 GB. GitHub changes that without
+#     asking. The benchmark fails loudly if the machine does not match, so a
+#     silent change cannot turn into a silently different number.
+#
+# This workflow is benchmark-only on purpose:
+#   - workflow_dispatch only, so it never runs on a push or a pull request
+#   - it is not a required check and must not be made one
+#   - it touches no product build and publishes nothing
+
+name: bench
+
+on:
+  workflow_dispatch:
+    inputs:
+      benchmark:
+        description: 'which benchmark to run'
+        type: choice
+        options: [floor, server, qari, lahgtna, all]
+        default: floor
+      arch:
+        description: 'the architecture this run claims (uname -m)'
+        type: string
+        default: 'x86_64'
+      threads:
+        description: 'comma-separated thread counts for the speech request'
+        type: string
+        default: '1,4'
+      quants:
+        description: 'Qari GGUF quantisations to try'
+        type: string
+        default: 'Q4_K_M,Q3_K_M'
+      model_revision:
+        description: 'cache key suffix; bump to force a fresh model download'
+        type: string
+        default: 'v1'
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Machine facts
+        run: |
+          echo "## machine" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo '```'
+            echo "nproc      $(nproc)"
+            echo "cpu        $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2-)"
+            echo "mem_total  $(awk '/MemTotal/{printf "%.1f GB\n", $2/1024/1024}' /proc/meminfo)"
+            echo "disk       $(df -h / | tail -1 | awk '{print $4}') free"
+            echo "arch       $(uname -m)  (claimed: ${{ inputs.arch }})"
+            echo "runner     ${{ runner.os }} ${{ runner.arch }} ${{ runner.name }}"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Fail if the machine does not match what this run claims
+        run: |
+          cores=$(nproc)
+          mem_gb=$(awk '/MemTotal/{printf "%d", $2/1024/1024}' /proc/meminfo)
+          echo "this runner: ${cores} cores, ${mem_gb} GB"
+          if [ "$cores" -lt 4 ]; then
+            echo "::error::expected at least 4 cores, got ${cores}. A thread comparison below that proves nothing."
+            exit 1
+          fi
+          if [ "$mem_gb" -lt 8 ]; then
+            echo "::error::expected at least 8 GB RAM, got ${mem_gb} GB."
+            exit 1
+          fi
+          arch=$(uname -m)
+          if [ "$arch" != "${{ inputs.arch }}" ]; then
+            echo "::error::this run claims ${{ inputs.arch }} but the runner is ${arch}. Every number in the table below would be about a different machine."
+            exit 1
+          fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Cache Hugging Face and model downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/huggingface
+            bench/.cache
+            bench/models
+            ~/.cache/pip
+          key: bench-models-${{ inputs.model_revision }}-${{ hashFiles('bench/requirements.txt') }}
+
+      - name: System packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr fonts-noto-core
+
+      - name: Python packages
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install -r bench/requirements.txt
+
+      - name: Fetch the models this benchmark needs
+        run: |
+          python3 bench/fetch_models.py
+
+      - name: Sample image
+        run: python3 bench/make_sample.py --out bench/assets/sample-ar.png
+
+      - name: Server benchmark (speech at several thread counts, chat, OCR)
+        if: ${{ inputs.benchmark == 'server' || inputs.benchmark == 'all' }}
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 bench/run_bench.py \
+            --threads "${{ inputs.threads }}" \
+            --image bench/assets/sample-ar.png \
+            --out bench-results.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Qari-OCR benchmark
+        if: ${{ inputs.benchmark == 'qari' || inputs.benchmark == 'all' }}
+        shell: bash
+        run: |
+          set -o pipefail
+          {
+            echo "## Qari-OCR"
+            echo ""
+            echo "Native checkpoint: 4,418,050,120 bytes of bf16 weights."
+            echo "These runs use third-party Apache-2.0 GGUF quantisations of it,"
+            echo "so the numbers describe the quantisation, not the original file."
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+          python3 bench/qari_bench.py \
+            --image bench/assets/sample-ar.png \
+            --quants "${{ inputs.quants }}" \
+            --out qari-results.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-${{ inputs.benchmark }}-${{ github.run_id }}
+          path: |
+            bench-results.json
+            qari-results.json
+            bench/assets/*.png
+            bench-server-*.log
+          if-no-files-found: warn
+          retention-days: 30
+
+  lahgtna:
+    # Its own job because chatterbox-tts pins transformers==5.2.0 and would
+    # fight the server benchmark's dependencies in a shared environment.
+    if: ${{ inputs.benchmark == 'lahgtna' || inputs.benchmark == 'all' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Machine facts
+        run: |
+          echo "## machine (lahgtna)" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo '```'
+            echo "nproc      $(nproc)"
+            echo "mem_total  $(awk '/MemTotal/{printf "%.1f GB\n", $2/1024/1024}' /proc/meminfo)"
+            echo "arch       $(uname -m)  (claimed: ${{ inputs.arch }})"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$(uname -m)" != "${{ inputs.arch }}" ]; then
+            echo "::error::this run claims ${{ inputs.arch }} but the runner is $(uname -m)."
+            exit 1
+          fi
+          mem_gb=$(awk '/MemTotal/{printf "%d", $2/1024/1024}' /proc/meminfo)
+          if [ "$mem_gb" -lt 8 ]; then
+            echo "::error::Lahgtna needs about 3.6 GB of RAM; this runner has ${mem_gb} GB, which is not enough to measure it meaningfully."
+            exit 1
+          fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Cache the weights
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/huggingface
+            lahgtna-weights
+            ~/.cache/pip
+          key: lahgtna-${{ inputs.model_revision }}-${{ hashFiles('bench/requirements-lahgtna.txt') }}
+
+      - name: Python packages
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install -r bench/requirements-lahgtna.txt
+
+      - name: Lahgtna benchmark
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 bench/lahgtna_bench.py --out-dir lahgtna-out | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Artifacts (the wav is the point)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lahgtna-${{ github.run_id }}
+          path: |
+            lahgtna-out/*.wav
+            lahgtna-out/lahgtna-results.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  floor:
+    # The tier that decides. Same dependencies as the server job, but run at
+    # the floor's settings rather than the runner's own comfort.
+    if: ${{ inputs.benchmark == 'floor' || inputs.benchmark == 'all' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Machine facts
+        run: |
+          echo "## machine (floor tier)" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo '```'
+            echo "nproc      $(nproc)"
+            echo "mem_total  $(awk '/MemTotal/{printf "%.1f GB\n", $2/1024/1024}' /proc/meminfo)"
+            echo "arch       $(uname -m)  (claimed: ${{ inputs.arch }})"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$(uname -m)" != "${{ inputs.arch }}" ]; then
+            echo "::error::this run claims ${{ inputs.arch }} but the runner is $(uname -m)."
+            exit 1
+          fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Cache Hugging Face and model downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/huggingface
+            bench/.cache
+            bench/models
+            ~/.cache/pip
+          key: bench-models-${{ inputs.model_revision }}-${{ hashFiles('bench/requirements.txt') }}
+
+      - name: System packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr fonts-noto-core
+
+      - name: Python packages
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install -r bench/requirements.txt
+
+      - name: Fetch the models
+        run: python3 bench/fetch_models.py
+
+      - name: Sample image
+        run: python3 bench/make_sample.py --out bench/assets/sample-ar.png
+
+      # continue-on-error: a floor verdict of "fail" is a finding to report, not
+      # a broken build. This workflow is not a gate and must not become one.
+      - name: Floor tier
+        id: floor
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 bench/floor.py --threads 2 --cap-gb 4 --out floor-results.json             | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Say it in one line
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, os
+          p = "floor-results.json"
+          if not os.path.exists(p):
+              print("\n**floor verdict: not measured** (the tier did not finish)")
+          else:
+              d = json.load(open(p))
+              print("\n**floor verdict: %s**" % d.get("floor_verdict", "unknown"))
+              for k, v in d.get("behaviour", {}).items():
+                  print("- %s: %s" % (k, v))
+          PY
+
+      - name: Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: floor-${{ github.run_id }}
+          path: |
+            floor-results.json
+            bench/assets/*.png
+          if-no-files-found: warn
+          retention-days: 30

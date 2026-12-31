@@ -190,17 +190,25 @@ export function declarationsOverBudget(
     hidden.push(entry.name);
   }
   // A turn short of room declares the tools it asked for first, then what a call needs to start.
+  //
+  // The keep set is not trimmable: it is what the product says a first conversation needs, so the
+  // cap bounds only the entries beyond it. Measured on the free tier, seven keep names against a
+  // cap of six trimmed send_message, the tool a reply goes through, and a loaded tool made it
+  // worse by taking a slot ahead of the keep set. A cap that hides the list it was built around
+  // contradicts the list, so the keep set is the floor the effective cap is taken from.
   const cap = options.countCap;
-  if (cap !== undefined && kept.length > cap) {
+  if (cap !== undefined) {
+    const beyond = kept.filter((name) => !keep.has(name));
+    const room = Math.max(0, cap - (kept.length - beyond.length));
     const preferred = options.preferred ?? new Set<string>();
-    const order = kept
-      .map((name, index) => ({ name, index }))
+    const order = beyond
+      .map((name) => ({ name, index: kept.indexOf(name) }))
       .sort(
         (left, right) =>
           Number(preferred.has(right.name)) - Number(preferred.has(left.name)) ||
           left.index - right.index,
       );
-    for (const entry of order.slice(cap)) hidden.push(entry.name);
+    for (const entry of order.slice(room)) hidden.push(entry.name);
   }
   return hidden;
 }
@@ -269,6 +277,44 @@ function briefProperty(schema: unknown): unknown {
   }
   if (out.type === undefined && out.enum === undefined) out.type = 'string';
   return out;
+}
+
+/**
+ * The same tool with the smallest description that still says what it is for.
+ *
+ * Measured 2026-12-28 against the gate's own prompt: the declarations are 7,013 characters of a
+ * 12,518 character request - 56% of everything the model reads before the person's sentence. This
+ * is the same catalogue with the same tools and the same required parameters, and only the text
+ * removed: the description cut at a word boundary and the optional card schema left out. That is
+ * what makes a smaller table comparable with the bigger one, because the single difference is how
+ * much the model has to read.
+ */
+export const leanDescriptionCap = 64;
+
+export function leanDeclaration<T extends { description?: string; parameters?: unknown }>(
+  tool: T,
+): T {
+  const brief = briefDeclaration(tool) as T & { description?: string };
+  const description = brief.description?.trim();
+  const lean =
+    description && description.length > leanDescriptionCap
+      ? `${description
+          .slice(0, leanDescriptionCap)
+          .replace(/\s+\S*$/, '')
+          .trimEnd()}…`
+      : description;
+  const parameters = brief.parameters as
+    { properties?: Record<string, unknown>; required?: unknown } | undefined;
+  const shape = { ...brief, ...(lean ? { description: lean } : {}) } as T;
+  if (!parameters || typeof parameters !== 'object') return shape;
+  // The card is how a reply is drawn, not a capability of the tool, and its version and type list
+  // are the only part a call needs; the guide that names a card's fields stays in the description.
+  const properties = { ...(parameters.properties ?? {}) };
+  delete properties.presentation;
+  return {
+    ...shape,
+    parameters: { type: 'object', properties, required: parameters.required ?? [] },
+  };
 }
 
 /**

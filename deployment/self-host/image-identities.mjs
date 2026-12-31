@@ -10,10 +10,20 @@ export async function imageIdentities(file, references, { architecture, revision
       entry.size <= 1024 ** 2 &&
       (['index.json', 'manifest.json'].includes(path) ||
         /^blobs\/sha256\/[a-f0-9]{64}$/.test(path)),
-    onReadEntry: (entry) => {
-      const chunks = [];
-      entry.on('data', (chunk) => chunks.push(chunk));
-      entry.on('end', () => entries.set(entry.path, Buffer.concat(chunks)));
+    /*
+     * tar 8 removed the stream API this used: `entry.on('data')` and `entry.resume()` became
+     * `entry.body`, `bytes()` and `arrayBuffer()`, and a read entry now has the shape of a
+     * Response. So this module had been calling a method tar 8 does not have, on every entry of
+     * every image, since the lockfile moved to 8 - and the only caller is the self-host bundle, so
+     * nothing noticed. `list` awaits this callback (dist/esm/list.js: `await onEntry(entry)`), so
+     * the body is read before the archive moves on rather than floating.
+     *
+     * `bytes()`, not `arrayBuffer()`: tar 8's `arrayBuffer()` returns the whole underlying buffer,
+     * which is a pool several times the entry's size with the body at its start, so reading a 5-byte
+     * file that way hands back 64 KiB of somebody else's bytes.
+     */
+    onReadEntry: async (entry) => {
+      entries.set(entry.path, Buffer.from(await entry.bytes()));
     },
   });
   const hash = (bytes) => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
