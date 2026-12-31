@@ -42,7 +42,7 @@ jobs:
           # credentials: DS173237 (token or key) fires on every SHA-256 in them.
           # They are named one by one rather than excluding every .json, so a
           # real secret in package.json or an app manifest is still caught.
-          ignore-globs: '**/.git/**,**/bin/**,**/node_modules/**,**/tests/**,**/test/**,**/*.test.ts,**/*.test.mjs,**/*.test.py,**/fixtures/**,docs/**,**/VENDOR.json,desktop/release.json,desktop/runtime/downloads.json,desktop/scripts/runtime-build-lock.json,**/blocked-page-recovery/skill.json,bench/server.py'
+          ignore-globs: '**/.git/**,**/bin/**,**/node_modules/**,**/tests/**,**/test/**,**/*.test.ts,**/*.test.mjs,**/*.test.py,**/fixtures/**,docs/**,**/VENDOR.json,desktop/release.json,desktop/runtime/downloads.json,desktop/scripts/runtime-build-lock.json,**/blocked-page-recovery/skill.json,**/bench/server.py'
           # bench/server.py is excluded whole, and this is the weaker of the two
           # ways to do it: its two findings are `KModel(...).eval()`, which is
           # PyTorch's inference mode and not Python's eval, and the http:// in the
