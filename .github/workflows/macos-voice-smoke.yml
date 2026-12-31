@@ -90,4 +90,6 @@ jobs:
           name: macos-first-run-voice
           path: ${{ runner.temp }}/first-run-voice
           retention-days: 5
-          if-no-files-found: warn
+          # `error`, not `warn`: the packaging step tees runtime-build.log into this folder before
+          # anything else can fail, so an empty folder means that step never ran.
+          if-no-files-found: error
