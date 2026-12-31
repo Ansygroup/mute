@@ -4672,6 +4672,62 @@ test(
       );
 
       /*
+       * The same ending, with the one field that makes it dangerous: a turn can report a task
+       * result and admit failure in the same reply, and the close is decided by the first while the
+       * record is decided by the second. Before the guard, that turn closed its task as done and
+       * then wrote gave_up on itself - the original defect with the new status painted on it. The
+       * case above passes with no completed field at all, so it proves the easy half only.
+       */
+      await t.test(
+        'a give-up that also reports a task result still closes nothing as done',
+        async (t) => {
+          const prompt = 'Synthetic gave-up reply with a task result';
+          const previous = inspectObserver;
+          t.after(() => {
+            inspectObserver = previous;
+          });
+          inspectObserver = async (context) => {
+            if (context.prompt !== prompt) return previous?.(context);
+            await context.task!({
+              action: 'start',
+              title: 'Synthetic gave-up task with a result',
+              message: 'Working on the synthetic request.',
+              doneWhen: 'Synthetic result is ready',
+              now: 'Collecting synthetic data',
+            });
+            await context.reply('I could not send the invoice: the mailbox refused it.');
+            return {
+              status: 'succeeded',
+              spokenReply: 'I could not send the invoice: the mailbox refused it.',
+              completed: 'Synthetic result is ready',
+              unverifiedClaim: {
+                kind: 'gave-up',
+                claims: ['the invoice was sent'],
+                toolCalls: 0,
+              },
+            };
+          };
+          const turnId = await thread.enqueueTurn(prompt, {
+            source: 'schedule',
+            sourceId: `schedule:${randomUUID()}`,
+            channel: 'web',
+            background: true,
+          });
+          await waitFor(settled(turnId));
+          assert.equal(await turnStatus(turnId), 'gave_up', 'the ending was not recorded');
+          const task = (
+            await db.pool.query('SELECT id,state FROM tasks WHERE session_id=$1', [turnId])
+          ).rows[0] as { id: string; state: string } | undefined;
+          assert.ok(task, 'the run opened no task, so the case proves nothing about settling');
+          assert.equal(
+            task.state,
+            'open',
+            'a turn that reported a result and admitted it failed closed its task as done',
+          );
+        },
+      );
+
+      /*
        * The debt a failure writes to the database it just failed is not a record. This is the sweep
        * that finds it afterwards, when the database answers again: a failed turn with no failure
        * line and no row of its own, marked once, never twice.

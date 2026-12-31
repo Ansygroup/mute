@@ -126,9 +126,9 @@ export function taskVerdictFor(input: {
       // The task row owns whether the task is over. A cancelled turn on a task that is still open
       // leaves the task open, so the folder says waiting: the view may never disagree with the rows.
       return 'waiting';
-    case 'succeeded':
     /* A give-up finished the turn the same way a success did - it just could not do the thing. The
        task is not over and nothing is running, which is 'waiting' for the same reason. */
+    case 'succeeded':
     case 'gave_up':
       return 'waiting';
     case 'queued':

@@ -4351,13 +4351,18 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     }
     if (taskContext && result.status === 'succeeded' && result.result)
       await post(result.result, shared.splice(0));
-    if (taskContext && result.completed) taskSettle = result.completed;
     /*
      * The reply admitted the work did not happen. The turn ended cleanly, so its status stays
      * succeeded, but a turn that says it did not do the thing is not a turn that did it: it must
      * not close a task as done, and its record must name this ending rather than only the status.
      */
     const gaveUp = result.unverifiedClaim?.kind === 'gave-up';
+    /*
+     * The close is guarded by the admission, and not only the fallback below: a turn can report a
+     * task result and admit failure in the same reply, so closing on the first while recording the
+     * second would answer "did that work" with done in the row the owner reads.
+     */
+    if (taskContext && result.completed && !gaveUp) taskSettle = result.completed;
     // A scheduled run can open a task of its own; the run's end is what closes it.
     const opened =
       !taskContext && result.status === 'succeeded'
