@@ -5,7 +5,18 @@ import type { TaskSuggestions } from './onboarding';
 import type { TrustBecause } from './trust';
 import type { AnswerChoices } from './answer-choices';
 import type { ModelIssue, ModelSelection, WorkKind } from './models';
-export type TurnStatus = 'queued' | 'running' | 'succeeded' | 'waiting' | 'failed' | 'cancelled';
+export type TurnStatus =
+  | 'queued'
+  | 'running'
+  | 'succeeded'
+  | 'waiting'
+  | 'failed'
+  | 'cancelled'
+  /* The turn ran to the end and its reply says it could not do the thing it was asked to do. It is
+     not 'succeeded': the owner opens the turns table to answer "did that work", and a give-up
+     answering yes is the defect this value exists to fix. It is not 'failed' either - nothing
+     broke, the turn ended and said so, and the reply is the thing to read. */
+  | 'gave_up';
 export interface Artifact {
   id: string;
   name: string;

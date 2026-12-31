@@ -1377,3 +1377,37 @@ test('analytics reject the old provider field instead of accepting two contracts
     }
   }
 });
+
+test('a give-up is its own outcome, and a made-up one is still refused', () => {
+  const turn = {
+    source: 'user',
+    channel: 'web',
+    background: false,
+    work_type: 'immediate',
+    owner_requested: true,
+    duration_ms: 10,
+  };
+  // The outcome the record uses for a turn whose reply says it could not do the thing. It is not
+  // 'succeeded': a metric that counts it as completed answers "did that work" with yes.
+  assert.equal(
+    analyticsEvent.safeParse({
+      event: 'turn_completed',
+      properties: { ...turn, outcome: 'gave_up', result: 'gave_up' },
+    }).success,
+    true,
+  );
+  assert.equal(
+    analyticsEvent.safeParse({
+      event: 'turn_completed',
+      properties: { ...turn, outcome: 'gaveup' },
+    }).success,
+    false,
+  );
+  assert.equal(
+    analyticsEvent.safeParse({
+      event: 'turn_completed',
+      properties: { ...turn, outcome: 'succeeded', result: 'gaveup' },
+    }).success,
+    false,
+  );
+});
