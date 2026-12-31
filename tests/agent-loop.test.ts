@@ -11,6 +11,7 @@ import type { RuntimeContext } from '../src/ports/agent.ts';
 import type { ExecutionEvent } from '../src/shared/execution.ts';
 import { createPiAgent } from '../src/providers/pi/index.ts';
 import { createAgentRuntime } from '../src/runtime/index.ts';
+import { irreversibleGate } from '../src/server/gates.ts';
 import { spawn } from 'node:child_process';
 import type { Workspace, WorkspaceExecOptions } from '../src/ports/computer.ts';
 import { fakeComputer } from './runtime-fixtures.ts';
@@ -77,6 +78,7 @@ async function runScripted(
   prompt: string,
   rounds: Round[],
   extra: Partial<RuntimeContext> = {},
+  dependencies: Partial<Parameters<typeof createAgentRuntime>[0]> = {},
 ) {
   const directory = await mkdtemp(join(tmpdir(), 'mute-loop-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
@@ -129,6 +131,7 @@ async function runScripted(
     }),
     computer: fakeComputer(),
     workspace: realWorkspace(directory),
+    ...dependencies,
   });
   t.after(() => runtime.dispose());
   let result: Awaited<ReturnType<typeof runtime.runTurn>> | undefined;
@@ -478,4 +481,134 @@ test('a failure followed by the model’s own sentence delivers that sentence, n
     /did not answer/,
     'the failure text must never shadow a sentence the model did say',
   );
+});
+
+/*
+ * The two halves of the rule at the point where they part: a turn with nobody in front of it keeps
+ * the refusal as its record, and a turn that can ask parks on the card and waits for the answer.
+ * These are the cases that stop the next person tidying the two paths together, which would leave a
+ * cron turn waiting for an owner who is asleep.
+ */
+test('an initiative turn refuses an owner call and does not park on it', async (t) => {
+  const { result, toolResults } = await runScripted(
+    t,
+    'Send the report.',
+    [
+      { tool: { name: 'send_message', arguments: { to: 'telegram:owner', text: 'hello' } } },
+      { text: 'I did not send it.' },
+    ],
+    { turnKind: 'initiative', automatic: true, asks: true },
+  );
+  assert.equal(result.status, 'succeeded');
+  assert.equal(
+    result.waitingFor,
+    undefined,
+    'a turn nobody is in must not wait for an owner who is not there',
+  );
+  /*
+   * The refusal reaches the model as the tool result of the second request: index 0 is the opening
+   * prompt, which has no tool results by construction, so reading it there is how a case goes red
+   * on its own indexing rather than on the sentence. The step's own words are the sentence here,
+   * because a batched call is refused before any of the step runs.
+   */
+  const refusal = toolResults()[1] ?? '';
+  assert.notEqual(refusal, '', 'a refusal with no reason is worse than one with the wrong reason');
+  assert.match(refusal, /send_message/);
+  assert.match(refusal, /asks the owner|reaches outside the turn/);
+});
+
+test('a task turn parks on the card instead of dying on the call', async (t) => {
+  const raised: Array<{ action: string; target: string; reason?: string }> = [];
+  const { result } = await runScripted(
+    t,
+    'Export the folder.',
+    [
+      { tool: { name: 'files', arguments: { action: 'export', path: '/tmp/fixture-export' } } },
+      { text: 'Waiting for your answer.' },
+    ],
+    { turnKind: 'owner-scheduled', asks: true, automatic: true },
+    {
+      irreversible: () => true,
+      approvals: {
+        grant: async () => null,
+        raise: async (request: { action: string; target: string; reason?: string }) => {
+          raised.push(request);
+          return true;
+        },
+        outstanding: async () => false,
+      },
+    },
+  );
+  assert.equal(
+    raised.length,
+    1,
+    'the card is raised exactly once for the call that stopped the step',
+  );
+  /*
+   * A park with an empty card is the same defect as a refusal with an empty reason, wearing the
+   * other outcome: the owner comes back to a question with no sentence in it. The parked path is
+   * asserted for text before it is asserted for shape.
+   */
+  assert.notEqual(raised[0]!.reason ?? '', '', 'a card the owner comes back to has to say why');
+  assert.match(raised[0]!.reason ?? '', /cannot be undone/);
+  assert.equal(result.status, 'waiting_user');
+  assert.equal(result.waitingFor, 'approval');
+});
+
+/*
+ * The exemption that leaves a committing browser step to the tool is for a turn somebody is in front
+ * of. The tool raises a card and refuses the call, which is a good answer there and the wrong one in
+ * a cron turn: nobody would see the card, and the turn has already been told it cannot ask. So the
+ * floor keeps its verdict when the turn cannot ask, and the call is refused rather than carded.
+ */
+test('a cron turn refuses a browser step instead of raising a card nobody is in front of', async (t) => {
+  const raised: unknown[] = [];
+  const { result, thrown, toolResults } = await runScripted(
+    t,
+    'Click the button.',
+    [
+      /*
+       * The browser is a heavy tool the model has to load, under the alias the provider gives it.
+       * Calling the internal name directly is refused as an unknown tool in a process where the
+       * tool set differs, which made this case pass in one shard and fail in another without ever
+       * reaching the gate. Loading it the way a real turn does is what makes the case measure the
+       * refusal rather than the process's tool set.
+       */
+      { tool: { name: 'mute_tool_search', arguments: { query: 'browser' } } },
+      { tool: { name: 'nod_browser', arguments: { action: 'click', selector: '@e1' } } },
+      { text: 'I did not click it.' },
+    ],
+    { turnKind: 'owner-scheduled', asks: false, automatic: true },
+    {
+      irreversible: (tool, args, asks) =>
+        irreversibleGate(tool, args, { asks })?.gate === 'irreversible',
+      unjudgeable: (tool, args, asks) =>
+        irreversibleGate(tool, args, { asks })?.gate === 'unjudgeable',
+      approvals: {
+        grant: async () => null,
+        raise: async () => {
+          raised.push(1);
+          return true;
+        },
+        outstanding: async () => false,
+      },
+    },
+  );
+  /*
+   * A refusal reaches the model as the tool result rather than out of the turn: `gateCall` throws
+   * the gate's sentence and the provider reports it to the model, which is why the turn still ends.
+   * So the three facts that separate refused from carded and from run are: no card, no park, and
+   * the refusal in the model's next round.
+   */
+  assert.equal(raised.length, 0, 'a turn nobody is in front of must not raise a card');
+  assert.equal(thrown, undefined, 'a refusal is a tool result here, not a thrown turn');
+  assert.equal(result.status, 'succeeded');
+  assert.equal(
+    result.waitingFor,
+    undefined,
+    'a cron turn must not wait for an owner who is not in front of it',
+  );
+  const refusal = toolResults().join('\n');
+  assert.notEqual(refusal, '', 'a refusal with no reason is worse than one with the wrong reason');
+  assert.match(refusal, /could not be judged|nobody is in this turn/);
 });

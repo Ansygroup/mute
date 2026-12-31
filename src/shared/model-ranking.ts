@@ -52,13 +52,19 @@ interface RankingFile {
   models: RankingRow[];
 }
 
-const file = (await import('./model-ranking.json', { with: { type: 'json' } })) as unknown as {
-  default: RankingFile;
-};
+// A static import, not a dynamic one. Vite's dev server rewrites a static JSON import into a module
+// it serves itself; a dynamic `import()` with an import attribute is left alone, so the browser
+// fetched the raw JSON as a JSON module and refused it because the dev server answers with
+// text/javascript. That is the whole reason `pnpm dev` never left its startup shell.
+import ranking from './model-ranking.json' with { type: 'json' };
+
+// The JSON types its own `status` as a string; the interface is what narrows it to the three states
+// this file is allowed to return.
+const file = ranking as unknown as RankingFile;
 
 /** The source the table came from, with the date it was read and how. */
 export function rankingSource(): RankingSource {
-  const source = file.default.source;
+  const source = file.source;
   return {
     name: source.name,
     url: source.url,
@@ -73,9 +79,7 @@ export function rankingSource(): RankingSource {
 
 /** What the source says about one catalogue model, or a row marked unknown when it says nothing. */
 export function rankingFor(provider: string, model: string): RankingRow {
-  const row = file.default.models.find(
-    (entry) => entry.provider === provider && entry.model === model,
-  );
+  const row = file.models.find((entry) => entry.provider === provider && entry.model === model);
   if (row) return row;
   return {
     provider,
@@ -87,5 +91,5 @@ export function rankingFor(provider: string, model: string): RankingRow {
 
 /** The matched rows only, so a number from a variant that is not ours can never be read as ours. */
 export function matchedRows(): RankingRow[] {
-  return file.default.models.filter((row) => row.status === 'matched');
+  return file.models.filter((row) => row.status === 'matched');
 }

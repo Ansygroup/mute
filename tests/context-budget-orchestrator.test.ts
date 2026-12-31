@@ -3,7 +3,9 @@ import test from 'node:test';
 import { allocateContext } from '../src/shared/context-budget.ts';
 import {
   eagerCharacters,
+  schemaCharacters,
   selectToolSchemas,
+  toolIndex,
   type ToolSchemaEntry,
 } from '../src/shared/lazy-tool-schemas.ts';
 import { CostGate, evidenceGate } from '../src/server/orchestrator/cost-gate.ts';
@@ -89,12 +91,36 @@ test('lazy schemas ship an index plus only the loaded tools', () => {
 });
 
 test('a selected tool that does not fit is deferred, protected tools still load', () => {
-  const selection = selectToolSchemas(entries, ['tool_1'], 10);
+  // The budget holds the index and the one protected schema and nothing more. This used to be
+  // 10 characters, a budget below the index itself, which the protected ceiling now refuses
+  // rather than overrunning.
+  const budget = toolIndex(entries).length + schemaCharacters(entries[0]);
+  const selection = selectToolSchemas(entries, ['tool_1'], budget);
   assert.deepEqual(
     selection.loaded.map((entry) => entry.name),
     ['mute_tool_search'],
   );
   assert.deepEqual(selection.deferred, ['tool_1']);
+  assert.ok(selection.totalCharacters <= budget, `${selection.totalCharacters}`);
+});
+
+test('the protected ceiling holds when every entry is marked protected', () => {
+  /*
+   * The hole: a protected entry loaded even when it did not fit, and nothing capped how many
+   * entries could carry the flag, so the first caller to set it overran the character budget in
+   * silence - the failure this module exists to prevent. Every entry protected is the limit
+   * case, and it is refused by name rather than loaded past the budget.
+   */
+  const allProtected = entries.map((entry) => ({ ...entry, protected: true }));
+  const need = allProtected.reduce((sum, entry) => sum + schemaCharacters(entry), 0);
+  const refusal =
+    `The ${allProtected.length} protected tool schemas need ${need} characters, ` +
+    'over the protected ceiling of 766 of the 2300-character budget, ' +
+    'so the selection was not built.';
+  assert.throws(
+    () => selectToolSchemas(allProtected, ['tool_1'], 2_300),
+    (error: unknown) => error instanceof Error && error.message === refusal,
+  );
 });
 
 test('cost gate reserves before spending and refuses over any ceiling', () => {

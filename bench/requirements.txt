@@ -1,0 +1,15 @@
+# CPU-only torch: no CUDA wheels, they are 2 GB larger and useless on a runner
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+kokoro @ git+https://github.com/Oddadmix/kokoro.git@main
+misaki
+soundfile
+numpy
+espeakng
+espeakng-loader
+huggingface_hub
+pillow
+arabic-reshaper
+python-bidi
+# only needed if a run turns the MSA diacritizer on (it is off by default)
+# camel-tools

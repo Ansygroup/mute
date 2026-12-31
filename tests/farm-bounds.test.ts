@@ -12,37 +12,79 @@ import {
 const bounds: RunBounds = { budgetUsd: 0.5, workers: 3, deadlineAt: Date.now() + 600_000 };
 
 describe('the bounds of a farm run', () => {
+  test('a call with no price stops the run rather than counting as free', () => {
+    assert.equal(
+      startRefusal(bounds, {
+        spentUsd: 0,
+        unpricedCalls: 1,
+        started: 1,
+        items: 3,
+        now: Date.now(),
+      }),
+      'unpriced',
+    );
+    assert.match(refusalLine('unpriced', bounds, 1), /1 call with no recorded price/);
+  });
+
   test('a fresh run may start a worker', () => {
     assert.equal(
-      startRefusal(bounds, { spentUsd: 0, started: 0, items: 3, now: Date.now() }),
+      startRefusal(bounds, {
+        spentUsd: 0,
+        unpricedCalls: 0,
+        started: 0,
+        items: 3,
+        now: Date.now(),
+      }),
       undefined,
     );
   });
 
   test('the ceiling stops the run before its next worker, not after', () => {
     assert.equal(
-      startRefusal(bounds, { spentUsd: 0.5, started: 1, items: 3, now: Date.now() }),
+      startRefusal(bounds, {
+        spentUsd: 0.5,
+        unpricedCalls: 0,
+        started: 1,
+        items: 3,
+        now: Date.now(),
+      }),
       'spent',
     );
   });
 
   test('the deadline stops the run even with money left', () => {
     assert.equal(
-      startRefusal(bounds, { spentUsd: 0, started: 0, items: 3, now: bounds.deadlineAt }),
+      startRefusal(bounds, {
+        spentUsd: 0,
+        unpricedCalls: 0,
+        started: 0,
+        items: 3,
+        now: bounds.deadlineAt,
+      }),
       'deadline',
     );
   });
 
   test('a run whose items all have a worker starts no more', () => {
     assert.equal(
-      startRefusal(bounds, { spentUsd: 0, started: 3, items: 3, now: Date.now() }),
+      startRefusal(bounds, {
+        spentUsd: 0,
+        unpricedCalls: 0,
+        started: 3,
+        items: 3,
+        now: Date.now(),
+      }),
       'full',
     );
   });
 
   test('a run that is stopping starts nothing', () => {
     assert.equal(
-      startRefusal(bounds, { spentUsd: 0, started: 1, items: 3, now: Date.now() }, 'stopping'),
+      startRefusal(
+        bounds,
+        { spentUsd: 0, unpricedCalls: 0, started: 1, items: 3, now: Date.now() },
+        'stopping',
+      ),
       'stopped',
     );
   });

@@ -2,7 +2,12 @@ import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 're
 import type { ApprovalState, MessageApproval } from '../../shared/contracts';
 import { errorMessage } from '../lib/api';
 import { ChoiceBadge, ChoiceCopy } from './answer-choices';
-import { resolutionLine } from '../../shared/approval-resolution.ts';
+import {
+  recordedLine,
+  resolutionLabel,
+  resolutionLine,
+  type ResolutionOutcome,
+} from '../../shared/approval-resolution.ts';
 import { AlertCircle, ArrowDown, Check, LoaderCircle, X } from './icons';
 import { ServiceLogo } from './service-logo';
 import { Button } from './ui';
@@ -158,7 +163,7 @@ function ResolvedNote({ resolution }: { resolution: NonNullable<MessageApproval[
     <div className="action-card-note" role="status">
       <p className="action-card-note-title">
         <AlertCircle size={16} aria-hidden="true" />
-        {resolution.outcome === 'ran' ? 'It ran' : 'It did not run'}
+        {resolutionLabel(resolution.outcome)}
       </p>
       <p>
         {resolutionLine(resolution)}
@@ -179,8 +184,8 @@ function UncertainNote({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [written, setWritten] = useState<'ran' | 'did_not_run' | null>(null);
-  async function record(outcome: 'ran' | 'did_not_run') {
+  const [written, setWritten] = useState<ResolutionOutcome | null>(null);
+  async function record(outcome: ResolutionOutcome) {
     if (!onResolve || busy || disabled) return;
     setBusy(true);
     setError('');
@@ -212,7 +217,7 @@ function UncertainNote({
               aria-disabled={busy || disabled}
               onClick={() => void record('did_not_run')}
             >
-              It did not run
+              {resolutionLabel('did_not_run')}
             </Button>
             <Button
               type="button"
@@ -220,7 +225,7 @@ function UncertainNote({
               aria-disabled={busy || disabled}
               onClick={() => void record('ran')}
             >
-              It ran
+              {resolutionLabel('ran')}
             </Button>
           </div>
           {/*
@@ -233,13 +238,7 @@ function UncertainNote({
           </p>
         </>
       )}
-      {written && (
-        <p className="action-card-hint">
-          {written === 'ran'
-            ? 'Recorded: it ran. Mute will not ask for it again.'
-            : 'Recorded: it did not run. Ask for it again when you want it.'}
-        </p>
-      )}
+      {written && <p className="action-card-hint">{recordedLine(written)}</p>}
       {error && (
         <p className="action-card-error" role="alert">
           {error}
@@ -250,7 +249,7 @@ function UncertainNote({
 }
 
 /** What the owner found when he checked: the only two facts a card may write. */
-export type ResolveAnswer = (outcome: 'ran' | 'did_not_run') => Promise<boolean>;
+export type ResolveAnswer = (outcome: ResolutionOutcome) => Promise<boolean>;
 
 interface ApprovalProps {
   approval: MessageApproval;

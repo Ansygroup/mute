@@ -47,11 +47,21 @@ export interface FreeTierStore {
   probe(event: ProbeEvent): void;
   /** Health checks newer than `sinceMs`, newest first. */
   probes(sinceMs: number, limit?: number): Promise<ProbeEvent[]>;
+  /**
+   * The sealed keys the owner entered on the device, one per provider.
+   *
+   * Only ciphertext is stored; this store never sees a key. The binding that decides whether a
+   * ciphertext opens lives in keys.ts, next to the vault helper it uses.
+   */
+  keys(): Promise<Array<{ provider: string; ciphertext: string }>>;
+  saveKey(provider: string, ciphertext: string): Promise<void>;
+  removeKey(provider: string): Promise<void>;
 }
 
 /** No persistence: the router state is all there is. Used when no database is wired. */
 export function createMemoryStore(): FreeTierStore {
   const probes: ProbeEvent[] = [];
+  const keys = new Map<string, string>();
   return {
     async hydrate() {},
     attempt() {},
@@ -62,6 +72,15 @@ export function createMemoryStore(): FreeTierStore {
     },
     async probes(sinceMs, limit = 50) {
       return probes.filter((probe) => probe.at >= sinceMs).slice(0, limit);
+    },
+    async keys() {
+      return [...keys].map(([provider, ciphertext]) => ({ provider, ciphertext }));
+    },
+    async saveKey(provider, ciphertext) {
+      keys.set(provider, ciphertext);
+    },
+    async removeKey(provider) {
+      keys.delete(provider);
     },
   };
 }
@@ -102,6 +121,13 @@ export function createPostgresStore(pool: Pool): FreeTierStore {
       await pool.query(`
         CREATE INDEX IF NOT EXISTS free_tier_probe_lookup
           ON free_tier_probe (checked_at)
+      `);
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS free_tier_key (
+          provider text PRIMARY KEY,
+          ciphertext text NOT NULL,
+          added_at timestamptz NOT NULL DEFAULT now()
+        )
       `);
       await pool.query(`
         CREATE TABLE IF NOT EXISTS free_tier_state (
@@ -296,6 +322,33 @@ export function createPostgresStore(pool: Pool): FreeTierStore {
         console.warn(`[free-tier] could not read health checks: ${(error as Error).message}`);
         return [];
       }
+    },
+
+    async keys() {
+      try {
+        await ensure();
+        const rows = await pool.query<{ provider: string; ciphertext: string }>(
+          'SELECT provider, ciphertext FROM free_tier_key ORDER BY provider',
+        );
+        return rows.rows;
+      } catch (error) {
+        console.warn(`[free-tier] could not read keys: ${(error as Error).message}`);
+        return [];
+      }
+    },
+
+    async saveKey(provider, ciphertext) {
+      await ensure();
+      await pool.query(
+        `INSERT INTO free_tier_key (provider, ciphertext) VALUES ($1, $2)
+         ON CONFLICT (provider) DO UPDATE SET ciphertext = EXCLUDED.ciphertext, added_at = now()`,
+        [provider, ciphertext],
+      );
+    },
+
+    async removeKey(provider) {
+      await ensure();
+      await pool.query('DELETE FROM free_tier_key WHERE provider = $1', [provider]);
     },
 
     retire(event) {

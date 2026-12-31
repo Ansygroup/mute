@@ -382,6 +382,11 @@ export function freeTierDefinition(
     spec: {
       id: local?.id ?? 'openai-fast',
       name: local?.name ?? 'openai-fast',
+      // The one place that knows which road this connection is: the free-tier row carries the
+      // model on this computer when one is installed, and the shared endpoint when it is not. The
+      // bit travels to the failure record so the card can say the local model did not start
+      // without reading a loopback address, which a person's own server has too.
+      ...(local ? { localRoad: true } : {}),
       provider: 'compatible',
       api: 'openai-completions',
       baseUrl,

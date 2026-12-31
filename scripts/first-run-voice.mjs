@@ -29,6 +29,7 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { appRecord } from './lib/app-logs.mjs';
 import { openBrowser } from './lib/browser-driver.mjs';
 import { keylessProblem, keylessSummary } from './lib/first-run-keyless.mjs';
 import { run } from '../desktop/scripts/release-tools.mjs';
@@ -112,7 +113,11 @@ let browser;
 let app;
 let terminal = '';
 const watchdog = setTimeout(() => {
-  console.error(`The ${phase} voice smoke exceeded 20 minutes. Last app stderr: ${terminal}`);
+  // The app's own record, not only its stderr: shutdown diagnostics go to startup.log, so an empty
+  // stderr is not silence and must not be reported as if it were.
+  console.error(
+    `The ${phase} voice smoke exceeded 20 minutes. ${appRecord({ stderr: terminal, root: profile })}`,
+  );
   app?.kill('SIGKILL');
   process.exit(1);
 }, 1_200_000);
@@ -280,7 +285,7 @@ async function quit() {
       `Teardown: the app did not exit within ${waited} s of the handoff. app pid=${app.pid} ` +
         `alive=${alive} profile=${profile} ${quitPid()} ${requestEnded}` +
         (requestStderr ? ` quit stderr=${requestStderr}` : '') +
-        ` app stderr=${terminal || '(none)'}`,
+        ` ${appRecord({ stderr: terminal, root: profile })}`,
     );
     await survey('the app did not quit').catch((error) =>
       console.log(`survey: could not finish: ${error.message}`),
@@ -345,13 +350,31 @@ try {
   // no presses never found a control to press, which is the check's fault; one that pressed twenty
   // times and stayed on the same screen is the app not moving, which is not. Without both in the
   // message, a red cannot tell those apart and someone has to go looking for the walk's own log.
+  /*
+   * The message has to say why the walk stopped, not only where. Three of the four ways out of this
+   * walk are not "the app did not move": the setup screen was still preparing, the model step offered
+   * only its skip and the free tier never connected, or no control was drawn at all. The first two
+   * were recorded on the result and dropped here, so a red read "it reached 'brain' and stopped" and
+   * someone had to go looking for the walk's own log to find out which it was.
+   */
   assert.ok(
     walk.reached,
     `Could not reach chat with no key; steps=${JSON.stringify(walk.steps)} presses=${JSON.stringify(walk.presses)}${
-      walk.page ? ` page=${JSON.stringify(walk.page)}` : ''
-    }${
+      walk.attempts ? ` attempts=${JSON.stringify(walk.attempts)}` : ''
+    }${walk.page ? ` page=${JSON.stringify(walk.page)}` : ''}${
       walk.preparationTimedOutMs
         ? ` preparation=the setup screen was still preparing after ${walk.preparationTimedOutMs / 60_000} minutes`
+        : ''
+    }${
+      /* The walk knows which of its budgets expired; this message used to leave that out, so a run
+         that ran out of model wait and a run whose page never moved both read "could not reach
+         chat", and the cause had to be found by reading the driver. Run 52807842039 on 2026-12-30
+         spent its whole budget on the model step and the assertion did not say so. Main's wording
+         names the step; the note says whether the runtime was still preparing while it waited. */
+      walk.timedOutWaitingForModelMs
+        ? ` model=the step offered only "Continue without a model" and the free tier did not connect within ${walk.timedOutWaitingForModelMs / 60_000} minutes${
+            walk.note ? ` (${walk.note})` : ''
+          }`
         : ''
     }.`,
   );
@@ -384,6 +407,76 @@ try {
   // chat. It stops here on purpose: the composer was reached and the app wrote its own record that
   // the chat window opened, with no key. Everything in the else branch is voice, which has its own
   // run, so a flake there cannot turn the open check red.
+  /* The bar's stalled state, in the built app, on the frame's own surface.
+     The defect this proves: a download that stops advancing used to look exactly like one that
+     was racing, because the line carried no number it could be checked against. The way to stage
+     a stall without a slow network is to let the download start and then take the network away
+     mid-flight, which is what the app's own outbound block does. The rule is always removed in
+     the finally, and a run that cannot add it fails here rather than passing quietly. */
+  if (phase === 'stall') {
+    assert.equal(process.platform, 'win32', 'The stall frame is a Windows check.');
+    assert.ok(application, 'MUTE_APPLICATION is not set, so there is no app to block.');
+    const origin = await browser.evaluate('location.origin');
+    await browser.navigate(new URL('/talk', origin).href);
+    const hint = `(() => {
+      const line = document.querySelector('.shell > .voice .hint');
+      return line ? { text: line.textContent.trim(), tone: line.getAttribute('data-tone') } : null;
+    })()`;
+    const started = await waitFor(
+      'the bar to say how far the download has come',
+      240_000,
+      async () => {
+        const seen = await browser.evaluate(hint);
+        return Boolean(seen && /Getting the voice ready \(\d+%\)/.test(seen.text)) && seen;
+      },
+    );
+    await writeFile(join(outDir, 'stall-started.json'), JSON.stringify({ started }, null, 2));
+    const rule = `MuteVoiceStall-${process.env.GITHUB_RUN_ID ?? process.pid}-${Date.now()}`;
+    const firewall = (command) =>
+      run('powershell', ['-NoProfile', '-NonInteractive', '-Command', command]);
+    try {
+      await firewall(
+        `New-NetFirewallRule -Name '${rule}' -DisplayName '${rule}' -Direction Outbound -Action Block -Program '${application}' -Profile Any | Out-Null`,
+      );
+      // Ten seconds is the bar's own threshold; give it the threshold plus a poll before asking.
+      await delay(12_000);
+      const stopped = await browser.evaluate(hint);
+      await browser.shot('stall.png');
+      await writeFile(join(outDir, 'stall.json'), JSON.stringify({ started, stopped }, null, 2));
+      assert.ok(stopped, 'The bar was not on screen when the download was stopped.');
+      assert.match(
+        stopped.text,
+        /stopped/,
+        `The bar still claimed work after ten seconds of nothing: ${JSON.stringify(stopped)}`,
+      );
+      assert.match(
+        stopped.text,
+        /\d+%/,
+        'The stopped line does not name the percentage it stopped at.',
+      );
+      assert.equal(
+        stopped.tone,
+        'error',
+        `The stopped line is not in the error tone: ${JSON.stringify(stopped)}`,
+      );
+      console.log(`stall: ${JSON.stringify(stopped)}`);
+    } finally {
+      await firewall(`Remove-NetFirewallRule -Name '${rule}' -ErrorAction SilentlyContinue`).catch(
+        () => {},
+      );
+      // The next phase in the same run needs the model, so the download is given the network back
+      // and the time to finish before this app is quit. A run that leaves it half here would
+      // redden the phase after it for a reason that is this one's fault.
+      await waitFor('the recogniser to finish downloading', 240_000, async () => {
+        for (const file of files) {
+          const info = await stat(join(cache, file)).catch(() => null);
+          if (!info || info.size === 0) return false;
+        }
+        return true;
+      });
+    }
+  }
+
   if (phase === 'open') {
     await browser.shot('open.png');
     await writeFile(
@@ -458,6 +551,13 @@ try {
       return status?.enabled === true && status;
     });
     await writeFile(join(outDir, `${phase}-gate.json`), JSON.stringify({ gate, hearing }, null, 2));
+    /* The reload above puts the composer back at rest, and at rest the bar draws its own circle -
+       `.composer-circle`, which only opens the composer - and no `.composer-right` and no
+       `.record-button` at all, so the selector below could not match while the page was at rest.
+       `openComposer` is the driver's own way in: it handles the circle's paint race, refuses a
+       zero-size circle and waits for a visible editor rather than for an element that merely exists.
+       The press stays the assertion; this only puts the page back where a person would have it. */
+    await browser.openComposer();
     const before = await browser.evaluate(currentDraft);
     await waitFor('the no-key voice control', 20_000, () =>
       browser.evaluate(`(() => {
@@ -532,6 +632,25 @@ try {
   await copyFile(join(profile, 'logs', 'startup.log'), join(outDir, `${phase}-startup.log`)).catch(
     () => {},
   );
+  /* What the page was actually showing, in its own words. Three people read this failure from a
+     screenshot and disagreed about whether the voice control was absent or disabled; the page can
+     answer that in one line, and a picture cannot. */
+  const composerState = await browser
+    ?.evaluate(
+      `(() => {
+      const control = document.querySelector(${JSON.stringify(ptt)});
+      const bar = document.querySelector('.composer-resting-bar');
+      return {
+        open: Boolean(document.querySelector('.composer-right')),
+        control: control ? control.outerHTML.slice(0, 500) : null,
+        controlDisabled: control ? Boolean(control.disabled) : null,
+        resting: bar ? bar.outerHTML.slice(0, 500) : null,
+      };
+    })()`,
+    )
+    .catch(() => null);
+  if (composerState)
+    await writeFile(join(outDir, `${phase}-composer.json`), JSON.stringify(composerState, null, 2));
   await browser?.shot(`${phase}-failure.png`).catch(() => {});
   throw error;
 } finally {

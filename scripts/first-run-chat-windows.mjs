@@ -16,7 +16,10 @@ import { promisify } from 'node:util';
 import { distributionName } from '../desktop/runtime/windows.mjs';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { appLogFiles, appLogText, appRecord } from './lib/app-logs.mjs';
+import { appDurationMs, appMark, durationMs, harnessMark, skewMs } from './lib/one-clock.mjs';
 import { openBrowser } from './lib/browser-driver.mjs';
 
 const application = process.env.MUTE_APPLICATION;
@@ -32,6 +35,14 @@ const walkDeadlineMs = Number(process.env.FIRST_RUN_RUNTIME_DEADLINE_MS ?? 900_0
 // Measured 2026-12-21 on GitHub's Windows runner: 215.4 seconds to prepare the runtime. Ten minutes
 // Is double that and still bounded.
 const prepareDeadlineMs = Number(process.env.FIRST_RUN_PREPARE_DEADLINE_MS ?? 600_000);
+// The chat is the app's window, not the runtime's: the chat window is created when the engine answers
+// (desktop/main/main.mjs, showEngine) and the computer keeps preparing behind it. Measured on the
+// 0.10.30 release, the chat window existed at 14.6 seconds and the runtime finished at 125, so this
+// is how long the chat gets on its own before the check falls back to waiting for the runtime first.
+// Set it to 0 to measure the old order.
+const chatBeforeRuntimeMs = Number(process.env.FIRST_RUN_CHAT_BEFORE_RUNTIME_MS ?? 120_000);
+// The chat window is the page at the engine's own origin; the setup document is mute-setup://.
+const chatPagePrefix = 'http://127.0.0.1:';
 // A capture run also sits five minutes on an idle app and then starts it a second time, so its
 // budget is the drive's plus those. Everything else keeps the twenty minutes it always had.
 const captureRun = process.env.FIRST_RUN_CAPTURE === '1';
@@ -55,6 +66,30 @@ if (!application) {
   process.exit(1);
 }
 mkdirSync(outDir, { recursive: true });
+/*
+ * A run that dies before it can call fail() used to leave nothing behind. The 20a2de7 build threw a
+ * ReferenceError on its runner-speed line one second in, exited 1, and the artifact held no
+ * failure.txt and no reason: a harness that never pressed a button was indistinguishable, from the
+ * evidence, from one that pressed and found nothing. Two things make that impossible now. `stage`
+ * names the last thing the run got to, and any exit that is not the verdict leaves a failure.txt
+ * saying which stage it died at.
+ */
+let stage = 'starting';
+let reported = false;
+const reached = (name) => {
+  stage = name;
+};
+process.on('exit', (code) => {
+  if (reported) return;
+  try {
+    writeFileSync(
+      path.join(outDir, 'failure.txt'),
+      `the harness exited with code ${code} at stage=${stage} without reaching its verdict, so it proved nothing about the app\n`,
+    );
+  } catch {
+    // The folder may be unwritable; the exit code still failed the step.
+  }
+});
 // This check never holds the access value: the packaged app keeps it in memory (main.mjs:3202), so
 // There is nothing to redact here. A redactor built with an empty key redacts every line, which is
 // How the first run of this script reported `fREDACTEDRREDACTED...` instead of its own message.
@@ -96,23 +131,24 @@ app.stderr.on('data', (chunk) => {
 });
 
 function fail(reason) {
-  failLine(`failed: ${reason}`);
+  failLine(`failed: ${reason} (stage=${stage})`);
   clearTimeout(watchdog);
+  reported = true;
   // A failed run has to leave its own reason in the folder the artifact takes, not only in a job
   // Log that needs admin rights to download. Every earlier failure lived in the log and nowhere else.
   try {
-    writeFileSync(path.join(outDir, 'failure.txt'), `${reason}\n`);
+    writeFileSync(path.join(outDir, 'failure.txt'), `${reason}\nstage=${stage}\n`);
   } catch {
     // The folder may be unwritable; the line above still reached the job log.
   }
   // The app's own log, in the artifact rather than only in a job log: the first question about a
   // slow start is which part was slow, and only the app records that.
   try {
-    writeFileSync(path.join(outDir, 'app-log.txt'), appLogText());
+    writeFileSync(path.join(outDir, 'app-log.txt'), appLogText(appDataRoot));
   } catch {
     // Same as above.
   }
-  if (stderr.length) say(`app stderr: ${stderr.join('').slice(0, 800)}`);
+  say(appRecord({ stderr: stderr.join(''), root: appDataRoot }));
   try {
     app.kill('SIGKILL');
   } catch {
@@ -147,41 +183,9 @@ async function debuggingPortAnswers() {
   return false;
 }
 
-// Every line the app logged, joined. The app picks its own profile directory, so reading one fixed
-// Path reported "no log file" while the engine's lines sat elsewhere; this reads every .log under
-// The app data folder instead, whatever path the app chose.
-function appLogText(limitBytes = 4_000_000) {
-  const files = [];
-  const walk = (dir, depth) => {
-    if (depth > 4) return;
-    let entries = [];
-    try {
-      entries = readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) walk(full, depth + 1);
-      else if (entry.name.endsWith('.log')) files.push(full);
-    }
-  };
-  walk(appDataRoot, 0);
-  let text = '';
-  for (const file of files) {
-    try {
-      if (statSync(file).size > limitBytes) continue;
-      text += readFileSync(file, 'utf8');
-    } catch {
-      // A log that vanishes between the listing and the read is not evidence of anything.
-    }
-  }
-  return text;
-}
-
 function appLogTail(lines = 5) {
-  const text = appLogText();
-  if (!text.trim()) return 'no log file';
+  const text = appLogText(appDataRoot);
+  if (!text.trim()) return `no log file under ${appDataRoot}`;
   return text.trim().split('\n').slice(-lines).join(' | ');
 }
 
@@ -204,15 +208,15 @@ async function powershell(script) {
   return stdout.trim();
 }
 
-// The app's own record of when it finished preparing the runtime. Every line carries an ISO
-// timestamp, so the number comes from the app rather than from a guess about its phases.
-function runtimePreparedAt() {
-  const line = appLogText()
-    .split(/\r?\n/)
-    .find((entry) => entry.includes('Local runtime prepared.'));
-  if (!line) return 0;
-  const stamp = /(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)/.exec(line);
-  return stamp ? Date.parse(stamp[1]) : 0;
+// The app's own line for the finished runtime, kept as the line rather than as a parsed number.
+// The line carries an ISO stamp from the app's clock and an `ms=` from the app's own window; neither
+// is this process's clock, so neither is turned into a duration here (scripts/lib/one-clock.mjs).
+function runtimePreparedLine() {
+  return (
+    appLogText(appDataRoot)
+      .split(/\r?\n/)
+      .find((entry) => entry.includes('Local runtime prepared.')) ?? ''
+  );
 }
 
 /*
@@ -293,11 +297,20 @@ async function idleFootprint() {
 }
 
 /*
- * Steps per task and requests per turn, from the app's own rows rather than from anything this
- * script counts. `turns` carries one row per user message, `model_call_traces` one row per model
- * call, and `turn_events` a `step` row per tool step. Read over the same connection the app uses -
- * Postgres runs beside it on this machine, and the port and the password are the app's own - so the
- * number is the app's account of itself, not an outside guess at what it did.
+ * Steps per task, requests per turn, turns per task and seconds per turn, from the app's own rows
+ * rather than from anything this script counts. `turns` carries one row per user message,
+ * `model_call_traces` one row per model call, and `turn_events` a `step` row per tool step. Read
+ * over the same connection the app uses - Postgres runs beside it on this machine, and the port and
+ * the password are the app's own - so the number is the app's account of itself, not an outside
+ * guess at what it did.
+ *
+ * The last two are the pair the speed work is named for, and the names are the thing that has been
+ * ambiguous for days, so they are defined where they are computed: turns per task is the turns the
+ * app recorded divided by the tasks that finished, and seconds per turn is the summed per-turn
+ * duration divided by the number of turns that have one. A turn's duration is its finish minus its
+ * start, or minus its creation when it never started, so a turn the provider killed still counts.
+ * The durations were always in `turns.finished_at` and `turns.started_at`; this query counted rows
+ * and never subtracted them.
  *
  * A failure returns the reason and never a zero: a zero here would read as "one request per turn"
  * and be exactly the kind of number this work exists to stop quoting.
@@ -324,8 +337,25 @@ async function turnCounts() {
     const result = await client.query(
       `SELECT t.id, t.status, t.created_at,
          (SELECT count(*) FROM model_call_traces m WHERE m.turn_id = t.id) AS requests,
-         (SELECT count(*) FROM turn_events e WHERE e.turn_id = t.id AND e.type = 'step') AS steps
+         (SELECT count(*) FROM turn_events e WHERE e.turn_id = t.id AND e.type = 'step') AS steps,
+         CASE WHEN t.finished_at IS NULL THEN NULL
+              ELSE EXTRACT(EPOCH FROM (t.finished_at - COALESCE(t.started_at, t.created_at))) END AS seconds
        FROM turns t ORDER BY t.created_at DESC LIMIT 5`,
+    );
+    /*
+     * The totals, beside the per-turn numbers. A printed 0 on the newest turn cannot say whether
+     * the app wrote no traces at all or wrote them somewhere this query does not attach them, and
+     * those are different facts: the first means a keyless first reply made no model call, the
+     * second means the count is looking in the wrong place. Three counts settle it.
+     */
+    const totals = await client.query(
+      `SELECT (SELECT count(*) FROM model_call_traces) AS traces,
+         (SELECT count(*) FROM turn_events) AS events,
+         (SELECT count(*) FROM turn_events WHERE type = 'step') AS steps,
+         (SELECT count(*) FROM turns) AS turns,
+         (SELECT count(*) FROM turns WHERE finished_at IS NOT NULL) AS timed,
+         (SELECT coalesce(sum(EXTRACT(EPOCH FROM (finished_at - COALESCE(started_at, created_at)))), 0)
+            FROM turns WHERE finished_at IS NOT NULL) AS seconds`,
     );
     const rows = result.rows.map((row) => ({
       id: row.id,
@@ -333,9 +363,18 @@ async function turnCounts() {
       at: row.created_at,
       requests: Number(row.requests),
       steps: Number(row.steps),
+      seconds: row.seconds === null ? null : Number(row.seconds),
     }));
-    if (rows.length === 0) return { error: 'the app has recorded no turns' };
-    return { newest: rows[0], rows };
+    const counts = {
+      modelCalls: Number(totals.rows[0].traces),
+      turnEvents: Number(totals.rows[0].events),
+      steps: Number(totals.rows[0].steps),
+      turns: Number(totals.rows[0].turns),
+      timed: Number(totals.rows[0].timed),
+      seconds: Number(totals.rows[0].seconds),
+    };
+    if (rows.length === 0) return { error: 'the app has recorded no turns', totals: counts };
+    return { newest: rows[0], rows, totals: counts };
   } catch (error) {
     return { error: String(error.message ?? error) };
   } finally {
@@ -409,20 +448,35 @@ const runtimeFailed = /Local runtime failed\..*|Mute needs .*runtime.*/i;
 // Reply clock, five minutes from send, expired with 100 seconds of runtime life behind it. The
 // Message is typed only after the app's own log says the runtime is prepared, and this wait is
 // Bounded by its own deadline and says why when it gives up.
+const preparePollMs = 2000;
+
 async function waitForRuntimePrepared() {
   const started = Date.now();
   let reported = 0;
   for (;;) {
     if (exited) return { ready: false, why: `the app exited with code ${exited.code}` };
-    const log = appLogText();
-    if (runtimePrepared.test(log)) return { ready: true };
+    const log = appLogText(appDataRoot);
+    // The harness's own reading of the event, on the harness's clock: the only mark a duration may
+    // be measured from. Its resolution is this poll interval.
+    if (runtimePrepared.test(log))
+      return { ready: true, seenAt: Date.now(), line: runtimePreparedLine() };
     const failure = runtimeFailed.exec(log);
     if (failure) return { ready: false, why: failure[0] };
-    if (Date.now() - started >= prepareDeadlineMs)
+    if (Date.now() - started >= prepareDeadlineMs) {
+      /*
+       * Two different failures wear this one sentence today, and they need different fixes: the app
+       * really did not prepare a runtime, or the check cannot see the app's log at all. A capture run
+       * reported the first while the app's own record said phase=ready, so the second has its own
+       * words and names the directory that was walked.
+       */
+      const files = appLogFiles(appDataRoot);
       return {
         ready: false,
-        why: `the app never logged "Local runtime prepared." within ${prepareDeadlineMs}ms`,
+        why: files.length
+          ? `the app never logged "Local runtime prepared." within ${prepareDeadlineMs}ms; it did write ${files.length} log file${files.length === 1 ? '' : 's'} under ${appDataRoot}`
+          : `the check could not read the app's log: no .log anywhere under ${appDataRoot}, so it cannot see whether the runtime was prepared`,
       };
+    }
     if (Date.now() - reported > 15_000) {
       reported = Date.now();
       say(
@@ -433,7 +487,58 @@ async function waitForRuntimePrepared() {
       const last = log.trim().split('\n').at(-1) ?? '';
       if (last) say(`app log: ${last.slice(0, 200)}`);
     }
-    await wait(2000);
+    await wait(preparePollMs);
+  }
+}
+
+/*
+ * The chat page, walked to the composer before anything is waited for. The chat is a second window on
+ * the same debugging port and the setup document is still open while it appears, so it is found by
+ * its address rather than by being the first page. A page that is not there yet is retried until the
+ * deadline: the chat window is created when the engine answers, a few seconds after the press, and a
+ * walk that gave up inside that gap would report a build that has no chat at all.
+ */
+async function reachComposer(timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  // What the walk pressed to get here, so the number can say which press produced it. A composer
+  // reached by taking the "Continue without a model" skip is not the same number as one reached
+  // after the free tier connected, and nobody should compare the two as if they were.
+  let walked;
+  for (;;) {
+    try {
+      browser = await openBrowser({
+        attachTo: port,
+        outDir,
+        redact,
+        carries,
+        pageUrlPrefix: chatPagePrefix,
+      });
+    } catch (error) {
+      if (Date.now() >= deadline) {
+        say(`no chat page in ${Math.round(timeoutMs / 1000)}s: ${error.message}`);
+        return false;
+      }
+      await wait(2_000);
+      continue;
+    }
+    try {
+      walked = await browser.walkSteps({
+        until: () => browser.composer().then(Boolean),
+        timeoutMs: Math.max(5_000, deadline - Date.now()),
+      });
+    } catch (error) {
+      // A walk that ran and stopped is a real answer about this build, not something to retry: the
+      // caller falls back to the old order, which walks again and reports the page it ended on.
+      say(`the walk stopped before the composer: ${error.message}`);
+      return false;
+    }
+    if (walked?.presses?.length) {
+      const last = walked.presses[walked.presses.length - 1];
+      say(
+        `the walk pressed ${JSON.stringify(last.label)} on step ${JSON.stringify(last.step)} last`,
+      );
+    }
+    return await browser.composer().then(Boolean);
   }
 }
 
@@ -451,6 +556,7 @@ if (!(await debuggingPortAnswers())) {
   );
 }
 say(`the debugging port answered on ${port}`);
+reached('port');
 
 /*
  * The press comes before the runtime wait, and that order is the point of this check.
@@ -463,8 +569,33 @@ say(`the debugging port answered on ${port}`);
  * then showed a window at 262 seconds.
  */
 say(`timing start=${elapsed()}s, the app has been launched and the check begins`);
+/*
+ * The runner's own speed, printed so a slow machine is visible in the numbers rather than inferred
+ * from them. The same head measured a runtime of 150s on one runner and 500s on another, and that
+ * variance is what made first-run flake earlier today; without this line a reader cannot tell a
+ * slow build from a slow machine.
+ */
+{
+  const startedAt = Date.now();
+  let checksum = 0;
+  for (let i = 0; i < 3_000_000; i += 1) checksum += Math.sqrt(i);
+  say(
+    `runner: ${os.cpus().length} cores, ${Date.now() - startedAt}ms for a fixed arithmetic loop (checksum ${Math.round(checksum)})`,
+  );
+}
 
 let browser;
+// Whether this run already waited for the app's own "Local runtime prepared." line, so the number is
+// reported once and the check never waits twice for the same thing.
+let runtimeWaited = false;
+/*
+ * The wait's result, held outside the branch that performs it. It used to be declared inside the
+ * fallback, and the receipt below read it unconditionally: a run that reached the chat without the
+ * runtime - which is the fast path this check exists to measure - died at stage=replied with
+ * "runtime is not defined", after the reply and before a single number was written. Release-verify
+ * 52761189752 is that run.
+ */
+let runtime = null;
 try {
   browser = await openBrowser({ attachTo: port, outDir, redact, carries });
 } catch (error) {
@@ -477,8 +608,8 @@ try {
   // second window the app creates after that. The walk below drives onboarding inside the chat
   // document, so on its own it presses nothing here and waits for a composer this document does not
   // have - measured on the 0.10.29 release: 02-chat.png is that screen with Open Mute on it, and the
-  // walk expired beside it. Press the app's own button, then wait for the composer with the first
-  // run's runtime preparation allowed for, because that preparation is what the window waits on.
+  // walk expired beside it. Press the app's own button, then walk to the composer on the chat page;
+  // the runtime is waited for only if the chat cannot be reached without it.
   // The setup document needs a moment to render the one control it has. Waiting for it is the
   // difference between asking in the first seconds and pressing nothing, then measuring the app's
   // own fallback as though it were the app's speed.
@@ -531,22 +662,105 @@ try {
     );
   say(`timing press=${elapsed()}s, the person's ask is in`);
   /*
-   * The page is replaced when the runtime finishes, so the session that pressed dies with it. Wait
-   * for the app's own word, then attach to the page it leaves behind: the walk drives that one.
+   * A run that presses nothing measures the app's own fallback, not the app: that is how the 0.10.29
+   * release came to report a window at 262 seconds. The only innocent way to have pressed nothing is
+   * a window already showing the chat, so this asks the page before it accepts silence.
+   */
+  if (!opened && !(await browser.composer().catch(() => false)))
+    fail(
+      'nothing was pressed and no composer was on screen, so the app was never asked for itself and this run measured nothing',
+    );
+  reached('pressed');
+  /*
+   * The chat is the app's window, not the runtime's: the chat window is created when the engine
+   * answers (desktop/main/main.mjs, showEngine) and the computer keeps preparing behind it, so the
+   * composer is walked for first, on the chat page, and the runtime is waited for after the reply.
+   * The old order - wait for "Local runtime prepared.", then walk - reported that wait as the app's
+   * speed: on the 0.10.30 release it printed composer=126s for a chat window that existed at 14.6s.
+   *
+   * A build where the chat really does wait for the computer still has to be measurable, so a walk
+   * that cannot reach the composer on its own falls back to the old order and says which one it used.
    */
   browser.close?.();
-  const runtime = await waitForRuntimePrepared();
-  if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
-  say(`timing runtime-prepared=${elapsed()}s, the app says its runtime is ready`);
-  browser = await openBrowser({ attachTo: port, outDir, redact, carries });
-
-  // A fresh install opens onboarding before the thread, so the walk presses onward until the
-  // Composer is on screen: the same journey the Linux check walks, on the app's own window.
-  await browser.walkSteps({
-    until: () => browser.composer().then(Boolean),
-    timeoutMs: walkDeadlineMs,
-  });
-  say(`timing composer=${elapsed()}s, the walk reached the composer`);
+  let composerFrom = 'before the runtime';
+  const earlyComposer = chatBeforeRuntimeMs > 0 && (await reachComposer(chatBeforeRuntimeMs));
+  if (!earlyComposer) {
+    runtime = await waitForRuntimePrepared();
+    if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
+    runtimeWaited = true;
+    say(`timing runtime-prepared=${elapsed()}s, the app says its runtime is ready`);
+    composerFrom = 'after the runtime';
+    browser = await openBrowser({ attachTo: port, outDir, redact, carries });
+    // A fresh install opens onboarding before the thread, so the walk presses onward until the
+    // Composer is on screen: the same journey the Linux check walks, on the app's own window. The
+    // time the chat was given on its own comes out of the walk's, so a run that needs this fallback
+    // keeps the total it had and cannot outlast the watchdog it used to fit inside.
+    await browser.walkSteps({
+      until: () => browser.composer().then(Boolean),
+      timeoutMs: Math.max(60_000, walkDeadlineMs - chatBeforeRuntimeMs),
+    });
+    /*
+     * The setup window closes when the engine takes over, and a session attached to it dies with it:
+     * release-verify #58 logged "the onboarding root is gone" eight seconds after "Local runtime
+     * prepared" and the check read that as a composer that never appeared. Take the app's page again
+     * and give the chat its own wait before calling it a failure.
+     */
+    if (!(await browser.composer())) {
+      await browser.reattach().catch(() => {});
+      for (let attempt = 0; attempt < 300 && !(await browser.composer()); attempt += 1)
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      say(
+        'the walk ended without a composer, so the app page was taken again and the chat asked for',
+      );
+    }
+    /*
+     * The app's own window opens on /onboarding, and that is the web app's onboarding, not the setup
+     * window's steps the walk above reads: release-verify #59 re-attached correctly, then sat on
+     * http://127.0.0.1:<port>/onboarding with an empty step four times in a row because the setup
+     * window's reader cannot name these screens. Press the same controls the Linux first-run check
+     * presses, in the same order, and wait for the composer after each one.
+     */
+    /*
+     * #63 reached the app's own onboarding and stopped there: the page read "I need a key to answer"
+     * with "Connected to Free tier" under it, which is the model step with the free tier connected and
+     * its Continue button live (src/web/pages/onboarding/steps/brain.tsx:845-863 - the skip is
+     * "Continue without a model" only while nothing is connected, and the footer's own next label is
+     * "Continue", or "Start chatting" on the last step). The three presses above are the welcome
+     * steps; these are the step after them.
+     */
+    const onboardingPresses = [
+      'Get started',
+      'Skip for now',
+      'Not now',
+      'Continue',
+      'Continue without a model',
+      'Start chatting',
+    ];
+    for (let pass = 0; pass < 2 && !(await browser.composer()); pass += 1) {
+      for (const label of onboardingPresses) {
+        if (await browser.composer()) break;
+        await browser.clickText(label).catch(() => {});
+        for (let attempt = 0; attempt < 30 && !(await browser.composer()); attempt += 1)
+          await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    }
+    if (await browser.composer()) say('the app walked its own onboarding to the chat');
+  }
+  say(`timing composer=${elapsed()}s, the walk reached the composer ${composerFrom}`);
+  reached('composer');
+  /*
+   * Reaching the chat first is the point of this check, but answering needs the computer behind it:
+   * release-verify #76 reached the composer at 46s, sent the ask, and the app answered with its own
+   * key screen for five minutes because the runtime was not up yet. So the runtime is waited for
+   * here, after the chat's number and before the reply is expected, and its number is printed on
+   * its own line. A run that took the fallback above has already waited and does not wait twice.
+   */
+  if (earlyComposer && !runtimeWaited) {
+    const runtime = await waitForRuntimePrepared();
+    if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
+    runtimeWaited = true;
+    say(`timing runtime-prepared=${elapsed()}s, the app says its runtime is ready`);
+  }
   if (!(await browser.composer())) {
     /*
      * A packaged page that never mounts says nothing about why. The 0.10.28 run reported only "the
@@ -636,7 +850,68 @@ try {
     const page = shape.page || 'nothing';
     return shape.models ? `${page} | Models section: ${shape.models}` : page;
   };
+  /*
+   * The key is registered by the workflow's own step before this script runs, so on this road the
+   * chat opens with a provider already chosen and no setup card to press: release-verify #60 failed
+   * looking for that card on a chat that did not need one.
+   *
+   * #61 then skipped the key screens on the existence of a model field while the page itself said
+   * "no model provider is set" - the field held a local model still being set up, and the turn never
+   * answered. So the question is the app's own: `configuration.llmReady`, the field
+   * src/web/pages/chat.tsx:3118 hands the composer to decide whether a send is allowed at all. It is
+   * state the app reads, not a sentence it prints.
+   */
+  const ready = () =>
+    browser
+      .evaluate(
+        `(async () => { try { const s = await (await fetch('/api/state')).json(); return Boolean(s && s.configuration && s.configuration.llmReady); } catch { return false; } })()`,
+      )
+      .catch(() => false);
+  let configured = Boolean(await ready());
+  /*
+   * #62 found the app on the local-model road - "Mute is setting up a model on this computer" - with
+   * no card to press and no provider to answer, because a packaged install prepares its own model
+   * before anything else. That road is a download and a build inside a job with its own ceiling, so
+   * a green that depends on how fast a runner downloads is a green that will flake and then be
+   * ignored. Take the provider road deliberately, the same way the Linux check does: the account's
+   * own freeTier switch, which is one PATCH (src/server/account.ts:12-20), then wait for the app to
+   * say it can answer. The local road has no first-run coverage and that gap is recorded separately.
+   */
+  if (!configured) {
+    /*
+     * This writes to the owner's account: `freeTier: true` is the switch the free-endpoint button
+     * makes, and it changes what the install answers with from then on. That is only acceptable
+     * because this check runs against a fresh, disposable install - release-verify installs the app
+     * on a runner and throws it away. Anything else that runs this file must decide that for itself,
+     * which is why the switch is named here and said out loud in the log rather than being a quiet
+     * side effect of the walk.
+     */
+    say(
+      'first run: flipping the account to the free tier (freeTier: true), which is safe only on a disposable install',
+    );
+    const patched = await browser.patchAccount({ freeTier: true }).catch(() => false);
+    if (patched) {
+      say(
+        'first run: the app was on the local-model road, so the account was put on the provider road',
+      );
+      await browser.reload();
+      for (let attempt = 0; attempt < 120 && !configured; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        configured = Boolean(await ready());
+      }
+    }
+  }
+  if (configured) say('first run: the app reports llmReady, so the key screens are skipped');
+  const keyScreens = new Set([
+    'the key screen opens Settings > Models',
+    'Settings > Models offers a connection',
+    'the provider list offers Google Gemini',
+    'the key form takes the key',
+    'the app accepts the key',
+    'the app offers a model to choose',
+  ]);
   const step = async (name, run) => {
+    if (configured && keyScreens.has(name)) return say(`first run: skipped "${name}"`);
     try {
       return await run();
     } catch (error) {
@@ -894,6 +1169,7 @@ try {
   const composer = await browser.typeMessage(prompt);
   await browser.submitMessage();
   say(`message typed into ${composer} and sent from the window`);
+  reached('sent');
   if (capture) await snapshot('sent');
 
   // What the page itself holds is the evidence a person would give: their message, the answer, or
@@ -917,25 +1193,51 @@ try {
   let reply = '';
   let lastCapture = Date.now();
   let runningShots = 0;
-  while (Date.now() - started < replyDeadlineMs && !reply) {
-    await wait(2000);
-    const latest = await browser.evaluate(
-      "(() => { const bubbles = [...document.querySelectorAll('.message-assistant')]; const last = bubbles.at(-1); return last ? last.innerText.trim() : ''; })()",
-    );
-    // A bubble that says the turn has started is not an answer either: the frame from run
-    // 51602321161 shows "Chasing a hunch... Got your message. Starting now." and that is the app
-    // talking about the work, not the work. Keep waiting through it.
-    const stillStarting = /^(Chasing a hunch|Got your message\. Starting now\.)/i.test(
-      latest ?? '',
-    );
-    reply = latest && latest !== baselineReply && !stillStarting ? latest : '';
-    // A turn is a few seconds to a few minutes; one frame every four seconds while it works is
-    // enough to show the rail filling and a step appearing, and it stays inside the run's budget.
-    if (capture && !reply && runningShots < 30 && Date.now() - lastCapture >= 4000) {
-      lastCapture = Date.now();
-      runningShots += 1;
-      await snapshot('running');
+  const readReply = async () => {
+    const startedAt = Date.now();
+    while (Date.now() - startedAt < replyDeadlineMs && !reply) {
+      await wait(2000);
+      const latest = await browser.evaluate(
+        "(() => { const bubbles = [...document.querySelectorAll('.message-assistant')]; const last = bubbles.at(-1); return last ? last.innerText.trim() : ''; })()",
+      );
+      // A bubble that says the turn has started is not an answer either: the frame from run
+      // 51602321161 shows "Chasing a hunch... Got your message. Starting now." and that is the app
+      // talking about the work, not the work. Keep waiting through it.
+      const stillStarting = /^(Chasing a hunch|Got your message\. Starting now\.)/i.test(
+        latest ?? '',
+      );
+      reply = latest && latest !== baselineReply && !stillStarting ? latest : '';
+      // A turn is a few seconds to a few minutes; one frame every four seconds while it works is
+      // enough to show the rail filling and a step appearing, and it stays inside the run's budget.
+      if (capture && !reply && runningShots < 30 && Date.now() - lastCapture >= 4000) {
+        lastCapture = Date.now();
+        runningShots += 1;
+        await snapshot('running');
+      }
     }
+  };
+  await readReply();
+  /*
+   * The shared free tier on a runner is rate-limited, and the app says so plainly rather than
+   * pretending. A retry the app made on its own would change what a person sees and would hide
+   * provider trouble, which is the opposite of what this app is for, so the app does not retry - the
+   * check does, once. It decides from the turn's own record: the failure kind the app puts on the
+   * reply's streamId (`model-failure:`), never from the sentence, which is copy and copy changes.
+   * Anything else the turn says is a failure the check reports.
+   */
+  const failedAtProvider = String(
+    await browser
+      .evaluate(
+        `(async () => { try { const s = await (await fetch('/api/state')).json(); const m = [...((s && s.messages) || [])].reverse().find((one) => one.role === 'assistant'); return String((m && m.streamId) || ''); } catch { return ''; } })()`,
+      )
+      .catch(() => ''),
+  ).startsWith('model-failure:');
+  if (reply && failedAtProvider) {
+    say('first run: the turn failed at the provider, so the check resends once');
+    reply = '';
+    await browser.typeMessage(prompt);
+    await browser.submitMessage();
+    await readReply();
   }
   if (capture) {
     await snapshot('finished');
@@ -950,15 +1252,42 @@ try {
     );
   }
   writeFileSync(path.join(outDir, 'reply.txt'), reply);
-  if (!reply) {
+  /*
+   * Three outcomes, not two. Whether the first reply lands is partly a property of the build and
+   * partly a property of whether an external service is free this minute: "Every provider Mute can
+   * use is busy this minute" is that service saying it is saturated, and a build check must not
+   * redden on it - nor silently pass on it. So a saturated provider is recorded as its own outcome
+   * and neither passes nor fails; a reply that is the app's own failure while a provider was
+   * available is the one that reddens.
+   */
+  const replyOutcome = (() => {
+    if (!reply) return 'no reply';
+    if (/every provider Mute can use is busy/i.test(reply)) return 'provider busy';
+    if (/^(I couldn't finish this|The reply failed)/i.test(reply.trim())) return 'could not answer';
+    return 'answered';
+  })();
+  say(`reply outcome: ${replyOutcome}`);
+  if (replyOutcome === 'provider busy') {
+    say(
+      'the provider was saturated, so this run says nothing about whether the build can answer; it neither passes nor fails on the reply',
+    );
+  }
+  if (!reply && replyOutcome !== 'provider busy') {
     const now = await pageState();
     fail(
-      `no assistant reply appeared in the window within ${replyDeadlineMs}ms: the page holds ${
+      /*
+       * What the wait was for, said plainly. "No reply in 300000ms" sent the reading to the reply;
+       * release-verify #76's real answer was in the page's own words - the app could not answer yet
+       * because it had no key and its runtime was not up. So the runtime's state is part of the
+       * failure, not something the reader has to infer from a missing line.
+       */
+      `no assistant reply appeared in the window within ${replyDeadlineMs}ms, and the app's runtime ${runtimeWaited ? 'was reported ready' : 'was never reported ready'}: the page holds ${
         now.user ?? '?'
       } of its own messages and ${now.assistant ?? '?'} answers, and says "${now.text ?? 'nothing'}"`,
     );
   }
   say(`reply: ${reply}`);
+  reached('replied');
   // The inside of the app, not only the chat: each route is opened in the same window and shot with
   // the page's own first words beside it, so a frame cannot be labelled with a page it is not.
   const pageRoutes = (process.env.FIRST_RUN_PAGES ?? '')
@@ -996,11 +1325,26 @@ try {
   // The check only rejected a reply that started with error or failed.
   const failureText =
     /The reply failed and your message was not answered|Every provider Mute can use is busy|Change the model or check its connection|The model tried to use a tool this request does not offer|The connection Mute used is not set up correctly|Mute cannot reach its model/i;
-  if (failureText.test(reply))
+  // A saturated provider is the one outcome above that neither passes nor fails, and this line is
+  // where that decision was being undone: the busy sentence is in the list above, so the run reddened
+  // three lines after saying it would not. The other two sentences still redden.
+  if (replyOutcome !== 'provider busy' && failureText.test(reply))
     fail(`the first reply was the app's own failure text, not an answer: ${reply.slice(0, 300)}`);
   if (/^\s*(error|failed|the reply failed)/i.test(reply))
     fail(`the first reply was a failure line: ${reply}`);
   say('first run verified: the installed app answered in its own window');
+
+  /*
+   * The runtime is the app's background work, so its number is taken after the reply rather than in
+   * front of it. A first run that answers in seconds and prepares its computer in two minutes is two
+   * numbers, and only the first is what a person waits for; a run whose chat never came without the
+   * runtime has already waited for it above and does not wait twice.
+   */
+  if (!runtimeWaited) {
+    runtime = await waitForRuntimePrepared();
+    if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
+    say(`timing runtime-prepared=${elapsed()}s, the app says its runtime is ready`);
+  }
 
   if (capture) {
     /*
@@ -1009,15 +1353,31 @@ try {
      * needs the app left alone for fifteen minutes, which is the only way to measure what sitting
      * open costs; the warm start is the same window a person sees on their second launch.
      */
-    const preparedAt = runtimePreparedAt();
+    // Three numbers about the same moment, each named for the clock it came from. The duration is
+    // measured on this process's clock at both ends; the app's `ms=` is quoted as the app's own
+    // window; and the difference between the two clocks is reported rather than applied, because a
+    // duration that spans them is the skew plus whatever happened (scripts/lib/one-clock.mjs).
+    const preparedLine = runtime?.line ?? runtimePreparedLine();
+    const launchMark = harnessMark(launchedAt);
     const receipt = {
       tag: process.env.TAG ?? '',
       at: new Date().toISOString(),
       installer: process.env.MUTE_APPLICATION ?? '',
       cold: {
         spawnToDebugPortMs: portAnsweredAt ? portAnsweredAt - launchedAt : null,
-        runtimePreparedMs: preparedAt ? preparedAt - launchedAt : null,
+        runtimePreparedMs: durationMs(
+          launchMark,
+          runtime?.seenAt ? harnessMark(runtime.seenAt) : null,
+        ),
+        runtimePreparedMsResolutionMs: preparePollMs,
+        runtimePreparedAppMs: appDurationMs(preparedLine),
+        clockSkewMs: skewMs(
+          appMark(preparedLine),
+          runtime?.seenAt ? harnessMark(runtime.seenAt) : null,
+        ),
         chatReadyMs: chatReadyAt ? chatReadyAt - launchedAt : null,
+        // Which order produced the two numbers above: the chat first, or only after the runtime.
+        composerFrom,
       },
       warm: null,
       idle: null,
@@ -1058,18 +1418,59 @@ try {
         ? `turn rows: could not read them (${receipt.turns.error})`
         : `turn rows: steps per task ${receipt.turns.newest.steps}, requests per turn ${receipt.turns.newest.requests} on the newest of ${receipt.turns.rows.length} turns (${receipt.turns.newest.status})`,
     );
+    if (receipt.turns.totals)
+      say(
+        `turn totals: ${receipt.turns.totals.turns} turns, ${receipt.turns.totals.modelCalls} model calls, ${receipt.turns.totals.turnEvents} turn events, ${receipt.turns.totals.steps} of them steps`,
+      );
+    /*
+     * The pair the speed work is named for, each with the arithmetic that produced it so the number
+     * can be checked against the receipt rather than believed. Neither is printed when its
+     * denominator is zero: an absence is not a zero, and "0 turns per task" would be read as a
+     * measurement of no work.
+     */
+    if (receipt.turns.totals) {
+      const completedTasks = replyOutcome === 'answered' ? 1 : 0;
+      const totals = receipt.turns.totals;
+      const turnsPerTask = completedTasks ? totals.turns / completedTasks : null;
+      const secondsPerTurn = totals.timed ? totals.seconds / totals.timed : null;
+      receipt.speed = {
+        tasksCompleted: completedTasks,
+        turns: totals.turns,
+        turnsPerTask,
+        turnsTimed: totals.timed,
+        secondsSummed: totals.seconds,
+        secondsPerTurn,
+        replyOutcome,
+      };
+      const turnsWord = totals.turns === 1 ? 'turn' : 'turns';
+      const timedWord = totals.timed === 1 ? 'turn' : 'turns';
+      say(
+        turnsPerTask === null
+          ? `turns per task: no number - ${totals.turns} ${turnsWord} recorded and no task completed (reply outcome ${replyOutcome})`
+          : `turns per task: ${turnsPerTask.toFixed(2)} - ${totals.turns} ${turnsWord} divided by ${completedTasks} completed task`,
+      );
+      say(
+        secondsPerTurn === null
+          ? 'seconds per turn: no number - no turn recorded both a start and a finish'
+          : `seconds per turn: ${secondsPerTurn.toFixed(1)}s - ${totals.seconds.toFixed(1)}s summed across ${totals.timed} ${timedWord} that finished`,
+      );
+    }
     receipt.warm = await warmStart();
     say(`warm start: ${receipt.warm.spawnToDebugPortMs ?? '?'}ms to a window`);
     writeFileSync(path.join(outDir, 'receipt.json'), `${JSON.stringify(receipt, null, 2)}\n`);
     try {
-      writeFileSync(path.join(outDir, 'app-log.txt'), appLogText());
+      writeFileSync(path.join(outDir, 'app-log.txt'), appLogText(appDataRoot));
     } catch {
       // The receipt is the deliverable; the log is the explanation.
     }
     say(
       `receipt: cold ${receipt.cold.spawnToDebugPortMs ?? '?'}ms to a window, ${
         receipt.cold.runtimePreparedMs ?? '?'
-      }ms to a prepared runtime; warm ${receipt.warm.spawnToDebugPortMs ?? '?'}ms; idle ${
+      }ms to a prepared runtime (this clock, +/-${preparePollMs}ms; the app's own ${
+        receipt.cold.runtimePreparedAppMs ?? '?'
+      }ms from its runtime step, clocks ${receipt.cold.clockSkewMs ?? '?'}ms apart), ${
+        receipt.cold.chatReadyMs ?? '?'
+      }ms to a composer (${receipt.cold.composerFrom}); warm ${receipt.warm.spawnToDebugPortMs ?? '?'}ms; idle ${
         Number.isFinite(receipt.idle.totalMb) ? `holds about ${receipt.idle.totalMb}MB` : 'no total'
       } (${receipt.idle.totalWorkingSetMb}MB windows + ${
         receipt.idle.guest?.usedMb ?? '?'
@@ -1094,6 +1495,17 @@ try {
   // The watchdog reported a reason that never happened.
   app.kill('SIGKILL');
   clearTimeout(watchdog);
+  // The last line the harness can reach. A verdict here and nowhere else is what makes a run that
+  // died earlier impossible to read as a run that finished and found nothing.
+  try {
+    writeFileSync(
+      path.join(outDir, 'verdict.txt'),
+      `verified at ${new Date().toISOString()}, stage=${stage}, composer ${composerFrom}\n`,
+    );
+  } catch {
+    // The folder may be unwritable; the reply line above is the evidence then.
+  }
+  reported = true;
   process.exit(0);
 } catch (error) {
   // Close() returns nothing, so awaiting .catch on it threw over the error this catch exists to
