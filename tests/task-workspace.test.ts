@@ -471,6 +471,12 @@ describe('the verdict a folder shows', () => {
       taskVerdictFor({ taskState: 'done', turnStatus: 'succeeded', error: null, turnsRun: 1 }),
       'done',
     );
+    /* A give-up ends the turn without doing the thing: nothing is running and the task is still
+       open, which is the same verdict a success leaves - the difference is on the turn, not here. */
+    assert.equal(
+      taskVerdictFor({ taskState: 'open', turnStatus: 'gave_up', error: null, turnsRun: 1 }),
+      'waiting',
+    );
     assert.equal(
       taskVerdictFor({
         taskState: 'cancelled',
