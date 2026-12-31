@@ -544,7 +544,7 @@
       "source": "https://github.com/NousResearch/hermes-agent",
       "commit": "84447581",
       "license": "MIT",
-      "hash": "569e60f84282595b50d64a1f3a1201e28afbc382398ec8ef56d67eb6430e34a"
+      "hash": "569e60f84282595b50d64a1f3a1201e28afbc382398ec8ef56d67eb6430e34a0"
     },
     "schema-author": {
       "source": "https://github.com/garrytan/gbrain",
