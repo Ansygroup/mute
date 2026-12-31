@@ -17,6 +17,22 @@ on:
   push:
     tags:
       - 'mute-v*'
+    # src/ is the one class of change no pull request builds, so it is built here instead: once, on
+    # main, after the merge. Path filters are not evaluated for tag pushes, so this does not narrow
+    # the release build above.
+    branches:
+      - main
+    # Narrowed to src/ on purpose, and it should stay that way. The pull_request list below covers
+    # the installer sources, the packager, the runtime and the app under desktop/. src/ is what is
+    # left - so a full list here would build a second time, on main, for every change a pull
+    # request already built. That is the queue-nobody-can-clear in its quietest form: same job,
+    # twice, for the same change. Do not "simplify" this back to the full list.
+    #
+    # The cost is stated rather than hidden: a src/ change that breaks the Windows build now costs
+    # one merge and one red on main, instead of being caught before the merge. That is the trade
+    # for a pull request queue that can clear.
+    paths:
+      - 'src/**'
   pull_request:
     paths:
       # A dependency change reaches the installer: the packager unpacks the runtime with tar and
@@ -32,6 +48,22 @@ on:
       - 'desktop/scripts/prepare-windows-runtime.mjs'
       - 'desktop/scripts/windows-signing.mjs'
       - 'desktop/scripts/build-ui.mjs'
+      # The app the installer packages. Without these the workflow built an installer only when a
+      # manifest happened to ride along: #1613 changed desktop/main/, desktop/ui/ and src/, and it
+      # reached this workflow through desktop/package.json and this file, neither of which is the
+      # main process. A change to desktop/main alone - the process the installed app runs - built
+      # nothing, so the first build of it was the release tag.
+      #
+      # src/ is deliberately not here. The runtime guest is built from this tree, but windows-build
+      # is two 120-minute jobs, and src/ is in most pull requests: a filter that runs it on those is
+      # a queue nobody can clear, which is the one thing a path filter must not become. It is not
+      # left uncovered either - the push trigger above builds it on main, after the merge.
+      - 'desktop/main/**'
+      - 'desktop/ui/**'
+      - 'desktop/runtime/**'
+      # The Windows check this workflow runs itself (installer step, "runtime abort"). Editing the
+      # check did not re-run the check.
+      - 'desktop/scripts/check-windows-installer-runtime-abort.ps1'
       - '.github/workflows/windows-build.yml'
   workflow_dispatch:
     inputs:
