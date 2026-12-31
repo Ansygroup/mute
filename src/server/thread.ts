@@ -32,6 +32,7 @@ import {
 import { detectReplyLanguage, type ReplyLanguage } from '../shared/language.ts';
 import { requestedLocaleForReplyLanguage } from '../shared/reply-locale.ts';
 import {
+  localRoadFailureText,
   modelFailureAdvice,
   modelFailureReason,
   requestTooLong,
@@ -2230,8 +2231,16 @@ async function scheduleRunNotice(
   });
 }
 
-function failureParts(error: unknown) {
+/**
+ * The text the owner reads for a failed turn, and the road it failed on as a field.
+ *
+ * The bit travels beside the sentence rather than only inside it: a card built by matching the
+ * phrase stops appearing the day someone rewords the phrase, and nothing fails when it does. The
+ * phrase is still there, because the card is drawn from text on the other side of the wire.
+ */
+export function failureParts(error: unknown) {
   let text = error instanceof Error ? error.message || error.name : String(error);
+  let localRoad = false;
   if (error instanceof ModelRequestError) {
     // A size refusal names the connection, the model behind it and a paid upsell. The
     // Owner reads one plain sentence; the provider's own words go to the log.
@@ -2244,13 +2253,21 @@ function failureParts(error: unknown) {
       );
     // The owner reads one plain sentence for a size refusal; the provider's own words stay in
     // The log line above, and in every structured field that records them.
-    text = requestTooLong(text) ?? modelFailureReason(text);
+    const tooLong = requestTooLong(text);
+    text = tooLong ?? modelFailureReason(text);
+    // The record's own bit is the only thing that knows this ran on the model on this computer, and
+    // the card is built from this sentence. A size refusal keeps its own sentence: that is a fact
+    // about the message, not about the road.
+    if (error.failure?.localRoad && !tooLong && error.failure.kind !== 'context_too_large') {
+      text = localRoadFailureText(text);
+      localRoad = true;
+    }
   }
   const advice = error instanceof ModelRequestError ? modelFailureAdvice(text) : '';
   const safe = redactSecretText(text).trim().slice(0, 2_000);
   if (!advice || safe.length + advice.length >= 2_000)
-    return { text: safe || 'Unknown error.', advised: false };
-  return { text: `${safe} ${advice}`, advised: true };
+    return { text: safe || 'Unknown error.', advised: false, localRoad };
+  return { text: `${safe} ${advice}`, advised: true, localRoad };
 }
 
 function failureText(error: unknown) {
