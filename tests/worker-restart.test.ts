@@ -54,9 +54,20 @@ test(
 
     // The worker claims turns and stops there: the turn loop itself is every other test's job.
     const claimed: string[] = [];
+    const workers: { start?: () => Promise<unknown> } = {};
     const dependencies = {
       observeTurn: async (turnId: string) => {
         claimed.push(turnId);
+      },
+      // The worker is held rather than started, and started by hand at the two points where this
+      // test is about the worker. A worker that is already polling can claim the turn the reconcile
+      // is supposed to find, and then reconcile legitimately returns nothing: that race made this
+      // test fail four times in twenty on unmodified main, with the message saying the stopping flag
+      // was never cleared. It was not the flag.
+      consumers: {
+        register: async (registered: { start: () => Promise<unknown> }) => {
+          workers.start = registered.start;
+        },
       },
     };
 
@@ -88,6 +99,7 @@ test(
 
     // First start: a turn queued now is claimed, which proves the harness itself has a consumer.
     await thread.startThreadWorkers(dependencies as never);
+    await workers.start!();
     await queued(randomUUID());
     await until('the first start to claim its turn', async () => claimed.length === 1);
 
@@ -112,12 +124,15 @@ test(
 
     const second = randomUUID();
     await queued(second);
+    // No worker is running here, so the turn is still queued when the reconcile looks: this asserts
+    // the flag, which is what the file is for, instead of asserting a race.
     const reconciled = await thread.reconcileQueuedTurns();
     assert.deepEqual(
       reconciled,
       [threadId],
       'a reconcile after a restart returned no thread, so the stopping flag was never cleared',
     );
+    await workers.start!();
     await until('the restarted worker to claim the second turn', async () => claimed.length === 2);
   },
 );

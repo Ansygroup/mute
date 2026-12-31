@@ -1,0 +1,58 @@
+# A throwaway diagnostic, not a gate. It answers one question: does
+# tests/worker-restart.test.ts fail on unmodified main, and how often?
+#
+# #1697 failed it once on a head whose worker and flag code is byte-identical to main's, and whose
+# diff does not touch the turn queue. Either the test is flaky on main, or something in that head
+# changed the timing. Twenty runs on a fixed commit answers which, and no amount of reading does.
+#
+# Temporary: this file is removed before the pull request is opened.
+name: diag worker-restart flake
+# workflow_dispatch cannot be started by path from a branch that is not the default branch (the API
+# answers 404), so this fires on a push to its own branch instead.
+on:
+  push:
+    branches: ['fix/worker-restart-drain-wait']
+permissions:
+  contents: read
+jobs:
+  flake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      TEST_DATABASE_URL: postgresql://nod:nod_ci@localhost:5432/nod_test
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres:17-alpine
+        env:
+          POSTGRES_USER: nod
+          POSTGRES_PASSWORD: nod_ci
+          POSTGRES_DB: nod_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nod -d nod_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: twenty runs of the one test, on this commit and nothing else
+        run: |
+          set -o pipefail
+          pass=0; fail=0
+          for i in $(seq 1 20); do
+            if pnpm exec tsx --test tests/worker-restart.test.ts > "/tmp/run-$i.log" 2>&1; then
+              pass=$((pass+1)); echo "run $i: PASS"
+            else
+              fail=$((fail+1)); echo "run $i: FAIL"
+              grep -E 'AssertionError|✖ |timed out waiting' "/tmp/run-$i.log" | head -4 || true
+            fi
+          done
+          echo "TOTAL pass=$pass fail=$fail"
+          test "$fail" -eq 0
