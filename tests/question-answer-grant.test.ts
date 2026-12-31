@@ -98,9 +98,15 @@ test(
       turnId: string;
       questionMessageId: string;
       previousSignature: string | null;
+      previousHistory?: string | null;
     }) =>
       transaction(
-        (client) => thread.answerScheduledQuestion(client, { ownerId, ...input }),
+        (client) =>
+          thread.answerScheduledQuestion(client, {
+            ownerId,
+            previousHistory: input.previousHistory ?? null,
+            ...input,
+          }),
         db.pool,
       );
 
@@ -149,6 +155,38 @@ test(
         assert.equal(pending.rowCount, 0, 'the person is not asked again for what they answered');
       },
     );
+
+    await t.test('an answer for a turn that is already gone authorizes nothing', async () => {
+      const args = { to: 'ada@example.com', subject: 'Report', body: 'attached' };
+      const { threadId, turnId, questionMessageId } = await parked([
+        { tool: 'send_email', target: 'ada@example.com', args },
+      ]);
+      /*
+       * The turn is stopped between the question and the answer - the owner stopped it, or it was
+       * cancelled, or it timed out. The answer still arrives, because the person was reading the
+       * question when it happened.
+       */
+      await db.pool.query("UPDATE turns SET status='failed',waiting_reason=NULL WHERE id=$1", [
+        turnId,
+      ]);
+      await answer({ threadId, turnId, questionMessageId, previousSignature: null });
+
+      const granted = await grantToolApproval({
+        pool: db.pool,
+        ownerId,
+        action: 'send_email',
+        target: 'ada@example.com',
+        args,
+      });
+      assert.equal(granted, null, 'an answer for a turn that is gone authorizes nothing');
+      const rows = await db.pool.query(
+        'SELECT status FROM approvals WHERE owner_id=$1 AND turn_id=$2',
+        [ownerId, turnId],
+      );
+      assert.equal(rows.rowCount, 0, 'no approval row outlives the turn it was for');
+      const row = await turnRow(turnId);
+      assert.equal(row.status, 'failed', 'a turn that is not waiting is not resumed by an answer');
+    });
 
     await t.test(
       'the same answer does not authorize a different action or a different target',

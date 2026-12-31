@@ -4,6 +4,7 @@ import {
   blockedSignature,
   questionAgainSentence,
   questionGrant,
+  questionHistory,
   type BlockedCall,
 } from '../src/shared/question-grant.ts';
 
@@ -55,6 +56,48 @@ test('the signature does not depend on the order the calls were refused in', () 
   const a = send('ada@example.com');
   const b = book('t-1');
   assert.equal(blockedSignature([a, b]), blockedSignature([b, a]));
+});
+
+test('a model that alternates is caught on the round where the set comes back', () => {
+  const both = [send('ada@example.com'), book('t-1')];
+  const one = [send('ada@example.com')];
+  const first = questionGrant({ blocked: both });
+  assert.equal(first.kind, 'none');
+  const history = questionHistory(null, both);
+  /* The answer to the first question resumes the turn with the same two calls refused. */
+  const second = questionGrant({
+    blocked: one,
+    previousSignature: blockedSignature(both),
+    history,
+  });
+  assert.deepEqual(second, { kind: 'grant', call: one[0] });
+  const wider = questionHistory(history, one);
+  /* Then it refuses both again: same set as the first question, and exact-match never sees it. */
+  const third = questionGrant({
+    blocked: both,
+    previousSignature: blockedSignature(one),
+    history: wider,
+  });
+  assert.equal(third.kind, 'again');
+});
+
+test('a set nobody has asked about is still a question, not a loop', () => {
+  const both = [send('ada@example.com'), book('t-1')];
+  const narrowed = [book('t-1')];
+  const history = questionHistory(null, both);
+  assert.deepEqual(questionGrant({ blocked: narrowed, history }), {
+    kind: 'grant',
+    call: narrowed[0],
+  });
+});
+
+test('the history keeps every set once, and never repeats one', () => {
+  const both = [send('ada@example.com'), book('t-1')];
+  const one = [send('ada@example.com')];
+  const first = questionHistory(null, both);
+  const second = questionHistory(first, one);
+  assert.equal(second, `${blockedSignature(both)}\u001e${blockedSignature(one)}`);
+  assert.equal(questionHistory(second, both), second);
 });
 
 test('the sentence the person reads names what happened and what to do', () => {

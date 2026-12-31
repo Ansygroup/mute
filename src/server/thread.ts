@@ -29,6 +29,7 @@ import {
   blockedSignature,
   questionAgainSentence,
   questionGrant,
+  questionHistory,
 } from '../shared/question-grant.ts';
 import {
   contextGapInsertSql,
@@ -1278,9 +1279,11 @@ export async function answerScheduledQuestion(
     turnId: string;
     questionMessageId: string;
     previousSignature: string | null;
+    previousHistory: string | null;
   },
 ) {
-  const { ownerId, threadId, turnId, questionMessageId, previousSignature } = input;
+  const { ownerId, threadId, turnId, questionMessageId, previousSignature, previousHistory } =
+    input;
   const blocked = (
     await client.query<{ tool: string; target: string; args: Record<string, unknown> | null }>(
       `SELECT tool,target,args FROM pending_tool_calls
@@ -1288,7 +1291,7 @@ export async function answerScheduledQuestion(
       [ownerId, turnId],
     )
   ).rows.map((row) => ({ tool: row.tool, target: row.target, args: row.args ?? {} }));
-  const decision = questionGrant({ blocked, previousSignature });
+  const decision = questionGrant({ blocked, previousSignature, history: previousHistory });
   if (decision.kind === 'again') {
     await client.query(
       "INSERT INTO messages(id,owner_id,thread_id,turn_id,role,text) VALUES($1,$2,$3,$4,'assistant',$5)",
@@ -1312,6 +1315,23 @@ export async function answerScheduledQuestion(
     );
     return;
   }
+  /*
+   * The resume comes first, and the grant is written only if it happened.
+   *
+   * The other order writes an approval for a turn that is no longer waiting - answered late, or
+   * stopped in the meantime - and the update then matches nothing. What is left behind is an
+   * approved approval for work that will never run, alive for thirty minutes and matchable by
+   * action, target and digest. An approval that cannot tell whether its subject still exists is
+   * not an approval.
+   */
+  const resumed = await client.query(
+    `UPDATE turns SET status='queued',started_at=NULL,lease_expires_at=NULL,fence_token=fence_token+1,
+       start_after=NULL,waiting_reason=NULL,question_grant_key=$3,question_grant_history=$4
+     WHERE id=$1 AND owner_id=$2 AND status='waiting' AND waiting_reason='question'
+     RETURNING id`,
+    [turnId, ownerId, blockedSignature(blocked), questionHistory(previousHistory, blocked)],
+  );
+  if (!resumed.rows.length) return;
   if (decision.kind === 'grant')
     await client.query(
       `INSERT INTO approvals(id,owner_id,thread_id,turn_id,action,args,status,confirmation_message_id,target,expires_at,args_digest)
@@ -1328,12 +1348,6 @@ export async function answerScheduledQuestion(
         argsDigest(decision.call.args),
       ],
     );
-  await client.query(
-    `UPDATE turns SET status='queued',started_at=NULL,lease_expires_at=NULL,fence_token=fence_token+1,
-       start_after=NULL,waiting_reason=NULL,question_grant_key=$3
-     WHERE id=$1 AND owner_id=$2 AND status='waiting' AND waiting_reason='question'`,
-    [turnId, ownerId, blockedSignature(blocked)],
-  );
 }
 
 export async function submitUserMessage(
@@ -1429,6 +1443,7 @@ export async function submitUserMessage(
           background: boolean;
           source: string;
           question_grant_key: string | null;
+          question_grant_history: string | null;
         }
       | undefined;
     if (options.questionAnswer !== undefined) {
@@ -1441,7 +1456,7 @@ export async function submitUserMessage(
         throw httpError('Answer the question with the text you want to send.', 400);
       const question = (
         await client.query(
-          `SELECT u.id,u.session_id,u.background,u.source,u.question_grant_key,m.answer_choices FROM messages m
+          `SELECT u.id,u.session_id,u.background,u.source,u.question_grant_key,u.question_grant_history,m.answer_choices FROM messages m
           JOIN turns u ON u.id=m.turn_id AND u.owner_id=m.owner_id
           WHERE m.id=$1 AND m.owner_id=$2 AND m.thread_id=$3 AND ${pendingAnswerChoicesSql}`,
           [options.replyToMessageId, ownerId, thread.id],
@@ -1597,6 +1612,7 @@ export async function submitUserMessage(
         turnId,
         questionMessageId: options.replyToMessageId,
         previousSignature: choiceQuestion.question_grant_key,
+        previousHistory: choiceQuestion.question_grant_history,
       });
     if (live) await sendDrain(client, thread.id, startAfter ?? undefined);
     markInserted();

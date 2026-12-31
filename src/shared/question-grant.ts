@@ -40,12 +40,49 @@ export function blockedSignature(calls: readonly BlockedCall[]): string {
     .join('\n');
 }
 
+/*
+ * Every set of refused calls this turn has already asked about, kept beside the signature rather
+ * than instead of it.
+ *
+ * The signature alone is only the last question, and a model that alternates - {A,B}, then {A},
+ * then {A,B} again - never asks the same thing twice in a row while asking the same things
+ * forever. The history is what lets the third round be recognised as a repeat. A set that has not
+ * been asked before still passes, so a genuine narrowing - {A,B} answered, then {B} - is still
+ * asked. The separator is the ASCII record separator, absent from a tool name, a target and a
+ * digest for the same reason the unit separator is.
+ */
+const historySeparator = '\u001e';
+
+export function questionHistory(
+  previous: string | null | undefined,
+  blocked: readonly BlockedCall[],
+): string {
+  const seen = (previous ?? '').split(historySeparator).filter(Boolean);
+  const signature = blockedSignature(blocked);
+  if (!signature || seen.includes(signature)) return seen.join(historySeparator);
+  return [...seen, signature].join(historySeparator);
+}
+
+export function askedBefore(
+  history: string | null | undefined,
+  blocked: readonly BlockedCall[],
+): boolean {
+  const signature = blockedSignature(blocked);
+  if (!signature) return false;
+  return (history ?? '').split(historySeparator).filter(Boolean).includes(signature);
+}
+
 export function questionGrant(input: {
   blocked: readonly BlockedCall[];
   previousSignature?: string | null;
+  history?: string | null;
 }): QuestionGrant {
   const signature = blockedSignature(input.blocked);
-  if (input.blocked.length > 0 && input.previousSignature === signature) return { kind: 'again' };
+  if (
+    input.blocked.length > 0 &&
+    (input.previousSignature === signature || askedBefore(input.history, input.blocked))
+  )
+    return { kind: 'again' };
   if (input.blocked.length === 1) return { kind: 'grant', call: input.blocked[0] };
   return { kind: 'none' };
 }
