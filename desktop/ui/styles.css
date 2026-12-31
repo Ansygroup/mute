@@ -58,8 +58,16 @@ button:focus-visible {
 .recovery-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
   gap: 8px;
+}
+/* One line above the action, so a screen that offers a retry also says what it is for. */
+.recovery-note {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted-foreground);
+  text-align: center;
 }
 
 .ob-native-error {

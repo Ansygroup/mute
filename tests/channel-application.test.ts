@@ -319,6 +319,9 @@ test('speech previews reject unavailable voices, serialize generation and releas
 test('input preparation reuses cloud transcription and preserves an explicit local speech choice', async (t) => {
   const app = Fastify();
   let voice: string | null = null;
+  // Voice input is a consent gate, so a test about what preparation does has to turn it on; it is
+  // off by default and the gate's own refusal is asserted below before the flag is flipped.
+  let inputEnabled = false;
   let inputReady = false;
   let inputPreparations = 0;
   let fullPreparations = 0;
@@ -330,9 +333,13 @@ test('input preparation reuses cloud transcription and preserves an explicit loc
       synthesize: async () => assert.fail('Input preparation must not synthesize audio.'),
       transcribe: async () => assert.fail('Preparation must not receive a recording.'),
     }),
-    preferences: { get: async () => ({ ...defaultPreferences, speechVoice: voice }) } as ReturnType<
-      typeof createPreferencesStore
-    >,
+    preferences: {
+      get: async () => ({
+        ...defaultPreferences,
+        speechVoice: voice,
+        voiceInputEnabled: inputEnabled,
+      }),
+    } as ReturnType<typeof createPreferencesStore>,
     local: {
       prepare: async () => {
         fullPreparations++;
@@ -350,6 +357,13 @@ test('input preparation reuses cloud transcription and preserves an explicit loc
   t.after(() => app.close());
   const prepare = () =>
     app.inject({ method: 'POST', url: '/api/speech/prepare', payload: { inputOnly: true } });
+  // While voice input is off, preparation is refused rather than quietly done, and the refusal
+  // prepares nothing: that is the gate, and it is the reason this test turns it on below.
+  const refused = await prepare();
+  assert.equal(refused.statusCode, 403);
+  assert.equal(inputPreparations, 0);
+  assert.equal(fullPreparations, 0);
+  inputEnabled = true;
   assert.equal((await prepare()).json().transcription, true);
   assert.equal(inputPreparations, 0);
   voice = 'local:af_heart';
@@ -1192,7 +1206,7 @@ test(
           // Saved direct voice still speaks without being enumerated here.
           assert.deepEqual(
             speech.voices.map((item) => item.id),
-            ['local:ar-msa'],
+            ['local:ar-msa', 'local:en-us'],
           );
           assert.equal(speech.defaultVoice, 'local:ar-msa');
           assert.equal(await speech.transcribe(audio), 'Synthetic headless voice message');

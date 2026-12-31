@@ -22,7 +22,12 @@ import './pages/chat.css';
 import './components/request-panel.css';
 import './components/work-panel.css';
 import './theme.css';
+import './design/mute-chat.css';
+import './design/room.css';
 import './pages/secondary-pages.css';
+
+// The approved surface: the room, the one glass system and the Orbit.
+document.documentElement.dataset.surface = 'room';
 import './pages/apps.css';
 import './components/integration-card.css';
 import './components/app-connection-dialog.css';

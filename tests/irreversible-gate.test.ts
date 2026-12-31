@@ -31,11 +31,13 @@ test('a browser step that only looks is not irreversible, and a commit is', () =
     irreversibleGate('browser', { action: 'upload', path: '/a.pdf' })?.gate,
     'irreversible',
   );
-  // A click nobody labelled is a click nobody can judge.
-  assert.equal(
-    irreversibleGate('browser', { action: 'click', selector: '@e1' })?.gate,
-    'irreversible',
-  );
+  /*
+   * A click is left to the browser's own card: the tool checks every committing step it runs, so the
+   * floor does not ask a second time - the same rule it already applies to the desktop hand. A click
+   * at a point, which nobody labelled, is refused by the tool itself.
+   */
+  assert.equal(irreversibleGate('browser', { action: 'click', selector: '@e1' }), undefined);
+  assert.equal(irreversibleGate('browser', { action: 'click', x: 0.5, y: 0.5 }), undefined);
 });
 
 test('Mute talking to its owner, and its own record, are never a risk', () => {
@@ -50,9 +52,9 @@ test('the desktop hand is left to its own card, which already asks every time', 
   );
 });
 
-test('a call nobody classified is a risk, and says so', () => {
+test('a call nobody classified cannot be judged, and says so', () => {
   const hit = irreversibleGate('SOME_NEW_TOOL', {});
-  assert.equal(hit?.gate, 'irreversible');
+  assert.equal(hit?.gate, 'unjudgeable');
   assert.match(hit?.reason ?? '', /not declared reversible/);
 });
 
@@ -96,14 +98,14 @@ test("a destructive command is a risk even though its action name is Mute's own"
 
 // Rule 2 cannot rot: an action carried inside a wrapper that nobody classified still asks.
 test('an unclassified action inside a wrapper still asks', () => {
-  assert.equal(irreversibleGate('apps', { tool: 'SOMESERVICE_FROBNICATE' })?.gate, 'irreversible');
-  assert.equal(irreversibleGate('files', { action: 'frobnicate' })?.gate, 'irreversible');
+  assert.equal(irreversibleGate('apps', { tool: 'SOMESERVICE_FROBNICATE' })?.gate, 'unjudgeable');
+  assert.equal(irreversibleGate('files', { action: 'frobnicate' })?.gate, 'unjudgeable');
 });
 
 // Rule 3, the residual: a top-level name nobody classified asks whatever grant covers the account.
 test('a top-level action nobody classified asks', () => {
   const hit = irreversibleGate('ACME_SOMETHING_NEW', {});
-  assert.equal(hit?.gate, 'irreversible');
+  assert.equal(hit?.gate, 'unjudgeable');
   assert.match(hit?.reason ?? '', /not declared reversible/);
 });
 
@@ -136,16 +138,52 @@ test('a click is judged by the label recorded on its control, not by the word cl
   assert.equal(irreversibleGate('NOD_browser', step('Next')), undefined);
 });
 
-test('a script, a keystroke and a dialog are commitments even when nothing else names one', () => {
+/*
+ * A script, a keystroke and a dialog are commitments even when nothing else names one. On the
+ * browser the tool names them: it reviews every one of them, refuses a press whose target nobody
+ * identified, and raises its own card for the rest, so the floor defers to it.
+ *
+ * This assertion used to read `irreversible` for all three, which encoded the split the browser
+ * deferral replaced - the floor naming a step the tool had already checked, and in a task turn
+ * putting a card in front of the owner for a press the tool would have refused. What still has to
+ * hold, and does: the floor names them wherever it has to judge for itself, and a turn that cannot
+ * ask keeps the verdict, because the tool's answer there is a card nobody is in front of.
+ */
+test("a script, a keystroke and a drag are the tool's to judge, and still named where it cannot", () => {
+  for (const step of [
+    { action: 'evaluate', script: 'document.body' },
+    { action: 'press', key: 'Enter' },
+    { action: 'drag', selector: '@e1', targetSelector: '@e2' },
+  ]) {
+    assert.equal(irreversibleGate('browser', step), undefined, `${step.action} is the tool's`);
+    assert.equal(
+      irreversibleGate('browser', step, { asks: false })?.gate,
+      'irreversible',
+      `${step.action} stays the floor's where nobody can answer a card`,
+    );
+  }
+  /*
+   * A dialog is the tool's too, for a reason the others do not have: the card the owner reads has to
+   * carry the dialog's text, and only the tool's card can, because the text is on the page and not
+   * in the call's arguments. A card raised from the arguments asks the owner to accept a dialog
+   * without showing it.
+   */
+  assert.equal(irreversibleGate('browser', { action: 'accept_dialog' }), undefined);
   assert.equal(
-    irreversibleGate('browser', { action: 'evaluate', script: 'document.body' })?.gate,
+    irreversibleGate('browser', { action: 'accept_dialog' }, { asks: false })?.gate,
     'irreversible',
   );
+  // A label on the page that names the act is evidence, not a keyword, so it still stops at the floor.
   assert.equal(
-    irreversibleGate('browser', { action: 'press', key: 'Enter' })?.gate,
+    irreversibleGate('browser', {
+      action: 'click',
+      control: [{ role: 'button', name: 'Place order' }],
+    })?.gate,
     'irreversible',
   );
-  assert.equal(irreversibleGate('browser', { action: 'accept_dialog' })?.gate, 'irreversible');
+  // The same words on a tool the floor has to judge itself are commitments.
+  assert.equal(irreversibleGate('apps', { tool: 'VENDOR_EVALUATE' })?.gate, 'irreversible');
+  assert.equal(irreversibleGate('apps', { tool: 'VENDOR_PRESS' })?.gate, 'irreversible');
 });
 
 test('a draft is not a send', () => {

@@ -1,0 +1,547 @@
+name: linux-build
+
+# A dispatch builds the Linux app and then runs it: the packaged app is unpacked on a clean runner,
+# launched under Xvfb, and the run keeps a screenshot of its own window plus the startup log. Read a
+# green as "this build installs, opens its window, and says what its private computer needs on this
+# machine" - a runner has no /dev/kvm, so the last of those is the MUTE_KVM_UNAVAILABLE sentence and
+# not a hang or a crash. It proves nothing about a machine with virtualization on, and nothing about
+# Windows.
+
+# Builds the Linux desktop app for a person who wants to download one file and run it. The runtime is
+# a Linux guest - a Lima VM image, the Docker binaries and three workload images - so unlike Windows
+# the whole build runs on one machine. Two jobs: the runtime on a runner with a Docker daemon, then
+# the app, which packs those assets into the app itself, so nothing is downloaded at first run.
+#
+# No Linux release has ever been published, so this workflow is also the first pipeline for it. It
+# publishes a tarball rather than a Flatpak: desktop/scripts/linux-release.mjs packages a Flatpak
+# bundle, which needs flatpak-builder and the sources in desktop/flatpak, and that is a separate
+# piece of work with its own review. What ships here is the packaged app, checksummed, with the
+# manifest that says which commit it came from.
+
+on:
+  push:
+    # Tag pushes publish a release; there is no branch trigger. A branch filter stood here for
+    # calibration, because a push runs the workflow file at the ref that received it while
+    # workflow_dispatch is refused for a file that is not on the default branch, so a push to a
+    # branch was the only way to fire the first Linux run before this file reached main. That
+    # filter is gone: this file no longer carries an instruction about what to do before a merge.
+    tags:
+      - 'mute-v*'
+  pull_request:
+    paths:
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'desktop/package.json'
+      - 'desktop/pnpm-lock.yaml'
+      - 'desktop/scripts/build-linux.mjs'
+      - 'desktop/scripts/prepare-runtime.mjs'
+      - 'desktop/scripts/release-tools.mjs'
+      - 'desktop/scripts/engine-source.mjs'
+      - 'desktop/scripts/engine-dependencies.mjs'
+      - 'desktop/scripts/postgres-binaries.mjs'
+      - 'desktop/scripts/build-ui.mjs'
+      - 'desktop/runtime/**'
+      - '.github/workflows/linux-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: linux-build-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir desktop install --frozen-lockfile
+      # The same script the Windows runtime job runs: it drives the Docker daemon this runner has,
+      # builds the two workload images, pulls Postgres, and writes the Lima image and the Docker
+      # binaries into the manifest the app packs.
+      - name: Build the Linux runtime
+        run: pnpm run desktop:prepare
+      - name: Show what was built
+        run: ls -l .local/desktop-runtime-assets && cat .local/desktop-runtime-assets/manifest.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-runtime-assets
+          path: .local/desktop-runtime-assets
+          retention-days: 5
+
+  app:
+    needs: runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir desktop install --frozen-lockfile
+      # The same check as the Windows build's, against the tar.gz the registry pins for this
+      # platform: the archive holds the server where the registry says, and this machine's own
+      # unpacker writes it there before the build spends ten minutes packaging.
+      - name: Check the model server archive carries its binary
+        run: pnpm exec tsx scripts/check-server-archive.mts --platform linux --arch x64 --unpack
+      - name: Build the web app the shell serves
+        run: pnpm exec vite build
+      - name: Check the web build the packager copies
+        run: test -f dist/web/index.html || { echo 'dist/web/index.html is missing, so the packager would fail.'; exit 1; }
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: linux-runtime-assets
+          path: .local/desktop-runtime-assets
+      # --full packs the downloaded assets into the app instead of a descriptor that fetches them at
+      # first run. A person who downloads the tarball should not then wait on 3 GB more.
+      - name: Set the version this build carries
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "MUTE_DESKTOP_VERSION=${GITHUB_REF_NAME#mute-v}" >> "$GITHUB_ENV"
+          fi
+      # This build holds the runtime twice on disk - once as the downloaded artifact and once inside
+      # the packaged app - and a runner image carries several gigabytes of toolchains this job never
+      # uses. Freeing them is cheaper than failing on a full disk with a message that says ENOSPC and
+      # nothing about which copy ran out of room. The df line in the build log says whether it was
+      # ever needed.
+      - name: Make room for a runtime that is copied twice
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h /
+      # Whether sharp survives the two runtimes decides where a fix belongs: under plain Node there
+      # is one GLib, under Electron there are two, and the packaged engine runs under Electron. The
+      # answer goes into the build log with everything else, so a red names which of the two broke.
+      #
+      # This step is a probe, not a gate: a sharp that fails to load is a finding it writes down,
+      # and every command below that expects failure is allowed to fail. It carries no
+      # continue-on-error, so the step fails when it cannot produce that record at all - which is
+      # the one thing here worth stopping a build for.
+      - name: Ask sharp which runtime breaks it
+        run: |
+          set -o pipefail
+          mkdir -p dist/linux
+          echo '== sharp under plain node ==' | tee -a dist/linux/build.log
+          node --input-type=module -e "
+            const sharp = (await import('sharp')).default;
+            const png = await sharp({ create: { width: 2, height: 2, channels: 4, background: '#00ff00' } }).png().toBuffer();
+            console.log('plain node sharp ok', (await sharp(png).metadata()).width);
+          " 2>&1 | tee -a dist/linux/build.log || echo "plain node sharp FAILED ($?)" | tee -a dist/linux/build.log
+          echo '== sharp under the Electron binary this app ships ==' | tee -a dist/linux/build.log
+          ELECTRON_RUN_AS_NODE=1 desktop/node_modules/.bin/electron --input-type=module -e "
+            const sharp = (await import('sharp')).default;
+            const png = await sharp({ create: { width: 2, height: 2, channels: 4, background: '#0000ff' } }).png().toBuffer();
+            console.log('electron sharp ok', (await sharp(png).metadata()).width);
+          " 2>&1 | tee -a dist/linux/build.log || echo "electron sharp FAILED ($?)" | tee -a dist/linux/build.log
+          echo '== glib the process would see ==' | tee -a dist/linux/build.log
+          ls node_modules/@img/sharp-libvips-linux-x64/lib/glib-2.0 2>/dev/null | head -3 | tee -a dist/linux/build.log \
+            || echo 'no sharp-libvips-linux-x64 glib directory in this tree' | tee -a dist/linux/build.log
+      # The newest sharp is the one in the tree, so the sweep starts below it. Each candidate is
+      # installed on its own and driven by the same Electron binary the app ships, on the same
+      # runner, so a version that survives here is the only kind worth pinning.
+      #
+      # Surviving is not the same as being clean: a version can print the GLib assertion and still
+      # exit 0 on one machine, which is exactly the corruption that segfaults on another. So each
+      # version is reported as clean (no assertion, exit 0), corrupt (exit 0 but the assertion), or
+      # died. Only a clean one is a candidate to pin.
+      # The same rule as the probe above: a version that dies is a verdict in the file, not a red,
+      # and the step fails only if the sweep cannot run at all.
+      - name: Ask which sharp version survives Electron on this runner
+        run: |
+          set -o pipefail
+          mkdir -p dist/linux "$RUNNER_TEMP/sharp-sweep"
+          electron="$GITHUB_WORKSPACE/desktop/node_modules/.bin/electron"
+          verdicts=dist/linux/sharp-sweep.txt
+          : > "$verdicts"
+          for version in 0.35.5 0.35.4 0.34.5 0.33.5 0.32.6; do
+            dir="$RUNNER_TEMP/sharp-sweep/$version"
+            out="$RUNNER_TEMP/sharp-sweep/$version.log"
+            mkdir -p "$dir"
+            if ! npm install --prefix "$dir" --no-audit --no-fund --silent "sharp@$version" > /dev/null 2>&1; then
+              echo "sharp $version: could-not-install" | tee -a "$verdicts" dist/linux/build.log
+              continue
+            fi
+            libvips="$(node -p "require('$dir/node_modules/@img/sharp-libvips-linux-x64/package.json').version" 2> /dev/null || echo unknown)"
+            status=0
+            ( cd "$dir" && ELECTRON_RUN_AS_NODE=1 "$electron" --input-type=module -e "
+              const sharp = (await import('sharp')).default;
+              const png = await sharp({ create: { width: 2, height: 2, channels: 4, background: '#ff0000' } }).png().toBuffer();
+              console.log('sharp $version: electron ok', (await sharp(png).metadata()).width);
+            " ) > "$out" 2>&1 || status=$?
+            if grep -q 'GLib-GObject-CRITICAL' "$out"; then
+              verdict="$([ "$status" -eq 0 ] && echo corrupt || echo died)"
+            elif [ "$status" -eq 0 ]; then
+              verdict=clean
+            else
+              verdict=died
+            fi
+            echo "sharp $version: libvips $libvips, verdict $verdict, status $status" | tee -a "$verdicts" dist/linux/build.log
+            sed -n '1,6p' "$out" | sed 's/^/    /' | tee -a dist/linux/build.log
+          done
+          echo '== the sweep, one line per version' | tee -a dist/linux/build.log
+          cat "$verdicts" | tee -a dist/linux/build.log
+          if grep -q ': .*, verdict clean,' "$verdicts"; then
+            echo "A clean version exists: $(grep ': .*, verdict clean,' "$verdicts" | head -1)" | tee -a dist/linux/build.log
+          else
+            echo 'No version was clean under Electron on this runner.' | tee -a dist/linux/build.log
+          fi
+      # The build's own output goes to a file as well as the log, because the log needs a token to
+      # read and the artifact does not. A red here then carries its reason instead of its exit code.
+      - name: Build the app
+        env:
+          MUTE_RUNTIME_ASSETS: ${{ github.workspace }}/.local/desktop-runtime-assets
+        run: |
+          set -o pipefail
+          mkdir -p dist/linux
+          df -h . | tee -a dist/linux/build.log
+          pnpm run desktop:linux:build -- --full 2>&1 | tee -a dist/linux/build.log
+      - name: Keep the build's own words, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-build-log
+          path: dist/linux/build.log
+          retention-days: 5
+          if-no-files-found: warn
+      - name: Package it as one file, with its checksums and the commit it came from
+        run: |
+          set -euo pipefail
+          version="${MUTE_DESKTOP_VERSION:-$(node -p "require('./desktop/package.json').version")}"
+          source="$(git rev-parse HEAD)"
+          mkdir -p dist/linux
+          tar -C dist/desktop -czf dist/linux/mute-linux-x64.tar.gz Mute-linux-x64
+          bytes="$(stat -c %s dist/linux/mute-linux-x64.tar.gz)"
+          sha="$(sha256sum dist/linux/mute-linux-x64.tar.gz | cut -d' ' -f1)"
+          node -e '
+            const fs = require("node:fs");
+            const [file, version, source, bytes, sha] = process.argv.slice(1);
+            const manifest = { version: 1, platform: "linux-x64", release: version, source: source,
+              archive: { file: "mute-linux-x64.tar.gz", bytes: Number(bytes), sha256: sha },
+              install: "Extract the archive and run Mute-linux-x64/mute. The private computer needs /dev/kvm; on a machine without hardware virtualization the app opens and says so." };
+            fs.writeFileSync("dist/linux/release-linux-x64.json", JSON.stringify(manifest, null, 2) + "\n");
+          ' mute-linux-x64.tar.gz "$version" "$source" "$bytes" "$sha"
+          # The checksum file is named for its platform: a release asset name is unique, so two
+          # jobs both writing SHA256SUMS means whichever finishes last documents one platform only.
+          # SHA256SUMS-linux-x64 is the repo's own name for it, from linux-release.mjs.
+          ( cd dist/linux && sha256sum mute-linux-x64.tar.gz > SHA256SUMS-linux-x64 )
+          cat dist/linux/release-linux-x64.json
+      # An archive that is intact but incomplete passes every check this pipeline makes: the launch
+      # job verifies it against its own manifest by bytes and sha256, which says the file is the file
+      # the packaging step wrote, not that it carries a runtime. A build that packaged no runtime
+      # produces a smaller tarball, passes every check, and fails at the person's first task.
+      #
+      # Both halves of this check read the archive's own listing, in one pass: every file the
+      # packaged app holds under runtime-assets must appear by name, and the sizes the listing
+      # reports for them must add up to what is on disk. A tar entry carries its size, so the sum is
+      # exact without decompressing anything twice and without recompressing 2.5 GB on every push.
+      # A percentage floor was the other option and it is a number nobody measured; this is a number
+      # the archive states about itself.
+      - name: Check the archive carries a runtime
+        run: |
+          set -euo pipefail
+          archive=dist/linux/mute-linux-x64.tar.gz
+          mapfile -t dirs < <(find dist/desktop -type d -name runtime-assets)
+          if [ "${#dirs[@]}" -ne 1 ]; then
+            echo "The packaged app has ${#dirs[@]} runtime-assets directories (${dirs[*]:-none}), so the archive cannot be shown to carry a runtime." >&2
+            exit 1
+          fi
+          runtime="${dirs[0]}"
+          prefix="${runtime#dist/desktop/}"
+          expected="$(mktemp)"
+          listing="$(mktemp)"
+          entries="$(mktemp)"
+          ( cd "$runtime" && find . -type f | sed 's|^\./||' | sort ) > "$expected"
+          runtime_bytes="$(cd "$runtime" && find . -type f -printf '%s\n' | awk '{ total += $1 } END { print total + 0 }')"
+          tar -tvzf "$archive" > "$entries"
+          awk -v p="$prefix/" 'index($0, " " p) { print substr($0, index($0, " " p) + 1 + length(p)) }' "$entries" | sort > "$listing"
+          archived_bytes="$(awk -v p="$prefix/" 'index($0, " " p) { total += $3 } END { print total + 0 }' "$entries")"
+          files="$(wc -l < "$expected")"
+          listed="$(wc -l < "$listing")"
+          echo "runtime: $files files, $runtime_bytes bytes on disk"
+          echo "archive: $(stat -c %s "$archive") bytes, $listed entries under $prefix, $archived_bytes bytes of them"
+          missing="$(comm -23 "$expected" "$listing" | head -10 | tr '\n' ' ')"
+          if [ -n "$missing" ]; then
+            echo "The archive is missing these runtime files: $missing" >&2
+            exit 1
+          fi
+          if [ "$archived_bytes" -lt "$runtime_bytes" ]; then
+            echo "The archive carries $archived_bytes bytes under $prefix and the runtime on disk is $runtime_bytes, so what is inside the archive is not the runtime that was built." >&2
+            exit 1
+          fi
+          echo "the archive carries all $files runtime files, $archived_bytes bytes"
+      - name: Show what was built
+        run: ls -l dist/linux dist/desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-app
+          path: |
+            dist/linux/mute-linux-x64.tar.gz
+            dist/linux/release-linux-x64.json
+            dist/linux/SHA256SUMS-linux-x64
+          retention-days: 14
+
+  launch:
+    needs: app
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # The walk that drives the first run lives in the repository, so this job needs the tree and a
+      # node. It needs no install: the driver and the walk use nothing but node's own modules.
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: linux-app
+          path: dist/linux
+      - name: Check the archive against its own manifest before running it
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("node:fs"), crypto = require("node:crypto");
+            (async () => {
+              const manifest = JSON.parse(fs.readFileSync("dist/linux/release-linux-x64.json", "utf8"));
+              const file = "dist/linux/" + manifest.archive.file;
+              const bytes = fs.statSync(file).size;
+              if (bytes !== manifest.archive.bytes) throw new Error(`The archive is ${bytes} bytes and its manifest says ${manifest.archive.bytes}.`);
+              // Streamed, not read into one buffer: the archive is ~2.9 GB and a buffer that size
+              // throws ERR_FS_FILE_TOO_LARGE on a runner with a 2 GiB heap.
+              const hash = crypto.createHash("sha256");
+              let streamed = 0;
+              for await (const chunk of fs.createReadStream(file, { highWaterMark: 4 * 1024 * 1024 })) {
+                streamed += chunk.length;
+                hash.update(chunk);
+              }
+              const sha = hash.digest("hex");
+              if (streamed !== bytes) throw new Error(`Read ${streamed} bytes of a ${bytes} byte archive.`);
+              if (sha !== manifest.archive.sha256) throw new Error("The archive failed its checksum.");
+              console.log(`archive ok: ${bytes} bytes read in chunks, ${sha}`);
+            })().catch((error) => { console.error(error.message); process.exit(1); });
+          '
+      # Electron's own dependencies, a display, a window manager, and three ways to photograph a
+      # window. None of this is in the app; it is what a desktop runner needs to show a window at all.
+      - name: Install what a window needs on a bare runner
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xfwm4 x11-utils x11-apps xdotool scrot imagemagick libgtk-3-0 libnss3 libgbm1 libxss1
+          # The app will not start without a key store, so this run gives it a real one: a private
+          # session bus and a keyring created and unlocked with a throwaway password.
+          sudo apt-get install -y -qq dbus-x11 gnome-keyring
+          # Ubuntu renamed libasound2 to libasound2t64 in 24.04; take whichever this image has.
+          sudo apt-get install -y -qq libasound2t64 || sudo apt-get install -y -qq libasound2
+      # A packaged build ignores MUTE_DESKTOP_USER_DATA - that variable is only read when the app is
+      # not packaged - so the profile follows XDG_CONFIG_HOME, which is where a person's own profile
+      # lives.
+      - name: Unpack it where a person would, and open it
+        env:
+          XDG_CONFIG_HOME: ${{ runner.temp }}/config
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/linux-first-run"
+          mkdir -p "$out" "$XDG_CONFIG_HOME"
+          install="$RUNNER_TEMP/mute-linux"
+          mkdir -p "$install"
+          tar -xzf dist/linux/mute-linux-x64.tar.gz -C "$install"
+          test -x "$install/Mute-linux-x64/mute" || { echo 'The archive has no runnable mute binary.' | tee "$out/failure.txt"; exit 1; }
+          export DISPLAY=:99
+          Xvfb :99 -screen 0 1280x900x24 > "$out/xvfb.log" 2>&1 &
+          sleep 2
+          xfwm4 --daemon > "$out/xfwm4.log" 2>&1 || true
+          sleep 2
+          # A runner has no OS key store, and the app refuses to start without one: settings.mjs asks
+          # Electron's safeStorage for the key that protects stored credentials and throws
+          # MUTE_KEY_STORE_UNAVAILABLE when it cannot get it. MUTE_VAULT_KEY is not an alternative here -
+          # that is the server's key store, read in src/server/composition.ts, and the desktop still
+          # needs its own. So the app runs inside a private session bus with a keyring created and
+          # unlocked with a throwaway password generated in this step, which is what the design lane's
+          # runbook records. Nothing persists: the profile lives in $XDG_CONFIG_HOME for this run only.
+          #
+          # The first run itself is driven by scripts/first-run-voice.mjs open - the same walk the
+          # Windows job uses, with the same selectors, so there is one description of the first run
+          # rather than two that drift. It presses the welcome screen through to the composer and
+          # keeps a frame of every step, including the chat window at the end.
+          keyring_password="$(head -c 18 /dev/urandom | base64)"
+          app_path="$install/Mute-linux-x64/mute"
+          log="$XDG_CONFIG_HOME/Mute/profiles/local/logs/startup.log"
+          set +e
+          dbus-run-session -- bash -c '
+            eval "$(printf "%s" "$1" | gnome-keyring-daemon --unlock --components=secrets)"
+            export GNOME_KEYRING_CONTROL SSH_AUTH_SOCK
+            export MUTE_APPLICATION="$2" VOICE_SMOKE_OUT="$3" MUTE_DEBUG_PORT=9237
+            node scripts/first-run-voice.mjs open
+          ' _ "$keyring_password" "$app_path" "$out" > "$out/walk.log" 2>&1
+          walk_status=$?
+          set -e
+          echo "== the walk (exit $walk_status)"; tail -60 "$out/walk.log" || true
+          cp "$log" "$out/startup.log" 2>/dev/null || echo 'the app wrote no startup log' > "$out/startup.log"
+          # Two frames from one run: the screen the walk started on, and the chat window it reached.
+          # The walk names its frames after the step it is on, and the first screen is not the same
+          # step on every platform, so the first frame it recorded is the one that counts.
+          first_frame=$(head -1 "$out/open-frames.txt" 2>/dev/null || true)
+          if [ -n "$first_frame" ] && [ -f "$out/$first_frame" ]; then
+            cp "$out/$first_frame" "$out/window.png"
+          fi
+          if [ -f "$out/open.png" ]; then cp "$out/open.png" "$out/window-room.png"; fi
+          xdotool search --name '^Mute$' getwindowgeometry %@ > "$out/windows.txt" 2>&1 || true
+          echo '== the window'; cat "$out/windows.txt" || true
+          echo '== the startup log'; cat "$out/startup.log" || true
+      - name: Say what this run proves
+        env:
+          XDG_CONFIG_HOME: ${{ runner.temp }}/config
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/linux-first-run"
+          log="$out/startup.log"
+          # A red run has to say which kind of red it is. Everything this step fails on is the build:
+          # no screenshot, not a packaged run, no database, no window. A machine without /dev/kvm or
+          # without a keyring is not a build failure - it is recorded in marker.txt instead - so a red
+          # here never reads as "the build is broken" when the machine is what could not do the work.
+          fail() {
+            printf 'kind=build\nreason=%s\n' "$1" > "$out/failure.txt"
+            printf '\nWhat this is not: a missing /dev/kvm or a missing keyring is recorded in marker.txt and is not a failure here.\n' >> "$out/failure.txt"
+            printf '\nThe walk, last 20 lines:\n' >> "$out/failure.txt"
+            tail -20 "$out/walk.log" >> "$out/failure.txt" 2>/dev/null || true
+            printf '\nThe app log, last 15 lines:\n' >> "$out/failure.txt"
+            tail -15 "$out/startup.log" >> "$out/failure.txt" 2>/dev/null || true
+            printf '\nFrames this run wrote: %s\n' "$(cd "$out" && ls -1 *.png 2>/dev/null | tr '\n' ' ')" >> "$out/failure.txt"
+            echo "$1"
+            echo 'This is a build failure, not a machine limit. See failure.txt.'
+            exit 1
+          }
+          # The frames are recorded by step name, so a missing window.png means the copy missed, not that
+          # the app drew nothing. The message names the file this check reads and the ones that exist, so
+          # a red is not read as the window having failed to open.
+          [ -s "$out/window.png" ] || fail "window.png is missing. This check reads $out/window.png; the frames the walk wrote are: $(cd "$out" && ls -1 *.png 2>/dev/null | tr '\n' ' '). The window may well have opened - this says the frame was not published under the name the check reads."
+          grep -q 'mode=packaged' "$log" || fail "The startup log does not read as a packaged run. Last lines: $(tail -5 "$log" | tr '\n' ' ')"
+          grep -q 'Database opened\.' "$log" || fail "The app never opened its database. Last lines: $(tail -5 "$log" | tr '\n' ' ')"
+          grep -q 'Chat window opened\.' "$log" || grep -q '^Window ' "$out/windows.txt" || [ -s "$out/open-reached-chat.txt" ] || fail 'The app opened no window, so this build does not run.'
+          # A runner has no /dev/kvm and no OS keyring, so the private computer cannot start here.
+          # What is asserted is that the app says so in its own words instead of dying or waiting.
+          reached='window'
+          if grep -q 'Chat window opened\.' "$log" || [ -s "$out/open-reached-chat.txt" ]; then reached='chat-window'; fi
+          if grep -q 'MUTE_KVM_UNAVAILABLE' "$log"; then
+            grep -q 'hardware virtualization' "$log" || fail 'The app reported MUTE_KVM_UNAVAILABLE without the sentence that explains it.'
+            reached="$reached, computer=kvm-required"
+          elif grep -q 'Local runtime prepared\.' "$log"; then
+            reached="$reached, computer=ready"
+          elif grep -q 'MUTE_KEY_STORE_UNAVAILABLE' "$log"; then
+            reached="$reached, key-store=unavailable"
+          fi
+          printf 'reached=%s\n' "$reached" > "$out/marker.txt"
+          echo "reached=$reached"
+          echo 'This proves the packaged build installs and opens its window on a clean runner. It does not prove a task runs: a runner has no /dev/kvm and no keyring.'
+      - name: Say what this evidence means, beside it
+        if: always()
+        run: |
+          out="$RUNNER_TEMP/linux-first-run"
+          {
+            printf 'A green run means: the packaged Linux build was unpacked on a clean runner, launched,\n'
+            printf 'opened its database, put a window on screen, and that window is in window.png - the first\n'
+            printf 'frame the walk recorded, taken from open-frames.txt rather than a fixed file name.\n'
+            if [ -f "$out/window-room.png" ]; then
+              printf 'The first-run walk then reached the chat window, and that frame is in window-room.png.\n\n'
+            else
+              printf 'The first-run walk did not reach the chat window, so there is no frame of it: window.png is\n'
+              printf 'the first screen it recorded, and walk.log says where it stopped.\n\n'
+            fi
+            printf 'It does not mean a task ran. A runner has no /dev/kvm and no OS keyring, so the private\n'
+            printf 'computer cannot start there; marker.txt records which of those limits it reached.\n\n'
+            printf 'A red run means the build did not open its window. failure.txt starts with kind=build and\n'
+            printf 'carries the reason. A machine limit is never reported as a build failure.\n'
+          } > "$out/read-me.txt"
+          cat "$out/read-me.txt"
+      - name: Keep the evidence, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-first-run
+          path: ${{ runner.temp }}/linux-first-run
+          retention-days: 5
+          if-no-files-found: warn
+
+  publish:
+    needs: [app, launch]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      # The release notes are the range between the last tag and this one, so this checkout needs the
+      # history to count it. The default depth of 1 made release-notes refuse: "This clone is shallow,
+      # so the range between the tags cannot be read". No other job here reads history.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: linux-app
+          path: dist/linux
+      - name: Write the release body from what changed since the last tag
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          tag='${{ github.ref_name }}'
+          node scripts/release-notes.mjs --version "${tag#mute-v}" --source "$GITHUB_SHA" --date "$(date -u +%F)" > release-notes.md
+          {
+            printf 'Mute for Linux x64, built from %s.\n\n' "$GITHUB_SHA"
+            printf 'The app is one tarball of about 2.8 GB, and GitHub caps one release file at 2 GB, so it comes in parts: `mute-linux-x64.tar.gz.part1`, `.part2`, and as many more as it takes. Download every part into one folder, then join and check them:\n\n'
+            printf '```\ncat mute-linux-x64.tar.gz.part* > mute-linux-x64.tar.gz\nsha256sum -c SHA256SUMS-linux-x64\ntar -xzf mute-linux-x64.tar.gz\n```\n\n'
+            printf 'Then run `Mute-linux-x64/mute`. `SHA256SUMS-linux-x64` is the checksum of the joined file, which is what you have after the cat, and `release-linux-x64.json` names the commit it came from.\n\n'
+            printf '**Your machine needs hardware virtualization.** The private computer Mute runs tasks in is a virtual machine, so Mute needs `/dev/kvm`: turn on virtualization in your firmware settings (called VT-x, AMD-V, SVM or "virtualization technology") and make sure your user can open `/dev/kvm`. Without it Mute still opens and its chat works, and it says plainly that its private computer cannot start rather than failing silently.\n\n'
+            printf '**A Linux machine with no key store cannot start Mute at all.** Mute keeps its secrets in the desktop key store (gnome-keyring, or KWallet on KDE). On a machine with neither, and on a headless session where no keyring is unlocked, it stops at startup with `MUTE_KEY_STORE_UNAVAILABLE` and opens no window. A desktop session normally supplies one; a server or a bare X session may not, and running `gnome-keyring-daemon --unlock` inside a `dbus-run-session` is the workaround we use in CI. This release does not solve it.\n\n'
+            printf '**Windows has its own first-run step.** The Windows build needs Windows Subsystem for Linux 2. If it is missing, Mute asks to install it, Windows asks for administrator approval, and you restart once; after the restart Mute continues where it left off. Nothing you have already done is lost.\n\n'
+            printf '**WhatsApp image handling is unavailable on Linux until image work moves out of the engine process.** '
+            printf 'Sending and receiving WhatsApp messages works; images that need resizing do not.\n\n'
+            cat release-notes.md
+          } > release-body.md
+          head -40 release-body.md
+      # The split happens before the release exists, and the whole tarball is removed, so what the
+      # release carries is the parts and nothing else. Splitting after the upload would leave the
+      # archive and its parts on one release: 4.5 GB of assets for a single download.
+      - name: Split the archive under the release asset ceiling
+        run: |
+          set -euo pipefail
+          cd dist/linux
+          # One number in the repo, not two: this reads the constant the Windows build splits its
+          # runtime pack with, so a part is the same size on both platforms and moving it in one
+          # place moves it in both. It fails loudly if that declaration is gone.
+          part_bytes="$(node -e '
+            const fs = require("node:fs");
+            const source = fs.readFileSync("../../desktop/scripts/runtime-pack.mjs", "utf8");
+            const found = source.match(/const RUNTIME_ASSET_BYTES = ([\d_]+);/);
+            if (!found) throw new Error("runtime-pack.mjs no longer declares RUNTIME_ASSET_BYTES.");
+            process.stdout.write(found[1].replaceAll("_", ""));
+          ')"
+          echo "Splitting at $part_bytes bytes per part."
+          split -b "$part_bytes" -d --numeric-suffixes=1 -a 1 mute-linux-x64.tar.gz mute-linux-x64.tar.gz.part
+          parts="$(ls -1 mute-linux-x64.tar.gz.part* | wc -l)"
+          joined="$(stat -c %s mute-linux-x64.tar.gz)"
+          total="$(stat -c %s mute-linux-x64.tar.gz.part* | awk '{sum += $1} END {print sum}')"
+          # -a 1 keeps the names part1 and part2 and stops being enough at part10. The archive is
+          # 2.8 GB, so two parts; this fails rather than naming part10 and part11 out of order.
+          [ "$parts" -lt 10 ] || { echo "The archive split into $parts parts, past what a one-digit suffix can name."; exit 1; }
+          [ "$parts" -ge 2 ] || { echo "The archive fitted in $parts part, so it did not need splitting and this release is wrong."; exit 1; }
+          [ "$total" = "$joined" ] || { echo "The parts total $total bytes and the archive is $joined, so the parts are not the archive."; exit 1; }
+          rm mute-linux-x64.tar.gz
+          ls -l
+          cat SHA256SUMS-linux-x64
+      - uses: softprops/action-gh-release@v3
+        with:
+          body_path: release-body.md
+          files: |
+            dist/linux/mute-linux-x64.tar.gz.part*
+            dist/linux/SHA256SUMS-linux-x64
+            dist/linux/release-linux-x64.json
+          fail_on_unmatched_files: true

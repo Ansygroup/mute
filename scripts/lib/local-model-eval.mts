@@ -139,6 +139,67 @@ export function judge(
   return { ok: true, returned };
 }
 
+export interface SetReport {
+  /** What this set is called in the table. */
+  name: string;
+  report: EvalReport;
+}
+
+/**
+ * The same cases, the same endpoint, the same model, once per declaration set.
+ *
+ * One function rather than two runs, because a comparison is only worth reading when everything
+ * except the declarations is held still: same process, same loaded model, same case order.
+ */
+export async function runEvalSets(
+  options: Omit<EvalOptions, 'tools'> & { sets: readonly { name: string; tools: EvalTool[] }[] },
+): Promise<SetReport[]> {
+  const reports: SetReport[] = [];
+  for (const set of options.sets) {
+    reports.push({ name: set.name, report: await runEval({ ...options, tools: set.tools }) });
+  }
+  return reports;
+}
+
+/**
+ * The comparison as text: one row per case, one column per set, and the prompt size of each set
+ * above it, because the size is half of what the table means.
+ */
+export function comparisonTable(reports: readonly SetReport[]): string {
+  const lines: string[] = [];
+  lines.push(
+    reports
+      .map(
+        (entry) =>
+          `${entry.name}: ${entry.report.passed}/${entry.report.total} passed, prompt ${entry.report.promptChars.toLocaleString()} characters, about ${entry.report.promptTokens.toLocaleString()} tokens`,
+      )
+      .join('\n'),
+  );
+  lines.push('');
+  const width = Math.max(
+    ...reports.flatMap((entry) => entry.report.results.map((r) => r.expected.length)),
+  );
+  for (let index = 0; index < (reports[0]?.report.results.length ?? 0); index += 1) {
+    const cells = reports.map((entry) => {
+      const result = entry.report.results[index];
+      if (!result) return `${entry.name}: (no case)`;
+      const verdict = result.ok ? 'ok  ' : 'FAIL';
+      return `${verdict} ${result.ok ? (result.returned ?? 'no tool') : (result.returned ?? result.problem ?? '')}`;
+    });
+    const expected = reports[0].report.results[index].expected.padEnd(width);
+    lines.push(`${expected}  ${cells.join('   |   ')}`);
+  }
+  const says = reports.flatMap((entry) =>
+    entry.report.results
+      .filter((result) => !result.ok && result.said)
+      .map(
+        (result) => `  ${entry.name} ${result.expected} said: ${(result.said ?? '').slice(0, 200)}`,
+      ),
+  );
+  if (says.length) lines.push('', ...says);
+  return lines.join('\n');
+}
+
 export async function runEval(options: EvalOptions): Promise<EvalReport> {
   const request = options.fetch ?? fetch;
   const cases = options.cases ?? evalCases;

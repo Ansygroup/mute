@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   deliversDroppedFinal,
   droppedFinalEvent,
+  logDroppedFinalAtWriter,
   recordsSilentRun,
 } from '../src/shared/final-drop.ts';
 
@@ -97,4 +98,41 @@ test('a stopped turn records the drop it cannot show, and carries none of the wo
   assert.match(line ?? '', /\(42 characters\)/);
   assert.equal(droppedFinalEvent(0), undefined);
   assert.equal(droppedFinalEvent(Number.NaN), undefined);
+});
+
+test('the writer logs what the result carried, and never the words', () => {
+  const lines: string[] = [];
+  const infos: string[] = [];
+  const line = logDroppedFinalAtWriter(
+    { turnId: 'turn-1', status: 'cancelled', stoppedChars: 42 },
+    (written) => lines.push(written),
+    (written) => infos.push(written),
+  );
+  assert.equal(lines.length, 1);
+  assert.equal(infos.length, 0);
+  assert.match(line, /turn=turn-1/);
+  assert.match(line, /status=cancelled/);
+  assert.match(line, /carried=42/);
+  assert.equal(line.includes('invoice'), false);
+  assert.equal(line.includes('EGP'), false);
+});
+
+test('a turn that dropped nothing keeps its trace, without claiming a drop', () => {
+  /*
+   * Nearly every turn carries no dropped final. A line that says `drop` on those turns claims an
+   * event that cannot have happened, and a reader learns to skip the word on the one turn where it
+   * is true. The writer still says it ran, below warn, and never uses `drop` there.
+   */
+  const warns: string[] = [];
+  const infos: string[] = [];
+  const line = logDroppedFinalAtWriter(
+    { turnId: 'turn-2', status: 'cancelled' },
+    (written) => warns.push(written),
+    (written) => infos.push(written),
+  );
+  assert.equal(warns.length, 0);
+  assert.equal(infos.length, 1);
+  assert.match(line, /turn=turn-2/);
+  assert.match(line, /carried=0/);
+  assert.equal(/drop/i.test(line), false);
 });

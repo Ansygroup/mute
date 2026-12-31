@@ -43,7 +43,10 @@ test('a change the eval harness imports runs the extras suite', () => {
 test('a change to a script one test imports runs that test and nothing else', () => {
   const verdict = suiteScope(['scripts/pr-evidence.ts'], process.cwd(), graph);
   assert.equal(verdict.shard, 'files');
-  assert.deepEqual(verdict.selected, ['tests/pr-evidence.test.ts']);
+  assert.deepEqual(verdict.selected, [
+    'tests/gate-adversarial.test.ts',
+    'tests/pr-evidence.test.ts',
+  ]);
 });
 
 test('a change to a component a test drives from a template string reaches that test', () => {

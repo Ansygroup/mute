@@ -23,12 +23,37 @@ export const requirements: Requirement[] = [
 
 // A line that names a requirement and carries something after the colon. A bare heading is not
 // Evidence: "Verification:" alone says a check happened without showing one.
+//
+// A fenced block is an example, not evidence. The pull request template shows the two lines inside
+// a fence, so reading them as evidence would make an untouched template pass the gate it describes.
+function withoutFencedBlocks(body: string): string {
+  const kept: string[] = [];
+  let fence: string | null = null;
+  for (const line of body.split('\n')) {
+    const marker = /^\s*(```+|~~~+)/.exec(line);
+    if (marker) {
+      const token = marker[1][0];
+      if (fence === null) {
+        fence = token;
+        continue;
+      }
+      if (fence === token) {
+        fence = null;
+        continue;
+      }
+    }
+    if (fence === null) kept.push(line);
+  }
+  return kept.join('\n');
+}
+
 function valueOf(body: string, key: string): string | null {
-  const match = new RegExp(`^[*-]*\\s*${key}\\s*:\\s*(.+)$`, 'im').exec(body);
+  const match = new RegExp(`^\\s*${key}\\s*:\\s*(.+)$`, 'im').exec(body);
   return match ? match[1].trim() : null;
 }
 
-export function missingEvidence(body: string): string[] {
+export function missingEvidence(text: string): string[] {
+  const body = withoutFencedBlocks(text);
   const missing: string[] = [];
   for (const { key, rule } of requirements) {
     const value = valueOf(body, key);

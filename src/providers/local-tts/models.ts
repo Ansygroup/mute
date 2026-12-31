@@ -9,8 +9,8 @@
 import { createHash } from 'node:crypto';
 import { createWriteStream, existsSync } from 'node:fs';
 import { mkdir, readFile, rename, rm, stat } from 'node:fs/promises';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { muteHome } from '../home.ts';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
@@ -64,7 +64,7 @@ export class LocalVoiceModelError extends Error {
 export function modelDirectory(): string {
   const configured = process.env.MUTE_LOCAL_VOICE_DIR?.trim();
   if (configured) return configured;
-  return join(homedir(), '.nod', 'models', 'local-voice');
+  return muteHome('models', 'local-voice');
 }
 
 async function sha256(path: string): Promise<string> {
@@ -98,8 +98,17 @@ export async function ensureModels(
   directory = modelDirectory(),
   onProgress?: (progress: number) => void,
 ): Promise<Map<string, string>> {
+  return ensureFiles(MODEL_FILES, directory, onProgress);
+}
+
+/** The same download, verify and repair path for any pinned set of files. */
+export async function ensureFiles(
+  files: readonly ModelFile[],
+  directory: string,
+  onProgress?: (progress: number) => void,
+): Promise<Map<string, string>> {
   const paths = new Map<string, string>();
-  for (const [index, file] of MODEL_FILES.entries()) {
+  for (const [index, file] of files.entries()) {
     const target = join(directory, file.name);
     if (existsSync(target)) {
       if ((await stat(target)).size !== file.bytes || (await sha256(target)) !== file.sha256) {
@@ -107,7 +116,7 @@ export async function ensureModels(
       }
     }
     if (!existsSync(target)) await download(file, target);
-    onProgress?.((index + 1) / MODEL_FILES.length);
+    onProgress?.((index + 1) / files.length);
     paths.set(file.name, target);
   }
   return paths;
