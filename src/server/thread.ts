@@ -23,7 +23,12 @@ import { logFailure } from './failure-log.ts';
 import { cancelTurnOperations } from './turn-cancellation.ts';
 import { planRestarts, requeueRestartedTurn, type PendingCallReader } from './restart-resume.ts';
 import { unverifiedClaimLine, unverifiedClaimView } from '../shared/unverified-claim.ts';
-import { capHistory, historyWindowChars } from '../shared/history-cap.ts';
+import {
+  capHistory,
+  historyAnchorChars,
+  historyWindowChars,
+  historyWithGapNote,
+} from '../shared/history-cap.ts';
 import {
   contextGapInsertSql,
   contextGapMessage,
@@ -545,6 +550,11 @@ export interface ThreadDependencies {
   desktopHand?: RuntimeContext['desktopHand'];
   mcpServers?: () => Promise<NonNullable<RuntimeContext['mcpServers']>>;
   memoryContext?: () => Promise<RuntimeContext['memory']>;
+  /**
+   * The history this turn may carry, when the road it runs on knows better than the shared
+   * endpoint's window. A model on this computer was started with its own context.
+   */
+  historyBudget?: () => number | undefined;
   recall?: (
     text: string,
     before: Date | undefined,
@@ -3136,7 +3146,16 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
       [ownerId, threadId],
     ),
   ]);
-  const cappedHistory = capHistory(history.rows, historyWindowChars);
+  const historyChars = dependencies.historyBudget?.() ?? historyWindowChars;
+  // The anchor keeps the oldest rows so the request's prefix stops being rewritten; the newest
+  // rows that fit the rest stay, and the middle is the part that is dropped.
+  const cappedHistory = capHistory(history.rows, historyChars, historyAnchorChars(historyChars));
+  // One row where the gap is, in the request only: the person's thread is unchanged.
+  const historyRows = historyWithGapNote(
+    cappedHistory.rows,
+    cappedHistory.omitted,
+    cappedHistory.anchor ?? 0,
+  );
   const preference = preferences.rows[0];
   const related =
     !turn.background && sourceMessageId && dependencies.recall
@@ -3154,7 +3173,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
   return {
     sourceMessageId,
     ...source,
-    history: cappedHistory.rows,
+    history: historyRows,
     context: {
       ...(restarted?.rows[0]?.at ? { contextRestart: restarted.rows[0].at.toISOString() } : {}),
       firstConversationTurn: source.firstConversationTurn,
