@@ -2789,6 +2789,26 @@ async function failStrandedTurns(dependencies: ThreadDependencies) {
 // A restart leaves turns marked running that no process is working on.
 // A turn that started nothing outside continues by itself, once; anything else fails with the
 // Notice the owner already knows, so nothing is repeated behind their back.
+/**
+ * Put a turn that a restart left running back in the queue, and record why, in one transaction.
+ *
+ * The requeue and its line used to be two writes: the row moved to `queued` and the event was
+ * written afterwards in its own transaction whose failure was only logged, so a resumed turn could
+ * read as queued with nothing on its record saying a restart put it there.
+ */
+export async function resumeRestartedTurn(turnId: string): Promise<boolean> {
+  return transaction(async (client) => {
+    const moved = await requeueRestartedTurn({ database: client, ownerId, turnId }).catch(
+      () => false,
+    );
+    if (moved) await insertEvent(client, turnId, 'resume', 'Continuing after a restart.');
+    return moved;
+  }, pool).catch((error) => {
+    logFailure('restart_resume_event', error, { turnId });
+    return false;
+  });
+}
+
 async function resumeAfterRestart(dependencies: ThreadDependencies) {
   const store = dependencies.pendingCalls;
   if (!store) return failStrandedTurns(dependencies);
@@ -2807,18 +2827,8 @@ async function resumeAfterRestart(dependencies: ThreadDependencies) {
       await settleAnsweredTurn(turn.turnId);
       continue;
     }
-    const resumed =
-      turn.decision.resume &&
-      (await requeueRestartedTurn({ database: pool, ownerId, turnId: turn.turnId }).catch(
-        () => false,
-      ));
-    if (resumed) {
-      await transaction(
-        (client) => insertEvent(client, turn.turnId, 'resume', 'Continuing after a restart.'),
-        pool,
-      ).catch((error) => logFailure('restart_resume_event', error, { turnId: turn.turnId }));
-      continue;
-    }
+    const resumed = turn.decision.resume && (await resumeRestartedTurn(turn.turnId));
+    if (resumed) continue;
     await failTurn(turn.turnId, dependencies.present, interrupted, {
       cause: interruption(false, dependencies.desktopRuntime),
     });
@@ -3120,6 +3130,19 @@ async function takeQueuedMessages(turnId: string, sessionId: string, channel: st
       "UPDATE turns SET status='succeeded',finished_at=now(),complete_at=COALESCE(complete_at,now()) WHERE id=ANY($1::uuid[])",
       [ids],
     );
+    /*
+     * A folded message is not a turn that did anything: its words were answered by the turn that was
+     * already running, and it is marked succeeded because it is done, not because it worked. Without
+     * this line the row reads as a turn of its own that succeeded, which is the one status that
+     * stops anyone looking.
+     */
+    for (const id of ids)
+      await insertEvent(
+        client,
+        id,
+        'folded',
+        'Folded into the turn that was already running: this message was answered there.',
+      );
     for (const row of taken) {
       if (row.task_id)
         await client.query(
