@@ -199,9 +199,10 @@ Two consequences worth writing down before anyone builds on this:
   permission, not to read a silent page as consent.
 
 **What the corpus that exists was actually built from, which is the part an audit asks about.** It
-was generated entirely by a local Apache-2.0 model. No provider-licensed output is in it, so the
-table above governs what may be added to it rather than what is already there, and the free-tier
-corpus this design describes was never built. That distinction is the difference between a document
+is 700 generations from Qwen3.5-4B run locally on a free Colab T4, 334 kept after the filter and 284
+training rows, with no hosted provider anywhere in the chain. No provider-licensed output is in it,
+so the table above governs what may be added to it rather than what is already there, and the
+free-tier provider corpus this design describes was never built. That distinction is the difference between a document
 that forbids something and a document that records what was done, and the second is the one that
 survives being read a year from now.
 
