@@ -110,16 +110,12 @@ test(
     await thread.stopThreadWorkers();
     await thread.boss.start();
     await thread.startThreadWorkers(dependencies as never);
-    // The drain the start itself sends must be written and then consumed before the next turn goes
-    // in, so the only thing that can claim that turn is the reconcile below. Waiting on the row
-    // appearing is the part that says the start sent anything at all.
+    // The worker is held here, so the drain the start writes is never consumed - what this waits
+    // for is the row itself, which is the part that says the start sent anything at all. A wait for
+    // it to be consumed would time out, because nothing is running to consume it; consumption is
+    // proved at the end of the test, by the claim.
     await until('the start to send its own drain', async () =>
       (await drainRows()).some((row) => !drainsBeforeRestart.has(row.id)),
-    );
-    await until('the start drain to be consumed', async () =>
-      (await drainRows()).every(
-        (row) => drainsBeforeRestart.has(row.id) || row.state !== 'created',
-      ),
     );
 
     const second = randomUUID();
