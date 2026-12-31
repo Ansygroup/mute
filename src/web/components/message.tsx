@@ -31,6 +31,7 @@ import {
   presentationSchema,
   presentationText,
 } from '../../shared/presentation';
+import { isContextGap } from '../../shared/context-gap';
 import { Button, Checkbox, Loading, Notice } from './ui';
 import { ActionMenuItem, ActionMenuSurface, actionMenuTabTarget } from './action-menu';
 import { errorMessage, post } from '../lib/api';
@@ -947,6 +948,14 @@ export const MessageBubble = memo(function MessageBubble({
     message.streamId?.startsWith('model-failure:')
       ? describeModelFailure(message.text)
       : undefined;
+  // The boundary marker: a rule across the transcript, not a bubble. It marks a place in the
+  // conversation rather than something Mute said, so it has no bubble, no actions and no role.
+  if (isContextGap(message.streamId))
+    return (
+      <p className="context-gap-marker" role="note">
+        <span dir="auto">{message.text}</span>
+      </p>
+    );
   return (
     <article
       ref={articleElement}

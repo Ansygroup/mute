@@ -96,7 +96,9 @@ export type FailureReason =
   /** A 200 whose whole reply was an error: the provider failed and said so as the answer. */
   | 'error-reply'
   /** Our own request shape was refused: not the provider being busy, so not a cooldown. */
-  | 'request-shape';
+  | 'request-shape'
+  /** It reasoned and never wrote an answer. Not a dead provider, so not the same label. */
+  | 'reasoning-only';
 
 /** Counters and cooldown for one (provider, model, key) triple. */
 export interface KeyState {
@@ -478,6 +480,8 @@ export interface Outcome {
   timedOut?: boolean;
   /** True when the stream carried reasoning and no answer at all. */
   emptyStream?: boolean;
+  /** True when that reasoning was the reason: the model thought and never wrote, rather than a dead road. */
+  reasoningOnly?: boolean;
   /** True when the provider was called with a key, so its quota resets on its own clock. */
   keyed?: boolean;
   /** When the attempt ended, so a daily cap can be turned into a wait. */
@@ -625,7 +629,8 @@ export function recordOutcome(
   if (outcome.emptyStream) {
     // Reasoning tokens and no answer: the owner waited and read nothing, so it is a failure
     // With the same cooling window as one, and the chain moves instead of spending its one call.
-    entry.lastReason = 'empty';
+    // The label says which it was: a road that thought is not a road that is down.
+    entry.lastReason = outcome.reasoningOnly ? 'reasoning-only' : 'empty';
     entry.cooldownUntil = now + FAILURE_COOLDOWN_MS;
     return;
   }

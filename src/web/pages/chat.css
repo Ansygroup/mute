@@ -1678,6 +1678,31 @@ button.task-chip:is(:hover, :focus-visible) {
   font-size: 0.85rem;
 }
 
+/* The boundary where the middle of the conversation stopped being carried. A rule across the
+   transcript rather than a bubble or a toast: it marks a place, and it has to still be there when
+   the person scrolls back to the point where it started. */
+.chat-page .context-gap-marker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0;
+  color: var(--muted-foreground);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  text-align: center;
+}
+.chat-page .context-gap-marker span {
+  flex: 0 1 auto;
+}
+.chat-page .context-gap-marker::before,
+.chat-page .context-gap-marker::after {
+  content: '';
+  flex: 1 1 0;
+  min-width: 24px;
+  height: 1px;
+  background: var(--border);
+}
+
 /* The composer's resting state: one circle he talks to, with the bar as the expanded state. */
 .composer-resting {
   display: flex;
