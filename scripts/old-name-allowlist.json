@@ -75,6 +75,11 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
+    "path": ".github/workflows/release-verify.yml",
+    "count": 2,
+    "reason": "the runtime cache directory is still named for the old name on disk (desktop/runtime/assets.mjs:136-140 puts it at Library/Application Support/<old name>/runtime), so the step that looks for the unpacked runtime has to name the directory it actually lands at; the comment beside it says the same thing, which is the second occurrence"
+  },
+  {
     "path": ".github/workflows/windows-build.yml",
     "count": 3,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
@@ -437,6 +442,11 @@
     "path": "desktop/test/linux-repo.test.mjs",
     "count": 2,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/test/postgres-volume-name.test.mjs",
+    "count": 2,
+    "reason": "the test that pins the postgres volume name to the container name and the volume source to each other; it has to name the literal to refuse a rename of either site alone, and the 24 Dec decision keeps that name as a data identity"
   },
   {
     "path": "desktop/test/runtime-assets.test.mjs",
@@ -1571,6 +1581,11 @@
     "reason": "wire name: a test pins it against the runtime, so both spellings move together"
   },
   {
+    "path": "tests/locks.test.ts",
+    "count": 7,
+    "reason": "database table name in the assertions the lock wait is proved by: the table is nod_locks until the migration, and a test that named it differently would be asserting against a table the code does not use"
+  },
+  {
     "path": "tests/money-gate-spellings.test.ts",
     "count": 16,
     "reason": "the fixture is the pairs themselves: it asserts that the old and new spellings of the same money action are the same action, including the off-list pay_invoice cases, so it cannot be written without both"
@@ -1714,15 +1729,5 @@
     "path": "tests/wire-names.test.ts",
     "count": 14,
     "reason": "wire name: a test pins it against the runtime, so both spellings move together (+5 other)"
-  },
-  {
-    "path": "desktop/test/postgres-volume-name.test.mjs",
-    "count": 2,
-    "reason": "the test that pins the postgres volume name to the container name and the volume source to each other; it has to name the literal to refuse a rename of either site alone, and the 24 Dec decision keeps that name as a data identity"
-  },
-  {
-    "path": "tests/locks.test.ts",
-    "count": 7,
-    "reason": "database table name in the assertions the lock wait is proved by: the table is nod_locks until the migration, and a test that named it differently would be asserting against a table the code does not use"
   }
 ]
