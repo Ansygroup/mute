@@ -1,0 +1,158 @@
+# Benchmark the local model server and the OCR models.
+#
+# WHAT THIS IS FOR
+# Our own development box is 1 vCPU with 1.99 GB of RAM. Two questions cannot
+# be answered there at all:
+#   - whether thread tuning is worth anything (there is only one core)
+#   - whether Qari-OCR fits anywhere at its native size (it does not fit in 2 GB)
+# A GitHub runner has 4 vCPUs and 16 GB, so it can answer both.
+#
+# LIMITS, STATED UP FRONT
+#   - No GPU. Every number here is CPU-only, and a GPU would change them all.
+#   - 16 GB is not a server. It is a laptop. Do not quote these as server figures.
+#   - The runner is ephemeral: a cold runner downloads ~4 GB of models. The cache
+#     step below exists so repeat runs do not pay that again, but the first run
+#     after a cache eviction will.
+#   - There is no audio output device on a runner. Speech samples come back as
+#     wav files in the artifacts, not as sound.
+#   - `ubuntu-latest` today is 4 vCPU / 16 GB. GitHub changes that without
+#     asking. The benchmark fails loudly if the machine does not match, so a
+#     silent change cannot turn into a silently different number.
+#
+# This workflow is benchmark-only on purpose:
+#   - workflow_dispatch only, so it never runs on a push or a pull request
+#   - it is not a required check and must not be made one
+#   - it touches no product build and publishes nothing
+
+name: bench
+
+on:
+  workflow_dispatch:
+    inputs:
+      benchmark:
+        description: "which benchmark to run"
+        type: choice
+        options: [server, qari, all]
+        default: server
+      threads:
+        description: "comma-separated thread counts for the speech request"
+        type: string
+        default: "1,4"
+      quants:
+        description: "Qari GGUF quantisations to try"
+        type: string
+        default: "Q4_K_M,Q3_K_M"
+      model_revision:
+        description: "cache key suffix; bump to force a fresh model download"
+        type: string
+        default: "v1"
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Machine facts
+        run: |
+          echo "## machine" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo '```'
+            echo "nproc      $(nproc)"
+            echo "cpu        $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2-)"
+            echo "mem_total  $(awk '/MemTotal/{printf "%.1f GB\n", $2/1024/1024}' /proc/meminfo)"
+            echo "disk       $(df -h / | tail -1 | awk '{print $4}') free"
+            echo "runner     ${{ runner.os }} ${{ runner.arch }} ${{ runner.name }}"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Fail if the machine does not match what this run claims
+        run: |
+          cores=$(nproc)
+          mem_gb=$(awk '/MemTotal/{printf "%d", $2/1024/1024}' /proc/meminfo)
+          echo "this runner: ${cores} cores, ${mem_gb} GB"
+          if [ "$cores" -lt 4 ]; then
+            echo "::error::expected at least 4 cores, got ${cores}. A thread comparison below that proves nothing."
+            exit 1
+          fi
+          if [ "$mem_gb" -lt 8 ]; then
+            echo "::error::expected at least 8 GB RAM, got ${mem_gb} GB."
+            exit 1
+          fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Cache Hugging Face and model downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/huggingface
+            bench/.cache
+            bench/models
+            ~/.cache/pip
+          key: bench-models-${{ inputs.model_revision }}-${{ hashFiles('bench/requirements.txt') }}
+
+      - name: System packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr fonts-noto-core
+
+      - name: Python packages
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install -r bench/requirements.txt
+
+      - name: Fetch the models this benchmark needs
+        run: |
+          python3 bench/fetch_models.py
+
+      - name: Sample image
+        run: python3 bench/make_sample.py --out bench/assets/sample-ar.png
+
+      - name: Server benchmark (speech at several thread counts, chat, OCR)
+        if: ${{ inputs.benchmark == 'server' || inputs.benchmark == 'all' }}
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 bench/run_bench.py \
+            --threads "${{ inputs.threads }}" \
+            --image bench/assets/sample-ar.png \
+            --out bench-results.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Qari-OCR benchmark
+        if: ${{ inputs.benchmark == 'qari' || inputs.benchmark == 'all' }}
+        shell: bash
+        run: |
+          set -o pipefail
+          {
+            echo "## Qari-OCR"
+            echo ""
+            echo "Native checkpoint: 4,418,050,120 bytes of bf16 weights."
+            echo "These runs use third-party Apache-2.0 GGUF quantisations of it,"
+            echo "so the numbers describe the quantisation, not the original file."
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+          python3 bench/qari_bench.py \
+            --image bench/assets/sample-ar.png \
+            --quants "${{ inputs.quants }}" \
+            --out qari-results.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-${{ inputs.benchmark }}-${{ github.run_id }}
+          path: |
+            bench-results.json
+            qari-results.json
+            bench/assets/*.png
+            bench-server-*.log
+          if-no-files-found: warn
+          retention-days: 30
