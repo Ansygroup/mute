@@ -43,7 +43,7 @@ import type { SuggestedTask, TaskSuggestions } from '../../shared/onboarding';
 import type { TrustView } from '../../shared/trust';
 import { describeModelFailure } from '../../shared/model-quota';
 import { blockedSendNotice } from '../../shared/composer-notice';
-import { modelNotice, modelSetupCard } from '../../shared/model-notice';
+import { modelFailureNotice, modelNotice, modelSetupCard } from '../../shared/model-notice';
 import { heldTurnOf } from '../../shared/model-hold';
 import { createPressGate, sendGate } from '../../shared/send-gate';
 import type { ModelsResponse } from '../../shared/models';
@@ -83,7 +83,7 @@ import { TaskChip, TaskLine } from '../components/task-stack';
 import { RequestPanel, RequestPeek } from '../components/request-panel';
 import { WorkPanel } from '../components/work-panel';
 import { recordingSource } from '../lib/recording';
-import { voiceCannotHear } from '../lib/push-to-talk';
+import { answerableFrom, voiceCannotHear } from '../lib/push-to-talk';
 import { money } from '../lib/money';
 import type { ImagePreview } from '../components/attachment-images';
 import { reuseFile } from '../components/file-actions';
@@ -473,8 +473,10 @@ export function Chat({
      no ready local model, and it says what is missing with the one link that fixes it. An absent
      `providerConfigured` is not read as "no provider": a state that does not say so keeps the
      screen it had, so the only machines that change are the ones the server has told us about. */
-  const answerable =
-    state.configuration.providerConfigured !== false || localModel?.phase === 'ready';
+  const answerable = answerableFrom({
+    providerConfigured: state.configuration.providerConfigured,
+    localModelPhase: localModel?.phase,
+  });
   /* The card is the only thing on a first screen with no model, so it has to be true: while Mute is
      setting up its own model there is nothing to choose and no key to add, and asking for one would
      send someone to fix a problem they do not have. */
@@ -2722,7 +2724,11 @@ export function Chat({
                   ) : (
                     <MessageBubble
                       message={message}
-                      modelConfigured={state.configuration.llmReady}
+                      modelFailureNotice={modelFailureNotice({
+                        answerable,
+                        phase: localModel?.phase,
+                        reconnect: state.configuration.modelReconnect,
+                      })}
                       work={startedTask(message) ? undefined : workOf(message)}
                       task={chipOf(message)}
                       onStopTask={
@@ -3243,7 +3249,7 @@ export function Chat({
                   restoreReply={(saved) => {
                     if (!saved || !hiddenMessageIds.current.has(saved.id)) setReplyTo(saved);
                   }}
-                  /* `modelReady` reads `answerable` and `ready` keeps `llmReady`, because the two
+                  /* `canAnswer` reads `answerable` and `ready` keeps `llmReady`, because the two
                      questions are different. `llmReady` answers yes for a keyless install whose local
                      road is still coming (turnCanStart counts not-installed as carrying), so it cannot
                      say whether a recorder would have anything to hand the words to - `answerable` can,
@@ -3258,7 +3264,7 @@ export function Chat({
                       recovering,
                     }) !== 'refuse'
                   }
-                  modelReady={answerable}
+                  answerable={answerable}
                   busy={connected && working}
                   onBlockedSend={() =>
                     setBlockedSend(blockedSendNotice({ ready: false, hasText: true }))
