@@ -100,7 +100,13 @@ test('a receipt signed by another installation is refused by key id', async () =
 test('a card number never reaches the file, and the redaction is visible', async () => {
   const { dir, written } = await issued();
   const text = await readFile(written.path, 'utf8');
-  assert.equal(text.includes('4242'), false);
+  // Not on the whole file: it carries `field_digests` and a signature, and those are hex. The digest
+  // of `receipt.issued_at` is random per receipt because the timestamp has millisecond resolution,
+  // and it contains "4242" by chance in about one receipt in five hundred - which made this case
+  // report a leak that was not there, on a tree where the card had been redacted. The card is
+  // asserted where it would actually appear, and the whole file is checked for the one string
+  // random hex cannot produce.
+  assert.equal(JSON.stringify(written.file.receipt.submitted).includes('4242'), false);
   assert.equal(text.includes('sk_live_'), false);
   assert.equal(text.includes('[redacted: card number]'), true);
   assert.equal(written.file.receipt.redactions.length >= 2, true);
