@@ -366,8 +366,15 @@ try {
         ? ` preparation=the setup screen was still preparing after ${walk.preparationTimedOutMs / 60_000} minutes`
         : ''
     }${
+      /* The walk knows which of its budgets expired; this message used to leave that out, so a run
+         that ran out of model wait and a run whose page never moved both read "could not reach
+         chat", and the cause had to be found by reading the driver. Run 52807842039 on 2026-12-30
+         spent its whole budget on the model step and the assertion did not say so. Main's wording
+         names the step; the note says whether the runtime was still preparing while it waited. */
       walk.timedOutWaitingForModelMs
-        ? ` model=the step offered only "Continue without a model" and the free tier did not connect within ${walk.timedOutWaitingForModelMs / 60_000} minutes`
+        ? ` model=the step offered only "Continue without a model" and the free tier did not connect within ${walk.timedOutWaitingForModelMs / 60_000} minutes${
+            walk.note ? ` (${walk.note})` : ''
+          }`
         : ''
     }.`,
   );
@@ -544,6 +551,13 @@ try {
       return status?.enabled === true && status;
     });
     await writeFile(join(outDir, `${phase}-gate.json`), JSON.stringify({ gate, hearing }, null, 2));
+    /* The reload above puts the composer back at rest, and at rest the bar draws its own circle -
+       `.composer-circle`, which only opens the composer - and no `.composer-right` and no
+       `.record-button` at all, so the selector below could not match while the page was at rest.
+       `openComposer` is the driver's own way in: it handles the circle's paint race, refuses a
+       zero-size circle and waits for a visible editor rather than for an element that merely exists.
+       The press stays the assertion; this only puts the page back where a person would have it. */
+    await browser.openComposer();
     const before = await browser.evaluate(currentDraft);
     await waitFor('the no-key voice control', 20_000, () =>
       browser.evaluate(`(() => {
@@ -618,6 +632,25 @@ try {
   await copyFile(join(profile, 'logs', 'startup.log'), join(outDir, `${phase}-startup.log`)).catch(
     () => {},
   );
+  /* What the page was actually showing, in its own words. Three people read this failure from a
+     screenshot and disagreed about whether the voice control was absent or disabled; the page can
+     answer that in one line, and a picture cannot. */
+  const composerState = await browser
+    ?.evaluate(
+      `(() => {
+      const control = document.querySelector(${JSON.stringify(ptt)});
+      const bar = document.querySelector('.composer-resting-bar');
+      return {
+        open: Boolean(document.querySelector('.composer-right')),
+        control: control ? control.outerHTML.slice(0, 500) : null,
+        controlDisabled: control ? Boolean(control.disabled) : null,
+        resting: bar ? bar.outerHTML.slice(0, 500) : null,
+      };
+    })()`,
+    )
+    .catch(() => null);
+  if (composerState)
+    await writeFile(join(outDir, `${phase}-composer.json`), JSON.stringify(composerState, null, 2));
   await browser?.shot(`${phase}-failure.png`).catch(() => {});
   throw error;
 } finally {

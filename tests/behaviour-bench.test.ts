@@ -287,11 +287,14 @@ test(
       );
       assert.deepEqual(outcomes, ['gave up']);
       /*
-       * The turn finished, so it says succeeded; what separates it from a finished task is the
-       * marker the runtime now writes on it, and nothing else in the record would have. This
-       * assertion used to pin the gap (todo-01MAKAAKNBK4K3Y8958DHTNXNS) and now pins its fix.
+       * The record says what happened, not what the turn's plumbing did: a reply that admits it
+       * could not do the thing is a give-up, and the status carries it. This assertion used to pin
+       * the gap (todo-01MAKAAKNBK4K3Y8958DHTNXNS) and now pins its fix. It was missed when the
+       * status changed because it compares a string literal rather than switching on the union, so
+       * the typechecker had nothing to say about it - the same reason thread.test.ts:4619 had to be
+       * found by hand.
        */
-      assert.equal(record.status, 'succeeded');
+      assert.equal(record.status, 'gave_up');
       assert.equal(record.unverifiedClaim?.kind, 'gave-up');
       assert.deepEqual(record.unverifiedClaim?.claims, [
         'I could not send the invoice: the mailbox refused it.',

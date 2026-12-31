@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto';
+
+import { keyId, providerKey } from './keys.ts';
 import { freePlanBlocked } from './providers.ts';
+import { countCharacters, priorRates, tokensFor } from '../../shared/token-estimate.ts';
 
 // Routing core for the free-tier gateway.
 // Ordered provider chain with per-key quota counters, per-key cooldowns and
@@ -94,7 +97,9 @@ export type FailureReason =
   /** A 200 whose whole reply was an error: the provider failed and said so as the answer. */
   | 'error-reply'
   /** Our own request shape was refused: not the provider being busy, so not a cooldown. */
-  | 'request-shape';
+  | 'request-shape'
+  /** It reasoned and never wrote an answer. Not a dead provider, so not the same label. */
+  | 'reasoning-only';
 
 /** Counters and cooldown for one (provider, model, key) triple. */
 export interface KeyState {
@@ -227,22 +232,19 @@ function noteBlockedModel(provider: FreeProvider): void {
 export function providerConfigured(provider: FreeProvider): boolean {
   // A development-only provider is off unless the process says it is a development one.
   if (provider.devOnly && process.env.MUTE_DEV_PROVIDERS !== '1') return false;
-  if (provider.keyEnv && !process.env[provider.keyEnv]?.trim()) return false;
+  if (provider.keyEnv && !providerKey(provider.name, provider.keyEnv)) return false;
   return (provider.needs ?? []).every((name) => Boolean(process.env[name]));
 }
 
 /** The keys a provider can use, one per entry in its key variable. */
 export function providerKeys(provider: FreeProvider): ProviderKey[] {
   if (!provider.keyEnv) return [{ id: 'keyless' }];
-  const raw = process.env[provider.keyEnv] ?? '';
+  const raw = providerKey(provider.name, provider.keyEnv) ?? '';
   return raw
     .split(',')
     .map((value) => value.trim())
     .filter(Boolean)
-    .map((secret) => ({
-      id: createHash('sha256').update(secret).digest('hex').slice(0, 8),
-      secret,
-    }));
+    .map((secret) => ({ id: keyId(secret), secret }));
 }
 
 export function keyState(
@@ -388,7 +390,16 @@ export function requestSize(body: unknown): RequestSize {
   const text = carriedText(body);
   if (typeof text !== 'string') return { chars: 0, tokens: 0, unreadable: text.reason };
   const tools = toolChars(body);
-  return { chars: text.length, tokens: Math.ceil((text.length + tools) / 4) };
+  /* The ratio used to be characters divided by four, which is the Latin rate. Arabic reads at about
+     3.4 characters per token and Arabic with tashkeel at 1.5, so an Arabic request was measured
+     cheaper than it is, admitted to a road, and refused by the provider instead - on the 8,000
+     token-per-minute roads, which are the tightest in the product. The estimator the pre-flight
+     checks already use carries a per-script prior and needs no model name, so the router reads it
+     here rather than keeping a second ratio of its own. Tools are JSON, which is the Latin class,
+     and they are counted with the text because a token budget is about what the road processes. */
+  const counts = countCharacters(text);
+  counts.latin += tools;
+  return { chars: text.length, tokens: tokensFor(counts, priorRates) };
 }
 
 /** The message text a road is handed, or why this shape could not be read. */
@@ -479,6 +490,8 @@ export interface Outcome {
   timedOut?: boolean;
   /** True when the stream carried reasoning and no answer at all. */
   emptyStream?: boolean;
+  /** True when that reasoning was the reason: the model thought and never wrote, rather than a dead road. */
+  reasoningOnly?: boolean;
   /** True when the provider was called with a key, so its quota resets on its own clock. */
   keyed?: boolean;
   /** When the attempt ended, so a daily cap can be turned into a wait. */
@@ -626,7 +639,8 @@ export function recordOutcome(
   if (outcome.emptyStream) {
     // Reasoning tokens and no answer: the owner waited and read nothing, so it is a failure
     // With the same cooling window as one, and the chain moves instead of spending its one call.
-    entry.lastReason = 'empty';
+    // The label says which it was: a road that thought is not a road that is down.
+    entry.lastReason = outcome.reasoningOnly ? 'reasoning-only' : 'empty';
     entry.cooldownUntil = now + FAILURE_COOLDOWN_MS;
     return;
   }

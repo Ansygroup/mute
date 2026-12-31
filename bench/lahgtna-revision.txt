@@ -1,0 +1,5 @@
+# The Lahgtna weights' commit, read from
+# https://huggingface.co/api/models/oddadmix/lahgtna-chatterbox-v0 on 2026-12-31.
+# Pinned because the workflow's cache key is built from the revision input: an unpinned
+# download lets the key and the bytes disagree.
+828f6fdf2f2f3bb970921eb3fbf50bd28b7e19b7
