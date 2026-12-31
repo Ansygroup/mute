@@ -7669,6 +7669,9 @@ test('public GitHub metadata redirects resolve to verified Mac runtime and Windo
     version: '0.5.2',
     platform: 'win32-x64',
     source: 'a'.repeat(40),
+    // The published manifest declares how the artifact is signed, and the update check refuses one
+    // that does not: these fixtures predate that requirement.
+    signing: { mode: 'artifact-signing' },
     installer: { file: 'mute-Setup-x64.exe', bytes: 600, sha256: sha },
     runtime: { file: 'mute-Runtime-win32-x64.tar.gz', bytes: 700, sha256: sha },
   };
@@ -13378,6 +13381,9 @@ test('the update check reads the tag this project publishes, and refuses the ver
     version: '0.10.13',
     platform: 'win32-x64',
     source: 'a'.repeat(40),
+    // The published manifest declares how the artifact is signed, and the update check refuses one
+    // that does not: these fixtures predate that requirement.
+    signing: { mode: 'artifact-signing' },
     installer: { file: 'mute-Setup-x64.exe', bytes: 336405465, sha256: sha },
     runtime: { file: 'mute-Runtime-win32-x64.tar.gz', bytes: 3006348194, sha256: sha },
   };
