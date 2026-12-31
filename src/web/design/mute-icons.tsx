@@ -10,11 +10,7 @@ import type { JSX, ReactNode, SVGProps } from 'react';
 
 type Props = Omit<SVGProps<SVGSVGElement>, 'ref'> & { size?: number };
 
-function Glyph({
-  size = 20,
-  children,
-  ...props
-}: Props & { children: ReactNode }) {
+function Glyph({ size = 20, children, ...props }: Props & { children: ReactNode }) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"

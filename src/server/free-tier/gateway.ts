@@ -290,7 +290,6 @@ export function firstContent(text: string): string {
   return '';
 }
 
-
 /**
  * The assistant's answer inside a whole JSON body.
  *
@@ -831,7 +830,10 @@ export function registerFreeTierGateway(
       const opened: Array<readonly [string, string]> = [];
       for (const row of rows) {
         try {
-          opened.push([row.provider, openProviderKey(key, KEY_OWNER, row.provider, row.ciphertext)]);
+          opened.push([
+            row.provider,
+            openProviderKey(key, KEY_OWNER, row.provider, row.ciphertext),
+          ]);
         } catch {
           // A row that will not open belongs to another owner or was written by another store.
           // Skipping it leaves the provider reading as "no key", which is the truth the page shows.
@@ -1664,9 +1666,14 @@ export function registerFreeTierGateway(
       at: Date.now(),
     });
     if (!outcome.ok) return reply.code(200).send({ state: 'rejected', reason: outcome.reason });
-    await store.saveKey(provider.name, sealProviderKey(await keyStore.getKey(), KEY_OWNER, provider.name, secret));
+    await store.saveKey(
+      provider.name,
+      sealProviderKey(await keyStore.getKey(), KEY_OWNER, provider.name, secret),
+    );
     await refreshKeys();
-    return reply.code(200).send({ state: 'working', model: provider.model, latencyMs: outcome.latencyMs });
+    return reply
+      .code(200)
+      .send({ state: 'working', model: provider.model, latencyMs: outcome.latencyMs });
   });
 
   app.delete(KEYS_PATH, async (request, reply) => {
@@ -1688,7 +1695,13 @@ export function registerFreeTierGateway(
     const rows = describeChain(chain, state, now).map((provider) => {
       // Whether a provider has a key is read now, not when the chain was built: a key entered on
       // the page has to change this row without a restart.
-      const source = chain.find((entry) => entry.name === provider.name) ?? provider;
+      // A row is not a provider: ProviderReport carries name and model, and none of the fields
+      // providerConfigured reads (devOnly, keyEnv, needs), so falling back to the row would have
+      // answered 'configured' for a provider nobody checked. describeChain maps over the chain, so
+      // every row's provider is in it; if that ever stops being true this fails instead of guessing.
+      const source = chain.find((entry) => entry.name === provider.name);
+      if (!source)
+        throw new Error(`describeChain reported ${provider.name}, which is not in the chain`);
       const last = lastByProvider.get(provider.name);
       // Every row says what it can do right now, so a provider that cannot
       // Answer never reads as if it were in the chain.

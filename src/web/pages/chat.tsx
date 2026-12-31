@@ -2468,9 +2468,7 @@ export function Chat({
      a turn thinking is working and says so, a task that wants the person is waiting, and rest is
      idle. Listening and speaking need the recorder and the voice player, which live inside the
      composer and the message list, so those two are not wired yet. */
-  const needsYou = Boolean(
-    state.tasks?.some((task) => task.status === 'needs_you'),
-  );
+  const needsYou = Boolean(state.tasks?.some((task) => task.status === 'needs_you'));
   const muteState = needsYou
     ? { sprite: 'waiting', word: 'Waiting for you' }
     : !runningTurn

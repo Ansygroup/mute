@@ -102,10 +102,7 @@ export function FreeLlmSettings() {
     }
   };
 
-  if (failed)
-    return (
-      <Notice kind="error">{failed}</Notice>
-    );
+  if (failed) return <Notice kind="error">{failed}</Notice>;
   if (!rows) return <p className="free-llm-intro">Reading the providers…</p>;
 
   return (
@@ -163,7 +160,9 @@ export function FreeLlmSettings() {
               ) : null}
             </div>
             {results[row.name] ? (
-              <span className={results[row.name]!.ok ? 'free-llm-result' : 'free-llm-result failed'}>
+              <span
+                className={results[row.name]!.ok ? 'free-llm-result' : 'free-llm-result failed'}
+              >
                 {results[row.name]!.text}
               </span>
             ) : null}

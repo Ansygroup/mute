@@ -31,12 +31,11 @@ export class TurnCallCapExceeded extends Error {
            * free tier allows 1", which is true and useless.
            */
           'The turn could not finish. Send the request again in a moment.'
-        :
-      workspaceFailure
-        ? `The workspace failed first: ${workspaceFailure} That is why this turn could not finish, not the number of model calls. Nothing was answered. Restart Mute and send the request again.`
-        : providerLimit
-          ? `${providerLimit} Nothing was answered. Send the request again when the wait is over, or add a key in Settings so a turn is not counted.`
-          : `This turn made ${calls} model calls and the free tier allows ${cap}. Nothing was answered. Send the request again in a few minutes, or add a key in Settings so a turn is not counted.`,
+        : workspaceFailure
+          ? `The workspace failed first: ${workspaceFailure} That is why this turn could not finish, not the number of model calls. Nothing was answered. Restart Mute and send the request again.`
+          : providerLimit
+            ? `${providerLimit} Nothing was answered. Send the request again when the wait is over, or add a key in Settings so a turn is not counted.`
+            : `This turn made ${calls} model calls and the free tier allows ${cap}. Nothing was answered. Send the request again in a few minutes, or add a key in Settings so a turn is not counted.`,
     );
     this.name = 'TurnCallCapExceeded';
   }

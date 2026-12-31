@@ -185,8 +185,8 @@ export function ConsentSheet() {
 
         {status === 'expired' && (
           <p className="consent-consequence">
-            Nobody answered, so the ask lapsed and nothing was widened. An unanswered ask never turns
-            into an approval by waiting.
+            Nobody answered, so the ask lapsed and nothing was widened. An unanswered ask never
+            turns into an approval by waiting.
           </p>
         )}
 

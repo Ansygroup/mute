@@ -1,5 +1,14 @@
 import { useEffect } from 'react';
-import { Blocks, Folder, Gauge, Lightbulb, Monitor, Plus, Settings, type IconComponent } from '../components/icons';
+import {
+  Blocks,
+  Folder,
+  Gauge,
+  Lightbulb,
+  Monitor,
+  Plus,
+  Settings,
+  type IconComponent,
+} from '../components/icons';
 import { MuteBack, MuteMenu } from './mute-icons';
 
 /* The menu page, from his approved screens: a separate full page with his six
@@ -27,7 +36,13 @@ const ROWS: Row[] = [
   { label: 'Connectors', note: 'Apps and services', href: '/apps', icon: Blocks },
   { label: 'Activity', note: 'Tasks and history', href: '/tasks', icon: Gauge },
   { label: 'New Space', note: 'Start a space', href: '/', icon: Plus },
-  { label: 'Settings', note: 'Voice, wake, battery', href: '/settings', icon: Settings, current: true },
+  {
+    label: 'Settings',
+    note: 'Voice, wake, battery',
+    href: '/settings',
+    icon: Settings,
+    current: true,
+  },
 ];
 
 export function MenuPage({
@@ -53,7 +68,12 @@ export function MenuPage({
   return (
     <div className="mute-menu" role="dialog" aria-modal="true" aria-label="Menu">
       <div className="mute-menu-head">
-        <button type="button" className="mute-head-control" aria-label="Close menu" onClick={onClose}>
+        <button
+          type="button"
+          className="mute-head-control"
+          aria-label="Close menu"
+          onClick={onClose}
+        >
           <MuteBack size={20} />
         </button>
         <h2 className="mute-menu-title">Menu</h2>

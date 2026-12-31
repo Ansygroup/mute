@@ -9,7 +9,11 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import test from 'node:test';
 import Fastify from 'fastify';
-import { KEYS_PATH, STATUS_PATH, registerFreeTierGateway } from '../src/server/free-tier/gateway.ts';
+import {
+  KEYS_PATH,
+  STATUS_PATH,
+  registerFreeTierGateway,
+} from '../src/server/free-tier/gateway.ts';
 import { createMemoryStore } from '../src/server/free-tier/state-store.ts';
 import type { FreeProvider } from '../src/server/free-tier/router.ts';
 
@@ -18,6 +22,7 @@ const provider: FreeProvider = {
   model: 'llama-free',
   baseUrl: 'https://provider.test/openai/v1',
   keyEnv: 'GROQ_API_KEY',
+  trainingPolicy: 'no',
 };
 
 // One key per test run: the same bytes seal and open, which is what the real store does.

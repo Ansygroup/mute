@@ -26,7 +26,12 @@ export function BrowserPanel({ open, onClose }: { open: boolean; onClose: () => 
   return (
     <div className="mute-browser" role="dialog" aria-modal="true" aria-label="Browser">
       <div className="mute-menu-head">
-        <button type="button" className="mute-head-control" aria-label="Close browser" onClick={onClose}>
+        <button
+          type="button"
+          className="mute-head-control"
+          aria-label="Close browser"
+          onClick={onClose}
+        >
           <MuteBack size={20} />
         </button>
         <h2 className="mute-menu-title">Browser</h2>
