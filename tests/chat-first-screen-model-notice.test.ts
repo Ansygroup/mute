@@ -171,20 +171,25 @@ async function render(configuration, models = {}, messages = [failedReply], opti
 }
 
 // 1. Setting up a model of its own: say so, ask for nothing, and never call the first run a failure.
-const waiting = await render({ llmReady: false }, { localModel: { phase: 'waiting' } });
+const waiting = await render(
+  { llmReady: false, providerConfigured: false },
+  { localModel: { phase: 'waiting' } },
+);
 assert.equal(waiting.cards, 0, 'a first run with no model drew a failure card');
-assert.match(waiting.text, /Mute is setting up a model on this computer/);
+assert.doesNotMatch(waiting.text, /setting up a model/, 'nothing is being set up in this state');
+assert.match(waiting.text, /Choose a model to start chatting/, 'the state named nothing to do next');
 assert.equal(waiting.retry, false, 'waiting offered a retry');
 assert.match(waiting.text, /429/, 'the reply itself was hidden instead of shown as text');
 
 // 2. A download that failed: the reason, and the one way out nothing else on the screen offers.
 const failed = await render(
-  { llmReady: false },
+  { llmReady: false, providerConfigured: false },
   { localModel: { phase: 'failed', message: 'The download stopped at 3 of 8 GB.' } },
 );
 assert.match(failed.text, /The download stopped at 3 of 8 GB\./);
 assert.equal(failed.retry, true, 'a failed download offered no retry');
-assert.equal(failed.cards, 0, 'a failed download drew a failure card');
+assert.equal(failed.cards, 1, 'a failed download drew no failure card, and something was attempted');
+assert.match(failed.text, /Choose a model to start chatting/, 'a failed download offered no way out');
 
 // 3. A computer that cannot run one: the reason, and the setup card carries the choice.
 const cannot = await render(
@@ -205,15 +210,28 @@ const keyed = await render(
 assert.doesNotMatch(keyed.text, /setting up a model/);
 assert.equal(keyed.cards, 1, 'a real failure on a configured model lost its card');
 
-// 6. While Mute is setting up its own model there is nothing to choose and no key to add: the card
+// 6. While Mute is downloading its own model there is nothing to choose and no key to add: the card
 // that a first run sees has to say that, or it sends someone to fix a problem they do not have.
+// The phase is downloading and not waiting: on this tree waiting is the wire name for
+// not-installed - nothing installed, nothing started - so it is the next case, not this one.
 const settingUp = await render(
-  { llmReady: false },
-  { localModel: { phase: 'waiting' } },
+  { llmReady: false, providerConfigured: false },
+  { localModel: { phase: 'downloading', message: 'Downloading 3 of 8 GB.' } },
 );
-assert.match(settingUp.text, /Mute is setting up a model on this computer/);
+assert.match(settingUp.text, /Downloading 3 of 8 GB\./, 'the screen did not say what Mute is doing');
 assert.doesNotMatch(settingUp.text, /Add a key/);
 assert.doesNotMatch(settingUp.text, /Choose a model to start chatting/);
+
+// 7. The state waiting actually names: wanted, nothing installed, nothing started, and no key.
+// That machine is not setting up and has nothing to wait for, so it is asked to choose - the same
+// sentence a road switched off gets, because both lead to the same next step.
+const nothingInstalled = await render(
+  { llmReady: false, providerConfigured: false },
+  { localModel: { phase: 'waiting' } },
+);
+assert.equal(nothingInstalled.cards, 0, 'a machine with nothing installed drew a failure card');
+assert.match(nothingInstalled.text, /Choose a model to start chatting/);
+assert.match(nothingInstalled.text, /Add a key/);
 
 // 8. The keyless machine that says it is ready. llmReady answers for the local road too, so a
 // profile with no provider and nothing installed reports ready and then cannot answer a word. The
@@ -353,6 +371,32 @@ questionHost.remove();
 const absent = await render({ llmReady: false });
 assert.doesNotMatch(absent.text, /setting up a model|starting the model|downloading a model/);
 assert.equal(absent.retry, false);
+
+// 12. A keyless machine that says it is ready, and a reply that carries a model failure. This is
+// the state the voice defect was found in, one layer over: llmReady is true for a keyless install,
+// so the bubble described a provider's refusal to a person who has no provider. Nothing failed
+// here, so there is no failure card - and the way in has to be on the page instead.
+const keylessFailure = await render(
+  { llmReady: true, providerConfigured: false },
+  { localModel: { phase: 'not-installed' } },
+);
+assert.equal(keylessFailure.cards, 0, 'a keyless first run described a failure it never had');
+assert.match(keylessFailure.text, /Choose a model to start chatting/, 'the way in is not on the page');
+assert.match(keylessFailure.text, /Add a key/);
+assert.doesNotMatch(keylessFailure.text, /Provider details/, 'a keyless reply offered provider details');
+
+// 13. The same reply while Mute is setting up its own model: neither the failure card nor the
+// pointer, because setup is running and nothing is stuck.
+const settingUpFailure = await render(
+  { llmReady: true, providerConfigured: false },
+  { localModel: { phase: 'downloading', message: 'Downloading 3 of 8 GB.' } },
+);
+assert.equal(settingUpFailure.cards, 0, 'a machine setting up its model drew a failure card');
+assert.doesNotMatch(
+  settingUpFailure.text,
+  /Choose a model to start chatting/,
+  'a machine setting up its model was asked to choose one',
+);
 
 dom.window.close();
 `;
