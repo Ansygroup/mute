@@ -107,7 +107,9 @@ def cmd_generate(args):
         "findings": findings,
     }
     with open(args.out, "w", encoding="utf-8") as f:
-        json.dump(baseline, f, indent=1, ensure_ascii=False)
+        # indent=2 so the generated file is already prettier-clean: the repo's format check runs
+        # over it, and a generated file that fails the formatter is a generated file nobody regenerates.
+        json.dump(baseline, f, indent=2, ensure_ascii=False)
         f.write("\n")
 
     c = baseline["counts"]
