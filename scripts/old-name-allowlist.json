@@ -77,7 +77,7 @@
   {
     "path": ".github/workflows/release-verify.yml",
     "count": 2,
-    "reason": "the runtime cache directory is still named for the old name on disk (desktop/runtime/assets.mjs:136-140 puts it at Library/Application Support/<old name>/runtime), so the step that looks for the unpacked runtime has to name the directory it actually lands at; the comment beside it says the same thing, which is the second occurrence"
+    "reason": "temporary: the runtime cache directory is still named for the old name on disk (desktop/runtime/assets.mjs:136-140), so the step that looks for the unpacked runtime has to name the directory it actually lands at, and the comment beside it says the same thing - both occurrences go when the storage-path migration moves the cache to the new root and brings the .ready.json marker with it (todo-01MAN2499P5ZDHXK35RCQZ1H7F), after which this entry is deleted rather than lowered"
   },
   {
     "path": ".github/workflows/windows-build.yml",
