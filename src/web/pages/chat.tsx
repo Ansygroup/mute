@@ -3243,6 +3243,13 @@ export function Chat({
                   restoreReply={(saved) => {
                     if (!saved || !hiddenMessageIds.current.has(saved.id)) setReplyTo(saved);
                   }}
+                  /* `modelReady` reads `answerable` and `ready` keeps `llmReady`, because the two
+                     questions are different. `llmReady` answers yes for a keyless install whose local
+                     road is still coming (turnCanStart counts not-installed as carrying), so it cannot
+                     say whether a recorder would have anything to hand the words to - `answerable` can,
+                     and it chooses the control. Whether a message may go is the gate's question, and
+                     `answerable` is false on a keyless machine whose local road is absent, which is
+                     exactly the machine that may still send and hold. */
                   ready={
                     sendGate({
                       llmReady: state.configuration.llmReady,
@@ -3251,7 +3258,7 @@ export function Chat({
                       recovering,
                     }) !== 'refuse'
                   }
-                  modelReady={state.configuration.llmReady}
+                  modelReady={answerable}
                   busy={connected && working}
                   onBlockedSend={() =>
                     setBlockedSend(blockedSendNotice({ ready: false, hasText: true }))
