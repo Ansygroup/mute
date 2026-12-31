@@ -695,7 +695,9 @@ jobs:
         with:
           name: test-results-live
           path: live-results.tap
-          if-no-files-found: warn
+          # `error`, not `warn`: the tap reporter writes this file on every run it completes, so an
+          # empty artifact means the runner never started, which the job would otherwise not say.
+          if-no-files-found: error
 
   check-voice:
     # Its own job because the local voice runtime aborts the process it runs in: on 2026-12-12 a
@@ -750,4 +752,5 @@ jobs:
         with:
           name: test-results-voice
           path: voice-results.tap
-          if-no-files-found: warn
+          # `error`, not `warn`: the step above greps this file, so a run without it is already red.
+          if-no-files-found: error
