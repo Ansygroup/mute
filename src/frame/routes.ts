@@ -84,6 +84,14 @@ export const ROUTES: Route[] = [
     guard: 'unsaved',
   },
   {
+    path: '/settings/free-llm',
+    label: label('/settings/free-llm'),
+    group: 'settings',
+    live: false,
+    reads: 'own',
+    guard: 'unsaved',
+  },
+  {
     path: '/settings/voice',
     label: label('/settings/voice'),
     group: 'settings',

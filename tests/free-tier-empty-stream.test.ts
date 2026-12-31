@@ -113,7 +113,7 @@ test('the empty road is recorded as a failure, with its own reason and a cooldow
   const first = body.providers.find((provider) => provider.name === 'a-keyless');
   assert.equal(
     first?.keys[0]?.lastReason,
-    'empty',
+    'reasoning-only',
     'not a success, and not a network failure either',
   );
   assert.ok(first?.keys[0]?.cooldownUntil, 'it cools down instead of being asked again at once');

@@ -90,6 +90,11 @@
     "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
   },
   {
+    "path": "DEFECTS.md",
+    "count": 2,
+    "reason": "the money-gate row quotes the two stored action names the gate missed (the card charge and the invoice settle), so renaming them in the row would leave it citing names nothing stores; the row is the evidence for a merged fix"
+  },
+  {
     "path": "DEFERRED-WORK.md",
     "count": 5,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+2 other)"
