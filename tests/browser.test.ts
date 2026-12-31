@@ -9451,7 +9451,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const events = event => sent.filter(item => item.event === event);
       const settings = () => events('settings_viewed').map(item => item.properties.tab);
       const tabs = () => events('tab_viewed').map(item => [item.properties.page, item.properties.tab]);
-      const sectionLabels = ['General', 'Agents', 'Skills', 'Notifications', 'Models', 'Voice & audio', 'Memory', 'Rules', 'Computer use', 'Connections', 'Privacy & data', 'About'];
+      const sectionLabels = ['General', 'Agents', 'Skills', 'Notifications', 'Models', 'Free LLM API', 'Voice & audio', 'Memory', 'Rules', 'Computer use', 'Connections', 'Privacy & data', 'About'];
       try {
         await act(async () => root.render(createElement(AccountSettings, {
           account, open: true, initialTab: 'General', openRequest: 0, onOpenChange() {},
@@ -9459,11 +9459,21 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await settle(() => document.querySelector('.memory-panel'));
         assert.deepEqual(settings(), ['general']);
         const navigation = [...document.querySelectorAll('.settings-nav-item')];
+        // By label, not by index. This test failed three times in a row while a new section
+        // was added - once on the label list, once on the analytics contract, once here on a
+        // positional click that landed on the wrong section - and only the third was a test
+        // bug rather than a real gap. An index into a list that grows is the defect; the
+        // number was just the symptom.
+        const byLabel = label => {
+          const found = navigation.find(item => item.textContent === label);
+          assert.ok(found, 'Expected a settings section labelled ' + label);
+          return found;
+        };
         assert.deepEqual(navigation.map(item => item.textContent), sectionLabels);
         for (const item of navigation.slice(1)) await act(async () => item.click());
-        assert.deepEqual(settings(), ['general', 'agents', 'skills', 'notifications', 'models', 'voice', 'memory', 'rules', 'computer', 'connections', 'privacy', 'about']);
+        assert.deepEqual(settings(), ['general', 'agents', 'skills', 'notifications', 'models', 'free-llm', 'voice', 'memory', 'rules', 'computer', 'connections', 'privacy', 'about']);
         await act(async () => navigation.at(-1).click());
-        assert.equal(settings().length, 12);
+        assert.equal(settings().length, 13);
         const scroller = document.querySelector('.settings-scroll');
         Object.defineProperties(scroller, { scrollHeight: { value: 2000 }, clientHeight: { value: 400 } });
         document.querySelectorAll('.settings-category > h2').forEach((heading, index) => {
@@ -9476,10 +9486,10 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.equal(settings().at(-1), 'agents');
         const beforeDisabled = sent.length;
         consent(false);
-        await act(async () => navigation[2].click());
+        await act(async () => byLabel('Skills').click());
         assert.equal(sent.length, beforeDisabled);
         consent(true);
-        await act(async () => navigation[5].click());
+        await act(async () => byLabel('Voice & audio').click());
         assert.equal(settings().at(-1), 'voice');
         for (const path of ['/settings', '/settings/notifications', '/settings/models', '/settings/voice', '/settings/memory', '/settings/computer-use', '/settings/privacy']) {
           window.history.replaceState(null, '', path);

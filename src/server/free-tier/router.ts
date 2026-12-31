@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+
+import { keyId, providerKey } from './keys.ts';
 import { freePlanBlocked } from './providers.ts';
 
 // Routing core for the free-tier gateway.
@@ -229,22 +231,19 @@ function noteBlockedModel(provider: FreeProvider): void {
 export function providerConfigured(provider: FreeProvider): boolean {
   // A development-only provider is off unless the process says it is a development one.
   if (provider.devOnly && process.env.MUTE_DEV_PROVIDERS !== '1') return false;
-  if (provider.keyEnv && !process.env[provider.keyEnv]?.trim()) return false;
+  if (provider.keyEnv && !providerKey(provider.name, provider.keyEnv)) return false;
   return (provider.needs ?? []).every((name) => Boolean(process.env[name]));
 }
 
 /** The keys a provider can use, one per entry in its key variable. */
 export function providerKeys(provider: FreeProvider): ProviderKey[] {
   if (!provider.keyEnv) return [{ id: 'keyless' }];
-  const raw = process.env[provider.keyEnv] ?? '';
+  const raw = providerKey(provider.name, provider.keyEnv) ?? '';
   return raw
     .split(',')
     .map((value) => value.trim())
     .filter(Boolean)
-    .map((secret) => ({
-      id: createHash('sha256').update(secret).digest('hex').slice(0, 8),
-      secret,
-    }));
+    .map((secret) => ({ id: keyId(secret), secret }));
 }
 
 export function keyState(

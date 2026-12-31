@@ -30,6 +30,14 @@ export interface LocalServer {
    * Ask the server to answer one token, the way the gateway will ask. Resolves only if it answered.
    * `/v1/models` proves the process is up; this is the only thing that proves it can run the model
    * on this machine, and it is what `ready` is allowed to mean.
+   *
+   * Never `/health`, and never the port being open. Measured 2026-12-31 on llama.cpp b13844 with a
+   * 1.5B q4 model: `/health` answered 200 while the weights were still loading, the request that
+   * followed came back in 7 ms with null choices, and only a poll of `/v1/models` until the alias
+   * was listed (3 s later) predicted the answer that then took 652 ms. A readiness signal that
+   * answers "the process is up" is the defect that has now appeared three times in this build - the
+   * app's local-model ready flag, the emulator gate and this one - so the rule is: ask the same
+   * question the caller will ask, and let the answer be the proof.
    */
   probe(timeoutMs?: number): Promise<void>;
   /** Called when the process ends on its own. `stop` is ours and does not call it. */
