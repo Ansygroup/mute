@@ -21,16 +21,14 @@ export class TurnCallCapExceeded extends Error {
     /** True when internal work, not the owner's answer, is what ran out. */
     readonly internal = false,
   ) {
+    // The owner did not ask for this call. Naming the model count here, or offering a key, tells
+    // them to fix something that was never their fault: the turn spent its own allowance on
+    // compaction before it could answer. Measured 2026-12-31: a keyless turn whose first call was a
+    // summariser told the owner "this turn made 2 model calls and the free tier allows 1", which is
+    // true and useless.
     super(
       internal
-        ? /*
-           * The owner did not ask for this call. Naming the model count here, or offering a key,
-           * tells them to fix something that was never their fault: the turn spent its own
-           * allowance on compaction before it could answer. Measured 2026-12-31: a keyless turn
-           * whose first call was a summariser told the owner "this turn made 2 model calls and the
-           * free tier allows 1", which is true and useless.
-           */
-          'The turn could not finish. Send the request again in a moment.'
+        ? 'The turn could not finish. Send the request again in a moment.'
         : workspaceFailure
           ? `The workspace failed first: ${workspaceFailure} That is why this turn could not finish, not the number of model calls. Nothing was answered. Restart Mute and send the request again.`
           : providerLimit
