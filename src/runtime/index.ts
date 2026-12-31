@@ -430,6 +430,8 @@ export function createAgentRuntime(dependencies: {
         tool: string;
         kind: PendingCall['kind'];
         target: string;
+        /* The arguments it would have run with, so an answer can be bound to them. */
+        args: Record<string, unknown>;
         reason: string;
         idempotencyKey: string;
       },
@@ -2172,6 +2174,7 @@ export function createAgentRuntime(dependencies: {
               tool: name,
               kind: kindOfTool(name),
               target,
+              args,
               reason: gate.reason,
               idempotencyKey: randomUUID(),
             })
