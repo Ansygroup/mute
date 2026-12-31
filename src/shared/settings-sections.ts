@@ -24,6 +24,20 @@ export const settingsSections = [
 ] as const;
 
 export type SettingsSectionId = (typeof settingsSections)[number]['id'];
+/**
+ * The rail's structure: five groups in the order a person looks for a thing, not the order the app
+ * happens to have grown them. The flat list above stays the source of truth for paths, the router
+ * and the link table; this only says how the rail is read. About is a foot line, not a group.
+ */
+export const settingsRailGroups = [
+  { id: 'machine', label: 'This computer', items: ['general', 'notifications', 'voice'] },
+  { id: 'answers', label: 'How Mute answers', items: ['models', 'rules'] },
+  { id: 'remembers', label: 'What it remembers', items: ['memory'] },
+  { id: 'reaches', label: 'What it can reach', items: ['connections'] },
+] as const;
+
+export const settingsRailFoot: readonly SettingsSectionId[] = ['about'];
+
 
 /**
  * The path a section's id stands for. The server sends the id when Mute opens its own settings

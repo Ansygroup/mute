@@ -1355,3 +1355,157 @@ html[data-surface='room'] .account-theme-scene b:first-child {
 html[data-surface='room'] .account-theme-scene.dark b:first-child {
   background: #4a3a94;
 }
+
+/* Every step of the sequence keeps the creature. The header's old mark was the previous
+   language, but hiding it left the step with a bare capsule: the header now carries the same
+   disc and the same name pill the welcome and the model step draw. */
+html[data-surface='room'] .ob-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  height: auto;
+  padding: 16px 24px 2px;
+}
+html[data-surface='room'] .ob-header .ob-brand {
+  visibility: visible;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  height: auto;
+  font-size: inherit;
+  letter-spacing: normal;
+}
+html[data-surface='room'] .ob-header .ob-brand > svg {
+  display: none;
+}
+html[data-surface='room'] .ob-header .ob-brand::before {
+  content: '';
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background:
+    url('/mute/plush.png') center / 78% no-repeat,
+    radial-gradient(circle at 50% 42%, #ffffff 0%, #f2f3f7 62%, #e2e4ec 100%);
+  box-shadow:
+    0 0 0 1.5px rgba(124, 92, 255, 0.85),
+    0 0 26px rgba(255, 255, 255, 0.2),
+    0 14px 30px -18px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+html[data-surface='room'] .ob-header .ob-brand > span {
+  padding: 3px 13px 4px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.045));
+  backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #f2f4f8;
+}
+html[data-surface='room'] .ob-header .ob-dots {
+  order: 2;
+}
+
+/* The chip's mark is drawn: a soft square that takes the violet and a tick when chosen. As a thin
+   empty circle it read as a native radio, which is exactly what it must not read as. */
+html[data-surface='room'] .ob-chip .ob-chip-mark {
+  width: 20px;
+  height: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 7px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.035));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 1px 2px rgba(0, 0, 0, 0.35);
+}
+html[data-surface='room'] .ob-chip:hover .ob-chip-mark {
+  border-color: rgba(163, 145, 255, 0.62);
+}
+html[data-surface='room'] .ob-chip[aria-pressed='true'] .ob-chip-mark {
+  border-color: transparent;
+  background: linear-gradient(180deg, #8f74ff, #5f3fe0);
+  box-shadow:
+    0 0 0 1px rgba(163, 145, 255, 0.55),
+    0 0 14px rgba(124, 92, 255, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+}
+
+/* The message row's avatar was the old waveform glyph. The creature is the mark now. */
+html[data-surface='room'] .ob-avatar {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background:
+    url('/mute/plush.png') center / 86% no-repeat,
+    radial-gradient(circle at 50% 42%, #ffffff 0%, #f2f3f7 62%, #e2e4ec 100%);
+  box-shadow:
+    0 0 0 1px rgba(124, 92, 255, 0.6),
+    0 0 12px rgba(255, 255, 255, 0.16);
+}
+html[data-surface='room'] .ob-avatar > svg {
+  display: none;
+}
+
+/* ---- The settings rail: an index, not a dump ----------------------------- */
+html[data-surface='room'] .settings-sidebar nav {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overflow-y: auto;
+  padding-bottom: 8px;
+}
+html[data-surface='room'] .settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+html[data-surface='room'] .settings-group-label {
+  margin: 0 0 6px;
+  padding: 0 12px;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: rgba(232, 236, 243, 0.4);
+}
+html[data-surface='room'] .settings-nav-item {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: rgba(232, 236, 243, 0.78);
+  font-size: 13.5px;
+  gap: 10px;
+}
+html[data-surface='room'] .settings-nav-item svg {
+  width: 17px;
+  height: 17px;
+  color: rgba(232, 236, 243, 0.55);
+}
+html[data-surface='room'] .settings-nav-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+}
+html[data-surface='room'] .settings-nav-item[aria-current='location'] {
+  border-color: rgba(124, 92, 255, 0.45);
+  background: linear-gradient(180deg, rgba(124, 92, 255, 0.3), rgba(124, 92, 255, 0.14));
+  box-shadow:
+    0 0 0 1px rgba(124, 92, 255, 0.22),
+    0 10px 24px -18px rgba(124, 92, 255, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+html[data-surface='room'] .settings-nav-item[aria-current='location'] svg {
+  color: #cbbcff;
+}
+html[data-surface='room'] .settings-group-foot {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
