@@ -106,7 +106,7 @@ test(
       );
 
     await tasks.execute(
-      { turnId: callerTurn, threadId: chat, sessionId: chat },
+      { turnId: callerTurn, threadId: chat },
       { action: 'reply', ids: [taskId] },
       message,
     );

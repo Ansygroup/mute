@@ -87,11 +87,9 @@ test(
        */
       async () => 'Pause the synthetic schedule?',
     );
-    await approvals.request(
-      { turnId: askTurn, threadId: chat, sessionId: chat },
-      'schedule_pause',
-      { id: randomUUID() },
-    );
+    await approvals.request({ turnId: askTurn, threadId: chat }, 'schedule_pause', {
+      id: randomUUID(),
+    });
     const card = (
       await db.pool.query<{ id: string; confirmation_message_id: string }>(
         'SELECT id,confirmation_message_id FROM approvals WHERE turn_id=$1 AND owner_id=$2',
@@ -162,11 +160,9 @@ test(
       "INSERT INTO messages(id,owner_id,role,text,thread_id,turn_id) VALUES($1,$2,'user','Pause the other schedule.',$3,$4)",
       [movedMessage, ownerId, chat, movedTurn],
     );
-    await approvals.request(
-      { turnId: movedTurn, threadId: chat, sessionId: chat },
-      'schedule_pause',
-      { id: randomUUID() },
-    );
+    await approvals.request({ turnId: movedTurn, threadId: chat }, 'schedule_pause', {
+      id: randomUUID(),
+    });
     const movedCard = (
       await db.pool.query<{ id: string; confirmation_message_id: string }>(
         'SELECT id,confirmation_message_id FROM approvals WHERE turn_id=$1 AND owner_id=$2',
