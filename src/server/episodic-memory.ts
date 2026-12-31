@@ -231,7 +231,12 @@ export function createEpisodicMemory(options: { pool: Pick<Pool, 'query'>; owner
       `SELECT u.id FROM turns u
        WHERE u.owner_id=$1
          AND (
-           (u.status IN ('succeeded','failed','cancelled','waiting')
+           -- A turn that gave up is recorded here like any other ending: this record answers
+           -- "what happened", not "is it done". Its job is to keep what was tried, and "I could
+           -- not do this" is the row an agent needs most - one that cannot recall it tries the
+           -- same thing again forever. A reader that skips a give-up to ask whether the work is
+           -- finished is right; this one is not asking that.
+           (u.status IN ('succeeded','failed','cancelled','waiting','gave_up')
              AND u.finished_at IS NOT NULL AND u.finished_at > now() - make_interval(hours => $2))
            -- A turn killed before it could finish never gets a finished_at. Ten minutes after
            -- it started, the next boot records what it asked and what it touched.
