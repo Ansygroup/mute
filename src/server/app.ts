@@ -23,6 +23,7 @@ import { z } from 'zod';
 import { createInitiativeCandidates } from './initiative-candidates.ts';
 import { createDefaultSweep } from './initiative-sweep.ts';
 import { pool } from './db.ts';
+import { resolveUncertainApproval } from './approvals.ts';
 import {
   accessOrigin,
   authToken,
@@ -87,10 +88,14 @@ import { registerAnalyticsRoutes, snapshotAnalytics, type CaptureAnalytics } fro
 import { messagePreview } from './message-preview.ts';
 import { validateRequestText } from './request-text.ts';
 import { createCardInteractions } from './card-interactions.ts';
+import { deliveryView } from '../shared/channel-delivery.ts';
+import { unverifiedClaimView } from '../shared/unverified-claim.ts';
 
 const messageFields = `m.id,m.role,m.text,CASE WHEN m.role='user' THEN m.display_text END AS "displayText",m.audio_caption AS "audioCaption",m.turn_id AS "turnId",m.created_at AS "createdAt",m.attachments,m.stream_id AS "streamId",m.reaction,m.assistant_reaction AS "assistantReaction",m.reply_to_message_id AS "replyToMessageId",m.suggestions,m.presentation,m.answer_choices AS "answerChoices",(${pendingAnswerChoicesSql}) AS "answerChoicesPending",
  (m.role='user' AND (m.approval_answer IS NOT NULL OR (m.question_answer IS NOT NULL AND m.text<>'' AND jsonb_array_length(m.attachments)=0))) AS "cardAnswer",
  (m.role='user' AND m.card_choice) AS "cardChoice",
+ (SELECT json_build_object('state',o.state,'reason',o.reason,'queuedMs',GREATEST(0,(extract(epoch FROM (now()-o.updated_at))*1000)::bigint)) FROM channel_outbox o WHERE o.message_id=m.id) AS "delivery",
+ (SELECT u.unverified_claim FROM turns u WHERE u.id=m.turn_id AND u.owner_id=m.owner_id) AS "unverifiedClaim",
  CASE WHEN m.role='assistant' AND m.answer_choices IS NOT NULL THEN (SELECT json_build_object('answer',a.question_answer,'text',a.text) FROM messages a
    WHERE a.reply_to_message_id=m.id AND a.owner_id=m.owner_id AND a.role='user' AND a.question_answer IS NOT NULL AND a.text<>'' AND jsonb_array_length(a.attachments)=0 ORDER BY a.created_at,a.id LIMIT 1) END AS "choiceAnswer",
  CASE WHEN m.role='assistant' THEN (SELECT json_build_object('id',ci.id,'status',ci.status,'selectedOptionIds',ci.selected_option_ids,'validUntil',ci.valid_until) FROM card_interactions ci
@@ -108,7 +113,7 @@ const messageFields = `m.id,m.role,m.text,CASE WHEN m.role='user' THEN m.display
      AND NOT EXISTS (SELECT 1 FROM approvals a JOIN chain c ON c.id IN (a.turn_id,a.execution_turn_id)
        WHERE a.owner_id=u.owner_id AND a.status IN ('confirmed','executing','uncertain','completed'))
  )) AS "retryable",
- CASE WHEN m.role='assistant' THEN (SELECT json_build_object('id',a.id,'status',a.status,'action',a.action,'title',a.title,'decline',a.decline,'cardQuestion',a.card_question,'args',a.args,'failure',CASE WHEN a.status IN ('expired','uncertain') AND jsonb_typeof(a.result->'error')='string' THEN a.result->>'error' END,'active',u.status IN ('running','waiting'),'executionActive',e.status IN ('queued','running','waiting')) FROM approvals a
+ CASE WHEN m.role='assistant' THEN (SELECT json_build_object('id',a.id,'status',a.status,'action',a.action,'title',a.title,'decline',a.decline,'cardQuestion',a.card_question,'args',a.args,'failure',CASE WHEN a.status IN ('expired','uncertain') AND jsonb_typeof(a.result->'error')='string' THEN a.result->>'error' END,'resolution',CASE WHEN a.status='resolved' THEN json_build_object('outcome',a.resolved_outcome,'at',a.resolved_at,'note',a.resolved_note) END,'active',u.status IN ('running','waiting'),'executionActive',e.status IN ('queued','running','waiting')) FROM approvals a
    JOIN turns u ON u.id=a.turn_id AND u.owner_id=a.owner_id LEFT JOIN turns e ON e.id=a.execution_turn_id AND e.owner_id=a.owner_id
    WHERE a.confirmation_message_id=m.id AND a.owner_id=m.owner_id LIMIT 1) END AS "approval",
  CASE WHEN m.role='assistant' AND (m.answer_choices IS NOT NULL OR EXISTS (SELECT 1 FROM approvals a WHERE a.confirmation_message_id=m.id AND a.owner_id=m.owner_id))
@@ -159,7 +164,8 @@ function approvalState(row: ApprovalRow): ApprovalState {
   if (row.status === 'confirmed') return row.executionActive ? 'working' : 'expired';
   if (row.status === 'executing') return row.executionActive ? 'working' : 'uncertain';
   if (row.status === 'completed') return 'done';
-  if (row.status === 'declined' || row.status === 'uncertain') return row.status;
+  if (row.status === 'declined' || row.status === 'uncertain' || row.status === 'resolved')
+    return row.status;
   return 'expired';
 }
 
@@ -196,6 +202,8 @@ type MessageRow = Omit<
   cardAnswer?: boolean | null;
   cardChoice?: boolean | null;
   retryable?: boolean | null;
+  delivery?: { state: string; reason: string | null; queuedMs?: number | null } | null;
+  unverifiedClaim?: string | null;
 };
 
 function messageView(row: MessageRow): Message {
@@ -212,6 +220,8 @@ function messageView(row: MessageRow): Message {
     cardAnswer,
     cardChoice,
     retryable,
+    delivery,
+    unverifiedClaim,
     work,
     ...message
   } = row;
@@ -222,6 +232,10 @@ function messageView(row: MessageRow): Message {
   const answered = choices?.success
     ? choiceAnswerView(choices.data.options, choiceAnswer)
     : undefined;
+  // A reply the owner's channel never received says so under the message itself; a reply that
+  // Arrived, or one that was replaced, has nothing to add.
+  const delivered = message.role === 'assistant' ? deliveryView(delivery) : undefined;
+  const claim = message.role === 'assistant' ? unverifiedClaimView(unverifiedClaim) : undefined;
   return {
     ...message,
     ...(message.role === 'user' && typeof displayText === 'string' ? { displayText } : {}),
@@ -260,6 +274,8 @@ function messageView(row: MessageRow): Message {
     ...(cardAnswer ? { cardAnswer: true as const } : {}),
     ...(cardChoice ? { cardChoice: true as const } : {}),
     ...(retryable ? { retryable: true } : {}),
+    ...(delivered ? { delivery: delivered } : {}),
+    ...(claim ? { unverifiedClaim: claim } : {}),
     ...(work ? { work } : {}),
     reactions: [
       ...(message.reaction ? [{ actor: 'user' as const, reaction: message.reaction }] : []),
@@ -549,6 +565,15 @@ export async function createApp(dependencies: AppDependencies = {}) {
   mountLiveTranscription(app, {
     speech: dependencies.speech,
     pushToTalk: dependencies.pushToTalk,
+    voiceInput: async () => {
+      const { rows } = await pool.query<{ enabled: boolean; onboarded: boolean }>(
+        `SELECT COALESCE((SELECT voice_input_enabled FROM preferences WHERE owner_id=$1), false) AS enabled,
+                COALESCE((SELECT onboarding_completed FROM account_settings WHERE owner_id=$1), false) AS onboarded`,
+        [ownerId],
+      );
+      if (!rows[0]?.onboarded) return 'setup';
+      return rows[0].enabled ? 'on' : 'off';
+    },
     translation: dependencies.translatorMode
       ? {
           translator: createTranslator({
@@ -930,6 +955,26 @@ export async function createApp(dependencies: AppDependencies = {}) {
     }, threadId);
   });
   const cardInteractions = createCardInteractions(pool, ownerId);
+  /*
+   * The owner checked an action Mute could not confirm. This records what he found; it grants
+   * nothing, and the next attempt at the same action still asks him again.
+   */
+  app.post('/api/approvals/:id/resolve', async (request, reply) => {
+    const { id } = z.object({ id: z.uuid() }).parse(request.params);
+    const { outcome, note } = z
+      .object({
+        outcome: z.enum(['ran', 'did_not_run']),
+        note: z.string().max(500).optional(),
+      })
+      .strict()
+      .parse(request.body);
+    const resolved = await resolveUncertainApproval({ pool, ownerId, id, outcome, note });
+    if (!resolved)
+      return reply.code(409).send({ error: 'That action is not waiting for you to check it.' });
+    refresh();
+    return { resolved: true };
+  });
+
   app.post('/api/interactions/:id/select', async (request, reply) => {
     const { id } = z.object({ id: z.uuid() }).parse(request.params);
     const { optionIds } = z

@@ -1,0 +1,89 @@
+name: first-run-local-model
+
+# The keyless road, observed where it can actually run.
+#
+# Mute's own model needs about 5 GB of memory before its preparing phase can begin, and every other
+# runner this repository uses reports cannot-run in under a second. ubuntu-latest is the only machine
+# here that can hold it, so this is the only place the road can be seen at all: the phases in order
+# with their timings, and a reply whose model id is Mute's own.
+#
+# It is a dispatch and nothing else. No push, no pull request, no schedule: it never runs unless a
+# person asks it to, so it cannot quietly spend minutes or fail on someone's branch. It carries no
+# secrets and no provider: if this job needs a key, it is not the keyless road and the run is
+# worthless.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  first-run-local-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # No provider and no key: the environment must be one a person gets from an empty install.
+      - name: Refuse to run with a provider in the environment
+        run: |
+          for name in LLM_PROVIDER OPENAI_API_KEY ANTHROPIC_API_KEY OPENAI_COMPATIBLE_BASE_URL OPENAI_COMPATIBLE_API_KEY; do
+            if [ -n "${!name:-}" ]; then echo "::error::$name is set; this job measures the keyless road"; exit 1; fi
+          done
+      - name: Start with the example environment and no provider
+        run: |
+          test -f .env || cp .env.example .env
+          sed -i -E '/^(LLM_PROVIDER|OPENAI_API_KEY|ANTHROPIC_API_KEY|OPENAI_COMPATIBLE_BASE_URL|OPENAI_COMPATIBLE_API_KEY|LLM_MODEL)=/d' .env
+      # The registry that serves this image has twice refused a pull with "Data limit exceeded",
+      # which turned healthy branches red. Load it from the cache when the cache has it and pull
+      # only on a miss; docker compose up reuses a local image instead of pulling it.
+      - name: Restore the Postgres image
+        uses: actions/cache@v4
+        with:
+          path: /tmp/postgres-17-alpine.tar
+          key: postgres-image-public.ecr.aws-docker-library-postgres-17-alpine
+      - name: Load the Postgres image, pulling only when the cache is empty
+        run: |
+          image=public.ecr.aws/docker/library/postgres:17-alpine
+          if [ -f /tmp/postgres-17-alpine.tar ]; then
+            docker load -i /tmp/postgres-17-alpine.tar
+          else
+            docker pull "$image"
+            docker save -o /tmp/postgres-17-alpine.tar "$image"
+          fi
+          docker image inspect "$image" >/dev/null
+      - name: Start Mute
+        run: |
+          nohup pnpm start > mute.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 240); do
+            grep -q 'is ready at' mute.log && break
+            kill -0 "$pid" 2>/dev/null || { echo "::error::pnpm start exited early"; sed -E 's/#access=[^[:space:]]+/#access=REDACTED/g' mute.log | tail -n 80; exit 1; }
+            sleep 5
+          done
+          grep -q 'is ready at' mute.log || { echo "::error::Mute did not report ready"; sed -E 's/#access=[^[:space:]]+/#access=REDACTED/g' mute.log | tail -n 80; exit 1; }
+      - name: Watch the model reach ready and answer
+        env:
+          FIRST_RUN_ORIGIN: http://127.0.0.1:4310
+          FIRST_RUN_LOG: mute.log
+          FIRST_RUN_OUT: first-run-local-model-evidence
+        run: |
+          CHROME_BIN="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROME_BIN" || { echo "::error::no Chrome on this runner"; exit 1; }
+          export CHROME_BIN
+          node scripts/first-run-local-model.mjs
+      - name: Keep the phases, the log and the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: first-run-local-model
+          path: |
+            first-run-local-model-evidence
+            mute.log
+          retention-days: 5
+          if-no-files-found: ignore

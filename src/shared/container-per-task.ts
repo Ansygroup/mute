@@ -194,6 +194,8 @@ export function taskContainerPlan(input: TaskContainerInput): TaskContainerPlan 
     'mute.created': String(input.now),
   };
   const environment: Record<string, string> = {
+    // Documentation, not the boundary: the boundary is the --network flag further down. Kept
+    // because a reader inside the task container benefits from seeing the limit it runs under.
     MUTE_SANDBOX_NETWORK: input.limits.network ? '1' : '0',
     HOME: taskHome,
     XDG_CONFIG_HOME: `${taskHome}/.config`,

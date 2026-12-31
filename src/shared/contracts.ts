@@ -1,10 +1,22 @@
+import type { ResolutionOutcome } from './approval-resolution.ts';
 import type { PinnedReplyLanguage } from './language';
 import type { Presentation } from './presentation';
 import type { TaskSuggestions } from './onboarding';
 import type { TrustBecause } from './trust';
 import type { AnswerChoices } from './answer-choices';
 import type { ModelIssue, ModelSelection, WorkKind } from './models';
-export type TurnStatus = 'queued' | 'running' | 'succeeded' | 'waiting' | 'failed' | 'cancelled';
+export type TurnStatus =
+  | 'queued'
+  | 'running'
+  | 'succeeded'
+  | 'waiting'
+  | 'failed'
+  | 'cancelled'
+  /* The turn ran to the end and its reply says it could not do the thing it was asked to do. It is
+     not 'succeeded': the owner opens the turns table to answer "did that work", and a give-up
+     answering yes is the defect this value exists to fix. It is not 'failed' either - nothing
+     broke, the turn ended and said so, and the reply is the thing to read. */
+  | 'gave_up';
 export interface Artifact {
   id: string;
   name: string;
@@ -51,13 +63,18 @@ export interface Message {
   cardAnswer?: true;
   cardChoice?: true;
   retryable?: boolean;
+  delivery?: { state: 'pending' | 'uncertain' | 'blocked'; note: string };
+  unverifiedClaim?: { claims: string[]; toolCalls?: number };
   work?: { kind: 'task' | 'schedule'; id: string; title: string; turnId?: string };
 }
-export type ApprovalState = 'pending' | 'working' | 'done' | 'declined' | 'expired' | 'uncertain';
+export type ApprovalState =
+  'pending' | 'working' | 'done' | 'declined' | 'expired' | 'uncertain' | 'resolved';
 export interface MessageApproval {
   id: string;
   state: ApprovalState;
   failure?: string;
+  /** What the owner found when he checked an action Mute could not confirm. */
+  resolution?: { outcome: ResolutionOutcome; at: string; note?: string };
   title: string;
   decline?: string;
   app: string;
@@ -266,6 +283,13 @@ export interface Configuration {
   provider: string;
   model: string;
   llmReady: boolean;
+  /**
+   * Whether the owner has a model connection of their own, which is a narrower question than
+   * `llmReady`: that one also answers yes for a local road that has not given up, so a keyless
+   * machine with nothing installed reports ready and then cannot answer a word. Absent on a client
+   * built before this field existed, where the first screen falls back to `llmReady` alone.
+   */
+  providerConfigured?: boolean;
   modelReconnect: boolean;
   modelChecking?: boolean;
   modelIssue?: ModelIssue;
@@ -433,6 +457,8 @@ export interface Preferences {
   quietEnd: string;
   proactivePaused: boolean;
   localFilesEnabled: boolean;
+  /** Voice input is off until the owner turns it on in voice settings. */
+  voiceInputEnabled: boolean;
 }
 export type ChannelProvider = 'telegram' | 'whatsapp';
 export interface ChannelLinkStatus {

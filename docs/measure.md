@@ -50,6 +50,8 @@ The Verdict column carries one of seven words and nothing else: `pass`, `fail`, 
 
 Every row is one live-turn run against a real provider, measured from the send to the painted reply. A run with no real reply is recorded as one, so the count beside the time cannot be read as a pass.
 
+`First reply` is the first read of the page that showed the answer in a painted bubble, resolved to one poll (100 ms). `Settled` is the first read at which that bubble had been unchanged for a second. Both come from the first turn of the run and both are defined in `scripts/lib/reply-marks.mjs`. Rows before 2026-12-29 measured `Settled` as three consecutive painted reads and ignored whether the text was still arriving, which put it about 200 ms after `First reply`; those rows are not comparable with the ones after it.
+
 | When (UTC)        | main     | Provider | Model            | First reply | Settled  | Replies that answered |
 | ----------------- | -------- | -------- | ---------------- | ----------- | -------- | --------------------- |
 | 2026-12-21T11:46Z | 2ffb8cc1 | google   | gemini-2.5-flash | 1936 ms     | 2138 ms  | 3 of 3                |
@@ -183,7 +185,7 @@ Windows works: the WSL install path is still unproven, for the reason in the nex
 
 ## What this check cannot answer
 
-The job proves the installed build on a clean Windows runner: the window opens, the engine and its database come up, the 3 GB runtime is fetched and joined, the app takes a key, offers a model, and answers a first message. It does not prove the surfaces that need WSL.
+The job proves the installed build on a clean Windows runner: the window opens, the engine and its database come up, the 2.04 GB runtime is fetched and joined, the app takes a key, offers a model, and answers a first message. It does not prove the surfaces that need WSL.
 
 This job never installs WSL. `desktop/runtime/windows.mjs` runs `wsl.exe --install` through `Start-Process -Verb RunAs`, which raises an elevation prompt, and Windows needs a restart before WSL can start (`desktop/main/main.mjs` tells the person to restart their PC). A job has nobody to answer the prompt and it dies with the runner, so the install path cannot be exercised here at all. The GitHub Windows image ships WSL already enabled, which is why the app never asked for it in run 50977195737; the "Record the WSL state of this runner" step writes what the runner really has into the artifact, so a later run cannot be read as proof of the install path. The 2026-12-23 artifact records what that state is: `wsl --list --verbose` says no installed distributions, both features read Enabled, and the runtime still prepared. The case that stays untested is a machine where the WSL feature itself is off, which is the one that needs `wsl.exe --install` through an elevation prompt and a restart.
 

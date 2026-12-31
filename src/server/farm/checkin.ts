@@ -9,10 +9,11 @@ import type { FarmStore } from './store.ts';
  * already knows how to stop on mid-turn. The ceiling therefore holds even when nothing is watching.
  */
 export async function farmCheckIn(
-  store: Pick<FarmStore, 'read' | 'spentUsd'>,
+  store: Pick<FarmStore, 'read' | 'spend'>,
   runId: string,
-): Promise<{ budgetUsd: number; spentUsd: number } | undefined> {
+): Promise<{ budgetUsd: number; spentUsd: number; unpriced: number } | undefined> {
   const run = await store.read(runId);
   if (!run) return undefined;
-  return { budgetUsd: run.budgetUsd, spentUsd: await store.spentUsd(runId) };
+  const spend = await store.spend(runId);
+  return { budgetUsd: run.budgetUsd, spentUsd: spend.spentUsd, unpriced: spend.unpricedCalls };
 }

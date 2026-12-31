@@ -46,11 +46,16 @@ describe('the status the button reads', () => {
     const ready = await serve(speech(['hello']));
     const bare = await serve(undefined);
     try {
+      // Two answers, not one: whether a hold would do anything, and which of the reasons it would
+      // not. A build with the consent gate on and a provider behind it says ready.
       assert.deepEqual(await (await fetch(`${ready.base}/api/transcription/status`)).json(), {
         enabled: true,
+        voice: 'ready',
       });
+      // The same gate on, nothing to transcribe with: on, and unavailable rather than off.
       assert.deepEqual(await (await fetch(`${bare.base}/api/transcription/status`)).json(), {
         enabled: false,
+        voice: 'unavailable',
       });
     } finally {
       await ready.app.close();
@@ -168,7 +173,7 @@ describe('live transcription route', () => {
       // An answer, not a 404: the bar reads a missing answer as a build that cannot hear,
       // and it must not have to guess which one it is looking at.
       assert.equal(status.statusCode, 200);
-      assert.deepEqual(status.json(), { enabled: false });
+      assert.deepEqual(status.json(), { enabled: false, voice: 'unavailable' });
       // Nothing to send to, so no session is opened for a build that cannot hear.
       assert.equal(
         (await app.inject({ method: 'POST', url: '/api/transcription/sessions' })).statusCode,

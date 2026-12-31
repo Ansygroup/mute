@@ -1,4 +1,6 @@
 ---
+name: self-improve
+description: Improve Mute from what the repository already learned. Use when a defect, a red check or a repeated mistake should become a rule, a test or a skill instead of a one-off fix.
 id: self-improve
 type: skill
 aliases: [تحسين ذاتي]

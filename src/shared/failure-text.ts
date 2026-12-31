@@ -134,3 +134,71 @@ export function busyLogLine(
     )
     .join('; ');
 }
+
+/**
+ * The sentence the owner reads when the clock, not the work, ended the turn. It states the limit
+ * the code runs with rather than a number of its own: the caller passes the wall clock it actually
+ * enforces, so the sentence and the limit cannot drift apart.
+ */
+export function runtimeLimitText(limitMs: number): string {
+  const minutes = Math.max(1, Math.round(limitMs / 60_000));
+  return `This turn reached its ${minutes}-minute runtime limit and was stopped.`;
+}
+
+/**
+ * What a stop reason recorded on the row says to the owner, or undefined when the row carries no
+ * reason this code knows. The lease sweep settles a turn whose body never noticed the abort, and
+ * this is how it says why that turn stopped instead of calling every one of them interrupted.
+ */
+export function stopReasonText(
+  stopReason: string | null | undefined,
+  limitMs: number,
+): string | undefined {
+  return stopReason === 'runtime_limit' ? runtimeLimitText(limitMs) : undefined;
+}
+
+/**
+ * The same fact for a scheduled run's notice, where the person reads about the run in the third
+ * person. It is built from the same limit for the same reason: a notice that states a different
+ * number from the row is two stories about one event.
+ */
+export function runtimeLimitNotice(limitMs: number): string {
+  const minutes = Math.max(1, Math.round(limitMs / 60_000));
+  return `It reached its ${minutes}-minute runtime limit and was stopped.`;
+}
+
+/**
+ * What the notice says about a run whose row recorded a reason, or undefined when the row recorded
+ * none. A run the clock stopped is not one that stopped partway because Mute was closed, and the
+ * notice is the one place a scheduled run talks to the person, so it is chosen from the reason the
+ * row carries rather than from the path that settled it.
+ */
+export function stopNoticeReason(
+  stopReason: string | null | undefined,
+  limitMs: number,
+): string | undefined {
+  return stopReason === 'runtime_limit' ? runtimeLimitNotice(limitMs) : undefined;
+}
+
+/**
+ * What an interrupted turn says about the action it may have taken outside Mute.
+ *
+ * Three states, because a boolean could not tell them apart and the middle one is where the old
+ * sentence lied: an approval the owner resolved as run reached the reassuring form and told them
+ * nothing had been sent. `ran` names what ran and what came back, and says plainly when no result
+ * was recorded, because a sentence that needs a note to exist is wrong exactly when it is missing.
+ */
+export type OutsideAction = 'none' | 'ran' | 'unknown';
+export type OutsideDone = { action?: string; outcome?: string | null; note?: string | null };
+
+export function interruptedOutside(action: OutsideAction, done?: OutsideDone | null) {
+  if (action === 'ran') {
+    const what = done?.action ? `${done.action} ran` : 'An action ran';
+    return done?.note
+      ? `${what} outside Mute before this stopped: ${done.note}. Check it before you ask me to continue.`
+      : `${what} outside Mute before this stopped, and I do not have what it returned. Check it before you ask me to continue.`;
+  }
+  if (action === 'unknown')
+    return 'Something I started outside Mute may not have finished, so check it before you ask me to continue.';
+  return 'Nothing was sent, submitted or deleted since your last message. Reply to continue.';
+}

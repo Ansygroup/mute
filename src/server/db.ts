@@ -3,6 +3,7 @@ import pg from 'pg';
 import { databaseUrl, ownerId } from './config.ts';
 import { episodesSchema } from './episodic-memory.ts';
 import { locksTable } from './locks.ts';
+import { channelSchemaSql } from './channel-schema.ts';
 import { preferencesTableSql, preferencesUpgradeSql } from './schema.ts';
 import { transaction } from './transaction.ts';
 
@@ -96,6 +97,11 @@ export async function initializeDatabase() {
     -- Why a turn stopped when it was not a provider failure and not the owner's work: the
     -- same call failing in a row is 'circles'. The sentence the owner reads is in error.
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS stop_cause text;
+    -- Why something other than the turn's own work stopped it, written by whatever knew at the
+    -- moment it stopped the turn: 'runtime_limit' when the wall clock fired. The lease sweep reads
+    -- this rather than inferring a reason from an expired lease, which is how a turn the clock
+    -- stopped came to be recorded as interrupted. Null when the turn ended on its own.
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS stop_reason text;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS outside_action_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS lease_expires_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS fence_token integer NOT NULL DEFAULT 0;
@@ -230,7 +236,11 @@ export async function initializeDatabase() {
       ADD COLUMN IF NOT EXISTS initiative_id uuid,
       ADD COLUMN IF NOT EXISTS expires_at timestamptz,
       ADD COLUMN IF NOT EXISTS args_digest text,
-      ADD COLUMN IF NOT EXISTS consumed_at timestamptz;
+      ADD COLUMN IF NOT EXISTS consumed_at timestamptz,
+      -- What the owner found when he checked an action whose outcome Mute could not confirm.
+      ADD COLUMN IF NOT EXISTS resolved_at timestamptz,
+      ADD COLUMN IF NOT EXISTS resolved_outcome text,
+      ADD COLUMN IF NOT EXISTS resolved_note text;
     CREATE INDEX IF NOT EXISTS approvals_turn ON approvals(turn_id);
     CREATE INDEX IF NOT EXISTS approvals_execution_turn ON approvals(execution_turn_id);
     CREATE INDEX IF NOT EXISTS approvals_confirmation_message ON approvals(confirmation_message_id);
@@ -297,6 +307,7 @@ export async function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS messages_turn_time ON messages(turn_id,created_at);
     CREATE INDEX IF NOT EXISTS messages_attachments ON messages USING gin (attachments jsonb_path_ops);
     CREATE INDEX IF NOT EXISTS messages_text_search ON messages USING gin (to_tsvector('english',text));
+    ${channelSchemaSql}
   `);
   await pool.query(
     `UPDATE turns SET status='cancelled',finished_at=now()

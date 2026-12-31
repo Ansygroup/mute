@@ -13,13 +13,20 @@ import {
 import { flushSync } from 'react-dom';
 import {
   ArrowDown,
+  Camera,
   Check,
   CornerUpLeft,
   LoaderCircle,
   MessageSquareText,
   Mic,
+  Paperclip,
+  Plus,
   Repeat,
 } from '../components/icons';
+import { ConsentSheet } from '../components/consent-sheet';
+import { MuteBack, MuteCamera, MuteMenu, MuteMic, MutePlus } from '../design/mute-icons';
+import { MenuPage } from '../design/menu-page';
+import { BrowserPanel } from '../design/browser-panel';
 import { TraceDrawer } from '../components/trace-drawer';
 import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
 import type {
@@ -38,6 +45,7 @@ import { describeModelFailure } from '../../shared/model-quota';
 import { blockedSendNotice } from '../../shared/composer-notice';
 import { modelNotice, modelSetupCard } from '../../shared/model-notice';
 import { heldTurnOf } from '../../shared/model-hold';
+import { createPressGate, sendGate } from '../../shared/send-gate';
 import type { ModelsResponse } from '../../shared/models';
 import { appPages } from '../../shared/app-links';
 import { choiceAnswerText, type QuestionAnswer } from '../../shared/answer-choices';
@@ -59,7 +67,7 @@ import { Button, Notice } from '../components/ui';
 import type { ModelSelection } from '../../shared/models';
 import { desktopSettingsAvailable } from '../lib/desktop';
 import { usePageData } from '../hooks/use-page-data';
-import { api, apiResponse, ApiError, errorMessage, post } from '../lib/api';
+import { api, apiResponse, ApiError, errorMessage, post, resolveApproval } from '../lib/api';
 import { analyticsForCurrentSession, captureAnalytics } from '../lib/analytics';
 import {
   collapseScreenshotMessages,
@@ -75,6 +83,7 @@ import { TaskChip, TaskLine } from '../components/task-stack';
 import { RequestPanel, RequestPeek } from '../components/request-panel';
 import { WorkPanel } from '../components/work-panel';
 import { recordingSource } from '../lib/recording';
+import { voiceCannotHear } from '../lib/push-to-talk';
 import { money } from '../lib/money';
 import type { ImagePreview } from '../components/attachment-images';
 import { reuseFile } from '../components/file-actions';
@@ -430,7 +439,9 @@ export function Chat({
   const { data: connections } = usePageData<Connection[]>('/api/apps');
   // The same read the frame's voice bar makes, so the page and the bar cannot disagree about
   // whether this build can hear: one fact, one endpoint.
-  const { data: hearing } = usePageData<{ enabled?: boolean }>('/api/transcription/status');
+  const { data: hearing } = usePageData<{ enabled?: boolean; voice?: string }>(
+    '/api/transcription/status',
+  );
   // The same read the models page makes, because `/api/models` owns this fact: the app state's
   // `configuration` does not carry it, and a copy of the shape on the chat side would drift from the
   // server's the first time a phase is added.
@@ -444,7 +455,8 @@ export function Chat({
   const settingUp =
     localModel?.phase === 'waiting' ||
     localModel?.phase === 'downloading' ||
-    localModel?.phase === 'starting';
+    localModel?.phase === 'starting' ||
+    localModel?.phase === 'loading';
   const heldTurn = settingUp ? heldTurnOf(state.turns) : undefined;
   const heldLine = heldTurn
     ? localModel?.message ||
@@ -454,6 +466,15 @@ export function Chat({
   const { data: trust, refresh: refreshTrust } = usePageData<TrustView>('/api/trust');
   const trustRefreshKey = state.turns.map((turn) => `${turn.id}:${turn.status}`).join(',');
   const spendingPaused = trust?.limit?.reached === true;
+  /* The first screen's question is whether anything can answer, and `llmReady` alone does not answer
+     it: the server reports ready for a local road that has not given up (`turnCanStart` counts
+     `not-installed` as carrying), so a keyless machine with nothing installed says it is ready and
+     then cannot answer a word. The card is drawn only when the state says there is no provider and
+     no ready local model, and it says what is missing with the one link that fixes it. An absent
+     `providerConfigured` is not read as "no provider": a state that does not say so keeps the
+     screen it had, so the only machines that change are the ones the server has told us about. */
+  const answerable =
+    state.configuration.providerConfigured !== false || localModel?.phase === 'ready';
   /* The card is the only thing on a first screen with no model, so it has to be true: while Mute is
      setting up its own model there is nothing to choose and no key to add, and asking for one would
      send someone to fix a problem they do not have. */
@@ -468,6 +489,9 @@ export function Chat({
       <BrandMark />
       <h2>{setupCard.title}</h2>
       {setupCard.action && <p className="welcome-note">{freeEndpointNote}</p>}
+      {setupCard.action && setupCard.note && (
+        <p className="welcome-note model-reason">{setupCard.note}</p>
+      )}
       {!setupCard.action && setupCard.note && <p className="welcome-note">{setupCard.note}</p>}
       {setupCard.action && (
         <div className="model-setup-actions">
@@ -504,6 +528,10 @@ export function Chat({
     setReplyNotice('');
   }
   const [sending, setSending] = useState(false);
+  // One press at a time, held from the moment the composer's send lands until it sends or refuses.
+  // `sending` cannot do this job: it is not set until the message is on screen, which is after a
+  // greeting or a restart has been waited for.
+  const pressOnce = useRef(createPressGate()).current;
   const [error, setError] = useState('');
   const [recovering, setRecovering] = useState(false);
   const [recovered, setRecovered] = useState<string>();
@@ -534,9 +562,10 @@ export function Chat({
      bar is open from the start - including on a conversation that already has a message in it,
      which is exactly the first run that produced a failure card. An explicit no only: a read that
      has not landed, or one without the field, changes nothing. */
+  const cannotHear = voiceCannotHear(hearing);
   useEffect(() => {
-    if (hearing?.enabled === false) setComposerOpen(true);
-  }, [hearing]);
+    if (cannotHear) setComposerOpen(true);
+  }, [cannotHear]);
   const firstArrival = useRef(true);
   useEffect(() => {
     if (!composerOpen) return;
@@ -900,7 +929,9 @@ export function Chat({
     if (!firstArrival.current || allMessages.length || working) return;
     if (!state.configuration.llmReady) return;
     firstArrival.current = false;
-    setComposerOpen(true);
+    /* The resting composer already shows a field, so an empty thread keeps his shape instead
+       of opening the app's own bar over it. */
+    void setComposerOpen;
     window.setTimeout(() => composer.current?.focus(), 0);
   }, [allMessages.length, working, state.configuration.llmReady]);
   const lastMessage = allMessages.at(-1);
@@ -1051,11 +1082,19 @@ export function Chat({
   const [welcoming, setWelcoming] = useState(
     () => allMessages.length === 0 && !working && state.configuration.llmReady,
   );
+  /* The greeting, as something a send can wait on. It ends by itself in a moment, so it is a wait
+     rather than a reason to refuse: a message typed while it runs goes when it clears, and nobody is
+     told to configure a model that is already answering. */
+  const greeting = useRef<Promise<void>>(Promise.resolve());
+  /* A restart, as something a send can wait on. `restart-context` marks the thread and returns: it
+     does not replace it, so a message typed while it runs is held and goes into the same thread
+     afterwards, which is where the person meant it to go. */
+  const restart = useRef<Promise<void>>(Promise.resolve());
   useEffect(() => {
     if (!welcoming) return;
-    void post('/api/account/welcome', {})
+    greeting.current = post('/api/account/welcome', {})
       .then(() => refresh())
-      .catch((cause) => setError(errorMessage(cause)))
+      .catch((cause: Error) => setError(errorMessage(cause)))
       .finally(() => setWelcoming(false));
   }, []);
   const lastUserText =
@@ -1198,24 +1237,6 @@ export function Chat({
         (message) => message.role === 'assistant' && Date.parse(message.createdAt) > away.since,
       ).length
     : 0;
-  useLayoutEffect(() => {
-    const element = scroll.current;
-    const page = element?.parentElement;
-    if (!element || !page) return;
-    const update = () =>
-      page.style.setProperty(
-        '--chat-scrollbar-width',
-        `${Math.max(0, element.offsetWidth - element.clientWidth)}px`,
-      );
-    update();
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
-    observer?.observe(element);
-    window.addEventListener('resize', update);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', update);
-    };
-  }, [visible]);
   useLayoutEffect(() => {
     const anchor = historyAnchor.current;
     const element = scroll.current;
@@ -1523,7 +1544,15 @@ export function Chat({
     displayText?: string,
     approvalAnswer?: { approvalId: string; approved: boolean },
   ): Promise<ComposerSendResult & { error?: string; questionUnavailable?: true }> {
-    if (welcoming) return { sent: false, restoreText: true };
+    if (welcoming) await greeting.current;
+    // The restart is a wait too: the thread is marked, not replaced, so the message goes into the
+    // same conversation once it is done. If the thread did move, the words go back to the box rather
+    // than into a conversation the person is no longer looking at.
+    if (recovering) {
+      const threadAtPress = threadId;
+      await restart.current;
+      if (threadRef.current !== threadAtPress) return { sent: false, restoreText: true };
+    }
     if (value.trim().toLowerCase() === '/clear' && (attachments.length || recording)) {
       setError('Send /clear as a text message without attachments or a recording.');
       return { sent: false, restoreText: true, restoreRecording: true };
@@ -2428,6 +2457,29 @@ export function Chat({
       if (threadRef.current === stoppedThread) setStopping(false);
     }
   }
+  // The avatar is the chat's presence: it shows what Mute is doing. The sheet has
+  // idle / listening / working / speaking as states of MOTION, not four faces, so
+  // the word beside it carries the state and the sprite carries the presence.
+  const runningTurn = state.turns.some(
+    (turn) => turn.status === 'running' || turn.status === 'queued',
+  );
+  const doing = live[0]?.doing;
+  /* One face, four states, read off what the app is already doing: a turn on a tool is working,
+     a turn thinking is working and says so, a task that wants the person is waiting, and rest is
+     idle. Listening and speaking need the recorder and the voice player, which live inside the
+     composer and the message list, so those two are not wired yet. */
+  const needsYou = Boolean(state.tasks?.some((task) => task.status === 'needs_you'));
+  const muteState = needsYou
+    ? { sprite: 'waiting', word: 'Waiting for you' }
+    : !runningTurn
+      ? { sprite: 'idle', word: 'Ready' }
+      : doing === 'tool'
+        ? { sprite: 'working', word: 'Working' }
+        : { sprite: 'working', word: 'Thinking' };
+  const muteStep = live[0]?.step ?? live[0]?.title ?? '';
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [browserOpen, setBrowserOpen] = useState(false);
+
   return (
     <PrivateEntryWorkspace key={`${ownerId}.${threadId}`} active={visible}>
       <ArtifactWorkspace
@@ -2436,6 +2488,40 @@ export function Chat({
         aside={tracing && <TraceDrawer changed={state.turns} onClose={() => toggleTrace(false)} />}
       >
         <h1 className="sr-only">Chat</h1>
+        <ConsentSheet />
+        <header className="mute-head">
+          <button
+            type="button"
+            className="mute-head-control mute-head-back"
+            aria-label="Back"
+            onClick={() => window.history.back()}
+          >
+            <MuteBack size={20} />
+          </button>
+          <div className="mute-head-id">
+            <span className="mute-face">
+              <img src="/mute/face.png" alt="" />
+              <span className="mute-presence" aria-hidden="true" />
+            </span>
+            <span className="mute-head-name">Mute</span>
+            <span className="mute-head-word">{muteState.word}</span>
+          </div>
+          <button
+            type="button"
+            className="mute-head-control mute-head-menu"
+            aria-label="Menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(true)}
+          >
+            <MuteMenu size={20} />
+          </button>
+        </header>
+        <MenuPage
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          onOpenBrowser={() => setBrowserOpen(true)}
+        />
+        <BrowserPanel open={browserOpen} onClose={() => setBrowserOpen(false)} />
         <button
           type="button"
           className="work-toggle"
@@ -2563,11 +2649,10 @@ export function Chat({
                 ) : null}
               </div>
             )}
-            {visibleMessages.length === 0 &&
-              !welcoming &&
-              !working &&
-              !sending &&
-              (state.configuration.llmReady ? <Welcome /> : modelSetup)}
+            {/* His approved screens carry no welcome surface: an empty thread stays empty.
+                The one exception is a machine with nothing that can answer: there the card is not
+                decoration, it is the reason the screen is blank, and without it a first run cannot
+                tell "not set up" from "broken". */}
             <div
               className="messages"
               role="log"
@@ -2575,6 +2660,7 @@ export function Chat({
               aria-live="polite"
               aria-relevant="additions"
             >
+              {visibleMessages.length === 0 && !answerable ? modelSetup : null}
               {visibleMessages.map((message, index) => (
                 <Fragment key={message.streamId ?? message.id}>
                   {(!index ||
@@ -2759,6 +2845,15 @@ export function Chat({
                               if (result.questionUnavailable) return 'unavailable';
                               if (!result.sent && result.error) throw new Error(result.error);
                               return result.sent;
+                            }
+                          : undefined
+                      }
+                      onResolve={
+                        message.approval
+                          ? async (outcome) => {
+                              const result = await resolveApproval(message.approval!.id, outcome);
+                              if (result.resolved) await refresh();
+                              return result.resolved;
                             }
                           : undefined
                       }
@@ -2951,24 +3046,25 @@ export function Chat({
                   disabled={!connected || sending || Boolean(chatWork) || recovering}
                   onClick={async () => {
                     const expectedThread = threadId;
+                    const turnId = state.chatRecovery!.turnId;
                     setRecovering(true);
                     setError('');
-                    try {
-                      await post('/api/conversation/restart-context', {
-                        threadId,
-                        turnId: state.chatRecovery!.turnId,
-                      });
-                      await refresh();
-                      if (threadRef.current === expectedThread) {
-                        setReplyTo(null);
-                        setReplyNotice('Chat restarted. Send your request again.');
-                        composer.current?.focus();
+                    restart.current = (async () => {
+                      try {
+                        await post('/api/conversation/restart-context', { threadId, turnId });
+                        await refresh();
+                        if (threadRef.current === expectedThread) {
+                          setReplyTo(null);
+                          setReplyNotice('Chat restarted. Send your request again.');
+                          composer.current?.focus();
+                        }
+                      } catch (cause) {
+                        if (threadRef.current === expectedThread) setError(errorMessage(cause));
+                      } finally {
+                        setRecovering(false);
                       }
-                    } catch (cause) {
-                      if (threadRef.current === expectedThread) setError(errorMessage(cause));
-                    } finally {
-                      setRecovering(false);
-                    }
+                    })();
+                    await restart.current;
                   }}
                 >
                   {recovering ? 'Restarting…' : 'Restart chat'}
@@ -3051,6 +3147,11 @@ export function Chat({
               ready: state.configuration.llmReady,
             });
             if (!notice) return null;
+            // The setup card carries the reason when the machine cannot run the model, so the
+            // same sentence does not appear twice on one screen in two different shapes. The card
+            // is drawn only on an empty conversation, so with messages there is nothing else to
+            // say the model cannot run and this notice has to stay.
+            if (localModel?.phase === 'cannot-run' && visibleMessages.length === 0) return null;
             return (
               <Notice kind="info">
                 {notice.text}
@@ -3075,18 +3176,59 @@ export function Chat({
             }}
           >
             {!composerOpen && (
+              /* At rest the composer is the same bar as the open one, saying what it is for, with
+                 the circle inside it. A circle alone on the floor read as a control that had come
+                 loose from a field, and an empty surface above it read as a broken one. */
               <div className="composer-resting">
-                <button
-                  type="button"
-                  className="composer-circle"
-                  aria-label={canHear ? 'Talk to Mute' : 'Message Mute'}
-                  onClick={() => setComposerOpen(true)}
-                >
-                  {canHear ? (
-                    <Mic size={22} aria-hidden="true" />
-                  ) : (
-                    <MessageSquareText size={22} aria-hidden="true" />
-                  )}
+                {/* His order, as his screen draws it left to right: plus, field,
+                    camera, then the navy mic. */}
+                <div className="composer-resting-bar">
+                  <button
+                    type="button"
+                    className="composer-circle composer-add"
+                    aria-label="Add to your message"
+                    onClick={() => setComposerOpen(true)}
+                  >
+                    <MutePlus size={20} />
+                  </button>
+                  <button
+                    type="button"
+                    className="composer-resting-field"
+                    onClick={() => setComposerOpen(true)}
+                  >
+                    <span className="composer-resting-placeholder">Talk or type</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="composer-circle composer-attach"
+                    aria-label="Attach files"
+                    onClick={() => setComposerOpen(true)}
+                  >
+                    <MuteCamera size={20} />
+                  </button>
+                  <button
+                    type="button"
+                    className="composer-circle composer-send"
+                    aria-label={canHear ? 'Talk to Mute' : 'Message Mute'}
+                    onClick={() => setComposerOpen(true)}
+                  >
+                    {canHear ? (
+                      <MuteMic size={20} />
+                    ) : (
+                      <MessageSquareText size={20} aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
+            {runningTurn && (
+              <div className="mute-strip" role="status">
+                <span className="mute-dot" aria-hidden="true" />
+                <span className="mute-what">{muteState.word}</span>
+                <span>{muteStep}</span>
+                <span className="spacer" />
+                <button type="button" className="mute-stop" onClick={() => void stop()}>
+                  وقّف
                 </button>
               </div>
             )}
@@ -3101,12 +3243,22 @@ export function Chat({
                   restoreReply={(saved) => {
                     if (!saved || !hiddenMessageIds.current.has(saved.id)) setReplyTo(saved);
                   }}
+                  /* `modelReady` reads `answerable` and `ready` keeps `llmReady`, because the two
+                     questions are different. `llmReady` answers yes for a keyless install whose local
+                     road is still coming (turnCanStart counts not-installed as carrying), so it cannot
+                     say whether a recorder would have anything to hand the words to - `answerable` can,
+                     and it chooses the control. Whether a message may go is the gate's question, and
+                     `answerable` is false on a keyless machine whose local road is absent, which is
+                     exactly the machine that may still send and hold. */
                   ready={
-                    (state.configuration.llmReady || text.trim().toLowerCase() === '/clear') &&
-                    !welcoming &&
-                    !recovering
+                    sendGate({
+                      llmReady: state.configuration.llmReady,
+                      clear: text.trim().toLowerCase() === '/clear',
+                      welcoming,
+                      recovering,
+                    }) !== 'refuse'
                   }
-                  modelReady={state.configuration.llmReady}
+                  modelReady={answerable}
                   busy={connected && working}
                   onBlockedSend={() =>
                     setBlockedSend(blockedSendNotice({ ready: false, hasText: true }))
@@ -3129,7 +3281,31 @@ export function Chat({
                     setReplyTo(null);
                   }}
                   onSend={(value, attachments, recording, displayText) =>
-                    send(value, attachments, replyTo, undefined, recording, undefined, displayText)
+                    /*
+                     * Two presses during a greeting used to be two waits and two sends: the gate
+                     * allows a wait, and nothing held the press while it waited. The guard holds
+                     * it, and `sending` goes up here so the person sees the wait instead of a
+                     * button that looks live and does nothing.
+                     */
+                    pressOnce(
+                      async () => {
+                        setSending(true);
+                        try {
+                          return await send(
+                            value,
+                            attachments,
+                            replyTo,
+                            undefined,
+                            recording,
+                            undefined,
+                            displayText,
+                          );
+                        } finally {
+                          setSending(false);
+                        }
+                      },
+                      { sent: false, restoreText: true },
+                    )
                   }
                   onStop={
                     working ||
@@ -3149,11 +3325,9 @@ export function Chat({
               {blockedSend}
             </p>
           )}
-          {!state.configuration.llmReady &&
-            !working &&
-            !sending &&
-            visibleMessages.length > 0 &&
-            modelSetup}
+          {/* The setup card is the state of an empty conversation, not of an unset model. Under a
+              conversation it read as the app asking the person to start over. With messages and no
+              model, the composer's own blocked-send line says what is missing. */}
         </div>
       </ArtifactWorkspace>
     </PrivateEntryWorkspace>

@@ -36,7 +36,12 @@
 # processes when a command returns, so there is no server to leave running between calls.
 set -uo pipefail
 
-cd "$(dirname "$0")/.."
+# Without this, a failed cd runs every check in whatever directory the caller
+# happened to be in and reports on the wrong tree.
+cd "$(dirname "$0")/.." || {
+  echo "sandbox-check: cannot find the repository root from $0" >&2
+  exit 2
+}
 
 WITH_DB=0
 SUITE=0
@@ -71,6 +76,18 @@ while [ $# -gt 0 ]; do
     *) FILES+=("$1"); shift ;;
   esac
 done
+
+# Options that only mean something with --suite used to be accepted and
+# silently ignored without it, and named files were silently ignored with it.
+# An option that does nothing is a check the caller thinks ran and did not.
+if [ "$SUITE" != 1 ] && { [ -n "$SHARD" ] || [ -n "$FROM_FILE" ]; }; then
+  echo "sandbox-check: --shard and --from-file only mean something with --suite" >&2
+  exit 2
+fi
+if [ "$SUITE" = 1 ] && [ ${#FILES[@]} -gt 0 ]; then
+  echo "sandbox-check: named test files are not run with --suite; drop one or the other" >&2
+  exit 2
+fi
 
 CACHE="${MUTE_SANDBOX_CACHE:-$HOME/.cache/mute-sandbox}"
 PG_PID=""
@@ -182,8 +199,18 @@ run_suite() {
   mkdir -p "$(dirname "$STATE")" "$CACHE/suite-fails"
   touch "$STATE"
   local list total start ran=0
-  list=$(suite_files | tr ' ' '\n' | grep -v '^[[:space:]]*$')
+  # A listing that fails, or lists nothing, used to fall through with total 0:
+  # the loop ran zero files, 0 recorded was not less than 0 planned, and the
+  # suite reported "complete and green" over no tests at all.
+  if ! list=$(suite_files | tr ' ' '\n' | grep -v '^[[:space:]]*$'); then
+    echo "suite: could not list the test files; nothing ran, so this is not a pass" >&2
+    return 1
+  fi
   total=$(printf '%s\n' "$list" | grep -c .)
+  if [ "$total" -eq 0 ]; then
+    echo "suite: no test files listed; nothing ran, so this is not a pass" >&2
+    return 1
+  fi
   start=$(date +%s)
   while IFS= read -r file; do
     [ -n "$file" ] || continue
@@ -207,14 +234,28 @@ run_suite() {
     echo "  [$(grep -c . "$STATE")/$total] $(awk -F'\t' 'END{print $1}' "$STATE") $file  $(( $(date +%s) - t0 ))s"
   done <<<"$list"
 
-  local done_n failed
-  done_n=$(grep -c . "$STATE")
-  failed=$(awk -F'\t' '$1 == "FAIL" { n++ } END { print n + 0 }' "$STATE")
+  # Counted against this call's file list, not against every line the state
+  # file has ever held: stale entries from another shard or a longer list
+  # used to inflate the recorded count past the total while files in this
+  # list had never run, and a stale FAIL for a deleted file stayed red
+  # forever. The last record for a file wins.
+  local done_n=0 failed=0 failing="" f result
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    result=$(awk -F'\t' -v f="$f" '$2 == f { r = $1 } END { print r }' "$STATE")
+    [ -n "$result" ] || continue
+    done_n=$((done_n + 1))
+    if [ "$result" = FAIL ]; then
+      failed=$((failed + 1))
+      failing="$failing  $f
+"
+    fi
+  done <<<"$list"
   echo
   echo "suite${SHARD:+ shard $SHARD}: $done_n of $total files recorded, $failed failing, $ran run this call"
   if [ "$failed" -gt 0 ]; then
     echo "failing files:"
-    awk -F'\t' '$1 == "FAIL" { print "  " $2 }' "$STATE"
+    printf '%s' "$failing"
     echo "state: $STATE"
     return 1
   fi
@@ -249,6 +290,7 @@ if [ "$DO_FORMAT" = 1 ]; then
     run_step format pnpm run --silent format:check
   else
     echo "   skipped: no origin/main to diff against. Run pnpm format, or set FORMAT_BASE=<sha>."
+    RESULTS+=("SKIP  format (no origin/main to diff against)")
   fi
 fi
 
@@ -281,8 +323,23 @@ if [ "$DO_TESTS" = 1 ]; then
 fi
 
 say "summary"
+# Every check switched off used to print an empty summary and exit 0, and a
+# PARTIAL suite (run_suite's exit 3, "run me again") also exited 0, so an
+# unfinished suite and a finished green one were the same signal. Exit 0 now
+# means every requested check ran and passed: 1 is a failure, 3 is "not
+# everything ran" (a skipped format check, an unfinished suite), 2 is that
+# nothing ran at all.
+if [ ${#RESULTS[@]} -eq 0 ]; then
+  echo "sandbox-check: no checks ran; nothing was verified, so this is not a pass" >&2
+  exit 2
+fi
 printf '%s\n' "${RESULTS[@]}"
+incomplete=0
 for line in "${RESULTS[@]}"; do
-  case "$line" in FAIL*) exit 1 ;; esac
+  case "$line" in
+    FAIL*) exit 1 ;;
+    SKIP* | PARTIAL*) incomplete=1 ;;
+  esac
 done
+[ "$incomplete" = 1 ] && exit 3
 exit 0
