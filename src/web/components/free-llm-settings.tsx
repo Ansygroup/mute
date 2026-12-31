@@ -25,6 +25,7 @@ interface ProviderRow {
   state: State;
   note?: string;
   lastProbeReason?: string;
+  lastProbeSentence?: string;
   lastCheckedAt?: string;
   lastLatencyMs?: number;
 }
@@ -76,7 +77,40 @@ export function FreeLlmSettings() {
       setDraft((previous) => ({ ...previous, [name]: '' }));
       await load();
     } catch (error) {
-      setResults((previous) => ({ ...previous, [name]: { ok: false, text: errorMessage(error) } }));
+      // Read the message before the updater: a catch binding referenced inside a setState
+      // callback is what the React compiler cannot decide about, and the message does not need to
+      // be read late.
+      const text = errorMessage(error);
+      setResults((previous) => ({ ...previous, [name]: { ok: false, text } }));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /*
+   * Retest a key that is already stored, without asking for it again. The row shows "Testing…"
+   * while the provider is being asked, because a provider that hangs otherwise looks like a button
+   * that did nothing, and a failure leaves the key alone: the state becomes rejected with the
+   * provider's sentence, which is a fact about today rather than a reason to throw the key away.
+   */
+  const retest = async (name: string) => {
+    setBusy(name);
+    try {
+      const result = await post<{ state: State; reason?: string; latencyMs?: number }>(
+        '/api/free-tier/keys/test',
+        { provider: name },
+      );
+      setResults((previous) => ({
+        ...previous,
+        [name]:
+          result.state === 'working'
+            ? { ok: true, text: `The key returned content in ${result.latencyMs ?? 0} ms.` }
+            : { ok: false, text: result.reason ?? 'The provider did not answer.' },
+      }));
+      await load();
+    } catch (error) {
+      const text = errorMessage(error);
+      setResults((previous) => ({ ...previous, [name]: { ok: false, text } }));
     } finally {
       setBusy(null);
     }
@@ -96,7 +130,8 @@ export function FreeLlmSettings() {
       });
       await load();
     } catch (error) {
-      setResults((previous) => ({ ...previous, [name]: { ok: false, text: errorMessage(error) } }));
+      const text = errorMessage(error);
+      setResults((previous) => ({ ...previous, [name]: { ok: false, text } }));
     } finally {
       setBusy(null);
     }
@@ -120,8 +155,10 @@ export function FreeLlmSettings() {
               <span className="free-llm-state">{stateLabel[row.state]}</span>
             </div>
             <span className="free-llm-model">{row.model}</span>
-            {row.state === 'rejected' && row.lastProbeReason ? (
-              <span className="free-llm-reason">{row.lastProbeReason}</span>
+            {row.state === 'rejected' && (row.lastProbeSentence || row.lastProbeReason) ? (
+              <span className="free-llm-reason">
+                {row.lastProbeSentence ?? row.lastProbeReason}
+              </span>
             ) : null}
             {row.state === 'working' && row.lastLatencyMs !== undefined ? (
               <span className="free-llm-reason">
@@ -149,14 +186,24 @@ export function FreeLlmSettings() {
                 {busy === row.name ? 'Testing…' : 'Test and save'}
               </Button>
               {row.state !== 'no key' ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy === row.name}
-                  onClick={() => void remove(row.name)}
-                >
-                  Remove
-                </Button>
+                <>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy === row.name}
+                    onClick={() => void retest(row.name)}
+                  >
+                    {busy === row.name ? 'Testing…' : 'Test'}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy === row.name}
+                    onClick={() => void remove(row.name)}
+                  >
+                    Remove
+                  </Button>
+                </>
               ) : null}
             </div>
             {results[row.name] ? (

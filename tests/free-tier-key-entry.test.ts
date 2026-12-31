@@ -93,3 +93,53 @@ test('a key whose provider answers with no content is refused, not saved', async
   assert.equal(status.providers[0].state, 'no key');
   await app.close();
 });
+
+test('a stored key can be retested, and a failed retest keeps the key', async () => {
+  delete process.env.GROQ_API_KEY;
+  let answerWithContent = true;
+  const { app, store } = await gateway(async () =>
+    answer(answerWithContent ? 'OK' : null),
+  );
+  await app.inject({
+    method: 'POST',
+    url: KEYS_PATH,
+    payload: { provider: 'groq', key: 'gsk-owner-key' },
+  });
+  assert.equal((await store.keys()).length, 1);
+
+  // The provider stops returning content. The key is the owner's and stays.
+  answerWithContent = false;
+  const retest = await app.inject({
+    method: 'POST',
+    url: `${KEYS_PATH}/test`,
+    payload: { provider: 'groq' },
+  });
+  assert.equal(retest.statusCode, 200);
+  assert.equal(retest.json().state, 'rejected');
+  assert.match(retest.json().reason, /no content/i);
+  assert.equal((await store.keys()).length, 1, 'a failed retest does not delete the key');
+  const status = (await app.inject({ method: 'GET', url: STATUS_PATH })).json();
+  assert.equal(status.providers[0].state, 'rejected');
+
+  // And it comes back to working when the provider does.
+  answerWithContent = true;
+  const again = await app.inject({
+    method: 'POST',
+    url: `${KEYS_PATH}/test`,
+    payload: { provider: 'groq' },
+  });
+  assert.equal(again.json().state, 'working');
+  await app.close();
+});
+
+test('a retest with no stored key is refused rather than invented', async () => {
+  delete process.env.GROQ_API_KEY;
+  const { app } = await gateway(async () => answer('OK'));
+  const retest = await app.inject({
+    method: 'POST',
+    url: `${KEYS_PATH}/test`,
+    payload: { provider: 'groq' },
+  });
+  assert.equal(retest.statusCode, 404);
+  await app.close();
+});

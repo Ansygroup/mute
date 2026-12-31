@@ -197,6 +197,42 @@ const KEY_OWNER = 'owner';
 
 const PROBE_HISTORY_MS = 24 * 60 * 60_000;
 
+/**
+ * A probe's reason code as a sentence the owner can read.
+ *
+ * The router records short codes ("auth", "quota") because they are compared and counted; a page
+ * that shows the code is showing the router's vocabulary, which is the one thing the person
+ * looking at it does not need. The code stays in the payload beside the sentence, so nothing that
+ * filters on it loses its footing.
+ */
+function probeSentence(reason: string | undefined): string | undefined {
+  switch (reason) {
+    case 'auth':
+      return 'The provider refused the key.';
+    case 'quota':
+      return 'The provider says the quota is used up.';
+    case 'billing':
+      return 'The provider says billing is not set up.';
+    case 'server':
+      return 'The provider failed on its side.';
+    case 'network':
+      return 'The provider could not be reached.';
+    case 'retired':
+      return 'The provider no longer serves this model.';
+    case 'empty':
+      return 'The provider answered, but with no content.';
+    case 'error-reply':
+      return 'The provider answered with its own error.';
+    case 'request-shape':
+      return 'The provider refused the shape of our request.';
+    case 'not-running':
+      return 'The model is not running on this computer.';
+    default:
+      return undefined;
+  }
+}
+
+
 function tokensFrom(text: string): number {
   try {
     const usage = JSON.parse(text)?.usage;
@@ -1676,6 +1712,53 @@ export function registerFreeTierGateway(
       .send({ state: 'working', model: provider.model, latencyMs: outcome.latencyMs });
   });
 
+  /*
+   * Retest a key that is already stored.
+   *
+   * A key can stop working without the owner touching it - a provider rotates it, changes the
+   * model behind it, or starts refusing it. Without this the only way to learn that is to paste the
+   * key again, which is asking someone to redo the work to find out about ours. The stored key is
+   * used, the answer decides the state, and a failure leaves the key exactly where it was: a key
+   * that worked yesterday is still the owner's, and the page's job is to say what happened, not to
+   * delete his account because a provider had a bad minute.
+   */
+  app.post(`${KEYS_PATH}/test`, async (request, reply) => {
+    const body = (request.body ?? {}) as { provider?: unknown };
+    const name = typeof body.provider === 'string' ? body.provider.trim() : '';
+    const provider = chain.find((entry) => entry.name === name);
+    if (!provider) return reply.code(404).send({ error: { message: 'Unknown provider.' } });
+    if (!keyStore?.configured)
+      return reply
+        .code(503)
+        .send({ error: { message: 'The secure key store is not configured on this install.' } });
+    const stored = (await store.keys()).find((row) => row.provider === name);
+    if (!stored)
+      return reply.code(404).send({ error: { message: 'There is no key stored for this provider.' } });
+    let secret: string;
+    try {
+      secret = openProviderKey(await keyStore.getKey(), KEY_OWNER, name, stored.ciphertext);
+    } catch {
+      return reply
+        .code(409)
+        .send({ error: { message: 'The stored key could not be opened on this install.' } });
+    }
+    const outcome = await testKey(provider, secret);
+    store.probe({
+      provider: provider.name,
+      model: provider.model,
+      ok: outcome.ok,
+      status: outcome.ok ? 200 : 0,
+      reason: outcome.ok ? undefined : outcome.reason,
+      latencyMs: outcome.ok ? outcome.latencyMs : undefined,
+      at: Date.now(),
+    });
+    return reply.code(200).send(
+      outcome.ok
+        ? { state: 'working', model: provider.model, latencyMs: outcome.latencyMs }
+        : { state: 'rejected', reason: outcome.reason },
+    );
+  });
+
   app.delete(KEYS_PATH, async (request, reply) => {
     const body = (request.body ?? {}) as { provider?: unknown };
     const name = typeof body.provider === 'string' ? body.provider.trim() : '';
@@ -1735,6 +1818,8 @@ export function registerFreeTierGateway(
         lastLatencyMs: last?.latencyMs ?? undefined,
         lastProbeStatus: last?.status ?? undefined,
         lastProbeReason: last?.reason ?? undefined,
+        // The same fact in words. The page shows this; the code above is for anything that filters.
+        lastProbeSentence: probeSentence(last?.reason),
       };
     });
     return {
