@@ -54,15 +54,45 @@ def find_font(out_dir):
     raise SystemExit("no Arabic font found; install fonts-noto-core")
 
 
+RAQM = None
+
+
+def _raqm():
+    global RAQM
+    if RAQM is None:
+        try:
+            from PIL import features
+            RAQM = features.check("raqm")
+        except Exception:
+            RAQM = False
+    return RAQM
+
+
 def shape(text):
+    """Pillow with Raqm shapes and applies bidi itself; doing it by hand on top
+    of that reverses the text twice, which is exactly the bug this replaced.
+    Without Raqm, reshape + bidi is the only way to get joined, ordered glyphs."""
+    if _raqm():
+        return text
     import arabic_reshaper
     from bidi.algorithm import get_display
     return get_display(arabic_reshaper.reshape(text))
 
 
+def draw_ar(d, xy, text, font, fill, anchor="ra"):
+    kw = {"direction": "rtl"} if _raqm() else {}
+    d.text(xy, shape(text), font=font, fill=fill, anchor=anchor, **kw)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="bench/assets/sample-ar.png")
+    ap.add_argument("--changed", default="",
+                    help="also write a second screen differing in one row, for "
+                         "the changed-region measurement")
+    ap.add_argument("--xml", default="",
+                    help="also write a uiautomator-shaped hierarchy for the "
+                         "same screen, for the accessibility-path measurement")
     args = ap.parse_args()
     from PIL import Image, ImageDraw, ImageFont
 
@@ -75,26 +105,69 @@ def main():
     f_label = ImageFont.truetype(font_path, 40)
     f_value = ImageFont.truetype(font_path, 34)
     f_grey = ImageFont.truetype(font_path, 30)
+    latin_path = next((p for p in [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+    ] if os.path.exists(p)), font_path)
+    f_latin = ImageFont.truetype(latin_path, 34)
 
-    d.text((W - 60, 120), shape(HEADER), font=f_head, fill=(240, 240, 245),
-           anchor="ra")
+    draw_ar(d, (W - 60, 120), HEADER, f_head, (240, 240, 245))
     y = 260
     for label, value in ROWS:
         d.rounded_rectangle([60, y, W - 60, y + 200], radius=40,
                             fill=(30, 33, 42))
-        d.text((W - 100, y + 60), shape(label), font=f_label,
-               fill=(235, 235, 240), anchor="ra")
-        d.text((100, y + 120), value, font=f_value, fill=(200, 200, 210),
+        draw_ar(d, (W - 100, y + 60), label, f_label, (235, 235, 240))
+        d.text((100, y + 120), value, font=f_latin, fill=(200, 200, 210),
                anchor="la")
         y += 240
     d.rounded_rectangle([60, y, W - 60, y + 220], radius=40, fill=(30, 33, 42))
-    d.text((W - 100, y + 50), shape(RESET), font=f_label, fill=(230, 90, 90),
-           anchor="ra")
-    d.text((W - 100, y + 130), shape(GREY), font=f_grey, fill=(150, 152, 160),
-           anchor="ra")
+    draw_ar(d, (W - 100, y + 50), RESET, f_label, (230, 90, 90))
+    draw_ar(d, (W - 100, y + 130), GREY, f_grey, (150, 152, 160))
     os.makedirs(out_dir, exist_ok=True)
     img.save(args.out)
     print("wrote %s using %s" % (args.out, font_path))
+
+    if args.changed:
+        # same screen, one row's value different: that is the region a real
+        # phone would have to re-read
+        img2 = Image.new("RGB", (W, H), (18, 20, 26))
+        d2 = ImageDraw.Draw(img2)
+        draw_ar(d2, (W - 60, 120), HEADER, f_head, (240, 240, 245))
+        y = 260
+        for i, (label, value) in enumerate(ROWS):
+            d2.rounded_rectangle([60, y, W - 60, y + 200], radius=40,
+                                 fill=(30, 33, 42))
+            draw_ar(d2, (W - 100, y + 60), label, f_label, (235, 235, 240))
+            if i == 1:                      # «live» becomes «مكتوم»
+                value = "muted"
+            d2.text((100, y + 120), value, font=f_latin, fill=(200, 200, 210),
+                    anchor="la")
+            y += 240
+        d2.rounded_rectangle([60, y, W - 60, y + 220], radius=40, fill=(30, 33, 42))
+        draw_ar(d2, (W - 100, y + 50), RESET, f_label, (230, 90, 90))
+        draw_ar(d2, (W - 100, y + 130), GREY, f_grey, (150, 152, 160))
+        img2.save(args.changed)
+        print("wrote %s (one row changed)" % args.changed)
+
+    if args.xml:
+        # The cheap path: a hierarchy of the same controls. This is the shape
+        # uiautomator dumps; parsing and querying it is what we can measure on a
+        # machine with no device attached.
+        nodes = ['<?xml version="1.0" encoding="UTF-8"?>',
+                 '<hierarchy rotation="0">']
+        y = 260
+        for label, value in ROWS:
+            nodes.append('  <node class="android.widget.TextView" text="%s" '
+                         'bounds="[%d,%d][%d,%d]" clickable="false"/>'
+                         % (label, W - 100, y + 60, W - 100, y + 120))
+            nodes.append('  <node class="android.widget.TextView" text="%s" '
+                         'bounds="[100,%d][500,%d]" clickable="false"/>'
+                         % (value, y + 120, y + 160))
+            y += 240
+        nodes.append('</hierarchy>')
+        with open(args.xml, "w", encoding="utf-8") as f:
+            f.write("\n".join(nodes))
+        print("wrote %s" % args.xml)
 
 
 if __name__ == "__main__":
