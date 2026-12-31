@@ -1657,6 +1657,45 @@ async function withdraw(client: PoolClient, turnIds: string[], wholeRequest: boo
   );
 }
 
+/**
+ * End turns as cancelled, and write the line that says why, in the same transaction.
+ *
+ * Every cancellation in the engine is the same two facts - the row moved and the owner is owed a
+ * sentence - and the ones written apart are how a turn ends up cancelled with nothing on its record
+ * to explain it. The status guard belongs to the caller, because a cancel that matches nothing must
+ * not write a sentence about a turn that never moved.
+ */
+export async function cancelTurn(
+  client: PoolClient,
+  turnIds: readonly string[],
+  reason: string,
+  options: {
+    statuses?: readonly string[];
+    waitingReason?: string;
+    /* A stopped worker's lease is cleared and its fence moved, so nothing writes after the stop. */
+    lease?: boolean;
+  } = {},
+): Promise<{ id: string; session_id: string | null }[]> {
+  if (!turnIds.length) return [];
+  const cancelled = await client.query<{ id: string; session_id: string | null }>(
+    `UPDATE turns SET status='cancelled',waiting_reason=NULL,finished_at=now()
+       ${options.lease ? ',lease_expires_at=NULL,fence_token=fence_token+1' : ''}
+     WHERE owner_id=$1 AND id=ANY($2::uuid[]) AND status=ANY($3::text[])
+       ${options.waitingReason ? 'AND waiting_reason=$4' : ''}
+     RETURNING id,session_id`,
+    options.waitingReason
+      ? [
+          ownerId,
+          [...turnIds],
+          [...(options.statuses ?? ['queued', 'running', 'waiting'])],
+          options.waitingReason,
+        ]
+      : [ownerId, [...turnIds], [...(options.statuses ?? ['queued', 'running', 'waiting'])]],
+  );
+  for (const row of cancelled.rows) await insertEvent(client, row.id, 'cancelled', reason);
+  return cancelled.rows;
+}
+
 export async function cancelTurns(
   client: PoolClient,
   threadId: string,
@@ -1682,6 +1721,11 @@ export async function cancelTurns(
     scope.background ?? false,
     scope.sourcePrefix ?? null,
   ];
+  /*
+   * A pre-filter, not the guard: this list also decides which approvals are settled and which
+   * sessions are aborted below, so it is narrowed here. What actually cancels a row is the
+   * `statuses` predicate inside `cancelTurn`'s UPDATE, which is the statement that can enforce it.
+   */
   const candidates = await client.query<{ id: string; live: boolean }>(
     `SELECT u.id,u.status<>'waiting' OR NOT ${laterSupersedingTurnSql} AS live FROM turns u
      WHERE u.thread_id=$1 AND u.owner_id=$2 AND ($3::uuid IS NULL OR u.session_id=$3) AND (NOT $4 OR u.session_id<>$1)
@@ -1691,11 +1735,15 @@ export async function cancelTurns(
   const cancelledIds = candidates.rows.map(({ id }) => id);
   abortTurns(cancelledIds);
   afterCommit(client, () => abortTurns(cancelledIds));
-  const current = await client.query(
-    `UPDATE turns SET status='cancelled',finished_at=now() WHERE thread_id=$1 AND owner_id=$2 AND ($3::uuid IS NULL OR session_id=$3) AND (NOT $4 OR session_id<>$1)
-       AND ($5::text IS NULL OR source_id LIKE $5 || '%') AND status IN ('queued','running','waiting') RETURNING id,session_id`,
-    values,
-  );
+  const current = {
+    rows: await cancelTurn(
+      client,
+      cancelledIds,
+      actor === 'agent'
+        ? 'Stopped: the work was replaced before it finished.'
+        : 'Stopped: you stopped this work before it finished.',
+    ),
+  };
   /*
    * An approval the owner confirmed whose execution turn is cancelled here will never run. Left
    * alone the row keeps saying 'confirmed' for ever: not done, not refused, not uncertain, and a
@@ -5003,22 +5051,13 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       }
     if (signal.aborted && !stopping && !timedOut && !leaseLost)
       await cancellationTransaction(async (client) => {
-        const cancelled = await client.query(
-          "UPDATE turns SET status='cancelled',lease_expires_at=NULL,fence_token=fence_token+1,finished_at=now() WHERE id=$1 AND owner_id=$2 AND status='running'",
-          [turnId, ownerId],
+        const stopped = await cancelTurn(
+          client,
+          [turnId],
+          'Stopped: the owner stopped the turn before it finished.',
+          { statuses: ['running'], lease: true },
         );
-        /*
-         * The stop and the line that records it are one write, for the same reason the settle is:
-         * a cancelled row with no event leaves the owner looking at a turn that simply stopped.
-         */
-        if (cancelled.rowCount)
-          await insertEvent(
-            client,
-            turnId,
-            'cancelled',
-            'Stopped: the owner stopped the turn before it finished.',
-          );
-        return cancelled;
+        return { rowCount: stopped.length };
       })
         .then(({ rowCount }) => {
           if (rowCount) refresh();

@@ -26,6 +26,7 @@ import {
   wakeThreadAt,
   withTurnLock,
   type TurnRef,
+  cancelTurn,
 } from './thread.ts';
 import { afterCommit, transaction } from './transaction.ts';
 import { dataRoot } from './config.ts';
@@ -461,9 +462,25 @@ export function createTasks(options: {
       "UPDATE card_interactions SET status='superseded',updated_at=now() WHERE owner_id=$1 AND session_id=$2 AND status='open' AND turn_id IS DISTINCT FROM $3",
       [ownerId, task.session_id, turnId],
     );
-    await client.query(
-      "UPDATE turns SET status='cancelled',finished_at=now() WHERE session_id=$1 AND owner_id=$2 AND status='waiting' AND id<>$3",
+    /*
+     * Every turn still waiting in this conversation except the one taking over ends here, and each
+     * one is owed the sentence that says so: a turn that is cancelled with no event is a turn the
+     * owner cannot tell from one that broke.
+     *
+     * The candidate list names no status. The guard is the `statuses` predicate inside the UPDATE,
+     * which is the statement that can enforce it: a turn can move between a SELECT and an UPDATE -
+     * stopped, requeued, answered - and a SELECT that decides would then cancel whatever the row
+     * had become.
+     */
+    const superseded = await client.query<{ id: string }>(
+      'SELECT id FROM turns WHERE session_id=$1 AND owner_id=$2 AND id<>$3',
       [task.session_id, ownerId, turnId],
+    );
+    await cancelTurn(
+      client,
+      superseded.rows.map((row) => row.id),
+      'Stopped: a new turn took over this conversation before this one finished.',
+      { statuses: ['waiting'] },
     );
   }
 
