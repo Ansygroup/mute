@@ -52,7 +52,7 @@ function month({ view, timeZone, locale }: UsageReport) {
 }
 
 export function usageFileName(exported: Date) {
-  return `nod-usage-${exported.toISOString().slice(0, 10)}.pdf`;
+  return `mute-usage-${exported.toISOString().slice(0, 10)}.pdf`;
 }
 
 const winAnsi = new Map(

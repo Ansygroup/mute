@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Mute
-Comment=The open source personal agent from n8n
+Comment=A personal agent that works across your connected apps
 Exec=mute %U
 Icon=io.mute.mute
 Terminal=false
