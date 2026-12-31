@@ -9479,7 +9479,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await act(async () => navigation[2].click());
         assert.equal(sent.length, beforeDisabled);
         consent(true);
-        await act(async () => navigation[5].click());
+        await act(async () => navigation[6].click());
         assert.equal(settings().at(-1), 'voice');
         for (const path of ['/settings', '/settings/notifications', '/settings/models', '/settings/voice', '/settings/memory', '/settings/computer-use', '/settings/privacy']) {
           window.history.replaceState(null, '', path);
