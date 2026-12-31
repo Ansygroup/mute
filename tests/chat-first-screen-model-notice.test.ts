@@ -176,7 +176,8 @@ const waiting = await render(
   { localModel: { phase: 'waiting' } },
 );
 assert.equal(waiting.cards, 0, 'a first run with no model drew a failure card');
-assert.match(waiting.text, /Mute is setting up a model on this computer/);
+assert.doesNotMatch(waiting.text, /setting up a model/, 'nothing is being set up in this state');
+assert.match(waiting.text, /Choose a model to start chatting/, 'the state named nothing to do next');
 assert.equal(waiting.retry, false, 'waiting offered a retry');
 assert.match(waiting.text, /429/, 'the reply itself was hidden instead of shown as text');
 

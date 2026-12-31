@@ -32,7 +32,9 @@ export function modelNotice(input: {
   // download never starts, and telling that person Mute is setting up a model would be a claim
   // about work that is not happening.
   if (ready) return null;
-  if (phase === 'waiting') return { text: 'Mute is setting up a model on this computer.' };
+  // `waiting` is not "setting up" on this tree: `localModelReport` maps `not-installed` to it, so it
+  // means wanted, nothing installed, nothing started. Saying Mute is setting up a model would be a
+  // claim about work that is not happening, and the setup card below already names the next step.
   if (phase === 'downloading')
     return { text: message || 'Mute is downloading a model on this computer.' };
   if (phase === 'starting') return { text: 'Mute is starting the model on this computer.' };
@@ -129,12 +131,9 @@ export function modelSetupCard(input: {
   downloadBytes?: number;
 }): { title: string; note?: string; action: boolean } {
   const { phase, message, reconnect, downloadBytes } = input;
-  if (phase === 'waiting')
-    return {
-      title: 'Mute is setting up a model on this computer',
-      note: message || 'It runs here, so nothing leaves this computer.',
-      action: false,
-    };
+  // `waiting` is not here for the same reason: it is the wire name for `not-installed`, so the card
+  // names the next step - choose a model - instead of asking the person to wait for work that is
+  // not happening.
   if (phase === 'downloading')
     return {
       title: 'Mute is downloading a model on this computer',
