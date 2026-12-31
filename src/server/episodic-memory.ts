@@ -102,8 +102,31 @@ export function projectOf(paths: readonly string[]) {
   return best;
 }
 
-const words = (value: string) =>
-  [...new Set(value.toLowerCase().match(/[a-z0-9\u0600-\u06ff]{3,}/g) ?? [])].slice(0, 6);
+const CJK = /\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Hangul}/u;
+const WORD =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|[\p{L}\p{M}\p{N}]{2,}/gu;
+
+/**
+ * The words a recall can search on, from the request itself.
+ *
+ * The class is letters, marks and digits: Devanagari, Tamil, Bengali and Thai write their vowels as
+ * combining marks, so a class of letters and digits alone drops every Indic word and the word
+ * fallback below never runs for a query in those scripts - it goes straight to the recent rows and
+ * says nothing about having found nothing. Han, Hiragana, Katakana and Hangul keep their own
+ * single-character alternative, because one character is a word there. A mark is not a wildcard, so
+ * the wildcard safety this pattern carries is unchanged, and the three-character floor stays for
+ * scripts that write in runs of letters.
+ */
+export const words = (value: string) =>
+  [
+    ...new Set(
+      (value.toLowerCase().match(WORD) ?? []).filter(
+        // A short word in a script that writes marks is still a word - "है" is two code points and
+        // One word - while a two-letter Latin word is the noise the floor exists to drop.
+        (term) => CJK.test(term) || term.length >= 3 || /\p{M}/u.test(term),
+      ),
+    ),
+  ].slice(0, 6);
 
 export function createEpisodicMemory(options: { pool: Pick<Pool, 'query'>; ownerId: string }) {
   const { pool, ownerId } = options;
@@ -208,7 +231,12 @@ export function createEpisodicMemory(options: { pool: Pick<Pool, 'query'>; owner
       `SELECT u.id FROM turns u
        WHERE u.owner_id=$1
          AND (
-           (u.status IN ('succeeded','failed','cancelled','waiting')
+           -- A turn that gave up is recorded here like any other ending: this record answers
+           -- "what happened", not "is it done". Its job is to keep what was tried, and "I could
+           -- not do this" is the row an agent needs most - one that cannot recall it tries the
+           -- same thing again forever. A reader that skips a give-up to ask whether the work is
+           -- finished is right; this one is not asking that.
+           (u.status IN ('succeeded','failed','cancelled','waiting','gave_up')
              AND u.finished_at IS NOT NULL AND u.finished_at > now() - make_interval(hours => $2))
            -- A turn killed before it could finish never gets a finished_at. Ten minutes after
            -- it started, the next boot records what it asked and what it touched.

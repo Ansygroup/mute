@@ -7871,7 +7871,15 @@ test('large tool results stay in workspace after a completed turn', async (t) =>
   const sessionDirectory = join(directory, sessionId);
   await mkdir(sessionDirectory);
   const manager = openLocalSession(sessionDirectory);
-  const earlier = '舊'.repeat(105_000);
+  // 40,000 characters of CJK, chosen for what it does to the estimate rather than for its size.
+  // A message over half the model's window is replaced by a workspaceFile pointer, and this size
+  // stays under that at the calibrated count (40,000 / 1.4 = 28,572 against a 65,536 limit) while
+  // still being ten times what chars/4 says it is. It used to be 105,000: comfortable under
+  // chars/4 at 26,250, and over the limit once CJK is counted near one token a character, so the
+  // earlier turn was replaced by a pointer and this guard failed for a reason that reads like a
+  // code bug rather than a fixture that assumed the constant this branch removes. Do not inflate
+  // it again: tests/token-estimate.test.ts pins what a CJK character now costs.
+  const earlier = '舊'.repeat(40_000);
   manager.appendMessage({ role: 'user', content: earlier, timestamp: 1 });
   manager.appendMessage(fauxAssistantMessage('Earlier work ended.'));
   let toolCalls = 0;

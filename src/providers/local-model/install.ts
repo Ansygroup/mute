@@ -42,6 +42,14 @@ export interface LocalModelOptions {
   /** Where the server's own log goes. */
   logPath?: string;
   /**
+   * Whether a model of the owner's own is in use, read while the bytes arrive. A key added after
+   * this started makes the download pointless, so the transfer stops instead of finishing for an
+   * install that will never answer on this road.
+   */
+  configured?: () => boolean;
+  /** How often `configured` is read while the download runs. */
+  configuredCheckMs?: number;
+  /**
    * Called when the phase changes kind, and once more when it reaches a terminal state. Never on
    * progress: a download that announced every megabyte would revalidate the app continuously.
    */
@@ -116,11 +124,25 @@ const reportPhase: Record<LocalModelState, LocalModelReport['phase']> = {
   'not-installed': 'waiting',
   downloading: 'downloading',
   starting: 'starting',
+  loading: 'loading',
   ready: 'ready',
   unsupported: 'cannot-run',
   'cannot-run': 'cannot-run',
   failed: 'failed',
 };
+
+/*
+ * How long the probe may take. It is the only judgement in the phase machine, and it is one: the
+ * weights load before the model list answers, so what the probe measures is one token out of a model
+ * that is already up, on a machine that may be paging. 90 s is three quarters of the 120 s the model
+ * list itself gets, and short enough that nobody is left on a card with nothing to press. Expiry is
+ * `failed`, which is the phase that carries the way in.
+ */
+const localModelProbeTimeoutMs = 90_000;
+
+/** Said when the road stops after it had started, so the screen never keeps claiming it answers. */
+const localModelStopped =
+  'Mute’s own model stopped answering. Add a key in Models, or restart Mute to start it again.';
 
 export function createLocalModel(options: LocalModelOptions = {}): LocalModelControls {
   const directory = options.directory ?? localModelDirectory();
@@ -170,6 +192,34 @@ export function createLocalModel(options: LocalModelOptions = {}): LocalModelCon
     message = sentence;
     announce();
     return status();
+  };
+
+  /*
+   * A key added while this runs leaves the road answering from the provider, so the 2.5 GB would
+   * arrive for nothing: the probe is read before the first byte and every check while the transfer
+   * runs, and a yes aborts it. Aborting rather than finishing is the whole point - an install that
+   * adds a key in onboarding would otherwise keep pulling the model it will never use, on the same
+   * connection as the private computer it is also downloading.
+   */
+  const inUse = () => options.configured?.() === true;
+  const unused = () =>
+    fail(
+      'off',
+      'Mute is using the model you set up, so it did not download the one it runs itself.',
+    );
+  const watchForKey = () => {
+    if (!options.configured) return { signal: options.signal, stop: () => {} };
+    const controller = new AbortController();
+    const timer = setInterval(() => {
+      if (inUse()) controller.abort();
+    }, options.configuredCheckMs ?? 2_000);
+    timer.unref?.();
+    return {
+      signal: options.signal
+        ? AbortSignal.any([options.signal, controller.signal])
+        : controller.signal,
+      stop: () => clearInterval(timer),
+    };
   };
 
   async function downloadAll(signal?: AbortSignal) {
@@ -246,6 +296,7 @@ export function createLocalModel(options: LocalModelOptions = {}): LocalModelCon
 
   async function run(): Promise<LocalModelStatus> {
     if (!enabled) return fail('off', 'Mute is not using its own model on this computer.');
+    if (inUse()) return unused();
     if (!build) {
       const { sentence } = machineVerdict({
         build,
@@ -265,31 +316,57 @@ export function createLocalModel(options: LocalModelOptions = {}): LocalModelCon
     if (!verdict.ok)
       return fail(verdict.code === 'platform' ? 'unsupported' : 'cannot-run', verdict.sentence!);
 
+    const watch = watchForKey();
     try {
       let installed = await verifyInstalled();
       if (!installed) {
         await mkdir(directory, { recursive: true });
-        installed = await downloadAll(options.signal);
+        installed = await downloadAll(watch.signal);
       }
+      // Checked before the server starts as well as before the bytes: a key that lands while the
+      // last file is being written makes the model just as unnecessary as one that was there first.
+      if (inUse()) return unused();
       state = 'starting';
       announce();
       message = `Starting ${localModel.name} on this computer.`;
-      server = await startLocalServer({
+      const started = await startLocalServer({
         binary: installed.binary,
         modelPath: installed.modelPath,
         logPath,
         readyTimeoutMs: options.readyTimeoutMs,
         fetch: options.fetch,
-        signal: options.signal,
+        signal: watch.signal,
         modelId: localModelId,
         port: localModelPort,
       });
+      server = started;
+      /*
+       * The process is up and lists the model. That is not readiness: on 0.10.30 it was taken as
+       * readiness, the setup card went away, and the first completion was where the machine said no.
+       * So the phase is `loading` until the model answers one token.
+       */
+      state = 'loading';
+      announce();
+      message = `Loading ${localModel.name} on this computer.`;
+      started.onExit(() => {
+        // A restart already in flight is not a failure: the phase it is about to report is the truth,
+        // and a screen that flaps failed-then-loading under a person is worse than the wait.
+        if (running) return;
+        if (state !== 'ready' && state !== 'loading') return;
+        fail('failed', localModelStopped);
+      });
+      await started.probe(localModelProbeTimeoutMs);
       state = 'ready';
       announce();
       message = undefined;
       return status();
     } catch (error) {
+      // The abort above is not a failure: the install chose a model, which is the better answer
+      // than the one this road was fetching, so it is reported as the road standing down.
+      if (inUse()) return unused();
       return fail('failed', error instanceof Error ? error.message : String(error));
+    } finally {
+      watch.stop();
     }
   }
 
@@ -323,7 +400,7 @@ export function createLocalModel(options: LocalModelOptions = {}): LocalModelCon
     async close() {
       await server?.stop();
       server = undefined;
-      if (state === 'ready') {
+      if (state === 'ready' || state === 'loading') {
         state = 'not-installed';
         announce();
       }

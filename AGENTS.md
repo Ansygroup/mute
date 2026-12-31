@@ -69,6 +69,10 @@ Typecheck with `pnpm run typecheck`, which runs `bun check --no-script`. Do not 
 
 For application changes, start with focused tests and run broader checks only when the change affects shared behaviour. For capability eval changes, run `pnpm --dir evals run check` and `pnpm --dir evals test`; the evals themselves call live models, so run them manually (see [evals](docs/src/content/docs/contribute/evals.mdx)). Report fixtures, UI checks and live checks separately.
 
+## Pull request evidence
+
+`gates` refuses a pull request whose body has no evidence under it. Two lines are required, and each one starts with the key: `Verification:` followed by the command you ran and the line it printed, in backticks, and `Adversarial:` followed by what you did to try to break the change and what happened. A heading counts and a bullet does not: `Verification: ...`, `## Verification: ...` and `**Verification:** ...` are all read, and so is a heading with the command or the case on the lines directly under it, while `- Verification:` is refused. `scripts/pr-evidence.ts` reads the body outside fenced code blocks only, so an example inside a fence is not evidence. The shape is in `.github/pull_request_template.md`.
+
 ## Tests
 
 Keep only tests that would catch a real regression in:

@@ -42,7 +42,7 @@ Action confirmation cards show the action status after you answer. [Usage](/use/
 
 ## Send an audio message
 
-Press and hold the microphone beside the send button and allow microphone access. Release to finish recording, then select **Send**. You can also press Command+D on macOS or Ctrl+D elsewhere to start recording, then press it again to stop into preview. The shortcut does not send the message or replace an existing preview. To listen first, select **Preview**. You can discard the recording before sending. Recordings can be up to five minutes long. They stay in this window until you send them and are not restored after a reload.
+Voice input is off until you turn it on in **Settings → Voice & audio**. Until then there is no microphone in setup or chat, and nothing prepares or downloads for one. Once it is on, press and hold the microphone beside the send button and allow microphone access. Release to finish recording, then select **Send**. You can also press Command+D on macOS or Ctrl+D elsewhere to start recording, then press it again to stop into preview. The shortcut does not send the message or replace an existing preview. To listen first, select **Preview**. You can discard the recording before sending. Recordings can be up to five minutes long. They stay in this window until you send them and are not restored after a reload.
 
 Use **Push to talk** to put the words in your draft instead of attaching a recording. Hold the button, speak, then release. Longer recordings show text in short sections while you speak. Nothing is sent to the chat model until you send it.
 

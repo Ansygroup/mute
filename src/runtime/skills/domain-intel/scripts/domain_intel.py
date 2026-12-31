@@ -89,6 +89,12 @@ def check_ssl(host, port=443, timeout=10):
                 cert, cipher, proto = s.getpeercert(), s.cipher(), s.version()
     except ssl.SSLCertVerificationError as e:
         warning = str(e)
+        # Deliberate, and accepted: reporting why a certificate fails is the
+        # point of this skill, so the handshake is retried without verification
+        # and only certificate metadata (issuer, dates, cipher, protocol) is
+        # read. No content from the connection is trusted. Code scanning reports
+        # this as py/insecure-protocol; that finding is accepted, not fixed, and
+        # it is dismissed in code scanning with this same reason.
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
@@ -269,15 +275,21 @@ def check_available(domain):
     signals["dns_ns"] = ns
     dns_exists = bool(a or ns)
 
-    # SSL
+    # SSL: reachability probe only, so a broken or self-signed certificate still
+    # counts as "TLS is listening". A verified context proves that as well as an
+    # unverified one: a certificate that fails verification still means the
+    # handshake started and the server spoke TLS, which is the whole question
+    # here. Nothing from this connection is read either way, and the verification
+    # stays on, so this probe no longer disables it to ask a question it can
+    # answer without.
     ssl_up = False
     try:
         ctx = ssl.create_default_context()
-        ctx.check_hostname = False
-        ctx.verify_mode = ssl.CERT_NONE
         with socket.create_connection((domain, 443), timeout=3) as s:
             with ctx.wrap_socket(s, server_hostname=domain):
                 ssl_up = True
+    except ssl.SSLCertVerificationError:
+        ssl_up = True
     except Exception:
         pass
     signals["ssl_reachable"] = ssl_up

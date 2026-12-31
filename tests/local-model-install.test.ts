@@ -113,3 +113,64 @@ test('a phase is announced once when it changes, and a read never announces', as
   model.status();
   assert.deepEqual(seen, ['cannot-run'], 'a read announces nothing');
 });
+
+test('a key already in use means the model is never downloaded', async () => {
+  // The road exists for an install with no model of its own. With a key in use the 2.5 GB is spent
+  // on nothing, so it must not start at all.
+  let requests = 0;
+  const model = createLocalModel({
+    directory: await directory(),
+    enabled: true,
+    platform: 'linux',
+    arch: 'x64',
+    totalMemoryBytes: 32 * 1024 ** 3,
+    freeSpace: async () => 100 * 1024 ** 3,
+    configured: () => true,
+    fetch: async () => {
+      requests += 1;
+      throw new Error('nothing should be downloaded');
+    },
+  });
+  const status = await model.prepare();
+  assert.equal(status.state, 'off');
+  assert.equal(status.ready, false);
+  assert.match(status.message ?? '', /using the model you set up/);
+  assert.equal(requests, 0);
+});
+
+test('a key added while the model downloads stops it, and says why', async () => {
+  // A first run adds its key during onboarding, after the app opened, so the download can already be
+  // running when the key lands. It stops rather than arriving for an install that will never use it.
+  let configured = false;
+  let chunks = 0;
+  const model = createLocalModel({
+    directory: await directory(),
+    enabled: true,
+    platform: 'linux',
+    arch: 'x64',
+    totalMemoryBytes: 32 * 1024 ** 3,
+    freeSpace: async () => 100 * 1024 ** 3,
+    configured: () => configured,
+    configuredCheckMs: 5,
+    fetch: async () => {
+      // The key lands on the first chunk, the way a key typed during onboarding does. The body is
+      // bounded so the test ends on the abort even if the abort itself never reaches the loop.
+      const body = new ReadableStream({
+        async pull(controller) {
+          chunks += 1;
+          configured = true;
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          if (chunks > 400) controller.close();
+          else controller.enqueue(new Uint8Array(1024));
+        },
+      });
+      return new Response(body, { status: 200 });
+    },
+  });
+  const status = await model.prepare();
+  assert.equal(status.state, 'off');
+  assert.match(status.message ?? '', /using the model you set up/);
+  assert.ok(chunks > 0, 'the download never started, so nothing was stopped');
+  // The abort is what ended it, not the bounded body: the body would take 400 chunks to close.
+  assert.ok(chunks < 400, `the download ran to the end of the body (${chunks} chunks)`);
+});

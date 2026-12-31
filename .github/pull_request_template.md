@@ -6,10 +6,18 @@
 
 <!-- Steps a reviewer can follow, with synthetic data. Say which checks you ran. -->
 
-Two lines in this section are required, and `gates` refuses the pull request without them:
+Two lines in this section are required, and `gates` refuses the pull request without them. Each one starts with the key, as a line or as a heading: `Verification: ...`, `## Verification: ...` and `**Verification:** ...` are all read, and so is a heading with the command or the case on the lines directly under it. A bullet is not: `- Adversarial:` is refused. Write them like this, with your own command and your own printed line:
+
+```
+Verification: `pnpm exec tsx --test tests/thing.test.ts` printed `# tests 12` `# pass 12` `# fail 0`
+
+Adversarial: restoring the old behaviour made that case print `not ok 3 - ...`; restored, it printed `# pass 12` `# fail 0`.
+```
 
 - `Verification:` what you ran and what it printed. The command and the line it printed, in backticks — not "the tests pass".
 - `Adversarial:` what would have to be true for this change to be wrong, and what you did to try to break it. If you tried and found nothing, say that and say what you tried.
+
+Headings below the two lines are optional and change nothing about the gate.
 
 ## Related issues
 

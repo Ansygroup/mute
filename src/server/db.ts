@@ -3,6 +3,7 @@ import pg from 'pg';
 import { databaseUrl, ownerId } from './config.ts';
 import { episodesSchema } from './episodic-memory.ts';
 import { locksTable } from './locks.ts';
+import { channelSchemaSql } from './channel-schema.ts';
 import { preferencesTableSql, preferencesUpgradeSql } from './schema.ts';
 import { transaction } from './transaction.ts';
 
@@ -105,6 +106,10 @@ export async function initializeDatabase() {
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS lease_expires_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS fence_token integer NOT NULL DEFAULT 0;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS retry_count integer NOT NULL DEFAULT 0;
+    -- The set of calls a scheduled turn had refused when it asked its question, so the next
+    -- question with the same set behind it ends the turn instead of asking the person again.
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS question_grant_key text;
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS question_grant_history text;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS restart_resumes integer NOT NULL DEFAULT 0;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS received_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS first_token_at timestamptz;
@@ -306,6 +311,7 @@ export async function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS messages_turn_time ON messages(turn_id,created_at);
     CREATE INDEX IF NOT EXISTS messages_attachments ON messages USING gin (attachments jsonb_path_ops);
     CREATE INDEX IF NOT EXISTS messages_text_search ON messages USING gin (to_tsvector('english',text));
+    ${channelSchemaSql}
   `);
   await pool.query(
     `UPDATE turns SET status='cancelled',finished_at=now()

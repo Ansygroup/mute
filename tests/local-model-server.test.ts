@@ -36,6 +36,15 @@ if (mode === 'hang') {
       response.end(JSON.stringify({ data: [{ id: mode === 'foreign' ? 'somebody-else' : alias }] }));
       return;
     }
+    // The probe: a server that lists its model and cannot run it is the state that hid the way in
+    // on 0.10.30, so the fake can be either kind.
+    if (request.url?.endsWith('/chat/completions') && mode === 'serve') {
+      response.setHeader('content-type', 'application/json');
+      response.end(
+        JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'ok' } }] }),
+      );
+      return;
+    }
     response.statusCode = 404;
     response.end();
   }).listen(port, '127.0.0.1');
@@ -134,5 +143,28 @@ test('a server that never answers is stopped and reported as a timeout', async (
     assert.match(error.message, /did not answer in time/);
     return true;
   });
+  delete process.env.FAKE_MODE;
+});
+
+test('a server that lists its model and cannot answer is not ready, and the probe says so', async () => {
+  // The 0.10.30 state: the model list answered, the app said ready, and the first completion was
+  // where the machine said no. The probe is the only thing that turns "listed" into "answering".
+  const serving = await start('serve');
+  const server = await serving.started;
+  await server.probe(5_000);
+  await server.stop();
+  delete process.env.FAKE_MODE;
+
+  const muted = await start('muted');
+  const listed = await muted.started;
+  const models = await fetch(`${listed.baseUrl}/models`).then((response) => response.json());
+  assert.equal(models.data[0].id, localModelId, 'it does list the model it was started with');
+  await assert.rejects(listed.probe(5_000), (error: Error) => {
+    assert.ok(error instanceof LocalServerError);
+    assert.match(error.message, /did not answer/);
+    assert.match(error.message, /Add a key in Models/);
+    return true;
+  });
+  await listed.stop();
   delete process.env.FAKE_MODE;
 });

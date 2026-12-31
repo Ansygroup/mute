@@ -23,6 +23,40 @@ export const RENDER_GRACE_MS = 30_000;
 export const RENDER_CAP_MS = 10 * 60_000;
 /** The most the grace may scale to. Past this the machine is not slow, it is not going to work. */
 export const RENDER_GRACE_CEILING_MS = 120_000;
+/** How often the deadline is looked at, and so how late a tick has to be before it is not a tick. */
+export const RENDER_TICK_MS = 1_000;
+/**
+ * The lateness past which a tick is not a measurement.
+ *
+ * This watchdog is a timer on the same loop it times, so a block in the main process arrives here as
+ * a late tick. On a fresh Windows profile one run recorded a 49.9 s block that began inside the grace
+ * period and the verdict was stamped on the first tick after it - a window called late by a clock that
+ * was not running while the window may well have presented. Four seconds is longer than any healthy
+ * tick and shorter than the 5 s the block detector already treats as a gap worth recording.
+ */
+export const RENDER_TICK_TOLERANCE_MS = 4_000;
+
+/**
+ * Whether this tick can judge the window at all.
+ *
+ * A tick that was due while the loop was blocked cannot say whether the window presented, because the
+ * code that would have recorded the present was not running either. Judging on it turns a blocked
+ * loop into a failed window, which is what issue 1608 recorded.
+ */
+export function tickCanJudge({ now, dueAt, toleranceMs = RENDER_TICK_TOLERANCE_MS }) {
+  return now - dueAt <= toleranceMs;
+}
+
+/**
+ * The deadline moved forward by the length of a block, so the wait that a block interrupted is
+ * measured again from the moment the loop came back rather than counted against the window.
+ */
+export function rearmAfterBlock({ openedAt, listeningAt, blockedMs }) {
+  return {
+    openedAt: openedAt + blockedMs,
+    listeningAt: listeningAt === undefined ? undefined : listeningAt + blockedMs,
+  };
+}
 
 /**
  * How long the renderer gets after the service answers.
