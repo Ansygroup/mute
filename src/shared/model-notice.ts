@@ -14,6 +14,7 @@
  * Kept out of the component so every branch can be read and tested without a browser. */
 
 import type { LocalModelPhase } from './models';
+import { firstScreenStart } from './onboarding-model';
 
 export type ModelNotice = {
   text: string;
@@ -94,10 +95,12 @@ export function modelFailureNotice(input: {
   // A road with nothing on it and a road switched off lead the person to the same next step, so
   // they get the same sentence: choose a model. Two sentences for one next step is how a product
   // starts sounding like two products.
-  const title = modelSetupCard({
-    phase: input.phase === 'waiting' ? 'off' : input.phase,
-    reconnect: input.reconnect,
-  }).title;
+  // The sentence the person already read on the first screen, word for word: a reconnect has its
+  // own heading because it already knows which model it wants, and everything else starts on the
+  // model that runs on this computer.
+  const title = input.reconnect
+    ? modelSetupCard({ phase: input.phase, reconnect: true }).title
+    : firstScreenStart.title;
   // Mute's own model did not start. Something was attempted and broke, and the way out is still
   // the way in, so the person gets both: what failed, and where to go from here.
   if (input.phase === 'failed') return { kind: 'failure-and-setup', title };

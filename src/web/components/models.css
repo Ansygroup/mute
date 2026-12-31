@@ -486,6 +486,27 @@
 .model-settings-dialog > h2 {
   margin-bottom: 20px;
 }
+/* The first screen's block: one heading, one line, one button, on a soft surface rather than
+   floating on the canvas. Warm neutral surface, a hairline border, the accent only on the button. */
+.model-setup-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: min(460px, 100%);
+  padding: 34px 30px 30px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+}
+.model-setup-line {
+  max-width: 36ch;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 1.5;
+}
 .chat-bottom .model-setup {
   min-height: 0;
   padding: 24px 0;

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { modelFailureNotice, modelSetupCard } from '../src/shared/model-notice.ts';
+import { firstScreenStart } from '../src/shared/onboarding-model.ts';
 
 /*
  * What a reply that carries a model failure is allowed to say.
@@ -18,7 +19,7 @@ test('a keyless install is offered the way in, not a failure it never had', () =
   // `off` is the keyless machine with nothing installed. There is no `not-installed` phase on this
   // tree, and a case that constructs one is a case written against a type that does not exist.
   const notice = modelFailureNotice({ answerable: false, phase: 'off' });
-  assert.deepEqual(notice, { kind: 'setup', title: 'Choose a model to start chatting' });
+  assert.deepEqual(notice, { kind: 'setup', title: firstScreenStart.title });
 });
 
 test('a computer that cannot run the model is told that, not asked to turn it on', () => {
@@ -37,7 +38,7 @@ test('a local road that failed gets the failure and the way in', () => {
   const notice = modelFailureNotice({ answerable: false, phase: 'failed' });
   assert.deepEqual(notice, {
     kind: 'failure-and-setup',
-    title: 'Choose a model to start chatting',
+    title: firstScreenStart.title,
   });
 });
 
@@ -47,7 +48,7 @@ test('a keyless machine with nothing installed is offered the way in, not silenc
   // silent branch would have made the whole fix a no-op on the one machine it exists for.
   assert.deepEqual(modelFailureNotice({ answerable: false, phase: 'waiting' }), {
     kind: 'setup',
-    title: 'Choose a model to start chatting',
+    title: firstScreenStart.title,
   });
 });
 
@@ -75,12 +76,21 @@ test('the way in is the setup card\u2019s own sentence, not a second voice', () 
     const notice = modelFailureNotice({ answerable: false, phase });
     if (notice.kind !== 'setup' && notice.kind !== 'failure-and-setup')
       assert.fail(`${phase} was given no way in at all`);
+    // The first screen says "Start with Mute's model" on a first run, so the pointer under a reply
+    // says exactly that. A reconnect already knows which model it wants and keeps its own heading.
     assert.equal(
       notice.title,
-      modelSetupCard({ phase: phase === 'waiting' ? 'off' : phase }).title,
-      `the pointer for ${phase} does not use the card's own title`,
+      firstScreenStart.title,
+      `the pointer for ${phase} does not use the first screen's own title`,
     );
   }
+  const reconnect = modelFailureNotice({ answerable: false, phase: 'off', reconnect: true });
+  assert.ok(reconnect.kind === 'setup' || reconnect.kind === 'failure-and-setup');
+  assert.equal(
+    reconnect.title,
+    modelSetupCard({ phase: 'off', reconnect: true }).title,
+    'a reconnect lost its own heading',
+  );
 });
 
 test('a reconnect is named as a reconnect, in the card\u2019s words', () => {

@@ -4319,59 +4319,121 @@ else {
       image.setTemplateImage(true);
       tray = new Tray(image);
       if (process.platform !== 'darwin') tray.on('click', showEngine);
-      Menu.setApplicationMenu(
-        Menu.buildFromTemplate([
-          {
-            label: 'Mute',
-            submenu: [
-              { role: 'about' },
-              { label: 'Settings…', accelerator: 'CmdOrCtrl+,', click: () => showSettings() },
-              { label: 'Report bug…', click: showFeedback },
-              {
-                id: 'desktop-update',
-                label: 'Check for Updates…',
-                enabled: Boolean(updates) && !macInstallerBusy,
-                click: () => void checkForUpdates(),
-              },
-              {
-                id: 'desktop-restart',
-                label: 'Restart to update…',
-                visible: false,
-                enabled: Boolean(updates?.ready) && !macInstallerBusy,
-                click: () => void checkForUpdates(true, true),
-              },
-              { label: 'Replay onboarding…', click: replayOnboarding },
-              {
-                id: 'remove-local-data',
-                label: 'Remove all data…',
-                click: () => void removeAllData(),
-              },
-              { type: 'separator' },
-              { role: 'hide' },
-              { role: 'hideOthers' },
-              { role: 'unhide' },
-              { type: 'separator' },
-              { label: 'Turn Off Mute', click: () => void turnOff() },
-              { label: 'Close Mute', accelerator: 'CmdOrCtrl+Q', click: closeApp },
-            ],
-          },
-          { role: 'editMenu' },
-          {
-            label: 'View',
-            submenu: [
-              { role: 'reload' },
-              ...(!app.isPackaged ? [{ role: 'forceReload' }, { role: 'toggleDevTools' }] : []),
-              { type: 'separator' },
-              { role: 'resetZoom' },
-              { role: 'zoomIn' },
-              { role: 'zoomOut' },
-              { type: 'separator' },
-              { role: 'togglefullscreen' },
-            ],
-          },
-          { role: 'windowMenu' },
-        ]),
-      );
+      const applicationMenu = Menu.buildFromTemplate([
+        {
+          label: 'Mute',
+          submenu: [
+            { role: 'about' },
+            { label: 'Settings…', accelerator: 'CmdOrCtrl+,', click: () => showSettings() },
+            { label: 'Report bug…', click: showFeedback },
+            {
+              id: 'desktop-update',
+              label: 'Check for Updates…',
+              enabled: Boolean(updates) && !macInstallerBusy,
+              click: () => void checkForUpdates(),
+            },
+            {
+              id: 'desktop-restart',
+              label: 'Restart to update…',
+              visible: false,
+              enabled: Boolean(updates?.ready) && !macInstallerBusy,
+              click: () => void checkForUpdates(true, true),
+            },
+            { label: 'Replay onboarding…', click: replayOnboarding },
+            {
+              id: 'remove-local-data',
+              label: 'Remove all data…',
+              click: () => void removeAllData(),
+            },
+            { type: 'separator' },
+            { role: 'hide' },
+            { role: 'hideOthers' },
+            { role: 'unhide' },
+            { type: 'separator' },
+            { label: 'Turn Off Mute', click: () => void turnOff() },
+            { label: 'Close Mute', accelerator: 'CmdOrCtrl+Q', click: closeApp },
+          ],
+        },
+        { role: 'editMenu' },
+        {
+          label: 'View',
+          submenu: [
+            { role: 'reload' },
+            ...(!app.isPackaged ? [{ role: 'forceReload' }, { role: 'toggleDevTools' }] : []),
+            { type: 'separator' },
+            { role: 'resetZoom' },
+            { role: 'zoomIn' },
+            { role: 'zoomOut' },
+            { type: 'separator' },
+            { role: 'togglefullscreen' },
+          ],
+        },
+        { role: 'windowMenu' },
+      ]);
+      /*
+       * The menu bar belongs to macOS, where the application menu is part of the system's own
+       * chrome and carries the app menu Apple expects. On Windows and Linux it was a strip of
+       * Electron's default menus sitting above Mute, which the owner circled on a screenshot and
+       * asked what it was. It goes.
+       *
+       * Two routes lived only in that menu, and dropping a keyboard route silently is worse than
+       * the strip: Settings (CmdOrCtrl+,) and Close (CmdOrCtrl+Q). They, and the view routes the
+       * menu carried - zoom, full screen, and reload and devtools in a development build - are
+       * installed on every window instead. Everything else in the menu is reachable in the app:
+       * Settings has its own page and control, and closing the window is the window's own button.
+       */
+      if (process.platform === 'darwin') Menu.setApplicationMenu(applicationMenu);
+      else {
+        Menu.setApplicationMenu(null);
+        const installShortcuts = (window) => {
+          window.webContents.on('before-input-event', (event, input) => {
+            if (input.type !== 'keyDown') return;
+            const key = input.key.toLowerCase();
+            if (input.key === 'F11') {
+              event.preventDefault();
+              window.setFullScreen(!window.isFullScreen());
+              return;
+            }
+            if (!(input.control || input.meta) || input.alt) return;
+            if (key === ',' && !input.shift) {
+              event.preventDefault();
+              showSettings();
+              return;
+            }
+            if (key === 'q' && !input.shift) {
+              event.preventDefault();
+              closeApp();
+              return;
+            }
+            if (key === '0' && !input.shift) {
+              event.preventDefault();
+              window.webContents.setZoomLevel(0);
+              return;
+            }
+            if ((key === '=' || key === '+') && !input.shift) {
+              event.preventDefault();
+              window.webContents.setZoomLevel(window.webContents.getZoomLevel() + 0.5);
+              return;
+            }
+            if (key === '-' && !input.shift) {
+              event.preventDefault();
+              window.webContents.setZoomLevel(window.webContents.getZoomLevel() - 0.5);
+              return;
+            }
+            if (!app.isPackaged && key === 'r' && !input.shift) {
+              event.preventDefault();
+              window.webContents.reload();
+              return;
+            }
+            if (!app.isPackaged && key === 'i' && input.shift) {
+              event.preventDefault();
+              window.webContents.toggleDevTools();
+            }
+          });
+        };
+        app.on('browser-window-created', (_event, window) => installShortcuts(window));
+        for (const window of BrowserWindow.getAllWindows()) installShortcuts(window);
+      }
       refreshUpdateMenu();
       disposeArtifactFiles = registerArtifactFileHandlers({
         isEngine,

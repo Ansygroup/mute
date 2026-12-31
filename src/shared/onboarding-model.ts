@@ -33,10 +33,26 @@ export function modelStepContinue(input: { connected: boolean }): {
 }
 
 /**
- * What the chat says when nothing can answer yet: the same story as the model step, told once,
- * with the place to get a free key named where the person meets the dead end.
+ * What the pointer beside a failure card says: the same story as the model step, told once, with
+ * the place to get a free key named where the person meets the dead end.
  */
 export const freeEndpointNote =
   'Mute needs a key before it can answer. A free one from Groq takes a minute: open console.groq.com/keys, create it, and paste it in Settings under Models. The keyless free endpoint answers only very short messages and cannot carry a conversation.';
+
+/**
+ * The first screen when nothing can answer yet. The local road leads: the model runs on this
+ * computer, so there is no key to fetch and nothing leaves the machine. The key is the second
+ * option, named once underneath, and where it comes from and what the keyless endpoint cannot do
+ * stay behind the button, on Settings > Models, where every provider names its key page
+ * (models.ts `keyUrl`) and the free endpoint's limit is stated in full (free-tier.ts
+ * `freeTierSettings.note`). Nothing is dropped, only moved: a first screen says one thing and
+ * offers one step.
+ */
+export const firstScreenStart = {
+  title: "Start with Mute's model",
+  line: 'It runs on this computer. No key, and nothing leaves it.',
+  action: "Use Mute's model",
+  alternative: 'Or add a free Groq key if you want a larger model.',
+} as const;
 
 export const freeEndpointAction = 'Add a key';

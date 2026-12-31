@@ -177,7 +177,7 @@ const waiting = await render(
 );
 assert.equal(waiting.cards, 0, 'a first run with no model drew a failure card');
 assert.doesNotMatch(waiting.text, /setting up a model/, 'nothing is being set up in this state');
-assert.match(waiting.text, /Choose a model to start chatting/, 'the state named nothing to do next');
+assert.match(waiting.text, /Start with Mute's model/, 'the state named nothing to do next');
 assert.equal(waiting.retry, false, 'waiting offered a retry');
 assert.match(waiting.text, /429/, 'the reply itself was hidden instead of shown as text');
 
@@ -189,7 +189,7 @@ const failed = await render(
 assert.match(failed.text, /The download stopped at 3 of 8 GB\./);
 assert.equal(failed.retry, true, 'a failed download offered no retry');
 assert.equal(failed.cards, 1, 'a failed download drew no failure card, and something was attempted');
-assert.match(failed.text, /Choose a model to start chatting/, 'a failed download offered no way out');
+assert.match(failed.text, /Start with Mute's model/, 'a failed download offered no way out');
 
 // 3. A computer that cannot run one: the reason, and the setup card carries the choice.
 const cannot = await render(
@@ -219,8 +219,8 @@ const settingUp = await render(
   { localModel: { phase: 'downloading', message: 'Downloading 3 of 8 GB.' } },
 );
 assert.match(settingUp.text, /Downloading 3 of 8 GB\./, 'the screen did not say what Mute is doing');
-assert.doesNotMatch(settingUp.text, /Add a key/);
-assert.doesNotMatch(settingUp.text, /Choose a model to start chatting/);
+assert.doesNotMatch(settingUp.text, /Use Mute's model/);
+assert.doesNotMatch(settingUp.text, /Start with Mute's model/);
 
 // 7. The state waiting actually names: wanted, nothing installed, nothing started, and no key.
 // That machine is not setting up and has nothing to wait for, so it is asked to choose - the same
@@ -230,8 +230,8 @@ const nothingInstalled = await render(
   { localModel: { phase: 'waiting' } },
 );
 assert.equal(nothingInstalled.cards, 0, 'a machine with nothing installed drew a failure card');
-assert.match(nothingInstalled.text, /Choose a model to start chatting/);
-assert.match(nothingInstalled.text, /Add a key/);
+assert.match(nothingInstalled.text, /Start with Mute's model/);
+assert.match(nothingInstalled.text, /Use Mute's model/);
 
 // 8. The keyless machine that says it is ready. llmReady answers for the local road too, so a
 // profile with no provider and nothing installed reports ready and then cannot answer a word. The
@@ -241,8 +241,8 @@ const keylessReady = await render(
   { localModel: { phase: 'not-installed' } },
   [],
 );
-assert.match(keylessReady.text, /Choose a model to start chatting/);
-assert.match(keylessReady.text, /Add a key/);
+assert.match(keylessReady.text, /Start with Mute's model/);
+assert.match(keylessReady.text, /Use Mute's model/);
 assert.equal(keylessReady.cards, 0, 'a keyless first run drew a failure card');
 
 // 9. And the other side of it: a local model that is ready answers without a key, so the card stays
@@ -381,8 +381,8 @@ const keylessFailure = await render(
   { localModel: { phase: 'not-installed' } },
 );
 assert.equal(keylessFailure.cards, 0, 'a keyless first run described a failure it never had');
-assert.match(keylessFailure.text, /Choose a model to start chatting/, 'the way in is not on the page');
-assert.match(keylessFailure.text, /Add a key/);
+assert.match(keylessFailure.text, /Start with Mute's model/, 'the way in is not on the page');
+assert.match(keylessFailure.text, /Use Mute's model/);
 assert.doesNotMatch(keylessFailure.text, /Provider details/, 'a keyless reply offered provider details');
 
 // 13. The same reply while Mute is setting up its own model: neither the failure card nor the
@@ -394,7 +394,7 @@ const settingUpFailure = await render(
 assert.equal(settingUpFailure.cards, 0, 'a machine setting up its model drew a failure card');
 assert.doesNotMatch(
   settingUpFailure.text,
-  /Choose a model to start chatting/,
+  /Start with Mute's model/,
   'a machine setting up its model was asked to choose one',
 );
 

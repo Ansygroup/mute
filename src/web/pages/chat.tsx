@@ -51,7 +51,11 @@ import { appPages } from '../../shared/app-links';
 import { choiceAnswerText, type QuestionAnswer } from '../../shared/answer-choices';
 import { integrationMetadata, integrationServices } from '../../shared/integrations';
 import { moreIdeasLine } from '../../shared/sender-apps';
-import { freeEndpointAction, freeEndpointNote } from '../../shared/onboarding-model';
+import {
+  firstScreenStart,
+  freeEndpointAction,
+  freeEndpointNote,
+} from '../../shared/onboarding-model';
 import { presentationChoices, presentationPick, presentationText } from '../../shared/presentation';
 import { classifyVerificationReply, securityCodeIn } from '../../shared/verification-code';
 import { ServiceLogo } from '../components/service-logo';
@@ -62,7 +66,6 @@ import { conversationFiles } from '../components/attachment-card';
 import { ArtifactWorkspace } from '../components/artifact-drawer';
 import { PrivateEntryWorkspace } from '../components/private-entry';
 import { PhoneOfferCard } from '../components/phone-offer';
-import { BrandMark } from '../components/brand';
 import { Button, Notice } from '../components/ui';
 import type { ModelSelection } from '../../shared/models';
 import { desktopSettingsAvailable } from '../lib/desktop';
@@ -486,24 +489,33 @@ export function Chat({
     reconnect: state.configuration.modelReconnect,
     downloadBytes: localModel?.downloadBytes,
   });
+  /* The first screen says one thing and offers one step: a heading, one line, one button. The mark
+     is not repeated here - it is already in the wordmark above - and the instructions that used to
+     run four lines live behind the button, on Settings > Models. */
+  /* A first run with nothing configured starts on the local road: the model runs here, so there is
+     no key to fetch. A reconnect is the other way in - it already knows which model it wants - so
+     that keeps its own heading. */
+  const startHere = setupCard.action && !state.configuration.modelReconnect;
   const modelSetup = (
     <div className="welcome model-setup">
-      <BrandMark />
-      <h2>{setupCard.title}</h2>
-      {setupCard.action && <p className="welcome-note">{freeEndpointNote}</p>}
-      {setupCard.action && setupCard.note && (
-        <p className="welcome-note model-reason">{setupCard.note}</p>
-      )}
-      {!setupCard.action && setupCard.note && <p className="welcome-note">{setupCard.note}</p>}
-      {setupCard.action && (
-        <div className="model-setup-actions">
-          <Button asChild>
-            <a href="/settings/models" data-testid="model-setup-action">
-              {freeEndpointAction}
-            </a>
-          </Button>
-        </div>
-      )}
+      <div className="model-setup-card">
+        <h2>{startHere ? firstScreenStart.title : setupCard.title}</h2>
+        {setupCard.action ? (
+          <p className="model-setup-line">{startHere ? firstScreenStart.line : freeEndpointNote}</p>
+        ) : (
+          setupCard.note && <p className="model-setup-line">{setupCard.note}</p>
+        )}
+        {setupCard.action && (
+          <div className="model-setup-actions">
+            <Button asChild>
+              <a href="/settings/models" data-testid="model-setup-action">
+                {startHere ? firstScreenStart.action : freeEndpointAction}
+              </a>
+            </Button>
+          </div>
+        )}
+        {startHere && <p className="model-setup-alternative">{firstScreenStart.alternative}</p>}
+      </div>
     </div>
   );
   useEffect(() => {
