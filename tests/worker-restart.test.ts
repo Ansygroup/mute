@@ -75,13 +75,16 @@ test(
       }
       assert.fail(`timed out waiting for ${label}`);
     };
-    const pendingDrains = async () =>
-      (
-        await admin.query<{ count: string }>(
-          `SELECT count(*)::text AS count FROM "${bossSchema}"."job"
-            WHERE name='thread-drain' AND state='created'`,
-        )
-      ).rows[0]!.count;
+    // The drains themselves, by id, not a count of them. A count of zero is satisfied before the
+    // row is written as well as after it is consumed, so a wait on it can pass without anything
+    // having been sent - which is what this file used to do, and why it could pass and fail on the
+    // same code.
+    const drainRows = async () => {
+      const { rows } = await admin.query<{ id: string; state: string }>(
+        `SELECT id::text AS id, state FROM "${bossSchema}"."job" WHERE name='thread-drain'`,
+      );
+      return rows;
+    };
 
     // First start: a turn queued now is claimed, which proves the harness itself has a consumer.
     await thread.startThreadWorkers(dependencies as never);
@@ -91,12 +94,21 @@ test(
     // Stop, then start again without initializing anything in between: boss is brought back up,
     // because a restart path that reuses the queue has no reason to run initializeThreads, and
     // that call is the only thing on main that clears the stopping flag.
+    const drainsBeforeRestart = new Set((await drainRows()).map((row) => row.id));
     await thread.stopThreadWorkers();
     await thread.boss.start();
     await thread.startThreadWorkers(dependencies as never);
-    // The drain sent by the start itself must be consumed before the next turn goes in, so the
-    // only thing that can claim it is the reconcile below.
-    await until('the start drain to be consumed', async () => (await pendingDrains()) === '0');
+    // The drain the start itself sends must be written and then consumed before the next turn goes
+    // in, so the only thing that can claim that turn is the reconcile below. Waiting on the row
+    // appearing is the part that says the start sent anything at all.
+    await until('the start to send its own drain', async () =>
+      (await drainRows()).some((row) => !drainsBeforeRestart.has(row.id)),
+    );
+    await until('the start drain to be consumed', async () =>
+      (await drainRows()).every(
+        (row) => drainsBeforeRestart.has(row.id) || row.state !== 'created',
+      ),
+    );
 
     const second = randomUUID();
     await queued(second);
