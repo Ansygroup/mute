@@ -527,7 +527,10 @@ export function sanitizeAnswer(text: string, alias: unknown): string {
   try {
     parsed = JSON.parse(text) as Record<string, unknown>;
   } catch {
-    return text;
+    // A plain-text answer is wrapped, not passed through: the caller is an OpenAI-compatible
+    // client and reads a chat completion. Handing it bare text made `request.json()` throw
+    // "Unexpected identifier" on a reply the gateway had already decided was good.
+    parsed = { choices: [{ message: { role: 'assistant', content: text } }] };
   }
   const usage = parsed.usage as Record<string, unknown> | undefined;
   const choices = Array.isArray(parsed.choices)
@@ -1573,7 +1576,9 @@ export function registerFreeTierGateway(
         // Event carrying the answer and the end marker, so a streaming client reads the shape it
         // Always reads instead of a JSON body it never asked for.
         if (wantsStream) {
-          const whole = typeof answer === 'string' ? answer : JSON.stringify(answer);
+          // The stream carries the answer itself, not the envelope around it: a client reading
+          // SSE expects the model's words in the delta.
+          const whole = reviewed.text;
           // The end marker alone is not an end: a streaming reader waits for a chunk that carries
           // `finish_reason`, and without it the turn failed with "Stream ended without
           // finish_reason (HTTP 200)" after the answer had already arrived. The last chunk says the
@@ -1699,10 +1704,20 @@ export function registerFreeTierGateway(
       return {
         ...provider,
         health,
-        // The three states the page shows, and nothing else. A provider with a key that has never
-        // answered is not "untested" to the person reading: it has not worked yet, which is what
-        // "rejected" says. "No key" means there is nothing to try.
-        state: !providerConfigured(source) ? 'no key' : last?.ok ? 'working' : 'rejected',
+        /*
+         * Four states, because three of them would lie. "No key" means there is nothing to try.
+         * "Untested" means a key is there and nobody has asked it anything - which is the truth for
+         * a key that came from the environment, and it tells the reader the one thing they can do:
+         * press test. "Rejected" is a claim about a key that was tried and failed, and it is only
+         * said when that happened.
+         */
+        state: !providerConfigured(source)
+          ? 'no key'
+          : !last
+            ? 'untested'
+            : last.ok
+              ? 'working'
+              : 'rejected',
         lastCheckedAt: last ? new Date(last.at).toISOString() : undefined,
         lastLatencyMs: last?.latencyMs ?? undefined,
         lastProbeStatus: last?.status ?? undefined,

@@ -55,7 +55,9 @@ export function ConsentSheet() {
   const [error, setError] = useState('');
   const [unknown, setUnknown] = useState<UnknownDefault>(readDefault);
 
-  const request = data?.requests[0];
+  // A read that has not landed yet, or one that came back without the list, draws nothing. The
+  // sheet asks the owner a question about a specific request; without one there is no question.
+  const request = data?.requests?.[0];
   if (!request) return null;
   const status = widenStatusAt(request);
 

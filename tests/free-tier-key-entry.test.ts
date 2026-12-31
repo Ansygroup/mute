@@ -63,6 +63,15 @@ test('a key that returns content is saved sealed, and the row reads working', as
   await app.close();
 });
 
+test('a key that has never been tried reads untested, not rejected', async () => {
+  process.env.GROQ_API_KEY = 'gsk-from-environment';
+  const { app } = await gateway(async () => answer('OK'));
+  const status = (await app.inject({ method: 'GET', url: STATUS_PATH })).json();
+  assert.equal(status.providers[0].state, 'untested');
+  delete process.env.GROQ_API_KEY;
+  await app.close();
+});
+
 test('a key whose provider answers with no content is refused, not saved', async () => {
   delete process.env.GROQ_API_KEY;
   const { app, store } = await gateway(async () => answer(null));
@@ -73,6 +82,7 @@ test('a key whose provider answers with no content is refused, not saved', async
   });
   assert.equal(saved.statusCode, 200);
   assert.equal(saved.json().state, 'rejected');
+  assert.match(saved.json().reason, /no content/i, 'the refusal says why, not just that it failed');
   assert.equal((await store.keys()).length, 0);
   const status = (await app.inject({ method: 'GET', url: STATUS_PATH })).json();
   assert.equal(status.providers[0].state, 'no key');

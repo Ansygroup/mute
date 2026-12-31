@@ -2651,7 +2651,10 @@ export function Chat({
                 ) : null}
               </div>
             )}
-            {/* His approved screens carry no welcome surface: an empty thread stays empty. */}
+            {/* His approved screens carry no welcome surface: an empty thread stays empty.
+                The one exception is a machine with nothing that can answer: there the card is not
+                decoration, it is the reason the screen is blank, and without it a first run cannot
+                tell "not set up" from "broken". */}
             <div
               className="messages"
               role="log"
@@ -2659,6 +2662,7 @@ export function Chat({
               aria-live="polite"
               aria-relevant="additions"
             >
+              {visibleMessages.length === 0 && !answerable ? modelSetup : null}
               {visibleMessages.map((message, index) => (
                 <Fragment key={message.streamId ?? message.id}>
                   {(!index ||
