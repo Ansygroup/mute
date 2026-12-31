@@ -278,6 +278,7 @@ function Workspace({
           path={path}
           collapsed={collapsed}
           unreadCount={unread.count}
+          unreadMore={unread.more}
           unreadPending={unread.pending}
           presence={
             !connected
