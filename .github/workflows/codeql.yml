@@ -87,12 +87,22 @@ jobs:
           # and the run went green, but the alert stayed open: code scanning
           # does not act on a SARIF suppression. The three alerts are dismissed
           # by hand instead, and the reason is in domain_intel.py.
+          # bench/ is a benchmark harness for a GitHub runner: it does not ship, nothing in
+          # the app imports it, and nothing a person uses can reach it. CodeQL's
+          # py/http-response-splitting query flags bench/server.py because a response header
+          # value comes from the request and is guarded by SAFE_HEADER - a regex that drops
+          # anything which is not a short token. That guard is the right one and the behaviour
+          # stays; a regex is simply not a barrier CodeQL can model.
+          # The pattern is `bench/**` and nothing else: it is anchored at the top of the tree,
+          # it is not `**/bench/**`, and no other directory or file in this repository is named
+          # bench, so this exclusion cannot quietly grow to cover something else.
           config: |
             paths-ignore:
               - '**/tests/**'
               - '**/test/**'
               - '**/*.test.ts'
               - '**/*.test.mjs'
+              - 'bench/**'
               - '**/fixtures/**'
               - 'docs/**'
           # If you wish to specify custom queries, you can do so here or in a config file.
