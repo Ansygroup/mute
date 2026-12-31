@@ -57,7 +57,19 @@ jobs:
           # DS162092 is the informational loopback rule and DS172411 fires on
           # every setTimeout with a numeric delay. Neither earns its place in a
           # count this size; both are off repo-wide by decision, not omission.
-          exclude-rules: DS162092,DS172411
+          # DS137138 (HTTP without TLS) fires on any http:// literal, and every
+          # open hit is either loopback (127.0.0.1:11434, :3001, :8642, :3000,
+          # localhost, [::1]) or an XML namespace identifier such as
+          # http://purl.org/rss/1.0/ - names, not endpoints. There is no remote
+          # plaintext endpoint in the tree, loopback cannot carry TLS, and the
+          # desktop origin check compares against a literal
+          # http://127.0.0.1:${port}, so the rule fires on the security check.
+          # DS126858 (weak/broken hash) fires on SHA1, and the only hits are the
+          # TOTP path in src/shared/authenticator-key.ts. RFC 6238 specifies
+          # HMAC-SHA1 as the default and interop with every authenticator app
+          # depends on it; HMAC needs PRF security, not collision resistance.
+          # Do not "fix" this with SHA-256: that breaks every existing enrolment.
+          exclude-rules: DS162092,DS172411,DS137138,DS126858
 
       - name: Upload DevSkim scan results to GitHub Security tab
         uses: github/codeql-action/upload-sarif@v4
