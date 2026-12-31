@@ -10840,3 +10840,30 @@ test('a browser start that answers on the second ask opens the page', async () =
     await f.close();
   }
 });
+
+test('a person acting in the page makes the agent read it again before its next step', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'mute-takeover-'));
+  const fixture = stagedLoginBrowser();
+  const computer = createBrowserFixture({ dataRoot: directory, run: fixture.run });
+  try {
+    await computer.act('takeover', { action: 'open', url: 'https://1.1.1.1/login' });
+    await computer.act('takeover', { action: 'snapshot' });
+    // The visible browser is shared with the person, so this is the same path their click takes.
+    assert.equal(
+      await computer.control!('takeover', { type: 'mouse', event: 'down', x: 0.5, y: 0.5 }),
+      undefined,
+    );
+    // The refs read before that click no longer describe the page, so the step is refused instead
+    // of being performed on whatever holds that id now.
+    await assert.rejects(
+      computer.act('takeover', { action: 'click', selector: '@e3' }),
+      (error: unknown) =>
+        error instanceof BrowserActionError && error.code === 'browser_observation_failed',
+    );
+    // Reading the page again is what makes the next step legal.
+    await computer.act('takeover', { action: 'snapshot' });
+    await computer.act('takeover', { action: 'click', selector: '@e3' });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

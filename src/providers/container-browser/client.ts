@@ -55,6 +55,8 @@ export function createBridgeComputer(options: {
   namespace: string;
   /** The project a thread belongs to, when it belongs to one. */
   projectOf?(threadId: string): string | undefined;
+  /** Whether a person is watching this thread's page, so it may not move to the engine that does not draw. */
+  surfaceOf?(threadId: string): 'visible' | 'background' | undefined;
   launch(input: BrowserCall): CommandProcess;
   launchPersistent?(): CommandProcess;
   available?(input: BrowserCall): boolean;
@@ -293,11 +295,13 @@ export function createBridgeComputer(options: {
           ? input.input.threadId
           : undefined;
     const project = browserId === undefined ? undefined : options.projectOf?.(browserId);
+    const surface = browserId === undefined ? undefined : options.surfaceOf?.(browserId);
     const request = browserRequest.parse({
       ...input,
       id: randomUUID(),
       namespace: options.namespace,
       ...(project === undefined ? {} : { project }),
+      ...(surface === undefined ? {} : { surface }),
     });
     const encoded = JSON.stringify({ type: 'request', request }) + '\n';
     const fenced = uncertain || (browserId !== undefined && uncertainBrowsers.has(browserId));

@@ -51,6 +51,14 @@ import { pacedFrames, screencastSocket } from './live-pacing.ts';
 import { watchBrowser } from './browser-watch.ts';
 import { daemonDecision } from './daemon-contract.ts';
 import {
+  backgroundEngineSetting,
+  backgroundScope,
+  isBackgroundScope,
+  startLightpandaServer,
+  type BackgroundEngine,
+  type LightpandaServer,
+} from './lightpanda.ts';
+import {
   createScreenStore,
   daemonDeadline,
   existingDaemonCommand,
@@ -92,6 +100,8 @@ interface BrowserState {
   /** What each id handed to the model pointed at, so it survives a re-read. */
   refMemory: RefMemory;
   typed?: { value: string; origin: string; field: number; fresh: boolean; at: number };
+  /** When the person last acted in the page, so the refs read before that no longer stand. */
+  staleObservation?: number;
   accounts?: { value: string; origin: string; at: number }[];
   pageSize?: [number, number];
   privateDocument?: string;
@@ -302,6 +312,17 @@ export function createAgentBrowserComputer(options: {
   dataRoot: string;
   executable?: string;
   browserExecutable?: string;
+  /**
+   * The engine a session nobody is watching runs on.
+   *
+   * Chromium unless the deployment turns this on. A watched page always stays on Chromium: it has
+   * to look like the real page, and Lightpanda has no rendering at all.
+   */
+  backgroundEngine?: BackgroundEngine;
+  /** The Lightpanda binary, when background sessions may run on it. */
+  backgroundEngineExecutable?: string;
+  /** Whether this session is one nobody is watching, so it may run on the background engine. */
+  background?(threadId: string): boolean;
   sandbox?: boolean;
   platform?: NodeJS.Platform;
   headless?: boolean;
@@ -343,6 +364,31 @@ export function createAgentBrowserComputer(options: {
     if (!project) return ownerSession;
     const key = `project:${threadIdentity(project)}`;
     return 'project-' + createHash('sha256').update(key).digest('hex').slice(0, 16);
+  }
+  const backgroundEngine = options.backgroundEngine ?? backgroundEngineSetting(process.env);
+  const backgroundThread = options.background ?? (() => false);
+  function engineOf(id: string): BackgroundEngine {
+    if (backgroundEngine !== 'lightpanda' || !options.backgroundEngineExecutable) return 'chromium';
+    return backgroundThread(threadIdentity(id)) ? 'lightpanda' : 'chromium';
+  }
+  /** The scope a session runs in: the project's browser, or its background browser. */
+  function scopeFor(id: string): string {
+    const scope = scopeOf(id);
+    return engineOf(id) === 'lightpanda' ? backgroundScope(scope) : scope;
+  }
+  const lightpandaServers = new Map<string, Promise<LightpandaServer>>();
+  function lightpandaServer(scope: string, signal?: AbortSignal): Promise<LightpandaServer> {
+    let server = lightpandaServers.get(scope);
+    if (!server) {
+      server = startLightpandaServer({
+        executable: options.backgroundEngineExecutable ?? '',
+        profileDir: profileOf(scope),
+        ...(signal ? { signal } : {}),
+      });
+      lightpandaServers.set(scope, server);
+      server.catch(() => lightpandaServers.delete(scope));
+    }
+    return server;
   }
   const profileOf = (scope: string) => resolve(runtimeRoot, 'profiles', scope);
   const ownerProfile = profileOf(ownerSession);
@@ -458,7 +504,7 @@ export function createAgentBrowserComputer(options: {
     if (!state) {
       state = {
         id,
-        scope: scopeOf(id),
+        scope: scopeFor(id),
         queue: Promise.resolve(),
         injecting: false,
         secrets: new Set(),
@@ -893,6 +939,7 @@ export function createAgentBrowserComputer(options: {
   }
 
   async function launchScope(scope: string, saved: StoredScreen, signal?: AbortSignal) {
+    if (isBackgroundScope(scope)) return launchBackgroundScope(scope, signal);
     const entry = scopeState(scope);
     const { config, initScript } = await browserFiles();
     if (!entry.replaced) {
@@ -1416,6 +1463,7 @@ export function createAgentBrowserComputer(options: {
       data.refs && typeof data.refs === 'object' ? (data.refs as Record<string, unknown>) : {};
     if (!scope) {
       state.refs.clear();
+      state.staleObservation = undefined;
       for (const ref of state.refVersions.keys())
         if (!(ref in incoming)) state.refVersions.delete(ref);
     }
@@ -1609,6 +1657,19 @@ export function createAgentBrowserComputer(options: {
       ...(input.selector ? { selector: followRef(state, input.selector) } : {}),
       ...(input.targetSelector ? { targetSelector: followRef(state, input.targetSelector) } : {}),
     };
+    // The person can act in the page at any moment, and the visible browser is shared with them.
+    // After they do, a step that names a control would be acting on an observation they already
+    // invalidated, so it is refused until the page has been read again.
+    if (
+      state.staleObservation !== undefined &&
+      input.action !== 'snapshot' &&
+      (input.selector !== undefined ||
+        input.targetSelector !== undefined ||
+        input.x !== undefined ||
+        input.y !== undefined ||
+        input.points !== undefined)
+    )
+      throw new BrowserActionError('browser_observation_failed');
     if (input.action !== 'open' && !state.started) {
       const saved = await screens.load(id);
       if (saved?.navigationFailed) state.saved = saved;
@@ -2378,6 +2439,7 @@ export function createAgentBrowserComputer(options: {
   async function checkoutImage(id: string): Promise<Uint8Array> {
     const state = browsers.get(threadIdentity(id));
     if (!state?.started) throw new Error('The checkout page is no longer open.');
+    refuseVisual(state.scope);
     if (state.injecting) throw new BrowserLockedError();
     return serialize(state, async () => {
       if (await privateDocumentOpen(state)) throw new BrowserActionError('browser_card_paused');
@@ -2717,13 +2779,43 @@ export function createAgentBrowserComputer(options: {
       state.heldAt = held ? Date.now() : undefined;
       if (!held) return;
       await currentUrl(state);
+      if (isBackgroundScope(state.scope)) return;
       await captureScreen(state).catch((error: unknown) => {
         if (!(error instanceof BrowserLockedError)) throw error;
       });
     });
   }
 
+  /**
+   * A background session's browser: Lightpanda on its own CDP port.
+   *
+   * There is no agent-browser daemon here to launch a browser, so the server is started here and
+   * every session attaches to it over CDP, which is the same attach path a watched page uses. The
+   * page is real and interactive; it has no rendering, so nothing on this scope may be shown to the
+   * owner as a picture of the page.
+   */
+  async function launchBackgroundScope(scope: string, signal?: AbortSignal): Promise<string> {
+    const entry = scopeState(scope);
+    try {
+      const server = await lightpandaServer(scope, signal);
+      entry.cdpUrl = server.url;
+      return server.url;
+    } catch {
+      throw new BrowserActionError('browser_start_failed');
+    }
+  }
+
+  /**
+   * A page the owner watches is drawn by Chromium. Lightpanda has no rendering: its picture of a
+   * page is the page's text in reading order, which is not the page, so it is refused rather than
+   * shown as if it were.
+   */
+  function refuseVisual(scope: string) {
+    if (isBackgroundScope(scope)) throw new BrowserActionError('browser_visual_unavailable');
+  }
+
   async function captureScreen(state: BrowserState, signal?: AbortSignal): Promise<Buffer> {
+    refuseVisual(state.scope);
     if (state.saved.navigationFailed) throw new BrowserActionError('browser_navigation_failed');
     await currentUrl(state, signal);
     if (await privateDocumentOpen(state, signal)) throw new BrowserLockedError();
@@ -2769,6 +2861,7 @@ export function createAgentBrowserComputer(options: {
   ): Promise<string | void> {
     const state = await liveBrowser(id, signal);
     if (!state?.started) throw new Error('Open a page in this task browser first.');
+    refuseVisual(state.scope);
     if (state.injecting) throw new BrowserLockedError();
     return serialize(state, async () => {
       if (state.injecting) throw new BrowserLockedError();
@@ -2812,6 +2905,18 @@ export function createAgentBrowserComputer(options: {
         );
       if (input.type === 'key')
         await requestDaemon(socket, { action: 'press', key: input.key }, signal);
+      // The person just acted in the page, so every control the agent read before may now be a
+      // different one, or gone. Nothing the agent holds describes the page until it reads again.
+      if (
+        (input.type === 'mouse' && input.event !== 'move') ||
+        input.type === 'wheel' ||
+        input.type === 'text' ||
+        input.type === 'key'
+      ) {
+        state.refs.clear();
+        state.refVersions.clear();
+        state.staleObservation = Date.now();
+      }
       if (input.type !== 'text' && input.type !== 'key') return;
       const read = z
         .tuple([z.string(), z.string(), z.number().nullable()])
@@ -2861,6 +2966,7 @@ export function createAgentBrowserComputer(options: {
   ): AsyncGenerator<BrowserViewFrame> {
     const state = await liveBrowser(id, signal);
     if (!state?.started) throw new Error('Open a page in this task browser first.');
+    refuseVisual(state.scope);
     const { port } = z
       .object({ port: z.number().int().min(1).max(65_535) })
       .parse(
@@ -2970,6 +3076,14 @@ export function createAgentBrowserComputer(options: {
       for (const directory of state.uploads) await rm(directory, { recursive: true, force: true });
       state.uploads.clear();
       if (browsers.get(id) === state) browsers.delete(id);
+      if (
+        isBackgroundScope(state.scope) &&
+        ![...browsers.values()].some((entry) => entry.scope === state.scope)
+      ) {
+        const server = lightpandaServers.get(state.scope);
+        lightpandaServers.delete(state.scope);
+        await server?.then((entry) => entry.stop()).catch(() => {});
+      }
       screenStatuses.set(
         id,
         state.saved.capturedAt
@@ -3033,6 +3147,9 @@ export function createAgentBrowserComputer(options: {
     dispose: async () => {
       disposed = true;
       const results = await Promise.allSettled([...browsers.keys()].map((id) => closeBrowser(id)));
+      for (const server of lightpandaServers.values())
+        await server.then((entry) => entry.stop()).catch(() => {});
+      lightpandaServers.clear();
       owner.watch?.close();
       if (owner.cdpUrl) await scopeCommand(ownerSession, ['close']).catch(() => {});
       await rm(cacheRoot, { recursive: true, force: true }).catch(() => {});

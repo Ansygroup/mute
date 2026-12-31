@@ -42,6 +42,9 @@ const identity = {
     .string()
     .regex(/^[a-zA-Z0-9_-]{1,100}$/)
     .optional(),
+  // Whether a person is watching this session's page. A background session may run on the engine
+  // that does not draw; absent means visible, which is what every caller got before this field.
+  surface: z.enum(['visible', 'background']).optional(),
 };
 const thread = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
 const selector = z.string().min(1);

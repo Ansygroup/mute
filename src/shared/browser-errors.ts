@@ -46,6 +46,8 @@ const browserErrors = {
     'This control is not a download link. Click it, then download without a selector to save the file it starts.',
   browser_sessions_busy:
     'The browser sessions are busy, so no page opened. Finish an open browser task and retry.',
+  browser_visual_unavailable:
+    'This session runs on the background browser, which does not draw the page. Read the page with a snapshot instead: nothing on this session can be shown as a picture of it.',
 } as const;
 
 export type BrowserErrorCode = keyof typeof browserErrors;
