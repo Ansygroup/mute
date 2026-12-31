@@ -106,6 +106,9 @@ export async function initializeDatabase() {
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS lease_expires_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS fence_token integer NOT NULL DEFAULT 0;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS retry_count integer NOT NULL DEFAULT 0;
+    -- The set of calls a scheduled turn had refused when it asked its question, so the next
+    -- question with the same set behind it ends the turn instead of asking the person again.
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS question_grant_key text;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS restart_resumes integer NOT NULL DEFAULT 0;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS received_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS first_token_at timestamptz;
