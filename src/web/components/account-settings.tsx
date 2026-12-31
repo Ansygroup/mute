@@ -16,6 +16,7 @@ import {
   ListChecks,
   Mic,
   Monitor,
+  Server,
   Settings,
   ShieldCheck,
   Sparkles,
@@ -34,6 +35,7 @@ import { DataSharing } from './data-sharing';
 import { LocalFilesSettings } from './local-files-settings';
 import { ComputerUseSettings } from './computer-use-settings';
 import { ModelSettings } from './models';
+import { FreeLlmSettings } from './free-llm-settings';
 import { VoiceSettings } from './voice-settings';
 import { Memory, type MemoryNavigationState } from '../pages/memory';
 import { GeneralPreferences, QuietHours } from './settings-preferences';
@@ -141,6 +143,7 @@ const sectionIcons: Record<SettingsSectionId, typeof Settings> = {
   general: Settings,
   notifications: Bell,
   models: KeyRound,
+  'free-llm': Server,
   voice: Mic,
   memory: Brain,
   rules: ListChecks,
@@ -383,13 +386,19 @@ export function AccountSettings({
       jumpTimer.current = null;
       jumped.current = null;
     }, JUMP_GIVE_UP_MS);
-    scroller.scrollTo({
-      top,
-      behavior:
-        smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-          ? 'smooth'
-          : 'instant',
-    });
+    // Not every surface has scrollTo: a bare webview can lack it, and a DOM without layout has no
+    // use for it. It used to be called unguarded, so the throw came out of a requestAnimationFrame
+    // callback and took the settings page down mid-interaction instead of moving it. Where scrollTo
+    // is missing the jump still happens, by setting scrollTop.
+    if (typeof scroller.scrollTo === 'function')
+      scroller.scrollTo({
+        top,
+        behavior:
+          smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+            ? 'smooth'
+            : 'instant',
+      });
+    else scroller.scrollTop = top;
     setSection(target);
     if (focus) heading.focus({ preventScroll: true });
   }
@@ -607,6 +616,13 @@ export function AccountSettings({
                       )}
                     </Notice>
                   )}
+                  <section className="settings-category" aria-labelledby={`${id}-general`}>
+                    <h2 id={`${id}-general`} tabIndex={-1}>
+                      General
+                    </h2>
+                    <GeneralPreferences account={account} native={native} desktop={desktop} />
+                    <LanguageSettings />
+                  </section>
                   <section className="settings-category" aria-labelledby={`${id}-agents`}>
                     <h2 id={`${id}-agents`} tabIndex={-1}>
                       Agents
@@ -623,13 +639,6 @@ export function AccountSettings({
                       onViewChange={(view) => keepView('skills', view)}
                       initialView={heldView('skills')}
                     />
-                  </section>
-                  <section className="settings-category" aria-labelledby={`${id}-general`}>
-                    <h2 id={`${id}-general`} tabIndex={-1}>
-                      General
-                    </h2>
-                    <GeneralPreferences account={account} native={native} desktop={desktop} />
-                    <LanguageSettings />
                   </section>
                   <section className="settings-category" aria-labelledby={`${id}-notifications`}>
                     <h2 id={`${id}-notifications`} tabIndex={-1}>
@@ -676,6 +685,12 @@ export function AccountSettings({
                       Models
                     </h2>
                     <ModelSettings />
+                  </section>
+                  <section className="settings-category" aria-labelledby={`${id}-free-llm`}>
+                    <h2 id={`${id}-free-llm`} tabIndex={-1}>
+                      Free LLM API
+                    </h2>
+                    <FreeLlmSettings />
                   </section>
                   <section className="settings-category" aria-labelledby={`${id}-voice`}>
                     <h2 id={`${id}-voice`} tabIndex={-1}>

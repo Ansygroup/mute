@@ -13,7 +13,7 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `scripts/ceiling-drift.mjs` — flags a measured value that has sat far below its ceiling for rows in a row, because a stale ceiling is a gate that cannot fail. Ask: is this ceiling still protecting anything? §40
 - `scripts/record-real-turn.mjs` — appends one real first-reply row to `docs/measure.md` from a live-turn run's report, inventing nothing. Ask: where does the first-reply number come from? §40
 - `desktop/main/engine-log.mjs` — keeps the engine's provider lines, redacted, in the profile's Logs folder. Ask: why did a failed first run say only that every provider is busy? §40
-- `scripts/verify-release-tag.ts` — says which workflows a tag push starts, and refuses a tag that would start the 3 GB release build. Ask: will this tag start the wrong build? §39
+- `scripts/verify-release-tag.ts` — says which workflows a tag push starts, and refuses a tag that would start the full Windows release build. Ask: will this tag start the wrong build? §39
 - `tests/repository-root.test.ts` — the root holds the product's files and no script of its own. Ask: why can't I add a helper at the root? §39
 - `tests/wire-names.test.ts` — a wire name live under two spellings fails the build. Ask: why did a rename break sign-in? §39
 - `tests/bridge-header.test.ts` — the bridge page and the route that answers it must name the same header. Ask: which two files have to agree for sign-in? §39

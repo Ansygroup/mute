@@ -156,3 +156,18 @@ test('a card for a call that can be undone says nothing of the sort', () => {
   });
   assert.doesNotMatch(text, /cannot be undone/);
 });
+
+test('a command card says what it will run, and never the tool that runs it', () => {
+  const text = approvalCardText({
+    tool: 'NOD_workspace_command',
+    target: 'rm -rf build',
+    expiresAt: expires,
+    timeZone: 'Africa/Cairo',
+  });
+  // The line is the thing being approved, and it is shown whole.
+  assert.match(text, /Mute wants to run this command: rm -rf build/);
+  assert.match(text, /22:15/);
+  // The tool's name is Mute's own vocabulary, and the old product name lives in it.
+  assert.doesNotMatch(text, /NOD/i);
+  assert.doesNotMatch(text, /workspace_command/);
+});

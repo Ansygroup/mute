@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { pool } from './db.ts';
 import { ownerId } from './config.ts';
 import { moneyGate, privacyGate } from './gates.ts';
-import { commandActions } from '../shared/permission-rules.ts';
+import { commandActions, compositeRuleQualifier } from '../shared/permission-rules.ts';
+import { isAnyOf } from '../shared/action-spelling.ts';
 import type { PermissionRule, PermissionRuleEffect } from '../shared/permission-rules.ts';
 
 export interface ActivePermissionRule {
@@ -28,6 +29,14 @@ export const allowExcludedActions = Object.freeze([
 ]);
 
 const excluded = new Set<string>(allowExcludedActions);
+
+/*
+ * The excluded list is compared by action rather than by string, because the product prefix is
+ * changing, and an allow rule must not become able to cover a payment merely because the list
+ * happens to spell that action the old way.
+ */
+const isExcluded = (action: string) =>
+  excluded.has(action) || isAnyOf(action, allowExcludedActions);
 
 /** Stable, case-folded serialization so qualifier matching does not depend on key order. */
 export function canonicalArgs(args: Record<string, unknown>): string {
@@ -101,8 +110,7 @@ export function matchPermissionRule(
   if (ask) return ask;
   // The gates run before an allow rule is honoured, so a standing rule cannot wave through a call
   // That spends money or sends workspace data out.
-  if (excluded.has(action) || moneyGate(action, args) || privacyGate(action, args))
-    return undefined;
+  if (isExcluded(action) || moneyGate(action, args) || privacyGate(action, args)) return undefined;
   return matches.find((rule) => rule.effect === 'allow');
 }
 
@@ -173,6 +181,13 @@ export function allowRuleNamesNoCommand(rule: {
 
 export async function createPermissionRule(input: unknown): Promise<PermissionRule> {
   const parsed = createRuleSchema.parse(input ?? {});
+  if (compositeRuleQualifier(parsed))
+    throw Object.assign(
+      new Error(
+        'A command with a pipe, a chain or a substitution cannot be governed by a rule: the approval would cover the text and not what the text fetches. Write a rule for the single command, or run this one yourself.',
+      ),
+      { statusCode: 400 },
+    );
   if (allowRuleNamesNoCommand(parsed))
     throw Object.assign(
       new Error(

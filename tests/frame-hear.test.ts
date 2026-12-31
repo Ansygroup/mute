@@ -5,6 +5,7 @@ import {
   hearBlocked,
   hearError,
   hearFailed,
+  hearStatusFrom,
   hearUnavailable,
   hearWindow,
 } from '../src/frame/hear.ts';
@@ -21,6 +22,17 @@ test('audio goes over the wire as base64 of the bytes themselves', () => {
   const bytes = new Uint8Array([104, 105]).buffer;
   assert.equal(encodeAudio(bytes), 'aGk=');
   assert.equal(encodeAudio(new Uint8Array([]).buffer), '');
+});
+
+test('voice input off and setup are the owner answer, not a build that cannot hear', () => {
+  assert.equal(hearStatusFrom({ enabled: false, voice: 'off' }), 'off');
+  assert.equal(hearStatusFrom({ enabled: false, voice: 'setup' }), 'setup');
+  assert.equal(hearStatusFrom({ enabled: true, voice: 'ready' }), 'yes');
+  assert.equal(hearStatusFrom({ enabled: false, voice: 'unavailable' }), 'no');
+  assert.equal(hearStatusFrom({ enabled: true }), 'yes');
+  assert.equal(hearStatusFrom({ enabled: false }), 'no');
+  assert.equal(hearStatusFrom(null), 'unreachable');
+  assert.equal(hearStatusFrom({}), 'unreachable');
 });
 
 test('a microphone failure is said in the words the owner can act on', () => {

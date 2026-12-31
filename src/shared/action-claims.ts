@@ -199,3 +199,20 @@ export function judgeReply(reply: string, toolCalls: readonly ToolOutcome[]) {
     unverified: claims.length > 0 && toolsRan === 0,
   };
 }
+
+/**
+ * Whether the owner still needs a line from Mute after this reply.
+ *
+ * Only when the reply misleads. A claim the tools do not back needs the correcting line, because
+ * that line is the only thing that says nothing happened. A reply that admits it did not do the
+ * thing has already told him, in his own words and with the reason, so a second line saying it
+ * again is one turn speaking twice - and the admission still rides on the record as kind
+ * 'gave-up', which is where it is read from.
+ *
+ * This is a decision, not a detail of one condition in the runtime: without it here, the next
+ * person to read `kind === 'claim'` has no way to know whether the admission was left out on
+ * purpose or by an oversight.
+ */
+export function noticeOwed(claim: { kind: 'claim' | 'gave-up' } | undefined): boolean {
+  return claim?.kind === 'claim';
+}

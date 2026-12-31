@@ -65,13 +65,13 @@ const failedReply = {
   attachments: [],
 };
 
-async function render(configuration, models = {}) {
+async function render(configuration, models = {}, messages = [failedReply], options = {}) {
   globalThis.__models = models;
   const host = document.createElement('div');
   document.getElementById('root').append(host);
   const state = {
     threadId: 'synthetic-thread',
-    messages: [failedReply],
+    messages,
     turns: [],
     activity: [],
     tasks: [],
@@ -88,9 +88,76 @@ async function render(configuration, models = {}) {
   })));
   for (let attempt = 0; attempt < 200 && !document.querySelector('[contenteditable]'); attempt++)
     await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
-  // The models read lands on its own schedule; give it the same window the page gets.
+  // The models read lands on its own schedule; give it the same window the page gets. On an empty
+  // conversation the card paints before that read arrives, so wait for the state's own words rather
+  // than for a fixed number of ticks.
   for (let attempt = 0; attempt < 20; attempt++)
     await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  if (models.localModel?.message)
+    for (
+      let attempt = 0;
+      attempt < 100 &&
+      !(document.getElementById('root').textContent || '').includes(models.localModel.message);
+      attempt++
+    )
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  // The state the branch created: a conversation with no model keeps its messages, and the only
+  // thing that says what is missing is the composer's own refusal. Type into the editor the way the
+  // app receives text, press Enter, and read what the page says back.
+  if (messages.length) {
+    const field = document.querySelector('[contenteditable]');
+    if (field) {
+      const paste = new Event('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(paste, 'clipboardData', {
+        value: { files: [], getData: () => 'What is on my plate today?' },
+      });
+      await act(async () => field.dispatchEvent(paste));
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+      await act(async () => {
+        field.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'Enter',
+            code: 'Enter',
+            keyCode: 13,
+            which: 13,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 40));
+      });
+    }
+  }
+  /*
+   * A send that is refused is the one thing a conversation with no model still says out loud, and the
+   * only way to reach it is the page's own path: open the resting composer, put text in the editor,
+   * then submit the form. A synthetic paste does not reach the editor here - the composer is resting
+   * until its circle is clicked - which is why this opens it first.
+   */
+  if (options.refuseSend) {
+    const circle = document.querySelector('.composer-circle');
+    if (circle)
+      await act(async () => {
+        circle.click();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+    for (let attempt = 0; attempt < 100 && !document.querySelector('[contenteditable]'); attempt++)
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+    const field = document.querySelector('[contenteditable]');
+    if (field)
+      await act(async () => {
+        field.focus();
+        field.innerHTML = '<p>What is on my plate today?</p>';
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+    await act(async () => {
+      document
+        .querySelector('form')
+        ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    });
+  }
   const read = {
     text: document.getElementById('root').textContent || '',
     cards: document.querySelectorAll('.model-failure-card').length,
@@ -121,7 +188,7 @@ assert.equal(failed.cards, 0, 'a failed download drew a failure card');
 
 // 3. A computer that cannot run one: the reason, and the setup card carries the choice.
 const cannot = await render(
-  { llmReady: false },
+  { llmReady: false, providerConfigured: false },
   { localModel: { phase: 'cannot-run', message: 'Needs 16GB of memory, this computer has 8.' } },
 );
 assert.match(cannot.text, /Needs 16GB of memory, this computer has 8\./);
@@ -129,8 +196,12 @@ assert.equal(cannot.retry, false, 'cannot-run offered a retry');
 assert.equal(cannot.cards, 0);
 
 // 4. The trap: a machine with a key carries "waiting" forever, because the download never starts.
-// Readiness wins, so this screen says nothing at all about a model being set up.
-const keyed = await render({ llmReady: true }, { localModel: { phase: 'waiting' } });
+// Readiness wins, so this screen says nothing at all about a model being set up. The provider is
+// what makes it keyed: llmReady is true for a keyless machine too, which is the next case.
+const keyed = await render(
+  { llmReady: true, providerConfigured: true },
+  { localModel: { phase: 'waiting' } },
+);
 assert.doesNotMatch(keyed.text, /setting up a model/);
 assert.equal(keyed.cards, 1, 'a real failure on a configured model lost its card');
 
@@ -144,6 +215,55 @@ assert.match(settingUp.text, /Mute is setting up a model on this computer/);
 assert.doesNotMatch(settingUp.text, /Add a key/);
 assert.doesNotMatch(settingUp.text, /Choose a model to start chatting/);
 
+// 8. The keyless machine that says it is ready. llmReady answers for the local road too, so a
+// profile with no provider and nothing installed reports ready and then cannot answer a word. The
+// card has to be there anyway, saying what is missing and linking to where it is fixed.
+const keylessReady = await render(
+  { llmReady: true, providerConfigured: false },
+  { localModel: { phase: 'not-installed' } },
+  [],
+);
+assert.match(keylessReady.text, /Choose a model to start chatting/);
+assert.match(keylessReady.text, /Add a key/);
+assert.equal(keylessReady.cards, 0, 'a keyless first run drew a failure card');
+
+// 9. And the other side of it: a local model that is ready answers without a key, so the card stays
+// out of the way rather than asking for something the person does not need.
+const localReady = await render(
+  { llmReady: true, providerConfigured: false },
+  { localModel: { phase: 'ready' } },
+);
+assert.doesNotMatch(localReady.text, /Add a key/);
+
+// 10. A conversation with no model: the card is not drawn under it, so the reason has to come from
+// the notice beside the composer. This is the state the defect lived in, and the state the fix in
+// this PR restores.
+const noModelWithMessages = await render(
+  { llmReady: false, providerConfigured: false },
+  { localModel: { phase: 'cannot-run', message: 'Needs 16GB of memory, this computer has 8.' } },
+);
+assert.match(
+  noModelWithMessages.text,
+  /Needs 16GB of memory, this computer has 8\./,
+  'a conversation with no model lost the only line that says what is missing',
+);
+
+// 11. The refused send itself: the sentence has to reach the page, not just come back from the
+// function that builds it. This case is new with this PR because the branch created the state - a
+// conversation with no model, where the composer's refusal is the only line that says what is
+// missing - and nothing proved the line was rendered.
+const refused = await render(
+  { llmReady: false, providerConfigured: false },
+  {},
+  [failedReply],
+  { refuseSend: true },
+);
+assert.match(
+  refused.text,
+  /Mute can’t send this yet: no model provider is set\. Open Settings > Models, add one, then send it again\. Your text stays here\./,
+  'the refusal never reached the page',
+);
+
 // 7. A turn held while the model is set up: the message is accepted, and the line under it says what
 // is happening in the phase's own words rather than a spinner that means nothing.
 const heldHost = document.createElement('div');
@@ -154,7 +274,15 @@ globalThis.__models = { localModel: { phase: 'downloading', message: 'Downloadin
   const state = {
     threadId: 'synthetic-thread',
     messages: [{ id: 'held-message', role: 'user', text: 'Open the browser and find the price.', createdAt: new Date().toISOString(), turnId: 'held-turn', attachments: [] }],
-    turns: [{ id: 'held-turn', status: 'waiting', source: 'user', createdAt: new Date().toISOString() }],
+    turns: [
+      {
+        id: 'held-turn',
+        status: 'waiting',
+        waitingReason: 'model',
+        source: 'user',
+        createdAt: new Date().toISOString(),
+      },
+    ],
     activity: [],
     tasks: [],
     configuration: { llmReady: false },
@@ -176,6 +304,50 @@ globalThis.__models = { localModel: { phase: 'downloading', message: 'Downloadin
   await act(async () => root.unmount());
 }
 heldHost.remove();
+
+// 7b. The same phase, and a newest turn that is waiting on a question rather than on the model: no
+// held line at all. The turns array is newest-first, as the server sends it, so the model-held turn
+// below is the OLDER one and must not stand in for the newest.
+const questionHost = document.createElement('div');
+document.getElementById('root').append(questionHost);
+globalThis.__models = { localModel: { phase: 'downloading', message: 'Downloading 3 of 8 GB.' } };
+{
+  const root = createRoot(questionHost);
+  const state = {
+    threadId: 'synthetic-thread',
+    messages: [{ id: 'question-message', role: 'user', text: 'Which account?', createdAt: new Date().toISOString(), turnId: 'question-turn', attachments: [] }],
+    turns: [
+      {
+        id: 'question-turn',
+        status: 'waiting',
+        waitingReason: 'question',
+        source: 'user',
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: 'older-held-turn',
+        status: 'waiting',
+        waitingReason: 'model',
+        source: 'user',
+        createdAt: new Date(Date.now() - 60_000).toISOString(),
+      },
+    ],
+    activity: [],
+    tasks: [],
+    configuration: { llmReady: false },
+    verificationRequests: [],
+  };
+  await act(async () => root.render(createElement(Chat, { ownerId: 'synthetic-owner', state, streams: {}, refresh: async () => {}, visible: true })));
+  for (let attempt = 0; attempt < 40; attempt++)
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  assert.equal(
+    questionHost.querySelector('.thinking-held'),
+    null,
+    'a question that happens to be waiting drew the model hold, which is the thing #1422 said it never did',
+  );
+  await act(async () => root.unmount());
+}
+questionHost.remove();
 
 // 5. No field at all keeps the screen the page already had.
 const absent = await render({ llmReady: false });

@@ -11,6 +11,7 @@ import {
   pushToTalkWindow,
   shouldPrepareOnDeviceInput,
   voiceButtonMode,
+  voiceCannotHear,
 } from '../src/web/lib/push-to-talk.ts';
 
 test('a window follows the server window length and never passes the recording', () => {
@@ -167,4 +168,20 @@ test('the composer shows one voice control, and it is disabled for both halves o
     'the disabled dictate control does not say why it is disabled',
   );
   assert.match(composer, /title=\{[\s\S]{0,80}dictationUnavailable/);
+});
+
+test('a build that is switched off is not a build that is deaf', () => {
+  // The status answer carries both: whether a hold would do anything, and why. Only the second
+  // question decides whether the composer opens by itself.
+  assert.equal(voiceCannotHear({ enabled: false, voice: 'unavailable' }), true);
+  assert.equal(voiceCannotHear({ enabled: false, voice: 'off' }), false);
+  assert.equal(voiceCannotHear({ enabled: false, voice: 'setup' }), false);
+  assert.equal(voiceCannotHear({ enabled: true, voice: 'ready' }), false);
+  // An older server answers with one field, and there `enabled: false` still means deaf.
+  assert.equal(voiceCannotHear({ enabled: false }), true);
+  assert.equal(voiceCannotHear({ enabled: true }), false);
+  // A read that has not landed, or one without the field, changes nothing.
+  assert.equal(voiceCannotHear(null), false);
+  assert.equal(voiceCannotHear(undefined), false);
+  assert.equal(voiceCannotHear({}), false);
 });

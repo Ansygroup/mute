@@ -63,7 +63,13 @@ import {
 import { clearConversationAnalytics } from './conversation-analytics.ts';
 import { createTaskClassification } from './task-classification.ts';
 import { createPendingCalls } from './pending-calls.ts';
-import { grantToolApproval, raiseToolApproval } from './approvals.ts';
+import {
+  askCommandApproval,
+  consumeCommandApproval,
+  grantToolApproval,
+  raiseToolApproval,
+  toolApprovalOutstanding,
+} from './approvals.ts';
 import { captureConnectionInventory } from './analytics-connections.ts';
 import {
   BrowserActionError,
@@ -173,7 +179,7 @@ import { createApiAnything } from '../providers/api-anything.ts';
 import type { FlightSearch } from '../ports/flights.ts';
 import type { SiteReads } from '../ports/site-reads.ts';
 import { createAgentRuntime } from '../runtime/index.ts';
-import { holdForModel } from '../shared/model-hold.ts';
+import { holdForModel, turnCanStart } from '../shared/model-hold.ts';
 import { releaseHeldTurns } from './thread.ts';
 import { coreSkills } from '../runtime/prompt.ts';
 import { cardStats } from '../runtime/card-stats.ts';
@@ -183,7 +189,8 @@ import { createWorkAdmission, createWorkConsumers } from './work-admission.ts';
 import { createWritingStyleLearning } from './writing-style.ts';
 import { createChatVerification } from './chat-verification.ts';
 import { createAgentReactionService } from './agent-reactions.ts';
-import { createApprovals, turnOrigin } from './approvals.ts';
+import { cardPlacement, createApprovals, turnOrigin } from './approvals.ts';
+import { irreversibleGate } from './gates.ts';
 import { createCommunication, publicText } from './communication.ts';
 import { logFailure } from './failure-log.ts';
 import { createTrust } from './trust.ts';
@@ -211,6 +218,7 @@ import {
   resumeIntervalMinutes,
 } from './project-resume.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
+import { cappedTimeout, taskSandbox } from '../shared/task-limits.ts';
 import { createProactivity } from './proactivity.ts';
 import {
   connectionSources,
@@ -308,7 +316,9 @@ import { createTriage, getPreferences } from './triage.ts';
 import { registerFreeTierGateway } from './free-tier/gateway.ts';
 import { freeTierChain } from './free-tier/providers.ts';
 import { createPostgresStore } from './free-tier/state-store.ts';
-import { registerPermissionRuleRoutes } from './permission-rules.ts';
+import { activePermissionRules, registerPermissionRuleRoutes } from './permission-rules.ts';
+import { askRuleForCommand, commandAskedRefusal } from '../shared/permission-rules.ts';
+import { commandTooLongRefusal, fitsOnCard } from '../shared/command-approval.ts';
 import { createTasks } from './tasks.ts';
 import { originSentence } from './owner-started.ts';
 import { createActivity, createActivityLine } from './activity.ts';
@@ -507,11 +517,19 @@ export function createDefaultAdapters(
   if (localRefusal) throw new Error(localRefusal);
   const browserProjects = new Map<string, string>();
   /*
+   * A key added while the model downloads makes that download pointless, and the model is built
+   * before the service that knows about keys, so the probe is bound after it. It reads the service's
+   * live getter, not the snapshot on `adapters.model`, which is taken once at startup: a key saved
+   * during onboarding is exactly the case this has to see.
+   */
+  let providerConfigured = () => false;
+  /*
    * The model on this computer announces its own phase changes: one refresh for the screens that read
    * the phase, and one settle for the turns held on it. A terminal phase ends them with the phase's
    * own sentence rather than leaving a wait over a road that stopped trying.
    */
   const localModel = createLocalModel({
+    configured: () => providerConfigured(),
     onChange: (status) => {
       if (status.state === 'ready') {
         // `prepare()` reloads the model service on ready, and that reload is what refreshes the app,
@@ -532,6 +550,7 @@ export function createDefaultAdapters(
     changed: refresh,
     localModel: () => localModelReport(localModel.status()),
   });
+  providerConfigured = () => models.configured;
   const bootstrap = modelEnvironment(env);
   const { provider } = bootstrap;
   const model = bootstrap.model || agentModels[provider];
@@ -1265,6 +1284,20 @@ async function initializeApplication(
   const redactCommand = createCommandRedactor(secrets);
   const runtime = createAgentRuntime({
     replyGate: () => createReplyGate(),
+    /*
+     * The risk floor, for the one question the runtime cannot answer itself: whether a call can be
+     * taken back. It is the same function the trust layer asks, so the gate and the card cannot
+     * disagree about what cannot be undone.
+     */
+    irreversible: (tool, args, asks) =>
+      irreversibleGate(tool, args, { asks })?.gate === 'irreversible',
+    /*
+     * The floor's second verdict, kept apart from the first: a call nobody could judge is refused in
+     * a task turn rather than put to the owner, because a yes would tell them no more than the call
+     * did. `unjudgeable` is not reversible either, so it is not passed as one.
+     */
+    unjudgeable: (tool, args, asks) =>
+      irreversibleGate(tool, args, { asks })?.gate === 'unjudgeable',
     pageReader: createPublicPageReader(),
     agent: lanes ? laneAgent(ledger.agent(adapters.agent), lanes) : ledger.agent(adapters.agent),
     pendingCalls,
@@ -1281,11 +1314,20 @@ async function initializeApplication(
         return { id: granted.id, action, target, expiresAt: granted.expiresAt, used: false };
       },
       raise: async ({ action, target, args, reason, turnId }) => {
-        const thread = await pool.query<{ id: string }>(
-          'SELECT id FROM threads WHERE owner_id=$1 AND archived_at IS NULL ORDER BY updated_at DESC LIMIT 1',
-          [ownerId],
-        );
-        const threadId = thread.rows[0]?.id;
+        /*
+         * The card goes into the thread of the turn that asked, bound to that turn, so the owner's
+         * answer re-enters the turn that asked and the work resumes where it stopped. A turn with
+         * no thread of its own falls back to the owner's most recent thread, as before: a card
+         * somewhere beats no card, and the refusal is recorded either way.
+         */
+        const own = await cardPlacement(pool, ownerId, turnId);
+        const thread = own
+          ? undefined
+          : await pool.query<{ id: string }>(
+              'SELECT id FROM threads WHERE owner_id=$1 AND archived_at IS NULL ORDER BY updated_at DESC LIMIT 1',
+              [ownerId],
+            );
+        const threadId = own?.threadId ?? thread?.rows[0]?.id;
         if (!threadId) return false;
         // The sentence that started the work, quoted on the card, so the owner can answer without
         // Leaving it to go and read the message he already wrote.
@@ -1298,7 +1340,7 @@ async function initializeApplication(
           pool,
           ownerId,
           threadId,
-          turnId: null,
+          turnId: own?.turnId ?? null,
           initiativeId: null,
           action,
           target,
@@ -1311,6 +1353,8 @@ async function initializeApplication(
         });
         return true;
       },
+      outstanding: async ({ action, target, args }) =>
+        toolApprovalOutstanding({ pool, ownerId, action, target, args }),
     },
     toolUsage,
     episodic: { record: (turnId) => episodic.record(turnId) },
@@ -1331,6 +1375,28 @@ async function initializeApplication(
     workspace,
     redactError: createErrorRedactor(secrets),
     redactCommand,
+    /*
+     * An owner rule that asks before a command, decided here because this is where the rules and the
+     * approvals live. The order is the rule's: a command too long for a card is refused and never
+     * approved; an approved yes that is unspent covers this call and is spent by the read; anything
+     * else raises the card and stops the command with the reason.
+     */
+    commandAsk: async ({ command, directory, turnId }) => {
+      const rule = askRuleForCommand(await activePermissionRules(), command);
+      if (!rule) return undefined;
+      if (!fitsOnCard(command)) return { refusal: commandTooLongRefusal(command) };
+      if (await consumeCommandApproval({ pool, ownerId, turnId, command })) return undefined;
+      const asked = await askCommandApproval({
+        pool,
+        ownerId,
+        turnId,
+        command,
+        directory,
+        timeZone:
+          (await getPreferences()).timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone,
+      }).catch(() => false);
+      return { refusal: commandAskedRefusal(command, { rule, asked }) };
+    },
     keepWarm: async (threadId) =>
       !(await ledger.reachedLimit()) && (await activeThread(pool, ownerId)).id === threadId,
     observe: (turnId, event) => {
@@ -2218,6 +2284,70 @@ async function initializeApplication(
     ledger,
     safeIntegrationFailure,
   });
+  /*
+   * The re-run of a command the owner approved.
+   *
+   * It runs in the workspace session the turn's own shell uses, with the directory and the command
+   * line the card showed, and never through the integrations path: that executor reads the action
+   * name and would run something else. It also does not pass through the model-facing shell's
+   * rewriting or its log file, because the owner approved a command line and that line is what runs.
+   */
+  async function runApprovedCommand(
+    args: Record<string, unknown>,
+    provenance: { threadId: string; turnId: string; signal?: AbortSignal },
+  ) {
+    const command = typeof args.command === 'string' ? args.command : '';
+    if (!command.trim())
+      throw Object.assign(new Error('This approval carries no command, so nothing ran.'), {
+        notRun: true,
+      });
+    const directory =
+      typeof args.directory === 'string' && args.directory.trim()
+        ? args.directory
+        : join(dataRoot, 'workspaces', provenance.threadId);
+    const signal = provenance.signal ?? new AbortController().signal;
+    /*
+     * The same sandbox environment the tool path builds. An approved re-run that ran with different
+     * limits from the call it approves is not the same command: sandbox-run.sh defaults the network
+     * to off when the variable is unset, so a task whose box does have a network would fail here on
+     * a command the tool would have run, and an unset paths list is the whole workspace rather than
+     * the task's folders. The container path needs nothing here - there the limits are the
+     * container's at launch.
+     */
+    const task = await tasks
+      .context({ threadId: provenance.threadId, turnId: provenance.turnId })
+      .catch(() => undefined);
+    const sandbox = taskSandbox(task?.tools);
+    const session = workspace.open({
+      threadId: provenance.threadId,
+      workspacePath: directory,
+      signal,
+    });
+    const chunks: Buffer[] = [];
+    let bytes = 0;
+    const { exitCode } = await session.exec(command, {
+      signal,
+      timeoutMs: cappedTimeout(130_000, sandbox.timeoutMs),
+      sandboxSeconds: 120,
+      environment: sandbox.environment,
+      onData: (chunk) => {
+        if (bytes > 200_000) return;
+        bytes += chunk.length;
+        chunks.push(chunk);
+      },
+    });
+    const output = Buffer.concat(chunks).toString('utf8');
+    return {
+      command,
+      directory,
+      exitCode,
+      output:
+        output.length > 4_000
+          ? `${output.slice(0, 2_000)}\n\n[... ${output.length - 4_000} characters omitted ...]\n\n${output.slice(-2_000)}`
+          : output,
+    };
+  }
+
   const approvals = await createApprovals(
     async (action, args, provenance) => {
       if (
@@ -2235,6 +2365,20 @@ async function initializeApplication(
           ),
           { notRun: true },
         );
+      /*
+       * A command the owner approved: beside the app branch, never through it. The row already
+       * holds the command line and the directory the card showed.
+       */
+      if (action === 'NOD_workspace_command') {
+        const ran = await runApprovedCommand(args, provenance);
+        await ledger.action(
+          provenance.turnId,
+          action,
+          provenance.basis ?? { kind: 'approved' },
+          actionTarget(action, args, provenance.details),
+        );
+        return withReceiptNote(ran, recordReceipt(action, args, provenance, ran));
+      }
       if (action === 'NOD_voice_call') {
         const call = await voiceCalls.execute(args, provenance);
         await ledger.action(provenance.turnId, action, provenance.basis ?? { kind: 'approved' });
@@ -3160,16 +3304,40 @@ async function initializeApplication(
       },
       browserStep: async (turn, request, signal, admit) => {
         const args = browserStepArgs(request);
-        const verdict = await trust.check(turn, 'NOD_browser', args, signal);
-        const prepareConfirmation = async () => {
-          const control = request.page.controls?.[0];
-          const namedControl =
-            control?.name.trim() && !['RootWebArea', 'WebArea', 'document'].includes(control.role);
-          const form = request.page.submits;
-          const knownForm = typeof form === 'object' && form.method.trim() && form.to.trim();
-          const enter =
-            (request.step.action === 'press' && isEnterKey(request.step.key)) ||
-            (request.step.action === 'type' && /[\r\n]/.test(request.step.text ?? ''));
+        /*
+         * What the step acts on, identified before anything runs or is carded.
+         *
+         * A click on a control nobody named, a keystroke that submits, or a typed line break, with
+         * no named control and no form anyone identified, is not a step that needs permission: it is
+         * a step nobody can say the target of. A script is the same fact in another shape - `tools.ts`
+         * runs every script with `readOnly` first and the browser refuses it there with
+         * `browser_script_writes` if it does not hold, so a script that arrives here would change the
+         * page and nothing in the call says what.
+         *
+         * It runs on both ways out of this function: where the owner's rules would let the step
+         * through without a card, and inside the card's own preparation. A standing rule, or the
+         * owner's own sentence asking for the click, is a statement about permission, and permission
+         * is not what is missing here. It deliberately does not run before the repeat check, which
+         * decides whether a card is needed rather than whether the step can run - the legacy repeat
+         * case asserts that check still sees the step before the target is judged.
+         */
+        const control = request.page.controls?.[0];
+        const namedControl =
+          control?.name.trim() && !['RootWebArea', 'WebArea', 'document'].includes(control.role);
+        const form = request.page.submits;
+        const knownForm = typeof form === 'object' && form.method.trim() && form.to.trim();
+        const enter =
+          (request.step.action === 'press' && isEnterKey(request.step.key)) ||
+          (request.step.action === 'type' && /[\r\n]/.test(request.step.text ?? ''));
+        const unidentified = (
+          action: string,
+          guidance = 'Inspect a fresh snapshot or screenshot and choose the actual control.',
+        ): never => {
+          throw new Error(
+            `The ${action} target is not identified. ${guidance} Do not ask the owner to approve an unidentified ${action}.`,
+          );
+        };
+        const identify = () => {
           if (
             !namedControl &&
             ((request.step.action === 'click' &&
@@ -3178,17 +3346,23 @@ async function initializeApplication(
                 request.step.points !== undefined ||
                 !knownForm)) ||
               (enter && !knownForm))
-          ) {
-            const action =
+          )
+            unidentified(
               request.step.action === 'click'
                 ? 'click'
                 : request.step.action === 'type'
                   ? 'typed line break'
-                  : 'Enter press';
-            throw new Error(
-              `The ${action} target is not identified. Inspect a fresh snapshot or screenshot and choose the actual control. Do not ask the owner to approve an unidentified ${action}.`,
+                  : 'Enter press',
             );
-          }
+          if (request.step.action === 'evaluate')
+            unidentified(
+              'script',
+              'Nothing in the call says what it would change, so name the control it acts on and use that instead.',
+            );
+        };
+        const verdict = await trust.check(turn, 'NOD_browser', args, signal);
+        const prepareConfirmation = async () => {
+          identify();
           const visible =
             turn.browserId &&
             (await computer
@@ -3232,7 +3406,18 @@ async function initializeApplication(
               await admit?.(asks, read);
             },
             signal,
-            run: async () => 'run',
+            /*
+             * Identification is inside the run, not before the call: the approval store's repeat
+             * check has to see the step first, because it decides whether a card is needed, and a
+             * refusal that jumped ahead of it would leave a repeat unrecorded - which is exactly
+             * how a case came to pass on an earlier case's record. Permission is still not
+             * identification: a rule that lets this step through cannot carry an unidentified one,
+             * because nothing runs until this returns.
+             */
+            run: async () => {
+              identify();
+              return 'run';
+            },
           });
           return handoff === 'run'
             ? allowed
@@ -3808,12 +3993,21 @@ async function initializeApplication(
     computer,
     saveLogin: (login) => vault.saveLogin(login),
     localModel: () => adapters.localModel?.status(),
+    providerConfigured: () => adapters.model.configured,
     configuration: () => {
       const alternative = alternativeModel(adapters.models);
+      // A turn may start when the owner has a provider, or when the road on this computer has not
+      // given up: that rule lives in `turnCanStart`, where a test can hold it. The narrower
+      // question, whether the owner has a provider of their own, is `providerConfigured` below.
+      const localPhase = adapters.localModel?.status().state;
       return configuration({
         provider: adapters.model.provider,
         model: adapters.model.name,
-        llmReady: adapters.model.configured,
+        llmReady: turnCanStart({
+          configured: adapters.model.configured,
+          local: localPhase === undefined ? undefined : { phase: localPhase },
+        }),
+        providerConfigured: adapters.model.configured,
         modelReconnect: adapters.model.reconnect === true,
         ...(adapters.models?.current.checking ? { modelChecking: true } : {}),
         ...(adapters.model.issue ? { modelIssue: adapters.model.issue } : {}),
@@ -3952,6 +4146,8 @@ async function initializeApplication(
       : freeTierChain.filter((provider) => provider.name !== 'flm');
   registerFreeTierGateway(app, {
     store: createPostgresStore(pool),
+    // The owner's provider keys are sealed with the same key store the vault and the channels use.
+    ...(adapters.keyStore ? { keyStore: adapters.keyStore } : {}),
     ...(localModel ? { localModel: () => localModel.status() } : {}),
     // Flm publishes no terms and no privacy policy and says nothing about whether requests are
     // Kept, so it is left out unless the process declares its inputs synthetic. The first-run
@@ -4180,11 +4376,14 @@ async function initializeApplication(
     if (localModel && !adapters.model.configured)
       void localModel
         .prepare()
-        // The row that makes the install answerable is built from this status, so the read is
-        // refreshed the moment the model is up: otherwise the first screen keeps its banner until
-        // the app is restarted, which is the failure this road exists to remove.
-        .then((status) => {
-          if (status.ready) void adapters.models?.reload();
+        // Every settled phase reloads, not only a ready one. The row that makes the install
+        // answerable is built from this status, and the models service takes the road's report into
+        // its snapshot, so a phase that never reloads is a phase the screen never sees: a machine
+        // that cannot run the model said so once and then showed "setting up a model" for the rest
+        // of the session, which is the one state a keyless person is stuck in and the one sentence
+        // that would tell them why. A reload also tells the client.
+        .then(() => {
+          void adapters.models?.reload();
         })
         .catch((error) => logFailure('local_model_prepare', error));
     return activity.start();

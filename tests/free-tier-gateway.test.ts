@@ -268,6 +268,56 @@ test('a chain that is cooling says how long, not to add a key', async () => {
   handle.close();
 });
 
+/*
+ * The mixed case: a road refused the size, and the only road that fits is cooling. Measured
+ * 2026-12-24 on a keyless build, the request was 4,990 characters, the only keyless road takes 27,
+ * and the app said every provider was busy and to try again in five minutes. Nothing was busy and
+ * no wait would have made the request smaller, so the sentence has to carry both facts.
+ */
+const tooLong = { model: 'anything', messages: [{ role: 'user', content: 'x'.repeat(600) }] };
+const tinyRoad: FreeProvider = {
+  name: 'tiny-road',
+  baseUrl: 'http://t',
+  model: 't-1',
+  trainingPolicy: 'no',
+  requestChars: 27,
+  carriesTurn: false,
+};
+
+test('a request the free roads cannot take, with only a cooling road left, names both causes', async () => {
+  const fetchFn = (async () => okResponse('a-keyless')) as unknown as typeof fetch;
+  const { app, handle } = gateway([tinyRoad, A], fetchFn);
+  const route = pickRoute([A], handle.state, Date.now())!;
+  recordOutcome(handle.state, route, { ok: false, status: 500 }, Date.now());
+  const answer = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: tooLong,
+  });
+  handle.close();
+  assert.equal(answer.statusCode, 503);
+  assert.match(answer.body, /characters/);
+  assert.match(answer.body, /takes 27/, 'the size is named with the ceiling that refused it');
+  assert.match(answer.body, /will clear on its own/, 'no wait was named, so none is quoted');
+  assert.doesNotMatch(answer.body, /about \d+ minute/, 'an invented window is the defect itself');
+});
+
+test('the wait is quoted when the provider named it, and never without the size', async () => {
+  const fetchFn = (async () => okResponse('a-keyless')) as unknown as typeof fetch;
+  const { app, handle } = gateway([tinyRoad, A], fetchFn);
+  const route = pickRoute([A], handle.state, Date.now())!;
+  recordOutcome(handle.state, route, { ok: false, status: 429, retryAfterMs: 300_000 }, Date.now());
+  const answer = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: tooLong,
+  });
+  handle.close();
+  assert.equal(answer.statusCode, 503);
+  assert.match(answer.body, /characters/);
+  assert.match(answer.body, /free again in about 5 minutes/, 'the provider named this window');
+});
+
 // The caller sees the same 503 either way, so the log is the only place a cold connection can be
 // Told apart from a starving one.
 test('the log names a cooling wait instead of blaming the request', async () => {
@@ -777,7 +827,7 @@ test('a 400 names the fields the normalizer dropped', async () => {
     assert.ok(named.includes(field), `${field} was dropped but not named: ${named}`);
 });
 
-test('a turn is never fitted to the keyless road, and a prompt it cannot take never reaches it', async () => {
+test('a turn that fits the keyless road reaches it, and is not trimmed to its ceiling', async () => {
   // Measured 2026-12-21, 46 seconds apart so the road's own window cannot explain a refusal: a
   // 27-character message answered 200, and 39, 53, 65, 113, 200 and 4,451 characters were each
   // Refused with 400 "Invalid model or alias". A turn's prompt is about 4,500 characters, so the
@@ -799,18 +849,17 @@ test('a turn is never fitted to the keyless road, and a prompt it cannot take ne
       payload: { model: 'openai', messages: [{ role: 'user', content: long }] },
     });
 
-  // No key at all: the keyless road is the only one left, and it is not handed a turn.
+  // No key at all: the keyless road is the only one left, and it takes the turn whole. The ceiling
+  // is the provider's own 16,000 characters, so a 4,485-character turn is a request it can answer.
   const alone = gateway([...keyless], fetchFn);
   const reply = await ask(alone.app);
   alone.handle.close();
-  assert.equal(
-    sent.length,
-    0,
-    `a prompt the keyless road cannot take was sent: ${sent.join(' | ')}`,
+  assert.equal(reply.statusCode, 200, 'a turn that fits the keyless road reaches it');
+  assert.equal(sent.length, 1, 'the road was asked once');
+  assert.ok(
+    sent[0]!.includes(long),
+    'the body carried the whole turn rather than a trimmed copy of it',
   );
-  assert.equal(reply.statusCode, 503);
-  assert.match(reply.json().error.message, /key/i);
-  assert.doesNotMatch(reply.json().error.message, /busy/i);
 
   // A road that can carry the turn sits beside it: the keyless ceiling trims nothing.
   const keyed: FreeProvider = {
@@ -831,6 +880,166 @@ test('a turn is never fitted to the keyless road, and a prompt it cannot take ne
     `the keyless ceiling refused a turn a keyed road could take: ${answered.body}`,
   );
   assert.match(String(sent.at(-1)), /aaaa/, 'the keyed road was handed the prompt');
+});
+
+/*
+ * The guard the size refusal needs: every way this path can end, driven through the app, names the
+ * cause it stands for. The builders have their own tests, and those stay green if someone reorders
+ * the branches in the handler; this one does not.
+ *
+ * Measured 2026-12-25 on a keyless build: the request was 4,990 characters, the only keyless road
+ * takes 27, and the answer said every provider was busy. Main then answered "no provider that may
+ * see this conversation is available, add a free provider key", which is advice about a key when
+ * the cause was the length. Neither sentence is allowed back.
+ */
+test('every ending of the size path names its own cause and no other', async () => {
+  // A fixture road, because the shipped keyless road takes 16,000 characters now and the sentences
+  // this guards are the ones a refusal produces. carriesTurn false is load-bearing: without it the
+  // inbound fit trims to 30 and the answer is a 413 instead of the sentence.
+  const keyless: FreeProvider[] = [
+    {
+      name: 'tiny-keyless',
+      baseUrl: 'http://t',
+      model: 't-1',
+      trainingPolicy: 'no',
+      requestChars: 30,
+      carriesTurn: false,
+    },
+  ];
+  const fetchFn = (async () => okResponse('x')) as unknown as typeof fetch;
+  const long = 'a'.repeat(4_485);
+  const ask = (app: ReturnType<typeof Fastify>, content: string) =>
+    app.inject({
+      method: 'POST',
+      url: '/v1/free-tier/chat/completions',
+      payload: { model: 'openai', messages: [{ role: 'user', content }] },
+    });
+
+  // No key at all: the missing key is the constraint, and the road's ceiling is the second clause
+  // So the sentence is not misleading, without telling anyone to shorten a message that cannot be
+  // Made to fit.
+  const alone = gateway([...keyless], fetchFn);
+  const noKey = await ask(alone.app, long);
+  const small = await ask(alone.app, 'hi');
+  alone.handle.close();
+  assert.equal(noKey.statusCode, 503);
+  assert.match(noKey.json().error.message, /key/i);
+  assert.match(noKey.json().error.message, /30 characters/);
+  assert.doesNotMatch(noKey.json().error.message, /busy/i);
+  assert.doesNotMatch(noKey.json().error.message, /shorten/i);
+  // 62 characters of envelope, 2 of message: the ceiling is about the message, so this is sent.
+  assert.equal(small.statusCode, 200, 'a request the keyless road can take is still sent');
+
+  // A key beside it: the long request is not refused at all, it goes to the road that can carry it.
+  process.env.K_KEY = 'k';
+  const keyed: FreeProvider = {
+    name: 'keyed',
+    baseUrl: 'http://k',
+    model: 'm',
+    keyEnv: 'K_KEY',
+    trainingPolicy: 'no',
+  };
+  const together = gateway([keyed, ...keyless], fetchFn);
+  const carried = await ask(together.app, long);
+  together.handle.close();
+  delete process.env.K_KEY;
+  assert.equal(carried.statusCode, 200, 'a keyed road that can carry the turn takes it');
+});
+
+/*
+ * The two sides of the keyless ceiling, stated in the characters the road's number is about.
+ *
+ * Measured 2026-12-21: a 27-character message answered 200, and 39, 53, 65, 113, 200 and 4,451
+ * characters were each refused. So 2 characters must be sent and 39 must not, and neither of those
+ * is a statement about the JSON envelope, which is 62 characters before the message starts.
+ */
+test('the smallest possible request is sent to the keyless road, because the ceiling is the message', async () => {
+  const { freeTierChain } = await import('../src/server/free-tier/providers.ts');
+  const keyless = freeTierChain.filter((provider) => provider.name === 'pollinations');
+  const sent: string[] = [];
+  const fetchFn = (async (_url: string, init?: { body?: unknown }) => {
+    sent.push(String(init?.body ?? ''));
+    return okResponse('a-keyless');
+  }) as unknown as typeof fetch;
+  const alone = gateway([...keyless], fetchFn);
+  const reply = await alone.app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: { model: 'openai', messages: [{ role: 'user', content: 'hi' }] },
+  });
+  alone.handle.close();
+  assert.equal(reply.statusCode, 200, 'the smallest body reaches the road');
+  assert.equal(sent.length, 1, 'the road was actually asked');
+});
+
+test("a message over a road's own ceiling is refused, and the sentence names that ceiling", async () => {
+  // The shipped keyless road now takes 16,000 characters, so the refusal sentence is driven through
+  // a road whose ceiling is small enough to reach: 30 characters, and carriesTurn false so the
+  // inbound fit does not trim the request to it first and turn the sentence into a 413.
+  const keyless: FreeProvider[] = [
+    {
+      name: 'tiny-keyless',
+      baseUrl: 'http://t',
+      model: 't-1',
+      trainingPolicy: 'no',
+      requestChars: 30,
+      carriesTurn: false,
+    },
+  ];
+  const sent: string[] = [];
+  const fetchFn = (async (_url: string, init?: { body?: unknown }) => {
+    sent.push(String(init?.body ?? ''));
+    return okResponse('a-keyless');
+  }) as unknown as typeof fetch;
+  const alone = gateway([...keyless], fetchFn);
+  const reply = await alone.app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: { model: 'openai', messages: [{ role: 'user', content: 'a'.repeat(39) }] },
+  });
+  alone.handle.close();
+  assert.equal(reply.statusCode, 503, 'the size is still refused');
+  assert.match(reply.json().error.message, /30 characters/, "the ceiling it names is the road's");
+  assert.doesNotMatch(reply.json().error.message, /busy/i);
+  assert.equal(sent.length, 0, 'nothing was sent to a road that cannot take it');
+});
+
+/*
+ * A shape the size counter cannot read must not be read as zero. Zero fits every road, so a gate
+ * that cannot see would send a request nobody measured to the road that can take the least, and
+ * would say afterwards that it fitted. The answer says the reading failed, and nothing is sent.
+ */
+test('a request the size counter cannot read is refused, not treated as fitting', async () => {
+  const { freeTierChain } = await import('../src/server/free-tier/providers.ts');
+  const keyless = freeTierChain.filter((provider) => provider.name === 'pollinations');
+  const sent: string[] = [];
+  const fetchFn = (async (_url: string, init?: { body?: unknown }) => {
+    sent.push(String(init?.body ?? ''));
+    return okResponse('a-keyless');
+  }) as unknown as typeof fetch;
+  const alone = gateway([...keyless], fetchFn);
+  const reply = await alone.app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: {
+      model: 'openai',
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'hi' },
+            { type: 'image_url', image_url: { url: 'https://example.invalid/a.png' } },
+          ],
+        },
+      ],
+    },
+  });
+  alone.handle.close();
+  assert.equal(reply.statusCode, 503, 'an unreadable size is not a fit');
+  assert.match(reply.json().error.message, /could not be measured/);
+  assert.match(reply.json().error.message, /not text/);
+  assert.doesNotMatch(reply.json().error.message, /characters/, 'no ceiling it did not exceed');
+  assert.equal(sent.length, 0, 'nothing was sent to a road that was never measured');
 });
 
 test('the self-check removes a model the provider no longer serves', async () => {

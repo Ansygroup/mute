@@ -6,6 +6,7 @@ export type AccountTab =
   | 'General'
   | 'Notifications'
   | 'Models'
+  | 'Free LLM API'
   | 'Voice & audio'
   | 'Memory'
   | 'Rules'

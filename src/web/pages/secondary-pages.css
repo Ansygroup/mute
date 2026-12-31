@@ -239,3 +239,107 @@
     font-size: 20px;
   }
 }
+
+/* Free LLM API: one row per provider, its state, and the field that gives it a key. */
+.free-llm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.free-llm-intro {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.5;
+  max-width: 60ch;
+}
+
+.free-llm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.free-llm-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.free-llm-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.free-llm-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.free-llm-model {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+
+.free-llm-state {
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.free-llm-row[data-state='working'] .free-llm-state {
+  color: var(--success, #3ecf8e);
+}
+
+.free-llm-row[data-state='rejected'] .free-llm-state {
+  color: var(--danger, #f87171);
+}
+
+.free-llm-reason {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.free-llm-key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.free-llm-key input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+  color: inherit;
+  font-size: 13px;
+}
+
+.free-llm-key input:focus-visible {
+  outline: 2px solid var(--ring, var(--border));
+  outline-offset: 1px;
+}
+
+.free-llm-result {
+  font-size: 12px;
+  color: var(--success, #3ecf8e);
+}
+
+.free-llm-result.failed {
+  color: var(--danger, #f87171);
+}

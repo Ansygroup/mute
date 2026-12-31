@@ -2,6 +2,7 @@ import type { JSX, SVGProps } from 'react';
 import {
   CreditCard as LucideCreditCard,
   FileAudio as LucideFileAudio,
+  Camera as LucideCamera,
   FileImage as LucideFileImage,
   FileSpreadsheet as LucideFileSpreadsheet,
   FileVideo as LucideFileVideo,
@@ -178,6 +179,7 @@ export const Zap = n8n('lightning');
 
 export const CreditCard = lucide(LucideCreditCard);
 export const FileAudio = lucide(LucideFileAudio);
+export const Camera = lucide(LucideCamera);
 export const FileImage = lucide(LucideFileImage);
 export const FileSpreadsheet = lucide(LucideFileSpreadsheet);
 export const FileVideo = lucide(LucideFileVideo);

@@ -1,4 +1,5 @@
 import { isEnterKey } from '../shared/browser-keys.ts';
+import { commitsBrowserStep } from '../shared/browser-commits.ts';
 import type { ApprovalPort } from '../shared/autonomy.ts';
 import { askBeforeDesktopAct, type DesktopAsk } from './desktop-gate.ts';
 import { toolClassifications, type ToolClassification } from '../shared/tool-classification.ts';
@@ -983,7 +984,7 @@ export const toolDefinitions = {
   task: defineTool(
     toolClassifications.task,
     'task',
-    'Start or control saved background work: research, comparisons, recommendations, multi-source web/browser/app work, deliverables, outside waits, tracked work. Start it on your first step instead of preliminary searches; keep only direct answers and status in chat. Actions: start, update, finish, list, reply, stop, cost (what each worker spent: turns, time, tokens by kind, cost).',
+    'Start or control saved background work: research, comparisons, recommendations, web/browser/app work, deliverables, outside waits, tracked work. Start it on your first step, not preliminary searches; keep only answers and status in chat. Actions: start, update, finish, list, reply, stop, cost (what each worker spent: turns, time, tokens by kind, cost, calls with no price).',
     Type.Union([
       Type.Object({ action: Type.Literal('list') }, { additionalProperties: false }),
       Type.Object(
@@ -1455,11 +1456,8 @@ const inputRoles = new Set([
   'option',
 ]);
 
-const commits = (step: BrowserAction) =>
-  ['click', 'press', 'drag', 'accept_dialog', 'evaluate', 'select', 'check', 'uncheck'].includes(
-    step.action,
-  ) ||
-  (step.action === 'type' && /[\r\n]/.test(step.text ?? ''));
+/* The one list of committing steps, shared with the risk floor so both layers agree. */
+const commits = (step: BrowserAction) => commitsBrowserStep(step);
 
 const mcpPart = (value: string) =>
   value

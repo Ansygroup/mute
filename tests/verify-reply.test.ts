@@ -66,9 +66,12 @@ test('ordinary replies with times and no tool result are sent unchanged', () => 
     assert.equal(sent([], draft), 'send', draft);
 });
 
-test('Arabic replies are not checked', () => {
-  assert.equal(sent([], 'مرحبا، موعدك الساعة 9:00'), 'send');
-  assert.equal(sent(CALENDAR, 'عندك اجتماع الساعة 9:00 مع فريق التصميم'), 'send');
+test('Arabic replies are checked against the tool result like any other', () => {
+  // The tool result has nothing at 09:00, and this reply states one as fact.
+  assert.deepEqual(kinds(CALENDAR, 'عندك اجتماع الساعة 9:00 مع فريق التصميم'), ['invented_event']);
+  assert.equal(sent(CALENDAR, 'عندك اجتماع الساعة 9:00 مع فريق التصميم'), 'cannot_verify');
+  // A time the tool result does have passes, in Arabic as in English.
+  assert.deepEqual(checkDraft(CALENDAR, 'تمام، عندك غداء الساعة 12:30.'), []);
 });
 
 test('a correct reminder confirmation passes against its tool result', () => {
@@ -189,4 +192,28 @@ test('a real wrong count is still caught next to clock times', () => {
     assert.ok(kinds(THREE, draft).includes('wrong_count'), draft);
     assert.equal(sent(THREE, draft), 'cannot_verify', draft);
   }
+});
+
+test('a draft in the wrong script for the requested locale is flagged', () => {
+  const wrong = verifyReply({
+    toolResults: CALENDAR,
+    draft: 'You have a meeting with the design team today',
+    requestedLocale: 'ar-EG',
+    extraRoundsUsed: 2,
+  });
+  assert.equal(wrong.action, 'cannot_verify');
+  assert.ok(wrong.problems.some((p) => p.kind === 'wrong_locale'));
+  assert.equal(
+    verifyReply({
+      toolResults: CALENDAR,
+      draft: 'عندك اجتماع اليوم مع فريق التصميم',
+      requestedLocale: 'ar-EG',
+    }).action,
+    'send',
+  );
+  // Too short to judge: undetermined fails open, it does not block.
+  assert.equal(
+    verifyReply({ toolResults: [], draft: 'OK', requestedLocale: 'ar-EG' }).action,
+    'send',
+  );
 });

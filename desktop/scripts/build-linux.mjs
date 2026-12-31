@@ -60,6 +60,14 @@ await mkdir(appSource, { recursive: true });
 await mkdir(output, { recursive: true });
 await copyEngineSource({ root, target: engine, platform: 'linux' });
 await copyEngineDependencies({ root, target: engine, platform: 'linux', arch: process.arch });
+// sharp's prebuilt libvips carries its own GLib, and the Electron process already has the system
+// one. Two copies of the type system in one process corrupt each other's objects: the first image
+// encode dies with a GLib-GObject-CRITICAL assertion and then a SIGSEGV, on every sharp version and
+// libvips major tried, while the same call under plain Node is fine. Windows and macOS keep sharp,
+// where the two copies do not collide; this package ships without it and its consumers treat it as
+// absent. See engine-source.mjs, which fails the build if sharp comes back.
+for (const name of ['sharp', '@img'])
+  await rm(join(engine, 'node_modules', name), { recursive: true, force: true });
 await copyPostgres({ target: engine });
 for (const path of ['main', 'preload']) await copy(join(desktop, path), join(appSource, path));
 await buildDesktopUI(join(appSource, 'ui'));
@@ -109,9 +117,9 @@ await mkdir(licenses, { recursive: true });
 for (const name of ['LICENSE', 'LICENSES.chromium.html'])
   await copy(join(packaged, name), join(licenses, name));
 await copyAgentDesktop(packaged, 'linux', process.arch);
-await hardenElectron(join(packaged, 'nod'));
+await hardenElectron(join(packaged, 'mute'));
 await verifyApplicationRuntime(packaged, electronVersion, {
   engine: join(resources, 'engine'),
-  executable: join(packaged, 'nod'),
+  executable: join(packaged, 'mute'),
 });
 console.log(`Application ready: ${packaged}`);

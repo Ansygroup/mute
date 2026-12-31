@@ -8,7 +8,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { chmod, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, join, resolve, sep, win32 } from 'node:path';
 import { createGunzip } from 'node:zlib';
 import type { ServerBuild } from './registry.ts';
 
@@ -137,12 +137,58 @@ async function unpackTar(archivePath: string, destination: string, root: string)
   }
 }
 
-function run(command: string, args: string[]): Promise<void> {
+/**
+ * A Windows command Mute can start without trusting PATH.
+ *
+ * These two spawns used bare names, so they were resolved through the child's PATH. On a packaged
+ * install that PATH did not carry System32, both failed with ENOENT, and the page printed the errno.
+ * The path is built from SYSTEMROOT when it is set and the file is there. When it is not - a system
+ * with no SYSTEMROOT, or a build that moved the binary - the bare name is used, which is the old
+ * behaviour rather than a new failure, and the sentence below says which one was tried.
+ */
+export function windowsCommand(
+  relative: string,
+  environment: NodeJS.ProcessEnv = process.env,
+  exists: (path: string) => boolean = existsSync,
+): string {
+  const root = environment.SYSTEMROOT ?? environment.SystemRoot;
+  if (!root) return relative.split('/').pop() ?? relative;
+  const path = win32.join(root, ...relative.split('/'));
+  return exists(path) ? path : (relative.split('/').pop() ?? relative);
+}
+
+/** What Mute tried to run, said the way a person reads it rather than the way a shell takes it. */
+function describe(command: string) {
+  const name =
+    command
+      .split(/[\\/]/)
+      .pop()
+      ?.replace(/\.exe$/i, '') ?? command;
+  return name === 'powershell' ? 'PowerShell' : name;
+}
+
+export function run(
+  command: string,
+  args: string[],
+  environment: NodeJS.ProcessEnv = process.env,
+): Promise<void> {
   return new Promise((resolveRun, reject) => {
-    const child = spawn(command, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    const child = spawn(command, args, { stdio: ['ignore', 'ignore', 'pipe'], env: environment });
     const errors: Buffer[] = [];
     child.stderr?.on('data', (chunk: Buffer) => errors.push(chunk));
-    child.once('error', reject);
+    /*
+     * The error path used to reject with the raw spawn error, which is how "spawn powershell ENOENT"
+     * reached the setup card verbatim. A person cannot act on an errno, so this is the same kind of
+     * sentence the close path already produces - and the code is kept on the error, because the tar
+     * fallback below reads it to decide whether the archive can be opened another way.
+     */
+    child.once('error', (error: Error & { code?: string }) => {
+      const sentence =
+        error.code === 'ENOENT'
+          ? `Mute could not start ${describe(command)} on this computer, so the model server was not installed. Nothing else was changed.`
+          : `${describe(command)} could not be started on this computer, so the model server was not installed. Nothing else was changed.`;
+      reject(Object.assign(new UnpackError(sentence), { code: error.code, cause: error }));
+    });
     child.once('close', (code) => {
       if (code === 0) return resolveRun();
       const detail = Buffer.concat(errors).toString('utf8').trim().split('\n').pop();
@@ -156,8 +202,14 @@ function run(command: string, args: string[]): Promise<void> {
 }
 
 /**
- * Windows ships the server as a zip, and PowerShell opens it on every version Mute supports; the
- * repository already installs a tool this way in `src/runtime/skills/ast-grep/install.ps1`.
+ * Windows ships the server as a zip, and Windows' own `tar` opens it.
+ *
+ * It is bsdtar: it reads a zip, it refuses an entry whose name would write outside the folder it was
+ * given, and it exits non-zero when it refused or failed. PowerShell's Expand-Archive was here first
+ * and reported a failure it could not finish as a success, so an install that wrote nothing arrived
+ * at the next check as an archive that did not contain the server. `tar` is preferred for that
+ * alone. A machine without it still gets Expand-Archive, and the folder check below is the rule in
+ * both cases: a write that did not happen is not a success.
  */
 async function unpackZip(archivePath: string, destination: string) {
   if (process.platform !== 'win32')
@@ -165,8 +217,27 @@ async function unpackZip(archivePath: string, destination: string) {
       'A Windows model server build cannot be opened on this computer. Install Mute on Windows to use it.',
     );
   await mkdir(destination, { recursive: true });
-  const script = `Expand-Archive -LiteralPath '${archivePath.replace(/'/g, "''")}' -DestinationPath '${destination.replace(/'/g, "''")}' -Force`;
-  await run('powershell', ['-NoProfile', '-NonInteractive', '-Command', script]);
+  const tar = windowsCommand('System32/tar.exe');
+  const opened = await run(tar, ['-x', '-f', archivePath, '-C', destination]).then(
+    () => true,
+    (error: Error & { code?: string }) => {
+      if (error.code === 'ENOENT') return false;
+      throw error;
+    },
+  );
+  if (!opened) {
+    const script = `Expand-Archive -LiteralPath '${archivePath.replace(/'/g, "''")}' -DestinationPath '${destination.replace(/'/g, "''")}' -Force`;
+    await run(windowsCommand('System32/WindowsPowerShell/v1.0/powershell.exe'), [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      script,
+    ]);
+  }
+  if (!(await readdir(destination)).length)
+    throw new UnpackError(
+      `The model server archive was opened on this computer and nothing was written to ${destination}, so it was not installed. Try again.`,
+    );
 }
 
 /** The archive's contents in `destination`, with the server binary made executable. */
@@ -183,7 +254,7 @@ export async function unpackServerArchive(
 }
 
 /**
- * The binary the archive was supposed to contain, or a sentence naming what is there instead.
+ * The binary the unpacked folder was supposed to contain, or a sentence naming what is there.
  *
  * Windows starts the server by path, and a launcher whose own libraries are missing fails with
  * ENOENT from `spawn`, which reads as "the file is not there" when the file is there and something
@@ -196,7 +267,7 @@ export async function requireBinary(destination: string, build: ServerBuild): Pr
   const binary = join(destination, build.binary);
   if (!existsSync(binary))
     throw new UnpackError(
-      `The model server archive did not contain ${build.binary}. Mute looked in ${destination} and found ${found}. Try again.`,
+      `Mute unpacked the model server and ${build.binary} is not in ${destination}. The folder holds ${found}. Try again.`,
     );
   if (build.platform === 'win32' && !entries.some((entry) => entry.toLowerCase().endsWith('.dll')))
     throw new UnpackError(

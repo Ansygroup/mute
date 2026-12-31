@@ -1,6 +1,8 @@
 import type { ModelReview } from '../ports/decisions.ts';
+import { bareAction, isAnyOf, sameAction } from '../shared/action-spelling.ts';
+import { commitsBrowserStep } from '../shared/browser-commits.ts';
 
-export type GateName = 'money' | 'privacy' | 'honesty' | 'irreversible';
+export type GateName = 'money' | 'privacy' | 'honesty' | 'irreversible' | 'unjudgeable';
 
 export interface GateHit {
   gate: GateName;
@@ -39,7 +41,12 @@ const moneyActions = Object.freeze([
 ]);
 
 const moneyWords = Object.freeze([
-  /\b(pay|pays|paying|payment|payments|checkout|check out|purchase|purchasing|buy|buy now|order now|place order|place your order|complete order|subscribe|subscription|upgrade plan|donate|tip|top up|top-up|wire|transfer|send money|withdraw|refund|billing)\b/i,
+  // The words a person uses for moving money, not only the ones the first incident named. A
+  // gate whose job is "this moves money" that does not know `charge` or `settle` is a list with a
+  // hole in it, and the hole is invisible until the action that falls through it runs. Erring
+  // towards a false positive is deliberate: an unnecessary approval prompt costs a yes, a missed
+  // one costs money.
+  /\b(pay|pays|paying|payment|payments|checkout|check out|purchase|purchasing|buy|buy now|order now|place order|place your order|complete order|subscribe|subscription|upgrade plan|donate|tip|top up|top-up|topup|wire|transfer|send money|withdraw|withdrawing|withdrawal|refund|billing|charge|charges|charged|charging|settle|settles|settled|settlement|debit|debits|invoice|invoices)\b/i,
   /\b(card number|cardnumber|cc-number|cc-csc|cvc|cvv|csc|security code|securitycode|expiry|expiration|iban|swift|bic|sort code|routing number)\b/i,
   /(دفع|ادفع|الدفع|شراء|اشتر|اشتري|سداد|تحويل|اشتراك|بطاقة|الفاتورة)/u,
 ]);
@@ -130,7 +137,13 @@ function browserText(args: Record<string, unknown>) {
 }
 
 export function moneyGate(action: string, args: Record<string, unknown>): GateHit | undefined {
-  if (moneyActions.includes(action))
+  if (isAnyOf(action, moneyActions))
+    return { gate: 'money', reason: `${action} spends or commits money.` };
+  // The list is names someone has to remember to extend; the words are the check that does not
+  // depend on that. An action named pay_invoice spends money whether or not anybody added it, and
+  // the underscore is why a word boundary cannot see it, so the words are read against the bare
+  // name with its underscores turned into spaces.
+  if (moneyWords.some((pattern) => pattern.test(bareAction(action).replaceAll('_', ' '))))
     return { gate: 'money', reason: `${action} spends or commits money.` };
   if (
     ('amount' in args || 'amountMinor' in args || 'price' in args) &&
@@ -143,7 +156,10 @@ export function moneyGate(action: string, args: Record<string, unknown>): GateHi
       gate: 'money',
       reason: 'The action names a payment, purchase, transfer or card field.',
     };
-  if (action === 'NOD_browser' && cardDigits.test(text(args.typedOnPage) + text(args.command)))
+  if (
+    sameAction(action, 'NOD_browser') &&
+    cardDigits.test(text(args.typedOnPage) + text(args.command))
+  )
     return { gate: 'money', reason: 'The browser step types a card-like number.' };
   return undefined;
 }
@@ -254,7 +270,9 @@ export function isOutboundCommunication(action: string, args: Record<string, unk
     const controls = text(args.control);
     return sendWords.some((pattern) => pattern.test(controls));
   }
-  if (action.startsWith('NOD_') || readVerbs.test(action)) return false;
+  // Either product prefix marks an action of Mute's own; an unprefixed one is somebody else's
+  // tool and is judged on its name.
+  if (bareAction(action) !== action || readVerbs.test(action)) return false;
   return outboundCommunication.test(action);
 }
 
@@ -475,11 +493,41 @@ function namedWords(args: Record<string, unknown>) {
 export function irreversibleGate(
   action: string,
   args: Record<string, unknown>,
+  /*
+   * Whether the turn this call belongs to can put a question to the owner at all. It decides one
+   * thing only: whether a committing browser step is left to the tool. A tool that raises a card and
+   * refuses the call is a good answer in a turn somebody is in front of, and the wrong one in a cron
+   * turn, where nobody is: the card would be a question nobody sees, raised by a turn that has
+   * already been told it cannot ask. Omitted means the caller is not deciding for a turn - the card
+   * text, a permission rule - and keeps the exemption.
+   */
+  options: { asks?: boolean } = {},
 ): GateHit | undefined {
   if (undoableActions.includes(action)) return undefined;
   if (isKnownRead(action, args)) return undefined;
   const carried = carriedAction(args);
-  const named = `${action} ${carried} ${namedWords(args)}`.replace(/\s+/g, ' ').trim();
+  const label = namedWords(args);
+  const named = `${action} ${carried} ${label}`.replace(/\s+/g, ' ').trim();
+  /*
+   * A browser step the tool checks, whose risk word comes from the step's own name rather than from
+   * a label on the page, is the tool's to judge - and it has to be asked here, before the words,
+   * because its own name is what the words match. `accept_dialog` is the case: "accept" is the
+   * tool's keyword for a step it reviews, and the tool's card carries the dialog text, which the
+   * owner needs and a card raised from the call's arguments cannot show. A label that names the act
+   * ("Place order") is evidence from the page, so that one still stops here.
+   */
+  const browserStep =
+    options.asks !== false &&
+    // The internal name is what reaches this gate: the provider renames only the declaration the
+    // model reads (providers/pi/index.ts:1172) and its closure calls the internal tool (:1219).
+    action === 'browser' &&
+    typeof args.action === 'string' &&
+    commitsBrowserStep({
+      action: args.action,
+      ...(typeof args.text === 'string' ? { text: args.text } : {}),
+    });
+  const labelNamesRisk = riskWords.some(([, pattern]) => pattern.test(label));
+  if (browserStep && !labelNamesRisk) return undefined;
   if (riskWords.some(([, pattern]) => pattern.test(named)))
     return { gate: 'irreversible', reason: `${named} cannot be undone once it runs.` };
   if (destructiveCommands.test(namedWords(args)))
@@ -494,6 +542,30 @@ export function irreversibleGate(
   // An integration names its verb in the middle of its name (GMAIL_CREATE_DRAFT), so every word counts.
   const words = leafOf(carried).split(' ');
   if (words.some((word) => lookOnlySteps.has(word) || reversibleSteps.has(word))) return undefined;
+  /*
+   * A browser step the tool itself checks is left to the tool, and this is asked before the words
+   * below name the step's kind.
+   *
+   * It has to be asked first. `riskySteps` names press, drag, accept_dialog and evaluate, and
+   * `commitsBrowserStep` names the same four, so with the order the other way round this exemption
+   * was dead for exactly the steps it was written for. Measured on #1672: a task turn pressing
+   * Enter on a page whose control nobody had named raised a card here, and the browser tool would
+   * have refused that same step with "Do not ask the owner to approve an unidentified Enter press".
+   *
+   * The tool is the stricter judge of these steps. It looks at the control and the form, and
+   * refuses a press whose target nobody identified; it refuses a script it could not prove to only
+   * read; and it raises its own card for the rest, naming the website, the page and the control.
+   * That is the same rule this file already applies to the desktop hand - a tool
+   * whose committing steps ask do not need a second ask from here - and the list is the tool's own
+   * (`commitsBrowserStep`), so a step added to one is added to both.
+   *
+   * A step the tool does not check keeps the verdicts here and below: an upload is the one that
+   * matters, because it carries a risk word and the tool does not check it. A labelled click that
+   * names a risk word is judged above, because a label that says what the click does is evidence
+   * rather than a guess about the step's kind. And a turn that cannot ask keeps them too: the
+   * tool's answer is a card, and a card nobody is in front of is not an answer.
+   */
+  if (browserStep) return undefined;
   if (words.some((word) => riskySteps.has(word)))
     return { gate: 'irreversible', reason: `${named} cannot be undone once it runs.` };
   /*
@@ -521,14 +593,18 @@ export function irreversibleGate(
   if (ownWords.some((word) => lookOnlySteps.has(word) || reversibleSteps.has(word)))
     return undefined;
   /*
-   * What is left is a top-level action nobody has classified: not Mute's own, not a read, not a name
-   * that says what it does. It is treated as one that cannot be undone, whatever grant covers the
-   * account, because a broad grant answers whether he authorised the work and not whether the work
-   * can be taken back.
+   * What is left is a call nobody has classified: not Mute's own, not a read, not a name that says
+   * what it does. That is a different fact from "this cannot be undone", and it is a different fact
+   * for the owner too: nothing in the call says what it would do, so a yes would not tell them
+   * either. It is unjudgeable, not irreversible - the first means nobody can say, the second means
+   * somebody can and the answer is no.
+   *
+   * It is still not run: an unclassified call is not declared reversible, and a broad grant answers
+   * whether he authorised the work and not whether the work can be taken back.
    */
   return {
-    gate: 'irreversible',
-    reason: `${named || action} is not declared reversible, so it is treated as an action that cannot be undone.`,
+    gate: 'unjudgeable',
+    reason: `${named || action} is not declared reversible and names nothing that could be judged, so it is not run.`,
   };
 }
 

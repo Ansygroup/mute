@@ -67,3 +67,22 @@ test('a sentence that claims nothing is not held to evidence', () => {
   const gate = createReplyGate();
   assert.equal(gate.check('The check is still running.', true), 'The check is still running.');
 });
+
+test('a reply in the wrong script for the requested locale is refused, then clears', () => {
+  const gate = createReplyGate(2, 'ar');
+  const english = 'The weather outside is calm and the road ahead looks clear today.';
+  assert.throws(
+    () => gate.check(english, true, true),
+    (error: unknown) => error instanceof ReplyNotVerified && /requested in ar/.test(error.feedback),
+  );
+  gate.setRequestedLocale(undefined);
+  assert.equal(gate.check(english, true, true), english);
+});
+
+test('a reply in the requested locale goes out, and a short one fails open', () => {
+  const gate = createReplyGate();
+  gate.setRequestedLocale('ar');
+  const arabic = 'الجو في الخارج هادئ والطريق أمامنا واضح اليوم تماما.';
+  assert.equal(gate.check(arabic, true, true), arabic);
+  assert.equal(gate.check('OK', true, true), 'OK');
+});

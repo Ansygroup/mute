@@ -78,3 +78,21 @@ export function shouldPrepareOnDeviceInput(input: {
 }): boolean {
   return input.mode === 'dictate' && input.localInput?.state === 'not_downloaded';
 }
+
+/**
+ * Whether a build has no way to hear at all, which is the one case where the composer opens by
+ * itself.
+ *
+ * The status answer carries two things: whether a hold would do anything (`enabled`), and why
+ * (`voice`). Since voice input became a consent gate those are no longer the same question, and a
+ * build whose voice input is off is not deaf - it is doing what the owner asked, and a fresh
+ * install is exactly that. Only a build with nothing to hear with opens the bar for someone who
+ * would otherwise be pressing a dead circle. An answer without `voice` is an older server, where
+ * `enabled: false` still means precisely "cannot hear", and it keeps the old behaviour.
+ */
+export function voiceCannotHear(
+  status: { enabled?: boolean; voice?: string } | null | undefined,
+): boolean {
+  if (status?.enabled !== false) return false;
+  return status.voice === undefined || status.voice === 'unavailable';
+}
