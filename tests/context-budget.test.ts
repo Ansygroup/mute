@@ -47,13 +47,14 @@ test('the last message stays even when it alone is larger than the budget', () =
 
 test('the free tier carries a request budget and a paid provider does not', () => {
   // Pollinations is the tier still in the chain that caps one request, and its cap is in
-  // Characters, so it is read from the chain the router actually walks. 27 is the largest
-  // Message measured to answer there on 2026-12-21; 39 was refused, so the 16,000 in the
-  // Provider's own 413 body was never the ceiling. It also cannot carry a turn, which is why
-  // The gateway does not fit an inbound turn to this number. A paid provider declares no cap
-  // At all, and the token table speaks only for the tiers that list one.
+  // Characters, so it is read from the chain the router actually walks. 16,000 is the number the
+  // Provider states in its own 413, re-measured on 2026-12-31 after the 21 December measurement was
+  // Found to have been taken while the alias was broken - 27 was the size of the one request that
+  // Landed, not a ceiling. It also cannot carry a turn, which is why the gateway does not fit an
+  // Inbound turn to this number. A paid provider declares no cap at all, and the token table speaks
+  // Only for the tiers that list one.
   const pollinations = freeTierChain.find((provider) => provider.name === 'pollinations');
-  assert.equal(pollinations?.requestChars, 27);
+  assert.equal(pollinations?.requestChars, 16_000);
   assert.equal(pollinations?.carriesTurn, false);
   assert.equal(freeTierPromptTokens('pollinations'), undefined);
   assert.equal(freeTierPromptTokens('google'), undefined);

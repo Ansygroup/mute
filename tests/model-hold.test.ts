@@ -12,7 +12,7 @@ import {
 } from '../src/shared/model-hold.ts';
 
 test('a message waits while the road is coming', () => {
-  for (const phase of ['waiting', 'downloading', 'starting']) {
+  for (const phase of ['waiting', 'downloading', 'starting', 'loading']) {
     const hold = holdForModel({ configured: false, local: { phase, message: 'Downloading.' } });
     assert.ok(hold, phase);
     assert.equal(hold.phase, phase);
@@ -21,7 +21,7 @@ test('a message waits while the road is coming', () => {
 });
 
 test('an install with a model of its own never waits', () => {
-  for (const phase of ['waiting', 'downloading', 'starting', 'ready'])
+  for (const phase of ['waiting', 'downloading', 'starting', 'loading', 'ready'])
     assert.equal(holdForModel({ configured: true, local: { phase } }), undefined, phase);
 });
 
@@ -49,7 +49,7 @@ test('a blank sentence is replaced rather than shown', () => {
 test('the message route accepts while the model is coming and refuses when it is not', () => {
   // The gate and the hold have to agree: a phase that holds must not refuse, or the turn that would
   // be held is never created and the person's message is thrown away.
-  for (const phase of ['waiting', 'downloading', 'starting'])
+  for (const phase of ['waiting', 'downloading', 'starting', 'loading'])
     assert.equal(refusalFor({ configured: false, local: { phase } }), undefined, phase);
   assert.equal(refusalFor({ configured: true, local: { phase: 'failed' } }), undefined);
 });
@@ -85,7 +85,7 @@ test('a keyless install whose model is ready can start a conversation', () => {
   // key cannot type at all, and nothing else in this file notices: that is why the rule is a
   // function with a test rather than an expression inside composition.
   assert.equal(turnCanStart({ configured: false, local: { phase: 'ready' } }), true);
-  for (const phase of ['not-installed', 'waiting', 'downloading', 'starting'])
+  for (const phase of ['not-installed', 'waiting', 'downloading', 'starting', 'loading'])
     assert.equal(turnCanStart({ configured: false, local: { phase } }), true, phase);
 });
 
@@ -150,4 +150,23 @@ test('a phase that carries a turn is exactly the set the held line may appear in
     assert.equal(holdsATurn({ configured: false, local: { phase } }), false, String(phase));
   }
   assert.equal(holdsATurn({ configured: true, local: { phase: 'downloading' } }), false);
+});
+
+test('a model that is up and has not answered yet is a wait, not a failure', () => {
+  // The phase the whole defect was missing. `loading` holds the turn and keeps the composer open,
+  // because the probe has a deadline and a person is waiting; `failed` is what that deadline turns
+  // into, and it is the phase that carries the way in.
+  const hold = holdForModel({
+    configured: false,
+    local: { phase: 'loading', message: 'Loading Mute on this computer.' },
+  });
+  assert.ok(hold, 'a loading road holds the turn');
+  assert.equal(hold.message, 'Loading Mute on this computer.');
+  assert.equal(refusalFor({ configured: false, local: { phase: 'loading' } }), undefined);
+  assert.equal(turnCanStart({ configured: false, local: { phase: 'loading' } }), true);
+  assert.equal(
+    holdForModel({ configured: false, local: { phase: 'loading' } })?.message,
+    'The model for this computer is still being set up. Your message is saved, and I will answer it as soon as it is ready.',
+    'a loading road with no sentence of its own still says something true',
+  );
 });

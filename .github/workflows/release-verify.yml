@@ -20,6 +20,14 @@ on:
         required: false
         default: false
         type: boolean
+      mode:
+        description: 'verify (the tag must be the commit under test) or diagnose (trying a harness against a shipped release)'
+        required: false
+        default: verify
+        type: choice
+        options:
+          - verify
+          - diagnose
   # A tag push starts this run without needing the Actions permission a dispatch does. The prefix
   # Is what keeps the release build out of it: `windows-build` runs on `mute-v*`, and `verify/` does
   # Not match that pattern, so `verify/mute-v0.10.10` checks the release without rebuilding it.
@@ -30,6 +38,9 @@ permissions:
   contents: read
 jobs:
   first-run:
+    # The name carries DIAGNOSE so a diagnostic run cannot be mistaken for the required check by
+    # name either: a required check is matched by job name, and a run whose name differs is not one.
+    name: first-run${{ inputs.mode == 'diagnose' && ' DIAGNOSE' || '' }}
     runs-on: windows-latest
     timeout-minutes: 120
     env:
@@ -48,6 +59,15 @@ jobs:
           # The artifact name comes from this step's output, not from `inputs`, which is empty on
           # The tag push that actually starts this workflow.
           "artifact=release-verify-$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      # The run resolves a tag and then measures that release's artifact, while the harness comes
+      # from whatever ref it was dispatched on. Nothing compared the two, so a dispatch from a
+      # branch about an older tag measured the old build with the branch's harness and the page read
+      # as the branch. Verify mode is strict: the tag's commit must be the commit under test.
+      - name: The tag this run verifies is the commit this run is checking
+        env:
+          MODE: ${{ inputs.mode || 'verify' }}
+        run: node scripts/verify-tag-commit.mjs
 
       - name: Download the published installer and its manifest
         shell: pwsh

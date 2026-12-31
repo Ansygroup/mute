@@ -676,9 +676,16 @@ describe('project resume', () => {
     consented.add('zorbex krona invoices');
     await run('zorbex krona invoices');
     await run('csv download patterns for web apps');
-    assert.deepEqual(lookups, ['zorbex krona invoices', 'csv download patterns for web apps']);
+    /*
+     * Consent is not the only thing that keeps a query out of a public lookup: the money words are
+     * consulted on this path too (permission-rules.ts calls moneyGate), and they now know
+     * "invoices". So a query naming invoices is excluded even with consent, and that is the
+     * direction this error is allowed to go in - a lookup that returns less, rather than
+     * money-bearing text sent to a place it was not meant to be.
+     */
+    assert.deepEqual(lookups, ['csv download patterns for web apps']);
     const found = rows.filter((row) => row.source === 'public:https://example.com/csv');
-    assert.equal(found.length, 2);
+    assert.equal(found.length, 1, 'one lookup ran, so it contributes one row');
     assert.equal(found[0]?.status, 'open');
     assert.equal(rows.filter((row) => row.title.startsWith('Find another way:')).length, 1);
     assert.equal(publicQueryCheck('zorbex pricing', ['Zorbex']).allowed, false);

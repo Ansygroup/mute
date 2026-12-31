@@ -110,6 +110,7 @@ import {
 } from './checkpoint.ts';
 import { threadIdentity } from '../../ports/thread-identity.ts';
 import { historyCharacters, rememberRequestCharacters, requestCharacters } from './request-size.ts';
+import { estimateMessageTokens, modelTokenKey } from '../../shared/token-estimate.ts';
 import { currentPurpose } from '../../shared/request-priority.ts';
 import {
   needsSummary,
@@ -129,6 +130,16 @@ import { createSandbox, workspaceOutputs } from './sandbox.ts';
 import { untrustedBlock } from '../../shared/untrusted.ts';
 import { providerToolSchema } from '../../shared/json-schema.ts';
 import { isPublicAddress, publicLookup } from '../agent-browser/network.ts';
+
+/**
+ * Whether this definition is the model Mute runs on this computer.
+ *
+ * The definition carries the bit from the connection that built it; nothing here reads a URL. A
+ * definition without the bit is not the local road, including an owner's own server on localhost.
+ */
+function localRoad(definition: { spec?: Record<string, unknown> } | undefined): boolean {
+  return definition?.spec?.localRoad === true;
+}
 
 /**
  * The heaviest tool schemas that are safe to declare only on demand. Measured against groq's own
@@ -971,16 +982,20 @@ export function createPiAgent(options: {
       };
       const limitBaseline = providerLimits().count;
       const jobLeft = options.jobCalls ? await options.jobCalls.remaining(input.turnId) : undefined;
-      const callCap = turnCallCap(
-        isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin),
-        undefined,
-        input.tools.length > 0,
-        jobLeft?.cap,
+      const freeTierTurn = isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin);
+      const callCap = turnCallCap(freeTierTurn, undefined, input.tools.length > 0, jobLeft?.cap);
+      const callBudget = turnCallBudget(
+        callCap,
+        workspaceFailureSince,
+        () => {
+          const limit = limitSince(limitBaseline);
+          return limit ? limitMessage(limit) : undefined;
+        },
+        // A free-tier turn does not summarise: compaction waits for the next turn rather than
+        // spending the one call the owner's answer needs. Measured 2026-12-31: the summariser ran
+        // first, took the slot, and the turn failed without ever asking the question.
+        freeTierTurn ? 0 : Number.POSITIVE_INFINITY,
       );
-      const callBudget = turnCallBudget(callCap, workspaceFailureSince, () => {
-        const limit = limitSince(limitBaseline);
-        return limit ? limitMessage(limit) : undefined;
-      });
       // One wrapper, applied to whatever stream the turn ends up using. It was installed on the
       // Primary stream only, and `runtime.streamSimple = fallback.stream` below then replaced it,
       // So every fallback attempt left without the budget and without the tool_choice rule:
@@ -1014,7 +1029,9 @@ export function createPiAgent(options: {
           // Two turns of one job cannot both take the last one.
           if (jobLimited && jobSpent >= jobReserved) throw new JobBudgetSpent();
           if (jobLimited) jobSpent += 1;
-          callBudget.spend();
+          // Compaction, memory-select and titling are internal work: they draw on their own
+          // allowance so they can never be the thing that spends the answer's last slot.
+          callBudget.spend(compacting ? 'internal' : 'answer');
           // A capped turn is a number the owner reads, so the count has to be traceable: this line
           // Says which attempt spent which slot. A turn died at nine calls while its log held five
           // Assistant messages and four requests, and nothing said where the other four came from.
@@ -1036,7 +1053,9 @@ export function createPiAgent(options: {
               // Free-tier connection it spends the one slot the answer needs: measured 2026-12-14,
               // Two summarisation calls ran before the answer on every turn of a keyed conversation.
               // Internal requests still summarise, so a long history is still compacted.
-              enabled: summarisesOnRequest(history, currentPurpose()),
+              // A free-tier answer turn never compacts: the summary would be the turn's only model
+              // call. It waits for the next turn, which starts with its own allowance.
+              enabled: !freeTierTurn && summarisesOnRequest(history, currentPurpose()),
               ...(needsSummary(history)
                 ? {
                     reserveTokens: model.contextWindow,
@@ -1730,7 +1749,11 @@ export function createPiAgent(options: {
         for (const { sourceEntry, messages } of manager.buildSessionProjection().entries) {
           if (messages.length !== 1) continue;
           const message = messages[0]!;
-          const next = await output.bound(message, model.contextWindow / 2, signal);
+          // Counted the way the model reads it: a tool result in Arabic is up to three times
+          // the tokens chars/4 says, and this decides whether it is sent whole or pointed at.
+          const next = await output.bound(message, model.contextWindow / 2, signal, (counted) =>
+            estimateMessageTokens(counted, modelTokenKey(model.provider, model.id)),
+          );
           signal?.throwIfAborted();
           if (next === message || !('content' in next)) continue;
           if (sourceEntry.type === 'compaction')
@@ -1862,7 +1885,7 @@ export function createPiAgent(options: {
             input.onEvent({
               type: 'error',
               message: `${target.provider} / ${target.id}: ${error}`,
-              failure: modelFailure(error),
+              failure: modelFailure(error, false, localRoad(access?.definition)),
             });
           if (compaction)
             for (const [index, message] of (compaction.requests.length
@@ -2045,7 +2068,11 @@ export function createPiAgent(options: {
                 fallback?.describe(event.message) ??
                 `${event.message.provider} / ${event.message.model}: ${event.message.errorMessage?.trim() || 'The provider gave no reason.'}`,
               ...(overflow ? { contextExhausted: true } : {}),
-              failure: modelFailure(event.message.errorMessage ?? '', overflow),
+              failure: modelFailure(
+                event.message.errorMessage ?? '',
+                overflow,
+                localRoad(access?.definition),
+              ),
             });
           if (event.message.stopReason === 'stop' && discarded) {
             const wrong = detectReplyLanguage(held) ?? 'another language';

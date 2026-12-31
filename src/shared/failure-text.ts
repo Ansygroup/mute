@@ -179,3 +179,26 @@ export function stopNoticeReason(
 ): string | undefined {
   return stopReason === 'runtime_limit' ? runtimeLimitNotice(limitMs) : undefined;
 }
+
+/**
+ * What an interrupted turn says about the action it may have taken outside Mute.
+ *
+ * Three states, because a boolean could not tell them apart and the middle one is where the old
+ * sentence lied: an approval the owner resolved as run reached the reassuring form and told them
+ * nothing had been sent. `ran` names what ran and what came back, and says plainly when no result
+ * was recorded, because a sentence that needs a note to exist is wrong exactly when it is missing.
+ */
+export type OutsideAction = 'none' | 'ran' | 'unknown';
+export type OutsideDone = { action?: string; outcome?: string | null; note?: string | null };
+
+export function interruptedOutside(action: OutsideAction, done?: OutsideDone | null) {
+  if (action === 'ran') {
+    const what = done?.action ? `${done.action} ran` : 'An action ran';
+    return done?.note
+      ? `${what} outside Mute before this stopped: ${done.note}. Check it before you ask me to continue.`
+      : `${what} outside Mute before this stopped, and I do not have what it returned. Check it before you ask me to continue.`;
+  }
+  if (action === 'unknown')
+    return 'Something I started outside Mute may not have finished, so check it before you ask me to continue.';
+  return 'Nothing was sent, submitted or deleted since your last message. Reply to continue.';
+}
