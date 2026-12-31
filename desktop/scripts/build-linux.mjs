@@ -1,4 +1,4 @@
-import { constants } from 'node:fs';
+import { constants, existsSync } from 'node:fs';
 import { access, cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +15,7 @@ import {
   resolveRuntimeDescriptor,
   run,
   sourceRevision,
+  trimElectronLocales,
 } from './release-tools.mjs';
 
 if (process.platform !== 'linux' || !['arm64', 'x64'].includes(process.arch))
@@ -112,10 +113,17 @@ const [packaged] = await packager({
 });
 const resources = join(packaged, 'resources');
 await rename(engine, join(resources, 'engine'));
+// Moved, not copied. The packaged directory is the app on Linux, so a copy left the Chromium
+// licence text in the app twice: once at the root packager puts it in, and once under
+// resources/licenses. That was 19.2 MB of the same 20,115,518-byte file (measured 2026-12-31).
 const licenses = join(resources, 'licenses');
 await mkdir(licenses, { recursive: true });
-for (const name of ['LICENSE', 'LICENSES.chromium.html'])
-  await copy(join(packaged, name), join(licenses, name));
+for (const name of ['LICENSE', 'LICENSES.chromium.html']) {
+  const source = join(packaged, name);
+  if (existsSync(source)) await rename(source, join(licenses, name));
+}
+const trimmedLocales = await trimElectronLocales(packaged);
+console.log(`Dropped ${trimmedLocales.length} locale packs the English interface cannot show.`);
 await copyAgentDesktop(packaged, 'linux', process.arch);
 await hardenElectron(join(packaged, 'mute'));
 await verifyApplicationRuntime(packaged, electronVersion, {
