@@ -2069,7 +2069,12 @@ export function createAgentRuntime(dependencies: {
        * starts before the answer covers the whole batch. The provider hands in the calls its
        * assistant message asked for, so the verdict exists before the first of them runs.
        */
-      const steps = new WeakMap<readonly BatchCall[], Promise<string | undefined>>();
+      /* Whether this turn raised a card the owner still has to answer. */
+      let cardRaised = false;
+      const steps = new WeakMap<
+        readonly BatchCall[],
+        Promise<{ refusal?: string; asked: boolean }>
+      >();
       const stepRefusal = (calls: readonly BatchCall[]) => {
         const known = steps.get(calls);
         if (known) return known;
@@ -2097,7 +2102,7 @@ export function createAgentRuntime(dependencies: {
         const target = targetOf(params);
         const args = (params ?? {}) as Record<string, unknown>;
         const refused = step ? await stepRefusal(step) : undefined;
-        const { approval } =
+        const { approval, raised } =
           !refused && dependencies.approvals
             ? await approvalFor(dependencies.approvals, {
                 tool: name,
@@ -2106,9 +2111,13 @@ export function createAgentRuntime(dependencies: {
                 args,
                 turnId: context.turnId,
               })
-            : { approval: undefined };
-        const gate = refused
-          ? { allow: false as const, reason: refused }
+            : { approval: undefined, raised: false };
+        /*
+         * `refused` is an object even when the step was allowed - it carries whether a card was
+         * raised - so the refusal is the field, not the object.
+         */
+        const gate = refused?.refusal
+          ? { allow: false as const, reason: refused.refusal }
           : decideToolCall({
               tool: name,
               turnKind,
@@ -2128,6 +2137,14 @@ export function createAgentRuntime(dependencies: {
               idempotencyKey: randomUUID(),
             })
             .catch(() => {});
+          /*
+           * A card was raised for this call. The refusal still goes to the model, which may answer
+           * the owner in words around it, but the turn now knows a card is waiting: its ending says
+           * waiting rather than finished (see where the result is built). Without the flag the run
+           * carries on and can end as a success with a card outstanding, leaving the owner holding
+           * an approval that nothing is waiting for.
+           */
+          if (refused?.asked || raised) cardRaised = true;
           throw new Error(gate.reason);
         }
         return approval;
@@ -2586,6 +2603,15 @@ export function createAgentRuntime(dependencies: {
         waitingFor = 'question';
         waitingMessage = paused();
         waitingReplyTo = undefined;
+      }
+      /*
+       * A turn that raised a card ended waiting for the owner, whatever else it did. This is the
+       * whole of the fix for a card that waits while the turn reports success: the card is the
+       * reason the request is not finished, so the status has to say the same thing the card says.
+       */
+      if (cardRaised && status === 'succeeded') {
+        status = 'waiting_user';
+        waitingFor = 'approval';
       }
       // What the owner is told when the model leaves a failed turn without a word. No tool name, no
       // model, no raw error: a name reads as machinery and an error can carry a path or a link. The

@@ -37,19 +37,27 @@ export interface BatchGateOptions {
 export async function batchGate(
   calls: readonly BatchCall[],
   options: BatchGateOptions,
-): Promise<string | undefined> {
+): Promise<{ refusal?: string; asked: boolean }> {
   const reads = new Map<BatchCall, boolean>();
   for (const call of calls) reads.set(call, options.reads(call));
   let from = 0;
   for (;;) {
     const verdict = batchApproval(calls.slice(from), (call) => reads.get(call) === true);
-    if (!verdict.approval) return undefined;
+    if (!verdict.approval) return { asked: false };
     const at = from + verdict.at;
     const call = calls[at]!;
-    if (options.unanswerable(call)) return options.refusal(call);
+    if (options.unanswerable(call)) return { refusal: options.refusal(call), asked: false };
     if (!(await options.outstanding(call))) {
       await options.ask(call);
-      return `Not run: this step asks the owner about "${call.action}" before any of it runs, so nothing in this step ran, including this call. Call it again after they answer.`;
+      /*
+       * `asked` is what lets the caller tell a refusal from a wait. A card was raised here, so the
+       * turn is not finished - it is waiting for the owner - and the caller has to record that
+       * rather than let the turn end as a success with the card still outstanding.
+       */
+      return {
+        refusal: `Not run: this step asks the owner about "${call.action}" before any of it runs, so nothing in this step ran, including this call. Call it again after they answer.`,
+        asked: true,
+      };
     }
     // An answer is already waiting for this call. The ones after it in the same step are still open.
     from = at + 1;
@@ -65,7 +73,7 @@ export async function stepApproval(request: {
   turnKind: TurnKind;
   approvals?: ApprovalPort | undefined;
   turnId?: string | undefined;
-}): Promise<string | undefined> {
+}): Promise<{ refusal?: string; asked: boolean }> {
   const { calls, turnKind, approvals, turnId } = request;
   const answer = (call: BatchCall) =>
     decideToolCall({

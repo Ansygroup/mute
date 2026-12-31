@@ -41,6 +41,8 @@ test('a granted approval is handed to the decision and spent', async () => {
   assert.ok(result.approval);
   assert.equal(result.approval.id, 'approval-fixture');
   assert.deepEqual(store.raised, []);
+  // A grant is not a raise: nothing is waiting for the owner on this call.
+  assert.equal(result.raised, undefined);
 });
 
 test('without a grant the call raises a card naming the tool and the target', async () => {
@@ -54,6 +56,13 @@ test('without a grant the call raises a card naming the tool and the target', as
   });
   assert.equal(result.approval, undefined);
   assert.deepEqual(store.raised, ['share_file path=/workspace/report.pdf']);
+  /*
+   * The caller has to be able to tell a raised card from a plain refusal: a card means the turn is
+   * waiting for the owner, a refusal with no card means it is not. This is the single-call path -
+   * the one a call outside a batch takes - and without the flag the turn ends as a success while
+   * the card waits.
+   */
+  assert.equal(result.raised, true, 'the caller cannot tell a raised card from a plain refusal');
 });
 
 test('an interactive turn never asks the store', async () => {
