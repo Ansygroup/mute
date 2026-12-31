@@ -162,9 +162,16 @@ jobs:
           pnpm exec prettier --write docs/measure.md
           git config user.name 'Mute measure'
           git config user.email 'measure@ansygroup.com'
-          node --experimental-transform-types scripts/commit-and-push.ts \
+          # A push the ruleset refuses used to end in a `::warning::` inside a green run, so the
+          # Real turns table went quiet without a red anywhere: its last row is 2026-12-23 and
+          # every run since was green. A row that did not land is a red run now, and the issue
+          # opened at the bottom of this job is where the next person reads it.
+          if ! out=$(node --experimental-transform-types scripts/commit-and-push.ts \
             --message "docs: record the real first reply on $when" \
-            docs/measure.md
+            docs/measure.md 2>&1); then
+            echo "::error::the row is in this run, not in docs/measure.md: $out"
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         if: always() && steps.sanitize.outcome == 'success'
         with:
