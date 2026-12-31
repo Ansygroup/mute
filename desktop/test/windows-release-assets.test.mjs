@@ -23,6 +23,7 @@ function release(installerFile, runtimeFile) {
     runtime,
     candidate: {
       version: '0.2.0',
+      signing: 'unsigned',
       installer: { file: installerFile, bytes: installer.length, sha256: digest(installer) },
       runtime: { file: runtimeFile, bytes: runtime.length, sha256: digest(runtime) },
     },
