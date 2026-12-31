@@ -351,6 +351,44 @@ jobs:
           pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec \
             deployment/release/*.test.mjs
 
+  # desktop/test is the one directory in this repository that no job has ever executed. The scope
+  # script says the extras job runs it - `scripts/ci-suite-scope.ts:134-136` maps `^desktop/` to
+  # `desktop/test` "which the extras job runs", and its EXTRAS regex counts the path - and the extras
+  # job above runs `deployment/release` and nothing else. So every green taken on a `desktop/` change
+  # has been unverified for that suite, which is the same shape as a check that looks like it runs.
+  #
+  # It is deliberately NOT in the `check` aggregate's needs yet. On main the suite is red - 312 of
+  # 617 on 2026-12-30, from four causes rather than 312 problems - and a required red job would hold
+  # every pull request until all four are fixed. It becomes required the day it is green; until then
+  # this job is the record that the directory runs at all.
+  check-desktop:
+    needs: [scope, fast]
+    if: needs.scope.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    name: check-desktop (desktop/test)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir desktop install --frozen-lockfile
+      # TAP, not the spec reporter, because the counts it prints at the end are what tells a green
+      # tick from a gate: a run that executed three cases and a run that executed a hundred look the
+      # same in a green tick and different here.
+      - name: 'Tests beside the code: desktop/test'
+        run: |
+          set -o pipefail
+          node --test desktop/test/*.test.mjs | tee "$RUNNER_TEMP/desktop-tests.tap"
+      - name: Say how many ran
+        if: always()
+        run: |
+          echo "desktop/test counts, from the run above:"
+          grep -E '^# (tests|pass|fail|cancelled|skipped) ' "$RUNNER_TEMP/desktop-tests.tap" || true
+
   # The skip ceiling belongs to the whole suite, not to a shard: three shards each allowing twenty
   # would allow sixty. This adds up what the shards reported and refuses the pull request above the
   # one limit.
