@@ -15,6 +15,26 @@
  * leaves a `begin` with no `end`, which names it as precisely as a pair does.
  */
 
+/**
+ * The reason a mark failed, as one line a log can carry.
+ *
+ * `edge=error` with no cause is a signal that names the step and not the fault, which leaves the
+ * reader to guess - and on the 31 December run it named four steps that all failed in the same
+ * window with no way to tell whether they shared a cause. The message is the error's own, first
+ * non-empty line, printable characters only and bounded, because a log line is not a place for a
+ * stack or for anything a payload put in a message.
+ */
+export function describeFailure(error) {
+  const code = typeof error?.code === 'string' && error.code ? error.code : 'none';
+  const raw = typeof error?.message === 'string' ? error.message : String(error ?? '');
+  const line = (raw.split('\n').find((part) => part.trim()) ?? '')
+    .replace(/[^\x20-\x7e]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 180);
+  return `code=${code} reason=${JSON.stringify(line || 'no message')}`;
+}
+
 /** One mark writer per region, so every `ms=` in a region measures from the same instant. */
 export function createStepper(mark, origin = Date.now()) {
   return (name, edge, detail) =>
@@ -42,7 +62,7 @@ export function wrapIpcHandle(ipcMain, mark) {
         step('input', 'served', `channel=${channel}`);
         return value;
       } catch (error) {
-        step('input', 'error', `channel=${channel}`);
+        step('input', 'error', `channel=${channel} ${describeFailure(error)}`);
         throw error;
       }
     });

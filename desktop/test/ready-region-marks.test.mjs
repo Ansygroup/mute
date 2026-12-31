@@ -178,4 +178,36 @@ test('an image that never loads leaves its begin mark and no end mark', async ()
     marks.some((line) => line.startsWith('step=startContainers edge=error')),
     'the region records that it failed rather than only that it began',
   );
+  /*
+   * A mark that names the step and not the fault leaves the reader guessing, and on the 31 December
+   * run four steps failed in one window with no way to tell whether they shared a cause. The reason
+   * has to be on the line, not recoverable from somewhere else.
+   */
+  const failed = marks.find((line) => line.startsWith('step=image.workspace edge=error'));
+  assert.match(
+    failed,
+    /code=EIO reason="image load failed"/,
+    'the failed mark carries the error code and its first line, not only that it failed',
+  );
+});
+
+test('the heartbeat starts before the region it measures, not after it', async () => {
+  /*
+   * The stub has to outlive one beat interval or there is no series to read - and a region that
+   * finishes inside a second is exactly the case where the old placement looked correct.
+   */
+  const marks = await region({
+    prepareImage: () => new Promise((resolve) => setTimeout(resolve, 1200)),
+  });
+  const at = (prefix) => marks.findIndex((line) => line.startsWith(prefix));
+  const firstBeat = at('step=heartbeat edge=beat');
+  assert.ok(firstBeat >= 0, 'the region keeps a beat series');
+  assert.ok(
+    firstBeat < at('step=status edge=entry'),
+    'the first beat lands before the region opens, or maxLate describes a window that excludes the block',
+  );
+  assert.ok(
+    firstBeat < at('step=image.workspace edge=begin'),
+    'and before the image loads, which are the calls that can hold the loop',
+  );
 });

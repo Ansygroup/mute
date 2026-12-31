@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { createStepper } from '../main/instrumentation.mjs';
+import { createStepper, describeFailure } from '../main/instrumentation.mjs';
 import { createHash, randomBytes } from 'node:crypto';
 import { constants, createReadStream, createWriteStream } from 'node:fs';
 import {
@@ -555,33 +555,40 @@ async function prepare(options, onComputerStart, progress = {}) {
      */
     const step = createStepper(options.mark);
     step(`prepareImage.${name}`, 'begin');
-    const item = validImage(manifest.images.find((image) => image.name === name));
-    let installed = '';
     try {
-      installed = await runDocker(['image', 'inspect', '--format', '{{.Id}}', item.reference]);
-    } catch {}
-    if (installed === item.id) {
-      step(`prepareImage.${name}`, 'cached');
-      return;
+      const item = validImage(manifest.images.find((image) => image.name === name));
+      let installed = '';
+      try {
+        installed = await runDocker(['image', 'inspect', '--format', '{{.Id}}', item.reference]);
+      } catch {}
+      if (installed === item.id) {
+        step(`prepareImage.${name}`, 'cached');
+        return;
+      }
+      await runtimeAssets.ready(item.file);
+      if ((await fileHash(join(assets, item.file))) !== item.sha256)
+        throw new Error('A Mute computer image is damaged. Reinstall this build.');
+      await runLima(
+        [
+          'shell',
+          vm,
+          'sudo',
+          '/usr/local/bin/docker',
+          'load',
+          '--input',
+          `/opt/mute-assets/${item.file}`,
+        ],
+        { timeout: 600_000 },
+      );
+      if (
+        (await runDocker(['image', 'inspect', '--format', '{{.Id}}', item.reference])) !== item.id
+      )
+        throw new Error('The loaded Mute image does not match its manifest.');
+      step(`prepareImage.${name}`, 'end');
+    } catch (error) {
+      step(`prepareImage.${name}`, 'error', describeFailure(error));
+      throw error;
     }
-    await runtimeAssets.ready(item.file);
-    if ((await fileHash(join(assets, item.file))) !== item.sha256)
-      throw new Error('A Mute computer image is damaged. Reinstall this build.');
-    await runLima(
-      [
-        'shell',
-        vm,
-        'sudo',
-        '/usr/local/bin/docker',
-        'load',
-        '--input',
-        `/opt/mute-assets/${item.file}`,
-      ],
-      { timeout: 600_000 },
-    );
-    if ((await runDocker(['image', 'inspect', '--format', '{{.Id}}', item.reference])) !== item.id)
-      throw new Error('The loaded Mute image does not match its manifest.');
-    step(`prepareImage.${name}`, 'end');
   };
   return finishRuntime({
     dataRoot,
@@ -1002,6 +1009,13 @@ export async function finishRuntime({
   let heartbeat;
   const startHeartbeat = () => {
     expectedBeat = Date.now() + beatEvery;
+    /*
+     * The first beat is written here, not one interval later. A series that begins a second into
+     * the region cannot say when the region began, so a reader comparing `maxLate` against the
+     * region's length is comparing two windows that do not line up - which is how a 17.1-second
+     * block sat inside a series whose worst value was 1,060 ms.
+     */
+    step('heartbeat', 'beat', 'n=0 late=0');
     heartbeat = setInterval(() => {
       const now = Date.now();
       const late = Math.max(0, now - expectedBeat);
@@ -1018,6 +1032,16 @@ export async function finishRuntime({
     heartbeat = undefined;
     step('heartbeat', 'summary', `beats=${beats} maxLate=${maxLate}`);
   };
+  /*
+   * The beats start here, at the top of the region, and not where the containers do.
+   *
+   * On the 31 December run they started after `onRuntime` had already returned, so `maxLate` came
+   * back 1,060 ms for a region that contained a 17.1-second block: the beats began after the thing
+   * they were built to measure. Read alone, that number says "no starvation, nothing to fix". A
+   * series that starts before the region shows the block as one long gap between two beats, which
+   * is the reading that cannot be mistaken for calm.
+   */
+  startHeartbeat();
   status('starting', 'Preparing secure storage and tools…', 'storage');
   const images = {};
   const loadImage = (name) => {
@@ -1031,7 +1055,7 @@ export async function finishRuntime({
     images[name] = Promise.resolve().then(() => prepareImage?.(name));
     images[name].then(
       () => step(`image.${name}`, 'end'),
-      () => step(`image.${name}`, 'error'),
+      (error) => step(`image.${name}`, 'error', describeFailure(error)),
     );
     images[name].catch(() => {});
   };
@@ -1237,13 +1261,12 @@ exec "$docker" "$@"
   // src/server/computer-readiness.ts). A real failure here is still a failure, and the caller
   // reports it as one.
   const computerReady = (async () => {
-    startHeartbeat();
     try {
       step('startContainers', 'begin');
       await startContainers();
       step('startContainers', 'end');
     } catch (error) {
-      step('startContainers', 'error');
+      step('startContainers', 'error', describeFailure(error));
       if (error.code !== 'MUTE_CONTAINER_STOPPED') throw error;
       status('starting', 'Repairing your private computer…', 'workspace');
       await runDocker(['rm', '--force', names.workspace, names.browser]);

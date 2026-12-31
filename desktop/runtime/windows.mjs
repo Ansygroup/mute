@@ -18,7 +18,7 @@ import { basename, isAbsolute, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip } from 'node:zlib';
 import { assetHash, downloadVerified } from './assets.mjs';
-import { createStepper } from '../main/instrumentation.mjs';
+import { createStepper, describeFailure } from '../main/instrumentation.mjs';
 import { computerNames, execute, finishRuntime } from './index.mjs';
 import { startupWslCode } from '../../src/shared/startup-feedback-facts.mjs';
 import { WINDOWS_INSTALLER_FILE, WINDOWS_RUNTIME_FILE } from '../../src/shared/windows-release.mjs';
@@ -549,7 +549,7 @@ async function prepareWindows(options, onComputerStart, progress) {
         });
         step(`prepareImage.${name}`, 'end');
       } catch (error) {
-        step(`prepareImage.${name}`, 'error');
+        step(`prepareImage.${name}`, 'error', describeFailure(error));
         throw error;
       }
     },
