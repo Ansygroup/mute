@@ -58,12 +58,18 @@ function withoutFencedBlocks(body: string): string {
  *
  * A bullet is still not a heading and is still refused: a list item is a claim about what was done,
  * and the template does not put these lines in one.
+ *
+ * Every space in the matcher is `[^\S\n]` and not `\s`, because `\s` matches a newline and this
+ * pattern is applied with the `m` flag. With `\s`, a bare `Verification:` followed by a blank line
+ * and an indented command captured the command as the value - so a body written exactly the way the
+ * template shows it was refused for having no backticks, and the thing it was judged on was not the
+ * line the author wrote.
  */
-const decoration = String.raw`\s*(?:#{1,6}\s+)?(?:\*\*|__)?`;
+const decoration = String.raw`[^\S\n]*(?:#{1,6}[^\S\n]+)?(?:\*\*|__)?`;
 
 function valueOf(body: string, key: string): string | null {
   const match = new RegExp(
-    `^${decoration}${key}(?:\\*\\*|__)?\\s*:\\s*(?:\\*\\*)?\\s*(.+)$`,
+    `^${decoration}${key}(?:\\*\\*|__)?[^\\S\\n]*:[^\\S\\n]*(?:\\*\\*)?[^\\S\\n]*(.+)$`,
     'im',
   ).exec(body);
   return match ? match[1].trim() : null;

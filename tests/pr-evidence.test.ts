@@ -109,3 +109,30 @@ test('the refusal names the forms it accepts, so a heading is not read as missin
   assert.match(stderr, /## Verification: /, 'the refusal shows the heading form it accepts');
   assert.match(stderr, /fenced code blocks only/, 'and where it looked');
 });
+
+test("a bare Verification line is refused for the line, not for a backtick in someone else's", () => {
+  /*
+   * The matcher used to capture the indented command under a bare `Verification:` as the value,
+   * because `\s` matches a newline and the pattern runs with `m` - so the refusal said the claim had
+   * no backticks, when the claim it judged was the command line and not the line the author wrote.
+   *
+   * Accepting the bare-line-then-command form needs the value read from the block below, which is a
+   * different change. This pins the smaller thing that was wrong: the refusal now names the line.
+   */
+  const body = [
+    'Verification:',
+    '',
+    '    $ node --test tests/thing.test.ts',
+    '    # pass 4  # fail 0',
+    '',
+    'Adversarial: tried the empty case and it held.',
+  ].join('\n');
+  const missing = missingEvidence(body);
+  assert.equal(missing.length, 1);
+  assert.match(missing[0], /a line starting with `Verification:`/);
+});
+
+test('a bare Verification line with nothing after it is still refused', () => {
+  const body = 'Verification:\nAdversarial:';
+  assert.equal(missingEvidence(body).length, 2, 'neither requirement carries anything');
+});
