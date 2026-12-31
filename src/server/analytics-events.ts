@@ -228,6 +228,9 @@ export const analyticsEvent = z.discriminatedUnion('event', [
             'cancelled',
             'interrupted',
             'skipped',
+            /* A turn whose reply says it could not do the thing. Counted apart from 'succeeded' so
+               the metric cannot report a give-up as a finished task. */
+            'gave_up',
           ]),
           duration_ms: duration,
           queue_duration_ms: duration.optional(),
@@ -240,6 +243,7 @@ export const analyticsEvent = z.discriminatedUnion('event', [
               'cancelled',
               'interrupted',
               'skipped',
+              'gave_up',
             ])
             .optional(),
           waiting_reason: z.enum(['question', 'approval', 'credentials', 'model']).optional(),

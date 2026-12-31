@@ -19,12 +19,46 @@ at Q4 a 7B is about 4.5 GB of weights and takes 2-4 seconds to its first token o
 the constraint were "best answer, take your time", the honest recommendation would be one 7B and none
 of this document.
 
+**Two parts carry their weight in numbers that are not accuracy.** The diacritiser produces **0 of 32
+MSA case endings** in Egyptian and preserves the letter skeleton structurally, which is why it ships
+with no training run at all; the judge catches **2 of 6** injected errors and the other four are fluent
+substitutions no single transcript can show. Both are in the table below with their size and latency,
+and both are worth more than a part that only works after a corpus and a card.
+
 **And quality wins the tiebreak, by his own instruction.** Every axis is still measured and stated,
 but where two conflict the answer is the better model with a sane ceiling: a specialist that is 20-30 MB
 bigger and materially better is in; one that is ten times bigger is not. So nothing below is trimmed to
 hit a size target. Where a model needs 1280.8 MB to be good, the document says 1280.8 MB and states what that
 costs, because he has said he will pay size for quality - and a document that shrinks its models to look
 light is arguing against his stated preference.
+
+## The eight parts, one table, and where each number came from
+
+He asked for an architecture with each part's size and latency. Here are the eight parts as they stand
+tonight, one line each. **A number marked _reported_ came from a lane's run tonight and has not been
+re-measured for this document; a number marked _measured_ is one this document's own port produced;
+_arithmetic_ is neither.**
+
+| #   | part              | what it is today                                 | size              | latency                                                                   | state                                                                                          |
+| --- | ----------------- | ------------------------------------------------ | ----------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| 1   | ear               | TinyASR                                          | 29.8 MB           | 41-73x realtime on one core _(reported)_                                  | built                                                                                          |
+| 2   | eye               | waraqa, a teacher standing in for the encoder    | 82 MB             | 26 ms for a local screen read _(reported)_                                | built                                                                                          |
+| 3   | tongue            | Piper, Emirati, female                           | 63.5 MB           | 0.08-0.10 s to first audio, 1.4-1.8 words/s _(reported)_                  | built                                                                                          |
+| 4   | timing            | pitch and pause shaping over the tongue's output | code, no weights  | pitch 1.6x to 4.99 semitones, four pauses matching his shape _(reported)_ | built                                                                                          |
+| 5   | diacritiser       | arbtok with `lect='ar-EG'` behind `align_guard`  | not measured here | 1 ms per sentence _(reported)_                                            | built, and it needs no training run - see below                                                |
+| 6   | judge             | four hashed-perceptron heads                     | 176 KB            | 57 us mean, 83 us p95 _(measured)_; 53 us over the ear _(reported)_       | built, and closed at its honest limit                                                          |
+| 7   | writer            | Qwen3.5-2B, Q4_K_M                               | 1280.8 MB         | 0.9-2.5 s to first token on a laptop CPU _(arithmetic)_                   | **not built, and the only part that is not** - the corpus and the adapter need one rented hour |
+| 8   | tools and actions | the existing Mute 46-tool registry               | code              | 0-50 ms in process                                                        | built, and deliberately a pointer rather than a ninth design                                   |
+
+Two of these are worth more than their size suggests, and neither was the expectation when the night
+started: the diacritiser, which turns out shippable with no training at all, and the judge, which
+turns out to have a hard ceiling that is worth writing down rather than working around.
+
+**Row 7 is the honest exception and it should be read as one.** Every other latency in this table came
+from a run tonight. The writer's 0.9-2.5 s is arithmetic from parameter count and memory bandwidth, on
+a model nobody has loaded on this hardware, and it is the only part with no run behind it. That is not a
+reason to soften the number; it is the reason the number is worth one rented hour to replace with a
+measured one.
 
 ## What Zero is, settled: one brain and small sensors
 
@@ -171,6 +205,21 @@ defect even when every sentence in it is correct.
 The voice is the Emirati Piper voice, female, per his decision tonight, and CLArTTS is retired as the
 reference.
 
+### The diacritiser ships without a training run
+
+Arabic text without its marks is ambiguous, and the assumption all night was that reading it correctly
+would cost a training run. It does not. **arbtok with `lect='ar-EG'` behind `align_guard` produces
+75.5% Egyptian marks, 0 of 32 MSA case endings, at 1 ms per sentence, Apache-2.0, and the letter
+skeleton is preserved structurally** - the marks are added, no letter is changed. _(reported,
+2026-12-31.)_ Fusha takes libtashkeel at 92.0%.
+
+Two things make this worth more than its accuracy. It **costs no training**, so it ships the day it
+was measured rather than after a corpus and a card; and the 0 of 32 is the number that matters more
+than the 75.5%, because MSA case endings appearing in Egyptian speech is the specific way a diacritiser
+makes a phone assistant sound like a newsreader. The letter-skeleton property is what keeps it safe to
+put in front of a model at all: a diacritiser that can move a letter is a transcription step wearing a
+diacritiser's name.
+
 ### Delivery is planned, not harvested
 
 **Measured, and it removes a design idea that looked free.** The incremental turn was meant to buy
@@ -261,6 +310,17 @@ A teacher is not a shipped component, so its licence question is different:
   terms forbid training on its output cannot be a teacher at all**, whatever its licence says about
   shipping it. A permissive licence on the weights is not permission to distil from them.
 
+**A third answer exists that is not a permission: silence.** A provider whose terms say nothing about
+training on its output has granted nothing, so for this purpose it sits in the same class as one that
+forbids it - a silent page is not a consenting page. Applied to the free providers Mute already calls,
+that leaves exactly two lawful teachers: **Groq**, whose agreement makes outputs Customer Data and
+carries no distillation clause, and **a local model under Apache-2.0**, whose licence permits
+derivatives outright. The rest are forbidden (Google, Cloudflare, Cohere's trial), unlicensed
+(Pollinations, flm, FreeLLMAPI) or unread (NVIDIA's trial, z.ai), and unread is not a third kind of yes.
+That is why the writer's corpus is generated on hardware we rent from an Apache-2.0 model rather than
+harvested from a free tier: the licence question disappears when the teacher is a file we are allowed
+to copy.
+
 For waraqa and TinyASR the Apache-2.0 grant covers use, modification and distribution of the work and
 its derivatives, and neither carries a restriction on training from outputs; that is recorded as read.
 For Nabra and Lahgtna the question is open, and until it is answered they are **running components with
@@ -294,6 +354,57 @@ danger and privacy before any model is called.
 | cold train             | 0.20 s in the port; 96 training steps in the app, once per launch unless a weights artifact loads                                              |
 | cost to train          | already trained from the 336-row curriculum; retraining is seconds, no GPU                                                                     |
 | what breaks without it | every turn pays a model call, nothing decides "this is money, ask first", and the dangerous-action gate has no input at all                    |
+
+### The judge closes at 2 of 6, and the ceiling is the useful part
+
+The same judge, run over the ear's transcript rather than over the text path, catches **2 of 6**
+injected errors at **53 us**, and does it with **zero harm** - no clean case was flagged. _(reported,
+2026-12-31.)_
+
+**"The other four are fluent substitutions no single transcript can show"** is the sentence that
+matters, and it belongs in the document rather than in a report, because it is what stops the next
+person rebuilding the judge hoping for six. A substitution that is grammatical, in the right register
+and wrong in one word leaves a transcript that reads perfectly: there is nothing in one string for a
+judge to be suspicious of, and a judge that caught those four would be catching them by guessing -
+which is the same mechanism that damages the clean ones. A judge that catches two and never damages a
+third is a usable component. One that catches four by guessing is not.
+
+**The gap, stated rather than implied: "zero harm" has no denominator.** The six is the injected
+errors. How many clean transcripts the judge was shown, and how many of those it damaged, **was not
+recorded** - so "zero harm" is a count of zero and not a rate, and a judge described as harmless
+without that pair is a claim wearing a measurement's clothes.
+
+**What does exist is the material, and it is real speech.** Four of his own voice notes, each with the
+audio, its duration, and what TinyASR produced for it. One of the four carries an independent
+reference taken from the app's own transcription path; the other three are TinyASR's output checked by
+ear against the audio, and the file says which is which rather than letting all four pass as
+references. They are held by the Zero lane as `tinyasr-clean-corpus-78a34eb6.txt` and are **not** in
+this repository, because they are his voice and a document is not the place for them.
+
+**That is a rule, not a circumstance: the corpus is held outside the repository on purpose, because it
+is his own speech, and it should not be committed.** This repository is public. The pointer is the
+whole of what belongs in the tree - not the transcripts, not the reference lines, not the audio paths.
+A reader who finds the pointer, finds the file and commits it to be helpful has undone the reason the
+pointer exists.
+
+**So the true state is sharper than a gap: the material is not the problem, the harness is.** The
+judge build that was measured at 2 of 6 cannot be reproduced from here. Four transcripts are few
+enough that the result must never be written as a percentage - "0 of 4" or "1 of 4", with the four
+beside it - and they must stay real speech. **Anything else would be TTS, which is exactly the
+substitute that makes the rate meaningless**: a judge scored against synthetic audio is scored against
+a signal it will never hear, and a clean set that is easy to generate is a clean set that proves
+nothing.
+
+The run itself is ten minutes, written here so the next person does not have to ask how it is done:
+
+1. put the clean set through the judge build in question, unmodified, and record how many it flags;
+2. where the six injected errors still exist, run them through the same build and the same input path,
+   so the only thing that differs between the two sets is whether the sentence was damaged;
+3. publish the pair - **how many clean transcripts were shown and how many were flagged** - and state
+   the size of the clean set in the same sentence.
+
+Six errors against four clean cases is a weak rate and should be written as one. It is still a rate,
+which is what "zero harm" is not.
 
 This is the part that is cheapest and does the most per microsecond. It is also the part most likely
 to be quietly dropped by someone who thinks "the LLM can decide" - and the answer to that is the
@@ -347,6 +458,13 @@ A thing that cannot invent, because it does not generate.
 
 The existing `LocalTools`, `Instant` and `ZeroDirect.plan` are this part. Their value is not that they
 are fast; it is that a template either matches or does not, and a miss climbs instead of guessing.
+
+**Part 8 is a pointer, and that is a decision rather than an omission.** There is a working 46-tool
+registry in Mute already, and this architecture does not design a second one. Two registries for one
+job would be two sources of truth for what the assistant can do, and the failure that follows is the
+one this whole document is organised against: a list that is right in one place and stale in the other,
+with nothing to say which one the phone read. A reader who asks why part eight has no design of its own
+should read that as the design: **the tools stay where they are, and Zero calls them.**
 
 ## One real turn, end to end
 

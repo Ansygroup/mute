@@ -1043,8 +1043,17 @@ test(
     const turnStatus = async (turnId: string) =>
       (await db.pool.query('SELECT status FROM turns WHERE id=$1', [turnId])).rows[0]?.status as
         string | undefined;
+    /*
+     * A give-up is a settled turn: it finished, it wrote its status, and nothing is running. It was
+     * missing from this list, so every case that waits for a give-up turn to settle waited the full
+     * timeout and failed with "the fixture did not reach the expected state" - which reads like a
+     * broken fixture rather than a status the list had not been told about. The same omission as the
+     * readers that enumerate statuses explicitly, one layer inside the tests.
+     */
     const settled = (turnId: string) => async () =>
-      ['succeeded', 'waiting', 'failed', 'cancelled'].includes((await turnStatus(turnId)) ?? '');
+      ['succeeded', 'waiting', 'failed', 'cancelled', 'gave_up'].includes(
+        (await turnStatus(turnId)) ?? '',
+      );
     const ran = (turnId: string) => runs.find((context) => context.turnId === turnId);
     const settledThread = async () =>
       !(
@@ -4615,10 +4624,17 @@ test(
             background: true,
           });
           await waitFor(settled(turnId));
+          /*
+           * This used to assert 'succeeded', with the note that the smaller shape keeps it. That
+           * assertion was the defect written down: the owner opens the turns table to answer "did
+           * that work", and the row said yes for a turn whose reply said it could not. The decision
+           * is that the status carries the ending, so this asserts the value that is now written -
+           * the same word the event row above uses, rather than a second vocabulary for it.
+           */
           assert.equal(
             await turnStatus(turnId),
-            'succeeded',
-            'the status is the turn ending cleanly, and the smaller shape keeps it',
+            'gave_up',
+            'a turn that admitted it could not do the thing was recorded as a success',
           );
           const rows = (
             await db.pool.query(
@@ -4660,6 +4676,62 @@ test(
             entry.note ?? '',
             /without doing what it was asked to do/,
             'the page says nothing about the turn that gave up',
+          );
+        },
+      );
+
+      /*
+       * The same ending, with the one field that makes it dangerous: a turn can report a task
+       * result and admit failure in the same reply, and the close is decided by the first while the
+       * record is decided by the second. Before the guard, that turn closed its task as done and
+       * then wrote gave_up on itself - the original defect with the new status painted on it. The
+       * case above passes with no completed field at all, so it proves the easy half only.
+       */
+      await t.test(
+        'a give-up that also reports a task result still closes nothing as done',
+        async (t) => {
+          const prompt = 'Synthetic gave-up reply with a task result';
+          const previous = inspectObserver;
+          t.after(() => {
+            inspectObserver = previous;
+          });
+          inspectObserver = async (context) => {
+            if (context.prompt !== prompt) return previous?.(context);
+            await context.task!({
+              action: 'start',
+              title: 'Synthetic gave-up task with a result',
+              message: 'Working on the synthetic request.',
+              doneWhen: 'Synthetic result is ready',
+              now: 'Collecting synthetic data',
+            });
+            await context.reply('I could not send the invoice: the mailbox refused it.');
+            return {
+              status: 'succeeded',
+              spokenReply: 'I could not send the invoice: the mailbox refused it.',
+              completed: 'Synthetic result is ready',
+              unverifiedClaim: {
+                kind: 'gave-up',
+                claims: ['the invoice was sent'],
+                toolCalls: 0,
+              },
+            };
+          };
+          const turnId = await thread.enqueueTurn(prompt, {
+            source: 'schedule',
+            sourceId: `schedule:${randomUUID()}`,
+            channel: 'web',
+            background: true,
+          });
+          await waitFor(settled(turnId));
+          assert.equal(await turnStatus(turnId), 'gave_up', 'the ending was not recorded');
+          const task = (
+            await db.pool.query('SELECT id,state FROM tasks WHERE session_id=$1', [turnId])
+          ).rows[0] as { id: string; state: string } | undefined;
+          assert.ok(task, 'the run opened no task, so the case proves nothing about settling');
+          assert.equal(
+            task.state,
+            'open',
+            'a turn that reported a result and admitted it failed closed its task as done',
           );
         },
       );

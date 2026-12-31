@@ -105,6 +105,19 @@ jobs:
               - 'bench/**'
               - '**/fixtures/**'
               - 'docs/**'
+              # Integrity pins, not credentials. js/hardcoded-credentials reads a
+              # 64-character hex string as a token, and these four files are
+              # nothing but pinned SHA-256 checksums and Hugging Face revision
+              # hashes: 35 of the 64 "token or key" alerts sit in them. Query
+              # filters take query metadata (id, tags, severity), not a path, so
+              # the scope here has to be paths-ignore. The query still runs on
+              # source, where a real hardcoded credential would be, which is why
+              # these are named one by one rather than excluded by directory:
+              # desktop/runtime/windows-guest.py is source and stays scanned.
+              - 'desktop/runtime/downloads.json'
+              - 'desktop/scripts/runtime-build-lock.json'
+              - 'desktop/release.json'
+              - 'pnpm-lock.yaml'
           # If you wish to specify custom queries, you can do so here or in a config file.
           # By default, queries listed here will override any specified in a config file.
           # Prefix the list here with "+" to use these queries and those in the config file.

@@ -32,6 +32,7 @@ import {
 import { detectReplyLanguage, type ReplyLanguage } from '../shared/language.ts';
 import { requestedLocaleForReplyLanguage } from '../shared/reply-locale.ts';
 import {
+  localRoadFailureText,
   modelFailureAdvice,
   modelFailureReason,
   requestTooLong,
@@ -2103,18 +2104,25 @@ async function finishTurn(
     // did not reach this statement has no folder line either.
     const taskId = updated.rows[0]?.task_id;
     if (taskId) await recordTaskFolder(client, taskId);
-    await insertEvent(
-      client,
-      turnId,
-      status,
-      status === 'succeeded'
-        ? fields.unverifiedClaim
-          ? unconfirmedEvent(fields.unverifiedClaim)
-          : 'Turn finished.'
-        : status === 'waiting'
-          ? 'Waiting for your input.'
-          : (fields.error ?? status),
-    );
+    /*
+     * A give-up already wrote its own row, with its own sentence, before this ran - and it writes
+     * only when the run sent something, so a silent give-up stays one row rather than two. Writing
+     * the status row here as well is what put two `gave_up` rows on one turn, which is the exact
+     * thing that record's own comment says must never happen.
+     */
+    if (status !== 'gave_up')
+      await insertEvent(
+        client,
+        turnId,
+        status,
+        status === 'succeeded'
+          ? fields.unverifiedClaim
+            ? unconfirmedEvent(fields.unverifiedClaim)
+            : 'Turn finished.'
+          : status === 'waiting'
+            ? 'Waiting for your input.'
+            : (fields.error ?? status),
+      );
   }
   return Boolean(updated.rowCount);
 }
@@ -2135,6 +2143,7 @@ async function storedTurnOutcome(
       ownerId,
     ])
   ).rows[0]?.status;
+  if (status === 'gave_up') return 'gave_up';
   if (status === 'succeeded' || status === 'cancelled' || status === 'interrupted') return status;
   if (status === 'waiting') return 'waiting_user';
   return 'failed';
@@ -2230,8 +2239,16 @@ async function scheduleRunNotice(
   });
 }
 
-function failureParts(error: unknown) {
+/**
+ * The text the owner reads for a failed turn, and the road it failed on as a field.
+ *
+ * The bit travels beside the sentence rather than only inside it: a card built by matching the
+ * phrase stops appearing the day someone rewords the phrase, and nothing fails when it does. The
+ * phrase is still there, because the card is drawn from text on the other side of the wire.
+ */
+export function failureParts(error: unknown) {
   let text = error instanceof Error ? error.message || error.name : String(error);
+  let localRoad = false;
   if (error instanceof ModelRequestError) {
     // A size refusal names the connection, the model behind it and a paid upsell. The
     // Owner reads one plain sentence; the provider's own words go to the log.
@@ -2244,13 +2261,21 @@ function failureParts(error: unknown) {
       );
     // The owner reads one plain sentence for a size refusal; the provider's own words stay in
     // The log line above, and in every structured field that records them.
-    text = requestTooLong(text) ?? modelFailureReason(text);
+    const tooLong = requestTooLong(text);
+    text = tooLong ?? modelFailureReason(text);
+    // The record's own bit is the only thing that knows this ran on the model on this computer, and
+    // the card is built from this sentence. A size refusal keeps its own sentence: that is a fact
+    // about the message, not about the road.
+    if (error.failure?.localRoad && !tooLong && error.failure.kind !== 'context_too_large') {
+      text = localRoadFailureText(text);
+      localRoad = true;
+    }
   }
   const advice = error instanceof ModelRequestError ? modelFailureAdvice(text) : '';
   const safe = redactSecretText(text).trim().slice(0, 2_000);
   if (!advice || safe.length + advice.length >= 2_000)
-    return { text: safe || 'Unknown error.', advised: false };
-  return { text: `${safe} ${advice}`, advised: true };
+    return { text: safe || 'Unknown error.', advised: false, localRoad };
+  return { text: `${safe} ${advice}`, advised: true, localRoad };
 }
 
 function failureText(error: unknown) {
@@ -4333,13 +4358,18 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     }
     if (taskContext && result.status === 'succeeded' && result.result)
       await post(result.result, shared.splice(0));
-    if (taskContext && result.completed) taskSettle = result.completed;
     /*
      * The reply admitted the work did not happen. The turn ended cleanly, so its status stays
      * succeeded, but a turn that says it did not do the thing is not a turn that did it: it must
      * not close a task as done, and its record must name this ending rather than only the status.
      */
     const gaveUp = result.unverifiedClaim?.kind === 'gave-up';
+    /*
+     * The close is guarded by the admission, and not only the fallback below: a turn can report a
+     * task result and admit failure in the same reply, so closing on the first while recording the
+     * second would answer "did that work" with done in the row the owner reads.
+     */
+    if (taskContext && result.completed && !gaveUp) taskSettle = result.completed;
     // A scheduled run can open a task of its own; the run's end is what closes it.
     const opened =
       !taskContext && result.status === 'succeeded'
@@ -4558,7 +4588,13 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
             );
         }
         await cardInteractions.fulfillSession(client, turn.session_id);
-        return finishTurn(client, turnId, 'succeeded', {
+        /*
+         * The row says what happened, not how the turn ended internally: a give-up reached the end
+         * of its work and its reply is the truth, but the status the owner reads must not say the
+         * thing was done. The value is the one the event row already uses, so the record and the
+         * page do not keep two vocabularies for one ending.
+         */
+        return finishTurn(client, turnId, gaveUp ? 'gave_up' : 'succeeded', {
           ...(result.unverifiedClaim
             ? { unverifiedClaim: JSON.stringify(result.unverifiedClaim) }
             : {}),
@@ -4638,7 +4674,9 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         ? await storedTurnOutcome(turnId)
         : signal.aborted
           ? 'cancelled'
-          : result.status;
+          : gaveUp
+            ? 'gave_up'
+            : result.status;
     if (outcome === 'waiting_credentials') waitingReason = 'credentials';
     else if (outcome === 'waiting_user') waitingReason = result.waitingFor ?? 'question';
   } catch (error) {
