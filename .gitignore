@@ -41,3 +41,7 @@ bench/waraqa.tar.gz
 bench/arabic_g2p.py
 bench/assets/
 bench/.cache/
+
+bench/cache
+bench/models
+bench/waraqa-v0.1.1-x86_64-unknown-linux-gnu
