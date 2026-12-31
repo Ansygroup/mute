@@ -23,6 +23,7 @@ export function createDesktopLifecycle({
   stopEngine,
   onRuntimeStatus,
   onRuntime,
+  onStep,
 }) {
   let database;
   let opened;
@@ -150,9 +151,23 @@ export function createDesktopLifecycle({
         // is not ready and what still works, so the answer is a sentence rather than a silence.
         const arriving =
           'Your private computer is still arriving. Chat works now; files, the workspace and the browser open as soon as it lands.';
+        /*
+         * The two calls on the ready path that run before anything else can: the line a person
+         * reads, and the handover to the rest of the app. Both are marked on either side and both
+         * marks are written synchronously, so a call that never returns leaves its begin mark and
+         * no end mark, which names it. This is where the 99.2-second block sat: the ready line was
+         * on disk before it, the next line was 122 seconds later.
+         */
+        const readyAt = Date.now();
+        const step = (name, edge) =>
+          onStep?.(`step=${name} edge=${edge} ms=${Date.now() - readyAt}`);
         if (prepared.computerReady) {
+          step('report', 'begin');
           report({ phase: 'ready', stage: 'ready', message: 'Mute is ready.' });
+          step('report', 'end');
+          step('onRuntime', 'begin');
           onRuntime?.({ environment: prepared.environment, pending: { message: arriving } });
+          step('onRuntime', 'end');
           prepared.computerReady.then(
             () => {
               if (closed) return;
@@ -169,8 +184,12 @@ export function createDesktopLifecycle({
           );
           return prepared;
         }
+        step('report', 'begin');
         report({ phase: 'ready', stage: 'ready', message: 'Your private computer is ready.' });
+        step('report', 'end');
+        step('onRuntime', 'begin');
         onRuntime?.({ environment: prepared.environment });
+        step('onRuntime', 'end');
         return prepared;
       })
       .catch((error) => {

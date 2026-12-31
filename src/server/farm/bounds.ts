@@ -19,6 +19,12 @@ export interface RunBounds {
 export interface RunProgress {
   /** Dollars the run has spent so far, from model_usage. */
   spentUsd: number;
+  /**
+   * Model calls the run has made that recorded no price at all. Such a call adds nothing to
+   * `spentUsd`, so while this is above zero the money is a floor: the run cannot be measured
+   * against its ceiling and must stop rather than spend past a number nobody can see.
+   */
+  unpricedCalls: number;
   /** Workers started so far, including the ones that have finished. */
   started: number;
   /** How many items the run was asked to do. */
@@ -27,7 +33,7 @@ export interface RunProgress {
 }
 
 /** Why the run may not start another worker, or undefined when it may. */
-export type StartRefusal = 'spent' | 'deadline' | 'full' | 'stopped' | undefined;
+export type StartRefusal = 'spent' | 'unpriced' | 'deadline' | 'full' | 'stopped' | undefined;
 
 export function startRefusal(
   bounds: RunBounds,
@@ -35,6 +41,9 @@ export function startRefusal(
   state: 'running' | 'stopping' | 'stopped' | 'done' = 'running',
 ): StartRefusal {
   if (state !== 'running') return 'stopped';
+  // Unknown is not zero: a run with an unpriced call cannot say what it has spent, so it stops
+  // here rather than counting that call as free and passing its ceiling in silence.
+  if (progress.unpricedCalls > 0) return 'unpriced';
   if (progress.spentUsd >= bounds.budgetUsd) return 'spent';
   if (progress.now >= bounds.deadlineAt) return 'deadline';
   // Every item has a worker. The cap on workers running at once is a different question, and the
@@ -44,7 +53,13 @@ export function startRefusal(
 }
 
 /** The line the owner reads when a run stopped taking work. */
-export function refusalLine(refusal: Exclude<StartRefusal, undefined>, bounds: RunBounds): string {
+export function refusalLine(
+  refusal: Exclude<StartRefusal, undefined>,
+  bounds: RunBounds,
+  unpricedCalls = 0,
+): string {
+  if (refusal === 'unpriced')
+    return `The run has ${unpricedCalls} ${unpricedCalls === 1 ? 'call' : 'calls'} with no recorded price, so its spend cannot be measured against the ${dollars(bounds.budgetUsd)} ceiling.`;
   if (refusal === 'spent') return `The run reached its ${dollars(bounds.budgetUsd)} ceiling.`;
   if (refusal === 'deadline')
     return `The run reached its ${minutes(bounds.deadlineAt)} time limit.`;

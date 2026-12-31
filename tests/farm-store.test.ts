@@ -120,7 +120,33 @@ describe('the farm record', { skip: !process.env.TEST_DATABASE_URL }, () => {
       turnId,
       0.06,
     ]);
-    assert.equal(await store.spentUsd(run.id), 0.06);
+    assert.equal((await store.spend(run.id)).spentUsd, 0.06);
+    assert.equal(await store.claim(run.id), undefined);
+  });
+
+  test('a call with no price refuses the next item instead of counting as free', async () => {
+    const store = await setup();
+    const run = await store.create({
+      threadId: randomUUID(),
+      items: [
+        { id: 'a', title: 'A' },
+        { id: 'b', title: 'B' },
+      ],
+      bounds: bounds({ budgetUsd: 100 }),
+    });
+    const turnId = randomUUID();
+    await pool.query(
+      "INSERT INTO turns(id,owner_id,farm_run_id,status) VALUES($1,$2,$3,'succeeded')",
+      [turnId, owner, run.id],
+    );
+    await pool.query(
+      'INSERT INTO model_usage(id,owner_id,turn_id,cost_usd) VALUES($1,$2,$3,NULL)',
+      [randomUUID(), owner, turnId],
+    );
+    const spend = await store.spend(run.id);
+    assert.equal(spend.spentUsd, 0);
+    assert.equal(spend.unpricedCalls, 1);
+    // The ceiling alone would allow it: 100 dollars against nothing spent.
     assert.equal(await store.claim(run.id), undefined);
   });
 

@@ -580,7 +580,10 @@ export function createAgentRuntime(dependencies: {
     let ceilingStopped = false;
     let capStopped: string | undefined;
     const overBudget = () =>
-      context.checkIn !== undefined && checkInSpent >= context.checkIn.budgetUsd;
+      context.checkIn !== undefined &&
+      // Unknown is not zero: a call the ledger could not price leaves the spend unmeasurable, so
+      // the ceiling holds by stopping rather than by counting that call as free.
+      ((context.checkIn.unpriced ?? 0) > 0 || checkInSpent >= context.checkIn.budgetUsd);
     const countUsage = (event: AgentEvent) => {
       const usage =
         event.type === 'model_usage'
@@ -1013,8 +1016,11 @@ export function createAgentRuntime(dependencies: {
           )
         ) {
           if (source === execution) checkInBlocked = true;
+          const unpriced = context.checkIn!.unpriced ?? 0;
           throw new Error(
-            `This work has passed the ${dollars(context.checkIn!.budgetUsd)} check-in since the owner's last message.${checkInPlan >= 0.005 ? ' Some of it is ChatGPT plan usage counted at API prices, which costs the owner nothing extra; write {plan} where you state that part.' : ''} Do no more work now. Call ask_user to state the cost and what continuing would do, then ask whether to keep going. Write {spent} exactly where the question states what this work has used; Mute puts in the current amount when it asks. Follow the shared reporting rules for any result you include.`,
+            unpriced > 0
+              ? `This run's spend cannot be counted: ${unpriced} of its model ${unpriced === 1 ? 'call' : 'calls'} recorded no price, so Mute stopped at the run's ${dollars(context.checkIn!.budgetUsd)} ceiling rather than spend past a figure it cannot measure. Do no more work now. Call ask_user to say what continuing would do, and ask whether to keep going.`
+              : `This work has passed the ${dollars(context.checkIn!.budgetUsd)} check-in since the owner's last message.${checkInPlan >= 0.005 ? ' Some of it is ChatGPT plan usage counted at API prices, which costs the owner nothing extra; write {plan} where you state that part.' : ''} Do no more work now. Call ask_user to state the cost and what continuing would do, then ask whether to keep going. Write {spent} exactly where the question states what this work has used; Mute puts in the current amount when it asks. Follow the shared reporting rules for any result you include.`,
           );
         }
         if (taskBudget && !reportingTools.has(name)) {
