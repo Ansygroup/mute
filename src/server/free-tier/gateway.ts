@@ -106,20 +106,23 @@ export const triedBody = (
   tried: readonly string[],
   coolingFor: number,
   size?: { chars: number; largest?: { name: string; requestChars: number }; roads: number },
+  reasoningOnly: readonly string[] = [],
 ) => ({
   error: {
     message: tried.length
-      ? `Every provider was tried once and none answered: ${tried.join(', then ')}.${
-          size
-            ? ` This request was ${sizeRefusalPhrase(size.chars, size.largest)}, so ${size.roads} free road${size.roads === 1 ? '' : 's'} could not take it and ${size.roads === 1 ? 'was' : 'were'} never asked.`
-            : ''
-        }${
-          coolingFor > 0
-            ? ` Every provider that can answer is busy right now. Try again in about ${Math.ceil(coolingFor / 60_000)} minute${Math.ceil(coolingFor / 60_000) === 1 ? '' : 's'}.`
-            : size
-              ? ' Shorten the message to give the next turn another road, or add a key in Settings.'
-              : ' Add a key in Settings to give the next turn another road.'
-        }`
+      ? reasoningOnly.length >= tried.length
+        ? `Every provider thought about this and none wrote an answer: ${tried.join(', then ')}. Try again, or add a key in Settings to give the next turn another road.`
+        : `Every provider was tried once and none answered: ${tried.join(', then ')}.${
+            size
+              ? ` This request was ${sizeRefusalPhrase(size.chars, size.largest)}, so ${size.roads} free road${size.roads === 1 ? '' : 's'} could not take it and ${size.roads === 1 ? 'was' : 'were'} never asked.`
+              : ''
+          }${
+            coolingFor > 0
+              ? ` Every provider that can answer is busy right now. Try again in about ${Math.ceil(coolingFor / 60_000)} minute${Math.ceil(coolingFor / 60_000) === 1 ? '' : 's'}.`
+              : size
+                ? ' Shorten the message to give the next turn another road, or add a key in Settings.'
+                : ' Add a key in Settings to give the next turn another road.'
+          }`
       : 'Nothing could answer this message: no provider that may see this conversation is available.',
     type: 'service_unavailable',
     code: 'exhausted',
@@ -256,6 +259,49 @@ const STREAM_HOLDBACK = 64;
 export const FIRST_CONTENT_MS = ATTEMPT_TIMEOUT_MS;
 
 /**
+ * How many idle windows a stream that is still reasoning may have.
+ *
+ * Reasoning is progress: a model that is thinking has not gone quiet, and the absolute deadline
+ * called it a dead provider at eight seconds. So each reasoning chunk resets the idle window. The
+ * ceiling is what keeps that from becoming a stream that never ends - four windows, 32 s, and then
+ * the chain moves. Raising the window alone would only make a dead provider slower to report.
+ */
+export const REASONING_CEILING_FACTOR = 4;
+
+/*
+ * Measured 2026-12-31 on the model Mute ships, Qwen3.5-0.8B through llama.cpp, default settings: a
+ * 200 whose content is empty and whose reasoning_content is 3,383 characters, at temperature 0 (a
+ * repetition loop) and 3,404 at 0.7 (sensible thinking, no answer inside the budget). With
+ * chat_template_kwargs enable_thinking false the content arrives immediately. So an empty content
+ * field is that model's default, not a broken road: the local road has to stop asking it to think
+ * or read what it thought, and this deadline is only what keeps Mute from calling either a dead
+ * provider in the meantime.
+ */
+
+/** True when an SSE chunk carries reasoning, which is work rather than silence. */
+export function carriesReasoning(text: string): boolean {
+  for (const line of text.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('data:')) continue;
+    const payload = trimmed.slice(5).trim();
+    if (!payload || payload === '[DONE]') continue;
+    try {
+      const parsed = JSON.parse(payload) as {
+        choices?: Array<{
+          delta?: { reasoning_content?: unknown; reasoning?: unknown; thinking?: unknown };
+        }>;
+      };
+      const delta = parsed.choices?.[0]?.delta;
+      for (const value of [delta?.reasoning_content, delta?.reasoning, delta?.thinking])
+        if (typeof value === 'string' && value.length > 0) return true;
+    } catch {
+      continue;
+    }
+  }
+  return false;
+}
+
+/**
  * The first content string in a chunk, which is what a reply that is only an error consists of.
  * Returns an empty string when the chunk carries reasoning or nothing at all.
  */
@@ -312,14 +358,27 @@ export function carriesContent(text: string): boolean {
 export async function untilContent(
   body: ReadableStream<Uint8Array>,
   deadlineMs = FIRST_CONTENT_MS,
-): Promise<{ content: boolean; errorReply: string | null; stream: ReadableStream<Uint8Array> }> {
+  /**
+   * The longest the whole wait may run, reasoning or not. The caller passes what is left of the
+   * request budget, so a stream that reasons cannot outlive the turn it is answering.
+   */
+  ceilingMs = deadlineMs * REASONING_CEILING_FACTOR,
+): Promise<{
+  content: boolean;
+  errorReply: string | null;
+  /** The stream reasoned and never wrote an answer. Not the same as a provider that said nothing. */
+  reasoningOnly: boolean;
+  stream: ReadableStream<Uint8Array>;
+}> {
   const reader = body.getReader();
   const buffered: Uint8Array[] = [];
   const decoder = new TextDecoder();
   let seen = '';
   let content = false;
   let errorReply: string | null = null;
-  const deadline = Date.now() + deadlineMs;
+  let reasoningOnly = false;
+  const ceiling = Date.now() + Math.max(deadlineMs, ceilingMs);
+  let deadline = Math.min(Date.now() + deadlineMs, ceiling);
   const expired = Symbol('deadline');
   for (;;) {
     const left = deadline - Date.now();
@@ -336,11 +395,18 @@ export async function untilContent(
     if (read.done) break;
     if (!read.value) continue;
     buffered.push(read.value);
-    seen += decoder.decode(read.value, { stream: true });
+    const chunk = decoder.decode(read.value, { stream: true });
+    seen += chunk;
     if (carriesContent(seen)) {
       content = true;
       errorReply = providerErrorInReply(firstContent(seen));
       break;
+    }
+    // Thinking is progress, so it buys another window, up to the ceiling. A stream that is silent
+    // still expires on the window it was given.
+    if (carriesReasoning(chunk)) {
+      reasoningOnly = true;
+      deadline = Math.min(Date.now() + deadlineMs, ceiling);
     }
     // Reasoning arrives in small chunks; the cap keeps a long one from growing the buffer.
     if (seen.length > 8_192) seen = seen.slice(-8_192);
@@ -362,7 +428,7 @@ export async function untilContent(
       return reader.cancel(reason);
     },
   });
-  return { content, errorReply, stream };
+  return { content, errorReply, reasoningOnly: reasoningOnly && !content, stream };
 }
 
 /** Replaces every leak term in a piece of assistant text with the caller's alias. */
@@ -1097,6 +1163,10 @@ export function registerFreeTierGateway(
       return reply.code(503).type('application/json').send(noRouteBody());
     };
     const attempted: string[] = [];
+    // Roads that reasoned and wrote nothing. Kept apart from the ones that said nothing at all:
+    // the first is a model that thought, the second is a provider that failed, and the sentence the
+    // owner reads has to tell them apart or it tells them to wait for something that never clears.
+    const reasoningOnlyRoads = new Set<string>();
     const requestStartedAt = Date.now();
     // One keyed retry at most per reply, taken only at the moment the reply would land on
     // The keyless tier, and only inside the budget: a provider still cooling down is not
@@ -1160,6 +1230,7 @@ export function registerFreeTierGateway(
               largestRefused
                 ? { chars: size.chars, largest: largestRefused, roads: sizeRefusals.length }
                 : undefined,
+              [...reasoningOnlyRoads],
             ),
           );
       }
@@ -1268,18 +1339,37 @@ export function registerFreeTierGateway(
       if (wantsStream && status >= 200 && status < 300 && upstream?.body) {
         // The first character of content decides whether this stream is an answer at all.
         // Nothing has been sent to the caller yet, so an empty one can still fail over.
-        const peeked = await untilContent(upstream.body);
+        // What is left of the request budget is the ceiling: a stream that reasons must not
+        // outlive the turn it is answering, or the owner waits past the budget for a busy sentence.
+        const peeked = await untilContent(
+          upstream.body,
+          FIRST_CONTENT_MS,
+          Math.min(
+            FIRST_CONTENT_MS * REASONING_CEILING_FACTOR,
+            budgetMs - (Date.now() - requestStartedAt),
+          ),
+        );
+        if (peeked.reasoningOnly) reasoningOnlyRoads.add(route.provider.name);
         if (!peeked.content || peeked.errorReply) {
           const emptyAt = Date.now();
           hopStats.failures++;
-          recordOutcome(state, route, { ok: false, status: 0, emptyStream: true }, emptyAt);
+          recordOutcome(
+            state,
+            route,
+            { ok: false, status: 0, emptyStream: true, reasoningOnly: peeked.reasoningOnly },
+            emptyAt,
+          );
           store.attempt({
             provider: route.provider.name,
             model: route.provider.model,
             keyId: route.key.id,
             ok: false,
             status,
-            reason: peeked.errorReply ? 'error-reply' : 'empty',
+            reason: peeked.errorReply
+              ? 'error-reply'
+              : peeked.reasoningOnly
+                ? 'reasoning-only'
+                : 'empty',
             tokens: 0,
             cooldownUntil: route.state.cooldownUntil || undefined,
             at: emptyAt,
@@ -1287,7 +1377,9 @@ export function registerFreeTierGateway(
           console.warn(
             peeked.errorReply
               ? `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${emptyAt - callStartedAt}ms answered an error as the whole reply: ${peeked.errorReply.slice(0, 200)}; failing over`
-              : `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${emptyAt - callStartedAt}ms stream with no content: reasoning only, failing over`,
+              : peeked.reasoningOnly
+                ? `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${emptyAt - callStartedAt}ms reasoned and wrote nothing within the ceiling; failing over`
+                : `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${emptyAt - callStartedAt}ms stream with no content and no reasoning; failing over`,
           );
           void journalRouting({
             difficulty: askDifficulty,
