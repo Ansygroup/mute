@@ -545,6 +545,11 @@ export interface ThreadDependencies {
   desktopHand?: RuntimeContext['desktopHand'];
   mcpServers?: () => Promise<NonNullable<RuntimeContext['mcpServers']>>;
   memoryContext?: () => Promise<RuntimeContext['memory']>;
+  /**
+   * The history this turn may carry, when the road it runs on knows better than the shared
+   * endpoint's window. A model on this computer was started with its own context.
+   */
+  historyBudget?: () => number | undefined;
   recall?: (
     text: string,
     before: Date | undefined,
@@ -3128,7 +3133,10 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
       [ownerId, threadId],
     ),
   ]);
-  const cappedHistory = capHistory(history.rows, historyWindowChars);
+  const cappedHistory = capHistory(
+    history.rows,
+    dependencies.historyBudget?.() ?? historyWindowChars,
+  );
   const preference = preferences.rows[0];
   const related =
     !turn.background && sourceMessageId && dependencies.recall

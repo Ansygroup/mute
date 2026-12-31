@@ -26,6 +26,44 @@ export const historyWindowChars = historyBudget({
   message: 0,
 });
 
+/** Characters per token, the same four every budget here is written in. */
+const charsPerToken = 4;
+
+/**
+ * How much of a model's own window the earlier conversation may take.
+ *
+ * 60%, because the answer is written into the same window: the local definition caps output at
+ * 1,024 tokens and the fixed parts (system, tools, memory) sit inside it too, so a budget that
+ * filled the window would leave the model nowhere to speak. The rest is slack on purpose - a
+ * prefill that runs to the last token of a model's window is a turn that cannot finish.
+ */
+export const localHistoryShare = 0.6;
+
+/**
+ * The ceiling on that share, in characters.
+ *
+ * 200,000 is about 50,000 tokens. Past it the prefill on one machine costs more than the history
+ * earns, and a 262k-token model would otherwise be handed a request it spends minutes reading
+ * before it writes a word. The cap is a judgement, written here so it can be argued with.
+ */
+export const localHistoryCharsCeiling = 200_000;
+
+/**
+ * The earlier conversation a model on this computer may carry.
+ *
+ * The 16,000-character ceiling and the 5,100-character window above are the shared endpoint's:
+ * measured against a provider that refuses at 16,000. A model started on this machine has its own
+ * window, and handing it the shared road's history is the plumbing limit that makes a working
+ * model look short of memory - a 262k model reading two exchanges.
+ */
+export function localHistoryWindowChars(contextTokens: number) {
+  const window = Math.max(0, contextTokens) * charsPerToken;
+  return Math.max(
+    historyWindowChars,
+    Math.min(Math.floor(window * localHistoryShare), localHistoryCharsCeiling),
+  );
+}
+
 export interface CappedHistory<T> {
   rows: T[];
   omitted: number;

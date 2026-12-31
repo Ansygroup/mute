@@ -102,6 +102,8 @@ import {
   localModelReport,
   type LocalModelControls,
 } from '../providers/local-model/index.ts';
+import { localModelContextTokens } from '../ports/local-model.ts';
+import { localHistoryWindowChars } from '../shared/history-cap.ts';
 import type { MessagingTransport } from '../ports/messaging.ts';
 import type { ChannelSetupVerifier } from '../ports/channel-settings.ts';
 import type { LinkPreviewProvider } from '../ports/link-preview.ts';
@@ -3166,6 +3168,14 @@ async function initializeApplication(
           }),
       },
       memoryContext: memory.context,
+      // The one number that follows the road: a model on this computer was started with its own
+      // context, and the shared endpoint's 5,100-character window would hand it two exchanges.
+      // A keyed turn keeps the shared window, because it runs on the shared road.
+      historyBudget: () => {
+        const status = adapters.localModel?.status();
+        if (!status || status.state !== 'ready' || adapters.model.configured) return undefined;
+        return localHistoryWindowChars(localModelContextTokens);
+      },
       recall: personal.recall,
       learnedSkills: learnedSkills.index,
       taskContext: async (turn) => {
