@@ -78,7 +78,12 @@ jobs:
           # A turn needs a provider: the installed app has no keyless road that carries one.
           MUTE_VERIFY_KEY: ${{ secrets.GOOGLE_AI_STUDIO_API_KEY }}
           FIRST_RUN_CAPTURE: '1'
-          FIRST_RUN_PROMPT: 'In one short sentence, tell me what you can do for me today.'
+          # The prompt has to create a work item, because the frame this job exists to take is a
+          # step appearing in the list, and a one-sentence answer has no step to show. The sentence
+          # this job ran until 2026-12-27 was "In one short sentence, tell me what you can do for me
+          # today.", and it is kept here as the case that must fail: with it, "no frame lists a
+          # step" is true of every run and says nothing about the product.
+          FIRST_RUN_PROMPT: 'Create a file called hello.txt in my workspace with the word hello in it, then tell me you did.'
           # The inside of the app as well as the chat: settings, the task list and usage. Each route
           # is opened in the same window after the turn, so the frames come from one build and one run.
           FIRST_RUN_PAGES: '/settings,/tasks,/usage'
@@ -107,8 +112,7 @@ jobs:
           Write-Host "frames: $($frames.Count)"
           foreach ($frame in $frames) { Write-Host ("  {0,10} {1}" -f $frame.Length, $frame.Name) }
           if (-not (Test-Path $record)) {
-            Write-Host 'The run wrote no turn.jsonl, so it never reached the capture stage.'
-            exit 0
+            throw 'The run wrote no turn.jsonl, so it never reached the capture stage: there are no frames and no verdict to read.'
           }
           $lines = @(Get-Content -Path $record | ForEach-Object { $_ | ConvertFrom-Json })
           $withRail = @($lines | Where-Object { $_.rail -and $_.rail.Trim() })
@@ -124,11 +128,15 @@ jobs:
           # The verdict this job exists to produce. A run that answered but never showed the rail
           # working has not photographed the interface doing anything, and saying so here is the
           # difference between "the app replied" and "the surface was watched working".
+          # These two were warnings, so the job could be green having photographed nothing the
+          # interface does while it works, which is the only reason it exists. They are thrown now
+          # that the run can produce what they ask for: the rail is shot the moment it has
+          # something to say rather than on a four second timer, and the prompt creates a work item.
           if ($withRail.Count -eq 0) {
-            Write-Host '::warning::no frame shows the rail saying anything, so the live region was never seen working'
+            throw 'No frame shows the rail saying anything, so the live region was never seen working.'
           }
           if ($withSteps.Count -eq 0) {
-            Write-Host '::warning::no frame lists a step, so a step was never seen appearing'
+            throw 'No frame lists a step, so a step was never seen appearing.'
           }
       - name: Keep the frames
         if: always()

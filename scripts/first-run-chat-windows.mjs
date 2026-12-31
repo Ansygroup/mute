@@ -1189,10 +1189,21 @@ try {
   const sent = await pageState();
   say(`the page holds ${sent.user ?? '?'} of its own messages after the send`);
 
+  // The rail is the state this job exists to photograph, and a turn can answer inside the four
+  // second cadence below, leaving every timed frame empty and the verdict reading as if the live
+  // region never spoke. So the rail is shot the moment it has something to say, not on the timer.
+  const liveNow = async () =>
+    browser
+      .evaluate(
+        "(() => { const node = document.querySelector('.live'); return node ? node.innerText.trim() : ''; })()",
+      )
+      .catch(() => '');
+
   const started = Date.now();
   let reply = '';
   let lastCapture = Date.now();
   let runningShots = 0;
+  let railShot = false;
   const readReply = async () => {
     const startedAt = Date.now();
     while (Date.now() - startedAt < replyDeadlineMs && !reply) {
@@ -1207,6 +1218,12 @@ try {
         latest ?? '',
       );
       reply = latest && latest !== baselineReply && !stillStarting ? latest : '';
+      // The rail is on screen while the turn is working, which can be less than the four second
+      // cadence below, so its first frame is taken the moment the element has something to say.
+      if (capture && !railShot && (await liveNow())) {
+        railShot = true;
+        await snapshot('rail');
+      }
       // A turn is a few seconds to a few minutes; one frame every four seconds while it works is
       // enough to show the rail filling and a step appearing, and it stays inside the run's budget.
       if (capture && !reply && runningShots < 30 && Date.now() - lastCapture >= 4000) {
@@ -1216,6 +1233,10 @@ try {
       }
     }
   };
+  if (capture && (await liveNow())) {
+    railShot = true;
+    await snapshot('rail');
+  }
   await readReply();
   /*
    * The shared free tier on a runner is rate-limited, and the app says so plainly rather than
