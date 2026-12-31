@@ -9451,7 +9451,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const events = event => sent.filter(item => item.event === event);
       const settings = () => events('settings_viewed').map(item => item.properties.tab);
       const tabs = () => events('tab_viewed').map(item => [item.properties.page, item.properties.tab]);
-      const sectionLabels = ['General', 'Agents', 'Skills', 'Notifications', 'Models', 'Voice & audio', 'Memory', 'Rules', 'Computer use', 'Connections', 'Privacy & data', 'About'];
+      const sectionLabels = ['General', 'Agents', 'Skills', 'Notifications', 'Models', 'Free LLM API', 'Voice & audio', 'Memory', 'Rules', 'Computer use', 'Connections', 'Privacy & data', 'About'];
       try {
         await act(async () => root.render(createElement(AccountSettings, {
           account, open: true, initialTab: 'General', openRequest: 0, onOpenChange() {},
