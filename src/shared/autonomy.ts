@@ -365,7 +365,7 @@ export async function approvalFor(
     now?: number;
     turnId?: string;
   },
-): Promise<{ approval?: Approval }> {
+): Promise<{ approval?: Approval; raised?: boolean }> {
   if (request.turnKind !== 'initiative') return {};
   const classification = classificationOf(request.tool);
   if (classification === 'unattended') return {};
@@ -398,5 +398,6 @@ export async function approvalFor(
     reason: `"${request.tool}" reaches outside the turn and nothing of the owner's started it.`,
     ...(request.turnId ? { turnId: request.turnId } : {}),
   });
-  return {};
+  /* The caller records this as a wait: a card the owner has to answer is not a finished turn. */
+  return { raised: true };
 }

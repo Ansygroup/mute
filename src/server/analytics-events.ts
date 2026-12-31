@@ -222,6 +222,13 @@ export const analyticsEvent = z.discriminatedUnion('event', [
         .extend({
           outcome: z.enum([
             'succeeded',
+            /*
+             * A turn that admitted it did not do the work. Its row stays 'succeeded' - the status
+             * is what the thread shows and changing it is a consumer question - so without this
+             * name the event folds a give-up into the successes and the count cannot tell a
+             * finished task from an admitted failure.
+             */
+            'gave_up',
             'waiting_credentials',
             'waiting_user',
             'failed',
@@ -236,6 +243,7 @@ export const analyticsEvent = z.discriminatedUnion('event', [
               'reply',
               'needs_owner',
               'no_reply',
+              'gave_up',
               'failed',
               'cancelled',
               'interrupted',

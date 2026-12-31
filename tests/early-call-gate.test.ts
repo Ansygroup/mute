@@ -292,3 +292,26 @@ test('an initiative turn cannot load a deferred tool to reach pay, sign_in or de
   );
   assert.match(toolText(requests[1]!), /mute_tool_search/);
 });
+
+/*
+ * A card the gate raises is a wait, not a finish. The call is refused and the card is stored, so the
+ * turn has to say it is waiting for the owner: a turn that ends 'succeeded' with a card outstanding
+ * leaves the person holding an approval that nothing is waiting for, and the record calls it done.
+ */
+test('a card raised for a step leaves the turn waiting on the owner', async (t) => {
+  const { port, raised } = store();
+  const { result } = await runScripted(
+    t,
+    'Check the fixture and tell me.',
+    [{ tools: [send] }, { text: 'Waiting for the owner.' }],
+    port,
+    { automatic: true },
+  );
+  assert.deepEqual(raised, ['send_message to=telegram:owner']);
+  assert.equal(
+    result.status,
+    'waiting_user',
+    'the turn reported a finished run while a card was waiting for the owner',
+  );
+  assert.equal(result.waitingFor, 'approval');
+});
