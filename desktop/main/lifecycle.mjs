@@ -23,6 +23,7 @@ export function createDesktopLifecycle({
   stopEngine,
   onRuntimeStatus,
   onRuntime,
+  onStep,
 }) {
   let database;
   let opened;
@@ -66,6 +67,7 @@ export function createDesktopLifecycle({
       secondsLeft: undefined,
       needsRuntimeArchive: false,
       needsWsl: false,
+      needsKvm: false,
       needsStorage: false,
       ...value,
     });
@@ -80,6 +82,7 @@ export function createDesktopLifecycle({
       failure: error,
       needsRuntimeArchive: error.code === 'RUNTIME_ARCHIVE_REQUIRED',
       needsWsl: error.code === 'MUTE_WSL_REQUIRED',
+      needsKvm: error.code === 'MUTE_KVM_UNAVAILABLE',
       needsStorage: error.code === 'MUTE_COMPUTER_STORAGE_FULL',
     });
     if (!closed) onRuntime?.({ error });
@@ -100,12 +103,21 @@ export function createDesktopLifecycle({
     for (const resolve of movedWaiters.splice(0)) resolve();
   }
 
-  function warmup({ retry = false } = {}) {
+  function warmup({ retry = false, afterPresent } = {}) {
     checkOpen();
     void serve().catch((error) => {
       if (!closed) runtimeFailure(error);
     });
-    return computer({ retry });
+    /*
+     * The setup window asks for warmup before the chat window exists, so the computer used to start
+     * here and compete with the window it was preparing for. With `afterPresent` the service still
+     * comes up at once and only the computer waits for the first screen.
+     */
+    if (!afterPresent) return computer({ retry });
+    return afterPresent.then(() => {
+      if (closed) return undefined;
+      return computer({ retry });
+    });
   }
 
   function computer({ retry = false } = {}) {
@@ -139,9 +151,23 @@ export function createDesktopLifecycle({
         // is not ready and what still works, so the answer is a sentence rather than a silence.
         const arriving =
           'Your private computer is still arriving. Chat works now; files, the workspace and the browser open as soon as it lands.';
+        /*
+         * The two calls on the ready path that run before anything else can: the line a person
+         * reads, and the handover to the rest of the app. Both are marked on either side and both
+         * marks are written synchronously, so a call that never returns leaves its begin mark and
+         * no end mark, which names it. This is where the 99.2-second block sat: the ready line was
+         * on disk before it, the next line was 122 seconds later.
+         */
+        const readyAt = Date.now();
+        const step = (name, edge) =>
+          onStep?.(`step=${name} edge=${edge} ms=${Date.now() - readyAt}`);
         if (prepared.computerReady) {
+          step('report', 'begin');
           report({ phase: 'ready', stage: 'ready', message: 'Mute is ready.' });
+          step('report', 'end');
+          step('onRuntime', 'begin');
           onRuntime?.({ environment: prepared.environment, pending: { message: arriving } });
+          step('onRuntime', 'end');
           prepared.computerReady.then(
             () => {
               if (closed) return;
@@ -158,8 +184,12 @@ export function createDesktopLifecycle({
           );
           return prepared;
         }
+        step('report', 'begin');
         report({ phase: 'ready', stage: 'ready', message: 'Your private computer is ready.' });
+        step('report', 'end');
+        step('onRuntime', 'begin');
         onRuntime?.({ environment: prepared.environment });
+        step('onRuntime', 'end');
         return prepared;
       })
       .catch((error) => {
@@ -206,7 +236,14 @@ export function createDesktopLifecycle({
     choose();
     return validateStart()
       .then(() => serve(options))
-      .then(() => {
+      .then(async () => {
+        /*
+         * The first screen comes first. Preparing the computer is the work that starves it on a
+         * fresh profile - a 3 GB guest archive to gunzip and import - so a caller that has a window
+         * to wait for passes `afterPresent` and the computer is prepared behind it.
+         */
+        if (options?.afterPresent) await options.afterPresent;
+        if (closed) return;
         if (!runtime && !warming && !installing && (!failure || options?.retry))
           void computer(options).catch(() => {});
       });

@@ -15,6 +15,7 @@ import {
 export function Sidebar({
   path,
   unreadCount = 0,
+  unreadMore = false,
   unreadPending = false,
   presence,
   collapsed = false,
@@ -25,6 +26,7 @@ export function Sidebar({
 }: {
   path: string;
   unreadCount?: number;
+  unreadMore?: boolean;
   unreadPending?: boolean;
   presence?: 'working' | 'waiting';
   collapsed?: boolean;
@@ -36,12 +38,10 @@ export function Sidebar({
   const [hints, setHints] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const unreadLabel =
-    unreadCount > 99
-      ? 'More than 99 unread messages'
+    unreadMore || (unreadPending && unreadCount)
+      ? `${unreadCount} or more unread messages`
       : unreadPending
-        ? unreadCount
-          ? `${unreadCount} or more unread messages`
-          : 'Checking unread messages'
+        ? 'Checking unread messages'
         : `${unreadCount} unread ${unreadCount === 1 ? 'message' : 'messages'}`;
   const chatLabel = [
     'Chat',
@@ -53,13 +53,7 @@ export function Sidebar({
   const unreadBadge =
     unreadCount || unreadPending ? (
       <span className="chat-unread-badge" aria-hidden="true">
-        {unreadCount > 99
-          ? '99+'
-          : unreadPending
-            ? unreadCount
-              ? `${unreadCount}+`
-              : '…'
-            : unreadCount}
+        {unreadCount ? `${unreadCount}${unreadMore || unreadPending ? '+' : ''}` : '…'}
       </span>
     ) : null;
   const statusDot = presence ? (

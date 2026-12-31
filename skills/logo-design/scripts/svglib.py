@@ -9,7 +9,10 @@ import math
 import os
 import re
 import sys
-import xml.etree.ElementTree as ET
+try:  # hardened parser wherever defusedxml is installed
+    from defusedxml.ElementTree import fromstring as _fromstring
+except ImportError:  # bare Python: the stdlib parser, which does not fetch external entities
+    from xml.etree.ElementTree import fromstring as _fromstring
 
 
 def _use_utf8_console():
@@ -46,7 +49,7 @@ def local(tag):
 def load_svg(path):
     with open(path, encoding="utf-8", errors="ignore") as fh:
         raw = fh.read()
-    root = ET.fromstring(raw)
+    root = _fromstring(raw)  # nosec B314 -- defusedxml when installed, as in the rss-feeds skill
     return raw, root
 
 

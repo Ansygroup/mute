@@ -317,7 +317,7 @@ export async function buildFeedbackReport(options: FeedbackReportOptions) {
         background: row.background === true,
         proactive: row.proactive === true,
         screened: row.screened === true,
-        waitingReason: choice(row.waiting_reason, ['question', 'approval', 'credentials']),
+        waitingReason: choice(row.waiting_reason, ['question', 'approval', 'credentials', 'model']),
         errorPresent: row.error_present === true,
         ...(redact && typeof row.error === 'string' ? { error: redact.text(row.error) } : {}),
         ageMs: age(row.created_at),

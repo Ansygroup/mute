@@ -17,6 +17,8 @@ import type { ReplyLanguage } from '../shared/language.ts';
 import type { ModelSelection } from '../shared/models.ts';
 import type { TurnUsage, TurnUsageEvent } from '../shared/turn-usage.ts';
 import type { MemoryBrief } from './memory-recall.ts';
+import type { BatchCall } from '../shared/batch-approval.ts';
+import type { TaskState } from '../shared/task-workspace.ts';
 
 export interface ModelUsageObservation {
   type: 'model_usage';
@@ -124,6 +126,12 @@ export interface RuntimeContext {
   background?: boolean;
   /* Which of the three turns this is; the autonomy gate reads this and nothing else. */
   turnKind?: 'interactive' | 'owner-scheduled' | 'initiative';
+  /*
+   * Whether this turn can put a question to the owner at all, which is a different question from
+   * which of the three kinds it is: a schedule and a task are both owner-scheduled, and only the
+   * task has him behind it. Omitted means the turn cannot ask.
+   */
+  asks?: boolean;
   scheduleCache?: 'short' | 'long';
   model?: ModelSelection;
   modelChosen?: boolean;
@@ -198,7 +206,13 @@ export interface RuntimeContext {
   memory?: string;
   memoryBrief?: MemoryBrief;
   learnedSkills?: Array<{ name: string; description: string }>;
-  checkIn?: { budgetUsd: number; spentUsd: number; planUsd?: number };
+  checkIn?: {
+    budgetUsd: number;
+    spentUsd: number;
+    planUsd?: number;
+    /** Model calls the run made that recorded no price, so `spentUsd` is a floor while this is above zero. */
+    unpriced?: number;
+  };
   /**
    * What this session has already spent, read from our own records: the provider's token counts for
    * the last recorded request, our own wall time, and today's counts. Recorded numbers only, and no
@@ -214,6 +228,8 @@ export interface RuntimeContext {
   sessionCeiling?: SessionCeiling;
   spendingLimitReached?: { monthlyUsd: number };
   previousFailure?: string;
+  /** The turn that error came from, so a reader can tell a fresh failure from an older one. */
+  previousFailureTurn?: string;
   /** Why the previous turn stopped, when the runtime recorded a cause: circles is the same call failing in a row. */
   previousStop?: string;
   /** How many older messages were left out of the history this request carries. */
@@ -232,6 +248,11 @@ export interface RuntimeContext {
     project?: string;
     codeGraph?: boolean;
     projectBrief?: string;
+    /**
+     * Where the work got to, as the task's own folder recorded it before this turn, with the reason
+     * it cannot be trusted when the rows have moved past it.
+     */
+    state?: TaskState & { stale: string | null };
   };
   tasks?: import('../shared/contracts.ts').Task[];
   workspacePath: string;
@@ -376,7 +397,7 @@ export interface RuntimeContext {
 }
 export interface RuntimeResult {
   status: 'succeeded' | 'waiting_credentials' | 'waiting_user';
-  waitingFor?: 'question' | 'approval' | 'credentials';
+  waitingFor?: 'question' | 'approval' | 'credentials' | 'model';
   message?: string;
   replyToMessageId?: string | null;
   answerChoices?: AnswerChoices;
@@ -438,7 +459,10 @@ export interface AgentToolMetadata {
 export interface AgentTool extends AgentToolMetadata {
   parallel?: boolean;
   early?: boolean;
-  execute(args: Record<string, unknown>, options?: { nested?: boolean }): Promise<AgentToolResult>;
+  execute(
+    args: Record<string, unknown>,
+    options?: { nested?: boolean; step?: readonly BatchCall[] },
+  ): Promise<AgentToolResult>;
 }
 export interface SkillLibrary {
   catalog: Array<{ name: string; description: string }>;
@@ -544,7 +568,15 @@ export interface AgentSessionOptions extends ExecutionScope {
     name: string,
     params: unknown,
     run: (signal?: AbortSignal) => Promise<AgentToolResult>,
-    options?: { nested?: boolean },
+    options?: {
+      nested?: boolean;
+      /**
+       * Every call the assistant message that asked for this one carries, so a step is decided as a
+       * whole before its first call runs. Absent for a nested call, and for a call started early
+       * while the message was still streaming.
+       */
+      step?: readonly BatchCall[];
+    },
   ): Promise<AgentToolResult>;
   onEvent(event: AgentEvent): void;
   shouldStop(results?: AgentToolOutcome[]): boolean;
@@ -600,6 +632,14 @@ export interface ModelFailure {
     | 'output_limit'
     | 'invalid_tool_calls';
   status?: number;
+  /**
+   * The failure happened on the model Mute runs on this computer.
+   *
+   * Set only where the connection itself knows it - the free-tier row carries the local model when
+   * one is installed - and never derived from a loopback address, which a person's own server also
+   * has. Absent means "not the local road", which is what the card needs to tell them apart.
+   */
+  localRoad?: true;
 }
 export class ModelRequestError extends Error {
   failure?: ModelFailure;

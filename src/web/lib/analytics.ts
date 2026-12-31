@@ -92,6 +92,7 @@ type AnalyticsEvents = {
       | 'general'
       | 'notifications'
       | 'models'
+      | 'free-llm'
       | 'voice'
       | 'memory'
       | 'rules'
@@ -272,6 +273,7 @@ const eventProperties: Record<keyof AnalyticsEvents, Record<string, readonly unk
       'general',
       'notifications',
       'models',
+      'free-llm',
       'voice',
       'memory',
       'rules',

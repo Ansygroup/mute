@@ -57,6 +57,11 @@ A self-hosted server reaches docker through a proxy that allows exec into the tw
 
 - In CI on every pull request that touches `src/**`: 17 plan cases and 19 wiring cases that need no daemon (`tests/container-per-task.test.ts`, `tests/container-per-task-wiring.test.ts`), and 7 cases against real containers in the first-run job (`.github/workflows/first-run.yml`), which fails on a skip rather than counting it as a pass.
 - Those 7 prove the effects a plan cannot: a quiet task cannot open a TCP connection or resolve a name, a browsing task can, `/etc` and the thread root refuse writes while the task folder, `shared` and the home accept them, a `paths` limit narrows that further, a command in flight stops when the task ends, the container is gone afterwards, and the sweep clears one left by a crash.
-- The supervisor has its own 41 cases (`tests/sandbox.test.ts`, `tests/sandbox-limits.test.ts`, `tests/sandbox-run.test.ts`), including a one-second limit that ends a twenty-second command.
+- The supervisor was superseded by the container boundary. `src/server/sandbox/sandbox-run.sh` is not
+  called by anything: no file in `src/` names it, no image installs it, and no build step copies
+  it. Its 41 cases still run (`tests/sandbox.test.ts`, `tests/sandbox-limits.test.ts`,
+  `tests/sandbox-run.test.ts`), including a one-second limit that ends a twenty-second command,
+  and they test the earlier design rather than the boundary this page describes. Per-task
+  isolation is the container, and where it is off is in Where it stops above.
 - Only true by reading the code, with no test: that no key reaches a container, that the address check sees every connection the browser opens, and that six hours is the right age for the sweep.
 - Not measured: cold start on a reference machine (the suite prints it and fails past five seconds), and per-task memory and CPU under load.

@@ -51,6 +51,7 @@ export const ROUTES: Route[] = [
   // The browser page is the screen itself, with its own live view and its own Stop.
   // The live region there would be the same screen twice.
   { path: '/browser', label: literal('Browser'), group: 'work', live: false, reads: 'own' },
+  { path: '/templates', label: literal('Templates'), group: 'work', live: false, reads: 'own' },
 
   { path: '/usage', label: label('/usage'), group: 'system', live: false, reads: 'own' },
   { path: '/vault', label: label('/vault'), group: 'system', live: false, reads: 'own' },
@@ -77,6 +78,14 @@ export const ROUTES: Route[] = [
   {
     path: '/settings/models',
     label: label('/settings/models'),
+    group: 'settings',
+    live: false,
+    reads: 'own',
+    guard: 'unsaved',
+  },
+  {
+    path: '/settings/free-llm',
+    label: label('/settings/free-llm'),
     group: 'settings',
     live: false,
     reads: 'own',
@@ -159,8 +168,24 @@ export const ROUTES: Route[] = [
 /** /payments/:id is the only path with a parameter, so it is matched, not listed. */
 export const PAYMENT = /^\/payments\/[A-Za-z0-9_-]+\/?$/;
 
+/* A payment request is one page with the request's id in the path, so it cannot
+   be a row in a table of exact paths. Without this the frame rendered "there is
+   nothing at this address" for every /payments/<id> link Mute itself posts,
+   even though src/server/access.ts already serves the path and src/web/app.tsx
+   already renders the page. */
+const PAYMENT_ROUTE: Route = {
+  path: '/payments',
+  label: literal('Payment'),
+  group: 'work',
+  live: false,
+  reads: 'own',
+};
+
 export function routeFor(path: string): Route | undefined {
-  return ROUTES.find((route) => route.path === path);
+  const exact = ROUTES.find((route) => route.path === path);
+  if (exact) return exact;
+  if (/^\/payments\/[A-Za-z0-9_-]+\/?$/.test(path)) return PAYMENT_ROUTE;
+  return undefined;
 }
 
 /** The index, in the order a person would look for things. Not alphabetical. */

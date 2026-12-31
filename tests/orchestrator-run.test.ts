@@ -72,3 +72,34 @@ test('a worker that never succeeds is dropped with its reason in the file', asyn
   const body = await readFile(run.files.broken!, 'utf8');
   assert.match(body, /Why it stopped: the provider refused/);
 });
+
+test('a claim is written with the outcome it resolved against, a line away', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mute-orch-evidence-'));
+  const run = await orchestrate({
+    tasks: [{ id: 'tested', title: 'Tested', approach: 'Run the tests.' }],
+    runRoot: root,
+    slots,
+    run: async () => ({
+      wallMs: 5,
+      status: 'succeeded',
+      promptTokens: 1,
+      completionTokens: 1,
+      summary: 'All tests pass',
+      evidence: {
+        status: 'unverified',
+        reason:
+          'The worker cited npm test - exit 1 as evidence of done, and the record says it did not succeed.',
+        resolved: [
+          { reference: 'npm test', detail: 'npm test', outcome: 'exit 1', succeeded: false },
+        ],
+      },
+    }),
+    env: { MUTE_ORCHESTRATOR: 'on' },
+  });
+  const body = await readFile(run.files.tested!, 'utf8');
+  // The sentence, then the outcome the gate checked, then why it was refused: never the claim alone.
+  assert.equal(
+    body,
+    'All tests pass\n\nnpm test - exit 1\n\nWhy it is unverified: The worker cited npm test - exit 1 as evidence of done, and the record says it did not succeed.\n',
+  );
+});

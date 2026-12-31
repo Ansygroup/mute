@@ -50,7 +50,7 @@ describe('dispatch cost', { skip: !process.env.TEST_DATABASE_URL }, () => {
     title: string,
     work: Array<{
       ms: number;
-      cost: number;
+      cost: number | null;
       tokens?: { input: number; cacheRead?: number; cacheWrite?: number; output: number };
     }>,
   ) {
@@ -131,6 +131,18 @@ describe('dispatch cost', { skip: !process.env.TEST_DATABASE_URL }, () => {
     const report = await createDispatchCost(pool, owner)([task]);
     assert.equal(report.total.running, true);
     assert.equal(report.workers[0]?.turns, 2);
+  });
+
+  test('a call that recorded no cost is counted as unpriced rather than read as free', async () => {
+    await setup();
+    const task = await worker('unpriced', [
+      { ms: 100, cost: 0.2 },
+      { ms: 100, cost: null },
+    ]);
+    const report = await createDispatchCost(pool, owner)([task]);
+    assert.equal(report.workers[0]?.costUsd, 0.2);
+    assert.equal(report.workers[0]?.unpriced, 1);
+    assert.equal(report.total.unpriced, 1);
   });
 
   test('a task of another owner is not read', async () => {
