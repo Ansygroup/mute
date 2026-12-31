@@ -854,7 +854,10 @@ def main():
     ap.add_argument("--no-prewarm", action="store_true",
                     help="do not synthesise the filler at startup")
     a = ap.parse_args()
-    if not a.chat_upstream.startswith(("http://", "https://")):
+    # Empty is a supported state: no upstream means the chat endpoint is not served, which the
+    # handlers already answer with a 400. A non-empty value must be http or https, because it
+    # is concatenated into a URL that the server then opens.
+    if a.chat_upstream and not a.chat_upstream.startswith(("http://", "https://")):
         raise SystemExit("--chat-upstream must be an http:// or https:// URL, not %r" % a.chat_upstream)
     CFG.update(waraqa_bin=a.waraqa_bin, waraqa_cache=a.waraqa_cache,
                nabra_dir=a.nabra_dir, chat_upstream=a.chat_upstream.rstrip("/"),
