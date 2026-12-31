@@ -821,6 +821,12 @@ async function runningDesktop(
       return timeout(callback, shortened ? 1 : delay, ...args);
     },
     clearTimeout,
+    // The watcher is a real interval, and this sandbox runs real timers like the setTimeout above
+    // rather than a fake clock. A fake that never fired would let the watcher exist without ever
+    // running, which is the shape of green this suite exists to avoid.
+    setInterval,
+    clearInterval,
+    performance,
     macInstallerRunning: installerRunning,
     fetch: async (resource, options) => {
       if (String(resource) === `${posthogHost.host}/i/v0/e/`) {
@@ -1102,10 +1108,35 @@ async function runningDesktop(
   const loginItem = (await readFile(new URL('../main/login-item.mjs', import.meta.url), 'utf8'))
     .replace(/^import[\s\S]*?;\n/gm, '')
     .replaceAll('export function', 'function');
+  // main.mjs strips every import before it is evaluated here, so every binding it imports has to
+  // exist in the sandbox under the same name. watchEventLoop is one of them: the call at main.mjs:455
+  // sits inside the slice this harness runs, and without the real definition here it threw
+  // "watchEventLoop is not defined" in every test that reached startup. The real module source is
+  // inlined rather than a stand-in, so a test that reaches it exercises the watcher itself - a stub
+  // here would stop the failures without asserting anything.
+  const eventLoopWatch = (
+    await readFile(new URL('../main/event-loop-watch.mjs', import.meta.url), 'utf8')
+  ).replaceAll('export function', 'function');
+  // The same for the other modules main.mjs imports that have no imports of their own and that the
+  // harness does not mock: pure functions, so the sandbox can hold the real ones. They are read from
+  // source rather than restated here, for the same reason as above - a copy in the test is a copy
+  // that drifts, and a stand-in that returns something plausible makes the tests assert nothing.
+  const startupGate = (
+    await readFile(new URL('../main/startup-gate.mjs', import.meta.url), 'utf8')
+  ).replaceAll('export function', 'function');
+  // startup.log's own module, because writeDiagnostic cannot run without its cap constant - and a
+  // writeDiagnostic that throws is swallowed by its callers, which is how a diagnostic test can pass
+  // while nothing is ever written.
+  const startupLog = (
+    await readFile(new URL('../main/startup-log.mjs', import.meta.url), 'utf8')
+  ).replaceAll('export const', 'const').replaceAll('export function', 'function');
   await runInNewContext(
     `(async () => {
     ${artifactHandlers}
     ${loginItem}
+    ${eventLoopWatch}
+    ${startupGate}
+    ${startupLog}
     ${source}
     ${source.slice(source.indexOf("  app.on('second-instance'"), source.indexOf('  void app\n    .whenReady()'))}
     appLinksReady = true;
@@ -13369,4 +13400,45 @@ test('the update check reads the tag this project publishes, and refuses the ver
   assert.equal(await windows.latest('0.10.13'), undefined);
   redirect = `${base}/download/verify/mute-v0.10.13/release-win32-x64.json`;
   await assert.rejects(windows.latest('0.10.12'), /latest desktop release is invalid/);
+});
+
+test('the event loop watcher reports a real gap, and stays quiet without one', async (t) => {
+  // main.mjs arms the watcher at module scope with a 1 s tick and a 5 s gap threshold, and reports a
+  // gap as a startup.log line. This test exists because the harness fix that made the sandbox able to
+  // evaluate main.mjs at all turned 81 failures green without anything asserting the watcher: with the
+  // call site deleted the suite stayed green, which is a green that means nothing. So it witnesses both
+  // halves - silence on a healthy loop, and a reported gap after a real block.
+  const f = await runningDesktop(t, async () => Response.json({ ok: true }), {
+    initialState: 'idle',
+    allowStart: true,
+    packaged: true,
+  });
+  const startupLog = () =>
+    readFile(join(f.profileRoot, 'logs', 'startup.log'), 'utf8').catch(() => '');
+  try {
+    // No launch: main.mjs arms the watcher at module scope, so the sandbox that runningDesktop built
+    // already has it running, and this test is about the watcher rather than about startup.
+    await f.writeDiagnostic('probe-before-gap', { event: 'probe' });
+    assert.match(await startupLog(), /probe-before-gap/, 'the diagnostic sink is not writing');
+    // A healthy loop for longer than one tick must report nothing.
+    await new Promise((resolve) => setTimeout(resolve, 1_400));
+    assert.equal(
+      (await startupLog()).includes('was blocked for'),
+      false,
+      'the watcher reported a gap on a healthy loop',
+    );
+
+    // Block this thread, which is the loop the watcher times, for longer than its 5 s threshold.
+    const until = Date.now() + 6_500;
+    while (Date.now() < until) {
+      // deliberately synchronous: a blocked loop is the condition under test
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1_600));
+    assert.match(
+      await startupLog(),
+      /The main process was blocked for \d+\.\ds, so the window could not repaint/,
+    );
+  } finally {
+    await f.close();
+  }
 });
