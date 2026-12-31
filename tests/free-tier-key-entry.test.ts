@@ -97,9 +97,7 @@ test('a key whose provider answers with no content is refused, not saved', async
 test('a stored key can be retested, and a failed retest keeps the key', async () => {
   delete process.env.GROQ_API_KEY;
   let answerWithContent = true;
-  const { app, store } = await gateway(async () =>
-    answer(answerWithContent ? 'OK' : null),
-  );
+  const { app, store } = await gateway(async () => answer(answerWithContent ? 'OK' : null));
   await app.inject({
     method: 'POST',
     url: KEYS_PATH,

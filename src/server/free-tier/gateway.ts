@@ -232,7 +232,6 @@ function probeSentence(reason: string | undefined): string | undefined {
   }
 }
 
-
 function tokensFrom(text: string): number {
   try {
     const usage = JSON.parse(text)?.usage;
@@ -1733,7 +1732,9 @@ export function registerFreeTierGateway(
         .send({ error: { message: 'The secure key store is not configured on this install.' } });
     const stored = (await store.keys()).find((row) => row.provider === name);
     if (!stored)
-      return reply.code(404).send({ error: { message: 'There is no key stored for this provider.' } });
+      return reply
+        .code(404)
+        .send({ error: { message: 'There is no key stored for this provider.' } });
     let secret: string;
     try {
       secret = openProviderKey(await keyStore.getKey(), KEY_OWNER, name, stored.ciphertext);
@@ -1752,11 +1753,13 @@ export function registerFreeTierGateway(
       latencyMs: outcome.ok ? outcome.latencyMs : undefined,
       at: Date.now(),
     });
-    return reply.code(200).send(
-      outcome.ok
-        ? { state: 'working', model: provider.model, latencyMs: outcome.latencyMs }
-        : { state: 'rejected', reason: outcome.reason },
-    );
+    return reply
+      .code(200)
+      .send(
+        outcome.ok
+          ? { state: 'working', model: provider.model, latencyMs: outcome.latencyMs }
+          : { state: 'rejected', reason: outcome.reason },
+      );
   });
 
   app.delete(KEYS_PATH, async (request, reply) => {
