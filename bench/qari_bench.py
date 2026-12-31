@@ -42,7 +42,9 @@ def fetch(url, dest):
     os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
     print("downloading %s" % os.path.basename(dest))
     tmp = dest + ".part"
-    with urllib.request.urlopen(url, timeout=600) as r, open(tmp, "wb") as f:
+    if not url.startswith("https://huggingface.co/"):
+        raise SystemExit("refusing to download from %r: only huggingface.co is expected here" % url)
+    with urllib.request.urlopen(url, timeout=600) as r, open(tmp, "wb") as f:  # nosec B310 - the scheme and host are asserted on the line above
         while True:
             b = r.read(1 << 20)
             if not b:

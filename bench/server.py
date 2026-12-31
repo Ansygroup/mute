@@ -645,7 +645,7 @@ class Handler(BaseHTTPRequestHandler):
         req = urllib.request.Request(url, data=data, method="POST",
                                      headers={"Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(req, timeout=120) as r:
+            with urllib.request.urlopen(req, timeout=120) as r:  # nosec B310 - chat_upstream is validated for scheme at startup, below
                 payload = r.read()
                 ctype = r.headers.get("Content-Type", "application/json")
         except Exception as e:
@@ -686,6 +686,8 @@ def main():
     ap.add_argument("--no-prewarm", action="store_true",
                     help="do not synthesise the filler at startup")
     a = ap.parse_args()
+    if not a.chat_upstream.startswith(("http://", "https://")):
+        raise SystemExit("--chat-upstream must be an http:// or https:// URL, not %r" % a.chat_upstream)
     CFG.update(waraqa_bin=a.waraqa_bin, waraqa_cache=a.waraqa_cache,
                nabra_dir=a.nabra_dir, chat_upstream=a.chat_upstream.rstrip("/"),
                chat_model=a.chat_model)

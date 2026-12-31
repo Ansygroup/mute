@@ -21,6 +21,11 @@ import sys
 import time
 
 REPO = "oddadmix/lahgtna-chatterbox-v0"
+# Pinned to the repo's commit, read from https://huggingface.co/api/models/oddadmix/lahgtna-chatterbox-v0
+# on 2026-12-31. A branch name here would let the weights change under the workflow's cache key,
+# which is built from `model_revision`: the key and the bytes would then disagree and every number
+# from a cached run would be a number about different weights.
+REVISION = "828f6fdf2f2f3bb970921eb3fbf50bd28b7e19b7"
 # exactly the files ChatterboxMultilingualTTS.from_local reads, plus tokenizers
 FILES = ["t3_mtl23ls_v2.safetensors", "s3gen.pt", "ve.pt", "conds.pt",
          "tokenizer.json", "mtl_tokenizer.json",
@@ -66,10 +71,10 @@ def main():
 
     paths = {}
     for name in FILES:
-        p = hf_hub_download(REPO, name, local_dir=a.models)
+        p = hf_hub_download(REPO, name, revision=REVISION, local_dir=a.models)
         paths[name] = p
 
-    print("## Lahgtna model files")
+    print("## Lahgtna model files at %s@%s" % (REPO, REVISION[:12]))
     print("| file | bytes | sha256 |")
     print("| --- | ---: | --- |")
     total = 0

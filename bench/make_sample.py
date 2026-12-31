@@ -44,7 +44,9 @@ def find_font(out_dir):
     for url in FONT_URLS:
         try:
             os.makedirs(out_dir, exist_ok=True)
-            urllib.request.urlretrieve(url, dest)
+            if not url.startswith("https://"):
+                raise SystemExit("refusing to fetch %r: https only" % url)
+            urllib.request.urlretrieve(url, dest)  # nosec B310 - https is asserted on the line above and the URLs are constants
             if os.path.getsize(dest) > 10000:
                 return dest
         except Exception as e:

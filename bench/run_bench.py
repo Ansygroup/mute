@@ -20,6 +20,7 @@ import shutil
 import statistics
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 
@@ -86,7 +87,7 @@ def post(port, path, body, timeout=600):
         headers={"Content-Type": "application/json"},
     )
     t0 = time.time()
-    r = urllib.request.urlopen(req, timeout=timeout)
+    r = urllib.request.urlopen(req, timeout=timeout)  # nosec B310 - the URL is built from a constant in this file, never from a response or an argument
     first = None
     n = 0
     payload = b""
@@ -136,12 +137,12 @@ def start_server(port, threads, env_extra):
     env.update(env_extra)
     if threads is not None:
         env["MUTE_TORCH_THREADS"] = str(threads)
-    log = open("/tmp/bench-server-%s.log" % (threads or "default"), "w")
+    log = open(os.path.join(tempfile.gettempdir(), "bench-server-%s.log" % (threads or "default")), "w")
     p = subprocess.Popen([sys.executable, SERVER, "--port", str(port)],
                          env=env, stdout=log, stderr=log)
     for _ in range(240):
         try:
-            h = json.loads(urllib.request.urlopen(
+            h = json.loads(urllib.request.urlopen(  # nosec B310 - loopback health check on the port this script just started
                 "http://127.0.0.1:%d/health" % port, timeout=1).read())
             if h.get("filler_ready"):
                 return p, log

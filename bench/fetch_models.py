@@ -53,6 +53,28 @@ def sha(path):
     return h.hexdigest()[:16]
 
 
+def safe_extract(tar, dest):
+    """Extract only regular files and directories that stay inside dest.
+
+    A tarball is a list of paths chosen by whoever built it, so extractall() will happily
+    write ../../ anywhere or create a symlink that points outside and then write through it.
+    Every member is resolved first and anything that escapes dest, is absolute, or is a link
+    is refused - the archive here is a release artifact, and a release artifact that needs to
+    write outside its own directory is not one this script should unpack.
+    """
+    root = os.path.realpath(dest)
+    for member in tar.getmembers():
+        target = os.path.realpath(os.path.join(root, member.name))
+        if os.path.isabs(member.name) or not (target == root or target.startswith(root + os.sep)):
+            raise SystemExit("refusing to extract %r: it resolves outside %s" % (member.name, root))
+        if member.issym() or member.islnk():
+            raise SystemExit("refusing to extract link %r" % member.name)
+        if not (member.isfile() or member.isdir()):
+            raise SystemExit("refusing to extract special file %r" % member.name)
+    tar.extractall(root)
+
+
+
 def main():
     models_dir = os.path.join(HERE, "models")
     for name in NABRA_FILES:
@@ -65,7 +87,7 @@ def main():
     if not os.path.exists(cli):
         tgz = fetch(WARAQA_URL, os.path.join(HERE, "waraqa.tar.gz"))
         with tarfile.open(tgz) as t:
-            t.extractall(HERE)
+            safe_extract(t, HERE)
     os.chmod(cli, 0o755)
 
     cache_dir = os.path.join(HERE, "cache", "waraqa", "v1-int8")
