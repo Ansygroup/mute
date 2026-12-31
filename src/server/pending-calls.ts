@@ -14,6 +14,12 @@ export type BlockedCall = {
   tool: string;
   kind: PendingCall['kind'];
   target: string;
+  /*
+   * The arguments it would have run with. An answer to the question that followed is bound to them,
+   * because an approval matched on action and target alone spends a person's yes on something they
+   * did not name.
+   */
+  args: Record<string, unknown>;
   reason: string;
   idempotencyKey: string;
 };
@@ -41,6 +47,7 @@ export function createPendingCalls(options: { pool: Pool; ownerId: string }) {
        */
       await client.query(`ALTER TABLE pending_tool_calls
         ADD COLUMN IF NOT EXISTS target text NOT NULL DEFAULT '',
+        ADD COLUMN IF NOT EXISTS args jsonb NOT NULL DEFAULT '{}'::jsonb,
         ADD COLUMN IF NOT EXISTS reason text`);
     }, pool);
   }
@@ -72,8 +79,8 @@ export function createPendingCalls(options: { pool: Pool; ownerId: string }) {
   async function recordBlocked(turnId: string, call: BlockedCall) {
     await transaction(async (client) => {
       await client.query(
-        `INSERT INTO pending_tool_calls(owner_id,turn_id,call_id,tool,kind,status,attempt,idempotency_key,target,reason)
-         VALUES($1,$2,$3,$4,$5,'refused',1,$6,$7,$8)
+        `INSERT INTO pending_tool_calls(owner_id,turn_id,call_id,tool,kind,status,attempt,idempotency_key,target,args,reason)
+         VALUES($1,$2,$3,$4,$5,'refused',1,$6,$7,$8::jsonb,$9)
          ON CONFLICT (owner_id,turn_id,call_id) DO NOTHING`,
         [
           ownerId,
@@ -83,6 +90,7 @@ export function createPendingCalls(options: { pool: Pool; ownerId: string }) {
           call.kind,
           call.idempotencyKey,
           call.target,
+          JSON.stringify(call.args ?? {}),
           call.reason,
         ],
       );

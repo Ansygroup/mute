@@ -24,6 +24,13 @@ import { cancelTurnOperations } from './turn-cancellation.ts';
 import { planRestarts, requeueRestartedTurn, type PendingCallReader } from './restart-resume.ts';
 import { unverifiedClaimLine, unverifiedClaimView } from '../shared/unverified-claim.ts';
 import { capHistory, historyWindowChars } from '../shared/history-cap.ts';
+import { argsDigest } from '../shared/args-digest.ts';
+import {
+  blockedSignature,
+  questionAgainSentence,
+  questionGrant,
+  questionHistory,
+} from '../shared/question-grant.ts';
 import {
   contextGapInsertSql,
   contextGapMessage,
@@ -1254,6 +1261,95 @@ type TaskReply = (
   | undefined
 >;
 
+/*
+ * An answer to a question a scheduled turn asked.
+ *
+ * The turn that asked is put back in the queue rather than a second turn being opened beside it,
+ * and the answer authorizes the one call the turn had refused before it asked - bound to that
+ * call's action, target and argument digest, so a retry of anything else finds nothing. When the
+ * turn refused more than one call the answer authorizes none of them: the turn still resumes, and
+ * the retry meets the gate and asks again. A second question with the same set of refused calls
+ * behind it ends the turn with a sentence, because the person has answered once already.
+ */
+export async function answerScheduledQuestion(
+  client: PoolClient,
+  input: {
+    ownerId: string;
+    threadId: string;
+    turnId: string;
+    questionMessageId: string;
+    previousSignature: string | null;
+    previousHistory: string | null;
+  },
+) {
+  const { ownerId, threadId, turnId, questionMessageId, previousSignature, previousHistory } =
+    input;
+  const blocked = (
+    await client.query<{ tool: string; target: string; args: Record<string, unknown> | null }>(
+      `SELECT tool,target,args FROM pending_tool_calls
+       WHERE owner_id=$1 AND turn_id=$2 AND status='refused' ORDER BY tool,target,call_id`,
+      [ownerId, turnId],
+    )
+  ).rows.map((row) => ({ tool: row.tool, target: row.target, args: row.args ?? {} }));
+  const decision = questionGrant({ blocked, previousSignature, history: previousHistory });
+  if (decision.kind === 'again') {
+    await client.query(
+      "INSERT INTO messages(id,owner_id,thread_id,turn_id,role,text) VALUES($1,$2,$3,$4,'assistant',$5)",
+      [randomUUID(), ownerId, threadId, turnId, questionAgainSentence],
+    );
+    /*
+     * `gave_up`, not `succeeded`: this turn did not do what it was asked and it says so. A turn
+     * recorded as finished would be indistinguishable from one that did the work, which is the
+     * defect #1731 introduces this status to close - so this path must not reopen it.
+     */
+    await client.query(
+      `UPDATE turns SET status='gave_up',waiting_reason=NULL,finished_at=now()
+       WHERE id=$1 AND owner_id=$2 AND status='waiting'`,
+      [turnId, ownerId],
+    );
+    await insertEvent(
+      client,
+      turnId,
+      'gave_up',
+      'The turn finished without doing what it was asked to do.',
+    );
+    return;
+  }
+  /*
+   * The resume comes first, and the grant is written only if it happened.
+   *
+   * The other order writes an approval for a turn that is no longer waiting - answered late, or
+   * stopped in the meantime - and the update then matches nothing. What is left behind is an
+   * approved approval for work that will never run, alive for thirty minutes and matchable by
+   * action, target and digest. An approval that cannot tell whether its subject still exists is
+   * not an approval.
+   */
+  const resumed = await client.query(
+    `UPDATE turns SET status='queued',started_at=NULL,lease_expires_at=NULL,fence_token=fence_token+1,
+       start_after=NULL,waiting_reason=NULL,question_grant_key=$3,question_grant_history=$4
+     WHERE id=$1 AND owner_id=$2 AND status='waiting' AND waiting_reason='question'
+     RETURNING id`,
+    [turnId, ownerId, blockedSignature(blocked), questionHistory(previousHistory, blocked)],
+  );
+  if (!resumed.rows.length) return;
+  if (decision.kind === 'grant')
+    await client.query(
+      `INSERT INTO approvals(id,owner_id,thread_id,turn_id,action,args,status,confirmation_message_id,target,expires_at,args_digest)
+       VALUES($1,$2,$3,$4,$5,$6::jsonb,'approved',$7,$8,now()+interval '30 minutes',$9)`,
+      [
+        randomUUID(),
+        ownerId,
+        threadId,
+        turnId,
+        decision.call.tool,
+        JSON.stringify(decision.call.args),
+        questionMessageId,
+        decision.call.target,
+        argsDigest(decision.call.args),
+      ],
+    );
+}
+
 export async function submitUserMessage(
   text: string,
   attachments: Artifact[] = [],
@@ -1339,7 +1435,17 @@ export async function submitUserMessage(
     }
     await messageIntakeSignal(stop, { ...options, threadId: thread.id }, client);
     await assertReplyTarget(client, thread.id, options.replyToMessageId);
-    let choiceQuestion: { id: string; session_id: string; background: boolean } | undefined;
+    let questionTurnId: string | undefined;
+    let choiceQuestion:
+      | {
+          id: string;
+          session_id: string;
+          background: boolean;
+          source: string;
+          question_grant_key: string | null;
+          question_grant_history: string | null;
+        }
+      | undefined;
     if (options.questionAnswer !== undefined) {
       const submitted = questionAnswerSchema.parse(options.questionAnswer);
       if (
@@ -1350,7 +1456,7 @@ export async function submitUserMessage(
         throw httpError('Answer the question with the text you want to send.', 400);
       const question = (
         await client.query(
-          `SELECT u.id,u.session_id,u.background,m.answer_choices FROM messages m
+          `SELECT u.id,u.session_id,u.background,u.source,u.question_grant_key,u.question_grant_history,m.answer_choices FROM messages m
           JOIN turns u ON u.id=m.turn_id AND u.owner_id=m.owner_id
           WHERE m.id=$1 AND m.owner_id=$2 AND m.thread_id=$3 AND ${pendingAnswerChoicesSql}`,
           [options.replyToMessageId, ownerId, thread.id],
@@ -1373,6 +1479,12 @@ export async function submitUserMessage(
           throw httpError('Choose an available answer or write your own.', 400);
       }
       choiceQuestion = question;
+      /*
+       * A question a scheduled turn asked is answered into that turn: the answer resumes the turn
+       * that asked instead of opening a second one beside it, which would run the same action and
+       * ask the person again for something they have just approved.
+       */
+      if (question.source === 'schedule') questionTurnId = question.id;
     }
     if (
       options.replyQuote !== undefined &&
@@ -1404,7 +1516,8 @@ export async function submitUserMessage(
       client,
     );
     const messageId = options.clientMessageId ?? randomUUID();
-    const turnId = randomUUID();
+    /* An answer to a scheduled turn's question keeps that turn's id; anything else opens a turn. */
+    const turnId = questionTurnId ?? randomUUID();
     const taskTarget =
       live &&
       options.replyToMessageId &&
@@ -1435,26 +1548,28 @@ export async function submitUserMessage(
       sessionId === thread.id &&
       !String(options.sourceId ?? '').startsWith('reaction-reply:');
     const startAfter = coalesce ? new Date(Date.now() + burstCoalesceMs) : null;
-    await client.query(
-      `INSERT INTO turns(id,owner_id,thread_id,source,source_id,message_id,prompt,channel,session_id,background,parent_turn_id,status,finished_at,withdrawn,start_after,received_at)
+    const resuming = Boolean(choiceQuestion && choiceQuestion.source === 'schedule');
+    if (!resuming)
+      await client.query(
+        `INSERT INTO turns(id,owner_id,thread_id,source,source_id,message_id,prompt,channel,session_id,background,parent_turn_id,status,finished_at,withdrawn,start_after,received_at)
        VALUES($1,$2,$3,'user',$4,$5,$6,$7,$8,$9,$10,$11,CASE WHEN $11='cancelled' THEN now() END,$11='cancelled',
          COALESCE($12,(SELECT max(t.start_after) FROM turns t WHERE t.owner_id=$2 AND t.session_id=$8 AND t.start_after>now())),now())`,
-      [
-        turnId,
-        ownerId,
-        thread.id,
-        options.sourceId ?? null,
-        messageId,
-        options.prompt ?? text,
-        channel,
-        sessionId,
-        question?.background ?? false,
-        question?.id ?? null,
-        live ? 'queued' : 'cancelled',
-        startAfter,
-      ],
-    );
-    if (taskTarget) await taskTarget.record(turnId);
+        [
+          turnId,
+          ownerId,
+          thread.id,
+          options.sourceId ?? null,
+          messageId,
+          options.prompt ?? text,
+          channel,
+          sessionId,
+          question?.background ?? false,
+          question?.id ?? null,
+          live ? 'queued' : 'cancelled',
+          startAfter,
+        ],
+      );
+    if (taskTarget && !resuming) await taskTarget.record(turnId);
     if (live) {
       await confirmAction?.close(client, sessionId, turnId);
       if (
@@ -1490,6 +1605,15 @@ export async function submitUserMessage(
         options.cardChoice === true,
       ],
     );
+    if (resuming && choiceQuestion && options.replyToMessageId)
+      await answerScheduledQuestion(client, {
+        ownerId,
+        threadId: thread.id,
+        turnId,
+        questionMessageId: options.replyToMessageId,
+        previousSignature: choiceQuestion.question_grant_key,
+        previousHistory: choiceQuestion.question_grant_history,
+      });
     if (live) await sendDrain(client, thread.id, startAfter ?? undefined);
     markInserted();
     ack({ ownerId, threadId: thread.id, turnId });
