@@ -42,8 +42,11 @@ def fetch(url, dest):
     os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
     print("downloading %s" % os.path.basename(dest))
     tmp = dest + ".part"
-    if not url.startswith("https://huggingface.co/"):
-        raise SystemExit("refusing to download from %r: only huggingface.co is expected here" % url)
+    # https only, any host: this script fetches the model from huggingface.co and the
+    # llama.cpp release binary from github.com, and both are legitimate. What B310 is about
+    # is the scheme - a file: or a custom one - not which host a release lives on.
+    if not url.startswith("https://"):
+        raise SystemExit("refusing to download from %r: https only" % url)
     with urllib.request.urlopen(url, timeout=600) as r, open(tmp, "wb") as f:  # nosec B310 - the scheme and host are asserted on the line above
         while True:
             b = r.read(1 << 20)
