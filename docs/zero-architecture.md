@@ -287,13 +287,13 @@ the most expensive kind of ceremony.
 Zero as it exists now: four hashed-perceptron heads over 1024 features, deciding intent, route,
 danger and privacy before any model is called.
 
-|                        |                                                                                                                                            |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| size                   | 22 label-rows x 1024 doubles = 180,224 B, about **176 KB** on disk (11 intent + 5 route + 3 danger + 3 privacy, after ROUTINE was removed) |
-| latency                | **57 us mean, 83 us at p95** _(measured, reference port, 1,115 decisions)_                                                                 |
-| cold train             | 0.20 s in the port; 96 training steps in the app, once per launch unless a weights artifact loads                                          |
-| cost to train          | already trained from the 337-row curriculum; retraining is seconds, no GPU                                                                 |
-| what breaks without it | every turn pays a model call, nothing decides "this is money, ask first", and the dangerous-action gate has no input at all                |
+|                        |                                                                                                                                                |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| size                   | 23 label-rows x 1024 doubles = 188,416 B, about **184 KB** on disk (11 intent + 6 route + 3 danger + 3 privacy; ROUTINE is a live route class) |
+| latency                | **57 us mean, 83 us at p95** _(measured, reference port, 1,115 decisions)_                                                                     |
+| cold train             | 0.20 s in the port; 96 training steps in the app, once per launch unless a weights artifact loads                                              |
+| cost to train          | already trained from the 336-row curriculum; retraining is seconds, no GPU                                                                     |
+| what breaks without it | every turn pays a model call, nothing decides "this is money, ask first", and the dangerous-action gate has no input at all                    |
 
 This is the part that is cheapest and does the most per microsecond. It is also the part most likely
 to be quietly dropped by someone who thinks "the LLM can decide" - and the answer to that is the
