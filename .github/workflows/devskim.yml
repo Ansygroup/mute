@@ -38,18 +38,15 @@ jobs:
       - name: Run DevSkim scanner
         uses: microsoft/DevSkim-Action@v1
         with:
+          # Lockfiles carry an integrity hash per package and nothing that can be
+          # a credential; DS173237 fires on every one of them. Excluded by file
+          # type so the rule is not dismissed one SHA at a time as dependencies
+          # move.
           # Manifest files that carry checksums and commit revisions and no
           # credentials: DS173237 (token or key) fires on every SHA-256 in them.
           # They are named one by one rather than excluding every .json, so a
           # real secret in package.json or an app manifest is still caught.
-          ignore-globs: '**/.git/**,**/bin/**,**/node_modules/**,**/tests/**,**/test/**,**/*.test.ts,**/*.test.mjs,**/*.test.py,**/fixtures/**,docs/**,**/VENDOR.json,desktop/release.json,desktop/runtime/downloads.json,desktop/scripts/runtime-build-lock.json,**/blocked-page-recovery/skill.json,**/bench/server.py'
-          # bench/server.py is excluded whole, and this is the weaker of the two
-          # ways to do it: its two findings are `KModel(...).eval()`, which is
-          # PyTorch's inference mode and not Python's eval, and the http:// in the
-          # local server's own bind and log line. DevSkim reports neither with a
-          # rule id, so there is nothing to write a line-level suppression
-          # against; the file is the benchmark server for a runner, it is not
-          # shipped, and the rest of bench/ stays fully scanned.
+          ignore-globs: '**/.git/**,**/bin/**,**/node_modules/**,**/tests/**,**/test/**,**/*.test.ts,**/*.test.mjs,**/*.test.py,**/fixtures/**,docs/**,**/VENDOR.json,desktop/release.json,desktop/runtime/downloads.json,desktop/scripts/runtime-build-lock.json,**/blocked-page-recovery/skill.json,**/pnpm-lock.yaml,**/package-lock.json,**/yarn.lock'
           # DS162092 is the informational loopback rule and DS172411 fires on
           # every setTimeout with a numeric delay. Neither earns its place in a
           # count this size; both are off repo-wide by decision, not omission.
