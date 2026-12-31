@@ -1423,14 +1423,26 @@ export function createProactivity(options: {
         `DELETE FROM proactive_evidence WHERE owner_id=$1 AND checked_at<now()-interval '${horizonDays} days'`,
         [ownerId],
       );
+      /*
+       * A scan turn that ended without finishing the scan frees its source, and a turn that
+       * finished keeps it detached instead. A give-up belongs with the first group: it is the
+       * state that says try again, so a reader deciding whether to retry must not skip it - here
+       * the source is put back the way a failed scan leaves it, resumable from the checkpoint the
+       * scan started with. Left out of both groups it stays attached to a finished turn, and the
+       * source stalls rather than reading wrong. The readers that skip a give-up on purpose are
+       * the ones asking whether the work is finished, not whether to try it again.
+       */
       await client.query(
         `UPDATE proactive_sources s SET ${restoredScan}
-        FROM turns u WHERE s.owner_id=$1 AND u.owner_id=s.owner_id AND u.id=s.scan_turn_id AND u.status IN ('failed','cancelled')`,
+        FROM turns u WHERE s.owner_id=$1 AND u.owner_id=s.owner_id AND u.id=s.scan_turn_id AND u.status IN ('failed','cancelled','gave_up')`,
         [ownerId],
       );
+      // The same rule, for the claim an issue carries: a scan turn that gave up did not finish the
+      // work it claimed, so the issue goes back in the queue instead of staying claimed by a turn
+      // that has ended. A give-up is the state that says try again.
       await client.query(
         `UPDATE proactive_issues i SET next_check=clock_timestamp(),claimed_turn=NULL FROM turns u
-        WHERE i.owner_id=$1 AND u.owner_id=i.owner_id AND u.id=i.claimed_turn AND u.status IN ('failed','cancelled') AND i.next_check IS NULL`,
+        WHERE i.owner_id=$1 AND u.owner_id=i.owner_id AND u.id=i.claimed_turn AND u.status IN ('failed','cancelled','gave_up') AND i.next_check IS NULL`,
         [ownerId],
       );
       await client.query(
