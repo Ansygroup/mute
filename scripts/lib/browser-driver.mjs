@@ -568,9 +568,39 @@ export async function openBrowser({
       const shell = document.querySelector('.ob-screen');
       const text = (document.body?.innerText ?? '').replace(/\\s+/g, ' ');
       const busy = shell?.getAttribute('aria-busy') === 'true';
+      // The app's own working panel. Every top-level screen that is not the onboarding flow and not
+      // chat draws it: "Opening Mute…" while the session loads (app.tsx), "Updating Mute…", and
+      // "Getting ready…" while onboarding finishes (pages/onboarding/index.tsx). None of them has an
+      // onboarding root, so before this the walk read them as a lost page - run 52825777165 on
+      // 2026-12-30 walked the whole flow and then called "Getting ready…" gone after thirty
+      // seconds. It marks itself with role="status" while working and role="alert" when it has an
+      // error to act on, which is the difference between waiting and pressing.
+      const panel = document.querySelector('.setup-progress');
+      const status = panel?.querySelector('.setup-progress-status');
+      const title = panel?.getAttribute('aria-label') ?? '';
+      const failed = status?.getAttribute('role') === 'alert';
+      // What the panel says when it has stopped trying. The status element's role says there is
+      // an error and its text says what it is; only the text is worth a red, because a marker
+      // built from the title names the screen rather than the problem. This is
+      // read here and returned, so the walk can print it instead of expiring a budget in silence.
+      const said = (status?.textContent ?? '').replace(/\\s+/g, ' ').trim().slice(0, 200);
+      const working = Boolean(panel) && !failed;
       const preparing = /Preparing your workspace and browser|will prepare in the background|Starting Mute/i.test(text);
-      return { preparing: Boolean(busy || preparing), marker: busy ? 'setup shell busy' : preparing ? 'preparation copy' : '' };
-    })()`).catch(() => ({ preparing: false, marker: '' }));
+      return {
+        preparing: Boolean(busy || working || preparing),
+        failed,
+        message: said,
+        marker: busy
+          ? 'setup shell busy'
+          : working
+            ? 'setup progress: ' + title
+            : failed
+              ? 'setup progress error: ' + title
+              : preparing
+                ? 'preparation copy'
+                : '',
+      };
+    })()`).catch(() => ({ preparing: false, failed: false, message: '', marker: '' }));
   }
 
   // The control that moves the flow on, measured on the real app on 2026-12-10 by pressing through
@@ -584,11 +614,17 @@ export async function openBrowser({
   async function pressOnward() {
     return evaluate(`(() => {
       const pick = (selector) => document.querySelector(selector);
+      // Two screens outside the onboarding flow ask for a press and carry no onboarding root: the
+      // session's "Try again" (app.tsx, .initial-loading) and the completion panel's "Try again" /
+      // "Set up a model" (.setup-progress-actions). Without these the walk sat on them until a
+      // budget expired and called a page with a button on it lost.
       const control =
         pick('.ob-footer-end .ob-next:not([disabled])') ??
         pick('.ob-footer-end button:not(.ob-next):not([disabled])') ??
         pick('.ob .ob-step button.button-secondary:not([disabled])') ??
-        pick('.ob button.button-primary:not([disabled])');
+        pick('.ob button.button-primary:not([disabled])') ??
+        pick('.setup-progress-actions button:not([disabled])') ??
+        pick('.initial-loading button:not([disabled])');
       if (!control) return '';
       const label = (control.textContent || '').trim();
       // A keyless install draws "Continue without a model" as the primary control until the free
@@ -620,9 +656,16 @@ export async function openBrowser({
     const frames = [];
     const note = (message) => console.log(`[walk ${new Date().toISOString()}] ${message}`);
     // How long the page has been unable to name its step. A page that has not mounted yet answers
-    // empty for a moment, so this waits a few seconds before calling it gone; a page that is gone
-    // answers empty for ever, and waiting the whole timeout for that is what made a two second
-    // finding take seven and a half minutes.
+    // empty for a moment, so this waits before calling it gone; a page that is gone answers empty
+    // for ever, and waiting the whole timeout for that is what made a two second finding take
+    // seven and a half minutes.
+    //
+    // Thirty seconds rather than five because the page that most often has no onboarding root is
+    // not a lost one: it is the chat page the app draws when onboarding is finished. Run
+    // 52820368383 on 2026-12-30 gave up five seconds into exactly that page, and the assertion's
+    // own `page` field carried the greeting and `marker: "composer-circle"` - the composer was
+    // there moments later. Thirty seconds is still a lost walk, not a slow one.
+    const landingBudgetMs = 30_000;
     let unnamedSince = 0;
     // The runtime import is the slow part of a first run and it is expected to take minutes on a
     // cold runner. Eight is generous on purpose; the number to tune is this one, and a failure
@@ -666,6 +709,23 @@ export async function openBrowser({
         // slow import, not as a walk that could not find chat.
         const preparation = await preparationScreen();
         const stillSettling = settling ? await settling().catch(() => false) : false;
+        // The panel says it has stopped trying. Waiting is the wrong answer to that, and expiring a
+        // budget without its sentence is what made the last reds unreadable: the panel had already
+        // written down what went wrong and the walk reported only that it could not reach chat.
+        // `failed` is checked before `preparing` because a panel that has failed is not busy, and a
+        // copy match on the page must not turn an error back into a wait.
+        if (preparation.failed) {
+          const page = await describePage();
+          note(`the setup panel reported an error; what is on the page: ${JSON.stringify(page)}`);
+          return {
+            reached: false,
+            steps,
+            presses,
+            frames,
+            page,
+            conclusion: `the app's setup panel reported an error: ${preparation.message || preparation.marker || 'no message'}`,
+          };
+        }
         if (preparation.preparing || stillSettling) {
           preparationDeadline ||= Date.now() + preparationBudgetMs;
           if (Date.now() > preparationDeadline)
@@ -676,6 +736,7 @@ export async function openBrowser({
               frames,
               page: await describePage(),
               preparationTimedOutMs: preparationBudgetMs,
+              conclusion: `the setup screen was still preparing after ${Math.round(preparationBudgetMs / 60_000)} minutes`,
             };
           // The app is working, so the unnamed budget is not the thing to measure: it is there to
           // catch a walk that is lost, not an app that is preparing. It starts counting again the
@@ -690,10 +751,17 @@ export async function openBrowser({
           continue;
         }
         unnamedSince ||= Date.now();
-        if (Date.now() - unnamedSince > 5_000) {
+        if (Date.now() - unnamedSince > landingBudgetMs) {
           const page = await describePage();
           note(`the onboarding root is gone; what is on the page: ${JSON.stringify(page)}`);
-          return { reached: false, steps, presses, frames, page };
+          return {
+            reached: false,
+            steps,
+            presses,
+            frames,
+            page,
+            conclusion: `no onboarding root and no composer for ${Math.round(landingBudgetMs / 1000)}s`,
+          };
         }
       }
       note('asking whether the page is where we want it');
@@ -734,6 +802,7 @@ export async function openBrowser({
               frames,
               timedOutWaitingForModelMs: preparationBudgetMs,
               note: 'the runtime was still preparing when the model wait ran out',
+              conclusion: `the runtime was still preparing after ${Math.round(preparationBudgetMs / 60_000)} minutes of model wait`,
             };
           modelDeadline = Date.now() + modelWaitBudgetMs;
         }
@@ -745,6 +814,7 @@ export async function openBrowser({
             frames,
             timedOutWaitingForModelMs: modelWaitBudgetMs,
             note: 'the free tier did not appear in time, so the walk fell back to the old order',
+            conclusion: `the free tier did not connect within ${Math.round(modelWaitBudgetMs / 60_000)} minutes`,
           };
         note(
           `the model step offers only the skip, so the walk waits up to ${Math.round(modelWaitBudgetMs / 1000)}s for the free tier to connect${
@@ -763,7 +833,13 @@ export async function openBrowser({
       await new Promise((resolve) => setTimeout(resolve, 600));
     }
     note(`gave up after ${presses.length} presses on steps ${JSON.stringify(steps)}`);
-    return { reached: false, steps, presses, frames };
+    return {
+      reached: false,
+      steps,
+      presses,
+      frames,
+      conclusion: `gave up after ${presses.length} presses on the last step ${JSON.stringify(steps.at(-1))}`,
+    };
   }
 
   // The composer, measured on the real app on 2026-12-10: the chat page draws a contenteditable
