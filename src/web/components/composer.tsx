@@ -49,6 +49,7 @@ import { useArtifactDrawer } from './artifact-context';
 import { usePageData } from '../hooks/use-page-data';
 import { useVoiceRecorder } from '../hooks/use-voice-recorder';
 import { MicrophonePicker, VoiceRecorder, VoiceSetup } from './voice-recorder';
+import { MuteMic, MuteSend } from '../design/mute-icons';
 import { usePushToTalk } from '../hooks/use-push-to-talk';
 import {
   appendTranscript,
@@ -1219,7 +1220,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                   if (dictation.recording) void dictation.stop();
                 }}
               >
-                {dictation.recording ? <Square size={14} solid /> : <Mic size={18} />}
+                {dictation.recording ? <Square size={14} solid /> : <MuteMic size={18} />}
               </Button>
             )}
             {!hasRecording && (
@@ -1300,7 +1301,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                   ) : recordingPending || (preparingSpeech && audioProgress === undefined) ? (
                     <LoaderCircle size={18} className="spin" />
                   ) : (
-                    <Mic size={18} />
+                    <MuteMic size={18} />
                   )}
                   {preparingSpeech && audioProgress !== undefined && (
                     <svg className="record-button-progress" viewBox="0 0 32 32" aria-hidden="true">
@@ -1347,7 +1348,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
               aria-label={sendLabel}
               disabled={sendDisabled}
             >
-              {sendingAudio ? <LoaderCircle size={18} className="spin" /> : <ArrowUp size={18} />}
+              {sendingAudio ? <LoaderCircle size={18} className="spin" /> : <MuteSend size={18} />}
             </Button>
           </div>
         </div>

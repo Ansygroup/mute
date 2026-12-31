@@ -982,16 +982,20 @@ export function createPiAgent(options: {
       };
       const limitBaseline = providerLimits().count;
       const jobLeft = options.jobCalls ? await options.jobCalls.remaining(input.turnId) : undefined;
-      const callCap = turnCallCap(
-        isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin),
-        undefined,
-        input.tools.length > 0,
-        jobLeft?.cap,
+      const freeTierTurn = isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin);
+      const callCap = turnCallCap(freeTierTurn, undefined, input.tools.length > 0, jobLeft?.cap);
+      const callBudget = turnCallBudget(
+        callCap,
+        workspaceFailureSince,
+        () => {
+          const limit = limitSince(limitBaseline);
+          return limit ? limitMessage(limit) : undefined;
+        },
+        // A free-tier turn does not summarise: compaction waits for the next turn rather than
+        // spending the one call the owner's answer needs. Measured 2026-12-31: the summariser ran
+        // first, took the slot, and the turn failed without ever asking the question.
+        freeTierTurn ? 0 : Number.POSITIVE_INFINITY,
       );
-      const callBudget = turnCallBudget(callCap, workspaceFailureSince, () => {
-        const limit = limitSince(limitBaseline);
-        return limit ? limitMessage(limit) : undefined;
-      });
       // One wrapper, applied to whatever stream the turn ends up using. It was installed on the
       // Primary stream only, and `runtime.streamSimple = fallback.stream` below then replaced it,
       // So every fallback attempt left without the budget and without the tool_choice rule:
@@ -1025,7 +1029,9 @@ export function createPiAgent(options: {
           // Two turns of one job cannot both take the last one.
           if (jobLimited && jobSpent >= jobReserved) throw new JobBudgetSpent();
           if (jobLimited) jobSpent += 1;
-          callBudget.spend();
+          // Compaction, memory-select and titling are internal work: they draw on their own
+          // allowance so they can never be the thing that spends the answer's last slot.
+          callBudget.spend(compacting ? 'internal' : 'answer');
           // A capped turn is a number the owner reads, so the count has to be traceable: this line
           // Says which attempt spent which slot. A turn died at nine calls while its log held five
           // Assistant messages and four requests, and nothing said where the other four came from.
@@ -1047,7 +1053,9 @@ export function createPiAgent(options: {
               // Free-tier connection it spends the one slot the answer needs: measured 2026-12-14,
               // Two summarisation calls ran before the answer on every turn of a keyed conversation.
               // Internal requests still summarise, so a long history is still compacted.
-              enabled: summarisesOnRequest(history, currentPurpose()),
+              // A free-tier answer turn never compacts: the summary would be the turn's only model
+              // call. It waits for the next turn, which starts with its own allowance.
+              enabled: !freeTierTurn && summarisesOnRequest(history, currentPurpose()),
               ...(needsSummary(history)
                 ? {
                     reserveTokens: model.contextWindow,

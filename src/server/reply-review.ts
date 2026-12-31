@@ -132,7 +132,20 @@ export function reviewAnswerBody(
   try {
     parsed = JSON.parse(raw) as Record<string, unknown>;
   } catch {
-    return { text: raw, findings: [], repaired: false, unusable: false };
+    /*
+     * The body is already the answer text: a road that answers one whole body, or a gateway that
+     * extracted choices[0].message.content before calling this. It gets the same review as a
+     * content string inside an envelope - which is the point. Reading the envelope used to hide
+     * an echoed ask inside a JSON blob and call it unusable by accident; the rule that an answer
+     * repeating the ask is not an answer has to hold on the text itself.
+     */
+    const reviewed = reviewReply(raw, { ask });
+    return {
+      text: reviewed.reply,
+      findings: reviewed.findings,
+      repaired: reviewed.repaired,
+      unusable: reviewed.unusable,
+    };
   }
   const choices = Array.isArray(parsed.choices)
     ? (parsed.choices as Record<string, unknown>[])
