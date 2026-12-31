@@ -34,6 +34,7 @@ test(
       tool: 'send_message',
       kind: 'send',
       target: 'to=telegram:owner',
+      args: { to: 'telegram:owner', text: 'hello' },
       reason:
         'send_message reaches outside the turn. Nobody is in this turn and it carries no approval.',
       idempotencyKey: 'key-1',
@@ -55,6 +56,7 @@ test(
       tool: 'send_message',
       kind: 'send',
       target: 'to=telegram:owner',
+      args: { to: 'telegram:owner', text: 'hello' },
       reason: 'same',
       idempotencyKey: 'key-1',
     });

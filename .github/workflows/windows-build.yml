@@ -445,7 +445,7 @@ jobs:
             cat release-notes.md
           } > release-body.md
           head -60 release-body.md
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         if: github.ref_type == 'tag'
         with:
           body_path: release-body.md
