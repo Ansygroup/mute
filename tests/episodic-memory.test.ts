@@ -59,6 +59,7 @@ async function turn(
     paths?: string[];
     tools?: string[];
     at?: string;
+    status?: string;
   },
 ) {
   const threadId = input.thread ?? randomUUID();
@@ -67,8 +68,8 @@ async function turn(
   const replyId = randomUUID();
   await pool.query(
     `INSERT INTO turns(id,owner_id,thread_id,session_id,source,prompt,message_id,status,created_at,finished_at)
-     VALUES($1,$2,$3,$3,'user',$4,$5,'succeeded',COALESCE($6::timestamptz,now()),COALESCE($6::timestamptz,now()))`,
-    [turnId, ownerId, threadId, input.asked, askedId, input.at ?? null],
+     VALUES($1,$2,$3,$3,'user',$4,$5,$7,COALESCE($6::timestamptz,now()),COALESCE($6::timestamptz,now()))`,
+    [turnId, ownerId, threadId, input.asked, askedId, input.at ?? null, input.status ?? 'succeeded'],
   );
   await pool.query(
     `INSERT INTO messages(id,owner_id,role,text,thread_id,turn_id,created_at)
@@ -324,3 +325,39 @@ test('the same request asked twice is one entry in the slice', { skip: !url }, a
     await close();
   }
 });
+
+test(
+  'a turn that gave up is recorded, so the agent can recall that it could not do the thing',
+  { skip: !url },
+  async () => {
+    const { pool, close, ownerId } = await fixture();
+    try {
+      const episodes = createEpisodicMemory({ pool, ownerId });
+      const gaveUp = await turn(pool, ownerId, {
+        asked: 'Rename the release workflow to match the new repository name',
+        answered: 'I could not rename it: the token cannot edit workflow files.',
+        status: 'gave_up',
+        at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+      });
+      // A newer turn that shares no word with the request: the recent fallback would answer with
+      // This one, so finding the give-up first is the search finding it, not the row being newest.
+      const newer = await turn(pool, ownerId, {
+        asked: 'Book the dentist',
+        answered: 'Booked.',
+        at: new Date(Date.now() - 3_600_000).toISOString(),
+      });
+      await episodes.record(newer.turnId);
+
+      await episodes.recordPending();
+      // The bar is that the give-up is recallable, not that a query returns rows: the words of the
+      // Request find the turn that could not do it, ahead of a newer turn the request never mentions.
+      const found = await episodes.recall({ query: 'rename the release workflow' });
+      assert.equal(found.matched, 'full-text');
+      assert.equal(found.episodes[0]?.turnId, gaveUp.turnId);
+      assert.match(found.episodes[0].answered, /could not rename/);
+      assert.equal(await episodes.recordPending(), 0, 'the give-up is recorded once');
+    } finally {
+      await close();
+    }
+  },
+);
