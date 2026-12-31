@@ -107,7 +107,9 @@ jobs:
           path: |
             acceptance.log
             acceptance.tap
-          if-no-files-found: warn
+          # `error`, not `warn`: `tee acceptance.log` writes the log whatever the tests do, so an
+          # empty artifact means the measure step never ran, which is a failure and not a note.
+          if-no-files-found: error
           retention-days: 14
 
       # Does a new person reach a chat thread and see an answer? The model is the synthetic stub in

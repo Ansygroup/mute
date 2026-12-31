@@ -85,7 +85,9 @@ jobs:
         with:
           name: soak-${{ inputs.leg }}
           path: soak/
-          if-no-files-found: warn
+          # `error`, not `warn`: booting the server writes its log into this folder before it can
+          # report ready, so an empty folder means the leg never booted.
+          if-no-files-found: error
           retention-days: 30
       - name: Stop the server
         if: always()
