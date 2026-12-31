@@ -110,29 +110,58 @@ test('the refusal names the forms it accepts, so a heading is not read as missin
   assert.match(stderr, /fenced code blocks only/, 'and where it looked');
 });
 
-test("a bare Verification line is refused for the line, not for a backtick in someone else's", () => {
+test('a bare Verification heading reads the command on the lines directly under it', () => {
   /*
-   * The matcher used to capture the indented command under a bare `Verification:` as the value,
-   * because `\s` matches a newline and the pattern runs with `m` - so the refusal said the claim had
-   * no backticks, when the claim it judged was the command line and not the line the author wrote.
+   * The matcher used to capture the indented command under a bare `Verification:` only because `\s`
+   * matches a newline, which was an accident of the pattern: the value it judged was a line its
+   * author had not written there. This is the same shape, read on purpose.
    *
-   * Accepting the bare-line-then-command form needs the value read from the block below, which is a
-   * different change. This pins the smaller thing that was wrong: the refusal now names the line.
+   * The block belongs to the heading directly above it, so an `Adversarial:` line under it is a
+   * heading of its own and is never read as a verification value.
    */
   const body = [
     'Verification:',
     '',
-    '    $ node --test tests/thing.test.ts',
+    '    $ `node --test tests/thing.test.ts`',
     '    # pass 4  # fail 0',
     '',
     'Adversarial: tried the empty case and it held.',
   ].join('\n');
-  const missing = missingEvidence(body);
-  assert.equal(missing.length, 1);
-  assert.match(missing[0], /a line starting with `Verification:`/);
+  assert.deepEqual(missingEvidence(body), []);
+});
+
+test('a bare heading with a block of its own under it carries that block', () => {
+  const body = [
+    '## Verification:',
+    '```',
+    '`pnpm exec tsx --test tests/pr-evidence.test.ts` printed `# pass 16` `# fail 0`',
+    '```',
+    '',
+    '## Adversarial:',
+    '',
+    'a bare `Verification:` with `Adversarial:` under it was refused as empty, not as missing.',
+  ].join('\n');
+  assert.deepEqual(missingEvidence(body), []);
 });
 
 test('a bare Verification line with nothing after it is still refused', () => {
   const body = 'Verification:\nAdversarial:';
-  assert.equal(missingEvidence(body).length, 2, 'neither requirement carries anything');
+  const missing = missingEvidence(body);
+  assert.equal(missing.length, 2, 'neither requirement carries anything');
+  assert.match(missing[0], /Verification: the line is there but empty/);
+  assert.match(missing[1], /Adversarial: the line is there but empty/);
+});
+
+test('both headings empty is refused for being empty, not for being missing', () => {
+  /*
+   * An empty heading and an absent line are two different mistakes, and the author who wrote the
+   * heading needs to be told which one they made: "the line starting with Verification:" sends them
+   * looking for a line that is already there.
+   */
+  const missing = missingEvidence('Verification:\n\nAdversarial:\n');
+  assert.equal(missing.length, 2);
+  for (const line of missing) {
+    assert.match(line, /is there but empty/, 'an empty heading says it is empty');
+    assert.doesNotMatch(line, /a line starting with/, 'and not that the line is absent');
+  }
 });
