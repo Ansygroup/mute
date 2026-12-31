@@ -16,32 +16,68 @@
 // yet". A reply that leaves the page after appearing clears the settled time, because a bubble that
 // was taken away had not settled.
 export class ReplyMarks {
+  /** @type {number} */
   #settleMs;
+  /** @type {number | null} */
   #firstReplyMs = null;
+  /** @type {number | null} */
   #settledMs = null;
+  /** @type {string} */
   #text = '';
+  /** @type {number | null} */
   #stableSince = null;
 
+  /** @param {{ settleMs?: number }} [options] */
   constructor({ settleMs = 1000 } = {}) {
     this.#settleMs = settleMs;
   }
 
+  /**
+   * The one writer of `#text` and `#stableSince`, and the reason they cannot disagree.
+   *
+   * An empty text clears both; a new text sets both. That is the whole of the invariant `observe`
+   * relies on below - `#text` non-empty implies `#stableSince` is a number - and it holds because
+   * there is one place to get it wrong instead of two places to keep in agreement. It was two
+   * before 2026-12-31: `#text` was assigned in two branches and `#stableSince` in three, and the
+   * agreement between them was a property of the file's text rather than of the class.
+   *
+   * @param {string} text
+   * @param {number} atMs
+   */
+  #setText(text, atMs) {
+    this.#text = text;
+    this.#stableSince = text ? atMs : null;
+  }
+
+  /**
+   * @param {number} atMs
+   * @param {string} text
+   * @returns {this}
+   */
   observe(atMs, text) {
     const answer = String(text ?? '');
     if (!answer) {
-      this.#text = '';
-      this.#stableSince = null;
+      this.#setText('', atMs);
       this.#settledMs = null;
       return this;
     }
     if (this.#firstReplyMs === null) this.#firstReplyMs = atMs;
     if (answer !== this.#text) {
-      this.#text = answer;
-      this.#stableSince = atMs;
+      this.#setText(answer, atMs);
       this.#settledMs = null;
       return this;
     }
-    if (this.#settledMs === null && atMs - this.#stableSince >= this.#settleMs) {
+    /*
+     * Safe by the invariant `#setText` owns: this line is reached only when `answer` is non-empty
+     * and equal to `#text`, so `#text` is non-empty, so `#stableSince` was set with it.
+     *
+     * The null check below is unreachable, and it is written out rather than cast away: a cast is a
+     * promise to the checker, while the check is the same proof the reader needs, in the same place.
+     * An inline JSDoc cast here is also a lint error (a comment inline with code), which is how this
+     * line was found.
+     */
+    const stableSince = this.#stableSince;
+    if (this.#settledMs === null && stableSince !== null && atMs - stableSince >= this.#settleMs) {
       this.#settledMs = atMs;
     }
     return this;

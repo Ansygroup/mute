@@ -20,6 +20,10 @@ import path from 'node:path';
  * A missing root is a fault in the caller, so it is raised where it is made rather than reported as
  * evidence about the app.
  */
+/**
+ * @param {string} root
+ * @returns {string}
+ */
 function requireRoot(root) {
   if (typeof root !== 'string' || !root.trim())
     throw new Error(
@@ -36,10 +40,21 @@ function requireRoot(root) {
  */
 const databaseJournal = /^\d+\.log$/i;
 
-/** Every `.log` the app wrote under its data folder, whatever path it picked for itself. */
+/**
+ * Every `.log` the app wrote under its data folder, whatever path it picked for itself.
+ *
+ * @param {string} root
+ * @param {number} [depth]
+ * @returns {string[]}
+ */
 export function appLogFiles(root, depth = 4) {
   requireRoot(root);
+  /** @type {string[]} */
   const files = [];
+  /**
+   * @param {string} dir
+   * @param {number} level
+   */
   const walk = (dir, level) => {
     if (level > depth) return;
     let entries = [];
@@ -58,7 +73,13 @@ export function appLogFiles(root, depth = 4) {
   return files;
 }
 
-/** Every line the app logged, joined, newest last. */
+/**
+ * Every line the app logged, joined, newest last.
+ *
+ * @param {string} root
+ * @param {{ limitBytes?: number }} [options]
+ * @returns {string}
+ */
 export function appLogText(root, { limitBytes = 4_000_000 } = {}) {
   requireRoot(root);
   let text = '';
