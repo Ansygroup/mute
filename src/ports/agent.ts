@@ -126,6 +126,12 @@ export interface RuntimeContext {
   background?: boolean;
   /* Which of the three turns this is; the autonomy gate reads this and nothing else. */
   turnKind?: 'interactive' | 'owner-scheduled' | 'initiative';
+  /*
+   * Whether this turn can put a question to the owner at all, which is a different question from
+   * which of the three kinds it is: a schedule and a task are both owner-scheduled, and only the
+   * task has him behind it. Omitted means the turn cannot ask.
+   */
+  asks?: boolean;
   scheduleCache?: 'short' | 'long';
   model?: ModelSelection;
   modelChosen?: boolean;
@@ -200,7 +206,13 @@ export interface RuntimeContext {
   memory?: string;
   memoryBrief?: MemoryBrief;
   learnedSkills?: Array<{ name: string; description: string }>;
-  checkIn?: { budgetUsd: number; spentUsd: number; planUsd?: number };
+  checkIn?: {
+    budgetUsd: number;
+    spentUsd: number;
+    planUsd?: number;
+    /** Model calls the run made that recorded no price, so `spentUsd` is a floor while this is above zero. */
+    unpriced?: number;
+  };
   /**
    * What this session has already spent, read from our own records: the provider's token counts for
    * the last recorded request, our own wall time, and today's counts. Recorded numbers only, and no

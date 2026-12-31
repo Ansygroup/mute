@@ -402,6 +402,20 @@ export function createAgentRuntime(dependencies: {
   replyGate?: () => ReplyGate;
   /* The approval store an initiative turn asks before it reaches outside itself. */
   approvals?: import('../shared/autonomy.ts').ApprovalPort;
+  /*
+   * The risk floor, built by the caller: the runtime may not import from the server layer. It
+   * answers one question for one call - would running this be impossible to take back - and a
+   * scheduled turn runs such a call only when this says no, or when the owner already said yes.
+   * Saying nothing is not a no: a call nobody declared reversible is treated as one that cannot
+   * be undone.
+   */
+  irreversible?(tool: string, args: Record<string, unknown>, asks: boolean): boolean;
+  /*
+   * The floor's other answer: nobody could judge this call, because nothing in it said what it would
+   * do. It is refused rather than put to the owner, and the two facts are kept apart here because
+   * they lead to different behaviour in a turn that can ask.
+   */
+  unjudgeable?(tool: string, args: Record<string, unknown>, asks: boolean): boolean;
   pendingCalls?: {
     record(
       turnId: string,
@@ -566,7 +580,10 @@ export function createAgentRuntime(dependencies: {
     let ceilingStopped = false;
     let capStopped: string | undefined;
     const overBudget = () =>
-      context.checkIn !== undefined && checkInSpent >= context.checkIn.budgetUsd;
+      context.checkIn !== undefined &&
+      // Unknown is not zero: a call the ledger could not price leaves the spend unmeasurable, so
+      // the ceiling holds by stopping rather than by counting that call as free.
+      ((context.checkIn.unpriced ?? 0) > 0 || checkInSpent >= context.checkIn.budgetUsd);
     const countUsage = (event: AgentEvent) => {
       const usage =
         event.type === 'model_usage'
@@ -999,8 +1016,11 @@ export function createAgentRuntime(dependencies: {
           )
         ) {
           if (source === execution) checkInBlocked = true;
+          const unpriced = context.checkIn!.unpriced ?? 0;
           throw new Error(
-            `This work has passed the ${dollars(context.checkIn!.budgetUsd)} check-in since the owner's last message.${checkInPlan >= 0.005 ? ' Some of it is ChatGPT plan usage counted at API prices, which costs the owner nothing extra; write {plan} where you state that part.' : ''} Do no more work now. Call ask_user to state the cost and what continuing would do, then ask whether to keep going. Write {spent} exactly where the question states what this work has used; Mute puts in the current amount when it asks. Follow the shared reporting rules for any result you include.`,
+            unpriced > 0
+              ? `This run's spend cannot be counted: ${unpriced} of its model ${unpriced === 1 ? 'call' : 'calls'} recorded no price, so Mute stopped at the run's ${dollars(context.checkIn!.budgetUsd)} ceiling rather than spend past a figure it cannot measure. Do no more work now. Call ask_user to say what continuing would do, and ask whether to keep going.`
+              : `This work has passed the ${dollars(context.checkIn!.budgetUsd)} check-in since the owner's last message.${checkInPlan >= 0.005 ? ' Some of it is ChatGPT plan usage counted at API prices, which costs the owner nothing extra; write {plan} where you state that part.' : ''} Do no more work now. Call ask_user to state the cost and what continuing would do, then ask whether to keep going. Write {spent} exactly where the question states what this work has used; Mute puts in the current amount when it asks. Follow the shared reporting rules for any result you include.`,
           );
         }
         if (taskBudget && !reportingTools.has(name)) {
@@ -2065,21 +2085,43 @@ export function createAgentRuntime(dependencies: {
             ? 'owner-scheduled'
             : 'initiative');
       /*
+       * Whether this turn can ask the owner at all. A schedule cannot and refuses; a task he
+       * started can and raises the card. The two are both owner-scheduled, so the kind alone
+       * cannot answer this, and a turn that does not say is treated as one that cannot ask.
+       */
+      const asks = context.asks ?? turnKind !== 'owner-scheduled';
+      /*
        * One verdict per step, shared by every call in it: the question is asked once, and no call
        * starts before the answer covers the whole batch. The provider hands in the calls its
        * assistant message asked for, so the verdict exists before the first of them runs.
        */
       const steps = new WeakMap<readonly BatchCall[], Promise<string | undefined>>();
+      /*
+       * Whether the step raised a card, kept beside the verdict: the sentence says the step did not
+       * run, and only the hook knows whether that was a question put to the owner or a refusal no
+       * answer could buy.
+       */
+      const stepAsked = new WeakMap<readonly BatchCall[], { asked: boolean }>();
       const stepRefusal = (calls: readonly BatchCall[]) => {
         const known = steps.get(calls);
         if (known) return known;
+        const state = { asked: false };
         const pending = stepApproval({
           calls,
           turnKind,
           approvals: dependencies.approvals,
           turnId: context.turnId,
+          asks,
+          irreversible: (call) =>
+            dependencies.irreversible?.(call.action, call.args ?? {}, asks) !== false,
+          unjudgeable: (call) =>
+            dependencies.unjudgeable?.(call.action, call.args ?? {}, asks) === true,
+          onAsk: () => {
+            state.asked = true;
+          },
         });
         steps.set(calls, pending);
+        stepAsked.set(calls, state);
         return pending;
       };
       /*
@@ -2097,7 +2139,7 @@ export function createAgentRuntime(dependencies: {
         const target = targetOf(params);
         const args = (params ?? {}) as Record<string, unknown>;
         const refused = step ? await stepRefusal(step) : undefined;
-        const { approval } =
+        const { approval, raised } =
           !refused && dependencies.approvals
             ? await approvalFor(dependencies.approvals, {
                 tool: name,
@@ -2105,6 +2147,9 @@ export function createAgentRuntime(dependencies: {
                 target,
                 args,
                 turnId: context.turnId,
+                asks,
+                irreversible: dependencies.irreversible?.(name, args, asks) !== false,
+                unjudgeable: dependencies.unjudgeable?.(name, args, asks) === true,
               })
             : { approval: undefined };
         const gate = refused
@@ -2115,6 +2160,9 @@ export function createAgentRuntime(dependencies: {
               target,
               approval,
               read: readsOnly(name, params),
+              irreversible: dependencies.irreversible?.(name, args, asks) !== false,
+              unjudgeable: dependencies.unjudgeable?.(name, args, asks) === true,
+              asks,
             });
         if (!gate.allow) {
           // Kept before the throw, so a refusal is visible after the turn that hit it.
@@ -2128,6 +2176,18 @@ export function createAgentRuntime(dependencies: {
               idempotencyKey: randomUUID(),
             })
             .catch(() => {});
+          /*
+           * A turn that can ask raises the card and then waits for the answer, the way an app
+           * confirmation does: it ends as waiting rather than dying on the call, so the owner's
+           * answer resumes the work instead of leaving a task that stopped at its first
+           * irreversible step. A turn that cannot ask has nobody to resume it, and keeps the
+           * refusal as the record - which is the whole difference the rule draws.
+           */
+          const stepAskedTheOwner = step ? stepAsked.get(step)?.asked === true : false;
+          if (turnKind === 'owner-scheduled' && asks && (stepAskedTheOwner || raised === true)) {
+            await pause('approval');
+            throw new TurnAsked();
+          }
           throw new Error(gate.reason);
         }
         return approval;

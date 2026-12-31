@@ -189,7 +189,8 @@ import { createWorkAdmission, createWorkConsumers } from './work-admission.ts';
 import { createWritingStyleLearning } from './writing-style.ts';
 import { createChatVerification } from './chat-verification.ts';
 import { createAgentReactionService } from './agent-reactions.ts';
-import { createApprovals, turnOrigin } from './approvals.ts';
+import { cardPlacement, createApprovals, turnOrigin } from './approvals.ts';
+import { irreversibleGate } from './gates.ts';
 import { createCommunication, publicText } from './communication.ts';
 import { logFailure } from './failure-log.ts';
 import { createTrust } from './trust.ts';
@@ -1283,6 +1284,20 @@ async function initializeApplication(
   const redactCommand = createCommandRedactor(secrets);
   const runtime = createAgentRuntime({
     replyGate: () => createReplyGate(),
+    /*
+     * The risk floor, for the one question the runtime cannot answer itself: whether a call can be
+     * taken back. It is the same function the trust layer asks, so the gate and the card cannot
+     * disagree about what cannot be undone.
+     */
+    irreversible: (tool, args, asks) =>
+      irreversibleGate(tool, args, { asks })?.gate === 'irreversible',
+    /*
+     * The floor's second verdict, kept apart from the first: a call nobody could judge is refused in
+     * a task turn rather than put to the owner, because a yes would tell them no more than the call
+     * did. `unjudgeable` is not reversible either, so it is not passed as one.
+     */
+    unjudgeable: (tool, args, asks) =>
+      irreversibleGate(tool, args, { asks })?.gate === 'unjudgeable',
     pageReader: createPublicPageReader(),
     agent: lanes ? laneAgent(ledger.agent(adapters.agent), lanes) : ledger.agent(adapters.agent),
     pendingCalls,
@@ -1299,11 +1314,20 @@ async function initializeApplication(
         return { id: granted.id, action, target, expiresAt: granted.expiresAt, used: false };
       },
       raise: async ({ action, target, args, reason, turnId }) => {
-        const thread = await pool.query<{ id: string }>(
-          'SELECT id FROM threads WHERE owner_id=$1 AND archived_at IS NULL ORDER BY updated_at DESC LIMIT 1',
-          [ownerId],
-        );
-        const threadId = thread.rows[0]?.id;
+        /*
+         * The card goes into the thread of the turn that asked, bound to that turn, so the owner's
+         * answer re-enters the turn that asked and the work resumes where it stopped. A turn with
+         * no thread of its own falls back to the owner's most recent thread, as before: a card
+         * somewhere beats no card, and the refusal is recorded either way.
+         */
+        const own = await cardPlacement(pool, ownerId, turnId);
+        const thread = own
+          ? undefined
+          : await pool.query<{ id: string }>(
+              'SELECT id FROM threads WHERE owner_id=$1 AND archived_at IS NULL ORDER BY updated_at DESC LIMIT 1',
+              [ownerId],
+            );
+        const threadId = own?.threadId ?? thread?.rows[0]?.id;
         if (!threadId) return false;
         // The sentence that started the work, quoted on the card, so the owner can answer without
         // Leaving it to go and read the message he already wrote.
@@ -1316,7 +1340,7 @@ async function initializeApplication(
           pool,
           ownerId,
           threadId,
-          turnId: null,
+          turnId: own?.turnId ?? null,
           initiativeId: null,
           action,
           target,
@@ -3280,16 +3304,40 @@ async function initializeApplication(
       },
       browserStep: async (turn, request, signal, admit) => {
         const args = browserStepArgs(request);
-        const verdict = await trust.check(turn, 'NOD_browser', args, signal);
-        const prepareConfirmation = async () => {
-          const control = request.page.controls?.[0];
-          const namedControl =
-            control?.name.trim() && !['RootWebArea', 'WebArea', 'document'].includes(control.role);
-          const form = request.page.submits;
-          const knownForm = typeof form === 'object' && form.method.trim() && form.to.trim();
-          const enter =
-            (request.step.action === 'press' && isEnterKey(request.step.key)) ||
-            (request.step.action === 'type' && /[\r\n]/.test(request.step.text ?? ''));
+        /*
+         * What the step acts on, identified before anything runs or is carded.
+         *
+         * A click on a control nobody named, a keystroke that submits, or a typed line break, with
+         * no named control and no form anyone identified, is not a step that needs permission: it is
+         * a step nobody can say the target of. A script is the same fact in another shape - `tools.ts`
+         * runs every script with `readOnly` first and the browser refuses it there with
+         * `browser_script_writes` if it does not hold, so a script that arrives here would change the
+         * page and nothing in the call says what.
+         *
+         * It runs on both ways out of this function: where the owner's rules would let the step
+         * through without a card, and inside the card's own preparation. A standing rule, or the
+         * owner's own sentence asking for the click, is a statement about permission, and permission
+         * is not what is missing here. It deliberately does not run before the repeat check, which
+         * decides whether a card is needed rather than whether the step can run - the legacy repeat
+         * case asserts that check still sees the step before the target is judged.
+         */
+        const control = request.page.controls?.[0];
+        const namedControl =
+          control?.name.trim() && !['RootWebArea', 'WebArea', 'document'].includes(control.role);
+        const form = request.page.submits;
+        const knownForm = typeof form === 'object' && form.method.trim() && form.to.trim();
+        const enter =
+          (request.step.action === 'press' && isEnterKey(request.step.key)) ||
+          (request.step.action === 'type' && /[\r\n]/.test(request.step.text ?? ''));
+        const unidentified = (
+          action: string,
+          guidance = 'Inspect a fresh snapshot or screenshot and choose the actual control.',
+        ): never => {
+          throw new Error(
+            `The ${action} target is not identified. ${guidance} Do not ask the owner to approve an unidentified ${action}.`,
+          );
+        };
+        const identify = () => {
           if (
             !namedControl &&
             ((request.step.action === 'click' &&
@@ -3298,17 +3346,23 @@ async function initializeApplication(
                 request.step.points !== undefined ||
                 !knownForm)) ||
               (enter && !knownForm))
-          ) {
-            const action =
+          )
+            unidentified(
               request.step.action === 'click'
                 ? 'click'
                 : request.step.action === 'type'
                   ? 'typed line break'
-                  : 'Enter press';
-            throw new Error(
-              `The ${action} target is not identified. Inspect a fresh snapshot or screenshot and choose the actual control. Do not ask the owner to approve an unidentified ${action}.`,
+                  : 'Enter press',
             );
-          }
+          if (request.step.action === 'evaluate')
+            unidentified(
+              'script',
+              'Nothing in the call says what it would change, so name the control it acts on and use that instead.',
+            );
+        };
+        const verdict = await trust.check(turn, 'NOD_browser', args, signal);
+        const prepareConfirmation = async () => {
+          identify();
           const visible =
             turn.browserId &&
             (await computer
@@ -3352,7 +3406,18 @@ async function initializeApplication(
               await admit?.(asks, read);
             },
             signal,
-            run: async () => 'run',
+            /*
+             * Identification is inside the run, not before the call: the approval store's repeat
+             * check has to see the step first, because it decides whether a card is needed, and a
+             * refusal that jumped ahead of it would leave a repeat unrecorded - which is exactly
+             * how a case came to pass on an earlier case's record. Permission is still not
+             * identification: a rule that lets this step through cannot carry an unidentified one,
+             * because nothing runs until this returns.
+             */
+            run: async () => {
+              identify();
+              return 'run';
+            },
           });
           return handoff === 'run'
             ? allowed
