@@ -310,6 +310,17 @@ A teacher is not a shipped component, so its licence question is different:
   terms forbid training on its output cannot be a teacher at all**, whatever its licence says about
   shipping it. A permissive licence on the weights is not permission to distil from them.
 
+**A third answer exists that is not a permission: silence.** A provider whose terms say nothing about
+training on its output has granted nothing, so for this purpose it sits in the same class as one that
+forbids it - a silent page is not a consenting page. Applied to the free providers Mute already calls,
+that leaves exactly two lawful teachers: **Groq**, whose agreement makes outputs Customer Data and
+carries no distillation clause, and **a local model under Apache-2.0**, whose licence permits
+derivatives outright. The rest are forbidden (Google, Cloudflare, Cohere's trial), unlicensed
+(Pollinations, flm, FreeLLMAPI) or unread (NVIDIA's trial, z.ai), and unread is not a third kind of yes.
+That is why the writer's corpus is generated on hardware we rent from an Apache-2.0 model rather than
+harvested from a free tier: the licence question disappears when the teacher is a file we are allowed
+to copy.
+
 For waraqa and TinyASR the Apache-2.0 grant covers use, modification and distribution of the work and
 its derivatives, and neither carries a restriction on training from outputs; that is recorded as read.
 For Nabra and Lahgtna the question is open, and until it is answered they are **running components with

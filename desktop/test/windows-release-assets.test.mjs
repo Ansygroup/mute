@@ -23,6 +23,10 @@ function release(installerFile, runtimeFile) {
     runtime,
     candidate: {
       version: '0.2.0',
+      // stageWindowsUpdate refuses a candidate that carries no signing verdict, and that check was
+      // added to the runtime after this fixture was written. The verdict is not what these two
+      // cases are about: they are about the asset names the updater stages and the ones it refuses.
+      signing: 'unsigned',
       installer: { file: installerFile, bytes: installer.length, sha256: digest(installer) },
       runtime: { file: runtimeFile, bytes: runtime.length, sha256: digest(runtime) },
     },
