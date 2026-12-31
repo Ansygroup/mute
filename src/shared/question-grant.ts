@@ -23,10 +23,19 @@ export interface BlockedCall {
 export type QuestionGrant =
   { kind: 'grant'; call: BlockedCall } | { kind: 'none' } | { kind: 'again' };
 
-/** The set of refused calls, in a form two questions can be compared by. */
+/*
+ * The set of refused calls, in a form two questions can be compared by.
+ *
+ * The separator is the ASCII unit separator, not a NUL. A NUL cannot occur in a tool name, a target
+ * or a hex digest, which is why it was the first choice - but this string is stored in
+ * `turns.question_grant_key`, a text column, and Postgres rejects a NUL in text with `invalid byte
+ * sequence for encoding "UTF8": 0x00`. The eight decision cases never noticed because a NUL is a
+ * perfectly good character in a JavaScript string; the first time the value reached a database it
+ * failed. The unit separator is equally absent from all three fields and storable.
+ */
 export function blockedSignature(calls: readonly BlockedCall[]): string {
   return calls
-    .map((call) => `${call.tool}\u0000${call.target}\u0000${argsDigest(call.args)}`)
+    .map((call) => `${call.tool}\u001f${call.target}\u001f${argsDigest(call.args)}`)
     .sort()
     .join('\n');
 }

@@ -58,6 +58,16 @@ test(
       calls: Array<{ tool: string; target: string; args: Record<string, unknown> }>,
     ) => {
       const threadId = randomUUID();
+      /*
+       * One active thread per owner is an index, not a convention: `threads_active_owner` is unique
+       * on owner_id where archived_at is null. This case opens a parked turn more than once, so the
+       * previous thread is archived first - the second insert otherwise fails on that index before
+       * anything under test runs.
+       */
+      await db.pool.query(
+        'UPDATE threads SET archived_at=now() WHERE owner_id=$1 AND archived_at IS NULL',
+        [ownerId],
+      );
       await db.pool.query('INSERT INTO threads(id,owner_id) VALUES($1,$2)', [threadId, ownerId]);
       const turnId = randomUUID();
       await db.pool.query(
