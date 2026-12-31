@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+
+import { refusedByRule } from '../scripts/commit-and-push.ts';
 
 const script = new URL('../scripts/commit-and-push.ts', import.meta.url).pathname;
 
@@ -104,4 +106,65 @@ test('two runs pushing at once both land with the rebase and retry', async () =>
   assert.deepEqual(codes, [0, 0], 'a push was still lost after retrying');
   assert.match(listing, /docs\/a\.md/, "the first run's file is missing from main");
   assert.match(listing, /docs\/b\.md/, "the second run's file is missing from main");
+});
+
+// One clone, one bare origin, seeded with a commit on main. The two cases below are about what
+// The helper refuses, which needs a push that can be counted rather than a race to reproduce.
+async function seedRepo() {
+  const root = mkdtempSync(join(tmpdir(), 'mute-push-guard-'));
+  const origin = join(root, 'origin.git');
+  const clone = join(root, 'clone');
+  await git(['init', '-q', '--bare', '-b', 'main', origin], root);
+  await git(['clone', '-q', origin, clone], root);
+  writeFileSync(join(clone, 'seed.md'), 'seed\n');
+  await git(['add', '.'], clone);
+  await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'seed'], clone);
+  await git(['push', '-q', 'origin', 'HEAD:main'], clone);
+  await git(['config', 'user.name', 'runner'], clone);
+  await git(['config', 'user.email', 'runner@example.com'], clone);
+  return { root, origin, clone };
+}
+
+function tree(origin: string) {
+  return new Promise<string>((resolve) => {
+    const child = spawn('git', ['ls-tree', '--name-only', '-r', 'main'], { cwd: origin });
+    let out = '';
+    child.stdout.on('data', (chunk) => (out += String(chunk)));
+    child.on('close', () => resolve(out));
+  });
+}
+
+test('a path the run was not given refuses the commit instead of riding along', async () => {
+  const { root, origin, clone } = await seedRepo();
+  mkdirSync(join(clone, 'docs'), { recursive: true });
+  writeFileSync(join(clone, 'docs/measure.md'), 'a row\n');
+  writeFileSync(join(clone, 'stray.md'), 'not ours\n');
+  await git(['add', 'stray.md'], clone);
+  const code = await run(
+    process.execPath,
+    ['--experimental-transform-types', script, '--message', 'docs: a row', 'docs/measure.md'],
+    clone,
+  );
+  const listing = await tree(origin);
+  rmSync(root, { recursive: true, force: true });
+  assert.equal(code, 1, 'a commit carrying a path the run was not given was pushed');
+  assert.doesNotMatch(listing, /stray\.md/, 'the stray path reached main');
+  assert.doesNotMatch(
+    listing,
+    /docs\/measure\.md/,
+    'the row landed beside a path the run was not given',
+  );
+});
+
+// A machine may disable git hooks globally (core.hooksPath=/dev/null), and a refusal that comes
+// From a hook there would pass this file while never being exercised. The rule refusal is pinned
+// Where it is decided instead: a ruleset answer must not be read as a race and retried five times.
+test('a refusal by a branch rule is not read as a lost race', () => {
+  assert.equal(
+    refusedByRule('remote: error: GH013: Repository rule violations found for refs/heads/main.'),
+    true,
+  );
+  assert.equal(refusedByRule('remote: - Required status check "check" is expected.'), true);
+  assert.equal(refusedByRule('! [rejected] HEAD -> main (fetch first)'), false);
+  assert.equal(refusedByRule('error: failed to push some refs to origin'), false);
 });

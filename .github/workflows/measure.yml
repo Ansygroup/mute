@@ -26,6 +26,9 @@ on:
 
 permissions:
   contents: write
+  # For scripts/nightly-red.ts: a row that did not land leaves an issue behind, because the
+  # warning it used to leave was inside a green run that nobody opened.
+  issues: write
 
 # One measurement records at a time. Two runs that finish close together both
 # append a row to docs/measure.md, and the second one's rebase conflicts on that
@@ -151,12 +154,20 @@ jobs:
           # Commit and push through the helper: a plain `git push` here failed the whole
           # run with `error: failed to push some refs` whenever another run moved main
           # while this one was measuring (3f6d77fe). The helper rebases and retries.
-          if ! node --experimental-transform-types scripts/commit-and-push.ts \
+          #
+          # A push the ruleset refuses used to end in a `::warning::` inside a green run, and a
+          # week of that reads exactly like a week with nothing to report: the last row landed
+          # on 2026-12-24 and every nightly after it was green. The row is the point of this
+          # job, so a row that did not land fails the step, and the step at the end of this job
+          # turns the red into an issue that outlives the run.
+          if ! out=$(node --experimental-transform-types scripts/commit-and-push.ts \
             --message "docs: record the measured numbers on $when" \
-            docs/measure.md; then
-            printf '%s\n' "docs/measure.md was not updated: the push failed after the retries. The numbers are in the measure artifact." > measure/record-skipped.txt
-            echo "::warning::the numbers are in the measure artifact but were not recorded in docs/measure.md"
+            docs/measure.md 2>&1); then
+            printf '%s\n' "docs/measure.md was not updated. The numbers are in the measure artifact." "$out" > measure/record-skipped.txt
+            echo "::error::the numbers are in the measure artifact but were not recorded in docs/measure.md: $out"
+            exit 1
           fi
+          printf '%s\n' "$out"
       - name: Say out loud when a ceiling was passed
         # The run stays green: this workflow reports numbers, it does not judge the product, and a
         # measurement that went red would stop being taken. But a row that passed a ceiling and
@@ -184,3 +195,20 @@ jobs:
           name: measure
           path: measure/
           if-no-files-found: warn
+
+      # A run summary is read by whoever opens the run, and at 04:17 nobody does. An issue
+      # outlives the run and the agent that would have read it, so a night with no row is still
+      # there when someone looks, and the next night that records one closes it. Same script and
+      # same reason as live-turn.yml: a nightly that goes quiet is worse than no nightly at all.
+      - name: Make a red nightly outlive this run
+        if: always() && github.event_name == 'schedule'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: >
+          node --experimental-transform-types scripts/nightly-red.ts
+          --workflow "${{ github.workflow }}"
+          --job "${{ github.job }}"
+          --status "${{ job.status }}"
+          --sha "${{ github.sha }}"
+          --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
