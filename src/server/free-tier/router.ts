@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { keyId, providerKey } from './keys.ts';
 import { freePlanBlocked } from './providers.ts';
+import { countCharacters, priorRates, tokensFor } from '../../shared/token-estimate.ts';
 
 // Routing core for the free-tier gateway.
 // Ordered provider chain with per-key quota counters, per-key cooldowns and
@@ -389,7 +390,16 @@ export function requestSize(body: unknown): RequestSize {
   const text = carriedText(body);
   if (typeof text !== 'string') return { chars: 0, tokens: 0, unreadable: text.reason };
   const tools = toolChars(body);
-  return { chars: text.length, tokens: Math.ceil((text.length + tools) / 4) };
+  /* The ratio used to be characters divided by four, which is the Latin rate. Arabic reads at about
+     3.4 characters per token and Arabic with tashkeel at 1.5, so an Arabic request was measured
+     cheaper than it is, admitted to a road, and refused by the provider instead - on the 8,000
+     token-per-minute roads, which are the tightest in the product. The estimator the pre-flight
+     checks already use carries a per-script prior and needs no model name, so the router reads it
+     here rather than keeping a second ratio of its own. Tools are JSON, which is the Latin class,
+     and they are counted with the text because a token budget is about what the road processes. */
+  const counts = countCharacters(text);
+  counts.latin += tools;
+  return { chars: text.length, tokens: tokensFor(counts, priorRates) };
 }
 
 /** The message text a road is handed, or why this shape could not be read. */
