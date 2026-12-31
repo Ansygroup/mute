@@ -126,6 +126,9 @@ def _lev(a, b):
 
 def ocr_image(path, latin_pass=True):
     t0 = time.time()
+    # Resolved and refused here, not at the caller: this is the last place the string is still
+    # ours, and an argv is the worst place to discover that a path escaped.
+    path = resolve_inside(path)
     cmd = [CFG["waraqa_bin"], "--model", "v1-int8", "--cache-dir",
            CFG["waraqa_cache"], "--threads", "1", "--json", path]
     env = dict(os.environ)
@@ -395,6 +398,41 @@ def _json_bytes(obj):
     return json.dumps(obj, ensure_ascii=False).encode("utf-8")
 
 
+# The directory a request-supplied path is allowed to name. A benchmark server reads images
+# that the caller names, so the caller decides a string that ends up in a file open and in an
+# argv - the same shape as the tarball in fetch_models.py, and the same answer: resolve it
+# first and refuse anything that escapes.
+ALLOWED_ROOT = os.path.realpath(os.getcwd())
+
+
+def resolve_inside(path, root=None):
+    root = os.path.realpath(root or ALLOWED_ROOT)
+    target = os.path.realpath(os.path.abspath(str(path)))
+    if target != root and not target.startswith(root + os.sep):
+        raise ValueError("refusing %r: it resolves outside %s" % (path, root))
+    return target
+
+
+# Response headers are built from request values in two places, so both the name and the value
+# are constrained here rather than trusted: a header name is a token, and a value may not carry
+# a newline, because a newline in a header value is a header injection.
+_HEADER_NAME = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
+
+
+def header_name(name):
+    name = str(name)
+    if not name or any(ch not in _HEADER_NAME for ch in name):
+        raise ValueError("refusing header name %r" % name)
+    return name
+
+
+def header_value(value):
+    value = str(value)
+    if any(ch in value for ch in "\r\n\0"):
+        raise ValueError("refusing header value with a control character")
+    return value
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "mute-local/0.1"
@@ -413,12 +451,13 @@ class Handler(BaseHTTPRequestHandler):
         if elapsed_ms is not None:
             self.send_header("X-Elapsed-Ms", str(int(elapsed_ms)))
         for k, v in (extra or {}).items():
+            k = header_name(k)
             try:
-                v.encode("latin-1")
+                header_value(v).encode("latin-1")
             except UnicodeEncodeError:
                 v = urllib.parse.quote(str(v), safe="")
-                self.send_header("X-" + k[2:] + "-Encoding", "percent")
-            self.send_header(k, v)
+                self.send_header(header_name("X-" + k[2:] + "-Encoding"), "percent")
+            self.send_header(k, header_value(v))
         self.end_headers()
         self.wfile.write(body)
 
@@ -662,6 +701,11 @@ class Handler(BaseHTTPRequestHandler):
             self._err(400, "this extension takes {\"image_path\": \"/abs/path.png\"}; "
                            "multipart uploads are not wired yet")
             return
+        try:
+            path = resolve_inside(path)
+        except ValueError as e:
+            self._err(400, str(e))
+            return
         if not os.path.isfile(path):
             self._err(400, "no such file: %s" % path)
             return
@@ -691,6 +735,9 @@ def main():
     CFG.update(waraqa_bin=a.waraqa_bin, waraqa_cache=a.waraqa_cache,
                nabra_dir=a.nabra_dir, chat_upstream=a.chat_upstream.rstrip("/"),
                chat_model=a.chat_model)
+    if a.host not in ("127.0.0.1", "::1", "localhost"):
+        raise SystemExit("--host must be a loopback address; this is a benchmark server, "
+                         "not a service, and it must not be reachable from the network")
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
     sys.stderr.write("mute-local listening on http://%s:%d\n" % (a.host, a.port))
     if not a.no_prewarm:
