@@ -1,5 +1,6 @@
 import { isEnterKey } from '../shared/browser-keys.ts';
 import { commitsBrowserStep } from '../shared/browser-commits.ts';
+import { mcpNamespaceNames, mcpPart } from '../shared/mcp-names.ts';
 import type { ApprovalPort } from '../shared/autonomy.ts';
 import { askBeforeDesktopAct, type DesktopAsk } from './desktop-gate.ts';
 import { toolClassifications, type ToolClassification } from '../shared/tool-classification.ts';
@@ -1459,24 +1460,12 @@ const inputRoles = new Set([
 /* The one list of committing steps, shared with the risk floor so both layers agree. */
 const commits = (step: BrowserAction) => commitsBrowserStep(step);
 
-const mcpPart = (value: string) =>
-  value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '') || 'app';
-
 const mcpGuide = (namespace: string, instructions?: string) =>
   untrustedBlock(`${namespace} MCP server guide`, instructions || 'This server supplied no guide.');
 
 export function mcpNamespaces(servers: NonNullable<RuntimeContext['mcpServers']>) {
-  const taken = new Set<string>();
-  return servers.map((server) => {
-    const base = mcpPart(server.service).slice(0, 20);
-    let namespace = base;
-    for (let count = 2; taken.has(namespace); count++) namespace = `${base}_${count}`;
-    taken.add(namespace);
-    return { server, namespace };
-  });
+  const names = mcpNamespaceNames(servers.map((server) => server.service));
+  return servers.map((server, index) => ({ server, namespace: names[index]! }));
 }
 
 export const alwaysTaskTools = ['ask_user', 'send_message', 'share_file', 'task'];
