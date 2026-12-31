@@ -148,3 +148,12 @@ export function historyWithGapNote<T extends { role: string; text: string }>(
  * that starts: there is no marker surface in the thread for it, so it waits for one.
  */
 export const historyAnchorShare = 0.4;
+
+/*
+ * The characters the anchor may take, from the budget the request has. Named rather than written
+ * at the call site so there is one place that decides it, and so a call site that stops asking for
+ * the anchor can be seen rather than inferred.
+ */
+export function historyAnchorChars(budget: number) {
+  return Math.floor(budget * historyAnchorShare);
+}

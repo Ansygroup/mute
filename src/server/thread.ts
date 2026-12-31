@@ -25,7 +25,7 @@ import { planRestarts, requeueRestartedTurn, type PendingCallReader } from './re
 import { unverifiedClaimLine, unverifiedClaimView } from '../shared/unverified-claim.ts';
 import {
   capHistory,
-  historyAnchorShare,
+  historyAnchorChars,
   historyWindowChars,
   historyWithGapNote,
 } from '../shared/history-cap.ts';
@@ -3141,11 +3141,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
   const historyChars = dependencies.historyBudget?.() ?? historyWindowChars;
   // The anchor keeps the oldest rows so the request's prefix stops being rewritten; the newest
   // rows that fit the rest stay, and the middle is the part that is dropped.
-  const cappedHistory = capHistory(
-    history.rows,
-    historyChars,
-    Math.floor(historyChars * historyAnchorShare),
-  );
+  const cappedHistory = capHistory(history.rows, historyChars, historyAnchorChars(historyChars));
   // One row where the gap is, in the request only: the person's thread is unchanged.
   const historyRows = historyWithGapNote(
     cappedHistory.rows,
