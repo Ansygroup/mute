@@ -25,13 +25,13 @@ runs on a push, is not a required check, and must not be made one.
 
 Inputs:
 
-| input | meaning |
-| --- | --- |
-| `benchmark` | `server`, `qari`, `lahgtna` or `all` |
-| `arch` | the architecture the run claims, default `x86_64`; the run fails if `uname -m` disagrees |
-| `threads` | comma-separated thread counts, default `1,4` |
-| `quants` | Qari GGUF quantisations to try, default `Q4_K_M,Q3_K_M` |
-| `model_revision` | bump it to force a fresh model download (cache key) |
+| input            | meaning                                                                                  |
+| ---------------- | ---------------------------------------------------------------------------------------- |
+| `benchmark`      | `server`, `qari`, `lahgtna` or `all`                                                     |
+| `arch`           | the architecture the run claims, default `x86_64`; the run fails if `uname -m` disagrees |
+| `threads`        | comma-separated thread counts, default `1,4`                                             |
+| `quants`         | Qari GGUF quantisations to try, default `Q4_K_M,Q3_K_M`                                  |
+| `model_revision` | bump it to force a fresh model download (cache key)                                      |
 
 ## What it will not tell you
 
@@ -55,14 +55,14 @@ benchmark's dependencies in a shared environment.
 
 ## Files
 
-| file | what it does |
-| --- | --- |
-| `server.py` | the mute-local server under test (copy; the benchmark measures the real HTTP endpoints) |
-| `run_bench.py` | starts the server at each thread count, measures speech, chat and OCR |
-| `qari_bench.py` | llama.cpp + Qari GGUF, peak RSS and seconds per quantisation |
-| `lahgtna_bench.py` | chatterbox + Lahgtna, two Egyptian sentences, wav artifacts, RTF per sentence |
-| `make_sample.py` | renders a phone-shaped Arabic sample screen when his real screenshots are not available |
-| `fetch_models.py` | downloads Nabra and waraqa into `bench/`, prints sizes and hashes |
+| file               | what it does                                                                            |
+| ------------------ | --------------------------------------------------------------------------------------- |
+| `server.py`        | the mute-local server under test (copy; the benchmark measures the real HTTP endpoints) |
+| `run_bench.py`     | starts the server at each thread count, measures speech, chat and OCR                   |
+| `qari_bench.py`    | llama.cpp + Qari GGUF, peak RSS and seconds per quantisation                            |
+| `lahgtna_bench.py` | chatterbox + Lahgtna, two Egyptian sentences, wav artifacts, RTF per sentence           |
+| `make_sample.py`   | renders a phone-shaped Arabic sample screen when his real screenshots are not available |
+| `fetch_models.py`  | downloads Nabra and waraqa into `bench/`, prints sizes and hashes                       |
 
 ## Honest limits of the sample image
 

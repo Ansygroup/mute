@@ -30,26 +30,26 @@ on:
   workflow_dispatch:
     inputs:
       benchmark:
-        description: "which benchmark to run"
+        description: 'which benchmark to run'
         type: choice
         options: [server, qari, lahgtna, all]
         default: server
       arch:
-        description: "the architecture this run claims (uname -m)"
+        description: 'the architecture this run claims (uname -m)'
         type: string
-        default: "x86_64"
+        default: 'x86_64'
       threads:
-        description: "comma-separated thread counts for the speech request"
+        description: 'comma-separated thread counts for the speech request'
         type: string
-        default: "1,4"
+        default: '1,4'
       quants:
-        description: "Qari GGUF quantisations to try"
+        description: 'Qari GGUF quantisations to try'
         type: string
-        default: "Q4_K_M,Q3_K_M"
+        default: 'Q4_K_M,Q3_K_M'
       model_revision:
-        description: "cache key suffix; bump to force a fresh model download"
+        description: 'cache key suffix; bump to force a fresh model download'
         type: string
-        default: "v1"
+        default: 'v1'
 
 permissions:
   contents: read
@@ -96,7 +96,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: '3.11'
           cache: pip
 
       - name: Cache Hugging Face and model downloads
@@ -198,7 +198,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: '3.11'
           cache: pip
 
       - name: Cache the weights
