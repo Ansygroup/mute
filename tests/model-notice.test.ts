@@ -6,16 +6,16 @@ import { modelNotice, modelSetupCard } from '../src/shared/model-notice.ts';
 // doing, and ask the owner for something only when nothing else on the screen does.
 
 test('a first run that is setting up its own model asks for nothing', () => {
-  for (const phase of ['waiting', 'downloading', 'starting', 'loading'] as const) {
+  for (const phase of ['downloading', 'starting', 'loading'] as const) {
     const notice = modelNotice({ phase, ready: false });
     assert.ok(notice, phase);
     assert.equal(notice.action, undefined, `${phase} asked the owner for something`);
     assert.match(notice.text, /Mute is/, phase);
   }
-  assert.match(
-    modelNotice({ phase: 'waiting', ready: false })!.text,
-    /setting up a model on this computer/,
-  );
+  // `waiting` is not one of them on this tree: it is the wire name for `not-installed`, so the hold
+  // line says nothing and the setup card below names the next step. Claiming setup here would be a
+  // sentence about work that is not happening.
+  assert.equal(modelNotice({ phase: 'waiting', ready: false }), null);
 });
 
 test('the server’s own words are used when it sends them', () => {
@@ -63,16 +63,24 @@ test('an absent field, or a phase of off, keeps the screen the page already show
 });
 
 test('the setup card asks for nothing while Mute is setting up its own model', () => {
-  for (const phase of ['waiting', 'downloading', 'starting'] as const) {
+  for (const phase of ['downloading', 'starting', 'loading'] as const) {
     const card = modelSetupCard({ phase });
     assert.equal(card.action, false, `${phase} still asked for a key`);
     assert.match(card.title, /on this computer/, phase);
   }
   // Nothing here names a duration: a guess becomes a lie on a slow connection.
-  for (const phase of ['waiting', 'downloading', 'starting'] as const) {
+  for (const phase of ['downloading', 'starting', 'loading'] as const) {
     const card = modelSetupCard({ phase });
     assert.doesNotMatch(`${card.title} ${card.note ?? ''}`, /minute|second|about \d/i, phase);
   }
+});
+
+test('a machine with nothing installed is asked to choose, not told to wait', () => {
+  // `waiting` is the wire name for `not-installed`: nothing is being set up, so the card names the
+  // one next step and offers it, in the same words the reply's pointer uses.
+  const card = modelSetupCard({ phase: 'waiting' });
+  assert.equal(card.title, 'Choose a model to start chatting');
+  assert.equal(card.action, true);
 });
 
 test('the setup card still offers the key when there is no model coming', () => {

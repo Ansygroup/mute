@@ -90,11 +90,12 @@ interface ComposerProps {
   ready: boolean;
   /**
    * Whether Mute can answer: decides whether the one voice control records or dictates.
-   * Defaults to `ready`, so a composer that does not say keeps the recorder, and only a caller
-   * That knows the difference - the chat page, which passes the model's own flag - gets
-   * Dictation in a composer that cannot answer.
+   * Required, and named for the question it answers. `ready` above is the gate's `llmReady`, which
+   * the server reports as true for a keyless install whose local road has not given up, and
+   * defaulting this from it is how the recorder came to be drawn for a person with no key to
+   * record for. A caller that does not know whether Mute can answer has to say so.
    */
-  modelReady?: boolean;
+  answerable: boolean;
   /** Called when a send is refused because Mute has no model to answer with. */
   onBlockedSend?(): void;
   busy?: boolean;
@@ -118,7 +119,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   {
     active = true,
     ready,
-    modelReady = ready,
+    answerable,
     onBlockedSend,
     busy = false,
     text,
@@ -797,7 +798,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       focus();
     },
   });
-  const voiceMode = voiceButtonMode({ modelReady });
+  const voiceMode = voiceButtonMode({ canAnswer: answerable });
   // The on-device engine is the only transcriber on a machine with no key, and its model is not
   // in the package. Asking for it here, once, when dictation is already the path, is what keeps a
   // 160 MB download out of the person's first sentence, and the state the page already polls is
