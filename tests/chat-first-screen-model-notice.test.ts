@@ -354,6 +354,32 @@ const absent = await render({ llmReady: false });
 assert.doesNotMatch(absent.text, /setting up a model|starting the model|downloading a model/);
 assert.equal(absent.retry, false);
 
+// 12. A keyless machine that says it is ready, and a reply that carries a model failure. This is
+// the state the voice defect was found in, one layer over: llmReady is true for a keyless install,
+// so the bubble described a provider's refusal to a person who has no provider. Nothing failed
+// here, so there is no failure card - and the way in has to be on the page instead.
+const keylessFailure = await render(
+  { llmReady: true, providerConfigured: false },
+  { localModel: { phase: 'not-installed' } },
+);
+assert.equal(keylessFailure.cards, 0, 'a keyless first run described a failure it never had');
+assert.match(keylessFailure.text, /Choose a model to start chatting/, 'the way in is not on the page');
+assert.match(keylessFailure.text, /Add a key/);
+assert.doesNotMatch(keylessFailure.text, /Provider details/, 'a keyless reply offered provider details');
+
+// 13. The same reply while Mute is setting up its own model: neither the failure card nor the
+// pointer, because setup is running and nothing is stuck.
+const settingUpFailure = await render(
+  { llmReady: true, providerConfigured: false },
+  { localModel: { phase: 'downloading', message: 'Downloading 3 of 8 GB.' } },
+);
+assert.equal(settingUpFailure.cards, 0, 'a machine setting up its model drew a failure card');
+assert.doesNotMatch(
+  settingUpFailure.text,
+  /Choose a model to start chatting/,
+  'a machine setting up its model was asked to choose one',
+);
+
 dom.window.close();
 `;
 

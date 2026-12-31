@@ -43,7 +43,7 @@ import type { SuggestedTask, TaskSuggestions } from '../../shared/onboarding';
 import type { TrustView } from '../../shared/trust';
 import { describeModelFailure } from '../../shared/model-quota';
 import { blockedSendNotice } from '../../shared/composer-notice';
-import { modelNotice, modelSetupCard } from '../../shared/model-notice';
+import { modelFailureNotice, modelNotice, modelSetupCard } from '../../shared/model-notice';
 import { heldTurnOf } from '../../shared/model-hold';
 import { createPressGate, sendGate } from '../../shared/send-gate';
 import type { ModelsResponse } from '../../shared/models';
@@ -2724,7 +2724,11 @@ export function Chat({
                   ) : (
                     <MessageBubble
                       message={message}
-                      modelConfigured={state.configuration.llmReady}
+                      modelFailureNotice={modelFailureNotice({
+                        answerable,
+                        phase: localModel?.phase,
+                        reconnect: state.configuration.modelReconnect,
+                      })}
                       work={startedTask(message) ? undefined : workOf(message)}
                       task={chipOf(message)}
                       onStopTask={

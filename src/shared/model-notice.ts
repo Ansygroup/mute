@@ -50,6 +50,67 @@ export function modelNotice(input: {
 }
 
 /**
+ * What a reply that carries a model failure may say, from what the person can do about it.
+ *
+ * A machine that cannot answer has nothing to fail at: the reply never reached a model, so a card
+ * describing a provider's refusal tells the person something broke when the truth is that nothing
+ * is set up. It is the same lie as a voice control offered on a machine with no key, one layer
+ * over, and it is worse in one way - it is a sentence the person reads, so it sends them looking
+ * for a fault that does not exist.
+ *
+ * Three answers, and only the first is a failure: something can answer, so describe what went
+ * wrong; nothing can answer and nothing is on its way, so point at the way in with the setup card's
+ * own words; Mute is setting up its own model, so say neither until setup finishes.
+ */
+export type ModelFailureNotice =
+  | { kind: 'failure' }
+  | { kind: 'failure-and-setup'; title: string; note?: string }
+  | { kind: 'setup'; title: string; note?: string }
+  | { kind: 'quiet' };
+
+export function modelFailureNotice(input: {
+  /** Whether Mute can answer at all, from `answerableFrom` in the voice lib. */
+  answerable: boolean;
+  phase?: LocalModelPhase | undefined;
+  reconnect?: boolean;
+}): ModelFailureNotice {
+  // A model that can answer may still fail at a turn, and that failure is the thing to describe.
+  // Readiness wins over the phase for the reason `modelNotice` gives: a machine with a key carries
+  // `waiting` for ever, because its download never starts, and its provider failures are real.
+  if (input.answerable) return { kind: 'failure' };
+  // Setting up is not stuck. The card above the composer already says what is happening, and a
+  // pointer to a key would ask for something the person does not need while it happens.
+  //
+  // `waiting` is not in this list, and it is the entry that needed reading the tree rather than the
+  // vocabulary: `localModelReport` maps `not-installed` to `waiting`, and this branch is only
+  // reached when nothing can answer, so `waiting` here means wanted, nothing installed, nothing
+  // started. That machine is the keyless first run this whole notice exists for.
+  if (input.phase === 'downloading' || input.phase === 'starting' || input.phase === 'loading')
+    return { kind: 'quiet' };
+  // Nothing can answer and nothing is on its way: the setup card's own title, so the sentence the
+  // person reads under the reply is the one they already saw on the first screen.
+  // A road with nothing on it and a road switched off lead the person to the same next step, so
+  // they get the same sentence: choose a model. Two sentences for one next step is how a product
+  // starts sounding like two products.
+  const title = modelSetupCard({
+    phase: input.phase === 'waiting' ? 'off' : input.phase,
+    reconnect: input.reconnect,
+  }).title;
+  // Mute's own model did not start. Something was attempted and broke, and the way out is still
+  // the way in, so the person gets both: what failed, and where to go from here.
+  if (input.phase === 'failed') return { kind: 'failure-and-setup', title };
+  // This machine cannot run Mute's own model. That is a different sentence from "you have not set
+  // one up", and a person whose machine cannot run it should not be told to try turning it on.
+  if (input.phase === 'cannot-run')
+    return {
+      kind: 'setup',
+      title,
+      note: "Mute's own model cannot run on this machine. Add a key and it will answer with a provider instead.",
+    };
+  return { kind: 'setup', title };
+}
+
+/**
  * What the setup card says, and whether it still asks for a key.
  *
  * The card is the only thing on a first screen with no model, and until the local road existed the
