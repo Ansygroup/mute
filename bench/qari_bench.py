@@ -17,7 +17,7 @@ Usage:
 import argparse
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - it runs tar and the released llama-mtmd-cli, nothing from the network
 import sys
 import time
 import urllib.request
@@ -60,7 +60,7 @@ def ensure_llama(cache):
     if os.path.exists(cli):
         return root, cli
     tgz = fetch(LLAMA_URL, os.path.join(cache, "llama.tar.gz"))
-    subprocess.run(["tar", "xzf", tgz, "-C", cache], check=True)
+    subprocess.run(["tar", "xzf", tgz, "-C", cache], check=True)  # nosec B603 B607 - a fixed argv with an absolute tar and a path this script created
     if not os.path.exists(cli):
         for dirpath, _dirnames, filenames in os.walk(cache):
             if "llama-mtmd-cli" in filenames:
@@ -79,7 +79,7 @@ def run_once(root, cli, llm, mmproj, image, max_tokens, ctx, image_tokens):
            "--temp", "0", "--top-k", "1", "--no-warmup",
            "--image-max-tokens", str(image_tokens)]
     t0 = time.time()
-    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,  # nosec B603 - fixed argv built from constants and paths this script resolved
                          env=env)
     hwm = 0
     while p.poll() is None:

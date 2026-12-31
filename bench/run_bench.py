@@ -18,7 +18,7 @@ import os
 import platform
 import shutil
 import statistics
-import subprocess
+import subprocess  # nosec B404 - it starts the benchmark server with this interpreter, nothing else
 import sys
 import tempfile
 import time
@@ -138,7 +138,7 @@ def start_server(port, threads, env_extra):
     if threads is not None:
         env["MUTE_TORCH_THREADS"] = str(threads)
     log = open(os.path.join(tempfile.gettempdir(), "bench-server-%s.log" % (threads or "default")), "w")
-    p = subprocess.Popen([sys.executable, SERVER, "--port", str(port)],
+    p = subprocess.Popen([sys.executable, SERVER, "--port", str(port)],  # nosec B603 - fixed argv: this interpreter and a path in this repo
                          env=env, stdout=log, stderr=log)
     for _ in range(240):
         try:
@@ -146,7 +146,7 @@ def start_server(port, threads, env_extra):
                 "http://127.0.0.1:%d/health" % port, timeout=1).read())
             if h.get("filler_ready"):
                 return p, log
-        except Exception:
+        except Exception:  # nosec B110 - the health endpoint refuses connections until the server is up; that is the wait
             pass
         if p.poll() is not None:
             raise RuntimeError("server exited during startup; see the log")

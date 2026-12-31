@@ -35,7 +35,7 @@ def fetch(url, dest):
     print("fetching %s" % os.path.basename(dest))
     tmp = dest + ".part"
     req = urllib.request.Request(url, headers={"User-Agent": "mute-bench"})
-    with urllib.request.urlopen(req, timeout=900) as r, open(tmp, "wb") as f:
+    with urllib.request.urlopen(req, timeout=900) as r, open(tmp, "wb") as f:  # nosec B310 - every URL passed to this function is a constant in this file
         while True:
             b = r.read(1 << 20)
             if not b:
@@ -71,7 +71,7 @@ def safe_extract(tar, dest):
             raise SystemExit("refusing to extract link %r" % member.name)
         if not (member.isfile() or member.isdir()):
             raise SystemExit("refusing to extract special file %r" % member.name)
-    tar.extractall(root)
+    tar.extractall(root)  # nosec B202 - every member was resolved and refused above if it escaped
 
 
 
@@ -88,7 +88,7 @@ def main():
         tgz = fetch(WARAQA_URL, os.path.join(HERE, "waraqa.tar.gz"))
         with tarfile.open(tgz) as t:
             safe_extract(t, HERE)
-    os.chmod(cli, 0o755)
+    os.chmod(cli, 0o755)  # nosec B103 - this is the released CLI binary and it has to be executable
 
     cache_dir = os.path.join(HERE, "cache", "waraqa", "v1-int8")
     for src, dst in WARAQA_FILES.items():

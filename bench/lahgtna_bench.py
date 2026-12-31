@@ -21,11 +21,22 @@ import sys
 import time
 
 REPO = "oddadmix/lahgtna-chatterbox-v0"
-# Pinned to the repo's commit, read from https://huggingface.co/api/models/oddadmix/lahgtna-chatterbox-v0
-# on 2026-12-31. A branch name here would let the weights change under the workflow's cache key,
-# which is built from `model_revision`: the key and the bytes would then disagree and every number
-# from a cached run would be a number about different weights.
-REVISION = "828f6fdf2f2f3bb970921eb3fbf50bd28b7e19b7"
+# Pinned to the repo's commit, in bench/lahgtna-revision.txt, read from
+# https://huggingface.co/api/models/oddadmix/lahgtna-chatterbox-v0 on 2026-12-31. A branch name
+# here would let the weights change under the workflow's cache key, which is built from
+# `model_revision`: the key and the bytes would then disagree and every number from a cached
+# run would be a number about different weights.
+def _revision():
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lahgtna-revision.txt")
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith("#"):
+                return line
+    raise SystemExit("bench/lahgtna-revision.txt holds no revision")
+
+
+REVISION = _revision()
 # exactly the files ChatterboxMultilingualTTS.from_local reads, plus tokenizers
 FILES = ["t3_mtl23ls_v2.safetensors", "s3gen.pt", "ve.pt", "conds.pt",
          "tokenizer.json", "mtl_tokenizer.json",
