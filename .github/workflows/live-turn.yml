@@ -141,9 +141,16 @@ jobs:
         # The number this job exists for is the time from the send to a painted reply, and until now
         # It died in an artifact nobody opens. The row names the provider and the model, so a keyed
         # Run cannot be read as the keyless one.
+        #
+        # Every way out of this step used to be a warning, so the job could be green having recorded
+        # nothing, and on 2026-12-27 that is what it was doing: run 51987380471 succeeded, its
+        # "Record the first reply" step succeeded, and docs/measure.md had no row for it, on main or
+        # on the branch the run was on. There is nothing to decide here, because the job already
+        # refuses to start without the free key, so a missing report or a report with no turn in it
+        # can only mean the measurement failed.
         if: always() && steps.sanitize.outcome == 'success'
         run: |
-          test -f live-turn-evidence/report.json || { echo "::warning::no report, so no first-reply row is recorded"; exit 0; }
+          test -f live-turn-evidence/report.json || { echo "::error::no report, so the first-reply row this job exists for was not recorded"; exit 1; }
           when=$(date -u +%Y-%m-%dT%H:%MZ)
           node scripts/record-real-turn.mjs \
             --report live-turn-evidence/report.json \
@@ -151,14 +158,20 @@ jobs:
             --when "$when" \
             --sha "${GITHUB_SHA:0:8}" \
             --provider google \
-            --model "${{ steps.provider.outputs.model }}" \
-            || { echo "::warning::no turn in the report, so no first-reply row is recorded"; exit 0; }
+            --model "${{ steps.provider.outputs.model }}"
           pnpm exec prettier --write docs/measure.md
           git config user.name 'Mute measure'
           git config user.email 'measure@ansygroup.com'
-          node --experimental-transform-types scripts/commit-and-push.ts \
+          # A push the ruleset refuses used to end in a `::warning::` inside a green run, so the
+          # Real turns table went quiet without a red anywhere: its last row is 2026-12-23 and
+          # every run since was green. A row that did not land is a red run now, and the issue
+          # opened at the bottom of this job is where the next person reads it.
+          if ! out=$(node --experimental-transform-types scripts/commit-and-push.ts \
             --message "docs: record the real first reply on $when" \
-            docs/measure.md || echo "::warning::the row is in this run, not in docs/measure.md: the push failed after the retries"
+            docs/measure.md 2>&1); then
+            echo "::error::the row is in this run, not in docs/measure.md: $out"
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         if: always() && steps.sanitize.outcome == 'success'
         with:

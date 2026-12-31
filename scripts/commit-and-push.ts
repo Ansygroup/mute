@@ -25,6 +25,27 @@ export interface PushResult {
   reason?: string;
 }
 
+// A push refused by a branch rule is not a race. Retrying it cannot succeed, and five attempts
+// Of it read in the log exactly like five attempts at a race that kept losing. The ruleset on
+// Main answers with GH013 and names the rule it enforced, so that answer is returned as itself.
+export function refusedByRule(stderr: string): boolean {
+  return /GH013|protected branch|required status check|repository rule|ruleset|refusing to allow/i.test(
+    stderr,
+  );
+}
+
+// Only the paths this run was given may travel in the commit. The measure and live-turn jobs
+// Push to main with a token that bypasses the required checks, so what that token may write is
+// Kept to the one file the step names: anything else already staged in the tree refuses the
+// Commit instead of riding along with it. A path given as a directory owns what is under it.
+export function outsidePaths(stagedPaths: string[], paths: string[]): string[] {
+  const owns = (staged: string) =>
+    paths.some(
+      (path) => staged === path || staged.startsWith(path.endsWith('/') ? path : `${path}/`),
+    );
+  return stagedPaths.filter((staged) => !owns(staged));
+}
+
 function git(args: string[], cwd?: string) {
   return spawnSync('git', args, { cwd, encoding: 'utf8' });
 }
@@ -40,6 +61,20 @@ export function commitAndPush(paths: string[], options: PushOptions): PushResult
   if (staged.status !== 0) throw new Error(`git add failed: ${staged.stderr.trim()}`);
   const diff = git(['diff', '--cached', '--quiet'], cwd);
   if (diff.status === 0) return { pushed: false, reason: 'nothing to commit' };
+  const stagedPaths = git(['diff', '--cached', '--name-only'], cwd);
+  if (stagedPaths.status !== 0) {
+    throw new Error(`git diff --cached failed: ${stagedPaths.stderr.trim()}`);
+  }
+  const stray = outsidePaths(
+    stagedPaths.stdout
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean),
+    paths,
+  );
+  if (stray.length > 0) {
+    throw new Error(`refusing to commit a path it was not given: ${stray.join(', ')}`);
+  }
 
   const commit = git(['commit', '-q', '-m', options.message], cwd);
   if (commit.status !== 0) throw new Error(`git commit failed: ${commit.stderr.trim()}`);
@@ -53,6 +88,7 @@ export function commitAndPush(paths: string[], options: PushOptions): PushResult
     const push = git(['push', '-q', 'origin', `HEAD:${branch}`], cwd);
     if (push.status === 0) return { pushed: true };
     last = push.stderr.trim();
+    if (refusedByRule(last)) return { pushed: false, reason: `refused by a branch rule: ${last}` };
     if (attempt < attempts) spawnSync('sleep', [String(delayMs / 1000)]);
   }
   return { pushed: false, reason: `push failed after ${attempts} attempts: ${last}` };
