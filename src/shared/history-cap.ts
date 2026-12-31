@@ -67,6 +67,8 @@ export function localHistoryWindowChars(contextTokens: number) {
 export interface CappedHistory<T> {
   rows: T[];
   omitted: number;
+  /** How many leading rows are the anchor. The gap starts here when `omitted` is above zero. */
+  anchor?: number;
 }
 
 function size(row: unknown) {
@@ -82,15 +84,67 @@ function size(row: unknown) {
  * always kept, even when it alone is over the budget: a request without the
  * owner's current message is worse than a request over the budget.
  */
-export function capHistory<T>(rows: T[], budget: number = historyWindowChars): CappedHistory<T> {
+export function capHistory<T>(
+  rows: T[],
+  budget: number = historyWindowChars,
+  anchorChars = 0,
+): CappedHistory<T> {
   if (rows.length === 0) return { rows: [], omitted: 0 };
+  const anchor = Math.max(0, Math.min(anchorChars, budget));
+  const tail = Math.max(0, budget - anchor);
   let used = 0;
   let first = rows.length - 1;
   for (let index = rows.length - 1; index >= 0; index--) {
     const next = used + size(rows[index]);
-    if (index < rows.length - 1 && next > budget) break;
+    if (index < rows.length - 1 && next > tail) break;
     used = next;
     first = index;
   }
-  return { rows: rows.slice(first), omitted: first };
+  /*
+   * The anchor: the oldest rows, kept so the request's prefix stops being rewritten. A window that
+   * only keeps the newest rows slides by a message every turn, so consecutive requests share no
+   * history at all and the provider's cache starts from nothing each time. Measured 2026-12-31 on a
+   * 20-turn conversation: 4 rows kept, 0 shared with the previous turn, 65,268 characters of
+   * history re-prefilled. The oldest rows never change, so what sits before them stays cached.
+   */
+  let anchored = 0;
+  let anchorUsed = 0;
+  while (anchored < first && anchorUsed + size(rows[anchored]) <= anchor) {
+    anchorUsed += size(rows[anchored]);
+    anchored++;
+  }
+  const kept = [...rows.slice(0, anchored), ...rows.slice(first)];
+  return { rows: kept, omitted: rows.length - kept.length, anchor: anchored };
 }
+
+/**
+ * The history with one row where the gap is, for the model and not for the screen.
+ *
+ * Without it the anchor makes the oldest row and the newest row look adjacent, and a model cannot
+ * infer a hole it cannot see: it answers as if a conversation that skipped a dozen messages had
+ * not skipped them. The row is built into the request and never stored, so the person's thread is
+ * unchanged; telling the person is its own piece of work, which needs a surface the thread does
+ * not have yet.
+ */
+export function historyWithGapNote<T extends { role: string; text: string }>(
+  rows: readonly T[],
+  omitted: number,
+  anchor: number,
+): Array<T | { role: 'system'; text: string }> {
+  if (!omitted || !anchor) return [...rows];
+  const note = {
+    role: 'system' as const,
+    text: `${omitted} message${omitted === 1 ? '' : 's'} between the message above and the message below are out of context: they are still in the conversation, but you cannot see them, so do not treat those two messages as consecutive.`,
+  };
+  return [...rows.slice(0, anchor), note, ...rows.slice(anchor)];
+}
+
+/**
+ * How much of the window the anchor may take.
+ *
+ * 40%: enough that the prefix survives a conversation that has outgrown the window, and small
+ * enough that the newest half of the window, where the work is, is still the larger share. The
+ * rows between the anchor and the newest rows are dropped, and nothing yet tells the owner when
+ * that starts: there is no marker surface in the thread for it, so it waits for one.
+ */
+export const historyAnchorShare = 0.4;

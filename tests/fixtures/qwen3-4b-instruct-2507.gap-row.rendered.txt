@@ -1,0 +1,9 @@
+<|im_start|>system
+You are Mute. Owner context here.<|im_end|>
+<|im_start|>user
+ANCHOR-ROW-ONE<|im_end|>
+<|im_start|>system
+37 messages between the message above and the message below are out of context: they are still in the conversation, but you cannot see them, so do not treat those two messages as consecutive.<|im_end|>
+<|im_start|>user
+TAIL-ROW-LAST<|im_end|>
+<|im_start|>assistant
