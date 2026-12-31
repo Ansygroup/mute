@@ -43,6 +43,12 @@ _WS_RE = re.compile(r"\s+")
 
 
 def fetch(url: str) -> tuple[bytes, str]:
+    # urlopen honours every scheme urllib knows, including file:// and ftp://, so a
+    # caller-supplied URL could read a local file and return it as feed content.
+    # Feeds are remote by definition, so only http and https are fetched.
+    scheme = urllib.parse.urlsplit(url).scheme.lower()
+    if scheme not in ("http", "https"):
+        raise ValueError(f"refusing to fetch {url!r}: only http and https URLs are allowed")
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
     with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
         return resp.read(), resp.headers.get("Content-Type", "")

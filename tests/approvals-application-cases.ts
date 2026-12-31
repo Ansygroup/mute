@@ -2076,6 +2076,19 @@ export const approvalCases = inParts(
             const reply = `Repeat the synthetic ${kind} click ${randomUUID()}.`;
             const clicks = () => browserActs.filter((act) => act.action === 'click').length;
             const before = clicks();
+            /*
+             * A record left by an earlier case is not this case's evidence. The repeat checks are
+             * one list for the whole file, so the assertion reads only what this case produced -
+             * without the slice it could pass on a previous case's record, which is how this case
+             * went green in one shard and red in another.
+             */
+            const repeatFrom = repeatChecks.length;
+            /*
+             * The question a card is given is one variable for the whole file, consumed by whichever
+             * card is prepared next. Clearing it here means this case's first card cannot be handed a
+             * question an earlier case set and never reached.
+             */
+            questionAfterConfirm = undefined;
             try {
               const initial = await propose('click', { selector: '@e7' }, 'browser');
               const [first] = await approvalsFor(initial);
@@ -2127,6 +2140,11 @@ export const approvalCases = inParts(
               });
               assert.equal(repeated.statusCode, 200, repeated.body);
               await waitFor(repeated.json().turnId, 'waiting|failed');
+              assert.equal(
+                repeatChecks.length,
+                repeatFrom + 1,
+                'this case must produce its own repeat check, not read the one before it',
+              );
               assert.deepEqual(repeatChecks.at(-1), {
                 action: 'NOD_browser',
                 args: legacy,
@@ -2403,7 +2421,53 @@ export const approvalCases = inParts(
                 { ...entry.step, expectOrigin: page.origin, expectUrl: page.url },
               ]);
             }
+            /*
+             * The owner's own sentence is permission, not identification. The page names no control
+             * - its only one is the root - so both calls are refused before anything is asked or
+             * allowed, and nothing runs whether or not he asked for it. This half of the case used
+             * to assert the opposite: the click ran because he had asked, on a page whose control
+             * nobody could name. That was the hole, not the intent.
+             */
             page = { origin: page.origin, url: page.url, controls, submits: 'unknown' };
+            for (const args of [{ selector: '#owner-approved' }, { x: 0.5, y: 0.5 }]) {
+              const text = `Click the synthetic owner-approved control ${randomUUID()}`;
+              asked.add(text);
+              plans.set(text, { tool: 'browser', action: 'click', args });
+              const before = seen.filter((step) => step.action === 'click').length;
+              try {
+                /*
+                 * The refusal ends the turn rather than reaching the model as a tool result, which
+                 * is what the legacy repeat case above asserts for the same sentence: a card the
+                 * tool cannot prepare is not a question the owner can answer, so the turn fails and
+                 * says why. `propose` waits for a turn that did not fail, so it is the wrong tool
+                 * for this case and the first cut used it anyway.
+                 */
+                const response = await request('POST', '/api/messages', { text });
+                assert.equal(response.statusCode, 200, response.body);
+                ids.push(response.json().threadId as string);
+                const id = response.json().turnId as string;
+                await waitFor(id, 'waiting|failed');
+                const turn = (await pool.query('SELECT status,error FROM turns WHERE id=$1', [id]))
+                  .rows[0]!;
+                assert.equal(turn.status, 'failed', 'an unidentified click must not be carded');
+                assert.match(String(turn.error), /click target is not identified/);
+                assert.deepEqual(await approvalsFor(id), []);
+                assert.equal(seen.filter((step) => step.action === 'click').length, before);
+              } finally {
+                asked.delete(text);
+                plans.delete(text);
+              }
+            }
+            /*
+             * With a control the page names, the same sentence runs the same click with no card:
+             * identification was what was missing, not permission.
+             */
+            page = {
+              origin: page.origin,
+              url: page.url,
+              controls: [{ role: 'button', name: 'Owner-approved control' }],
+              submits: 'unknown',
+            };
             for (const args of [{ selector: '#owner-approved' }, { x: 0.5, y: 0.5 }]) {
               const text = `Click the synthetic owner-approved control ${randomUUID()}`;
               asked.add(text);
@@ -6151,6 +6215,8 @@ export const approvalCases = inParts(
             asked.add(reply);
             plans.set(reply, { tool: 'synthetic_mcp', action: 'execute_workflow', args: input });
             repeatDecision = 'new';
+            // This case's own records only; see the legacy browser repeat case for why.
+            const repeatFrom = repeatChecks.length;
             let repeatEntered!: () => void;
             const checkingRepeat = new Promise<void>((resolve) => {
               repeatEntered = resolve;
@@ -6208,6 +6274,11 @@ export const approvalCases = inParts(
             assert.equal(second.details.tool.name, 'execute_workflow');
             assert.deepEqual(second.details.tool, first.details.tool);
             assert.equal(second.details.verifiedBinding, first.details.verifiedBinding);
+            assert.equal(
+              repeatChecks.length,
+              repeatFrom + 1,
+              'this case must produce its own repeat check, not read the one before it',
+            );
             assert.deepEqual(repeatChecks.at(-1), {
               action: 'CONNECTED_MCP_CALL',
               args: first.args,

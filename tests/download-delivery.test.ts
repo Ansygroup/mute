@@ -483,6 +483,14 @@ test(
         const runtime = createAgentRuntime({
           agent,
           computer,
+          /*
+           * This file is about delivery - publication, HTTP, Telegram multipart - not about the
+           * gate. The publication is declared reversible so it runs and the delivery paths are
+           * what the case exercises. What the gate does with an undeclared call is pinned in
+           * tests/agent-loop.test.ts, where a task turn parks on the card instead of dying.
+           */
+          irreversible: () => false,
+
           workspace: fakeWorkspace({
             open: () => ({
               path: '/synthetic/unused-workspace',
@@ -633,6 +641,14 @@ test(
               const runtime = createAgentRuntime({
                 computer: fakeComputer(),
                 workspace: fakeWorkspace(),
+                /*
+                 * This file is about delivery - publication, HTTP, Telegram multipart - not about the
+                 * gate. The publication is declared reversible so it runs and the delivery paths are
+                 * what the case exercises. What the gate does with an undeclared call is pinned in
+                 * tests/agent-loop.test.ts, where a task turn parks on the card instead of dying.
+                 */
+                irreversible: () => false,
+
                 agent: {
                   open: async (input) => ({
                     resumed: false,
@@ -758,6 +774,14 @@ test(
           const runtime = createAgentRuntime({
             computer: fakeComputer(),
             workspace: fakeWorkspace(),
+            /*
+             * This file is about delivery - publication, HTTP, Telegram multipart - not about the
+             * gate. The publication is declared reversible so it runs and the delivery paths are
+             * what the case exercises. What the gate does with an undeclared call is pinned in
+             * tests/agent-loop.test.ts, where a task turn parks on the card instead of dying.
+             */
+            irreversible: () => false,
+
             agent: {
               open: async (input) => {
                 active.push(input.shouldStop);

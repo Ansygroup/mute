@@ -139,6 +139,7 @@ export async function runFarm(deps: FarmDeps, request: FarmRequest): Promise<Far
         }
         const current = await deps.store.read(run.id);
         if (!current) break;
+        const spend = await deps.store.spend(run.id);
         const refusal = startRefusal(
           {
             budgetUsd: current.budgetUsd,
@@ -146,20 +147,29 @@ export async function runFarm(deps: FarmDeps, request: FarmRequest): Promise<Far
             deadlineAt: current.deadlineAt,
           },
           {
-            spentUsd: await deps.store.spentUsd(run.id),
+            spentUsd: spend.spentUsd,
+            unpricedCalls: spend.unpricedCalls,
             started: current.started,
             items: current.items,
             now: deps.now(),
           },
           current.state === 'running' ? 'running' : 'stopping',
         );
-        // A full lane or a full item list is a reason to wait for a slot; the other three are
+        // A full lane or a full item list is a reason to wait for a slot; the other four are
         // reasons the run must stop taking work.
         if (refusal && refusal !== 'full') {
           await stop(
             refusal === 'stopped'
               ? (current.stoppedBy ?? 'The run was stopped.')
-              : refusalLine(refusal, { ...request.bounds, deadlineAt: current.deadlineAt }),
+              : refusalLine(
+                  refusal,
+                  {
+                    budgetUsd: current.budgetUsd,
+                    workers: current.workers,
+                    deadlineAt: current.deadlineAt,
+                  },
+                  spend.unpricedCalls,
+                ),
           );
         }
       }

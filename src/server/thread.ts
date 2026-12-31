@@ -4089,6 +4089,19 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           : turn.background
             ? ('initiative' as const)
             : ('interactive' as const),
+        /*
+         * Whether this turn can put a question to the owner. A turn with nobody behind it cannot: a
+         * scheduled turn has nobody in front of it, and neither does a background turn nobody asked
+         * for, so both refuse and the route stays ask_user, which is a new interactive turn when he
+         * answers. A task he started can: he was in a live session one message ago, so the card is
+         * raised and waits rather than the work being refused.
+         *
+         * A card with nobody to answer it is a hang wearing a question's clothes: the turn parks,
+         * the thread never drains, and the failure surfaces somewhere else. So this is asked once,
+         * here, before any card is considered, and it is the turn's own answer rather than a guess
+         * made by each layer that raises one.
+         */
+        asks: ownerScheduled && turn.source !== 'schedule',
         ...(scheduleCache ? { scheduleCache } : {}),
         ...(routed ? { model: routed.selection } : {}),
         channel: String(turn.channel).split(':')[0],

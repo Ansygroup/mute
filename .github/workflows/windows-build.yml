@@ -427,9 +427,21 @@ jobs:
           {
             printf 'Mute for Windows x64, built from %s.\n\n' "$GITHUB_SHA"
             printf 'Run `mute-Setup-x64.exe`. It installs for the current user and starts Mute.\n\n'
-            printf 'The runtime is 3 GB, and GitHub caps one release file at 2 GB, so it comes in two parts: `mute-Runtime-win32-x64.tar.gz.part1` and `.part2`. Download the installer and both parts into the same folder, then run the installer. It joins the parts itself and deletes nothing you downloaded.\n\n'
+            # The pack's size and its parts come from the manifest the build just wrote, not from a
+            # number typed here: this line said "the runtime is 3 GB" for eleven releases while the
+            # pack was 2.04 GB, and a body that quotes a size has to quote the one that shipped.
+            # The sentence is built by scripts/release-runtime-line.mts, which has a shape for a
+            # manifest with no parts. The inline version pasted the part names into a fixed
+            # sentence and printed "so this one ships as ." when there were none.
+            pnpm exec tsx scripts/release-runtime-line.mts dist/windows/runtime-release.json
             printf 'The build is unsigned, so Windows SmartScreen shows "Windows protected your PC" the first time: choose More info, then Run anyway. '
             printf '`SHA256SUMS-win32-x64` sits next to the installer and lists a line for the installer, the runtime pack and each part.\n\n'
+            # Two changes a person should know before reading the generated list, said in terms of
+            # what they get: a request that used to be refused now goes through, and a key typed into
+            # Settings now has somewhere to live. The generated entry names the first and cannot name
+            # the second, because the commit that added the key store is older than the hundred the
+            # entry lists.
+            printf 'Two changes here are worth knowing before the list: the free road now takes a request of up to 16,000 characters, which is the limit the provider itself states, instead of the 27 it had been measured at; and a key typed into Settings now has somewhere to be stored, because the app asks the provider for a real answer before it saves it.\n\n'
             cat release-notes.md
           } > release-body.md
           head -60 release-body.md
