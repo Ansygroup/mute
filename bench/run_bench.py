@@ -115,6 +115,17 @@ def post(port, path, body, timeout=600):
             "bytes": n, "body": payload}
 
 
+def ocr_body(path, latin_pass=True):
+    """The OCR endpoint takes the image bytes; there is no path parameter."""
+    import base64
+    blob = base64.b64encode(open(path, "rb").read()).decode("ascii")
+    return {"image_base64": blob, "latin_pass": latin_pass}
+
+
+def ocr_post(port, path, latin_pass=True):
+    return post(port, "/v1/ocr", ocr_body(path, latin_pass))
+
+
 def proc_cpu(pid):
     with open("/proc/%d/stat" % pid) as f:
         parts = f.read().split()
@@ -193,7 +204,7 @@ def run_one(port, threads, image, out):
         chat = measure(port, p.pid, "/v1/chat/completions",
                        {"model": "m",
                         "messages": [{"role": "user", "content": "مرحبا"}]}, hz)
-        ocr = measure(port, p.pid, "/v1/ocr", {"image_path": image}, hz)
+        ocr = measure(port, p.pid, "/v1/ocr", ocr_body(image), hz)
         wall = [s["total"] for s in speech]
         out["threads_%s" % threads] = {
             "speech_reps": [round(w, 3) for w in wall],

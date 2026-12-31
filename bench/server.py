@@ -31,6 +31,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 import sys
 import threading
 import time
@@ -48,6 +49,9 @@ DEFAULT_WARAQA_BIN = os.path.join(
 DEFAULT_WARAQA_CACHE = os.path.join(HERE, "cache")
 DEFAULT_NABRA_DIR = os.path.join(HERE, "models")
 
+OCR_DAEMON = os.environ.get("MUTE_OCR_DAEMON", "")
+OCR_IDLE_TIMEOUT = int(os.environ.get("MUTE_OCR_IDLE_TIMEOUT", "600"))
+
 CFG = {
     "waraqa_bin": os.environ.get("WARAQA_BIN", DEFAULT_WARAQA_BIN),
     "waraqa_cache": os.environ.get("WARAQA_CACHE", DEFAULT_WARAQA_CACHE),
@@ -57,6 +61,9 @@ CFG = {
 }
 
 ARABIC_LETTER = re.compile(r"[\u0621-\u063a\u0641-\u064a\u0671-\u06d3]")
+# A header value must be a short token from a closed set. Anything else is
+# dropped rather than escaped, so no request text can reach a header.
+SAFE_HEADER = re.compile(r"^[A-Za-z0-9 ._:/-]{1,64}$")
 LATIN_TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9_.:+/-]*")
 
 # --------------------------------------------------------------------------
@@ -127,19 +134,117 @@ def _lev(a, b):
     return prev[-1]
 
 
-def ocr_image(path, latin_pass=True):
+_DAEMON = {"proc": None, "lock": threading.Lock(), "last_used": 0.0,
+           "reason": "not started", "load_ms": None}
+
+
+def _daemon_alive():
+    p = _DAEMON["proc"]
+    return p is not None and p.poll() is None
+
+
+def _daemon_start():
+    """Start on first use, never at boot. Returns (ok, reason)."""
+    with _DAEMON["lock"]:
+        if _daemon_alive():
+            return True, "running"
+        if not OCR_DAEMON:
+            _DAEMON["reason"] = ("no daemon configured (MUTE_OCR_DAEMON unset), "
+                                 "using the one-shot CLI")
+            return False, _DAEMON["reason"]
+        if not os.path.exists(OCR_DAEMON):
+            _DAEMON["reason"] = ("daemon binary missing at %s, using the "
+                                 "one-shot CLI" % OCR_DAEMON)
+            return False, _DAEMON["reason"]
+        env = dict(os.environ)
+        env["LD_LIBRARY_PATH"] = os.path.dirname(CFG["waraqa_bin"])
+        try:
+            proc = subprocess.Popen(
+                [OCR_DAEMON, "--cache-dir", CFG["waraqa_cache"],
+                 "--model", "v1-int8"],
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL, env=env, text=True, bufsize=1)
+            ready = json.loads(proc.stdout.readline())
+            _DAEMON["proc"] = proc
+            _DAEMON["load_ms"] = ready.get("load_ms")
+            _DAEMON["reason"] = "running"
+            _DAEMON["last_used"] = time.time()
+            threading.Thread(target=_daemon_reaper, daemon=True).start()
+            return True, "running"
+        except Exception as e:
+            _DAEMON["reason"] = ("daemon failed to start (%s), using the "
+                                 "one-shot CLI" % e)
+            return False, _DAEMON["reason"]
+
+
+def _daemon_reaper():
+    """Idle timeout, documented: MUTE_OCR_IDLE_TIMEOUT seconds, default 600."""
+    while True:
+        time.sleep(30)
+        p = _DAEMON["proc"]
+        if p is None or p.poll() is not None:
+            return
+        if time.time() - _DAEMON["last_used"] > OCR_IDLE_TIMEOUT:
+            try:
+                p.stdin.close()
+                p.terminate()
+            except Exception:
+                pass
+            _DAEMON["proc"] = None
+            _DAEMON["reason"] = ("daemon stopped after %ds idle; next call "
+                                 "restarts it" % OCR_IDLE_TIMEOUT)
+            return
+
+
+def _ocr_via_daemon(path):
+    ok, reason = _daemon_start()
+    if not ok:
+        return None, reason
+    with _DAEMON["lock"]:
+        try:
+            proc = _DAEMON["proc"]
+            proc.stdin.write(json.dumps({"id": os.getpid(), "path": path}) + "\n")
+            proc.stdin.flush()
+            resp = json.loads(proc.stdout.readline())
+            _DAEMON["last_used"] = time.time()
+            if not resp.get("ok"):
+                return None, "daemon error: %s" % resp.get("error")
+            return resp, "daemon"
+        except Exception as e:
+            _DAEMON["proc"] = None
+            return None, "daemon died mid-request (%s)" % e
+
+
+def ocr_image_bytes(blob, latin_pass=True):
     t0 = time.time()
-    # Resolved and refused here, not at the caller: this is the last place the string is still
-    # ours, and an argv is the worst place to discover that a path escaped.
-    path = resolve_inside(path)
-    cmd = [CFG["waraqa_bin"], "--model", "v1-int8", "--cache-dir",
-           CFG["waraqa_cache"], "--threads", "1", "--json", path]
-    env = dict(os.environ)
-    env["LD_LIBRARY_PATH"] = os.path.dirname(CFG["waraqa_bin"])
-    p = subprocess.run(cmd, capture_output=True, env=env)
-    if p.returncode != 0:
-        raise RuntimeError(p.stderr.decode("utf-8", "replace")[-500:])
-    data = json.loads(p.stdout.decode("utf-8", "replace"))
+    # The path handed to waraqa is one this server generated, never a string
+    # from the request. Nothing from the caller reaches an argv.
+    fd, path = tempfile.mkstemp(prefix="mute-ocr-", suffix=".png")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(blob)
+        return _ocr_file(path, latin_pass, t0)
+    finally:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+
+
+def _ocr_file(path, latin_pass, t0):
+    data, backend = _ocr_via_daemon(path)
+    if data is None:
+        # Degrade loudly: the response says which path ran and why.
+        reason = backend
+        cmd = [CFG["waraqa_bin"], "--model", "v1-int8", "--cache-dir",
+               CFG["waraqa_cache"], "--threads", "1", "--json", path]
+        env = dict(os.environ)
+        env["LD_LIBRARY_PATH"] = os.path.dirname(CFG["waraqa_bin"])
+        p = subprocess.run(cmd, capture_output=True, env=env)
+        if p.returncode != 0:
+            raise RuntimeError(p.stderr.decode("utf-8", "replace")[-500:])
+        data = json.loads(p.stdout.decode("utf-8", "replace"))
+        backend = "one-shot-cli: " + reason
     lines = data.get("lines", [])
     swapped = 0
     if latin_pass and lines:
@@ -167,6 +272,7 @@ def ocr_image(path, latin_pass=True):
                    "replaced_by": ln.get("replaced_by")} for ln in lines],
         "latin_lines_repaired": swapped,
         "model": "waraqa-v1-int8+tesseract-eng",
+        "backend": backend,
         "seconds": round(time.time() - t0, 2),
     }
 
@@ -289,6 +395,20 @@ def synthesize(text, diacritize=False, speed=1.0):
     }
 
 
+def _multipart_image(raw, content_type):
+    """Pull the first file part out of a multipart body. The filename is
+    ignored: the server names its own temp file."""
+    m = re.search(r"boundary=\"?([^\";]+)\"?", content_type or "")
+    if not m:
+        return None
+    boundary = b"--" + m.group(1).encode("latin-1")
+    for part in raw.split(boundary):
+        head, _, body = part.partition(b"\r\n\r\n")
+        if b"filename=" in head and body:
+            return body.rstrip(b"\r\n-")
+    return None
+
+
 def _wav_header_unknown(sr, channels=1, width=2):
     """A wav header whose RIFF and data sizes are 0xFFFFFFFF, so a streaming
     client does not wait for a length it will never be told."""
@@ -402,38 +522,11 @@ def _json_bytes(obj):
 
 
 # The directory a request-supplied path is allowed to name. A benchmark server reads images
-# that the caller names, so the caller decides a string that ends up in a file open and in an
-# argv - the same shape as the tarball in fetch_models.py, and the same answer: resolve it
-# first and refuse anything that escapes.
-ALLOWED_ROOT = os.path.realpath(os.getcwd())
-
-
-def resolve_inside(path, root=None):
-    root = os.path.realpath(root or ALLOWED_ROOT)
-    target = os.path.realpath(os.path.abspath(str(path)))
-    if target != root and not target.startswith(root + os.sep):
-        raise ValueError("refusing %r: it resolves outside %s" % (path, root))
-    return target
-
-
-# Response headers are built from request values in two places, so both the name and the value
-# are constrained here rather than trusted: a header name is a token, and a value may not carry
-# a newline, because a newline in a header value is a header injection.
-_HEADER_NAME = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
-
-
-def header_name(name):
-    name = str(name)
-    if not name or any(ch not in _HEADER_NAME for ch in name):
-        raise ValueError("refusing header name %r" % name)
-    return name
-
-
-def header_value(value):
-    value = str(value)
-    if any(ch in value for ch in "\r\n\0"):
-        raise ValueError("refusing header value with a control character")
-    return value
+# The path-containment helper and the header sanitiser that used to live here are gone.
+# There is no path parameter to contain: /v1/ocr takes the image bytes and the server
+# names its own temp file. No header is built from a request value either: anything not
+# a short token from a closed set is dropped by SAFE_HEADER below. A filter that is
+# right today is still a filter, so the inputs were removed rather than validated.
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -454,13 +547,13 @@ class Handler(BaseHTTPRequestHandler):
         if elapsed_ms is not None:
             self.send_header("X-Elapsed-Ms", str(int(elapsed_ms)))
         for k, v in (extra or {}).items():
-            k = header_name(k)
-            try:
-                header_value(v).encode("latin-1")
-            except UnicodeEncodeError:
-                v = urllib.parse.quote(str(v), safe="")
-                self.send_header(header_name("X-" + k[2:] + "-Encoding"), "percent")
-            self.send_header(k, header_value(v))
+            # Headers are never built from a request value. A value that is not
+            # a short token from a closed set is dropped, not sanitised: the
+            # body is the place for anything the caller sent us.
+            if not SAFE_HEADER.match(str(v)):
+                sys.stderr.write("dropped unsafe header %s\n" % k)
+                continue
+            self.send_header(k, str(v))
         self.end_headers()
         self.wfile.write(body)
 
@@ -492,6 +585,19 @@ class Handler(BaseHTTPRequestHandler):
                                          "models": len(inventory()),
                                          "filler_ready": bool(_TTS.get("filler_pcm")),
                                          "filler_seconds": _TTS.get("filler_seconds")}),
+                       elapsed_ms=(time.time() - t0) * 1000)
+            return
+        if route == "/v1/audio/prepare":
+            # The prepared text used to ride in a response header, which put a
+            # request string in a header. It lives here now, in a body.
+            text = (body.get("input") or "").strip()
+            if not text:
+                self._err(400, "'input' is required")
+                return
+            prepared = _prepare(text, bool(body.get("diacritize", False)))
+            self._send(200, _json_bytes({"input": text, "prepared": prepared,
+                                         "diacritized": bool(body.get("diacritize", False))}),
+                       model="nabra-82m-ar",
                        elapsed_ms=(time.time() - t0) * 1000)
             return
         if route == "/v1/profile":
@@ -684,7 +790,7 @@ class Handler(BaseHTTPRequestHandler):
                 "usage": {"prompt_tokens": 0, "completion_tokens": 0,
                           "total_tokens": 0},
             }), served_by="placeholder",
-                model=body.get("model") or "placeholder",
+                model="placeholder",
                 elapsed_ms=(time.time() - t0) * 1000)
             return
         url = CFG["chat_upstream"] + "/chat/completions"
@@ -700,29 +806,39 @@ class Handler(BaseHTTPRequestHandler):
                       served_by="provider")
             return
         self._send(200, payload, ctype=ctype, served_by="provider",
-                   model=body.get("model") or CFG["chat_model"] or "upstream",
+                   model=CFG["chat_model"] or "upstream",
                    elapsed_ms=(time.time() - t0) * 1000)
 
     def _ocr(self, body, t0):
-        path = body.get("image_path")
-        if not path:
-            self._err(400, "this extension takes {\"image_path\": \"/abs/path.png\"}; "
-                           "multipart uploads are not wired yet")
+        # The endpoint takes the image itself. There is no path parameter to
+        # validate, because a path from a request is the input that caused the
+        # flow in the first place.
+        import base64
+        blob = None
+        if isinstance(body.get("image_base64"), str):
+            try:
+                blob = base64.b64decode(body["image_base64"], validate=True)
+            except Exception:
+                self._err(400, "image_base64 is not valid base64")
+                return
+        elif isinstance(body.get("_multipart"), (bytes, bytearray)):
+            blob = _multipart_image(bytes(body["_multipart"]),
+                                    body.get("_content_type", ""))
+        if not blob:
+            self._err(400, "send the image itself: {\"image_base64\": \"...\"} "
+                           "or multipart/form-data with a 'file' part. There is "
+                           "no path parameter.")
+            return
+        if len(blob) > 25 * 1024 * 1024:
+            self._err(413, "image larger than 25 MB")
             return
         try:
-            path = resolve_inside(path)
-        except ValueError as e:
-            self._err(400, str(e))
-            return
-        if not os.path.isfile(path):
-            self._err(400, "no such file: %s" % path)
-            return
-        try:
-            res = ocr_image(path, latin_pass=bool(body.get("latin_pass", True)))
+            res = ocr_image_bytes(blob, latin_pass=bool(body.get("latin_pass", True)))
         except Exception as e:
             self._err(500, "ocr failed: %s" % e, model="waraqa-v1-int8")
             return
         self._send(200, _json_bytes(res), model="waraqa-v1-int8",
+                   extra={"X-OCR-Backend": res["backend"]},
                    elapsed_ms=(time.time() - t0) * 1000)
 
 
