@@ -2136,6 +2136,7 @@ async function storedTurnOutcome(
       ownerId,
     ])
   ).rows[0]?.status;
+  if (status === 'gave_up') return 'gave_up';
   if (status === 'succeeded' || status === 'cancelled' || status === 'interrupted') return status;
   if (status === 'waiting') return 'waiting_user';
   return 'failed';
@@ -4575,7 +4576,13 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
             );
         }
         await cardInteractions.fulfillSession(client, turn.session_id);
-        return finishTurn(client, turnId, 'succeeded', {
+        /*
+         * The row says what happened, not how the turn ended internally: a give-up reached the end
+         * of its work and its reply is the truth, but the status the owner reads must not say the
+         * thing was done. The value is the one the event row already uses, so the record and the
+         * page do not keep two vocabularies for one ending.
+         */
+        return finishTurn(client, turnId, gaveUp ? 'gave_up' : 'succeeded', {
           ...(result.unverifiedClaim
             ? { unverifiedClaim: JSON.stringify(result.unverifiedClaim) }
             : {}),
@@ -4655,7 +4662,9 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         ? await storedTurnOutcome(turnId)
         : signal.aborted
           ? 'cancelled'
-          : result.status;
+          : gaveUp
+            ? 'gave_up'
+            : result.status;
     if (outcome === 'waiting_credentials') waitingReason = 'credentials';
     else if (outcome === 'waiting_user') waitingReason = result.waitingFor ?? 'question';
   } catch (error) {

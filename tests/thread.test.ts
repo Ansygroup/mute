@@ -4615,10 +4615,17 @@ test(
             background: true,
           });
           await waitFor(settled(turnId));
+          /*
+           * This used to assert 'succeeded', with the note that the smaller shape keeps it. That
+           * assertion was the defect written down: the owner opens the turns table to answer "did
+           * that work", and the row said yes for a turn whose reply said it could not. The decision
+           * is that the status carries the ending, so this asserts the value that is now written -
+           * the same word the event row above uses, rather than a second vocabulary for it.
+           */
           assert.equal(
             await turnStatus(turnId),
-            'succeeded',
-            'the status is the turn ending cleanly, and the smaller shape keeps it',
+            'gave_up',
+            'a turn that admitted it could not do the thing was recorded as a success',
           );
           const rows = (
             await db.pool.query(
