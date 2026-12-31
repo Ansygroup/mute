@@ -96,6 +96,7 @@ import {
   muteTools,
   normalizePresentationInput,
   taskToolAllowed,
+  type MuteTool,
 } from './tools.ts';
 import type { ReplyDelivery, Turn } from './turn.ts';
 import type { ExecutionScope, WorkspaceCommandRecord } from '../shared/execution.ts';
@@ -372,6 +373,11 @@ export function createAgentRuntime(dependencies: {
   agent: Agent;
   computer: Computer;
   workspace: Workspace;
+  /*
+   * Tools the caller adds to every turn, built from the turn itself. They are appended to the
+   * product's own list and never replace it: a caller may add a tool, and may not take one away.
+   */
+  tools?: (turn: Turn) => MuteTool[];
   skills?: SkillLibrary;
   documentation?: Documentation;
   flights?: FlightSearch;
@@ -1483,6 +1489,7 @@ export function createAgentRuntime(dependencies: {
         : taskTools && ((name: string) => taskToolAllowed(taskTools, name));
       const bind = (turn: Turn, take: () => Promise<unknown>): AgentTool[] =>
         [
+          ...(dependencies.tools?.(turn) ?? []),
           ...muteTools(
             turn,
             skills,
