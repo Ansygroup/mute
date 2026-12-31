@@ -198,6 +198,14 @@ Two consequences worth writing down before anyone builds on this:
 - If the owner wants a bigger teacher list, the way to get one is to ask each provider for written
   permission, not to read a silent page as consent.
 
+**What the corpus that exists was actually built from, which is the part an audit asks about.** It
+is 700 generations from Qwen3.5-4B run locally on a free Colab T4, 334 kept after the filter and 284
+training rows, with no hosted provider anywhere in the chain. No provider-licensed output is in it,
+so the table above governs what may be added to it rather than what is already there, and the
+free-tier provider corpus this design describes was never built. That distinction is the difference between a document
+that forbids something and a document that records what was done, and the second is the one that
+survives being read a year from now.
+
 ## 6. The corpus manifest
 
 Every training run names a manifest: the corpus files, their sha256, the record count after filtering,
