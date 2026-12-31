@@ -1,5 +1,5 @@
 import { appPages } from '../../shared/app-links';
-import { freeEndpointAction, freeEndpointNote } from '../../shared/onboarding-model';
+import { firstScreenStart } from '../../shared/onboarding-model';
 import type { ModelFailureSummary } from '../../shared/model-quota';
 import { CircleAlert } from './icons';
 
@@ -33,9 +33,9 @@ export function ModelFailureCard({ failure }: { failure: ModelFailureSummary }) 
 /**
  * What a reply says on a machine that cannot answer at all.
  *
- * Not a failure: nothing was tried, so nothing failed. The words are the setup card's own - the
- * same title, the same note that names the free key and where to paste it, the same "Add a key"
- * link to Models, which is where both ways in live: a key, or Mute's own model on this computer.
+ * Not a failure: nothing was tried, so nothing failed. The words are the setup card's own, word for
+ * word - the same heading, the same line, the same button - because two sentences for one next
+ * step is how a product starts sounding like two products.
  * A first run that never had a model must not be told that something broke, because the next thing
  * a person does with that sentence is go looking for the fault.
  */
@@ -43,10 +43,10 @@ export function ModelSetupPointer({ title, note }: { title: string; note?: strin
   return (
     <section className="model-setup-pointer" aria-label={title}>
       <p className="model-failure-title">{title}</p>
-      <p className="model-failure-guidance">{note ?? freeEndpointNote}</p>
+      <p className="model-failure-guidance">{note ?? firstScreenStart.line}</p>
       <div className="model-failure-actions">
         <a className="model-failure-link" href="/settings/models" data-testid="model-setup-pointer">
-          {freeEndpointAction}
+          {firstScreenStart.action}
         </a>
       </div>
     </section>
