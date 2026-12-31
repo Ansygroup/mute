@@ -385,15 +385,22 @@ jobs:
       # TAP, not the spec reporter, because the counts it prints at the end are what tells a green
       # tick from a gate: a run that executed three cases and a run that executed a hundred look the
       # same in a green tick and different here.
+      # `--test-reporter=tap` is not optional. The default reporter is `spec`, so the first version
+      # of this job piped spec output into a file and then grepped it for TAP counts: it printed the
+      # header and no numbers, which is the same defect as a green tick over three cases. A reporter
+      # named here is the difference between a job that reports and one that looks like it does.
       - name: 'Tests beside the code: desktop/test'
         run: |
           set -o pipefail
-          node --test desktop/test/*.test.mjs | tee "$RUNNER_TEMP/desktop-tests.tap"
+          node --test --test-reporter=tap desktop/test/*.test.mjs | tee "$RUNNER_TEMP/desktop-tests.tap"
       - name: Say how many ran
         if: always()
         run: |
           echo "desktop/test counts, from the run above:"
-          grep -E '^# (tests|pass|fail|cancelled|skipped) ' "$RUNNER_TEMP/desktop-tests.tap" || true
+          grep -E '^# (tests|pass|fail|cancelled|skipped) ' "$RUNNER_TEMP/desktop-tests.tap" || {
+            echo "::error::the desktop suite printed no counts, so this job cannot say it ran anything"
+            exit 1
+          }
 
   # The skip ceiling belongs to the whole suite, not to a shard: three shards each allowing twenty
   # would allow sixty. This adds up what the shards reported and refuses the pull request above the
