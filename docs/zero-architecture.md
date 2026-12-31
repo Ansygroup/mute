@@ -1,10 +1,10 @@
 # The Zero system architecture: four parts, their sizes, their latencies, and which one does the work
 
 Status: proposed 2026-12-31 by the Zero lane. Nothing downloaded, nothing trained, nothing spent.
-Numbers marked *(measured)* come from a run tonight, and each one names the run it came from: the
+Numbers marked _(measured)_ come from a run tonight, and each one names the run it came from: the
 reference port of Zero on this machine for the judge, the trainer and the curriculum counts, and the
-writer and voice lanes' runs for register, pace, delivery and noise. Numbers marked *(estimate)* or
-*(arithmetic)* are not measurements - they come from parameter counts and memory bandwidth, and they
+writer and voice lanes' runs for register, pace, delivery and noise. Numbers marked _(estimate)_ or
+_(arithmetic)_ are not measurements - they come from parameter counts and memory bandwidth, and they
 are the ones to re-measure on his hardware before anyone quotes them to him.
 
 ## The verdict first
@@ -48,14 +48,14 @@ the sensors stay small because they have no opinions. That is what makes the pho
 all, and it changes the floor's composition: the phone carries the judge, the ear, the eye encoder, a
 voice encoder and a small brain - not four peers of equal standing.
 
-| what the phone carries | size | note |
-| --- | --- | --- |
-| judge | 176 KB | |
-| ear (sensor) | 29.8 MB | TinyASR-class encoder |
-| eye encoder (sensor) | ~26 MB | waraqa's 82 MB is the teacher until the encoder matches it |
-| **senses, all in** | **~56 MB** | this is the number for the senses alone, and it is the reason the writer dominates the floor |
-| writer (the brain) | **1280.8 MB** (Qwen3.5-2B, Q4_K_M) | **the same weights as the laptop** - not a smaller phone model. Apache-2.0, so its NOTICE ships with the app |
-| **phone floor** | **~1.34 GB** | 56 MB of senses plus 1280.8 MB of writer, and the writer is 95% of it |
+| what the phone carries | size                               | note                                                                                                         |
+| ---------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| judge                  | 176 KB                             |                                                                                                              |
+| ear (sensor)           | 29.8 MB                            | TinyASR-class encoder                                                                                        |
+| eye encoder (sensor)   | ~26 MB                             | waraqa's 82 MB is the teacher until the encoder matches it                                                   |
+| **senses, all in**     | **~56 MB**                         | this is the number for the senses alone, and it is the reason the writer dominates the floor                 |
+| writer (the brain)     | **1280.8 MB** (Qwen3.5-2B, Q4_K_M) | **the same weights as the laptop** - not a smaller phone model. Apache-2.0, so its NOTICE ships with the app |
+| **phone floor**        | **~1.34 GB**                       | 56 MB of senses plus 1280.8 MB of writer, and the writer is 95% of it                                        |
 
 The 56 MB figure is the senses-only number and stays in the document because it explains why the
 writer is the whole floor question. The full per-sense accounting, with the number that decides each
@@ -84,25 +84,25 @@ already is.** It is a design principle with a test attached - anything that move
 devices has to justify the move against the cost of computing it locally - and applied to the four
 senses it gives one answer per sense, each with the measured number that decides it.
 
-| sense | where its data is born | the number that decides it | runs on |
-| --- | --- | --- | --- |
-| ear | the microphone, on the phone | TinyASR is 29.8 MB and 41-73x realtime on one core, so the phone carries it without noticing; sending audio to the laptop would add network latency, battery and a failure mode for no gain | **phone** |
-| eye | the screen, on the phone | a screenshot is 1-3 MB and sending it costs 50-100 ms; the local resident-daemon read of the same screen is 26 ms. Transport costs more than the work | **phone** |
-| tongue | the text the brain produced | the shippable voice is Piper at 63.5 MB, first audio in 0.08-0.10 s, so neither size nor first audio decides the device any more. What is still unmeasured is Piper's synthesis speed on a phone, and until it is measured the placement stands as written | **laptop today; the phone is the target once the on-phone rate is measured** |
-| brain (the writer) | - | 1280.8 MB. **The same weights on both devices**, because the phone is the product and must not depend on a second machine | **both** |
+| sense              | where its data is born       | the number that decides it                                                                                                                                                                                                                                 | runs on                                                                      |
+| ------------------ | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| ear                | the microphone, on the phone | TinyASR is 29.8 MB and 41-73x realtime on one core, so the phone carries it without noticing; sending audio to the laptop would add network latency, battery and a failure mode for no gain                                                                | **phone**                                                                    |
+| eye                | the screen, on the phone     | a screenshot is 1-3 MB and sending it costs 50-100 ms; the local resident-daemon read of the same screen is 26 ms. Transport costs more than the work                                                                                                      | **phone**                                                                    |
+| tongue             | the text the brain produced  | the shippable voice is Piper at 63.5 MB, first audio in 0.08-0.10 s, so neither size nor first audio decides the device any more. What is still unmeasured is Piper's synthesis speed on a phone, and until it is measured the placement stands as written | **laptop today; the phone is the target once the on-phone rate is measured** |
+| brain (the writer) | -                            | 1280.8 MB. **The same weights on both devices**, because the phone is the product and must not depend on a second machine                                                                                                                                  | **both**                                                                     |
 
 **The phone is the product; the laptop is an accelerator.** That is the inversion that decides the
 floor. The same writer weights ship on both devices - not a small one and a big one - so nothing is
 missing when the laptop is away, only slower, and there are no upgrade tiers between the two builds.
 The senses are ~56 MB; the writer is 1280.8 MB; the floor is ~1.34 GB and the writer is 95% of it.
 
-| what the phone carries | size |
-| --- | --- |
-| ear (TinyASR-class encoder) | 29.8 MB |
-| eye (encoder) | ~26 MB, once waraqa's teacher is replaced by the encoder |
-| judge | 176 KB |
-| deterministic tools, templates, the app | code |
-| **phone total** | **~56 MB of senses plus the app** |
+| what the phone carries                  | size                                                     |
+| --------------------------------------- | -------------------------------------------------------- |
+| ear (TinyASR-class encoder)             | 29.8 MB                                                  |
+| eye (encoder)                           | ~26 MB, once waraqa's teacher is replaced by the encoder |
+| judge                                   | 176 KB                                                   |
+| deterministic tools, templates, the app | code                                                     |
+| **phone total**                         | **~56 MB of senses plus the app**                        |
 
 ### The degraded case, which follows from the same rule
 
@@ -140,11 +140,11 @@ engineering moves a 2B into spoken Arabic it does not have.
 
 The plan that follows is three steps:
 
-| step | what it does | the number that governs it |
-| --- | --- | --- |
-| teacher | the 4B generates task-shaped spoken Arabic - the tasks the product actually does, said the way a person says them | 4B produced Egyptian first try on the prompts that failed on the 2B *(measured)* |
-| filter | drop what is not spoken, drop what does not answer | a pilot yielded **1 usable pair in 4** *(measured)*, and the failures were systematic - role-play framing and refusing the task - so the filter is a list of named failure modes, not a taste judgment |
-| student | QLoRA on the 2B | 5 GB at QLoRA, 9-10 GB at LoRA, the same card question already in the writer plan |
+| step    | what it does                                                                                                      | the number that governs it                                                                                                                                                                             |
+| ------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| teacher | the 4B generates task-shaped spoken Arabic - the tasks the product actually does, said the way a person says them | 4B produced Egyptian first try on the prompts that failed on the 2B _(measured)_                                                                                                                       |
+| filter  | drop what is not spoken, drop what does not answer                                                                | a pilot yielded **1 usable pair in 4** _(measured)_, and the failures were systematic - role-play framing and refusing the task - so the filter is a list of named failure modes, not a taste judgment |
+| student | QLoRA on the 2B                                                                                                   | 5 GB at QLoRA, 9-10 GB at LoRA, the same card question already in the writer plan                                                                                                                      |
 
 **Acceptance is register and content and speed together, and any one alone is a failure.** Register
 without content is the parroted line above. Content without register is what the 2B does today. Both
@@ -191,11 +191,11 @@ the digit test the stress landed **1 of 5**; the list is part of the rule, not a
 
 **Measured, word error rate before and after a suppressor, same audio:**
 
-| condition | before | after |
-| --- | --- | --- |
-| clean | 5% | 5% |
-| cafe, 10 dB SNR | 10% | 10% |
-| street, 5 dB SNR | 18% | **23%** |
+| condition        | before | after   |
+| ---------------- | ------ | ------- |
+| clean            | 5%     | 5%      |
+| cafe, 10 dB SNR  | 10%    | 10%     |
+| street, 5 dB SNR | 18%    | **23%** |
 
 TinyASR is already robust, and the suppressor removes energy it was using. The idea is not wrong in
 general; it is wrong here. It costs **5 points of accuracy in the noisiest place the product will be
@@ -217,12 +217,12 @@ the same request and only one of them is buildable this year.
 they generate the training data the sensors and the brain learn from, and then they are removed. They
 are training wheels, not the engine.
 
-| teacher | teaches | removed when | exit stated as |
-| --- | --- | --- | --- |
-| waraqa (82 MB) | the eye encoder, on his screens and his apps | the encoder matches waraqa on a frozen screen set, per screen class | the encoder's accuracy is within a stated margin of waraqa's, on the same set, in the same run |
-| Nabra | the tongue encoder | the encoder's output passes the same listening comparison | a blind listening comparison, not a loss number |
-| Lahgtna (3.6 GB) | the brain's dialect and register | the brain matches it on the dialect slice of the frozen evaluation | per-dialect scores, not one aggregate |
-| TinyASR (31 MB) | nothing today - it **is** the ear | if we ever build our own ear encoder, it becomes a teacher with the same rule | an encoder matching it on his own audio |
+| teacher          | teaches                                      | removed when                                                                  | exit stated as                                                                                 |
+| ---------------- | -------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| waraqa (82 MB)   | the eye encoder, on his screens and his apps | the encoder matches waraqa on a frozen screen set, per screen class           | the encoder's accuracy is within a stated margin of waraqa's, on the same set, in the same run |
+| Nabra            | the tongue encoder                           | the encoder's output passes the same listening comparison                     | a blind listening comparison, not a loss number                                                |
+| Lahgtna (3.6 GB) | the brain's dialect and register             | the brain matches it on the dialect slice of the frozen evaluation            | per-dialect scores, not one aggregate                                                          |
+| TinyASR (31 MB)  | nothing today - it **is** the ear            | if we ever build our own ear encoder, it becomes a teacher with the same rule | an encoder matching it on his own audio                                                        |
 
 **A teacher with no exit becomes a dependency by accident**, which is what Lahgtna and Nabra already
 are: 3.6 GB and a voice model that the product cannot yet do without. Naming them teachers is the first
@@ -230,17 +230,17 @@ step to removing them; naming them components would have made removing them a re
 
 ### Every member, with its role and its way out
 
-| member | role | today | becomes | what removes it |
-| --- | --- | --- | --- | --- |
-| judge | Zero's own | 176 KB perceptron | retrained on his turns | nothing - it is ours and it is the cheapest thing here |
-| deterministic tools | Zero's own | our code | more templates from the turns that miss | a template that never fires is deleted |
-| memory | Zero's own | SQLite store | improves with use, no training | cut back if the recall measurement says it does not pay |
-| ear | **sensor** | TinyASR, 31 MB, Apache-2.0 | our encoder, fine-tuned on his audio | TinyASR becomes a teacher the day our ear matches it |
-| eye | **sensor** | waraqa, 82 MB - **a teacher standing in** | a small encoder fed by the screen diff | the encoder matching waraqa on a frozen screen set |
-| tongue | **sensor** | Piper, 63.5 MB, MIT - the shippable voice; Nabra is the teacher behind it | a tongue encoder, on the phone or the laptop | a blind listening comparison |
-| brain | **the thing** | Qwen3.5-2B Q4_K_M, 1280.8 MB, Apache-2.0 | distilled on his own traffic, with the 4B as the teacher that made the corpus | nothing - this is what Zero is |
-| Lahgtna | **teacher** | 3.6 GB, on the laptop | training data for the brain's dialect | the brain matching it on the dialect slice |
-| Qari | **teacher** | 4.4 GB, on the laptop | training data for reading | the brain covering its job on the eval set |
+| member              | role          | today                                                                     | becomes                                                                       | what removes it                                         |
+| ------------------- | ------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------- |
+| judge               | Zero's own    | 176 KB perceptron                                                         | retrained on his turns                                                        | nothing - it is ours and it is the cheapest thing here  |
+| deterministic tools | Zero's own    | our code                                                                  | more templates from the turns that miss                                       | a template that never fires is deleted                  |
+| memory              | Zero's own    | SQLite store                                                              | improves with use, no training                                                | cut back if the recall measurement says it does not pay |
+| ear                 | **sensor**    | TinyASR, 31 MB, Apache-2.0                                                | our encoder, fine-tuned on his audio                                          | TinyASR becomes a teacher the day our ear matches it    |
+| eye                 | **sensor**    | waraqa, 82 MB - **a teacher standing in**                                 | a small encoder fed by the screen diff                                        | the encoder matching waraqa on a frozen screen set      |
+| tongue              | **sensor**    | Piper, 63.5 MB, MIT - the shippable voice; Nabra is the teacher behind it | a tongue encoder, on the phone or the laptop                                  | a blind listening comparison                            |
+| brain               | **the thing** | Qwen3.5-2B Q4_K_M, 1280.8 MB, Apache-2.0                                  | distilled on his own traffic, with the 4B as the teacher that made the corpus | nothing - this is what Zero is                          |
+| Lahgtna             | **teacher**   | 3.6 GB, on the laptop                                                     | training data for the brain's dialect                                         | the brain matching it on the dialect slice              |
+| Qari                | **teacher**   | 4.4 GB, on the laptop                                                     | training data for reading                                                     | the brain covering its job on the eval set              |
 
 **The two largest things in the system - Lahgtna at 3.6 GB and Qari at 4.4 GB - are both teachers on the
 cut list**, and the system is designed to get smaller as it becomes more ours: 8 GB of teachers becoming
@@ -287,13 +287,13 @@ the most expensive kind of ceremony.
 Zero as it exists now: four hashed-perceptron heads over 1024 features, deciding intent, route,
 danger and privacy before any model is called.
 
-| | |
-| --- | --- |
-| size | 22 label-rows x 1024 doubles = 180,224 B, about **176 KB** on disk (11 intent + 5 route + 3 danger + 3 privacy, after ROUTINE was removed) |
-| latency | **57 us mean, 83 us at p95** *(measured, reference port, 1,115 decisions)* |
-| cold train | 0.20 s in the port; 96 training steps in the app, once per launch unless a weights artifact loads |
-| cost to train | already trained from the 337-row curriculum; retraining is seconds, no GPU |
-| what breaks without it | every turn pays a model call, nothing decides "this is money, ask first", and the dangerous-action gate has no input at all |
+|                        |                                                                                                                                            |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| size                   | 22 label-rows x 1024 doubles = 180,224 B, about **176 KB** on disk (11 intent + 5 route + 3 danger + 3 privacy, after ROUTINE was removed) |
+| latency                | **57 us mean, 83 us at p95** _(measured, reference port, 1,115 decisions)_                                                                 |
+| cold train             | 0.20 s in the port; 96 training steps in the app, once per launch unless a weights artifact loads                                          |
+| cost to train          | already trained from the 337-row curriculum; retraining is seconds, no GPU                                                                 |
+| what breaks without it | every turn pays a model call, nothing decides "this is money, ask first", and the dangerous-action gate has no input at all                |
 
 This is the part that is cheapest and does the most per microsecond. It is also the part most likely
 to be quietly dropped by someone who thinks "the LLM can decide" - and the answer to that is the
@@ -304,11 +304,11 @@ to be quietly dropped by someone who thinks "the LLM can decide" - and the answe
 Three narrow models, not one general one. Each is a base model plus a LoRA adapter, and each is only
 loaded when its turn comes.
 
-| specialist | size it needs to be good | first token, laptop CPU *(estimate)* | train cost | what breaks without it |
-| --- | --- | --- | --- | --- |
-| tool-call writer (0.6B, Q4) | ~400 MB. Formatting is a narrow task and 0.6B holds a schema; the upgrade is the 2B that already ships for the writer, so it costs no additional download when exact-match lands under 90% | 0.2-0.5 s | 2,000-5,000 pairs, LoRA, ~8 GB card, hours | tool calls fall back to the teacher, so the turn needs a key and a network |
-| Arabic writer (Qwen3.5-2B, Q4_K_M) | **1280.8 MB, and that is the decided number** - measured against ten models on one question set, and the smaller ones write short Arabic like a form letter. Apache-2.0 with a NOTICE that ships | 0.9-2.5 s on a laptop CPU | 2,000-5,000 pairs per language, LoRA, 9-10 GB card (5 GB at QLoRA) | short replies in Arabic come from the teacher, or from templates that read like templates |
-| screen reader (no LLM) | ~0 bytes, it is code | 1-5 ms | none, it is rules over the accessibility tree | the model has to guess what is on screen, which is where invention starts |
+| specialist                         | size it needs to be good                                                                                                                                                                         | first token, laptop CPU _(estimate)_ | train cost                                                         | what breaks without it                                                                    |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| tool-call writer (0.6B, Q4)        | ~400 MB. Formatting is a narrow task and 0.6B holds a schema; the upgrade is the 2B that already ships for the writer, so it costs no additional download when exact-match lands under 90%       | 0.2-0.5 s                            | 2,000-5,000 pairs, LoRA, ~8 GB card, hours                         | tool calls fall back to the teacher, so the turn needs a key and a network                |
+| Arabic writer (Qwen3.5-2B, Q4_K_M) | **1280.8 MB, and that is the decided number** - measured against ten models on one question set, and the smaller ones write short Arabic like a form letter. Apache-2.0 with a NOTICE that ships | 0.9-2.5 s on a laptop CPU            | 2,000-5,000 pairs per language, LoRA, 9-10 GB card (5 GB at QLoRA) | short replies in Arabic come from the teacher, or from templates that read like templates |
+| screen reader (no LLM)             | ~0 bytes, it is code                                                                                                                                                                             | 1-5 ms                               | none, it is rules over the accessibility tree                      | the model has to guess what is on screen, which is where invention starts                 |
 
 The screen reader is deliberately not a model: the accessibility tree already names every control,
 and a small rule set plus the existing `MacroStep` machinery turns it into text. Putting a model
@@ -323,11 +323,11 @@ are resident, which is why the app loads one at a time.
 
 His life does not go into parameters. It goes into a local store the model reads from.
 
-| | |
-| --- | --- |
-| size | SQLite with FTS5 over turns: about 500 B a turn, so **5 MB for 10,000 turns**, 50 MB for 100,000 |
-| latency | 20-50 ms for a top-k retrieval over a day's turns *(estimate; FTS5 on a phone)* |
-| cost to train | zero. It is an index, not a model |
+|                        |                                                                                                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| size                   | SQLite with FTS5 over turns: about 500 B a turn, so **5 MB for 10,000 turns**, 50 MB for 100,000                                                        |
+| latency                | 20-50 ms for a top-k retrieval over a day's turns _(estimate; FTS5 on a phone)_                                                                         |
+| cost to train          | zero. It is an index, not a model                                                                                                                       |
 | what breaks without it | the model has to hold his facts in its weights, so it either forgets them or invents them, and there is no way to correct a memory except by retraining |
 
 This is the part that makes a small model usable: "what did Sara say about the flat" is answered by
@@ -338,11 +338,11 @@ training at all.
 
 A thing that cannot invent, because it does not generate.
 
-| | |
-| --- | --- |
-| size | code, no weights |
-| latency | 0-50 ms in process (open an app, set an alarm, read a setting) |
-| cost to train | zero |
+|                        |                                                                                                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| size                   | code, no weights                                                                                                                                       |
+| latency                | 0-50 ms in process (open an app, set an alarm, read a setting)                                                                                         |
+| cost to train          | zero                                                                                                                                                   |
 | what breaks without it | every action becomes generation: the model writes the command, the command is sometimes wrong, and a wrong command on a phone is worse than a slow one |
 
 The existing `LocalTools`, `Instant` and `ZeroDirect.plan` are this part. Their value is not that they
@@ -352,17 +352,17 @@ are fast; it is that a template either matches or does not, and a miss climbs in
 
 He types "ابعت لسارة اني جاي متأخر" and something answers. The budget, on a plain laptop:
 
-| step | part | ms *(estimate unless marked)* |
-| --- | --- | --- |
-| keystroke to text (typed, no ASR) | app | 16 |
-| judge: intent, route, danger, privacy | 1 | **0.06** *(measured)* |
-| memory retrieval (top 5 turns, FTS5) | 3 | 20-50 |
-| gate decision: danger HIGH, route HOLD, so ask before sending | 1 + app | 1-16 |
-| confirmation shown, owner taps approve | human | 300-2,000 (not ours) |
-| tool-call specialist writes the call | 2 | 200-500 |
-| deterministic tool executes the send | 4 | 5-50 |
-| reply text: template, or the writer if it needs words | 2 | 0-500 |
-| overlay render | app | 16 |
+| step                                                          | part    | ms _(estimate unless marked)_ |
+| ------------------------------------------------------------- | ------- | ----------------------------- |
+| keystroke to text (typed, no ASR)                             | app     | 16                            |
+| judge: intent, route, danger, privacy                         | 1       | **0.06** _(measured)_         |
+| memory retrieval (top 5 turns, FTS5)                          | 3       | 20-50                         |
+| gate decision: danger HIGH, route HOLD, so ask before sending | 1 + app | 1-16                          |
+| confirmation shown, owner taps approve                        | human   | 300-2,000 (not ours)          |
+| tool-call specialist writes the call                          | 2       | 200-500                       |
+| deterministic tool executes the send                          | 4       | 5-50                          |
+| reply text: template, or the writer if it needs words         | 2       | 0-500                         |
+| overlay render                                                | app     | 16                            |
 
 **Machine time for the turn, excluding the human: 240-650 ms for an action turn, and 400-900 ms when
 the answer has to be written.** That is where the second goes: the specialist's first token, not the
@@ -572,8 +572,8 @@ Four defences, in increasing cost:
 **The honest conclusion, which the document states rather than implies:** if the noising that makes
 an aggregate defensible also makes it worthless, then **the defence has destroyed the thing it was
 protecting and federated learning should not ship in that form.** The cheaper, defensible design is
-the one in the previous section - per-user adapters that never leave the device, and shared *failure
-records* with no content in them, which are far easier to defend because there is no text in them to
+the one in the previous section - per-user adapters that never leave the device, and shared _failure
+records_ with no content in them, which are far easier to defend because there is no text in them to
 reconstruct. Aggregation of weights is the expensive way to get a slightly better starting point for
 new users; a shared set of labelled failure shapes gets most of that for a fraction of the risk.
 
@@ -632,14 +632,14 @@ reasoning, context, architecture, the whole system - and no component may be jus
 axis. So here is the same system scored on the axes together, and then, plainly, the places where
 this document currently argues on one axis and would read as a win when it is a trade.
 
-| component | size | latency | accuracy | coverage of real turns | train cost |
-| --- | --- | --- | --- | --- | --- |
-| judge | 176 KB | 57 us *(measured)* | danger 29/31, privacy 14/15, **intent 62%, route 55%** on the frozen sets | every turn | seconds |
-| deterministic tools | code | 0-50 ms | exact by construction, **coverage unmeasured** | believed most turns, not measured | none |
-| memory | 5 MB / 10k turns | 20-50 ms *(est.)* | **benefit unmeasured** (the measurement is specified, not run) | recall turns only | none |
-| tool-call specialist | ~400 MB | 0.2-0.5 s *(est.)* | **unmeasured - no specialist exists** | action turns that miss a template | 2-5k pairs, hours |
-| Arabic writer | 1280.8 MB | 0.9-2.5 s *(est.)* | **unmeasured** | writing turns | 2-5k pairs, hours |
-| screen reader | code | 1-5 ms | exact from the accessibility tree | screen turns | none |
+| component            | size             | latency            | accuracy                                                                  | coverage of real turns            | train cost        |
+| -------------------- | ---------------- | ------------------ | ------------------------------------------------------------------------- | --------------------------------- | ----------------- |
+| judge                | 176 KB           | 57 us _(measured)_ | danger 29/31, privacy 14/15, **intent 62%, route 55%** on the frozen sets | every turn                        | seconds           |
+| deterministic tools  | code             | 0-50 ms            | exact by construction, **coverage unmeasured**                            | believed most turns, not measured | none              |
+| memory               | 5 MB / 10k turns | 20-50 ms _(est.)_  | **benefit unmeasured** (the measurement is specified, not run)            | recall turns only                 | none              |
+| tool-call specialist | ~400 MB          | 0.2-0.5 s _(est.)_ | **unmeasured - no specialist exists**                                     | action turns that miss a template | 2-5k pairs, hours |
+| Arabic writer        | 1280.8 MB        | 0.9-2.5 s _(est.)_ | **unmeasured**                                                            | writing turns                     | 2-5k pairs, hours |
+| screen reader        | code             | 1-5 ms             | exact from the accessibility tree                                         | screen turns                      | none              |
 
 **The single-axis claims, named:**
 
@@ -669,19 +669,19 @@ this document currently argues on one axis and would read as a win when it is a 
 Any-to-any is not one model doing everything. It is a set of specialists behind the judge, with the
 app's existing input and output paths as the glue. Scored the same way:
 
-| modality | direction | component | size | first output on a plain laptop | verdict |
-| --- | --- | --- | --- | --- | --- |
-| text | in and out | judge + specialists | 176 KB + 1280.8 MB | 0.2-2.5 s | on device |
-| screen | in | accessibility tree + rules | code | 1-5 ms | on device, exact |
-| audio | in | the app's existing local speech model | ~154 MB | 0.3-0.8 s | on device, already shipped |
-| audio | out | Piper, Emirati, female | 63.5 MB | 0.08-0.10 s to first audio | on device. The pace ceiling below is a product rule, not a latency question |
-| image | in | a vision specialist | 0.4-1.5 GB (0.5-2B at Q4) | 1-3 s | **fails real time on a laptop; teacher-only today** |
-| video | in | frames through the image path | as above, plus sampling | 2-5 s | **teacher-only** |
-| image, video | out | generation | not on device at all | - | **cloud only, and that breaks "no account"** |
+| modality     | direction  | component                             | size                      | first output on a plain laptop | verdict                                                                     |
+| ------------ | ---------- | ------------------------------------- | ------------------------- | ------------------------------ | --------------------------------------------------------------------------- |
+| text         | in and out | judge + specialists                   | 176 KB + 1280.8 MB        | 0.2-2.5 s                      | on device                                                                   |
+| screen       | in         | accessibility tree + rules            | code                      | 1-5 ms                         | on device, exact                                                            |
+| audio        | in         | the app's existing local speech model | ~154 MB                   | 0.3-0.8 s                      | on device, already shipped                                                  |
+| audio        | out        | Piper, Emirati, female                | 63.5 MB                   | 0.08-0.10 s to first audio     | on device. The pace ceiling below is a product rule, not a latency question |
+| image        | in         | a vision specialist                   | 0.4-1.5 GB (0.5-2B at Q4) | 1-3 s                          | **fails real time on a laptop; teacher-only today**                         |
+| video        | in         | frames through the image path         | as above, plus sampling   | 2-5 s                          | **teacher-only**                                                            |
+| image, video | out        | generation                            | not on device at all      | -                              | **cloud only, and that breaks "no account"**                                |
 
 Two honest consequences. First, "any-to-any in full" on the device is text, screen and audio today;
 image-in is a real gap that a small VLM could close on a machine with a GPU, and video-in inherits
-whatever image-in gets. Second, image and video *out* are not a model-size problem, they are a
+whatever image-in gets. Second, image and video _out_ are not a model-size problem, they are a
 product problem: on-device generation at any useful quality does not exist at this size, and the cloud
 version contradicts the reason this architecture exists. If he wants any-to-any out as well, that is a
 different product with a different promise, and it should be named as one rather than slipped into
@@ -691,14 +691,14 @@ this plan.
 
 The rule, applied to each component rather than stated once and forgotten:
 
-| component | what quality would buy | what it costs | decision |
-| --- | --- | --- | --- |
-| judge | a bigger judge would fix intent 62% and route 55% | +several hundred KB and +milliseconds, and neither head steers behaviour | **no upgrade.** The quality would not change an action, so paying for it is decoration |
-| memory | retrieving top 8 instead of top 5, 400 tokens instead of 200 | +10-20 ms and +200 prompt tokens | **upgrade**, because the accuracy is on the recall class where invention lives |
-| tool-call specialist | the 2B instead of the 0.6B | +0.3-1.5 s first token, and no extra download because the 2B ships anyway | **0.6B now**, with a written trigger: if exact-match is under 90% on the frozen set it moves to the 2B, and the cost is latency, not size |
-| Arabic writer | the 4B's register without distillation | ~2.5 GB at Q4 *(arithmetic)*, which the phone cannot hold, and it would still need a teacher for the corpus | **the 2B is the writer, and the 4B is the teacher that generates the distillation corpus.** Register is bought with a corpus, not with a bigger file on the device |
-| screen reader | nothing - a model would be worse | - | **no model**, it stays rules |
-| tools | nothing - determinism is the quality | - | **no change** |
+| component            | what quality would buy                                       | what it costs                                                                                               | decision                                                                                                                                                           |
+| -------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| judge                | a bigger judge would fix intent 62% and route 55%            | +several hundred KB and +milliseconds, and neither head steers behaviour                                    | **no upgrade.** The quality would not change an action, so paying for it is decoration                                                                             |
+| memory               | retrieving top 8 instead of top 5, 400 tokens instead of 200 | +10-20 ms and +200 prompt tokens                                                                            | **upgrade**, because the accuracy is on the recall class where invention lives                                                                                     |
+| tool-call specialist | the 2B instead of the 0.6B                                   | +0.3-1.5 s first token, and no extra download because the 2B ships anyway                                   | **0.6B now**, with a written trigger: if exact-match is under 90% on the frozen set it moves to the 2B, and the cost is latency, not size                          |
+| Arabic writer        | the 4B's register without distillation                       | ~2.5 GB at Q4 _(arithmetic)_, which the phone cannot hold, and it would still need a teacher for the corpus | **the 2B is the writer, and the 4B is the teacher that generates the distillation corpus.** Register is bought with a corpus, not with a bigger file on the device |
+| screen reader        | nothing - a model would be worse                             | -                                                                                                           | **no model**, it stays rules                                                                                                                                       |
+| tools                | nothing - determinism is the quality                         | -                                                                                                           | **no change**                                                                                                                                                      |
 
 The two rules compose rather than conflict: quality sets which model, and the speed probe decides how
 that model is served on a given machine - the quantisation and the prompt budget, never a second,
@@ -713,15 +713,15 @@ profile so it can be argued with: **150 turns a day** (a heavy phone-assistant u
 changes** during about two hours of active use, a 20 Wh phone battery, and inference at roughly 5 W
 while it runs.
 
-| what | per call / per turn | per day at that profile | what it decides |
-| --- | --- | --- | --- |
-| judge | 57 us *(measured)* | 8.6 ms of CPU | free. This is why the judge can run on every turn |
-| memory retrieval | 20-50 ms *(est.)* | ~5 s of CPU | free at this rate |
-| tool-call specialist (0.6B) | 0.2-0.5 s | 30-75 s of model compute, ~0.05-0.1 Wh, **0.2-0.5% of the battery** | fine on real turns |
-| Arabic writer (Qwen3.5-2B) | 0.9-2.5 s *(est.)* | 135-375 s, ~0.19-0.52 Wh, **1-2.6% of the battery** | fine on real turns, ruinous if it runs on anything but a real turn |
-| screen reader, rules only | 1-5 ms | ~2 s of CPU | free |
-| screen reader, **a model per screen change** | 0.3-2.0 s | 108-720 s, **1.5-10% of the battery**, and it is the single largest line in this table | **this is the one to forbid.** The same sentence that costs 1% a day on a real turn costs 10% when it fires on every screen change |
-| teacher call (fallback) | ~800 tokens, one network round trip | ~120,000 tokens and ~225 KB of network a day | the money line, below |
+| what                                         | per call / per turn                 | per day at that profile                                                                | what it decides                                                                                                                    |
+| -------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| judge                                        | 57 us _(measured)_                  | 8.6 ms of CPU                                                                          | free. This is why the judge can run on every turn                                                                                  |
+| memory retrieval                             | 20-50 ms _(est.)_                   | ~5 s of CPU                                                                            | free at this rate                                                                                                                  |
+| tool-call specialist (0.6B)                  | 0.2-0.5 s                           | 30-75 s of model compute, ~0.05-0.1 Wh, **0.2-0.5% of the battery**                    | fine on real turns                                                                                                                 |
+| Arabic writer (Qwen3.5-2B)                   | 0.9-2.5 s _(est.)_                  | 135-375 s, ~0.19-0.52 Wh, **1-2.6% of the battery**                                    | fine on real turns, ruinous if it runs on anything but a real turn                                                                 |
+| screen reader, rules only                    | 1-5 ms                              | ~2 s of CPU                                                                            | free                                                                                                                               |
+| screen reader, **a model per screen change** | 0.3-2.0 s                           | 108-720 s, **1.5-10% of the battery**, and it is the single largest line in this table | **this is the one to forbid.** The same sentence that costs 1% a day on a real turn costs 10% when it fires on every screen change |
+| teacher call (fallback)                      | ~800 tokens, one network round trip | ~120,000 tokens and ~225 KB of network a day                                           | the money line, below                                                                                                              |
 
 **The battery budget, written as a rule:** at most **5% of the battery a day** for the assistant. At
 5 W that is 1 Wh, which is 720 seconds - twelve minutes - of model compute a day. That single number
@@ -732,11 +732,11 @@ runs rules only, and a model is invoked from it only when the owner asks a quest
 **Tokens and money, which are the ones eaten silently.** Local inference costs no tokens and no money;
 the cost is battery. The teacher is the opposite: no battery, and a bill.
 
-| teacher | 120k tokens a day costs | per month |
-| --- | --- | --- |
+| teacher                                                           | 120k tokens a day costs                                            | per month                               |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------- |
 | the free tiers as they stand (Groq: 100 requests a day per model) | runs out after ~100 turns, so the tail of the day falls back again | $0, with a hard ceiling nobody controls |
-| a paid small model at roughly $0.5/M input and $1.5/M output | about $0.05-0.15 a day | **$1.50-4.50** |
-| a large frontier model at roughly $3/M input and $15/M output | about $0.60-1.20 a day | **$18-36** |
+| a paid small model at roughly $0.5/M input and $1.5/M output      | about $0.05-0.15 a day                                             | **$1.50-4.50**                          |
+| a large frontier model at roughly $3/M input and $15/M output     | about $0.60-1.20 a day                                             | **$18-36**                              |
 
 So "nothing after install" is true only while the teacher is not in the path. The moment a turn
 falls through to a paid provider, the product has a per-user monthly bill, and at 150 turns a day it
@@ -771,19 +771,19 @@ the heavy models and the training. A component that only works when the laptop i
 different product from one that works alone, so the split is a column in the table rather than a
 paragraph.
 
-| component | runs on | when the other side is absent | phone floor |
-| --- | --- | --- | --- |
-| judge (176 KB) | phone | - | **required** |
-| deterministic tools | phone | - | **required** |
-| screen reader (rules over the accessibility tree) | phone | - | **required** |
-| ear - TinyASR, 31 MB | phone | - | **required** |
-| eye - waraqa, 82 MB | phone | the laptop could run a bigger reader, but the eye must work with the lid shut and it is the thing that fires hundreds of times a day | **required** |
-| tool-call writer (0.6B, ~400 MB) | phone | - | **required** |
-| Arabic writer (Qwen3.5-2B, 1280.8 MB) | **both** - the phone runs it too | nothing is missing; the laptop is only faster | **required** |
-| Lahgtna (3.6 GB) | laptop | replies are plainer; nothing fails | optional |
-| Qari (4.4 GB) | laptop | not available; the phone reads short text itself | optional |
-| long memory | laptop | the phone keeps a rolling 30-day window locally and says the longer history needs the laptop | degraded, not failed |
-| training | laptop | never on the phone, except the small per-user adapter, weekly, while charging | optional |
+| component                                         | runs on                          | when the other side is absent                                                                                                        | phone floor          |
+| ------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
+| judge (176 KB)                                    | phone                            | -                                                                                                                                    | **required**         |
+| deterministic tools                               | phone                            | -                                                                                                                                    | **required**         |
+| screen reader (rules over the accessibility tree) | phone                            | -                                                                                                                                    | **required**         |
+| ear - TinyASR, 31 MB                              | phone                            | -                                                                                                                                    | **required**         |
+| eye - waraqa, 82 MB                               | phone                            | the laptop could run a bigger reader, but the eye must work with the lid shut and it is the thing that fires hundreds of times a day | **required**         |
+| tool-call writer (0.6B, ~400 MB)                  | phone                            | -                                                                                                                                    | **required**         |
+| Arabic writer (Qwen3.5-2B, 1280.8 MB)             | **both** - the phone runs it too | nothing is missing; the laptop is only faster                                                                                        | **required**         |
+| Lahgtna (3.6 GB)                                  | laptop                           | replies are plainer; nothing fails                                                                                                   | optional             |
+| Qari (4.4 GB)                                     | laptop                           | not available; the phone reads short text itself                                                                                     | optional             |
+| long memory                                       | laptop                           | the phone keeps a rolling 30-day window locally and says the longer history needs the laptop                                         | degraded, not failed |
+| training                                          | laptop                           | never on the phone, except the small per-user adapter, weekly, while charging                                                        | optional             |
 
 **The phone's floor is about 513 MB of weights**: 176 KB judge + 31 MB ear + 82 MB eye + 400 MB
 short-reply writer. That is the number to hold a phone to, and it is the number that must not grow
@@ -791,10 +791,10 @@ because something on the laptop was easier to move than to keep split.
 
 **The two rules that pull against each other, both honoured:**
 
-1. *The phone must not download heavy work that the laptop could do.* Lahgtna at 3.6 GB for something
+1. _The phone must not download heavy work that the laptop could do._ Lahgtna at 3.6 GB for something
    that runs once per reply is the case: it stays on the laptop, and a phone that never sees a laptop
    simply gets plainer replies rather than a 3.6 GB download.
-2. *The phone must not depend on the laptop for the basics.* waraqa's 82 MB stays on the phone even
+2. _The phone must not depend on the laptop for the basics._ waraqa's 82 MB stays on the phone even
    though the laptop could run a bigger reader, because the eye has to work with the lid shut and it is
    the component that fires on every screen change. Moving it to the laptop would trade a fixed 82 MB
    for a network round trip on the hottest path in the system.
@@ -804,13 +804,13 @@ because something on the laptop was easier to move than to keep split.
 Sending work across the link spends something the phone does not otherwise spend, and it spends two
 things, not one:
 
-| what crosses | size per event | per day at the stated profile | note |
-| --- | --- | --- | --- |
-| text of a turn | ~1-3 KB | ~0.3 MB | noise |
-| a written reply back | ~1-2 KB | ~0.2 MB | noise |
-| **a screenshot** | 200 KB-2 MB | 10 MB-700 MB if the screen is sent on every change | **the one that costs**, and the one to design out: send the accessibility tree (a few KB), not the pixels |
-| a retrieved memory slice | ~2-5 KB | ~0.5 MB | noise |
-| a model update (federated path) | 10-50 MB | per round, not per day | months apart |
+| what crosses                    | size per event | per day at the stated profile                      | note                                                                                                      |
+| ------------------------------- | -------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| text of a turn                  | ~1-3 KB        | ~0.3 MB                                            | noise                                                                                                     |
+| a written reply back            | ~1-2 KB        | ~0.2 MB                                            | noise                                                                                                     |
+| **a screenshot**                | 200 KB-2 MB    | 10 MB-700 MB if the screen is sent on every change | **the one that costs**, and the one to design out: send the accessibility tree (a few KB), not the pixels |
+| a retrieved memory slice        | ~2-5 KB        | ~0.5 MB                                            | noise                                                                                                     |
+| a model update (federated path) | 10-50 MB       | per round, not per day                             | months apart                                                                                              |
 
 And the wire is a **privacy boundary, not just a bandwidth one**: a screenshot leaving the phone is
 the owner's screen going to another machine, even on his own network. So the rule is not "prefer the
@@ -827,12 +827,12 @@ the phone.
 The laptop serves an OpenAI-compatible API and the phone changes one base URL. That is the whole
 mechanism, and it is deliberately the boring one:
 
-| endpoint | carries | served by |
-| --- | --- | --- |
-| `/v1/chat/completions` | Lahgtna and Qari, and the writer on the laptop's faster path | the writer is on both devices, so a missing laptop costs speed and not a capability; Lahgtna and Qari fall back to the phone's own text, then the teacher |
-| `/v1/audio/speech` | voice out | Piper on both; the laptop's runtime (RAWI or equivalent) is the faster path, not the only one |
-| `/v1/audio/transcriptions` | the ear | phone's TinyASR by default; the laptop only for long audio |
-| `/v1/models` | what this side actually has | both, and it is what the client reads before sending work |
+| endpoint                   | carries                                                      | served by                                                                                                                                                 |
+| -------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/v1/chat/completions`     | Lahgtna and Qari, and the writer on the laptop's faster path | the writer is on both devices, so a missing laptop costs speed and not a capability; Lahgtna and Qari fall back to the phone's own text, then the teacher |
+| `/v1/audio/speech`         | voice out                                                    | Piper on both; the laptop's runtime (RAWI or equivalent) is the faster path, not the only one                                                             |
+| `/v1/audio/transcriptions` | the ear                                                      | phone's TinyASR by default; the laptop only for long audio                                                                                                |
+| `/v1/models`               | what this side actually has                                  | both, and it is what the client reads before sending work                                                                                                 |
 
 **Present, the base URL points at the laptop. Absent, it points at the local path.** The phone does not
 have a second code path for local versus remote, and that is what keeps the phone build thin: one
@@ -885,11 +885,11 @@ not be described as one.
 
 What protects it, and what each protection costs:
 
-| protection | what it buys | what it costs |
-| --- | --- | --- |
-| training on **generalised pairs** rather than raw text - form, not content | the adapter carries structure (this kind of request becomes this kind of answer) instead of his sentences | some personal style is lost; the model is a little more generic, which is the opposite of what tier 2 is for |
-| **differential-privacy noise** on the update | a formal bound on what any single contribution can reveal | **the gain.** Noise per parameter scales as C/n for n contributors, so at a hundred contributors the noise swamps a LoRA delta; at thousands it becomes tolerable. "Noising destroys the gain" is still true at small scale, and it is the honest verdict until the fleet is large |
-| **server-side aggregation** over many adapters | no single adapter can be separated out of the sum | needs scale to mean anything, and needs the server to be trusted not to look - which secure aggregation removes, at the cost of an extra round |
+| protection                                                                 | what it buys                                                                                              | what it costs                                                                                                                                                                                                                                                                      |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| training on **generalised pairs** rather than raw text - form, not content | the adapter carries structure (this kind of request becomes this kind of answer) instead of his sentences | some personal style is lost; the model is a little more generic, which is the opposite of what tier 2 is for                                                                                                                                                                       |
+| **differential-privacy noise** on the update                               | a formal bound on what any single contribution can reveal                                                 | **the gain.** Noise per parameter scales as C/n for n contributors, so at a hundred contributors the noise swamps a LoRA delta; at thousands it becomes tolerable. "Noising destroys the gain" is still true at small scale, and it is the honest verdict until the fleet is large |
+| **server-side aggregation** over many adapters                             | no single adapter can be separated out of the sum                                                         | needs scale to mean anything, and needs the server to be trusted not to look - which secure aggregation removes, at the cost of an extra round                                                                                                                                     |
 
 **The version that keeps the quality is the one he named himself: the laptop learns from what it did,
 and the global model learns from the shape of it rather than the content.** Concretely, the laptop
@@ -918,14 +918,14 @@ The condition that ships with it, and it is not optional: **computing the diff i
 delta stage is only a win when the diff costs less than the work it saves, and every stage below is
 written with that comparison. A stage that cannot show the comparison is a loss until it does.
 
-| layer | what stops being processed | diff cost | work saved | pays? |
-| --- | --- | --- | --- | --- |
-| screen / video | frames that did not change. Measured on his own work: **30 frames a minute down to 3** | a perceptual hash plus block hashes of a phone screen, 2-5 ms | 27 frames a minute not processed. At 1-5 ms of rules each that is 27-135 ms a minute; behind a model it is 27 x 0.3-2.0 s | **yes, by 10x on the frame count alone** |
-| audio | silence. The ear runs on speech, gated by a VAD | 0.1-0.5 ms per 20-30 ms frame, about 1-2% of realtime | a mic open two hours with 30% speech: ASR drops from ~185 s to ~55 s of compute a day; the VAD itself costs ~72 s | **modestly.** Net ~60 s a day at the 31 MB ear; a much bigger win if the ear were a large model |
-| image | unchanged blocks. Only changed patches are re-read | block hashing, 1-3 ms | OCR or vision on the changed fraction: a 300 ms read becomes ~30-50 ms when 10% of blocks changed | **yes** |
-| text | unchanged spans. Re-read the span, not the document | a block- or line-level diff, ~5-20 ms on a 60 KB document | prefill for 15k tokens, roughly 0.5-2 s on a laptop CPU | **yes, at the right granularity** - see the note below |
-| memory / context | the replayed history. Send what is new, plus a summary | append-only cursor, ~0 ms | 20 turns of 300 tokens replayed each turn is ~126k prompt tokens; the delta form is ~20k | **yes, and this is where the biggest saving is** |
-| files / assets | the whole file re-uploaded | rolling-checksum diff, 1-5 ms per MB | the full transfer | **yes above a few MB** |
+| layer            | what stops being processed                                                             | diff cost                                                     | work saved                                                                                                                | pays?                                                                                           |
+| ---------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| screen / video   | frames that did not change. Measured on his own work: **30 frames a minute down to 3** | a perceptual hash plus block hashes of a phone screen, 2-5 ms | 27 frames a minute not processed. At 1-5 ms of rules each that is 27-135 ms a minute; behind a model it is 27 x 0.3-2.0 s | **yes, by 10x on the frame count alone**                                                        |
+| audio            | silence. The ear runs on speech, gated by a VAD                                        | 0.1-0.5 ms per 20-30 ms frame, about 1-2% of realtime         | a mic open two hours with 30% speech: ASR drops from ~185 s to ~55 s of compute a day; the VAD itself costs ~72 s         | **modestly.** Net ~60 s a day at the 31 MB ear; a much bigger win if the ear were a large model |
+| image            | unchanged blocks. Only changed patches are re-read                                     | block hashing, 1-3 ms                                         | OCR or vision on the changed fraction: a 300 ms read becomes ~30-50 ms when 10% of blocks changed                         | **yes**                                                                                         |
+| text             | unchanged spans. Re-read the span, not the document                                    | a block- or line-level diff, ~5-20 ms on a 60 KB document     | prefill for 15k tokens, roughly 0.5-2 s on a laptop CPU                                                                   | **yes, at the right granularity** - see the note below                                          |
+| memory / context | the replayed history. Send what is new, plus a summary                                 | append-only cursor, ~0 ms                                     | 20 turns of 300 tokens replayed each turn is ~126k prompt tokens; the delta form is ~20k                                  | **yes, and this is where the biggest saving is**                                                |
+| files / assets   | the whole file re-uploaded                                                             | rolling-checksum diff, 1-5 ms per MB                          | the full transfer                                                                                                         | **yes above a few MB**                                                                          |
 
 ### Where it does not pay, said plainly
 
