@@ -21,6 +21,13 @@ const pollinations: FreeProvider = {
 /* Sizes are message characters, because that is what every ceiling here describes. */
 const sized = (chars: number) =>
   requestSize({ model: 'openai', messages: [{ role: 'user', content: 'x'.repeat(chars) }] });
+/* The same number of characters, in the two scripts the product is used in. The router used to
+   divide characters by four for both, which is the Latin rate: an Arabic request looked cheaper
+   than it is, passed the admission check on the tightest roads, and met the provider's own limit as
+   a refusal. The estimate now reads the per-script prior the pre-flight checks already use. */
+const arabic = (chars: number) =>
+  requestSize({ model: 'openai', messages: [{ role: 'user', content: '\u0645'.repeat(chars) }] });
+
 const gemini: FreeProvider = {
   name: 'gemini',
   baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
@@ -77,4 +84,34 @@ test('the token estimate counts the tools, because the road is handed them', () 
   assert.equal(size.tokens > 1_000, true, 'the tools are part of what the road processes');
   const small: FreeProvider = { ...groq, tokensPerMinute: undefined, tokensPerDay: 100 };
   assert.match(String(requestFit(small, size)), /per day/);
+});
+
+test('the same characters in Arabic are measured dearer than in Latin', () => {
+  const latin = sized(40);
+  const other = arabic(40);
+  assert.equal(latin.chars, other.chars, 'the two bodies are not the same character count');
+  assert.equal(latin.tokens, 10, 'the Latin rate is no longer a quarter');
+  // 40 Arabic characters at the prior of 1.4 characters per token.
+  assert.equal(other.tokens, 29);
+  assert.ok(
+    other.tokens > latin.tokens,
+    `Arabic was measured at ${other.tokens} tokens against Latin at ${latin.tokens}`,
+  );
+});
+
+test('tools are still counted, and still at the Latin rate', () => {
+  const without = requestSize({
+    model: 'openai',
+    messages: [{ role: 'user', content: 'x'.repeat(40) }],
+  });
+  const withTools = requestSize({
+    model: 'openai',
+    messages: [{ role: 'user', content: 'x'.repeat(40) }],
+    tools: [{ type: 'function', function: { name: 'read', description: 'read a file' } }],
+  });
+  assert.ok(withTools.tokens > without.tokens, 'a tools array became invisible to the estimate');
+  assert.ok(
+    withTools.tokens < without.tokens + 40,
+    'the tools were counted as if they were Arabic',
+  );
 });
