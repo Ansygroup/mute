@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { ModelRequestError, type ModelFailure } from '../src/ports/agent.ts';
 import { modelFailure } from '../src/providers/pi/traces.ts';
+import { failureParts } from '../src/server/thread.ts';
 import { describeModelFailure, localRoadFailureText } from '../src/shared/model-quota.ts';
 import { freeTierDefinition } from '../src/server/models.ts';
 
@@ -70,4 +72,30 @@ test('a local-road failure shaped like a provider limit is still the local road'
   );
   assert.equal(card?.kind, 'local_model');
   assert.doesNotMatch(card!.guidance, /Wait a moment/);
+});
+
+/*
+ * The case the review gate asked for: the record's bit, through the real composition, to the card.
+ * Without it the lead is proved by calling it and the matcher by feeding it that lead, and nothing
+ * proves the bit ever produces a card - which is the whole claim of the patch.
+ */
+test('a local-road failure record reaches the card through failureParts', () => {
+  const record: ModelFailure = { kind: 'unknown', localRoad: true };
+  const error = Object.assign(new ModelRequestError('The model request failed: fetch failed'), {
+    failure: record,
+  });
+  const parts = failureParts(error);
+  assert.equal(parts.localRoad, true, 'the road is a field, not only a phrase');
+  assert.match(parts.text, /did not answer/);
+  const card = describeModelFailure(parts.text);
+  assert.equal(card?.kind, 'local_model');
+  assert.match(card!.guidance, /Add a key in Models/);
+});
+
+test('the same failure without the bit produces no local-road card', () => {
+  const error = new ModelRequestError('The model request failed: fetch failed');
+  const parts = failureParts(error);
+  assert.equal(parts.localRoad, false);
+  assert.doesNotMatch(parts.text, /did not answer/);
+  assert.equal(describeModelFailure(parts.text), undefined);
 });
