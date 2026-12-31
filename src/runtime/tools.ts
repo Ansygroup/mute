@@ -1,4 +1,5 @@
 import { isEnterKey } from '../shared/browser-keys.ts';
+import { commitsBrowserStep } from '../shared/browser-commits.ts';
 import type { ApprovalPort } from '../shared/autonomy.ts';
 import { askBeforeDesktopAct, type DesktopAsk } from './desktop-gate.ts';
 import { toolClassifications, type ToolClassification } from '../shared/tool-classification.ts';
@@ -1455,11 +1456,8 @@ const inputRoles = new Set([
   'option',
 ]);
 
-const commits = (step: BrowserAction) =>
-  ['click', 'press', 'drag', 'accept_dialog', 'evaluate', 'select', 'check', 'uncheck'].includes(
-    step.action,
-  ) ||
-  (step.action === 'type' && /[\r\n]/.test(step.text ?? ''));
+/* The one list of committing steps, shared with the risk floor so both layers agree. */
+const commits = (step: BrowserAction) => commitsBrowserStep(step);
 
 const mcpPart = (value: string) =>
   value
