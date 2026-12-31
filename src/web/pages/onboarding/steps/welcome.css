@@ -1,174 +1,245 @@
+/* The first screen, as approved: the ground, the creature in its white disc, the name pill, one
+   glass panel carrying the promise, and the four surfaces Mute is for under it. Every value here
+   is the approved still at 1440 x 900; the sizes that have to move with the window are clamped. */
+
 .ob-welcome {
   display: grid;
-  grid-template-rows: minmax(32px, 1fr) auto minmax(32px, 1fr) auto;
-  justify-items: center;
-  gap: 0;
+  place-items: center;
   max-width: none;
-  padding: 24px 24px 28px;
+  padding: clamp(12px, 3vh, 32px) 24px clamp(16px, 3vh, 32px);
 }
 
-.ob-welcome-content {
-  grid-row: 2;
+.ob-welcome-stack {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 28px;
-  text-align: center;
+  gap: clamp(12px, 1.8vh, 18px);
+  width: min(700px, 100%);
 }
 
-.ob-welcome-wordmark {
+/* ---- the disc: white glass, a violet ring and its glow ------------------ */
+.ob-welcome-disc {
+  display: grid;
+  place-items: center;
+  width: clamp(160px, 26vh, 245px);
+  height: clamp(160px, 26vh, 245px);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 40%,
+    #ffffff 0%,
+    #fdfdff 60%,
+    #f0eef8 86%,
+    #dcd8ee 100%
+  );
+  box-shadow:
+    0 0 0 1.5px rgba(124, 92, 255, 0.9),
+    0 0 22px rgba(124, 92, 255, 0.5),
+    0 0 70px rgba(124, 92, 255, 0.24),
+    inset 0 -12px 26px rgba(86, 68, 150, 0.12);
+}
+
+.ob-welcome-disc img {
+  height: 78%;
+  width: auto;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* ---- the name pill ------------------------------------------------------ */
+.ob-welcome-pill {
+  margin: 0;
+  padding: clamp(7px, 1vh, 10px) clamp(18px, 2vw, 24px);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffffff, #eef0f5);
+  color: #0b0d10;
+  font-size: clamp(15px, 1.9vh, 17px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  box-shadow:
+    0 0 0 1.5px rgba(124, 92, 255, 0.55),
+    0 0 18px rgba(124, 92, 255, 0.26),
+    inset 0 -2px 6px rgba(90, 80, 140, 0.1);
+}
+
+/* ---- the panel ---------------------------------------------------------- */
+.ob-welcome-panel {
+  width: 100%;
+  padding: clamp(20px, 2.8vh, 32px) clamp(22px, 3vw, 38px) clamp(18px, 2.4vh, 28px);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 26px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.095) 0%,
+    rgba(255, 255, 255, 0.055) 46%,
+    rgba(255, 255, 255, 0.04) 100%
+  );
+  backdrop-filter: blur(34px) saturate(150%);
+  box-shadow:
+    0 30px 60px -32px rgba(0, 0, 0, 0.9),
+    0 10px 24px -16px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.3);
+}
+
+.ob-welcome-state {
   display: flex;
   align-items: center;
-  gap: 14px;
-  font-size: 40px;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: -1.8px;
+  gap: 9px;
+  margin: 0;
+  color: #a7aeba;
+  font-size: 13px;
+  letter-spacing: 0.005em;
 }
 
-.ob-welcome-wordmark + .ob-welcome-copy {
-  margin-top: -12px;
+.ob-welcome-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(214, 221, 232, 0.8);
+  box-shadow: 0 0 0 3px rgba(214, 221, 232, 0.1);
 }
 
-.ob-welcome-mark {
-  flex: none;
-  color: var(--foreground);
-}
-
-.ob-welcome-mark > .ob-glyph-mark,
-.ob-welcome-mark > .ob-glyph-orbit {
-  animation-iteration-count: 2;
+.ob-welcome-heading {
+  max-width: 16em;
+  text-wrap: initial;
+  margin: 12px 0 0;
+  color: #f6f7fa;
+  font-size: clamp(25px, 3.6vh, 38px);
+  font-weight: 600;
+  letter-spacing: -0.032em;
+  line-height: 1.14;
 }
 
 .ob-welcome-copy {
-  max-width: 600px;
-  font-size: 24px;
-  font-weight: 400;
-  line-height: 1.43;
-  letter-spacing: -0.45px;
+  max-width: 46ch;
+  margin: 14px 0 0;
+  color: #b9c0cb;
+  font-size: clamp(14px, 1.8vh, 17px);
+  line-height: 1.55;
 }
 
-.ob-welcome-note {
-  grid-row: 4;
-  color: var(--text-secondary);
-  font-size: 13px;
-  line-height: 1.5;
-  text-align: center;
-}
-.ob .ob-welcome-note a.ob-link,
-.ob .ob-welcome-note a.ob-link:hover {
-  color: inherit;
-}
-
-@media (max-width: 600px) {
-  .ob-welcome {
-    padding: 16px 24px 24px;
-  }
-  .ob-welcome-content {
-    gap: 28px;
-  }
-  .ob-welcome-wordmark {
-    gap: 12px;
-    font-size: 36px;
-    letter-spacing: -1.5px;
-  }
-  .ob-welcome-mark {
-    width: 44px;
-    height: 44px;
-  }
-  .ob-welcome-copy {
-    font-size: 20px;
-    letter-spacing: -0.3px;
-  }
-  .ob-welcome-note {
-    max-width: 280px;
-  }
-}
-
-.ob-welcome-points {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+.ob-welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 20px;
-  max-width: 480px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  text-align: left;
+  margin-top: clamp(18px, 2.4vh, 26px);
 }
 
-.ob-welcome-point {
-  display: flex;
-  gap: 12px;
-  animation: ob-welcome-point 420ms var(--ease-travel, ease-out) both;
-  animation-delay: var(--point-delay, 0ms);
-}
-
-.ob-welcome-point > span:last-child {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--text-secondary);
-}
-
-.ob-welcome-point strong {
-  color: var(--foreground);
+.ob-welcome-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #8062ff 0%, #5f3fe0 100%);
+  color: #fff;
   font-size: 15px;
   font-weight: 550;
+  box-shadow:
+    0 0 0 1px rgba(163, 145, 255, 0.5),
+    0 10px 26px -8px rgba(124, 92, 255, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
-.ob-welcome-point-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 20px;
-  height: 22px;
-  color: var(--foreground);
+.ob-welcome-primary:hover {
+  background: linear-gradient(180deg, #8f74ff 0%, #6b4aec 100%);
+}
+
+.ob-welcome-secondary {
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: #cbd2dc;
+  font-size: 15px;
+  font-weight: 450;
+}
+
+.ob-welcome-secondary:hover {
+  color: #fff;
+}
+
+.ob-welcome-caveat {
+  margin: 14px 0 0;
+  color: #8f97a3;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .ob-welcome-usage {
-  max-width: 480px;
-  color: var(--text-secondary);
+  margin: 14px 0 0;
+  color: #8f97a3;
   font-size: 13px;
   line-height: 1.5;
-  animation: ob-welcome-point 420ms var(--ease-travel, ease-out) both;
-  animation-delay: 560ms;
 }
 
-@keyframes ob-welcome-point {
+/* ---- the four surfaces -------------------------------------------------- */
+.ob-welcome-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(10px, 1.2vw, 16px);
+  width: 100%;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ob-welcome-card {
+  padding: clamp(12px, 1.6vh, 16px) clamp(12px, 1.4vw, 18px);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 14px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.075) 0%,
+    rgba(255, 255, 255, 0.03) 100%
+  );
+  backdrop-filter: blur(22px) saturate(140%);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.16);
+  text-align: left;
+  animation: ob-welcome-card 460ms var(--ease-travel, ease-out) both;
+  animation-delay: var(--card-delay, 0ms);
+}
+
+.ob-welcome-card strong {
+  display: block;
+  color: #f2f4f8;
+  font-size: clamp(13px, 1.7vh, 15px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.ob-welcome-card span {
+  display: block;
+  margin-top: 5px;
+  color: #98a1ad;
+  font-size: clamp(11.5px, 1.45vh, 12.5px);
+  line-height: 1.4;
+}
+
+.ob-welcome-note {
+  margin: 2px 0 0;
+  color: #6f7883;
+  font-size: 12.5px;
+  text-align: center;
+}
+
+@keyframes ob-welcome-card {
   from {
     opacity: 0;
     transform: translateY(8px);
   }
 }
 
+@media (max-width: 720px) {
+  .ob-welcome-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .ob-welcome-point,
-  .ob-welcome-usage {
+  .ob-welcome-card {
     animation: none;
   }
-}
-
-@media (max-width: 600px) {
-  .ob-welcome-points {
-    gap: 16px;
-  }
-  .ob-welcome-point > span:last-child {
-    font-size: 13px;
-  }
-}
-
-/* One quiet line under the promise, for a machine that cannot start the workspace yet. Same voice
-   as the point it belongs to: no colour, no button, nothing to dismiss. */
-.ob-welcome-caveat {
-  display: block;
-  margin-top: 2px;
-  color: var(--muted-foreground);
-}
-
-/* The two rules are additions to the same file and neither displaces the other: the caveat is a
-   line of text under the promise, the button's height is a touch target. Both stay. */
-.ob-welcome .button {
-  min-height: 44px;
 }

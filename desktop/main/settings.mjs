@@ -20,9 +20,16 @@ export function setupResource(value) {
       !url.username &&
       !url.password &&
       !url.port &&
-      ['/index.html', '/setup.js', '/setup.css', '/styles.css', '/Geist-Variable.woff2'].includes(
-        url.pathname,
-      )
+      [
+        '/index.html',
+        '/setup.js',
+        '/setup.css',
+        '/styles.css',
+        '/Geist-Variable.woff2',
+        // The approved first screen's own artwork: the doodle ground and the creature.
+        '/mute/ground.png',
+        '/mute/idle.png',
+      ].includes(url.pathname)
     )
       return url.pathname.slice(1);
   } catch {}

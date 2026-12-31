@@ -123,31 +123,30 @@ function OnboardingSetup() {
       <OnboardingFrame
         step="welcome"
         footer={
-          <div className="setup-entry-actions">
-            <button
-              className="server-entry"
-              type="button"
-              disabled={busy || !desktop}
-              onClick={() => void run(() => desktop!.closeConnectionSettings())}
-            >
-              Back to Mute
-            </button>
-            <button
-              className="server-entry"
-              type="button"
-              disabled={busy || !desktop}
-              onClick={() => void run(() => desktop!.openConnectionSettings())}
-            >
-              {parameters.get('remote') === 'true' ? 'Change server' : 'Connect to a server'}
-            </button>
-          </div>
+          parameters.get('remote') === 'true' ? (
+            <div className="setup-entry-actions">
+              <button
+                className="server-entry"
+                type="button"
+                disabled={busy || !desktop}
+                onClick={() => void run(() => desktop!.closeConnectionSettings())}
+              >
+                Back to Mute
+              </button>
+            </div>
+          ) : undefined
         }
       >
         <div className="ob-screen" inert={busy || !desktop} aria-busy={busy}>
           <Welcome
             arrived="forward"
             local={parameters.get('remote') !== 'true'}
-            actionLabel="Continue setup"
+            actionLabel="Get started"
+            secondary={{
+              label: parameters.get('remote') === 'true' ? 'Change server' : 'Connect to a server',
+              disabled: busy || !desktop,
+              onClick: () => void run(() => desktop!.openConnectionSettings()),
+            }}
             onNext={() => {
               if (desktop) void run(() => desktop.continueOnboarding());
             }}
@@ -431,26 +430,17 @@ function Startup() {
     return (
       <>
         <div className="titlebar" aria-hidden="true" />
-        <OnboardingFrame
-          step={welcomeStep}
-          footer={
-            <>
-              <button
-                className="server-entry"
-                type="button"
-                onClick={() => void desktop?.openConnectionSettings()}
-              >
-                Connect to a server
-              </button>
-            </>
-          }
-        >
+        <OnboardingFrame step={welcomeStep}>
           <div className="ob-screen" inert={busy && !handingOff} aria-busy={busy || handingOff}>
             <Welcome
               local
               usageShared={usageDestination}
               traces={{ enabled: false, onChange: () => Promise.resolve() }}
               arrived="forward"
+              secondary={{
+                label: 'Connect to a server',
+                onClick: () => void desktop?.openConnectionSettings(),
+              }}
               onBack={() => {}}
               onNext={() =>
                 void run(async () => {
