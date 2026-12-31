@@ -47,6 +47,7 @@ import type { StepProps } from '..';
 import { Rise } from '../../../components/motion';
 import { Bubble, Footer, Messages, useReveal, type RevealStep } from '../motion';
 import {
+  brainOpeningLine,
   freeEndpointStepNote,
   keyChoice,
   modelStepContinue,
@@ -625,6 +626,9 @@ function Card({
 export function Brain({ arrived, onNext, onBack, onSkip }: StepProps) {
   const { revealed, typing, done, skip } = useReveal(sequence, { enabled: arrived === 'forward' });
   const c = useConnect();
+  // While Mute is setting up its own model there is no key to ask for; the line says what is
+  // happening instead. Every other state keeps the key line.
+  const settingUp = brainOpeningLine(c.data?.localModel);
   const [picked, setPicked] = useState<ModelProvider>();
   const [expanded, setExpanded] = useState(false);
   const [search, setSearch] = useState('');
@@ -762,7 +766,7 @@ export function Brain({ arrived, onNext, onBack, onSkip }: StepProps) {
         revealed={revealed}
         typing={typing}
         className="ob-brain-messages"
-        items={[<Bubble>I need a key to answer. {keyChoice.hint}</Bubble>]}
+        items={[<Bubble>{settingUp ?? <>I need a key to answer. {keyChoice.hint}</>}</Bubble>]}
       />
       <Rise show={revealed >= 2} className="ob-brain-content">
         {!c.data && c.models.error ? (
