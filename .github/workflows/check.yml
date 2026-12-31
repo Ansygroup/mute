@@ -359,8 +359,14 @@ jobs:
   #
   # It is deliberately NOT in the `check` aggregate's needs yet. On main the suite is red - 312 of
   # 617 on 2026-12-30, from four causes rather than 312 problems - and a required red job would hold
-  # every pull request until all four are fixed. It becomes required the day it is green; until then
-  # this job is the record that the directory runs at all.
+  # every pull request until all four are fixed. Until then this job is the record that the directory
+  # runs at all, and its colour is read by name in every merge report rather than trusted to a badge.
+  #
+  # The trigger to make it required is an event, not a condition: the pull request that lands the
+  # fourth of those four causes adds `check-desktop` to `check`'s needs, its env entry and the judge
+  # loop in the same change. If it is green then, the aggregate entry goes in with it; if it is
+  # somehow still red, the four were not the whole story and the hole stays open knowingly instead
+  # of by drift.
   check-desktop:
     needs: [scope, fast]
     if: needs.scope.outputs.code == 'true'
