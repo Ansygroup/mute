@@ -32,6 +32,17 @@ REPS = 3
 
 
 def machine_facts():
+    """Same definition the server serves at /v1/profile - imported, not copied."""
+    sys.path.insert(0, HERE)
+    try:
+        from hwprofile import hardware_profile
+        return hardware_profile()
+    except Exception:
+        pass
+    return _machine_facts_fallback()
+
+
+def _machine_facts_fallback():
     mem_kb = 0
     with open("/proc/meminfo") as f:
         for line in f:
@@ -220,21 +231,22 @@ def main():
     a = ap.parse_args()
 
     facts = machine_facts()
-    print("## machine")
-    print("```")
-    for k, v in facts.items():
-        print("%-12s %s" % (k, v))
+    print("## hardware profile (the chameleon's input)")
+    print("```json")
+    print(json.dumps(facts, indent=1, ensure_ascii=False))
     print("```")
 
+    cores = facts.get("cores") or facts.get("nproc")
+    mem_gb = facts.get("mem_total_gb") or 0
     ok = True
-    if facts["nproc"] < a.min_cores:
+    if cores < a.min_cores:
         print("::error::this runner has %d cores, the benchmark claims at least "
               "%d. A thread-count comparison is meaningless below that."
-              % (facts["nproc"], a.min_cores))
+              % (cores, a.min_cores))
         ok = False
-    if facts["mem_total_gb"] < a.min_ram_gb:
+    if mem_gb < a.min_ram_gb:
         print("::error::this runner has %.1f GB RAM, the benchmark claims at "
-              "least %.1f GB." % (facts["mem_total_gb"], a.min_ram_gb))
+              "least %.1f GB." % (mem_gb, a.min_ram_gb))
         ok = False
     if not ok:
         return 2

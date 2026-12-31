@@ -39,6 +39,9 @@ import urllib.request
 import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from hwprofile import hardware_profile  # one definition, shared with bench/
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_WARAQA_BIN = os.path.join(
     HERE, "waraqa-v0.1.1-x86_64-unknown-linux-gnu", "waraqa")
@@ -489,6 +492,11 @@ class Handler(BaseHTTPRequestHandler):
                                          "models": len(inventory()),
                                          "filler_ready": bool(_TTS.get("filler_pcm")),
                                          "filler_seconds": _TTS.get("filler_seconds")}),
+                       elapsed_ms=(time.time() - t0) * 1000)
+            return
+        if route == "/v1/profile":
+            # The chameleon's input. Same shape the bench prints, one definition.
+            self._send(200, _json_bytes(hardware_profile()),
                        elapsed_ms=(time.time() - t0) * 1000)
             return
         if route == "/v1/audio/filler":

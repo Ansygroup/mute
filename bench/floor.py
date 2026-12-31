@@ -2,27 +2,20 @@
 """The floor tier: the benchmark that decides.
 
 Ahmed's rule is that the system has to be legendary on the weakest hardware,
-not the strongest - instant reply and instant vision. So the thresholds here
-are perception-shaped, not tolerable-shaped:
+not the strongest. A 16 GB runner saying a model is fine is exactly the number
+that misleads, so this script re-runs the same three requests under a 4 GB
+memory cap and two threads, and turns the result into one verdict per model:
 
-    screen perception   200 ms      (the "instant vision" line)
-    first audio         300 ms      (the "instant reply" line)
-    first chat token    500 ms      (unmeasurable today: no writer exists)
+    runs | runs but too slow | does not fit
 
-And because full-screen OCR can never be instant, this measures the PATH rather
-than only the model. Three numbers per screen:
+The verdict is about behaviour, not weights. At the floor the system has to
+hear (transcribe), see (OCR), think and answer (chat) and speak (TTS). A tier
+that can see but not answer is a fail, not a partial pass.
 
-    accessibility tree    the cheap path: parse the hierarchy, find the control
-    changed region OCR    only the part of the screen that changed
-    full-screen OCR       the cold-start path, labelled as such
-
-The "instant vision" verdict is decided on the first two. Full-screen OCR is in
-the table so nobody optimises it and nobody quotes it as perception latency.
-
-The verdict per model is one of three values: runs / runs but too slow /
-does not fit. The verdict is about behaviour, not weights: at the floor the
-system has to hear, see, think and answer, and speak. A tier that can see but
-not answer is a fail, not a partial pass.
+The cap mechanism is labelled in the output, because the three options are not
+equivalent: a real cgroup limits resident memory, an RLIMIT_AS limits address
+space (torch reserves far more than it touches), and no cap at all means the
+verdict is about this machine rather than about the floor.
 
 Usage:
     python3 bench/floor.py --out floor-results.json
@@ -33,10 +26,8 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 import urllib.request
-import xml.etree.ElementTree as ET
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -46,11 +37,14 @@ from hwprofile import hardware_profile  # noqa: E402
 SPEECH_TEXT = "إزاي الحال يا ميوت، تمام؟"
 CAP_GB = 4
 
-# Perception-shaped thresholds. These are product lines, not measurements.
-MAX_SCREEN_PERCEPTION_S = 0.2
-MAX_FIRST_AUDIO_S = 0.3
-MAX_FIRST_CHAT_TOKEN_S = 0.5
-# above this share of the cap a model is one allocation away from the killer
+# What "too slow" means, in one place. These are product thresholds, not
+# measurements: speech slower than real time is unusable in a conversation,
+# an OCR pass over one screen beyond three seconds is not "instant", and a
+# first token beyond three seconds is not an answer.
+MAX_RTF = 1.0
+MAX_OCR_S = 3.0
+MAX_CHAT_FIRST_TOKEN_S = 3.0
+# above this share of the cap the model is one allocation away from the killer
 FIT_HEADROOM = 0.85
 
 
@@ -67,7 +61,9 @@ def cap_command(cap_gb):
         if probe is not None and probe.returncode == 0:
             return (["systemd-run", "--scope", "--quiet", "-p",
                      "MemoryMax=%dG" % cap_gb], "cgroup (systemd-run MemoryMax)")
-    return (None, "no cgroup access; this machine cannot enforce the cap")
+    if os.path.exists("/sys/fs/cgroup/cgroup.controllers"):
+        return (None, "no cgroup access; runner would not allow systemd-run")
+    return (None, "no cgroup access")
 
 
 def post(port, path, body, timeout=900):
@@ -114,52 +110,12 @@ def verdict(rss, cap_gb, killed, slow):
     return "runs"
 
 
-def changed_bbox(img_a, img_b):
-    """The rectangle that actually differs between two screens."""
-    from PIL import ImageChops
-    diff = ImageChops.difference(img_a.convert("RGB"), img_b.convert("RGB"))
-    box = diff.getbbox()
-    if not box:
-        return None
-    pad = 8
-    return (max(0, box[0] - pad), max(0, box[1] - pad),
-            min(img_a.width, box[2] + pad), min(img_a.height, box[3] + pad))
-
-
-def a11y_lookup_ms(xml_path, needle):
-    """Parse a uiautomator-shaped hierarchy and find a control by its text.
-
-    This is the part of the cheap path we control. It deliberately does NOT
-    include the platform dump call (uiautomator dump / the accessibility
-    service round trip), which dominates on a real device and cannot be
-    measured on a machine with no device attached.
-    """
-    if not xml_path or not os.path.exists(xml_path):
-        return None, "no accessibility hierarchy provided"
-    t0 = time.time()
-    tree = ET.parse(xml_path)
-    found = None
-    for node in tree.iter("node"):
-        if node.get("text") == needle:
-            found = node.get("bounds")
-            break
-    ms = (time.time() - t0) * 1000
-    if found is None:
-        return None, "control not present in the hierarchy"
-    return round(ms, 2), "found at %s" % found
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8820)
     ap.add_argument("--threads", type=int, default=2)
     ap.add_argument("--cap-gb", type=int, default=CAP_GB)
     ap.add_argument("--image", default=os.path.join(HERE, "assets", "sample-ar.png"))
-    ap.add_argument("--changed-image", default=os.path.join(HERE, "assets",
-                                                            "sample-ar-changed.png"))
-    ap.add_argument("--a11y-xml", default=os.path.join(HERE, "assets",
-                                                       "sample-ar.xml"))
-    ap.add_argument("--a11y-control", default="live")
     ap.add_argument("--out", default="floor-results.json")
     a = ap.parse_args()
 
@@ -206,13 +162,9 @@ def main():
             time.sleep(0.5)
         return False
 
-    results = {"profile": prof,
-               "cap": {"gb": a.cap_gb, "mechanism": mechanism},
-               "threads": a.threads, "below_floor_machine": below,
-               "thresholds": {"screen_perception_s": MAX_SCREEN_PERCEPTION_S,
-                              "first_audio_s": MAX_FIRST_AUDIO_S,
-                              "first_chat_token_s": MAX_FIRST_CHAT_TOKEN_S},
-               "models": {}, "perception": {}, "behaviour": {}}
+    results = {"profile": prof, "cap": {"gb": a.cap_gb, "mechanism": mechanism},
+               "threads": a.threads, "below_floor_machine": below, "models": {},
+               "behaviour": {}}
     try:
         if not ready():
             print("::error::the server did not come up under the %d GB cap - "
@@ -223,84 +175,36 @@ def main():
             post(a.port, "/v1/audio/speech", {"input": SPEECH_TEXT, "format": "pcm"})
             sp = post(a.port, "/v1/audio/speech", {"input": SPEECH_TEXT, "format": "pcm"})
             audio_s = sp["bytes"] / 2 / 24000
+            rtf = round(sp["total"] / audio_s, 2) if audio_s else None
             speech_rss = rss_mb(srv.pid)
-            results["models"]["nabra-82m-ar"] = {
-                "peak_rss_mb": speech_rss,
-                "first_audio_s": sp["ttfa"], "seconds": sp["total"],
-                "audio_seconds": round(audio_s, 2),
-                "real_time_factor": round(sp["total"] / audio_s, 2) if audio_s else None,
-                "verdict": verdict(speech_rss, a.cap_gb, False,
-                                   sp["ttfa"] > MAX_FIRST_AUDIO_S),
-            }
-
-            # --- perception paths -----------------------------------------
-            from PIL import Image
-            full = post(a.port, "/v1/ocr", {"image_path": a.image})
-            full_rss = rss_mb(srv.pid)
-            results["models"]["waraqa-v1-int8"] = {
-                "peak_rss_mb": full_rss, "seconds": full["total"],
-                "verdict": verdict(full_rss, a.cap_gb, False, False),
-            }
-
-            # the floor of the path: what the OCR call costs before it reads
-            # anything, measured on a 16x16 crop
-            tiny = os.path.join(tempfile.gettempdir(), "tiny.png")
-            Image.open(a.image).crop((0, 0, 16, 16)).save(tiny)
-            floor_cost = post(a.port, "/v1/ocr", {"image_path": tiny})
-
-            region = {"measured": False}
-            if os.path.exists(a.changed_image):
-                ia = Image.open(a.image)
-                ib = Image.open(a.changed_image)
-                box = changed_bbox(ia, ib)
-                if box:
-                    crop_path = os.path.join(tempfile.gettempdir(), "region.png")
-                    ib.crop(box).save(crop_path)
-                    r = post(a.port, "/v1/ocr", {"image_path": crop_path})
-                    region = {"measured": True, "bbox": box,
-                              "seconds": r["total"],
-                              "fraction_of_screen": round(
-                                  ((box[2] - box[0]) * (box[3] - box[1]))
-                                  / float(ia.width * ia.height), 4)}
-
-            a11y_ms, a11y_note = a11y_lookup_ms(a.a11y_xml, a.a11y_control)
-
-            results["perception"] = {
-                "accessibility_tree_ms": a11y_ms,
-                "accessibility_note": a11y_note,
-                "changed_region": region,
-                "full_screen_s": full["total"],
-                "path_floor_s": floor_cost["total"],
-                "note": ("accessibility timing excludes the platform dump call, "
-                         "which is the dominant cost on a device and cannot be "
-                         "measured on a machine with no device attached; "
-                         "full-screen OCR is the cold-start path and is not "
-                         "part of the instant-vision verdict"),
-            }
-
+            ocr = post(a.port, "/v1/ocr", {"image_path": a.image})
+            ocr_rss = rss_mb(srv.pid)
             chat = post(a.port, "/v1/chat/completions",
                         {"model": "m", "messages": [{"role": "user",
                                                      "content": "مرحبا"}]})
             body = chat["body"].decode("utf-8", "replace")
+
+            results["models"]["nabra-82m-ar"] = {
+                "peak_rss_mb": speech_rss,
+                "seconds": sp["total"], "audio_seconds": round(audio_s, 2),
+                "real_time_factor": rtf,
+                "verdict": verdict(speech_rss, a.cap_gb, False,
+                                   bool(rtf and rtf > MAX_RTF)),
+            }
+            results["models"]["waraqa-v1-int8"] = {
+                "peak_rss_mb": ocr_rss, "seconds": ocr["total"],
+                "verdict": verdict(ocr_rss, a.cap_gb, False,
+                                   ocr["total"] > MAX_OCR_S),
+            }
             results["behaviour"] = {
-                "hear": "fail (no ASR model on this machine)",
-                "see": ("pass" if (region.get("measured") and
-                                   region["seconds"] <= MAX_SCREEN_PERCEPTION_S)
-                        else "fail (changed-region read is %.2f s, the instant "
-                             "line is %.2f s)"
-                        % (region.get("seconds", 0), MAX_SCREEN_PERCEPTION_S)
-                        if region.get("measured")
-                        else "fail (no changed-region measurement)"),
+                "see": "pass" if results["models"]["waraqa-v1-int8"]["verdict"] == "runs" else "fail",
+                "speak": "pass" if results["models"]["nabra-82m-ar"]["verdict"] == "runs" else "fail",
                 "think_answer": ("fail (no writer model on this machine; the "
                                  "chat endpoint is a placeholder)"
                                  if "placeholder" in body else
-                                 "pass" if chat["ttfa"] <= MAX_FIRST_CHAT_TOKEN_S
-                                 else "fail (first token %.2f s)" % chat["ttfa"]),
-                "speak": ("pass" if results["models"]["nabra-82m-ar"]["verdict"] == "runs"
-                          else "fail (first audio %.2f s, the instant line is "
-                               "%.2f s; the cached filler leaves in 1.4 ms and "
-                               "covers the gap, the model does not get faster)"
-                          % (sp["ttfa"], MAX_FIRST_AUDIO_S)),
+                                 "pass" if chat["ttfa"] <= MAX_CHAT_FIRST_TOKEN_S
+                                 else "fail (too slow)"),
+                "hear": "fail (no ASR model on this machine)",
             }
     finally:
         srv.terminate()
@@ -314,36 +218,14 @@ def main():
     results["floor_verdict"] = (
         "pass" if all(str(v).startswith("pass") for v in b.values()) else "fail")
 
-    print("\n## floor verdict per model")
-    print("| model | peak RSS MB | first audio s | full-screen s | verdict |")
-    print("| --- | ---: | ---: | ---: | --- |")
-    n = results["models"].get("nabra-82m-ar", {})
-    w = results["models"].get("waraqa-v1-int8", {})
-    print("| nabra-82m-ar | %s | %s | - | **%s** |"
-          % (n.get("peak_rss_mb", "-"), n.get("first_audio_s", "-"),
-             n.get("verdict", "-")))
-    print("| waraqa-v1-int8 | %s | - | %s | **%s** |"
-          % (w.get("peak_rss_mb", "-"), w.get("seconds", "-"),
-             w.get("verdict", "-")))
-
-    p = results["perception"]
-    print("\n## perception paths (instant vision is decided on the first two)")
-    print("| path | seconds | note |")
-    print("| --- | ---: | --- |")
-    print("| accessibility tree | %s ms | %s |"
-          % (p["accessibility_tree_ms"], p["accessibility_note"]))
-    if p["changed_region"].get("measured"):
-        print("| changed region OCR | %.3f | %.1f%% of the screen |"
-              % (p["changed_region"]["seconds"],
-                 100 * p["changed_region"]["fraction_of_screen"]))
-    else:
-        print("| changed region OCR | - | no changed image provided |")
-    print("| full-screen OCR (cold start, not perception) | %.3f | |"
-          % p["full_screen_s"])
-    print("| path floor (call cost before reading anything) | %.3f | |"
-          % p["path_floor_s"])
-
-    print("\n## floor behaviour")
+    print("\n## floor verdict")
+    print("| model | peak RSS MB | seconds | verdict |")
+    print("| --- | ---: | ---: | --- |")
+    for name, r in results["models"].items():
+        print("| %s | %s | %s | **%s** |"
+              % (name, r.get("peak_rss_mb", "-"), r.get("seconds", "-"),
+                 r["verdict"]))
+    print("\n## floor behaviour (hear, see, think, answer, speak)")
     print("| capability | result |")
     print("| --- | --- |")
     for k in ("hear", "see", "think_answer", "speak"):

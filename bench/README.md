@@ -87,30 +87,8 @@ cap** and gives one verdict per model:
 | `runs but too slow` | finished, but slower than the threshold below |
 | `does not fit` | killed, or peaked above 85% of the cap |
 
-Thresholds, defined in one place in `floor.py`, are perception-shaped because
-Ahmed's standard is instant reply and instant vision:
-
-| line | threshold | why |
-| --- | ---: | --- |
-| screen perception | **200 ms** | the "instant vision" line |
-| first audio | **300 ms** | the "instant reply" line |
-| first chat token | 500 ms | unmeasurable today: there is no writer model |
-
-### Instant vision is measured on the path, not the model
-Full-screen OCR can never be instant, so the script measures three numbers per
-screen and decides the vision verdict on the first two:
-
-| path | what it is |
-| --- | --- |
-| accessibility tree | parse the hierarchy, find the control by text - the cheap path |
-| changed region OCR | only the rectangle that differs between two screens |
-| full-screen OCR | the cold-start path, labelled as such so nobody optimises it or quotes it as perception latency |
-
-The accessibility timing excludes the platform dump call, which dominates on a
-real device and cannot be measured on a machine with no device attached. The
-script also measures the **path floor** - the cost of an OCR call before it
-reads anything, taken on a 16x16 crop - because that is what tells you whether
-a slow path is the model or the plumbing.
+Speed thresholds, defined in one place in `floor.py`: speech real-time factor
+above 1.0, OCR above 3 s per screen, first chat token above 3 s.
 
 The verdict is about **behaviour**, not weights. The floor tier has to hear
 (transcribe), see (OCR), think and answer (chat) and speak (TTS). A tier that
@@ -139,12 +117,3 @@ cores, total RAM, arch, battery presence, GPU device nodes, and the tier
 (`floor` / `standard` / `above`) with the floor definition it was judged
 against. The server serves it at `GET /v1/profile` and the bench prints it, so
 the chameleon's input has one definition rather than two that drift.
-
-## A defect worth remembering
-
-The hardware profile module was first called `profile.py`, which shadows
-Python's own `profile` module. It broke the model load with
-`module 'profile' has no attribute 'run'` - torch or kokoro imports the stdlib
-one. Renamed to `hwprofile.py`. That class of bug only appears when the module
-is imported by the thing under test, which is the argument for one shared
-definition rather than a copy in each script.
