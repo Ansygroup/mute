@@ -15,6 +15,7 @@ export const engineSourcePaths = [
   'desktop/main/engine.mjs',
   'desktop/main/feedback.mjs',
   'desktop/main/system-certificates.mjs',
+  'desktop/main/instrumentation.mjs',
   'desktop/runtime/index.mjs',
   'desktop/runtime/assets.mjs',
   'desktop/runtime/database.mjs',

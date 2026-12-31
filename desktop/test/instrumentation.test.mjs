@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createStepper, wrapIpcHandle } from '../instrumentation.mjs';
+import { createStepper, wrapIpcHandle } from '../main/instrumentation.mjs';
 
 const clock = () => Date.now();
 

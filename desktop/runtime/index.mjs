@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { createStepper } from '../instrumentation.mjs';
+import { createStepper } from '../main/instrumentation.mjs';
 import { createHash, randomBytes } from 'node:crypto';
 import { constants, createReadStream, createWriteStream } from 'node:fs';
 import {

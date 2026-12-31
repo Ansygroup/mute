@@ -98,7 +98,7 @@ import {
   startRuntimeWakeMonitor,
   startupErrorDetails,
 } from './lifecycle.mjs';
-import { wrapIpcHandle } from '../instrumentation.mjs';
+import { wrapIpcHandle } from './instrumentation.mjs';
 import { createMacEncryption } from './mac-encryption.mjs';
 import {
   createDesktopUpdater,

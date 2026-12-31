@@ -326,6 +326,18 @@ jobs:
             Write-Host "== $relative, $($log.Length) bytes, every line:"
             Get-Content -Path $log.FullName -ErrorAction SilentlyContinue | Write-Host
           }
+          # What the packaged app actually contains, so the packaging question is answered by a
+          # listing rather than by inference. This exists because a module imported by main.mjs
+          # was not copied into resources/app and nothing in the repo could have shown that.
+          $packaged = Join-Path $env:LOCALAPPDATA 'Programs/Mute/resources/app'
+          if (Test-Path $packaged) {
+            Write-Host "== resources/app listing under $packaged"
+            Get-ChildItem -Path $packaged -Recurse -File | ForEach-Object {
+              Write-Host $_.FullName.Substring($packaged.Length)
+            }
+          } else {
+            Write-Host "== no resources/app under $env:LOCALAPPDATA/Programs/Mute"
+          }
 
       # The open phase writes its own folder and no step published it, so on a tag or a pull request
       # the proof that chat opened - the marker, the timings and the screenshot - lived only in the
