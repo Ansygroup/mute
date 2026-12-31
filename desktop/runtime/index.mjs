@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { createStepper } from '../instrumentation.mjs';
 import { createHash, randomBytes } from 'node:crypto';
 import { constants, createReadStream, createWriteStream } from 'node:fs';
 import {
@@ -548,12 +549,21 @@ async function prepare(options, onComputerStart, progress = {}) {
   if (!options.preserveRuntimeCache) await removeUnmountedRuntimes(assets).catch(() => {});
   await waitFor(() => runDocker(['info', '--format', '{{.ServerVersion}}']), { signal });
   const prepareImage = async (name) => {
+    /*
+     * The same per-name bracket as `loadImage` in the shared region, on the platform that loads the
+     * image through lima. Windows has its own below, in windows.mjs.
+     */
+    const step = createStepper(options.mark);
+    step(`prepareImage.${name}`, 'begin');
     const item = validImage(manifest.images.find((image) => image.name === name));
     let installed = '';
     try {
       installed = await runDocker(['image', 'inspect', '--format', '{{.Id}}', item.reference]);
     } catch {}
-    if (installed === item.id) return;
+    if (installed === item.id) {
+      step(`prepareImage.${name}`, 'cached');
+      return;
+    }
     await runtimeAssets.ready(item.file);
     if ((await fileHash(join(assets, item.file))) !== item.sha256)
       throw new Error('A Mute computer image is damaged. Reinstall this build.');
@@ -571,6 +581,7 @@ async function prepare(options, onComputerStart, progress = {}) {
     );
     if ((await runDocker(['image', 'inspect', '--format', '{{.Id}}', item.reference])) !== item.id)
       throw new Error('The loaded Mute image does not match its manifest.');
+    step(`prepareImage.${name}`, 'end');
   };
   return finishRuntime({
     dataRoot,
@@ -943,20 +954,85 @@ export async function finishRuntime({
   runDocker,
   runGuest,
   signal,
-  status,
+  status: reportStatus,
   prepareImage,
   database,
   onMoved,
   runtimeReady,
+  mark,
   memoryBytes = totalmem(),
   swap = false,
 }) {
   const lowMemory = memoryBytes <= 8 * 1024 ** 3;
   const budget = workspaceBudget(memoryBytes);
+  /*
+   * The region this instruments is the one between `Local runtime prepared.` and the browser step,
+   * which on the 31 December run held 55.4 seconds of blocks with no line of any kind in it. Every
+   * mark below is written before the call it names, so a call that never returns leaves a `begin`
+   * with no `end` and names itself.
+   */
+  const step = createStepper(mark);
+  /*
+   * The app's own sentence, marked where the callback runs rather than where the line reached the
+   * disk: the far edge of the gap has to be timestamped by the callback, or the gap is measured
+   * against the instrument's own lag.
+   */
+  const status = (phase, message, stage) => {
+    step('status', 'entry', `stage=${stage ?? 'none'} message=${JSON.stringify(message)}`);
+    reportStatus(phase, message, stage);
+  };
+  /*
+   * The heartbeat, and it comes before the marks because it decides what they mean.
+   *
+   * A call that holds the loop and a loop with nothing to run on look identical in marks that only
+   * wrap calls: both leave one long `ms=` on a single edge. The beat separates them. A loop that is
+   * free keeps landing its beat on time while an await takes a minute, and the delay is I/O - 2.76 GB
+   * of image going through the threadpool in this process, which is fixed by moving the work off the
+   * main process. A beat that arrives late by the length of the block says the loop was held, and
+   * then the mark with a `begin` and no `end` names the call.
+   *
+   * `late` is measured against the expected next beat, so a block of 26 seconds reads as a single
+   * beat with `late≈26000` and not as a lost interval; `maxLate` in the summary line is the number
+   * to read first.
+   */
+  const beatEvery = 1000;
+  let beats = 0;
+  let maxLate = 0;
+  let expectedBeat = 0;
+  let heartbeat;
+  const startHeartbeat = () => {
+    expectedBeat = Date.now() + beatEvery;
+    heartbeat = setInterval(() => {
+      const now = Date.now();
+      const late = Math.max(0, now - expectedBeat);
+      maxLate = Math.max(maxLate, late);
+      expectedBeat = now + beatEvery;
+      beats += 1;
+      step('heartbeat', 'beat', `n=${beats} late=${late}`);
+    }, beatEvery);
+    heartbeat.unref?.();
+  };
+  const stopHeartbeat = () => {
+    if (!heartbeat) return;
+    clearInterval(heartbeat);
+    heartbeat = undefined;
+    step('heartbeat', 'summary', `beats=${beats} maxLate=${maxLate}`);
+  };
   status('starting', 'Preparing secure storage and tools…', 'storage');
   const images = {};
   const loadImage = (name) => {
+    /*
+     * The per-name mark comes first because this is the only thing in the region that can block the
+     * loop rather than wait on it: the awaits around it are docker children, and waiting on a child
+     * cannot produce a gap. If a `begin` here has no `end` and the blocks sit inside it, the reader
+     * is the image load.
+     */
+    step(`image.${name}`, 'begin');
     images[name] = Promise.resolve().then(() => prepareImage?.(name));
+    images[name].then(
+      () => step(`image.${name}`, 'end'),
+      () => step(`image.${name}`, 'error'),
+    );
     images[name].catch(() => {});
   };
   const moving = database?.pendingMove === true;
@@ -1064,7 +1140,10 @@ exec "$docker" "$@"
   signal?.throwIfAborted();
   const startContainers = async () => {
     status('starting', 'Preparing your workspace…', 'workspace');
+    step('images.workspace', 'begin');
     await images.workspace;
+    step('images.workspace', 'end');
+    step('container.workspace', 'begin');
     await replaceContainer(
       runDocker,
       names.workspace,
@@ -1095,8 +1174,12 @@ exec "$docker" "$@"
       ],
       { command: ['infinity'] },
     );
+    step('container.workspace', 'end');
     status('starting', 'Preparing your browser…', 'browser');
+    step('images.browser', 'begin');
     await images.browser;
+    step('images.browser', 'end');
+    step('container.browser', 'begin');
     await replaceContainer(runDocker, names.browser, image('browser'), [
       '--restart',
       'unless-stopped',
@@ -1124,6 +1207,8 @@ exec "$docker" "$@"
       '--volume',
       `${volumes.browser}:/data`,
     ]);
+    step('container.browser', 'end');
+    step('waitForContainers', 'begin');
     await waitFor(
       async () => {
         for (const [name, label] of [
@@ -1144,6 +1229,7 @@ exec "$docker" "$@"
       },
       { signal },
     );
+    step('waitForContainers', 'end');
   };
   // The two container images are 2.76 GB of the 3.01 GB pack, and chat needs none of them: the
   // database is already running. They arrive behind the window, and until they do the computer
@@ -1151,9 +1237,13 @@ exec "$docker" "$@"
   // src/server/computer-readiness.ts). A real failure here is still a failure, and the caller
   // reports it as one.
   const computerReady = (async () => {
+    startHeartbeat();
     try {
+      step('startContainers', 'begin');
       await startContainers();
+      step('startContainers', 'end');
     } catch (error) {
+      step('startContainers', 'error');
       if (error.code !== 'MUTE_CONTAINER_STOPPED') throw error;
       status('starting', 'Repairing your private computer…', 'workspace');
       await runDocker(['rm', '--force', names.workspace, names.browser]);
@@ -1165,10 +1255,17 @@ exec "$docker" "$@"
       if (damaged.size) await runDocker(['image', 'rm', '--force', ...damaged]);
       loadImage('workspace');
       loadImage('browser');
+      step('startContainers', 'begin');
       await startContainers();
+      step('startContainers', 'end');
     }
+    step('runtimeReady', 'begin');
     await runtimeReady;
+    step('runtimeReady', 'end');
+    step('removeStaleImages', 'begin');
     await removeStaleImages(runDocker, runGuest, manifest).catch(() => {});
+    step('removeStaleImages', 'end');
+    stopHeartbeat();
     status('ready', 'Your private computer is ready.', 'ready');
   })();
   computerReady.catch(() => {});

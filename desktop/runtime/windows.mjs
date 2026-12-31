@@ -18,6 +18,7 @@ import { basename, isAbsolute, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip } from 'node:zlib';
 import { assetHash, downloadVerified } from './assets.mjs';
+import { createStepper } from '../instrumentation.mjs';
 import { computerNames, execute, finishRuntime } from './index.mjs';
 import { startupWslCode } from '../../src/shared/startup-feedback-facts.mjs';
 import { WINDOWS_INSTALLER_FILE, WINDOWS_RUNTIME_FILE } from '../../src/shared/windows-release.mjs';
@@ -533,14 +534,28 @@ async function prepareWindows(options, onComputerStart, progress) {
       if (stage) progress.step = stage;
       status({ phase, message, stage });
     },
+    /*
+     * The Windows half of the same bracket. The whole of the 125-second gap on the 31 December run
+     * was `await images.workspace`, which is this call, so the mark names the guest image load and
+     * the heartbeat in the shared region says whether the loop was held or only waiting.
+     */
     prepareImage: async (name) => {
-      await guest(['/usr/bin/python3', '/usr/local/lib/nod/windows-guest.py', 'image'], {
-        input: JSON.stringify({ identity: distribution.slice(4), name }),
-        timeout: 600_000,
-      });
+      const step = createStepper(options.mark);
+      step(`prepareImage.${name}`, 'begin');
+      try {
+        await guest(['/usr/bin/python3', '/usr/local/lib/nod/windows-guest.py', 'image'], {
+          input: JSON.stringify({ identity: distribution.slice(4), name }),
+          timeout: 600_000,
+        });
+        step(`prepareImage.${name}`, 'end');
+      } catch (error) {
+        step(`prepareImage.${name}`, 'error');
+        throw error;
+      }
     },
     database: options.database,
     onMoved: options.onMoved,
+    mark: options.mark,
   });
 }
 

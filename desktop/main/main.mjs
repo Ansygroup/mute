@@ -98,6 +98,7 @@ import {
   startRuntimeWakeMonitor,
   startupErrorDetails,
 } from './lifecycle.mjs';
+import { wrapIpcHandle } from '../instrumentation.mjs';
 import { createMacEncryption } from './mac-encryption.mjs';
 import {
   createDesktopUpdater,
@@ -567,6 +568,12 @@ const lifecycle = createDesktopLifecycle({
         pathToFileURL(join(engineRoot, 'desktop', 'runtime', 'index.mjs')).href
       );
       const prepared = await prepareRuntime({
+        /*
+         * The runtime's own region is written through the same synchronous writer as the ready-path
+         * marks, so both land in startup.log in one shape and pair by timestamp: the 125 seconds
+         * between `Local runtime prepared.` and the browser step had no line of any kind in it.
+         */
+        mark: (line) => writeDiagnosticSync(`Ready path step. ${line}`),
         dataRoot: profileRoot,
         resourcesPath: engineRoot,
         preserveRuntimeCache: testInstall,
@@ -4380,6 +4387,13 @@ else {
         window: () => engineWindow,
         icon: join(desktopRoot, 'assets/mute-macos.png'),
       });
+      /*
+       * Input arrival, recorded before anything else can be: the channel name only, never a payload.
+       * The 31 December walk pressed while the main process was blocked and that could only be
+       * inferred from two timestamps in two logs; this makes it a measurement, `arrived` then
+       * `served`, and the gap between them is how long the person waited.
+       */
+      wrapIpcHandle(ipcMain, (line) => writeDiagnosticSync(`Ready path step. ${line}`));
       ipcMain.handle('mute:renderer-ready', (event) => {
         const window = isSetup(event)
           ? setupWindow
