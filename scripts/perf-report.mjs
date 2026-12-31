@@ -16,6 +16,22 @@ const budgets = existsSync(join(root, 'perf-budgets.json'))
   ? JSON.parse(readFileSync(join(root, 'perf-budgets.json'), 'utf8'))
   : {};
 
+// A ceiling without a date cannot be judged: 1,800 MB measured in March and 1,800 MB measured today
+// are different claims, and a number nobody dated is a number nobody can check. Every numeric
+// ceiling names the day it was measured in `measuredAt`; one that has deliberately not been measured
+// yet is listed in `unmeasured`, so it reads as carried rather than as measured.
+const dated = budgets.measuredAt ?? {};
+const carried = new Set(budgets.unmeasured ?? []);
+const undated = Object.entries(budgets)
+  .filter(([key, value]) => typeof value === 'number' && !dated[key] && !carried.has(key))
+  .map(([key]) => key);
+if (undated.length)
+  console.error(
+    `perf-report FAIL: ${undated.join(', ')} has no measuredAt date, so the ceiling cannot be judged`,
+  );
+for (const key of carried)
+  console.log(`budget ${key}: no measured date (carried, not re-measured)`);
+
 const run = (args) => {
   const r = spawnSync(process.execPath, args, { encoding: 'utf8' });
   return { code: r.status, out: (r.stdout + r.stderr).trim() };
@@ -53,6 +69,6 @@ if (process.argv.includes('--web')) {
   console.log(web.out);
 }
 
-const failed = dep.code || lazy.code || bench.code || web.code;
+const failed = dep.code || lazy.code || bench.code || web.code || undated.length > 0;
 console.log(failed ? 'perf-report: FAIL' : 'perf-report: OK');
 process.exit(failed ? 1 : 0);
