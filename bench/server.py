@@ -188,7 +188,7 @@ def _daemon_reaper():
             try:
                 p.stdin.close()
                 p.terminate()
-            except Exception:
+            except Exception:  # nosec B110 - the daemon is already gone; this is the teardown, not a wait
                 pass
             _DAEMON["proc"] = None
             _DAEMON["reason"] = ("daemon stopped after %ds idle; next call "
@@ -240,7 +240,7 @@ def _ocr_file(path, latin_pass, t0):
                CFG["waraqa_cache"], "--threads", "1", "--json", path]
         env = dict(os.environ)
         env["LD_LIBRARY_PATH"] = os.path.dirname(CFG["waraqa_bin"])
-        p = subprocess.run(cmd, capture_output=True, env=env)
+        p = subprocess.run(cmd, capture_output=True, env=env)  # nosec B603 - fixed argv: the waraqa binary from config and a path the caller validated
         if p.returncode != 0:
             raise RuntimeError(p.stderr.decode("utf-8", "replace")[-500:])
         data = json.loads(p.stdout.decode("utf-8", "replace"))

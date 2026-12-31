@@ -76,7 +76,7 @@ def post(port, path, body, timeout=900):
         data=json.dumps(body).encode("utf-8"),
         headers={"Content-Type": "application/json"})
     t0 = time.time()
-    r = urllib.request.urlopen(req, timeout=timeout)
+    r = urllib.request.urlopen(req, timeout=timeout)  # nosec B310 - the URL is built from a constant in this file
     first = None
     n = 0
     payload = b""
@@ -144,7 +144,8 @@ def a11y_lookup_ms(xml_path, needle):
     if not xml_path or not os.path.exists(xml_path):
         return None, "no accessibility hierarchy provided"
     t0 = time.time()
-    tree = ET.parse(xml_path)
+    # A hierarchy dump the walk itself produced on the device, not a document from a network peer.
+    tree = ET.parse(xml_path)  # nosec B314 - local dump written by this harness
     found = None
     for node in tree.iter("node"):
         if node.get("text") == needle:
@@ -194,7 +195,7 @@ def main():
 
     env = dict(os.environ)
     env["MUTE_TORCH_THREADS"] = str(a.threads)
-    log = open("/tmp/floor-server.log", "w")
+    log = open(os.path.join(tempfile.gettempdir(), "floor-server.log"), "w")
     cmd = (prefix or []) + [sys.executable, os.path.join(HERE, "server.py"),
                             "--port", str(a.port)]
     srv = subprocess.Popen(cmd, env=env, stdout=log, stderr=log)
@@ -202,7 +203,7 @@ def main():
     def ready():
         for _ in range(240):
             try:
-                h = json.loads(urllib.request.urlopen(
+                h = json.loads(urllib.request.urlopen(  # nosec B310 - loopback health check on the port this script just started
                     "http://127.0.0.1:%d/health" % a.port, timeout=1).read())
                 if h.get("filler_ready"):
                     return True

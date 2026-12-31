@@ -25,13 +25,13 @@ runs on a push, is not a required check, and must not be made one.
 
 Inputs:
 
-| input | meaning |
-| --- | --- |
-| `benchmark` | `server`, `qari`, `lahgtna` or `all` |
-| `arch` | the architecture the run claims, default `x86_64`; the run fails if `uname -m` disagrees |
-| `threads` | comma-separated thread counts, default `1,4` |
-| `quants` | Qari GGUF quantisations to try, default `Q4_K_M,Q3_K_M` |
-| `model_revision` | bump it to force a fresh model download (cache key) |
+| input            | meaning                                                                                  |
+| ---------------- | ---------------------------------------------------------------------------------------- |
+| `benchmark`      | `server`, `qari`, `lahgtna` or `all`                                                     |
+| `arch`           | the architecture the run claims, default `x86_64`; the run fails if `uname -m` disagrees |
+| `threads`        | comma-separated thread counts, default `1,4`                                             |
+| `quants`         | Qari GGUF quantisations to try, default `Q4_K_M,Q3_K_M`                                  |
+| `model_revision` | bump it to force a fresh model download (cache key)                                      |
 
 ## What it will not tell you
 
@@ -55,14 +55,14 @@ benchmark's dependencies in a shared environment.
 
 ## Files
 
-| file | what it does |
-| --- | --- |
-| `server.py` | the mute-local server under test (copy; the benchmark measures the real HTTP endpoints) |
-| `run_bench.py` | starts the server at each thread count, measures speech, chat and OCR |
-| `qari_bench.py` | llama.cpp + Qari GGUF, peak RSS and seconds per quantisation |
-| `lahgtna_bench.py` | chatterbox + Lahgtna, two Egyptian sentences, wav artifacts, RTF per sentence |
-| `make_sample.py` | renders a phone-shaped Arabic sample screen when his real screenshots are not available |
-| `fetch_models.py` | downloads Nabra and waraqa into `bench/`, prints sizes and hashes |
+| file               | what it does                                                                            |
+| ------------------ | --------------------------------------------------------------------------------------- |
+| `server.py`        | the mute-local server under test (copy; the benchmark measures the real HTTP endpoints) |
+| `run_bench.py`     | starts the server at each thread count, measures speech, chat and OCR                   |
+| `qari_bench.py`    | llama.cpp + Qari GGUF, peak RSS and seconds per quantisation                            |
+| `lahgtna_bench.py` | chatterbox + Lahgtna, two Egyptian sentences, wav artifacts, RTF per sentence           |
+| `make_sample.py`   | renders a phone-shaped Arabic sample screen when his real screenshots are not available |
+| `fetch_models.py`  | downloads Nabra and waraqa into `bench/`, prints sizes and hashes                       |
 
 ## Honest limits of the sample image
 
@@ -81,30 +81,31 @@ floor is not 16 GB.
 `bench/floor.py` re-runs the same requests at **2 threads under a 4 GB memory
 cap** and gives one verdict per model:
 
-| verdict | meaning |
-| --- | --- |
-| `runs` | finished inside the cap, inside the product's speed threshold, with headroom |
-| `runs but too slow` | finished, but slower than the threshold below |
-| `does not fit` | killed, or peaked above 85% of the cap |
+| verdict             | meaning                                                                      |
+| ------------------- | ---------------------------------------------------------------------------- |
+| `runs`              | finished inside the cap, inside the product's speed threshold, with headroom |
+| `runs but too slow` | finished, but slower than the threshold below                                |
+| `does not fit`      | killed, or peaked above 85% of the cap                                       |
 
 Thresholds, defined in one place in `floor.py`, are perception-shaped because
 Ahmed's standard is instant reply and instant vision:
 
-| line | threshold | why |
-| --- | ---: | --- |
-| screen perception | **200 ms** | the "instant vision" line |
-| first audio | **300 ms** | the "instant reply" line |
-| first chat token | 500 ms | unmeasurable today: there is no writer model |
+| line              |  threshold | why                                          |
+| ----------------- | ---------: | -------------------------------------------- |
+| screen perception | **200 ms** | the "instant vision" line                    |
+| first audio       | **300 ms** | the "instant reply" line                     |
+| first chat token  |     500 ms | unmeasurable today: there is no writer model |
 
 ### Instant vision is measured on the path, not the model
+
 Full-screen OCR can never be instant, so the script measures three numbers per
 screen and decides the vision verdict on the first two:
 
-| path | what it is |
-| --- | --- |
-| accessibility tree | parse the hierarchy, find the control by text - the cheap path |
-| changed region OCR | only the rectangle that differs between two screens |
-| full-screen OCR | the cold-start path, labelled as such so nobody optimises it or quotes it as perception latency |
+| path               | what it is                                                                                      |
+| ------------------ | ----------------------------------------------------------------------------------------------- |
+| accessibility tree | parse the hierarchy, find the control by text - the cheap path                                  |
+| changed region OCR | only the rectangle that differs between two screens                                             |
+| full-screen OCR    | the cold-start path, labelled as such so nobody optimises it or quotes it as perception latency |
 
 The accessibility timing excludes the platform dump call, which dominates on a
 real device and cannot be measured on a machine with no device attached. The
@@ -121,13 +122,14 @@ There is **no GPU column**: there is no GPU on the runner, he is not buying
 hardware, and a GPU number would be fiction.
 
 ### The cap is labelled, because the mechanisms are not equivalent
+
 1. `systemd-run --scope -p MemoryMax=4G` - a real cgroup, limits resident
    memory. Preferred.
 2. No cap, when the runner does not allow cgroups - the run says
    `running UNCAPPED` and the verdict is then about that machine, not the floor.
-An RLIMIT_AS fallback was deliberately not used: torch reserves far more
-address space than it touches, so an address-space cap would report a false
-"does not fit".
+   An RLIMIT_AS fallback was deliberately not used: torch reserves far more
+   address space than it touches, so an address-space cap would report a false
+   "does not fit".
 
 If the machine running the bench is itself below the floor, the script says so:
 a pass there is a pass at the floor, a fail there does not prove failure at it.
@@ -155,11 +157,11 @@ Ahmed relaxed the dialect requirement: any Arabic is acceptable, so the default
 voice is the **smallest Arabic voice that passes the floor**, not the only
 Egyptian one.
 
-| voice | size on disk | role | measured on the floor tier |
-| --- | ---: | --- | --- |
-| **Nabra-82M** | 327 MB | **default** - smallest Arabic voice that runs | first audio 0.63 s, peak RSS 1.70 GB |
-| SILMA-TTS | 651 MB | candidate default if it measures better | not yet measured locally |
-| Lahgtna (chatterbox) | 3.21 GB | **optional upgrade, 6 GB+ only** | does not fit a 4 GB floor |
+| voice                | size on disk | role                                          | measured on the floor tier           |
+| -------------------- | -----------: | --------------------------------------------- | ------------------------------------ |
+| **Nabra-82M**        |       327 MB | **default** - smallest Arabic voice that runs | first audio 0.63 s, peak RSS 1.70 GB |
+| SILMA-TTS            |       651 MB | candidate default if it measures better       | not yet measured locally             |
+| Lahgtna (chatterbox) |      3.21 GB | **optional upgrade, 6 GB+ only**              | does not fit a 4 GB floor            |
 
 Lahgtna stays in the suite even though it does not ship by default: it is the
 only Egyptian voice we have, and its number is what **dialect costs** - about
