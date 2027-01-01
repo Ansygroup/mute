@@ -1,0 +1,19 @@
+/* The affirmative is the done-green, not the accent.
+   Violet is the window's chrome - the edge, the selected rail item - and never a button. On this
+   base the app's primary button resolves to the accent, which is violet, so the one action in this
+   dialog takes the done colour explicitly: a filled control, dark type on it, the same
+   relationship the accent fill uses. When the design layer lands a named affirmative the selector
+   moves to it and this file goes. */
+html[data-surface='room'] .computer-pill-dialog .button-primary {
+  background: var(--success);
+  color: #06210f;
+  /* The focus ring is chrome, and the app's ring is the accent: on the one action in this dialog it
+     would read as a violet edge on a green button. It keeps a ring, in the button's own light. */
+  --ring: #a8efc2;
+}
+html[data-surface='room'] .computer-pill-dialog .button-primary:is(:hover, :focus-visible) {
+  background: #a8efc2;
+}
+html[data-surface='room'] .computer-pill-dialog .button-primary:active {
+  background: #74d297;
+}
