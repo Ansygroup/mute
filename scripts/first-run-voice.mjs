@@ -47,7 +47,27 @@ import {
 import { run } from '../desktop/scripts/release-tools.mjs';
 
 const phase = process.argv[2];
-assert.ok(['fresh', 'cached', 'open'].includes(phase), 'Use fresh, cached or open.');
+/* Every phase this script runs, in one list. A phase named in the body and missing here is a walk
+   that dies before it starts: run 381 on 0.10.31 passed the fresh phase and then failed on
+   `Use fresh, cached or open.` because `stall` had a body and no entry in this list. The check
+   below makes that mismatch fail at import on every platform instead of at the end of a Windows
+   run. */
+const PHASES = ['fresh', 'cached', 'stall', 'open'];
+assert.ok(PHASES.includes(phase), `Use ${PHASES.join(', ')}.`);
+const namedInBody = [
+  ...new Set(
+    [
+      ...(await readFile(fileURLToPath(import.meta.url), 'utf8')).matchAll(
+        /phase === '([a-z-]+)'/g,
+      ),
+    ].map((match) => match[1]),
+  ),
+];
+assert.deepEqual(
+  namedInBody.filter((name) => !PHASES.includes(name)),
+  [],
+  'A phase named in the body is missing from PHASES.',
+);
 const mac = process.platform === 'darwin';
 const linux = process.platform === 'linux';
 // One description of the first run for every platform: the Linux pipeline runs this same walk rather
