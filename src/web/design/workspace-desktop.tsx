@@ -44,7 +44,7 @@ type Dir = 'move' | 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 const STORE = 'mute.workspace.desktop.v3';
 const COL_X = [24, 744];
 const SIDE = 24;
-const GAP = 18;
+const GAP = 14;
 
 function readLayout(): Layout {
   try {
@@ -475,13 +475,34 @@ export function WorkspaceDesktop({
      content, so no window ends in emptiness and none clips what it carries. The
      height is lifted before it is measured, because a box that already has a
      height reports that height back and nothing about what is inside it. */
+  const packed = useRef(false);
   useEffect(() => {
     if (!open) return;
     let frame = 0;
     const passes = [0, 120, 420];
+    /* Once the heights are measured the column is stacked with one gap between
+       windows, and never again: after this the person's own placement is his. */
+    const pack = (current: Layout): Layout => {
+      const rows = Object.entries(current)
+        .filter(([, place]) => !place.shut && !place.max)
+        .sort((a, b) => a[1].y - b[1].y);
+      const columns: { x: number; y: number }[] = [];
+      const out: Layout = { ...current };
+      for (const [id, place] of rows) {
+        let column = columns.find((one) => Math.abs(one.x - place.x) < 60);
+        if (!column) {
+          column = { x: place.x, y: place.y };
+          columns.push(column);
+        }
+        out[id] = { ...place, y: column.y };
+        column.y += place.h + GAP;
+      }
+      return out;
+    };
     const fit = () => {
       apply((current) => {
         const fitted: Layout = {};
+        const shrunk: { x: number; bottom: number; delta: number }[] = [];
         for (const [id, node] of Object.entries(shells.current)) {
           const place = current[id];
           if (!node || !place || place.max) continue;
@@ -490,9 +511,30 @@ export function WorkspaceDesktop({
           const content = node.offsetHeight;
           node.style.height = held;
           const wanted = Math.min(620, Math.max(96, Math.round(content)));
-          if (Math.abs(wanted - place.h) > 6) fitted[id] = { ...place, h: wanted };
+          if (Math.abs(wanted - place.h) > 6) {
+            fitted[id] = { ...place, h: wanted };
+            /* The windows under this one were placed against the height it was
+               given before it was measured, so they move up by what it gave
+               back. Otherwise the room it gave up stays as a gap between two
+               windows that is not a gap. */
+            shrunk.push({ x: place.x, bottom: place.y + place.h, delta: wanted - place.h });
+          }
         }
-        return Object.keys(fitted).length ? { ...current, ...fitted } : current;
+        if (!packed.current) {
+          packed.current = true;
+          return pack({ ...current, ...fitted });
+        }
+        if (!shrunk.length) return current;
+        const moved: Layout = {};
+        for (const [id, place] of Object.entries(current)) {
+          let y = place.y;
+          for (const change of shrunk) {
+            if (Math.abs(place.x - change.x) >= 60 || place.y < change.bottom) continue;
+            y += change.delta;
+          }
+          moved[id] = y === place.y ? place : { ...place, y };
+        }
+        return { ...current, ...moved, ...fitted };
       });
     };
     const timers = passes.map((delay) => window.setTimeout(fit, delay));
