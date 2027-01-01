@@ -1,0 +1,191 @@
+{
+ "ear": {
+  "accuracy": "20/20",
+  "ms_per_phrase": 0.023
+ },
+ "ear_stream": {
+  "events": [
+   [
+    "wake_early",
+    "ميوت"
+   ]
+  ],
+  "wake_before_final": true
+ },
+ "eye_weak_model": {
+  "blind": "3/16",
+  "with_senses": "16/16",
+  "eye_ms_p50": 52.292,
+  "eye_ms_p95": 71.106,
+  "rows": [
+   {
+    "screen": "Chat",
+    "blind": "Chat",
+    "with_senses": "Chat",
+    "eye_ms": 65.82
+   },
+   {
+    "screen": "Chat",
+    "blind": "Chat",
+    "with_senses": "Chat",
+    "eye_ms": 52.29
+   },
+   {
+    "screen": "Chat",
+    "blind": "Chat",
+    "with_senses": "Chat",
+    "eye_ms": 25.5
+   },
+   {
+    "screen": "Menu",
+    "blind": "Chat",
+    "with_senses": "Menu",
+    "eye_ms": 46.63
+   },
+   {
+    "screen": "Ideas",
+    "blind": "Chat",
+    "with_senses": "Ideas",
+    "eye_ms": 46.22
+   },
+   {
+    "screen": "Library",
+    "blind": "Chat",
+    "with_senses": "Library",
+    "eye_ms": 51.25
+   },
+   {
+    "screen": "Files",
+    "blind": "Chat",
+    "with_senses": "Files",
+    "eye_ms": 47.76
+   },
+   {
+    "screen": "Media",
+    "blind": "Chat",
+    "with_senses": "Media",
+    "eye_ms": 53.34
+   },
+   {
+    "screen": "Connectors",
+    "blind": "Chat",
+    "with_senses": "Connectors",
+    "eye_ms": 71.11
+   },
+   {
+    "screen": "Activity",
+    "blind": "Chat",
+    "with_senses": "Activity",
+    "eye_ms": 61.36
+   },
+   {
+    "screen": "New Space",
+    "blind": "Chat",
+    "with_senses": "New Space",
+    "eye_ms": 49.11
+   },
+   {
+    "screen": "Settings",
+    "blind": "Chat",
+    "with_senses": "Settings",
+    "eye_ms": 46.53
+   },
+   {
+    "screen": "Smoke",
+    "blind": "Chat",
+    "with_senses": "Smoke",
+    "eye_ms": 54.37
+   },
+   {
+    "screen": "Smoke",
+    "blind": "Chat",
+    "with_senses": "Smoke",
+    "eye_ms": 54.59
+   },
+   {
+    "screen": "Mascot",
+    "blind": "Chat",
+    "with_senses": "Mascot",
+    "eye_ms": 21.52
+   },
+   {
+    "screen": "Mascot sheet",
+    "blind": "Chat",
+    "with_senses": "Mascot sheet",
+    "eye_ms": 54.35
+   }
+  ]
+ },
+ "eye_diff": {
+  "same_pct": 0.0,
+  "chat_vs_settings_pct": 21.411
+ },
+ "touch_feel": {
+  "confident": {
+   "ok": true,
+   "id": 1,
+   "at": [
+    200,
+    230
+   ],
+   "dwell_ms": 60,
+   "haptic": "soft_tick",
+   "verify": "eye_diff_after"
+  },
+  "ambiguous": {
+   "ok": false,
+   "reason": "ambiguous_refused",
+   "haptic": "double_warn"
+  }
+ },
+ "risk_gate": {
+  "accuracy": "12/12"
+ },
+ "memory": {
+  "recall_design": 1,
+  "forget_voice": 1
+ },
+ "tongue": {
+  "first": "تمام",
+  "segments": [
+   "تمام",
+   "فتحت الاعدادات",
+   "تبغى شيء ثاني"
+  ],
+  "interruptible": true,
+  "stop_on_user_speech": true
+ },
+ "guard": {
+  "pay": "confirm_ansy",
+  "open": "allow",
+  "unknown": "deny_out_of_scope"
+ },
+ "realtime_e2e": {
+  "timeline": [
+   {
+    "step": "wake_early",
+    "ms": 0.016
+   },
+   {
+    "step": "eye",
+    "ms": 46.213
+   },
+   {
+    "step": "blood+weak_model",
+    "ms": 46.298,
+    "route": "weak_model_act",
+    "choice": "Settings"
+   },
+   {
+    "step": "touch_verify_plan",
+    "ms": 46.308,
+    "tap_ok": true
+   }
+  ],
+  "total_ms": 46.308
+ },
+ "reasoning_multistep": {
+  "blind": "0/5",
+  "with_senses": "4/5"
+ }
+}
