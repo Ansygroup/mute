@@ -99,6 +99,60 @@ import {
   StartupFeedbackError,
 } from '../../src/shared/startup-feedback-facts.mjs';
 
+// The ending check, without a clock. A suite that stops early looks like a smaller suite, and
+// "Promise resolution is still pending" is what a stopped run says instead of a count. Nothing here
+// simulates or advances time: the wrappers call straight through and return the real handle, so a
+// test's timing is untouched. It counts what was created and not cleared, which is the only way to
+// see a timer the event loop would not wait for - `process.getActiveResourcesInfo()` omits unref'd
+// timers, and a ref'd one keeps the loop from emptying, so `beforeExit` never runs to ask.
+const armedTimers = new Map();
+const timerOrigin = () => {
+  const stack = (new Error('timer').stack ?? '').split('\n').slice(2, 4).join(' <- ');
+  return stack.trim();
+};
+{
+  const realSetTimeout = globalThis.setTimeout;
+  const realSetInterval = globalThis.setInterval;
+  const realClearTimeout = globalThis.clearTimeout;
+  const realClearInterval = globalThis.clearInterval;
+  globalThis.setTimeout = function trackedTimeout(callback, ...rest) {
+    let handle;
+    const wrapped =
+      typeof callback === 'function'
+        ? function trackedCallback(...args) {
+            armedTimers.delete(handle);
+            return callback.apply(this, args);
+          }
+        : callback;
+    handle = realSetTimeout.call(this, wrapped, ...rest);
+    armedTimers.set(handle, `setTimeout <- ${timerOrigin()}`);
+    return handle;
+  };
+  globalThis.setInterval = function trackedInterval(callback, ...rest) {
+    const handle = realSetInterval.call(this, callback, ...rest);
+    armedTimers.set(handle, `setInterval <- ${timerOrigin()}`);
+    return handle;
+  };
+  globalThis.clearTimeout = function trackedClearTimeout(handle) {
+    armedTimers.delete(handle);
+    return realClearTimeout.call(this, handle);
+  };
+  globalThis.clearInterval = function trackedClearInterval(handle) {
+    armedTimers.delete(handle);
+    return realClearInterval.call(this, handle);
+  };
+}
+const reportArmedTimers = (where) => {
+  if (!armedTimers.size) return;
+  const detail = [...armedTimers.values()].slice(0, 5).join(' | ');
+  process.stderr.write(
+    `ending check: ${armedTimers.size} timer(s) still armed at ${where}: ${detail}\n`,
+  );
+  process.exitCode = 1;
+};
+process.on('beforeExit', () => reportArmedTimers('beforeExit'));
+process.on('exit', () => reportArmedTimers('exit'));
+
 test('setup resources cannot read other origins or local files', () => {
   assert.equal(setupResource('mute-setup://app/index.html?firstSetup=true'), 'index.html');
   assert.equal(setupResource('mute-setup://app/setup.js'), 'setup.js');
