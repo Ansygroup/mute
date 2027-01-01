@@ -309,6 +309,18 @@ body:has(.chat-page) .room-ground {
   color: #8a94a6;
 }
 
+/* The chat window's header block ends at a line: the disc and its pill are one
+   part, the status card and the conversation are the next. The rule is the same
+   hairline the windows use under their title bars, not a border. */
+.chat-page .mute-head::after {
+  content: '';
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 1px;
+  margin-top: 10px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
 /* A time under each bubble, not a divider over the day. */
 .chat-page .message-bubble {
   position: relative;
