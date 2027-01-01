@@ -1,5 +1,6 @@
 import { createReplyGate } from './reply-gate.ts';
 import { createReceipts, receiptEvidence, receiptTerms } from './receipt.ts';
+import { createBrowserClaims } from './browser-claims.ts';
 import { spawn } from 'node:child_process';
 import { transaction } from './transaction.ts';
 import { runProcess } from '../providers/process.ts';
@@ -1197,6 +1198,10 @@ async function initializeApplication(
   const pendingCalls = createPendingCalls({ pool, ownerId });
   const toolUsage = createToolUsage({ pool, ownerId });
   const episodic = createEpisodicMemory({ pool, ownerId });
+  /* What each page said and where, kept from the reading itself so a pin is never a guess. It is
+     built here, with the other owner stores, because this is the scope that hands the runtime its
+     dependencies. */
+  const browserClaims = createBrowserClaims(pool, ownerId);
   // A process that stopped mid-turn leaves a turn with no episode. Boot fills it in, so the
   // Record has no hole waiting for the owner's next message. It waits a few seconds first: the
   // First turn matters more than the backfill, and a query at startup must not compete with it.
@@ -1371,6 +1376,7 @@ async function initializeApplication(
     ),
     flights: adapters.flights,
     siteReads: adapters.siteReads,
+    browserClaims: { record: (snapshot) => browserClaims.record(snapshot) },
     computer,
     workspace,
     redactError: createErrorRedactor(secrets),

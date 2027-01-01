@@ -28,6 +28,8 @@ import { MuteBack, MuteCamera, MuteMenu, MuteMic, MutePlus } from '../design/mut
 import { MenuPage } from '../design/menu-page';
 import { BrowserPanel } from '../design/browser-panel';
 import { SettingsPanel } from '../design/settings-panel';
+import { WorkspaceDesktop } from '../design/workspace-desktop';
+import { openTasks } from '../design/workspace-desktop-model';
 import { TraceDrawer } from '../components/trace-drawer';
 import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
 import type {
@@ -2483,7 +2485,17 @@ export function Chat({
   const [menuOpen, setMenuOpen] = useState(false);
   const [browserOpen, setBrowserOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-
+  const topTask = openTasks(state.tasks ?? [])[0];
+  /* The choices a task's question carries, read off the message that asked it, so
+     the workspace window offers the real answers instead of a way to go and find
+     them. */
+  const answersByTask = Object.fromEntries(
+    (state.tasks ?? []).flatMap((task) => {
+      const message = (state.messages ?? []).find((entry) => entry.id === task.questionMessageId);
+      const labels = (message?.answerChoices?.options ?? []).map((option) => option.label);
+      return labels.length ? [[task.id, labels]] : [];
+    }),
+  ) as Record<string, string[]>;
   return (
     <PrivateEntryWorkspace key={`${ownerId}.${threadId}`} active={visible}>
       <ArtifactWorkspace
@@ -2493,862 +2505,912 @@ export function Chat({
       >
         <h1 className="sr-only">Chat</h1>
         <ConsentSheet />
-        <header className="mute-head">
-          <button
-            type="button"
-            className="mute-head-control mute-head-back"
-            aria-label="Back"
-            onClick={() => window.history.back()}
-          >
-            <MuteBack size={20} />
-          </button>
-          <div className="mute-head-id">
-            <span className="mute-face">
-              <img src="/mute/plush.png" alt="" />
-              <span className="mute-presence" aria-hidden="true" />
-            </span>
-            <span className="mute-head-name">Mute</span>
-            <span className="mute-head-word">{muteState.word}</span>
-          </div>
-          <button
-            type="button"
-            className="mute-head-control mute-head-menu"
-            aria-label="Menu"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen(true)}
-          >
-            <svg
-              width={18}
-              height={18}
-              viewBox="0 0 18 18"
-              aria-hidden="true"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.7}
-              strokeLinecap="round"
+        <div className="chat-window">
+          <header className="mute-head">
+            <button
+              type="button"
+              className="mute-head-control mute-head-back"
+              aria-label="Back"
+              onClick={() => window.history.back()}
             >
-              <path d="M2.5 6.25h13M2.5 11.75h8.5" />
-            </svg>
-          </button>
-        </header>
-        <MenuPage
-          open={menuOpen}
-          onClose={() => setMenuOpen(false)}
-          onOpenBrowser={() => setBrowserOpen(true)}
-          onOpenSettings={() => setSettingsOpen(true)}
-        />
-        <BrowserPanel open={browserOpen} onClose={() => setBrowserOpen(false)} />
-        <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} />
-        <button
-          type="button"
-          className="work-toggle"
-          aria-expanded={workOpen}
-          onClick={() => setWorkOpen(true)}
-        >
-          Work
-          <span className="work-toggle-count">{workCount}</span>
-        </button>
-        <WorkPanel
-          tasks={state.tasks ?? []}
-          activity={live}
-          open={workOpen}
-          onClose={() => setWorkOpen(false)}
-          onOpenTask={(id) => {
-            setWorkOpen(false);
-            const task = (state.tasks ?? []).find((entry) => entry.id === id);
-            if (!task) return;
-            // The task line carries what is running or waiting on him; anything else opens here.
-            const carried =
-              Boolean(task.messageId) &&
-              (task.status === 'queued' ||
-                task.status === 'working' ||
-                task.status === 'needs_you' ||
-                live.some((item) => item.taskId === id));
-            if (carried) {
-              window.dispatchEvent(new CustomEvent('mute:open-task', { detail: { taskId: id } }));
-              return;
-            }
-            setPeek(task);
-          }}
-        />
-        {peek && (
-          <RequestPeek
-            task={peek}
-            live={live.find((item) => item.taskId === peek.id)}
-            onClose={() => setPeek(null)}
+              <MuteBack size={20} />
+            </button>
+            <div className="mute-head-id">
+              <span className="mute-face">
+                <img src="/mute/plush.png" alt="" />
+                <span className="mute-presence" aria-hidden="true" />
+              </span>
+              <span className="mute-head-name">Mute</span>
+              <span className="mute-head-word">{muteState.word}</span>
+            </div>
+            <button
+              type="button"
+              className="mute-head-control mute-head-menu"
+              aria-label="Menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen(true)}
+            >
+              <svg
+                width={18}
+                height={18}
+                viewBox="0 0 18 18"
+                aria-hidden="true"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.7}
+                strokeLinecap="round"
+              >
+                <path d="M2.5 6.25h13M2.5 11.75h8.5" />
+              </svg>
+            </button>
+          </header>
+          <MenuPage
+            open={menuOpen}
+            onClose={() => setMenuOpen(false)}
+            onOpenBrowser={() => setBrowserOpen(true)}
+            onOpenSettings={() => setSettingsOpen(true)}
           />
-        )}
-        <div
-          className="conversation-scroll"
-          ref={scroll}
-          onDragOver={(event) => {
-            if (
-              event.dataTransfer.types.includes('Files') ||
-              event.dataTransfer.types.includes('application/x-mute-artifact')
-            ) {
-              event.preventDefault();
-              event.currentTarget.dataset.dropFiles = '';
-            }
-          }}
-          onDragLeave={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node))
+          <BrowserPanel open={browserOpen} onClose={() => setBrowserOpen(false)} />
+          <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+          <WorkspaceDesktop
+            open
+            onClose={() => {}}
+            tasks={state.tasks ?? []}
+            answers={answersByTask}
+          />
+          <button
+            type="button"
+            className="work-toggle"
+            aria-expanded={workOpen}
+            onClick={() => setWorkOpen(true)}
+          >
+            Work
+            <span className="work-toggle-count">{workCount}</span>
+          </button>
+          <WorkPanel
+            tasks={state.tasks ?? []}
+            activity={live}
+            open={workOpen}
+            onClose={() => setWorkOpen(false)}
+            onOpenTask={(id) => {
+              setWorkOpen(false);
+              const task = (state.tasks ?? []).find((entry) => entry.id === id);
+              if (!task) return;
+              // The task line carries what is running or waiting on him; anything else opens here.
+              const carried =
+                Boolean(task.messageId) &&
+                (task.status === 'queued' ||
+                  task.status === 'working' ||
+                  task.status === 'needs_you' ||
+                  live.some((item) => item.taskId === id));
+              if (carried) {
+                window.dispatchEvent(new CustomEvent('mute:open-task', { detail: { taskId: id } }));
+                return;
+              }
+              setPeek(task);
+            }}
+          />
+          {peek && (
+            <RequestPeek
+              task={peek}
+              live={live.find((item) => item.taskId === peek.id)}
+              onClose={() => setPeek(null)}
+            />
+          )}
+          {/* The status card: the same task state the task windows carry, in the
+              conversation where he is talking. One source, two places. */}
+          {topTask && (
+            <section
+              className="mute-status-card"
+              data-state={topTask.status}
+              aria-label="Task status"
+            >
+              <p className="mute-status-title">
+                {topTask.status === 'needs_you' ? 'Waiting for you' : topTask.title}
+              </p>
+              {(topTask.steps?.length ?? 0) > 0 && (
+                <p className="mute-status-note">
+                  Paused at step {Math.min((topTask.stepIndex ?? 0) + 1, topTask.steps!.length)} of{' '}
+                  {topTask.steps!.length}
+                </p>
+              )}
+              {(topTask.steps?.length ?? 0) > 0 && (
+                <ol className="mute-status-steps">
+                  {topTask.steps!.map((step, index) => (
+                    <li
+                      key={`${index}-${step}`}
+                      data-state={
+                        index < (topTask.stepIndex ?? 0)
+                          ? 'done'
+                          : index === (topTask.stepIndex ?? 0)
+                            ? 'current'
+                            : 'next'
+                      }
+                    >
+                      <span className="mute-status-mark" aria-hidden="true" />
+                      {step}
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+          )}
+          <div
+            className="conversation-scroll"
+            ref={scroll}
+            onDragOver={(event) => {
+              if (
+                event.dataTransfer.types.includes('Files') ||
+                event.dataTransfer.types.includes('application/x-mute-artifact')
+              ) {
+                event.preventDefault();
+                event.currentTarget.dataset.dropFiles = '';
+              }
+            }}
+            onDragLeave={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node))
+                delete event.currentTarget.dataset.dropFiles;
+            }}
+            onDrop={(event) => {
               delete event.currentTarget.dataset.dropFiles;
-          }}
-          onDrop={(event) => {
-            delete event.currentTarget.dataset.dropFiles;
-            if ((event.target as HTMLElement).closest('.browser-handoff')) return;
-            const artifact = event.dataTransfer.getData('application/x-mute-artifact');
-            if (artifact) {
-              event.preventDefault();
-              try {
-                const item = JSON.parse(artifact);
-                if (item && ownedArtifactUrl(item.url)) reuseFile(item, 'composer');
-              } catch {}
-            } else if (event.dataTransfer.files.length) {
-              event.preventDefault();
-              composer.current?.upload(Array.from(event.dataTransfer.files));
-            }
-          }}
-          onScroll={updateAway}
-          onScrollEnd={() => {
-            returning.current = false;
-            updateAway();
-          }}
-          onWheel={cancelReturn}
-          onTouchStart={cancelReturn}
-          onPointerDown={cancelReturn}
-          onKeyDown={cancelReturn}
-        >
-          <div className="conversation-column">
-            {unreadError && (
-              <div className="history-control">
-                <Tooltip content={unreadError}>
-                  <span className="history-error" role="alert">
-                    Could not find the first unread message.
-                  </span>
-                </Tooltip>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setUnreadFailure(null);
-                    setUnreadAttempt((value) => value + 1);
-                  }}
-                >
-                  Retry
-                </Button>
-              </div>
-            )}
-            {unreadPending && !unreadError && readCursor && (
-              <div className="history-control" role="status">
-                <LoaderCircle size={16} className="spin" aria-hidden="true" />
-                Finding new messages
-              </div>
-            )}
-            {persistedMessages.length > 0 && (hasEarlier || loadingHistory || historyError) && (
-              <div className="history-control" aria-busy={loadingHistory || undefined}>
-                {historyError ? (
-                  <>
-                    <Tooltip content={historyError}>
-                      <span className="history-error" role="alert">
-                        {historyError}
-                      </span>
-                    </Tooltip>
-                    <Button variant="ghost" size="sm" onClick={() => void history(true)}>
-                      Retry
-                    </Button>
-                  </>
-                ) : loadingHistory ? (
-                  <span className="history-loading" role="status">
-                    <LoaderCircle size={16} className="spin" aria-hidden="true" />
-                    Loading earlier messages
-                  </span>
-                ) : null}
-              </div>
-            )}
-            {/* His approved screens carry no welcome surface: an empty thread stays empty.
+              if ((event.target as HTMLElement).closest('.browser-handoff')) return;
+              const artifact = event.dataTransfer.getData('application/x-mute-artifact');
+              if (artifact) {
+                event.preventDefault();
+                try {
+                  const item = JSON.parse(artifact);
+                  if (item && ownedArtifactUrl(item.url)) reuseFile(item, 'composer');
+                } catch {}
+              } else if (event.dataTransfer.files.length) {
+                event.preventDefault();
+                composer.current?.upload(Array.from(event.dataTransfer.files));
+              }
+            }}
+            onScroll={updateAway}
+            onScrollEnd={() => {
+              returning.current = false;
+              updateAway();
+            }}
+            onWheel={cancelReturn}
+            onTouchStart={cancelReturn}
+            onPointerDown={cancelReturn}
+            onKeyDown={cancelReturn}
+          >
+            <div className="conversation-column">
+              {unreadError && (
+                <div className="history-control">
+                  <Tooltip content={unreadError}>
+                    <span className="history-error" role="alert">
+                      Could not find the first unread message.
+                    </span>
+                  </Tooltip>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setUnreadFailure(null);
+                      setUnreadAttempt((value) => value + 1);
+                    }}
+                  >
+                    Retry
+                  </Button>
+                </div>
+              )}
+              {unreadPending && !unreadError && readCursor && (
+                <div className="history-control" role="status">
+                  <LoaderCircle size={16} className="spin" aria-hidden="true" />
+                  Finding new messages
+                </div>
+              )}
+              {persistedMessages.length > 0 && (hasEarlier || loadingHistory || historyError) && (
+                <div className="history-control" aria-busy={loadingHistory || undefined}>
+                  {historyError ? (
+                    <>
+                      <Tooltip content={historyError}>
+                        <span className="history-error" role="alert">
+                          {historyError}
+                        </span>
+                      </Tooltip>
+                      <Button variant="ghost" size="sm" onClick={() => void history(true)}>
+                        Retry
+                      </Button>
+                    </>
+                  ) : loadingHistory ? (
+                    <span className="history-loading" role="status">
+                      <LoaderCircle size={16} className="spin" aria-hidden="true" />
+                      Loading earlier messages
+                    </span>
+                  ) : null}
+                </div>
+              )}
+              {/* His approved screens carry no welcome surface: an empty thread stays empty.
                 The one exception is a machine with nothing that can answer: there the card is not
                 decoration, it is the reason the screen is blank, and without it a first run cannot
                 tell "not set up" from "broken". */}
-            <div
-              className="messages"
-              role="log"
-              aria-label="Conversation"
-              aria-live="polite"
-              aria-relevant="additions"
-            >
-              {visibleMessages.length === 0 && !answerable ? modelSetup : null}
-              {visibleMessages.map((message, index) => (
-                <Fragment key={message.streamId ?? message.id}>
-                  {(!index ||
-                    !isSameDay(
-                      visibleMessages[index - 1].createdAt,
-                      message.createdAt,
-                      dateFormat,
-                    )) && (
-                    <div
-                      className="day-divider"
-                      ref={
-                        !index && !hasEarlier && message.id === unreadBoundary
-                          ? unreadDivider
-                          : undefined
-                      }
-                    >
-                      <span>{formatDayLabel(message.createdAt, dateFormat)}</span>
-                    </div>
-                  )}
-                  {message.id === unreadBoundary && (index > 0 || hasEarlier) && (
-                    <div
-                      className="unread-divider"
-                      ref={unreadDivider}
-                      role="separator"
-                      aria-label="New messages"
-                    >
-                      <span aria-hidden="true">New messages</span>
-                    </div>
-                  )}
-                  {message.suggestions ? (
-                    <TaskCards
-                      id={message.id}
-                      grouped={
-                        message.id !== unreadBoundary &&
-                        messagesAreGrouped(visibleMessages[index - 1], message, dateFormat)
-                      }
-                      suggestions={message.suggestions}
-                      connections={connections ?? []}
-                      status={(task) =>
-                        suggestedTaskStatus(
-                          { messages: allMessages, tasks: state.tasks, turns: state.turns },
-                          task.title,
-                          allMessages.findIndex((item) => item.id === message.id),
-                          persistedIds,
-                        )
-                      }
-                      disabled={!state.configuration.llmReady || welcoming || spendingPaused}
-                      onStart={(task, position) => {
-                        captureAnalytics('task_card_started', {
-                          ...(task.kind
-                            ? { kind: task.kind === 'ongoing' ? 'ongoing' : 'immediate' }
-                            : {}),
-                          origin: task.origin ?? 'learned',
-                          position,
-                        });
-                        void send(task.title, [], null, 'task_card');
-                      }}
-                    />
-                  ) : (
-                    <MessageBubble
-                      message={message}
-                      modelFailureNotice={modelFailureNotice({
-                        answerable,
-                        phase: localModel?.phase,
-                        reconnect: state.configuration.modelReconnect,
-                      })}
-                      work={startedTask(message) ? undefined : workOf(message)}
-                      task={chipOf(message)}
-                      onStopTask={
-                        approvalTask(message)
-                          ? async () => {
-                              captureAnalytics('task_action', { action: 'stop' });
-                              await post(`/api/tasks/${approvalTask(message)!.id}/stop`);
-                            }
-                          : undefined
-                      }
-                      taskStopped={approvalTask(message)?.status === 'cancelled'}
-                      answersDisabled={sending || !state.configuration.llmReady || welcoming}
-                      onRetry={
-                        message.role === 'assistant' &&
-                        message.retryable &&
-                        index === visibleMessages.length - 1 &&
-                        !sending &&
-                        !state.turns.some(
-                          (turn) => turn.status === 'running' || turn.status === 'queued',
-                        ) &&
-                        state.configuration.llmReady
-                          ? () => {
-                              void send(
-                                'Continue',
-                                [],
-                                { id: message.id, role: 'assistant', text: message.text },
-                                'composer',
-                              );
-                            }
-                          : undefined
-                      }
-                      pickQuestion={cardQuestions.get(message.id)}
-                      choicesOnCard={questionsOnCard.has(message.id)}
-                      chosenText={cardChoices.get(message.id)}
-                      onChoose={
-                        message.presentation?.type !== 'draft' ||
-                        index > lastOwnerIndex ||
-                        cardChoices.has(message.id)
-                          ? async (value) => {
-                              const replying = (id?: string) => id === message.id;
-                              if (replying(replyTo?.id) && composer.current?.hasDraft()) {
-                                composer.current.focus();
-                                throw new Error(
-                                  'Send your answer from the composer to include your edits.',
+              <div
+                className="messages"
+                role="log"
+                aria-label="Conversation"
+                aria-live="polite"
+                aria-relevant="additions"
+              >
+                {visibleMessages.length === 0 && !answerable ? modelSetup : null}
+                {visibleMessages.map((message, index) => (
+                  <Fragment key={message.streamId ?? message.id}>
+                    {(!index ||
+                      !isSameDay(
+                        visibleMessages[index - 1].createdAt,
+                        message.createdAt,
+                        dateFormat,
+                      )) && (
+                      <div
+                        className="day-divider"
+                        ref={
+                          !index && !hasEarlier && message.id === unreadBoundary
+                            ? unreadDivider
+                            : undefined
+                        }
+                      >
+                        <span>{formatDayLabel(message.createdAt, dateFormat)}</span>
+                      </div>
+                    )}
+                    {message.id === unreadBoundary && (index > 0 || hasEarlier) && (
+                      <div
+                        className="unread-divider"
+                        ref={unreadDivider}
+                        role="separator"
+                        aria-label="New messages"
+                      >
+                        <span aria-hidden="true">New messages</span>
+                      </div>
+                    )}
+                    {message.suggestions ? (
+                      <TaskCards
+                        id={message.id}
+                        grouped={
+                          message.id !== unreadBoundary &&
+                          messagesAreGrouped(visibleMessages[index - 1], message, dateFormat)
+                        }
+                        suggestions={message.suggestions}
+                        connections={connections ?? []}
+                        status={(task) =>
+                          suggestedTaskStatus(
+                            { messages: allMessages, tasks: state.tasks, turns: state.turns },
+                            task.title,
+                            allMessages.findIndex((item) => item.id === message.id),
+                            persistedIds,
+                          )
+                        }
+                        disabled={!state.configuration.llmReady || welcoming || spendingPaused}
+                        onStart={(task, position) => {
+                          captureAnalytics('task_card_started', {
+                            ...(task.kind
+                              ? { kind: task.kind === 'ongoing' ? 'ongoing' : 'immediate' }
+                              : {}),
+                            origin: task.origin ?? 'learned',
+                            position,
+                          });
+                          void send(task.title, [], null, 'task_card');
+                        }}
+                      />
+                    ) : (
+                      <MessageBubble
+                        message={message}
+                        modelFailureNotice={modelFailureNotice({
+                          answerable,
+                          phase: localModel?.phase,
+                          reconnect: state.configuration.modelReconnect,
+                        })}
+                        work={startedTask(message) ? undefined : workOf(message)}
+                        task={chipOf(message)}
+                        onStopTask={
+                          approvalTask(message)
+                            ? async () => {
+                                captureAnalytics('task_action', { action: 'stop' });
+                                await post(`/api/tasks/${approvalTask(message)!.id}/stop`);
+                              }
+                            : undefined
+                        }
+                        taskStopped={approvalTask(message)?.status === 'cancelled'}
+                        answersDisabled={sending || !state.configuration.llmReady || welcoming}
+                        onRetry={
+                          message.role === 'assistant' &&
+                          message.retryable &&
+                          index === visibleMessages.length - 1 &&
+                          !sending &&
+                          !state.turns.some(
+                            (turn) => turn.status === 'running' || turn.status === 'queued',
+                          ) &&
+                          state.configuration.llmReady
+                            ? () => {
+                                void send(
+                                  'Continue',
+                                  [],
+                                  { id: message.id, role: 'assistant', text: message.text },
+                                  'composer',
                                 );
                               }
-                              const result = await send(
-                                value,
-                                [],
-                                { id: message.id, role: 'assistant', text: message.text },
-                                'answer_choice',
-                              );
-                              if (!result.sent && result.error) throw new Error(result.error);
-                              if (
-                                result.sent &&
-                                replying(replyTo?.id) &&
-                                !composer.current?.hasDraft()
-                              )
-                                setReplyTo((current) => (replying(current?.id) ? null : current));
-                              return result.sent;
-                            }
-                          : undefined
-                      }
-                      onAnswer={async (value, answer) => {
-                        const target = cardQuestions.get(message.id) ?? message;
-                        const replying = (id?: string) => id === message.id || id === target.id;
-                        if (replying(replyTo?.id) && composer.current?.hasDraft()) {
-                          composer.current.focus();
-                          throw new Error(
-                            'Send your answer from the composer to include your edits.',
-                          );
+                            : undefined
                         }
-                        if (
-                          target.interaction?.id &&
-                          target.interaction.status === 'open' &&
-                          'choiceIds' in answer &&
-                          !answer.custom
-                        ) {
-                          try {
-                            await post(`/api/interactions/${target.interaction.id}/select`, {
-                              optionIds: answer.choiceIds,
-                            });
-                            if (replying(replyTo?.id) && !composer.current?.hasDraft())
-                              setReplyTo((current) => (replying(current?.id) ? null : current));
-                            return true;
-                          } catch (caught) {
-                            const code = (caught as { code?: string })?.code;
-                            if (code === 'interaction_closed' || code === 'interaction_expired')
-                              return 'unavailable';
-                            throw caught;
+                        pickQuestion={cardQuestions.get(message.id)}
+                        choicesOnCard={questionsOnCard.has(message.id)}
+                        chosenText={cardChoices.get(message.id)}
+                        onChoose={
+                          message.presentation?.type !== 'draft' ||
+                          index > lastOwnerIndex ||
+                          cardChoices.has(message.id)
+                            ? async (value) => {
+                                const replying = (id?: string) => id === message.id;
+                                if (replying(replyTo?.id) && composer.current?.hasDraft()) {
+                                  composer.current.focus();
+                                  throw new Error(
+                                    'Send your answer from the composer to include your edits.',
+                                  );
+                                }
+                                const result = await send(
+                                  value,
+                                  [],
+                                  { id: message.id, role: 'assistant', text: message.text },
+                                  'answer_choice',
+                                );
+                                if (!result.sent && result.error) throw new Error(result.error);
+                                if (
+                                  result.sent &&
+                                  replying(replyTo?.id) &&
+                                  !composer.current?.hasDraft()
+                                )
+                                  setReplyTo((current) => (replying(current?.id) ? null : current));
+                                return result.sent;
+                              }
+                            : undefined
+                        }
+                        onAnswer={async (value, answer) => {
+                          const target = cardQuestions.get(message.id) ?? message;
+                          const replying = (id?: string) => id === message.id || id === target.id;
+                          if (replying(replyTo?.id) && composer.current?.hasDraft()) {
+                            composer.current.focus();
+                            throw new Error(
+                              'Send your answer from the composer to include your edits.',
+                            );
                           }
-                        }
-                        const result = await send(
-                          value,
-                          [],
-                          { id: target.id, role: 'assistant', text: target.text },
-                          'answer_choice',
-                          undefined,
-                          answer,
-                        );
-                        if (result.questionUnavailable) return 'unavailable';
-                        if (!result.sent && result.error) throw new Error(result.error);
-                        if (result.sent && replying(replyTo?.id) && !composer.current?.hasDraft())
-                          setReplyTo((current) => (replying(current?.id) ? null : current));
-                        return result.sent;
-                      }}
-                      onApprove={
-                        message.approval
-                          ? async (approved, label) => {
-                              const result = await send(
-                                label,
-                                [],
-                                { id: message.id, role: 'assistant', text: message.text },
-                                'approval_card',
-                                undefined,
-                                undefined,
-                                undefined,
-                                { approvalId: message.approval!.id, approved },
-                              );
-                              if (result.questionUnavailable) return 'unavailable';
-                              if (!result.sent && result.error) throw new Error(result.error);
-                              return result.sent;
-                            }
-                          : undefined
-                      }
-                      onResolve={
-                        message.approval
-                          ? async (outcome) => {
-                              const result = await resolveApproval(message.approval!.id, outcome);
-                              if (result.resolved) await refresh();
-                              return result.resolved;
-                            }
-                          : undefined
-                      }
-                      codeRequest={codeRequests.has(message.id)}
-                      pendingAudio={
-                        optimistic.find((item) => item.message.id === message.id)?.audio
-                      }
-                      handoffPaused={spendingPaused}
-                      connectedAppIds={connectedAppIds}
-                      streaming={streamIds.has(message.streamId ?? '')}
-                      arriving={arriving(message)}
-                      grouped={
-                        message.id !== unreadBoundary &&
-                        messagesAreGrouped(visibleMessages[index - 1], message, dateFormat)
-                      }
-                      handoff={
-                        message.role === 'assistant' &&
-                        !sending &&
-                        state.turns.some((turn) => turn.handoffMessageId === message.id)
-                      }
-                      onReply={
-                        message.turnId || persistedIds.has(message.id)
-                          ? (quote?: string) => {
-                              taskReply.current = null;
-                              const preview =
-                                (message.role === 'user' ? message.displayText : undefined) ??
-                                message.audioCaption ??
-                                message.text;
-                              const text =
-                                preview.trim() || !message.presentation
-                                  ? preview
-                                  : presentationText(message.presentation);
-                              setReplyTo({
-                                ...message,
-                                ...(message.answerChoicesPending
-                                  ? { answerQuestion: true as const }
-                                  : {}),
-                                isQuote: Boolean(quote?.trim()),
-                                text: quote?.trim() ? quote : text,
+                          if (
+                            target.interaction?.id &&
+                            target.interaction.status === 'open' &&
+                            'choiceIds' in answer &&
+                            !answer.custom
+                          ) {
+                            try {
+                              await post(`/api/interactions/${target.interaction.id}/select`, {
+                                optionIds: answer.choiceIds,
                               });
-                              composer.current?.focus();
+                              if (replying(replyTo?.id) && !composer.current?.hasDraft())
+                                setReplyTo((current) => (replying(current?.id) ? null : current));
+                              return true;
+                            } catch (caught) {
+                              const code = (caught as { code?: string })?.code;
+                              if (code === 'interaction_closed' || code === 'interaction_expired')
+                                return 'unavailable';
+                              throw caught;
                             }
-                          : undefined
-                      }
-                    />
-                  )}
-                  {message.id === phoneOfferMessageId && phoneOffer && (
-                    <PhoneOfferCard
-                      offer={phoneOffer}
-                      path="chat"
-                      viewKey={message.id}
-                      onAnswered={() => void refresh().catch(() => {})}
-                    />
-                  )}
-                </Fragment>
-              ))}
-              {planning ? (
-                <Working
-                  label={
-                    connected
-                      ? state.planningStep || 'Pulling together a few ideas to get started'
-                      : undefined
-                  }
-                />
-              ) : (
-                <Working
-                  items={connected ? (holding && finishing ? [finishing, ...live] : live) : []}
-                  sending={sending}
-                  writing={Boolean(streamEntries.length) && finishing?.doing !== 'tool'}
-                  language={language}
-                  acknowledged={acknowledged}
-                  quiet={!streamEntries.length}
-                  routed={connected ? routed : undefined}
-                  held={heldLine}
-                />
-              )}
-              {trimmedTurns.length > 0 && (
-                <p className="trim-notice">{trimNotice(language, trimStarved)}</p>
-              )}
-              {connected && (
-                <TaskLine
-                  tasks={state.tasks ?? []}
-                  live={live}
-                  card={(task, close, back) => {
-                    const target =
-                      allMessages.find((item) => item.id === task.questionMessageId) ??
-                      allMessages.find((item) => item.id === task.messageId);
-                    return (
-                      <RequestPanel
-                        key={task.id}
-                        task={task}
-                        live={live.find((item) => item.taskId === task.id)}
-                        onClose={close}
-                        onBack={back}
+                          }
+                          const result = await send(
+                            value,
+                            [],
+                            { id: target.id, role: 'assistant', text: target.text },
+                            'answer_choice',
+                            undefined,
+                            answer,
+                          );
+                          if (result.questionUnavailable) return 'unavailable';
+                          if (!result.sent && result.error) throw new Error(result.error);
+                          if (result.sent && replying(replyTo?.id) && !composer.current?.hasDraft())
+                            setReplyTo((current) => (replying(current?.id) ? null : current));
+                          return result.sent;
+                        }}
+                        onApprove={
+                          message.approval
+                            ? async (approved, label) => {
+                                const result = await send(
+                                  label,
+                                  [],
+                                  { id: message.id, role: 'assistant', text: message.text },
+                                  'approval_card',
+                                  undefined,
+                                  undefined,
+                                  undefined,
+                                  { approvalId: message.approval!.id, approved },
+                                );
+                                if (result.questionUnavailable) return 'unavailable';
+                                if (!result.sent && result.error) throw new Error(result.error);
+                                return result.sent;
+                              }
+                            : undefined
+                        }
+                        onResolve={
+                          message.approval
+                            ? async (outcome) => {
+                                const result = await resolveApproval(message.approval!.id, outcome);
+                                if (result.resolved) await refresh();
+                                return result.resolved;
+                              }
+                            : undefined
+                        }
+                        codeRequest={codeRequests.has(message.id)}
+                        pendingAudio={
+                          optimistic.find((item) => item.message.id === message.id)?.audio
+                        }
+                        handoffPaused={spendingPaused}
+                        connectedAppIds={connectedAppIds}
+                        streaming={streamIds.has(message.streamId ?? '')}
+                        arriving={arriving(message)}
+                        grouped={
+                          message.id !== unreadBoundary &&
+                          messagesAreGrouped(visibleMessages[index - 1], message, dateFormat)
+                        }
+                        handoff={
+                          message.role === 'assistant' &&
+                          !sending &&
+                          state.turns.some((turn) => turn.handoffMessageId === message.id)
+                        }
                         onReply={
-                          target &&
-                          (() => {
-                            taskReply.current = target.id;
-                            setReplyTo(target);
-                            close();
-                            composer.current?.focus();
-                          })
+                          message.turnId || persistedIds.has(message.id)
+                            ? (quote?: string) => {
+                                taskReply.current = null;
+                                const preview =
+                                  (message.role === 'user' ? message.displayText : undefined) ??
+                                  message.audioCaption ??
+                                  message.text;
+                                const text =
+                                  preview.trim() || !message.presentation
+                                    ? preview
+                                    : presentationText(message.presentation);
+                                setReplyTo({
+                                  ...message,
+                                  ...(message.answerChoicesPending
+                                    ? { answerQuestion: true as const }
+                                    : {}),
+                                  isQuote: Boolean(quote?.trim()),
+                                  text: quote?.trim() ? quote : text,
+                                });
+                                composer.current?.focus();
+                              }
+                            : undefined
                         }
                       />
-                    );
-                  }}
-                />
-              )}
-            </div>
-            <div ref={bottom} />
-          </div>
-        </div>
-        <div className="chat-bottom conversation-column">
-          {(canReturn || away || onReturnToMemory) && (
-            <div className="chat-jump-actions">
-              {onReturnToMemory && (
-                <Button
-                  className="jump-latest"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    cancelFocusedMessage();
-                    onReturnToMemory();
-                  }}
-                >
-                  <CornerUpLeft size={16} />
-                  Back to Memory
-                </Button>
-              )}
-              {canReturn && !onReturnToMemory && (
-                <Button
-                  className="jump-latest"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    if (scroll.current && returnPosition.current !== null) {
-                      stickToBottom.current = false;
-                      restoreScrollPosition(scroll.current, returnPosition.current);
+                    )}
+                    {message.id === phoneOfferMessageId && phoneOffer && (
+                      <PhoneOfferCard
+                        offer={phoneOffer}
+                        path="chat"
+                        viewKey={message.id}
+                        onAnswered={() => void refresh().catch(() => {})}
+                      />
+                    )}
+                  </Fragment>
+                ))}
+                {planning ? (
+                  <Working
+                    label={
+                      connected
+                        ? state.planningStep || 'Pulling together a few ideas to get started'
+                        : undefined
                     }
-                    cancelFocusedMessage();
-                  }}
-                >
-                  <CornerUpLeft size={16} />
-                  Return to previous position
-                </Button>
-              )}
-              {away && (
-                <Button
-                  className={`jump-latest${unseen ? ' has-unseen' : ''}`}
-                  variant="outline"
-                  size="sm"
-                  aria-label={
-                    unseen
-                      ? `Back to latest, ${unseen} new ${unseen === 1 ? 'reply' : 'replies'}`
-                      : 'Back to latest'
-                  }
-                  onClick={() => {
-                    unreadPositioned.current = currentUnreadVisit.current;
-                    stickToBottom.current = true;
-                    returning.current = true;
-                    setAway(null);
-                    bottom.current?.scrollIntoView({ block: 'end', behavior: scrollBehavior() });
-                  }}
-                >
-                  <ArrowDown size={16} />
-                  {unseen
-                    ? `${unseen > 99 ? '99+' : unseen} new ${unseen === 1 ? 'reply' : 'replies'}`
-                    : 'Back to latest'}
-                </Button>
-              )}
-            </div>
-          )}
-          <div
-            className="chat-bottom-fade"
-            data-away={Boolean(away) || undefined}
-            aria-hidden="true"
-          />
-          {replyNotice && (
-            <Notice kind="info" onDismiss={() => setReplyNotice('')}>
-              {replyNotice}
-            </Notice>
-          )}
-          {state.chatRecovery && (
-            <Notice kind="info">
-              <div className="chat-recovery">
-                <span>This chat needs a restart. Your messages, files and tasks stay.</span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!connected || sending || Boolean(chatWork) || recovering}
-                  onClick={async () => {
-                    const expectedThread = threadId;
-                    const turnId = state.chatRecovery!.turnId;
-                    setRecovering(true);
-                    setError('');
-                    restart.current = (async () => {
-                      try {
-                        await post('/api/conversation/restart-context', { threadId, turnId });
-                        await refresh();
-                        if (threadRef.current === expectedThread) {
-                          setReplyTo(null);
-                          setReplyNotice('Chat restarted. Send your request again.');
-                          composer.current?.focus();
-                        }
-                      } catch (cause) {
-                        if (threadRef.current === expectedThread) setError(errorMessage(cause));
-                      } finally {
-                        setRecovering(false);
-                      }
-                    })();
-                    await restart.current;
-                  }}
-                >
-                  {recovering ? 'Restarting…' : 'Restart chat'}
-                </Button>
+                  />
+                ) : (
+                  <Working
+                    items={connected ? (holding && finishing ? [finishing, ...live] : live) : []}
+                    sending={sending}
+                    writing={Boolean(streamEntries.length) && finishing?.doing !== 'tool'}
+                    language={language}
+                    acknowledged={acknowledged}
+                    quiet={!streamEntries.length}
+                    routed={connected ? routed : undefined}
+                    held={heldLine}
+                  />
+                )}
+                {trimmedTurns.length > 0 && (
+                  <p className="trim-notice">{trimNotice(language, trimStarved)}</p>
+                )}
+                {connected && (
+                  <TaskLine
+                    tasks={state.tasks ?? []}
+                    live={live}
+                    card={(task, close, back) => {
+                      const target =
+                        allMessages.find((item) => item.id === task.questionMessageId) ??
+                        allMessages.find((item) => item.id === task.messageId);
+                      return (
+                        <RequestPanel
+                          key={task.id}
+                          task={task}
+                          live={live.find((item) => item.taskId === task.id)}
+                          onClose={close}
+                          onBack={back}
+                          onReply={
+                            target &&
+                            (() => {
+                              taskReply.current = target.id;
+                              setReplyTo(target);
+                              close();
+                              composer.current?.focus();
+                            })
+                          }
+                        />
+                      );
+                    }}
+                  />
+                )}
               </div>
-            </Notice>
-          )}
-          {error && <Notice>{error}</Notice>}
-          {connectionNotice && (
-            <Notice kind={connectionNotice.kind} onDismiss={() => setConnectionNotice(null)}>
-              {connectionNotice.text}
-            </Notice>
-          )}
-          {state.configuration.llmReady &&
-            state.configuration.modelChecking &&
-            !state.configuration.modelIssue && (
-              <div className="chat-model-check" role="status">
-                <LoaderCircle size={14} className="spin" aria-hidden="true" />
-                Checking your model connection…
+              <div ref={bottom} />
+            </div>
+          </div>
+          <div className="chat-bottom conversation-column">
+            {(canReturn || away || onReturnToMemory) && (
+              <div className="chat-jump-actions">
+                {onReturnToMemory && (
+                  <Button
+                    className="jump-latest"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      cancelFocusedMessage();
+                      onReturnToMemory();
+                    }}
+                  >
+                    <CornerUpLeft size={16} />
+                    Back to Memory
+                  </Button>
+                )}
+                {canReturn && !onReturnToMemory && (
+                  <Button
+                    className="jump-latest"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      if (scroll.current && returnPosition.current !== null) {
+                        stickToBottom.current = false;
+                        restoreScrollPosition(scroll.current, returnPosition.current);
+                      }
+                      cancelFocusedMessage();
+                    }}
+                  >
+                    <CornerUpLeft size={16} />
+                    Return to previous position
+                  </Button>
+                )}
+                {away && (
+                  <Button
+                    className={`jump-latest${unseen ? ' has-unseen' : ''}`}
+                    variant="outline"
+                    size="sm"
+                    aria-label={
+                      unseen
+                        ? `Back to latest, ${unseen} new ${unseen === 1 ? 'reply' : 'replies'}`
+                        : 'Back to latest'
+                    }
+                    onClick={() => {
+                      unreadPositioned.current = currentUnreadVisit.current;
+                      stickToBottom.current = true;
+                      returning.current = true;
+                      setAway(null);
+                      bottom.current?.scrollIntoView({ block: 'end', behavior: scrollBehavior() });
+                    }}
+                  >
+                    <ArrowDown size={16} />
+                    {unseen
+                      ? `${unseen > 99 ? '99+' : unseen} new ${unseen === 1 ? 'reply' : 'replies'}`
+                      : 'Back to latest'}
+                  </Button>
+                )}
               </div>
             )}
-          {state.configuration.llmReady &&
-            !state.chatRecovery &&
-            (connectionIssue ||
-              (modelFailed &&
-                (failedRequest || (modelAdvice && state.configuration.modelAlternative)))) &&
-            (() => {
-              const issueSummary = connectionIssue
-                ? describeModelFailure(connectionIssue.reason)
-                : undefined;
+            <div
+              className="chat-bottom-fade"
+              data-away={Boolean(away) || undefined}
+              aria-hidden="true"
+            />
+            {replyNotice && (
+              <Notice kind="info" onDismiss={() => setReplyNotice('')}>
+                {replyNotice}
+              </Notice>
+            )}
+            {state.chatRecovery && (
+              <Notice kind="info">
+                <div className="chat-recovery">
+                  <span>This chat needs a restart. Your messages, files and tasks stay.</span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!connected || sending || Boolean(chatWork) || recovering}
+                    onClick={async () => {
+                      const expectedThread = threadId;
+                      const turnId = state.chatRecovery!.turnId;
+                      setRecovering(true);
+                      setError('');
+                      restart.current = (async () => {
+                        try {
+                          await post('/api/conversation/restart-context', { threadId, turnId });
+                          await refresh();
+                          if (threadRef.current === expectedThread) {
+                            setReplyTo(null);
+                            setReplyNotice('Chat restarted. Send your request again.');
+                            composer.current?.focus();
+                          }
+                        } catch (cause) {
+                          if (threadRef.current === expectedThread) setError(errorMessage(cause));
+                        } finally {
+                          setRecovering(false);
+                        }
+                      })();
+                      await restart.current;
+                    }}
+                  >
+                    {recovering ? 'Restarting…' : 'Restart chat'}
+                  </Button>
+                </div>
+              </Notice>
+            )}
+            {error && <Notice>{error}</Notice>}
+            {connectionNotice && (
+              <Notice kind={connectionNotice.kind} onDismiss={() => setConnectionNotice(null)}>
+                {connectionNotice.text}
+              </Notice>
+            )}
+            {state.configuration.llmReady &&
+              state.configuration.modelChecking &&
+              !state.configuration.modelIssue && (
+                <div className="chat-model-check" role="status">
+                  <LoaderCircle size={14} className="spin" aria-hidden="true" />
+                  Checking your model connection…
+                </div>
+              )}
+            {state.configuration.llmReady &&
+              !state.chatRecovery &&
+              (connectionIssue ||
+                (modelFailed &&
+                  (failedRequest || (modelAdvice && state.configuration.modelAlternative)))) &&
+              (() => {
+                const issueSummary = connectionIssue
+                  ? describeModelFailure(connectionIssue.reason)
+                  : undefined;
+                return (
+                  <Notice kind="info">
+                    {connectionIssue
+                      ? issueSummary
+                        ? `Your model connection needs attention: ${issueSummary.title}.`
+                        : `Your model connection needs attention: ${connectionIssue.reason.replace(/(?<![.!?])$/, '.')}`
+                      : 'Your model’s last request failed.'}
+                    <span className="notice-actions">
+                      {modelAdvice && state.configuration.modelAlternative && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          disabled={recovering || working || sending}
+                          onClick={() => void recover(state.configuration.modelAlternative)}
+                        >
+                          Use {state.configuration.modelAlternative.label}
+                        </Button>
+                      )}
+                      {failedRequest && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={recovering || working || sending}
+                          onClick={() => void recover()}
+                        >
+                          Try again
+                        </Button>
+                      )}
+                      {modelAdvice && <a href="/settings/models">{appPages['/settings/models']}</a>}
+                    </span>
+                  </Notice>
+                );
+              })()}
+            {spendingPaused && trust?.limit && (
+              <Notice kind="info">
+                You reached your {money(trust.limit.monthlyUsd)} monthly spending limit. Raise or
+                remove it in <a href="/usage">Usage</a>, or ask Mute here.
+              </Notice>
+            )}
+            {(() => {
+              /* The model, where the person is about to type rather than in place of the
+               conversation. On a first run this is the whole difference between "not set up" and
+               "broken": the failure card below is suppressed while no model is configured, and
+               this line says what is happening instead. */
+              const notice = modelNotice({
+                phase: localModel?.phase,
+                message: localModel?.message,
+                ready: state.configuration.llmReady,
+              });
+              if (!notice) return null;
+              // The setup card carries the reason when the machine cannot run the model, so the
+              // same sentence does not appear twice on one screen in two different shapes. The card
+              // is drawn only on an empty conversation, so with messages there is nothing else to
+              // say the model cannot run and this notice has to stay.
+              if (localModel?.phase === 'cannot-run' && visibleMessages.length === 0) return null;
               return (
                 <Notice kind="info">
-                  {connectionIssue
-                    ? issueSummary
-                      ? `Your model connection needs attention: ${issueSummary.title}.`
-                      : `Your model connection needs attention: ${connectionIssue.reason.replace(/(?<![.!?])$/, '.')}`
-                    : 'Your model’s last request failed.'}
-                  <span className="notice-actions">
-                    {modelAdvice && state.configuration.modelAlternative && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        disabled={recovering || working || sending}
-                        onClick={() => void recover(state.configuration.modelAlternative)}
-                      >
-                        Use {state.configuration.modelAlternative.label}
-                      </Button>
-                    )}
-                    {failedRequest && (
+                  {notice.text}
+                  {notice.action === 'reload' && (
+                    <span className="notice-actions">
                       <Button
                         type="button"
                         size="sm"
                         variant="ghost"
-                        disabled={recovering || working || sending}
-                        onClick={() => void recover()}
+                        onClick={() => window.location.reload()}
                       >
                         Try again
                       </Button>
-                    )}
-                    {modelAdvice && <a href="/settings/models">{appPages['/settings/models']}</a>}
-                  </span>
+                    </span>
+                  )}
                 </Notice>
               );
             })()}
-          {spendingPaused && trust?.limit && (
-            <Notice kind="info">
-              You reached your {money(trust.limit.monthlyUsd)} monthly spending limit. Raise or
-              remove it in <a href="/usage">Usage</a>, or ask Mute here.
-            </Notice>
-          )}
-          {(() => {
-            /* The model, where the person is about to type rather than in place of the
-               conversation. On a first run this is the whole difference between "not set up" and
-               "broken": the failure card below is suppressed while no model is configured, and
-               this line says what is happening instead. */
-            const notice = modelNotice({
-              phase: localModel?.phase,
-              message: localModel?.message,
-              ready: state.configuration.llmReady,
-            });
-            if (!notice) return null;
-            // The setup card carries the reason when the machine cannot run the model, so the
-            // same sentence does not appear twice on one screen in two different shapes. The card
-            // is drawn only on an empty conversation, so with messages there is nothing else to
-            // say the model cannot run and this notice has to stay.
-            if (localModel?.phase === 'cannot-run' && visibleMessages.length === 0) return null;
-            return (
-              <Notice kind="info">
-                {notice.text}
-                {notice.action === 'reload' && (
-                  <span className="notice-actions">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => window.location.reload()}
-                    >
-                      Try again
-                    </Button>
-                  </span>
-                )}
-              </Notice>
-            );
-          })()}
-          <div
-            onInputCapture={() => {
-              unreadPositioned.current = currentUnreadVisit.current;
-            }}
-          >
-            {!composerOpen && (
-              /* At rest the composer is the same bar as the open one, saying what it is for, with
+            <div
+              onInputCapture={() => {
+                unreadPositioned.current = currentUnreadVisit.current;
+              }}
+            >
+              {!composerOpen && (
+                /* At rest the composer is the same bar as the open one, saying what it is for, with
                  the circle inside it. A circle alone on the floor read as a control that had come
                  loose from a field, and an empty surface above it read as a broken one. */
-              <div className="composer-resting">
-                {/* His order, as his screen draws it left to right: plus, field,
+                <div className="composer-resting">
+                  {/* His order, as his screen draws it left to right: plus, field,
                     camera, then the navy mic. */}
-                <div className="composer-resting-bar">
-                  <button
-                    type="button"
-                    className="composer-circle composer-add"
-                    aria-label="Add to your message"
-                    onClick={() => setComposerOpen(true)}
-                  >
-                    <MutePlus size={20} />
-                  </button>
-                  <button
-                    type="button"
-                    className="composer-resting-field"
-                    onClick={() => setComposerOpen(true)}
-                  >
-                    <span className="composer-resting-placeholder">Talk or type</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="composer-circle composer-attach"
-                    aria-label="Attach files"
-                    onClick={() => setComposerOpen(true)}
-                  >
-                    <MuteCamera size={20} />
-                  </button>
-                  <button
-                    type="button"
-                    className="composer-circle composer-send"
-                    aria-label={canHear ? 'Talk to Mute' : 'Message Mute'}
-                    onClick={() => setComposerOpen(true)}
-                  >
-                    {canHear ? (
-                      <MuteMic size={20} />
-                    ) : (
-                      <MessageSquareText size={20} aria-hidden="true" />
-                    )}
+                  <div className="composer-resting-bar">
+                    <button
+                      type="button"
+                      className="composer-circle composer-add"
+                      aria-label="Add to your message"
+                      onClick={() => setComposerOpen(true)}
+                    >
+                      <MutePlus size={20} />
+                    </button>
+                    <button
+                      type="button"
+                      className="composer-resting-field"
+                      onClick={() => setComposerOpen(true)}
+                    >
+                      <span className="composer-resting-placeholder">
+                        Ask Mute, or hold to talk
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="composer-circle composer-attach"
+                      aria-label="Attach files"
+                      onClick={() => setComposerOpen(true)}
+                    >
+                      <MuteCamera size={20} />
+                    </button>
+                    <button
+                      type="button"
+                      className="composer-circle composer-send"
+                      aria-label={canHear ? 'Talk to Mute' : 'Message Mute'}
+                      onClick={() => setComposerOpen(true)}
+                    >
+                      {canHear ? (
+                        <MuteMic size={20} />
+                      ) : (
+                        <MessageSquareText size={20} aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {runningTurn && (
+                <div className="mute-strip" role="status">
+                  <span className="mute-dot" aria-hidden="true" />
+                  <span className="mute-what">{muteState.word}</span>
+                  <span>{muteStep}</span>
+                  <span className="spacer" />
+                  <button type="button" className="mute-stop" onClick={() => void stop()}>
+                    وقّف
                   </button>
                 </div>
-              </div>
-            )}
-            {runningTurn && (
-              <div className="mute-strip" role="status">
-                <span className="mute-dot" aria-hidden="true" />
-                <span className="mute-what">{muteState.word}</span>
-                <span>{muteStep}</span>
-                <span className="spacer" />
-                <button type="button" className="mute-stop" onClick={() => void stop()}>
-                  وقّف
-                </button>
-              </div>
-            )}
-            {composerOpen && (
-              <Suspense fallback={<GhostComposer />}>
-                <Composer
-                  key={`${ownerId}.${threadId}`}
-                  active={visible}
-                  ref={composer}
-                  draftKey={`mute.chat-draft.${ownerId}.${threadId}`}
-                  privateReply={Boolean(state.verificationRequests?.length)}
-                  restoreReply={(saved) => {
-                    if (!saved || !hiddenMessageIds.current.has(saved.id)) setReplyTo(saved);
-                  }}
-                  /* `canAnswer` reads `answerable` and `ready` keeps `llmReady`, because the two
+              )}
+              {composerOpen && (
+                <Suspense fallback={<GhostComposer />}>
+                  <Composer
+                    key={`${ownerId}.${threadId}`}
+                    active={visible}
+                    ref={composer}
+                    draftKey={`mute.chat-draft.${ownerId}.${threadId}`}
+                    privateReply={Boolean(state.verificationRequests?.length)}
+                    restoreReply={(saved) => {
+                      if (!saved || !hiddenMessageIds.current.has(saved.id)) setReplyTo(saved);
+                    }}
+                    /* `canAnswer` reads `answerable` and `ready` keeps `llmReady`, because the two
                      questions are different. `llmReady` answers yes for a keyless install whose local
                      road is still coming (turnCanStart counts not-installed as carrying), so it cannot
                      say whether a recorder would have anything to hand the words to - `answerable` can,
                      and it chooses the control. Whether a message may go is the gate's question, and
                      `answerable` is false on a keyless machine whose local road is absent, which is
                      exactly the machine that may still send and hold. */
-                  ready={
-                    sendGate({
-                      llmReady: state.configuration.llmReady,
-                      clear: text.trim().toLowerCase() === '/clear',
-                      welcoming,
-                      recovering,
-                    }) !== 'refuse'
-                  }
-                  answerable={answerable}
-                  busy={connected && working}
-                  onBlockedSend={() =>
-                    setBlockedSend(blockedSendNotice({ ready: false, hasText: true }))
-                  }
-                  text={text}
-                  setText={setText}
-                  replyTo={replyTo}
-                  replyPreviewPending={Boolean(
-                    replyTo &&
-                    replyNeedsValidation(replyTo.id) &&
-                    !replyValidationFailed(replyTo.id),
-                  )}
-                  retryReplyPreview={
-                    replyTo && replyNeedsValidation(replyTo.id) && replyValidationFailed(replyTo.id)
-                      ? () => setFailedReplyValidation(null)
-                      : undefined
-                  }
-                  clearReply={() => {
-                    taskReply.current = null;
-                    setReplyTo(null);
-                  }}
-                  onSend={(value, attachments, recording, displayText) =>
-                    /*
-                     * Two presses during a greeting used to be two waits and two sends: the gate
-                     * allows a wait, and nothing held the press while it waited. The guard holds
-                     * it, and `sending` goes up here so the person sees the wait instead of a
-                     * button that looks live and does nothing.
-                     */
-                    pressOnce(
-                      async () => {
-                        setSending(true);
-                        try {
-                          return await send(
-                            value,
-                            attachments,
-                            replyTo,
-                            undefined,
-                            recording,
-                            undefined,
-                            displayText,
-                          );
-                        } finally {
-                          setSending(false);
-                        }
-                      },
-                      { sent: false, restoreText: true },
-                    )
-                  }
-                  onStop={
-                    working ||
-                    state.tasks?.some((task) =>
-                      ['queued', 'working', 'needs_you'].includes(task.status),
-                    )
-                      ? () => void stop()
-                      : undefined
-                  }
-                  stopping={stopping}
-                />
-              </Suspense>
+                    ready={
+                      sendGate({
+                        llmReady: state.configuration.llmReady,
+                        clear: text.trim().toLowerCase() === '/clear',
+                        welcoming,
+                        recovering,
+                      }) !== 'refuse'
+                    }
+                    answerable={answerable}
+                    busy={connected && working}
+                    onBlockedSend={() =>
+                      setBlockedSend(blockedSendNotice({ ready: false, hasText: true }))
+                    }
+                    text={text}
+                    setText={setText}
+                    replyTo={replyTo}
+                    replyPreviewPending={Boolean(
+                      replyTo &&
+                      replyNeedsValidation(replyTo.id) &&
+                      !replyValidationFailed(replyTo.id),
+                    )}
+                    retryReplyPreview={
+                      replyTo &&
+                      replyNeedsValidation(replyTo.id) &&
+                      replyValidationFailed(replyTo.id)
+                        ? () => setFailedReplyValidation(null)
+                        : undefined
+                    }
+                    clearReply={() => {
+                      taskReply.current = null;
+                      setReplyTo(null);
+                    }}
+                    onSend={(value, attachments, recording, displayText) =>
+                      /*
+                       * Two presses during a greeting used to be two waits and two sends: the gate
+                       * allows a wait, and nothing held the press while it waited. The guard holds
+                       * it, and `sending` goes up here so the person sees the wait instead of a
+                       * button that looks live and does nothing.
+                       */
+                      pressOnce(
+                        async () => {
+                          setSending(true);
+                          try {
+                            return await send(
+                              value,
+                              attachments,
+                              replyTo,
+                              undefined,
+                              recording,
+                              undefined,
+                              displayText,
+                            );
+                          } finally {
+                            setSending(false);
+                          }
+                        },
+                        { sent: false, restoreText: true },
+                      )
+                    }
+                    onStop={
+                      working ||
+                      state.tasks?.some((task) =>
+                        ['queued', 'working', 'needs_you'].includes(task.status),
+                      )
+                        ? () => void stop()
+                        : undefined
+                    }
+                    stopping={stopping}
+                  />
+                </Suspense>
+              )}
+            </div>
+            {blockedSend && !state.configuration.llmReady && (
+              <p role="status" className="composer-blocked-note">
+                {blockedSend}
+              </p>
             )}
-          </div>
-          {blockedSend && !state.configuration.llmReady && (
-            <p role="status" className="composer-blocked-note">
-              {blockedSend}
-            </p>
-          )}
-          {/* The setup card is the state of an empty conversation, not of an unset model. Under a
+            {/* The setup card is the state of an empty conversation, not of an unset model. Under a
               conversation it read as the app asking the person to start over. With messages and no
               model, the composer's own blocked-send line says what is missing. */}
+          </div>
         </div>
       </ArtifactWorkspace>
     </PrivateEntryWorkspace>

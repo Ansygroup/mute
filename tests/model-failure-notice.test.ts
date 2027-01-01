@@ -18,7 +18,7 @@ test('a keyless install is offered the way in, not a failure it never had', () =
   // `off` is the keyless machine with nothing installed. There is no `not-installed` phase on this
   // tree, and a case that constructs one is a case written against a type that does not exist.
   const notice = modelFailureNotice({ answerable: false, phase: 'off' });
-  assert.deepEqual(notice, { kind: 'setup', title: 'Choose a model to start chatting' });
+  assert.deepEqual(notice, { kind: 'setup', title: 'Zero is not ready yet' });
 });
 
 test('a computer that cannot run the model is told that, not asked to turn it on', () => {
@@ -37,7 +37,7 @@ test('a local road that failed gets the failure and the way in', () => {
   const notice = modelFailureNotice({ answerable: false, phase: 'failed' });
   assert.deepEqual(notice, {
     kind: 'failure-and-setup',
-    title: 'Choose a model to start chatting',
+    title: 'Zero is not ready yet',
   });
 });
 
@@ -47,7 +47,7 @@ test('a keyless machine with nothing installed is offered the way in, not silenc
   // silent branch would have made the whole fix a no-op on the one machine it exists for.
   assert.deepEqual(modelFailureNotice({ answerable: false, phase: 'waiting' }), {
     kind: 'setup',
-    title: 'Choose a model to start chatting',
+    title: 'Zero is not ready yet',
   });
 });
 
@@ -85,7 +85,7 @@ test('the way in is the setup card\u2019s own sentence, not a second voice', () 
 
 test('a reconnect is named as a reconnect, in the card\u2019s words', () => {
   const notice = modelFailureNotice({ answerable: false, phase: 'off', reconnect: true });
-  assert.deepEqual(notice, { kind: 'setup', title: 'Reconnect your model to keep chatting' });
+  assert.deepEqual(notice, { kind: 'setup', title: 'Reconnect Zero to keep chatting' });
 });
 
 test('the chat page decides this from whether Mute can answer, not from llmReady', () => {

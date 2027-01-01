@@ -2,6 +2,7 @@ import { isEnterKey } from '../shared/browser-keys.ts';
 import { commitsBrowserStep } from '../shared/browser-commits.ts';
 import { mcpNamespaceNames, mcpPart } from '../shared/mcp-names.ts';
 import type { ApprovalPort } from '../shared/autonomy.ts';
+import type { ClaimBlock, ClaimSnapshot } from '../shared/browser-claims.ts';
 import { askBeforeDesktopAct, type DesktopAsk } from './desktop-gate.ts';
 import { toolClassifications, type ToolClassification } from '../shared/tool-classification.ts';
 import { maxPlanParts } from '../shared/parts-plan.ts';
@@ -1483,6 +1484,40 @@ const inputRoles = new Set([
 ]);
 
 /* The one list of committing steps, shared with the risk floor so both layers agree. */
+/* Every block of text the page drew, with the rectangle the page drew it in. Runs inside the page,
+   so the coordinates are the page's own, and the same reading is what a pin is placed from. */
+const claimBlocksScript = `(() => {
+  const out = [];
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walk.nextNode())) {
+    const text = (node.textContent || '').replace(/\\s+/g, ' ').trim();
+    if (text.length < 2) continue;
+    const parent = node.parentElement;
+    if (!parent) continue;
+    const style = getComputedStyle(parent);
+    if (style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const box = range.getBoundingClientRect();
+    if (!box.width || !box.height) continue;
+    out.push({
+      text: text.slice(0, 400),
+      x: Math.round(box.left + window.scrollX),
+      y: Math.round(box.top + window.scrollY),
+      w: Math.round(box.width),
+      h: Math.round(box.height),
+    });
+    if (out.length >= 4000) break;
+  }
+  return JSON.stringify({
+    blocks: out,
+    pageWidth: Math.round(Math.max(document.documentElement.scrollWidth, window.innerWidth)),
+    pageHeight: Math.round(Math.max(document.documentElement.scrollHeight, window.innerHeight)),
+    scrollX: Math.round(window.scrollX),
+    scrollY: Math.round(window.scrollY),
+  });
+})()`;
 const commits = (step: BrowserAction) => commitsBrowserStep(step);
 
 const mcpGuide = (namespace: string, instructions?: string) =>
@@ -1569,6 +1604,7 @@ export function muteTools(
   flights?: FlightSearch,
   siteReads?: SiteReads,
   approvals?: ApprovalPort,
+  browserClaims?: { record(snapshot: ClaimSnapshot): Promise<number> },
 ): MuteTool[] {
   const { context, computer, pause, confirm } = turn;
   const found = new Map<
@@ -1701,11 +1737,61 @@ export function muteTools(
   let typed: string[] = [];
   let pressing = false;
   const differ = createPageDiffer();
+  /* What the page said and where it said it, taken in the page's own coordinates while the page is
+     in front of us. The record is written from this and nothing else: a claim with no block here
+     gets no pin, because a pin at the wrong row is worse than no pin. */
+  const recordPageBlocks = (page: BrowserObservation) => {
+    if (!browserClaims) return;
+    void (async () => {
+      try {
+        const read = await computer.act(
+          browserId,
+          { action: 'evaluate', script: claimBlocksScript } as BrowserAction,
+          AbortSignal.timeout(5000),
+        );
+        const parsed = JSON.parse(
+          String((read as { text?: string }).text ?? '').replace(/^URL: [^\n]*\n/, ''),
+        );
+        if (!parsed || !Array.isArray(parsed.blocks) || parsed.blocks.length === 0) return;
+        /* The page cannot name its own tab, so the tab comes from the browser: the one whose address
+           is the page we just read, and only failing that the one on screen. A record filed under
+           the wrong tab is worse than no record, and a record with no tab is one nothing can ask
+           for, so it is not written at all. */
+        const tabs = await computer.tabs(browserId).catch(() => []);
+        const tabId =
+          tabs.find((tab) => tab.url === page.url)?.tabId ??
+          tabs.find((tab) => tab.active)?.tabId ??
+          '';
+        if (!tabId) return;
+        await browserClaims.record({
+          browserId,
+          tabId,
+          url: page.url,
+          pageWidth: Number(parsed.pageWidth ?? 0),
+          pageHeight: Number(parsed.pageHeight ?? 0),
+          scrollX: Number(parsed.scrollX ?? 0),
+          scrollY: Number(parsed.scrollY ?? 0),
+          takenAt: new Date().toISOString(),
+          blocks: parsed.blocks
+            .filter(
+              (block: unknown): block is ClaimBlock =>
+                Boolean(block) &&
+                typeof (block as ClaimBlock).text === 'string' &&
+                (block as ClaimBlock).text.trim() !== '',
+            )
+            .slice(0, 4000),
+        });
+      } catch {
+        /* A page that will not be read leaves no record, and no record means no pins. */
+      }
+    })();
+  };
   const recordObservation = (
     step: { action: string; text?: string; key?: string },
     page: BrowserObservation,
     choice?: string,
   ) => {
+    if (step.action === 'snapshot') recordPageBlocks(page);
     turn.visited(browserId, page.url);
     const key = pageKey(page.url);
     const same = typedPage === key || !typedPage;

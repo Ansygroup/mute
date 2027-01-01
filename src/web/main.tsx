@@ -26,6 +26,7 @@ import './theme.css';
 import './design/mute-chat.css';
 import './design/settings-panel.css';
 import './design/room.css';
+import './design/workspace-desktop.css';
 import './pages/secondary-pages.css';
 
 // The approved surface: the room, the one glass system and the Orbit.

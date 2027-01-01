@@ -111,7 +111,9 @@ function Pages({ pages, working }: { pages: OpenPage[]; working?: OpenPage }) {
                 />
               )}
               <span className="mute-browser-page-badge">{index + 1}</span>
-              <span className="mute-browser-page-head">{shortAddress(page.url)}</span>
+              <span className="mute-browser-page-head">
+                {shortAddress(page.url) || 'Untitled page'}
+              </span>
               {page === working && <span className="mute-browser-page-live">in the window</span>}
             </div>
           ))}
