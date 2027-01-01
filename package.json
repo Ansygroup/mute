@@ -50,6 +50,7 @@
     "perf": "node scripts/perf-report.mjs",
     "measure:attachment": "tsx scripts/attachment-read-measure.ts",
     "measure:first-reply": "tsx scripts/first-reply-probe.mts --runs 3",
+    "measure:parts": "tsx scripts/parts-bench.ts",
     "test:shell": "bash scripts/test-parallel.sh"
   },
   "dependencies": {

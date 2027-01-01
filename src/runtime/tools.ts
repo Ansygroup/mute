@@ -4,6 +4,7 @@ import { mcpNamespaceNames, mcpPart } from '../shared/mcp-names.ts';
 import type { ApprovalPort } from '../shared/autonomy.ts';
 import { askBeforeDesktopAct, type DesktopAsk } from './desktop-gate.ts';
 import { toolClassifications, type ToolClassification } from '../shared/tool-classification.ts';
+import { maxPlanParts } from '../shared/parts-plan.ts';
 import {
   Kind,
   Type,
@@ -512,6 +513,8 @@ const toolDetails: Record<string, string> = {
     'Read current observations from one registered read-only source. Put the request in input. Use exactly one input shape: {sourceId}, {sourceId,ids}, {sourceId,query}, or {sourceId,tool,args?}. For a source with tools, pass query to find its read tools, then tool and args from that result. For other sources, pass record ids, or omit them for a bounded recent page; the server saves page progress and nextCursor shows that more records remain. This tool cannot change connected data.',
   delegate:
     "Run one part of the request as a faster subagent with its own browser tab, Mute's tools and the shared workspace, and get its final answer back. For 2+ independent sites, venues or options, call delegate in parallel in one step instead of browsing sequentially. The instruction must stand alone (the subagent does not see this conversation). Each subagent writes new files in its own workspace directory and cannot delegate, message the owner, connect apps, sign in or pay; handle questions and blockers yourself.",
+  parts:
+    "Run one task as independent parts at the same time, each in its own session with its own browser, then one merge agent that delivers the single result. Split only where the parts do not need each other: two or three sites, options or checks done side by side. Every part is given the whole task and its facts, so no part starts blind. A part that must wait for another names it in needs, and reads its result. Every part's own answer goes to the merge agent, including a part that failed, so the one answer can say what is missing. Splitting steps that must happen in order is slower, not faster.",
   ask_user:
     'Ask one necessary question, ending with a question mark, and pause. Supply choices whenever likely answers exist, normally two to four (up to six when the user is choosing across several options or combinations), even for open details such as dates, budgets or counts: offer the likely values, for example "This weekend" or "Under €150 a night". When options can be combined (for example multiple targets, channels, or filters), set multiple: true and include a combined option like "Both" or "All of them" when helpful. Each label is one short line that names the option with the detail that tells it apart; add one such as "Decide for me" when you can pick a sensible default. The owner can write another answer. Put assumptions and any answer to earlier messages first, as their own paragraph, and end with the question alone. Never use choices for action approvals or secrets.',
   react_to_message:
@@ -673,6 +676,28 @@ export const toolDefinitions = {
     Type.Object({
       title: Type.String({ minLength: 1 }),
       instruction: Type.String({ minLength: 1 }),
+    }),
+    true,
+  ),
+  parts: defineTool(
+    toolClassifications.parts,
+    'parts',
+    'Run one task as independent parts at the same time, each in its own session and browser, then one merge agent that delivers the single result. Use it for two or three sites, options or checks that do not need each other; a part that must wait for another names it in needs. Every part is given the whole task.',
+    Type.Object({
+      request: Type.String({ minLength: 1 }),
+      parts: Type.Array(
+        Type.Object({
+          id: Type.String({ minLength: 1, maxLength: 24 }),
+          title: Type.String({ minLength: 1 }),
+          instruction: Type.String({ minLength: 1 }),
+          needs: Type.Optional(Type.Array(Type.String({ minLength: 1 }), { maxItems: 3 })),
+        }),
+        { minItems: 2, maxItems: maxPlanParts },
+      ),
+      merge: Type.Object({
+        title: Type.String({ minLength: 1 }),
+        instruction: Type.String({ minLength: 1 }),
+      }),
     }),
     true,
   ),
@@ -2123,6 +2148,23 @@ export function muteTools(
     }),
     ...(turn.delegate
       ? [bind(toolDefinitions.delegate, (p) => turn.delegate!(p.title, p.instruction))]
+      : []),
+    ...(turn.parts
+      ? [
+          bind(toolDefinitions.parts, (p) =>
+            turn.parts!({
+              request: p.request,
+              facts: [],
+              parts: p.parts.map((part) => ({
+                id: part.id,
+                title: part.title,
+                instruction: part.instruction,
+                needs: part.needs ?? [],
+              })),
+              merge: p.merge,
+            }),
+          ),
+        ]
       : []),
     bind(toolDefinitions.ask_user, async (p) => {
       let text = p.question.trim();

@@ -1318,7 +1318,13 @@ export async function createApp(dependencies: AppDependencies = {}) {
     const { rowCount } = await pool.query(
       `SELECT 1 FROM turns u JOIN threads th ON th.id=u.thread_id AND th.owner_id=u.owner_id AND th.archived_at IS NULL
        LEFT JOIN LATERAL (SELECT created_at FROM turn_events WHERE turn_id=u.id AND type IN ('tool_start','tool_complete') AND (summary='browser' OR summary='browser run' OR summary LIKE 'browser %') ORDER BY created_at DESC LIMIT 1) e ON true
-       WHERE u.owner_id=$1 AND u.session_id=$2 AND e.created_at IS NOT NULL LIMIT 1`,
+       WHERE u.owner_id=$1 AND u.session_id=$2 AND e.created_at IS NOT NULL
+       /* A part of a split task runs under its own run id, which is its own browser: it is this
+          thread's work even though it is not a session id, and the owner watches it the same way. */
+       UNION ALL
+       SELECT 1 FROM turns u JOIN threads th ON th.id=u.thread_id AND th.owner_id=u.owner_id AND th.archived_at IS NULL
+       JOIN turn_events r ON r.turn_id=u.id AND r.run_id::text=$2
+       WHERE u.owner_id=$1 LIMIT 1`,
       [ownerId, browserId],
     );
     return (rowCount ?? 0) > 0;

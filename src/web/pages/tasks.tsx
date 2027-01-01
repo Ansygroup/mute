@@ -25,6 +25,7 @@ import { NewPlan, PlanToast, ScheduleTask } from '../components/plan-controls';
 import { Button, Loading, Notice } from '../components/ui';
 import { MessageText } from '../components/message';
 import { TaskCard as TaskCardView } from '../components/task-card';
+import { PartsBoard } from '../components/parts-board';
 import { usePageData } from '../hooks/use-page-data';
 import { captureAnalytics } from '../lib/analytics';
 import { formatDateTime, useDateFormat } from '../lib/date-format';
@@ -58,31 +59,34 @@ function TaskActivity({ id }: { id: string }) {
     else rows.push({ ...event, count: 1 });
   }
   return (
-    <ol className="task-activity" role="list">
-      {rows.map((event) => (
-        <li
-          key={event.id}
-          data-kind={event.type === 'message' || event.type === 'step' ? event.type : 'tool'}
-          data-helper={Boolean(event.parentRunId)}
-        >
-          {event.type === 'message' || event.type === 'step' ? (
-            <Markdown allowedElements={[]} unwrapDisallowed>
-              {event.summary}
-            </Markdown>
-          ) : (
-            <span>
-              {event.type === 'tool_failed' && (
-                <CircleAlert size={14} aria-label="Failed" className="task-activity-failed" />
-              )}
-              {event.parentRunId ? 'Helper · ' : ''}
-              {event.summary}
-              {event.app ? ` · ${event.app}` : ''}
-              {event.count > 1 ? ` ×${event.count}` : ''}
-            </span>
-          )}
-        </li>
-      ))}
-    </ol>
+    <>
+      <PartsBoard events={data.data?.events ?? []} />
+      <ol className="task-activity" role="list">
+        {rows.map((event) => (
+          <li
+            key={event.id}
+            data-kind={event.type === 'message' || event.type === 'step' ? event.type : 'tool'}
+            data-helper={Boolean(event.parentRunId)}
+          >
+            {event.type === 'message' || event.type === 'step' ? (
+              <Markdown allowedElements={[]} unwrapDisallowed>
+                {event.summary}
+              </Markdown>
+            ) : (
+              <span>
+                {event.type === 'tool_failed' && (
+                  <CircleAlert size={14} aria-label="Failed" className="task-activity-failed" />
+                )}
+                {event.parentRunId ? 'Helper · ' : ''}
+                {event.summary}
+                {event.app ? ` · ${event.app}` : ''}
+                {event.count > 1 ? ` ×${event.count}` : ''}
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </>
   );
 }
 
