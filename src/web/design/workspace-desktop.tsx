@@ -395,13 +395,18 @@ export function WorkspaceDesktop({
       const count = width >= 1280 ? 3 : 2;
       const column = Math.max(340, Math.floor((width - SIDE * 2 - GAP * (count - 1)) / count));
       const columns = Array.from({ length: count }, (_, index) => SIDE + index * (column + GAP));
-      let next = current;
+      const placed: Layout = {};
       for (const task of ordered) {
-        if (next[task.id]) continue;
+        if (current[task.id] || placed[task.id]) continue;
         const size = sizeFor(task.status);
-        next = { ...next, [task.id]: freeSpot(next, Math.min(size.w, column), size.h, columns) };
+        placed[task.id] = freeSpot(
+          Object.assign({}, current, placed),
+          Math.min(size.w, column),
+          size.h,
+          columns,
+        );
       }
-      return next === current ? current : next;
+      return Object.keys(placed).length ? { ...current, ...placed } : current;
     });
   }, [open, ordered, apply]);
 
@@ -473,14 +478,14 @@ export function WorkspaceDesktop({
     if (!open) return;
     const frame = window.requestAnimationFrame(() => {
       apply((current) => {
-        let next = current;
+        const fitted: Layout = {};
         for (const [id, node] of Object.entries(shells.current)) {
-          const place = next[id];
+          const place = current[id];
           if (!node || !place || place.max) continue;
           const wanted = Math.min(560, Math.max(120, Math.round(node.scrollHeight)));
-          if (Math.abs(wanted - place.h) > 6) next = { ...next, [id]: { ...place, h: wanted } };
+          if (Math.abs(wanted - place.h) > 6) fitted[id] = { ...place, h: wanted };
         }
-        return next;
+        return Object.keys(fitted).length ? { ...current, ...fitted } : current;
       });
     });
     return () => window.cancelAnimationFrame(frame);
