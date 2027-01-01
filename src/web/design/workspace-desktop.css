@@ -6,15 +6,35 @@
 
 .mute-desk {
   position: fixed;
-  inset: 0 0 var(--mute-desk-foot, 108px) 0;
-  z-index: 39;
+  left: calc(var(--mute-desk-chat, 46%) + 16px);
+  right: 8px;
+  top: 8px;
+  bottom: 8px;
+  z-index: 30;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 10px 18px 6px;
-  background: #05070d;
+  gap: 8px;
+  padding: 0;
+  background: transparent;
   color: #f5f7fa;
   overflow: hidden;
+}
+
+/* The one line that answers the whole screen before a window is read: how many
+   tasks want him, how many are running, how many failed. The windows below it
+   are the explanation of that line. */
+.mute-desk-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 2px 6px;
+  font-size: 12px;
+  color: var(--mute-text-hint);
+}
+.mute-desk-summary strong {
+  color: #f2f0f8;
+  font-weight: 600;
 }
 
 /* His marks, the same strength the menu carries them at, with the ground dimmed
@@ -43,19 +63,12 @@
     linear-gradient(180deg, rgba(5, 7, 13, 0.04) 0%, rgba(5, 7, 13, 0.22) 100%);
 }
 
-.mute-desk-head,
 .mute-desk-canvas,
 .mute-desk-closed {
   position: relative;
   z-index: 1;
 }
 
-.mute-desk-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 2px 4px 0;
-}
 .mute-desk-chat {
   display: inline-flex;
   align-items: center;

@@ -3,7 +3,6 @@ import type { Task, TaskDetail } from '../../shared/contracts';
 import { usePageData } from '../hooks/use-page-data';
 import { useBrowserState } from '../hooks/use-browser-state';
 import { LiveMessageReader, liveEventKind } from '../../shared/browser-live';
-import { MuteBack } from './mute-icons';
 import {
   addressOf,
   ageOf,
@@ -42,7 +41,7 @@ type Place = {
 type Layout = Record<string, Place>;
 type Dir = 'move' | 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 
-const STORE = 'mute.workspace.desktop.v2';
+const STORE = 'mute.workspace.desktop.v3';
 const COL_X = [24, 744];
 const SIDE = 24;
 const GAP = 18;
@@ -392,8 +391,8 @@ export function WorkspaceDesktop({
       /* Two columns where the surface is narrow, three where there is room: the
          windows are the size of their work and the surface decides how many fit
          side by side, never the other way round. */
-      const count = width >= 1280 ? 3 : 2;
-      const column = Math.max(340, Math.floor((width - SIDE * 2 - GAP * (count - 1)) / count));
+      const count = width >= 1180 ? 2 : 1;
+      const column = Math.max(260, Math.floor((width - SIDE * 2 - GAP * (count - 1)) / count));
       const columns = Array.from({ length: count }, (_, index) => SIDE + index * (column + GAP));
       const placed: Layout = {};
       for (const task of ordered) {
@@ -514,16 +513,12 @@ export function WorkspaceDesktop({
       aria-label="Workspace"
       style={{ bottom: foot }}
     >
-      <div className="mute-desk-ground" aria-hidden="true" />
-      <div className="mute-desk-head">
-        <button type="button" className="mute-desk-chat" onClick={onClose}>
-          <MuteBack size={14} />
-          Chat
-        </button>
-        <span className="mute-desk-title">Workspace</span>
-        <span className="mute-desk-count">
-          {ordered.length} {ordered.length === 1 ? 'task' : 'tasks'}
-        </span>
+      <div className="mute-desk-summary">
+        <strong>{ordered.filter((task) => task.status === 'needs_you').length} need you</strong>
+        <span>·</span>
+        <span>{ordered.filter((task) => task.status === 'working').length} running</span>
+        <span>·</span>
+        <span>{tasks.filter((task) => task.status === 'failed').length} failed</span>
       </div>
       <div
         className="mute-desk-canvas"

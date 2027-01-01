@@ -39,13 +39,11 @@ export function MenuPage({
   onClose,
   onOpenBrowser,
   onOpenSettings,
-  onOpenWorkspace,
 }: {
   open: boolean;
   onClose: () => void;
   onOpenBrowser: () => void;
   onOpenSettings: () => void;
-  onOpenWorkspace: () => void;
 }) {
   useEffect(() => {
     if (!open) return;
@@ -120,25 +118,6 @@ export function MenuPage({
             page Mute is working on - and his set places it nowhere, so it opens
             from the menu as a panel over the chat. If he gives it a place of its
             own, this row moves there. */}
-        {/* The workspace, as he approved it: every task at once, each a window on
-            his ground. It opens from here because this machine cannot ask for it
-            yet; the chat also opens it with a mute:open-workspace event. */}
-        <button
-          type="button"
-          className="mute-menu-row mute-menu-row-browser"
-          onClick={() => {
-            onClose();
-            onOpenWorkspace();
-          }}
-        >
-          <span className="mute-menu-glyph" aria-hidden="true">
-            <ListChecks size={20} />
-          </span>
-          <span className="mute-menu-text">
-            <span className="mute-menu-label">Workspace</span>
-            <span className="mute-menu-note">Every task at once</span>
-          </span>
-        </button>
         <button
           type="button"
           className="mute-menu-row mute-menu-row-browser"
