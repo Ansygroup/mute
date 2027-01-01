@@ -389,16 +389,7 @@ html[data-surface='room'] .ob-welcome-content {
     inset -1px 0 0 0 rgba(255, 255, 255, 0.26);
 }
 
-html[data-surface='room'] .ob-welcome-wordmark,
 html[data-surface='room'] .ob-welcome-copy {
-  color: var(--ink);
-}
-
-html[data-surface='room'] .ob-welcome-point span {
-  color: var(--ink-quiet);
-}
-
-html[data-surface='room'] .ob-welcome-point strong {
   color: var(--ink);
 }
 
@@ -524,26 +515,35 @@ html[data-surface='room'] {
 /* ---- the ground belongs to the shell -----------------------------------
    Every route paints its own opaque page background over the ground, which is
    why only the chat showed a room. Under the room those containers are clear
-   and the one ground behind the shell shows through on every route. */
+   and the one ground behind the shell shows through on every route.
+   The list is the containers that actually reach the DOM: the usage, memory,
+   schedule and prepared screens carry .secondary-page or .settings-page, so
+   .usage-page, .memory-page, .schedule-page and .prepared-page were names
+   nothing wore, and they are gone rather than kept as a hope. */
 html[data-surface='room']
   :is(
     .secondary-page,
     .settings-page,
-    .usage-page,
     .apps-page,
     .channels-page,
     .templates-page,
     .tasks-page,
-    .memory-page,
     .vault-page,
-    .schedule-page,
-    .prepared-page,
     .main-workspace,
     .workspace-frame,
     .workspace-body,
     .conversation-frame
   ) {
   background: transparent;
+}
+
+/* A line of text on the ground is read against the wallpaper, not against a panel. The muted
+   colour the empty statements use was the same weight as the doodles behind it, so the sentence
+   about activity showed up only if you already knew it was there: it takes the secondary ink and
+   a little space above it, so it reads as a line of its own. */
+html[data-surface='room'] .statement-empty {
+  margin-top: 12px;
+  color: var(--mute-text-secondary, rgba(233, 231, 240, 0.72));
 }
 
 /* ---- the sidebar is part of the room -----------------------------------

@@ -37,6 +37,6 @@ export function modelStepContinue(input: { connected: boolean }): {
  * with the place to get a free key named where the person meets the dead end.
  */
 export const freeEndpointNote =
-  'Zero is not ready yet. Mute answers on Zero, the model that runs with it; until Zero is set up, Mute can only take short messages.';
+  'Mute answers on Zero, the model that runs with it; until Zero is set up, Mute can only take short messages.';
 
 export const freeEndpointAction = 'Set up Zero';

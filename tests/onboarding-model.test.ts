@@ -47,8 +47,11 @@ test('a provider step with nothing connected offers a way past itself', () => {
 });
 
 test('the chat tells the same story as the step, once, and names only Zero', () => {
-  assert.match(freeEndpointNote, /Zero is not ready yet/);
+  /* The card's heading already says Zero is not ready, so the line under it starts at what that
+     means for the person. A body that opens by repeating its own heading is the same fact twice. */
+  assert.doesNotMatch(freeEndpointNote, /^Zero is not ready yet/);
   assert.match(freeEndpointNote, /Mute answers on Zero/);
+  assert.match(freeEndpointNote, /can only take short messages/);
   assert.doesNotMatch(freeEndpointNote, /Groq|groq\.com|API key|provider/i);
   assert.equal(freeEndpointAction, 'Set up Zero');
 });
