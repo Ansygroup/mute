@@ -37,9 +37,6 @@
   "src/web/components/presentation-booking.css": {
     "divider border-top: 1px solid var(--border);": 2
   },
-  "src/web/components/presentation-cards.css": {
-    "outlined-pill border-radius: 999px;": 1
-  },
   "src/web/components/presentation-places.css": {
     "divider border-top: 1px solid var(--border);": 1
   },
