@@ -27,7 +27,9 @@ if (!response.ok) throw new Error(`The Lightpanda download answered ${response.s
 const bytes = Buffer.from(await response.arrayBuffer());
 const actual = createHash('sha256').update(bytes).digest('hex');
 if (actual !== release.sha256)
-  throw new Error(`Lightpanda ${version} ${release.asset} hashed ${actual}, not ${release.sha256}.`);
+  throw new Error(
+    `Lightpanda ${version} ${release.asset} hashed ${actual}, not ${release.sha256}.`,
+  );
 const target = process.argv[2] || '/out/lightpanda';
 await writeFile(target, bytes);
 await chmod(target, 0o555);
