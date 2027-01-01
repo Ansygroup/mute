@@ -612,8 +612,13 @@ export function SettingsPanel({
                 <div
                   key={reload}
                   className="mute-settings-columns"
+                  /* Off only while Mute is driving AND the owner has not widened this surface. A
+                     widened surface is one the owner has just agreed Mute may change, so locking it
+                     against them as well made the agreement one-way. */
                   inert={
-                    driving && ['rules', 'computer', 'privacy'].includes(section.id)
+                    driving &&
+                    !selfDrive.widened[section.id as 'rules' | 'computer' | 'privacy'] &&
+                    ['rules', 'computer', 'privacy'].includes(section.id)
                       ? true
                       : undefined
                   }
