@@ -160,15 +160,19 @@ jobs:
           # on 2026-12-24 and every nightly after it was green. The row is the point of this
           # job, so a row that did not land fails the step, and the step at the end of this job
           # turns the red into an issue that outlives the run.
+          # stdout carries the helper's one-line reason and stderr carries node's own warnings, so
+          # they are kept apart: the annotation is a sentence for the next reader, and node's
+          # ExperimentalWarning was inside it on the first run of this step (2026-12-31T20:27Z).
           if ! out=$(node --experimental-transform-types scripts/commit-and-push.ts \
             --message "docs: record the measured numbers on $when" \
-            docs/measure.md 2>&1); then
+            docs/measure.md 2>/tmp/commit-and-push.err); then
+            cat /tmp/commit-and-push.err >&2
             # The annotation names the row and the commit it was measured on, because "not
             # recorded" alone leaves the next reader unable to tell which row went missing or
             # whether the reason was a rule, a race or a broken helper.
             tried=$(for mode in production development; do [ -f "measure/numbers-$mode.json" ] && printf '%s ' "$mode"; done)
             reason=$(printf '%s' "$out" | tr '\n' ' ' | tr -s ' ')
-            printf '%s\n' "docs/measure.md was not updated for the row of $when on ${GITHUB_SHA:0:8} (${tried% }). The numbers are in the measure artifact." "$out" > measure/record-skipped.txt
+            printf '%s\n' "docs/measure.md was not updated for the row of $when on ${GITHUB_SHA:0:8} (${tried% }). The numbers are in the measure artifact." "$out" "$(cat /tmp/commit-and-push.err)" > measure/record-skipped.txt
             echo "::error::the row for $when on ${GITHUB_SHA:0:8} (${tried% }) was measured and not recorded in docs/measure.md: $reason"
             exit 1
           fi
