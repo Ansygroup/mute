@@ -99,6 +99,8 @@ import {
   startupErrorDetails,
 } from './lifecycle.mjs';
 import { createMainProfile, profileFileName } from './main-profile.mjs';
+import { createMaskedText } from './masked-text.mjs';
+import { createStatusUi } from './status-ui.mjs';
 import { createMacEncryption } from './mac-encryption.mjs';
 import {
   createDesktopUpdater,
@@ -453,7 +455,15 @@ let status = {
 // the gap started in, because the phase is what says which call was running. Shutdown diagnostics go
 // to startup.log, not stderr, so an empty stderr is not silence - two attributions went wrong on that
 // reading in one night.
+/*
+ * One second, not five.
+ *
+ * The threshold used to sit above the complaint it was built for: a 3.0 s freeze at 100% garbage
+ * collection in a fresh launch produced no line at all, so "no block lines" could be true while the
+ * window was frozen. A freeze a person can feel is a line.
+ */
 watchEventLoop({
+  gapMs: 1_000,
   onGap: ({ lateMs, phase, stage, runtime }) => {
     void writeDiagnostic(
       `The main process was blocked for ${(lateMs / 1000).toFixed(1)}s, so the window could not repaint ` +
@@ -478,6 +488,17 @@ const { createLiteralMasker } = await import(
 const { startupStatusFacts, startupEventFacts, startupErrorFacts } = await import(
   pathToFileURL(join(engineRoot, 'src/shared/startup-feedback-facts.mjs')).href
 );
+/*
+ * The values that must never reach a log: the environment's secrets now, and five more added as they
+ * become known - the engine's auth token, the database password, the database URL, `MUTE_VAULT_KEY`
+ * and the traces token.
+ *
+ * `bounded` rebuilds its masker when the number of literals changes, so it picks each of those up on
+ * the line after it is added. That relies on this set only ever growing: a same-size swap - one
+ * secret removed as another is added, or a `clear()` - would keep the old masker and leave the new
+ * value unmasked, silently. If a removal is ever needed here, the masker has to be told some other
+ * way than by counting.
+ */
 const knownSecrets = new Set(environmentSecrets(process.env));
 const startupFeedback = createStartupFeedbackClient({
   fork: (...args) => utilityProcess.fork(...args),
@@ -786,20 +807,64 @@ function updateReadinessNotice() {
   });
 }
 
+/*
+ * Masked, then bounded.
+ *
+ * The two roots are fixed before this runs; the secrets are not. The engine's token, the database
+ * password and URL, the vault key and the traces token are added to `knownSecrets` later, so the
+ * masker is kept but rebuilt whenever that set grows - see `bounded` below. Building it on every call
+ * is what cost 2,672 ms on a blocked main thread, in the diagnostic that was trying to report the
+ * freeze it was inside; freezing it at the first call is what would leave those five values unmasked
+ * for the rest of the launch.
+ */
+let maskedText = null;
+const maskedTextSources = () => [
+  [profileRoot, '<profile>'],
+  [profileRoot.replaceAll('\\', '/'), '<profile>'],
+  [engineRoot, '<engine>'],
+  [engineRoot.replaceAll('\\', '/'), '<engine>'],
+  ...[...knownSecrets].filter(Boolean).map((secret) => [secret, '[redacted]']),
+  ['[redacted]', '[redacted]'],
+  ['<profile>', '<profile>'],
+  ['<engine>', '<engine>'],
+];
+
 function bounded(value, limit = 2000) {
-  let message = String(value || 'The operation could not be completed.');
-  const mask = createLiteralMasker([
-    [profileRoot, '<profile>'],
-    [profileRoot.replaceAll('\\', '/'), '<profile>'],
-    [engineRoot, '<engine>'],
-    [engineRoot.replaceAll('\\', '/'), '<engine>'],
-    ...[...knownSecrets].filter(Boolean).map((secret) => [secret, '[redacted]']),
-    ['[redacted]', '[redacted]'],
-    ['<profile>', '<profile>'],
-    ['<engine>', '<engine>'],
-  ]);
-  message = mask(message);
-  return message.replace(/\bsk-[A-Za-z0-9_-]+/g, '[redacted]').slice(0, limit);
+  // Built on the first call rather than at module evaluation, so a harness that loads this file
+  // without its imports still evaluates it. The masker rebuilds itself when the set of secrets grows
+  // - `knownSecrets` gains the engine's token, the database password and URL, the vault key and the
+  // traces token after startup - so a secret known later is masked on the next line, not never.
+  maskedText ??= createMaskedText({
+    literals: maskedTextSources,
+    createMasker: createLiteralMasker,
+  });
+  return maskedText.bounded(value, limit);
+}
+
+let lastTooltip = null;
+let statusUi = null;
+
+function flushStatusUi() {
+  if (tray) {
+    const tooltip = `Mute — ${status.phase === 'ready' ? 'Running' : status.message}`;
+    if (tooltip !== lastTooltip) {
+      lastTooltip = tooltip;
+      tray.setToolTip(tooltip);
+    }
+  }
+  refreshTray();
+  showDownloadProgress();
+  updateReadinessNotice();
+}
+
+function requestStatusUi() {
+  // Created on the first status update, not at module evaluation, for the same reason as `bounded`.
+  statusUi ??= createStatusUi({
+    flush: flushStatusUi,
+    onError: (error) =>
+      void writeDiagnostic(`The status refresh failed: ${error.message}`).catch(() => {}),
+  });
+  statusUi.request();
 }
 
 function update(value) {
@@ -818,10 +883,17 @@ function update(value) {
     delete status.details;
   for (const window of [setupWindow, engineWindow])
     if (window && !window.isDestroyed()) window.webContents.send('mute:status', status);
-  if (tray) tray.setToolTip(`Mute — ${status.phase === 'ready' ? 'Running' : status.message}`);
-  refreshTray();
-  showDownloadProgress();
-  updateReadinessNotice();
+  /*
+   * The native UI is refreshed once per turn of the loop, not once per status update.
+   *
+   * A runtime step reports progress many times in a burst, and every one of those updates set the
+   * tray tooltip and asked every window whether it is focused and snapped: the profile of a frozen
+   * first launch shows 2,173 ms in `setToolTip` and 2,237 ms in `isSnapped`, both reached from here,
+   * both inside one block. Coalescing changes nothing a person can see - the tooltip and the notice
+   * show the newest state a tick later - and the tooltip is skipped outright when its text has not
+   * changed.
+   */
+  requestStatusUi();
   captureLocalSetup();
 }
 
@@ -2159,12 +2231,31 @@ function captureLocalSetup() {
 
 async function engineRequest(path, options = {}) {
   if (!engineBound) throw new Error('Mute is not ready.');
-  return fetch(`${engineOrigin}${path}`, {
-    ...options,
-    headers: { ...options.headers, ...authenticationHeaders() },
-    redirect: 'error',
-    signal: options.signal ?? AbortSignal.timeout(5000),
-  });
+  /*
+   * An aborted engine request used to leave nothing behind: every caller catches it and most of them
+   * swallow it, so a request that timed out while the engine was busy preparing the first-run runtime
+   * was invisible. The profile of a frozen launch puts 7,658 ms of self time inside undici's teardown
+   * of one aborted fetch, and no log line said which request it was. This names it: the method, the
+   * path and how long it waited. It is written before the error is rethrown, so the caller's own
+   * handling is unchanged.
+   */
+  const started = Date.now();
+  try {
+    return await fetch(`${engineOrigin}${path}`, {
+      ...options,
+      headers: { ...options.headers, ...authenticationHeaders() },
+      redirect: 'error',
+      signal: options.signal ?? AbortSignal.timeout(5000),
+    });
+  } catch (error) {
+    if (error?.name === 'AbortError' || error?.name === 'TimeoutError')
+      void writeDiagnostic(
+        `An engine request was aborted after ${Date.now() - started} ms: ` +
+          `${options.method ?? 'GET'} ${path}.`,
+        { event: 'engine_request_aborted', ms: Date.now() - started },
+      ).catch(() => {});
+    throw error;
+  }
 }
 
 function authenticationHeaders() {

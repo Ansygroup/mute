@@ -54,6 +54,56 @@ export function summariseProfile(profile, { limit = DEFAULT_LIMIT } = {}) {
     .slice(0, limit);
 }
 
+/**
+ * The stretches where no JS ran, from the profile alone.
+ *
+ * A block whose window is idle is the one case the ranked frames cannot name: the isolate was not
+ * executing, so there is no function to blame, and the event loop still missed its timer. Left as a
+ * number in a list, "77% idle" reads as a healthy launch. It is not, so the absence is written down
+ * as its own line, with the moment and the length, and the reader is told the frames cannot name it.
+ */
+export function idleStretches(profile, { minMs = 1000 } = {}) {
+  const nodes = new Map(
+    (Array.isArray(profile?.nodes) ? profile.nodes : []).map((node) => [node.id, node]),
+  );
+  const samples = Array.isArray(profile?.samples) ? profile.samples : [];
+  const deltas = Array.isArray(profile?.timeDeltas) ? profile.timeDeltas : [];
+  const stretches = [];
+  let at = 0;
+  let runStart = null;
+  let runUs = 0;
+  for (let index = 0; index < samples.length; index += 1) {
+    const delta = Math.max(0, deltas[index] ?? 0);
+    const frame = nodes.get(samples[index])?.callFrame ?? {};
+    const idle = !frame.functionName || frame.functionName === '(idle)';
+    at += delta;
+    if (idle) {
+      runStart ??= at - delta;
+      runUs += delta;
+      continue;
+    }
+    if (runStart !== null && runUs >= minMs * 1000)
+      stretches.push({ at: runStart, ms: Math.round(runUs / 1000) });
+    runStart = null;
+    runUs = 0;
+  }
+  if (runStart !== null && runUs >= minMs * 1000)
+    stretches.push({ at: runStart, ms: Math.round(runUs / 1000) });
+  return stretches;
+}
+
+/** The absence, said out loud, in the same shape as the ranked lines. */
+export function idleLines(stretches) {
+  if (!stretches.length) return [];
+  return [
+    'Main thread profile: no JS ran during these stretches, so the ranked frames above cannot name them.',
+    ...stretches.map(
+      (stretch) =>
+        `  ${(stretch.at / 1e6).toFixed(1)} s into the profile, ${(stretch.ms / 1000).toFixed(1)} s with no JS.`,
+    ),
+  ];
+}
+
 /** One line per hot function, in the shape the rest of startup.log uses. */
 export function profileLines(summary, { totalMs } = {}) {
   const head =
@@ -146,11 +196,18 @@ export function createMainProfile({
       } catch {
         fileWritten = false;
       }
+      /*
+       * The idle stretches go out with the ranked lines, always, not only when they are long: a block
+       * that happened while the isolate was idle has no frame for the lines above to name, and the
+       * run that reads "77% idle" and nothing else concludes the launch was healthy.
+       */
+      const absence = idleLines(idleStretches(profile));
       emit(
         fileWritten
-          ? profileLines(summary, { totalMs })
+          ? [...profileLines(summary, { totalMs }), ...absence]
           : [
               ...profileLines(summary, { totalMs }),
+              ...absence,
               'Main thread profile: the raw .cpuprofile could not be written, so the lines above ' +
                 'are the whole record of this run.',
             ],
