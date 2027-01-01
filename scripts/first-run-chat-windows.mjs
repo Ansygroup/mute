@@ -981,30 +981,118 @@ try {
     say(`first run: opened Settings > Models from ${openedFrom}`);
   });
 
-  await step('Settings > Models offers a connection', () =>
-    browser.waitForText('Add connection', 'the models page opened'),
-  );
+  /*
+   * The key form is found by the state it is in, not by the words on it.
+   *
+   * Four harness failures in twelve hours were the same shape: a label the walk expected and a
+   * screen that had moved. "Continue without a model" became "Continue"; the key form became the
+   * redesigned Models section; each time the drive timed out on a page that was right. The form is a
+   * <form class="model-key-form"> inside the dialog (src/web/components/models.tsx), so that is what
+   * this waits for, and the submit control is found by its role in that form rather than by its
+   * label, which changes with the provider's catalog ("Connect" or "Save key").
+   *
+   * And when it is not there, the error says what is there: the dialog's own words, its field
+   * labels, the submit control's label and whether it was disabled. "The key form never closed"
+   * sent two lanes looking at the app when the harness was the thing that had not found the form.
+   */
+  const keyForm = () =>
+    browser.evaluate(`(() => {
+      const dialog = document.querySelector('[role="dialog"], dialog, .model-dialog') || document.body;
+      const form = dialog.querySelector('form.model-key-form') || document.querySelector('form.model-key-form');
+      const text = (node) => ((node && (node.innerText || node.textContent)) || '').replace(/\\s+/g, ' ').trim();
+      const submit = form ? form.querySelector('button[type="submit"]') : null;
+      return {
+        dialog: Boolean(dialog),
+        form: Boolean(form),
+        submit: submit ? { label: text(submit), disabled: Boolean(submit.disabled) } : null,
+        fields: form
+          ? [...form.querySelectorAll('input, select, textarea')].map((field) => ({
+              type: field.tagName === 'SELECT' ? 'select' : field.getAttribute('type') || 'text',
+              name: field.getAttribute('aria-label') || field.getAttribute('placeholder') || '',
+              filled: Boolean(field.value),
+            }))
+          : [],
+        words: text(dialog).slice(0, 400),
+      };
+    })()`);
+
+  await step('Settings > Models offers a connection', async () => {
+    // The empty state's own button, and the state it leads to: a dialog. Neither is a sentence.
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const ready = await browser.evaluate(
+        `Boolean([...document.querySelectorAll('button')].find((node) => (node.innerText || '').trim() === 'Add connection'))`,
+      );
+      if (ready) return;
+      await wait(200);
+    }
+    throw new Error(
+      `no "Add connection" button on the models page; the page says: ${await onScreen()}`,
+    );
+  });
 
   await step('the provider list offers Google Gemini', async () => {
     await browser.clickText('Add connection');
-    await browser.waitForText('Google Gemini', 'the provider list opened');
+    // The list is a state too: the dialog shows provider controls. Google's display name is the one
+    // word here that is a label, and it is the product's own name for the provider in
+    // src/shared/models.ts, so a rename is a deliberate change rather than drift.
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const offered = await browser.evaluate(
+        `Boolean([...document.querySelectorAll('[role="option"], [role="dialog"] button, dialog button')].find((node) => (node.innerText || '').trim().includes('Google Gemini')))`,
+      );
+      if (offered) return;
+      await wait(200);
+    }
+    throw new Error(
+      `the dialog opened but offers no provider control named Google Gemini; it says: ${await onScreen()}`,
+    );
   });
 
   await step('the key form takes the key', async () => {
-    await browser.clickText('Google Gemini');
-    await browser.fill('input[type="password"]', key);
-    await browser.clickText('Connect');
+    const clicked = await browser.evaluate(`(() => {
+      const node = [...document.querySelectorAll('[role="option"], [role="dialog"] button, dialog button')].find(
+        (candidate) => (candidate.innerText || '').trim().includes('Google Gemini'),
+      );
+      if (!node) return false;
+      node.click();
+      return true;
+    })()`);
+    if (!clicked) throw new Error('the provider control vanished between the check and the click');
+    let form = await keyForm();
+    for (let attempt = 0; attempt < 100 && !form.form; attempt++) {
+      await wait(200);
+      form = await keyForm();
+    }
+    if (!form.form)
+      throw new Error(
+        `picking Google Gemini opened no key form (no form.model-key-form); the dialog says: ${form.words}`,
+      );
+    await browser.fill('form.model-key-form input[type="password"]', key);
+    form = await keyForm();
+    if (!form.submit)
+      throw new Error(
+        `the key form has no submit control; its fields are ${JSON.stringify(form.fields)}`,
+      );
+    if (form.submit.disabled)
+      throw new Error(
+        `the submit control "${form.submit.label}" is disabled after the key was typed, so the form wants something else first: fields ${JSON.stringify(form.fields)}; the dialog says: ${form.words}`,
+      );
+    await browser.clickSelector('form.model-key-form button[type="submit"]');
   });
 
   await step('the app accepts the key', async () => {
-    let closed = false;
-    for (let attempt = 0; attempt < 120 && !closed; attempt++) {
+    // The state that says the key was taken is the form going away. A refusal is a different state
+    // and says so, which is why this reports the notice rather than waiting out the clock.
+    let form = await keyForm();
+    for (let attempt = 0; attempt < 120 && form.form; attempt++) {
       await wait(1000);
-      closed = !(await browser.evaluate(
-        `Boolean(document.querySelector('input[type="password"]'))`,
-      ));
+      form = await keyForm();
+      const refused = /not a valid|invalid|rejected|check the key|did not accept/i.test(form.words);
+      if (refused && form.form) throw new Error(`the app refused the key: ${form.words}`);
     }
-    if (!closed) throw new Error('the key form never closed');
+    if (form.form)
+      throw new Error(
+        `the key form is still open after 120s; submit "${form.submit?.label}" disabled=${form.submit?.disabled}, fields ${JSON.stringify(form.fields)}; the dialog says: ${form.words}`,
+      );
     say('first run: the app took the key');
   });
 
