@@ -50,8 +50,17 @@ export const FIRST_RUN_EXIT = {
  * and the preparing-phase ones 5.4 s and 11.9 s, and folding them together would aim one fix at two
  * faults.
  */
-const BLOCKED =
+const BLOCKED = /The main process's timer arrived ([\d.]+)s late\.([^\n]*)/g;
+/*
+ * Lines written before the stamp existed say "was blocked for" and carry no `shape`. They are read
+ * and reported, and they are not counted as blocks: a build without the monotonic clock cannot say
+ * whether its timer was late because the thread was busy or because the clock stepped, and counting
+ * them is how a wall-clock step became a 9.5 s block in the first place.
+ */
+const LEGACY_BLOCKED =
   /The main process was blocked for ([\d.]+)s[^.]*\.\s*phase=(\S+) stage=(\S+) runtime=(\S+)\./g;
+
+const field = (line, name) => new RegExp(`${name}=(\\S+?)\\.?(?:\\s|$)`).exec(line)?.[1];
 
 /*
  * The two sentences `prepareImage` throws when an image is unusable, plus the runtime's own failure
@@ -69,12 +78,23 @@ const IMAGE_FAILURES = [
  * @returns {BlockedGap[]}
  */
 export function blockedGaps(record = '') {
-  return [...String(record).matchAll(BLOCKED)].map((match) => ({
-    seconds: Number(match[1]),
-    phase: match[2],
-    stage: match[3],
-    runtime: match[4],
-  }));
+  const text = String(record);
+  return [
+    ...[...text.matchAll(BLOCKED)].map((match) => ({
+      seconds: Number(match[1]),
+      phase: field(match[2], 'phase'),
+      stage: field(match[2], 'stage'),
+      runtime: field(match[2], 'runtime'),
+      shape: field(match[2], 'shape') ?? 'unmeasured',
+    })),
+    ...[...text.matchAll(LEGACY_BLOCKED)].map((match) => ({
+      seconds: Number(match[1]),
+      phase: match[2],
+      stage: match[3],
+      runtime: match[4],
+      shape: 'unmeasured',
+    })),
+  ];
 }
 
 /**
@@ -152,12 +172,26 @@ function besideSentence(gap, place) {
  * @returns {{ stage: string, facts: Record<string, unknown>, sentence: string }}
  */
 export function classify({ walk, record = '', message = '' } = {}) {
-  const blocks = blockedGaps(record);
+  const gaps = blockedGaps(record);
+  /*
+   * A clock step is a gap, and it is not a block.
+   *
+   * `shape=clock-step` means the wall clock moved and the monotonic clock did not: the timer was
+   * handed the wrong time and the thread was idle. Counting it as a block is the defect the stamp
+   * was built to end, and it survived in the parser for one round - the gate fed a clock-step line
+   * to this function and got a 9.5 s block back. So the counts and the sentence are built from
+   * `blocks` alone, and everything else is kept beside it where it can still be read.
+   */
+  const blocks = gaps.filter((gap) => gap.shape === 'clocks-agree');
+  const clockSteps = gaps.filter((gap) => gap.shape === 'clock-step');
+  const unmeasured = gaps.filter((gap) => gap.shape === 'unmeasured');
   const modelTimedOutMs = Number(walk?.timedOutWaitingForModelMs ?? 0);
   const place = walkPlace(walk);
   const facts = {
     modelTimedOutMs,
     blocks,
+    clockSteps,
+    unmeasured,
     blockAfterReady: blocks.some((gap) => gap.runtime === 'ready'),
     steps: walk?.steps ?? [],
     presses: walk?.presses?.length ?? 0,
