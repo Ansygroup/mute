@@ -143,6 +143,28 @@ jobs:
           fi
           node scripts/check-craft-bridge.mjs
 
+  # The behaviour checks ask whether Mute still behaves the way it is supposed to: starts without
+  # asking, reads the same memory, runs work in parallel, proves what it did, looks for unrequested
+  # work. They are deliberately not in the required set, because one of them is red on purpose while
+  # its behaviour has no honest check: the register in tests/behaviour/KNOWN-RED.md says which, and
+  # what has to be true for each to go green. The job fails when the register and the checks
+  # disagree in either direction - a red check nobody wrote down, or a green one left here instead
+  # of in the blocking suite - so it cannot rot into a shelf. Do not add it to `check`'s needs.
+  behaviour:
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/behaviour-check.mjs
+
   # The evidence gate that refuses a pull request whose body carries no evidence is `gates.yml`
   # now, and it is the only thing that listens for `edited`. It was this job until 2026-12-23.
   # It cannot live here any more: a job cannot have its own trigger, so keeping it here meant every
