@@ -2433,26 +2433,29 @@ modelConnected=false;
 writeStep({owner:session.user.id,step:'brain',version:onboardingVersion});
 root=createRoot(document.getElementById('root'));
 await render();
-await waitFor(()=>button('Continue')?.disabled===true);
+// A saved step this copy no longer asks continues from the next one it does. The model is not a
+// screen of its own: the flow opens on the first task and the room says what the model is doing.
+await waitFor(()=>document.querySelector('[data-step="task"]'));
 assert.ok(stream);
+assert.equal(document.querySelector('.ob-brain-connected'),null);
 modelConnected=true;
 await changed();
-// A provider that answers is enough: the step is skipped and the first task is asked instead.
-await waitForModel(()=>document.querySelector('[data-step="task"]'));
+await settle();
+assert.equal(document.querySelector('[data-step="task"]')!==null,true);
 await act(async()=>root.unmount());
+assert.equal(stream.closed,true);
 modelFailure='Synthetic provider rejected the selected model request.';
 writeStep({owner:session.user.id,step:'brain',version:onboardingVersion});
 root=createRoot(document.getElementById('root'));
 await render();
-await waitForModel(()=>document.querySelector('.ob-brain-connected details')?.textContent.includes(modelFailure));
-assert.ok(document.querySelector('.ob-brain-connected [role="alert"]'));
-assert.equal(button('Continue').disabled,false);
+await waitFor(()=>document.querySelector('[data-step="task"]'));
+assert.equal(document.querySelector('.ob-brain-connected'),null,'A provider that fails is not a screen of its own');
 await act(async()=>root.unmount());
-assert.equal(stream.closed,true);
 const beforeClosed=modelReads;
 await changed();
 await settle();
 assert.equal(modelReads,beforeClosed);
+await act(async()=>root.unmount());
 modelFailure=undefined;
 writeStep({owner:session.user.id,step:'privacy',version:onboardingVersion});
 root=createRoot(document.getElementById('root'));

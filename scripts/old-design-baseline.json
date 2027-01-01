@@ -96,10 +96,6 @@
   "src/web/pages/memory.css": {
     "divider border-top: 1px solid var(--border);": 1
   },
-  "src/web/pages/onboarding/steps/brain.css": {
-    "divider border-top: 1px solid var(--border);": 2,
-    "divider border-bottom: 1px solid var(--border);": 1
-  },
   "src/web/pages/plan-controls.css": {
     "divider border-top: 1px solid var(--border);": 3
   },

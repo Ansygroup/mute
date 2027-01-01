@@ -5,9 +5,9 @@ file and what makes it old. The number below is the count, and it only goes down
 written by the same scan that fails a pull request, so the number here and the number in CI
 cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 
-**Count: 59**
+**Count: 56**
 
-## Rules between rows (53)
+## Rules between rows (50)
 
 - `src/web/components/action-card.css:243` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
 - `src/web/components/action-card.css:388` `border-bottom: 1px solid var(--surface-subtle);` - a rule where the language puts space between rows
@@ -54,9 +54,6 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/pages/chat.css:1155` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
 - `src/web/pages/chat.css:1462` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
 - `src/web/pages/memory.css:421` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
-- `src/web/pages/onboarding/steps/brain.css:169` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
-- `src/web/pages/onboarding/steps/brain.css:256` `border-bottom: 1px solid var(--border);` - a rule where the language puts space between rows
-- `src/web/pages/onboarding/steps/brain.css:305` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
 - `src/web/pages/plan-controls.css:56` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
 - `src/web/pages/plan-controls.css:87` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
 - `src/web/pages/plan-controls.css:125` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
@@ -75,7 +72,7 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 
 - `src/web/theme.css:79` `--warning: #c2410c;` - a warm accent outside the one accent and one green
 
-## Surface edges kept on purpose (204)
+## Surface edges kept on purpose (201)
 
 - `src/web/components/action-card.css:8` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/components/action-card.css:151` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
@@ -248,9 +245,6 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/pages/chat.css:1583` `border-left: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/pages/memory.css:166` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/pages/memory.css:353` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/pages/onboarding/steps/brain.css:120` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/pages/onboarding/steps/brain.css:343` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/pages/onboarding/steps/brain.css:388` `border: 1px solid rgba(255, 255, 255, 0.13);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/pages/onboarding/steps/notifications.css:10` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/pages/onboarding/steps/task.css:18` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/pages/onboarding/steps/task.css:48` `border: 1.5px solid var(--input-hover);` - a filled surface closed by a glass edge, which is the current language

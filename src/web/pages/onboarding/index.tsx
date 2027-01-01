@@ -4,6 +4,7 @@ import type { ModelsResponse } from '../../../shared/models';
 import {
   onboardingSteps,
   onboardingVersion,
+  retiredOnboardingSteps,
   type OnboardingStep,
 } from '../../../shared/onboarding';
 import { Button } from '../../components/ui';
@@ -25,7 +26,6 @@ import { analyticsForCurrentSession, captureAnalytics } from '../../lib/analytic
 import { browserNotificationStatus } from '../../lib/browser-notifications';
 import { clearStored, readStep, writeStep } from './storage';
 import { Welcome } from './steps/welcome';
-import { Brain } from './steps/brain';
 import { Task } from './steps/task';
 import { Privacy } from './steps/privacy';
 import { Notifications } from './steps/notifications';
@@ -45,7 +45,6 @@ export type StepProps = {
 
 const screens: Record<OnboardingStep, ComponentType<StepProps>> = {
   welcome: Welcome,
-  brain: Brain,
   task: Task,
   notifications: Notifications,
   privacy: Privacy,
@@ -106,17 +105,18 @@ export function Onboarding({
       : stored?.owner === user.id &&
           stored.version === onboardingVersion &&
           (onboardingSteps.includes(savedStep as OnboardingStep) ||
+            retiredOnboardingSteps[savedStep ?? ''] !== undefined ||
             (desktop && savedStep === 'preferences')) &&
           savedStep !== 'welcome'
-        ? (savedStep as SetupStep)
+        ? ((retiredOnboardingSteps[savedStep ?? ''] ?? savedStep) as SetupStep)
         : welcomed
-          ? 'brain'
+          ? 'task'
           : 'welcome';
     if (step === 'welcome') clearStored();
     return {
       step,
       arrived: 'forward',
-      quiet: welcomed && step === 'brain',
+      quiet: false,
     };
   });
   const { arrived } = position;
@@ -124,13 +124,9 @@ export function Onboarding({
   const [finishing, setFinishing] = useState(0);
   const [completionFailed, setCompletionFailed] = useState(false);
   const [error, setError] = useState('');
-  const [missing, setMissing] = useState<'brain' | null>(null);
-  const [skipModelStep, setSkipModelStep] = useState<boolean | null>(null);
   const steps = onboardingSteps.filter(
     (item) =>
-      (item !== 'brain' || skipModelStep !== true) &&
-      (item !== 'notifications' || askNotifications) &&
-      (item !== 'privacy' || privacy),
+      (item !== 'notifications' || askNotifications) && (item !== 'privacy' || privacy),
   );
   // A saved step can be one this copy no longer asks, or the last one it does: continue from the
   // Next step it asks, and finish when there is none.
@@ -203,44 +199,6 @@ export function Onboarding({
     }
   }, [step, user.id]);
 
-  // The model step is skipped when a connection can answer already, including a model the server was configured with.
-  // A model list already in the page cache answers the first render.
-  // A fresh read still follows it, and only that fresh read may move the flow back to the model step.
-  // A cached failure can be a state the person has since fixed.
-  useEffect(() => {
-    let current = true;
-    const apply = (data: ModelsResponse | null | undefined, fresh: boolean) => {
-      if (!current) return;
-      const ready = modelCanAnswer(data);
-      initialModelsChecked.current = true;
-      setSkipModelStep(ready);
-      if (fresh && !ready && index > steps.indexOf('brain'))
-        setPosition({ step: 'brain', arrived: 'forward' });
-      if (ready)
-        setPosition((position) =>
-          position.step === 'brain' ? { step: 'task', arrived: 'forward' } : position,
-        );
-    };
-    const cached = pageDataCache.getSnapshot<ModelsResponse>('/api/models');
-    if (cached.data && !cached.error) apply(cached.data, false);
-    void pageDataCache
-      .refresh('/api/models')
-      .then(() => {
-        const latest = pageDataCache.getSnapshot<ModelsResponse>('/api/models');
-        if (latest.error) apply(undefined, true);
-        else apply(latest.data, true);
-      })
-      .catch(() => apply(undefined, true));
-    return () => {
-      current = false;
-    };
-  }, [user.id]);
-
-  useEffect(() => {
-    if (!initialModelsChecked.current || !models.data) return;
-    setSkipModelStep((previous) => previous !== false && modelCanAnswer(models.data));
-  }, [models.data]);
-
   useEffect(() => {
     active.current = true;
     return () => {
@@ -248,6 +206,7 @@ export function Onboarding({
     };
   }, [user.id]);
 
+  // No step to show and nothing to finish means the saved step is behind us: finish the run.
   useEffect(() => {
     if (step !== null || finishing) return;
     setFinishing(1);
@@ -265,7 +224,6 @@ export function Onboarding({
         if (active.current) {
           setCompletionFailed(true);
           setError(errorMessage(cause));
-          setMissing(cause instanceof ApiError && cause.step === 'brain' ? 'brain' : null);
         }
       });
   }, [finishing]);
@@ -309,24 +267,9 @@ export function Onboarding({
         description="Your progress is saved."
         error={error}
       >
-        {missing ? (
-          <Button
-            variant="outline"
-            onClick={() => {
-              setFinishing(0);
-              setCompletionFailed(false);
-              setError('');
-              setMissing(null);
-              setPosition({ step: 'brain', arrived: 'back' });
-            }}
-          >
-            Set up a model
-          </Button>
-        ) : (
-          <Button variant="outline" onClick={retry}>
-            Try again
-          </Button>
-        )}
+        <Button variant="outline" onClick={retry}>
+          Try again
+        </Button>
       </SetupProgress>
     );
   }
