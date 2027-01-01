@@ -101,26 +101,6 @@ function Pages({ pages, working }: { pages: OpenPage[]; working?: OpenPage }) {
   );
 }
 
-/* Every page in the task browser, one row each, under the card: the number in its
-   small square and the address. The page Mute is working in keeps its green edge. */
-function PageList({ pages, working }: { pages: OpenPage[]; working?: OpenPage }) {
-  if (pages.length === 0) return null;
-  return (
-    <ol className="mute-browser-pagelist" aria-label="Every page in this browser">
-      {pages.map((page) => (
-        <li
-          key={page.tabId}
-          className="mute-browser-pagelist-row"
-          data-working={page === working ? 'true' : 'false'}
-        >
-          <span className="mute-browser-pagelist-number">{pages.indexOf(page) + 1}</span>
-          <span className="mute-browser-pagelist-address">{addressOf(page.url)}</span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 export function BrowserPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { data, error, browserStopped } = useBrowserState();
   const { data: taskData } = usePageData<Task[]>('/api/tasks');
@@ -147,7 +127,6 @@ export function BrowserPanel({ open, onClose }: { open: boolean; onClose: () => 
             <img src="/mute/plush.png" alt="" />
           </div>
           <TaskCard task={task} />
-          <PageList pages={pages} working={working} />
         </div>
         <div className="mute-browser-window">
           <div className="mute-browser-frame">

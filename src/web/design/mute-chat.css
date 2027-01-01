@@ -1095,25 +1095,25 @@ body:has(.chat-page)::after {
 }
 .mute-browser-steps {
   display: grid;
-  gap: 9px;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .mute-browser-steps li {
   display: grid;
-  grid-template-columns: 15px 1fr;
+  grid-template-columns: 14px 1fr;
   align-items: center;
-  gap: 9px;
-  font-size: 12.5px;
-  line-height: 1.35;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.25;
   color: #4b5563;
 }
 .mute-browser-step-mark {
   display: grid;
   place-items: center;
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   border: 1px solid #c3c9d8;
   border-radius: 50%;
   background: transparent;
@@ -1131,53 +1131,9 @@ body:has(.chat-page)::after {
   color: #141a2e;
   font-weight: 500;
 }
-
-/* every page in the browser, one row each, under the card */
-.mute-browser-pagelist {
-  display: grid;
-  gap: 5px;
-  width: 232px;
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.mute-browser-pagelist-row {
-  display: grid;
-  grid-template-columns: 22px 1fr;
-  align-items: center;
-  gap: 9px;
-  height: 28px;
-  padding: 0 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.05);
-  overflow: hidden;
-}
-.mute-browser-pagelist-row[data-working='true'] {
-  border-color: rgba(46, 220, 110, 0.55);
-  box-shadow: 0 0 16px -4px rgba(46, 220, 110, 0.5);
-}
-.mute-browser-pagelist-number {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
-  background: rgba(255, 255, 255, 0.12);
-  font-size: 10.5px;
-  font-weight: 600;
-  color: rgba(240, 244, 248, 0.8);
-}
-.mute-browser-pagelist-row[data-working='true'] .mute-browser-pagelist-number {
-  background: rgba(46, 220, 110, 0.85);
-  color: #04140a;
-}
-.mute-browser-pagelist-address {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11px;
-  color: rgba(232, 236, 243, 0.55);
+.mute-browser-steps li[data-state='current'] .mute-browser-step-mark {
+  border-color: #8d95a8;
+  background: radial-gradient(circle at 50% 50%, #8d95a8 0 3px, transparent 3.5px);
 }
 
 /* the window: the page, wrapped in the green smoky frame. The glow is light on
