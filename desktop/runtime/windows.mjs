@@ -539,7 +539,23 @@ async function prepareWindows(options, onComputerStart, progress) {
         saved.initializing = false;
       } else {
         progress.step = 'update';
-        if ((await guest(['/bin/cat', '/var/lib/mute/identity'])) !== distribution.slice(4))
+        /*
+         * The identity is written by `windows-guest.py` at the top of every `start`, and the script that
+         * writes it is the one the tar below installs - so on the first launch after a guest image
+         * change the file can legitimately not exist yet. It is absent on a computer whose setup stopped
+         * between the import and the first `start` as well, and reading it as "changed" made that
+         * computer fail on every launch from then on, with a retry button that could only fail again.
+         *
+         * An absent file is therefore not a changed computer. `windows-guest.py` refuses a genuinely
+         * different identity itself, on the next `start`, from the same constant - so the check stays
+         * where the file is written instead of being duplicated here.
+         */
+        const identity = await guest([
+          '/bin/sh',
+          '-c',
+          'if [ -f /var/lib/mute/identity ]; then /bin/cat /var/lib/mute/identity; fi',
+        ]);
+        if (identity.trim() && identity.trim() !== distribution.slice(4))
           throw new Error('The Mute computer identity changed.');
         await guest(
           [
