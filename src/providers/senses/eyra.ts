@@ -24,6 +24,7 @@ import type {
   SenseResult,
 } from '../../ports/senses.ts';
 import { makeObservation } from './observation.ts';
+import { normalizeOcrText } from './ocr-text.ts';
 import { openJsonlSession, type JsonlSession } from './process.ts';
 
 const HEADER = /^WIN\s+(.*)$/;
@@ -101,7 +102,18 @@ export function parseEyraSnapshot(text: string): EyraSnapshot {
       ...(states.length ? { states } : {}),
     });
   }
-  return { elements, text, mode, ...(window ? { window } : {}) };
+  // An OCR reading can carry `Ø` where the screen had `0`. The repair is applied to the
+  // element text an action or a reading consumes, never to `text`, which stays the
+  // provider's own rendering so the raw reading can still be checked against the screen.
+  const repaired =
+    mode === 'tree'
+      ? elements
+      : elements.map((element) => ({
+          ...element,
+          ...(element.name !== undefined ? { name: normalizeOcrText(element.name) } : {}),
+          ...(element.value !== undefined ? { value: normalizeOcrText(element.value) } : {}),
+        }));
+  return { elements: repaired, text, mode, ...(window ? { window } : {}) };
 }
 
 /** One MCP session, closed however it ends. */

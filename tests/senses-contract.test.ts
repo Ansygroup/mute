@@ -20,6 +20,7 @@ import {
   toWire,
 } from '../src/providers/senses/observation.ts';
 import { parseEyraSnapshot } from '../src/providers/senses/eyra.ts';
+import { normalizeOcrText } from '../src/providers/senses/ocr-text.ts';
 import { LocalFiles, LocalImages } from '../src/providers/senses/file.ts';
 import {
   decideAction,
@@ -357,5 +358,37 @@ describe('scope, privacy and escalation on the observation', () => {
     assert.equal(mayShare(secret), false);
     assert.equal(mayShare(observed({ privacyClass: 'personal' })), true);
     assert.equal(secret.escalationReason, 'password field in view');
+  });
+});
+
+describe('the zero that OCR reads as Ø', () => {
+  it('repairs the two lines that actually failed', () => {
+    assert.equal(
+      normalizeOcrText('invoice 418Ø, total 125Ø.ØØ EGP'),
+      'invoice 4180, total 1250.00 EGP',
+    );
+    assert.equal(normalizeOcrText('2027-Ø1-Ø1 Ø5:3Ø Cairo'), '2027-01-01 05:30 Cairo');
+  });
+
+  it('leaves a real Ø alone', () => {
+    for (const text of ['Ørsted', 'BØRGE Hansen', 'Ø', 'Århus Ø', 'café Ø斯特']) {
+      assert.equal(normalizeOcrText(text), text, text);
+    }
+  });
+
+  it('repairs a run of them inside a number, and keeps the punctuation around it', () => {
+    assert.equal(normalizeOcrText('(1ØØ), 1Ø.5%'), '(100), 10.5%');
+    assert.equal(normalizeOcrText('Ø.5 kg'), '0.5 kg');
+  });
+
+  it('keeps the raw reading in the snapshot text and repairs only the elements', () => {
+    const raw = [
+      'WIN hwnd=0x1 proc=notepad.exe title="invoice.txt - Notepad" mode=ocr ms=80',
+      '#1 txt "invoice 418Ø, total 125Ø.ØØ EGP" [10,10,300,20]',
+    ].join('\n');
+    const snapshot = parseEyraSnapshot(raw);
+    assert.equal(snapshot.mode, 'ocr');
+    assert.equal(snapshot.elements[0].name, 'invoice 4180, total 1250.00 EGP');
+    assert.match(snapshot.text, /418Ø/, 'the provider text stays as it came');
   });
 });

@@ -19,6 +19,7 @@ export type { RegisteredSenseProvider } from './registry.ts';
 export { BloodAsrEar, BloodAsrReader } from './bloodasr.ts';
 export { EyraEye, parseEyraSnapshot } from './eyra.ts';
 export { LocalFiles, LocalImages } from './file.ts';
+export { hasOcrZero, normalizeOcrText } from './ocr-text.ts';
 export { RedshotScreen } from './redshot.ts';
 export { decideAction, decideActionFor, decideSpeech, mayShare } from './policy.ts';
 export type { ActionPolicy, ActionToCheck, SenseDecision, SpeechPolicy } from './policy.ts';
