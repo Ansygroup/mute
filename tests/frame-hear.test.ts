@@ -8,6 +8,8 @@ import {
   hearFailed,
   hearStatusFrom,
   hearUnavailable,
+  shouldAskForModel,
+  stallClock,
   hearWindow,
 } from '../src/frame/hear.ts';
 
@@ -103,4 +105,79 @@ test('the engine answering with a recogniser state is a started download', async
 test('the engine answering that nothing needs preparing is idle, not started', async () => {
   const hear = hearWith(async () => jsonResponse({}));
   assert.deepEqual(await hear.prepare(), { state: 'idle' });
+});
+
+/*
+ * A read that did not come back is not a recogniser that is already here.
+ *
+ * `input()` answered `ready` on a failed fetch, and `ready` is the one answer that stops the frame
+ * posting `/api/speech/prepare` at all - so one failed read at the moment the window opened meant
+ * the model was never asked for, and the bar then reported the engine's own `not_downloaded` for as
+ * long as anyone cared to watch. Three first-run walks in a row failed that way on 2027-01-01, with
+ * the gate open and the engine answering `voice: 'ready'` on the status endpoint.
+ */
+test('a read that failed says so, and does not stop the ask for the model', async () => {
+  const refused = hearWith(() => Promise.reject(new Error('the engine did not answer')));
+  assert.deepEqual(await refused.input(), { state: 'unknown' });
+  assert.equal(
+    shouldAskForModel(await refused.input()),
+    true,
+    'a read that failed stopped the frame asking for the model',
+  );
+
+  const serverError = hearWith(() => Promise.resolve(new Response('nope', { status: 500 })));
+  assert.deepEqual(await serverError.input(), { state: 'unknown' });
+  assert.equal(shouldAskForModel(await serverError.input()), true);
+});
+
+test('the ask is stopped by the recogniser being here and by nothing else', async () => {
+  assert.equal(shouldAskForModel({ state: 'ready' }), false);
+  assert.equal(shouldAskForModel({ state: 'not_downloaded' }), true);
+  assert.equal(shouldAskForModel({ state: 'downloading' }), true);
+  assert.equal(shouldAskForModel({ state: 'failed' }), true);
+  assert.equal(shouldAskForModel({ state: 'unknown' }), true);
+  // A readable answer that names no download still means the model is here: the states the page
+  // knows are the three below, and anything else is the engine saying it has what it needs.
+  const ready = hearWith(() => Promise.resolve(jsonResponse({ localInput: { state: 'ready' } })));
+  assert.deepEqual(await ready.input(), { state: 'ready' });
+  assert.equal(shouldAskForModel(await ready.input()), false);
+});
+
+/*
+ * A read that did not come back must not turn into a stall that never happened.
+ *
+ * The tick returned early on `unknown` and left the stall clock where it was, so when reads resumed
+ * `stalledMs` included the whole blind window and a download that never stopped was reported as
+ * having stopped for as long as the reads failed.
+ */
+test('a read that failed restarts the stall clock and does not report a stall', () => {
+  const started = { since: 1_000, progress: 20, state: 'downloading' as const };
+  // Ten seconds of unreadable polls.
+  const blind = stallClock(started, { state: 'unknown' }, 11_000);
+  assert.equal(blind.since, 11_000, 'the blind window was left in the stall clock');
+  assert.equal(blind.progress, 20, 'what the bar showed was thrown away by a failed read');
+  assert.equal(blind.state, 'downloading');
+  // The next readable poll, one second later, is not a stall.
+  const resumed = stallClock(blind, { state: 'downloading', progress: 21 }, 12_000);
+  assert.ok(
+    12_000 - resumed.since < 1_500,
+    `a download that resumed was reported as stalled for ${12_000 - resumed.since}ms`,
+  );
+});
+
+test('the stall clock restarts when what is being measured changes, and only then', () => {
+  const started = { since: 1_000, progress: 20, state: 'downloading' as const };
+  // Nothing changed: the clock keeps running, which is what makes a stall visible at all.
+  assert.deepEqual(stallClock(started, { state: 'downloading', progress: 20 }, 5_000), started);
+  // The percentage moved: the clock restarts.
+  assert.deepEqual(stallClock(started, { state: 'downloading', progress: 21 }, 5_000), {
+    since: 5_000,
+    progress: 21,
+    state: 'downloading',
+  });
+  // An engine that reports no percentage at all still restarts on a state change.
+  assert.deepEqual(
+    stallClock({ since: 1_000, state: 'not_downloaded' as const }, { state: 'downloading' }, 5_000),
+    { since: 5_000, progress: undefined, state: 'downloading' },
+  );
 });

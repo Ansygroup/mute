@@ -34,9 +34,42 @@ export function hearStatusFrom(body: { enabled?: unknown; voice?: unknown } | nu
 
 /** Whether the recogniser is on this machine, and how far a first-use download has come. */
 export type HearInput = {
-  state: 'ready' | 'not_downloaded' | 'downloading' | 'failed';
+  state: 'ready' | 'not_downloaded' | 'downloading' | 'failed' | 'unknown';
   progress?: number;
 };
+
+/**
+ * Whether the frame should ask the engine for the model.
+ *
+ * Only a read that says the recogniser is here stops the ask. A read that did not come back is not
+ * that answer, and it used to be reported as one: `input()` answered `ready` on a failed fetch, the
+ * bar returned before posting, and nothing anywhere said why nothing downloaded. On 2027-01-01 three
+ * first-run walks in a row had the gate open and the bar reporting `not_downloaded` for as long as
+ * anyone watched, and no download ever started.
+ */
+export function shouldAskForModel(input: HearInput): boolean {
+  return input.state !== 'ready';
+}
+
+/**
+ * What one poll does to the clock that decides "this download has stopped moving".
+ *
+ * Two things restart it: the thing being measured changed, and a read that did not come back. The
+ * second is not a detail - a blind window is time the bar could not see, and leaving the clock
+ * where it was made a download that never stopped report a stall as long as the outage, which is
+ * the same "plausible value from a line that cannot support it" the rest of this file is about.
+ */
+export function stallClock(
+  previous: { since: number; progress?: number; state: HearInput['state'] },
+  next: HearInput,
+  now: number,
+): { since: number; progress?: number; state: HearInput['state'] } {
+  if (next.state === 'unknown')
+    return { since: now, progress: previous.progress, state: previous.state };
+  if (next.progress !== previous.progress || next.state !== previous.state)
+    return { since: now, progress: next.progress, state: next.state };
+  return previous;
+}
 
 export type HearPrepare =
   | { state: 'started' }
@@ -222,11 +255,18 @@ export function createHear(fetcher: typeof fetch = fetch): Hear {
     },
 
     async input() {
-      // An unreadable answer is not a reason to block the circle: the hold behaves as it
-      // did before the recogniser was prepared, and the first window pays for the download.
+      /*
+       * An unreadable answer says it could not be read.
+       *
+       * It used to answer `ready`, which is the one answer that stops the frame asking for the
+       * model at all - so a single failed read at the moment the window opened meant the download
+       * was never requested, and the bar then reported the engine's `not_downloaded` forever with
+       * nothing to say why. An answer that *is* readable and names a state other than the three
+       * below still means the recogniser is here, and that keeps answering `ready`.
+       */
       try {
         const response = await fetcher('/api/speech');
-        if (!response.ok) return { state: 'ready' };
+        if (!response.ok) return { state: 'unknown' };
         const body = (await response.json()) as {
           localInput?: { state?: unknown; progress?: unknown };
         };
@@ -236,7 +276,7 @@ export function createHear(fetcher: typeof fetch = fetch): Hear {
           return { state: 'ready' };
         return typeof progress === 'number' ? { state, progress } : { state };
       } catch {
-        return { state: 'ready' };
+        return { state: 'unknown' };
       }
     },
 

@@ -83,41 +83,94 @@ export function registerSpeechSettings(
       .parse(request.body ?? {});
     return current(reply, true);
   });
-  app.post('/api/speech/prepare', async (request, reply) => {
-    const { inputOnly } = z
-      .object({ locale: z.string().max(35).optional(), inputOnly: z.boolean().optional() })
-      .strict()
-      .parse(request.body ?? {});
-    const saved = await preferences.get();
-    // Preparing the recogniser is part of listening. While voice input is off,
-    // nothing downloads for it, whoever asks; the explicit free-voices download
-    // for spoken replies is a different request and stays available.
-    if (inputOnly && !saved.voiceInputEnabled)
-      return reply.code(403).send({
-        error: 'Voice input is off. Turn it on in Settings, Voice and audio, then try again.',
-      });
-    if (inputOnly && !saved.speechVoice?.startsWith('local:') && speech.transcriptionConfigured)
-      return { transcription: true, transcriptionFormat: options.inputFormat?.(saved.speechVoice) };
-    if (!options.local) return reply.code(404).send({ error: 'On-device audio is unavailable.' });
-    const controller = new AbortController();
-    preparations.add(controller);
-    const stop = () => controller.abort();
-    reply.raw.once('close', stop);
-    try {
-      if (inputOnly) await options.local.prepareTranscription(controller.signal);
-      else await options.local.prepare(controller.signal);
-      controller.signal.throwIfAborted();
-      return {
-        local: options.local.status(),
-        localInput: options.local.transcriptionStatus(),
-        transcription: true,
-        transcriptionFormat: options.inputFormat?.(saved.speechVoice),
-      };
-    } finally {
-      preparations.delete(controller);
-      reply.raw.off('close', stop);
-    }
-  });
+  /*
+   * One line per prepare request, with the answer.
+   *
+   * The first-run walks spent a night asking "was the model ever asked for" of `engine.log`, and
+   * `engine.log` records model calls, not requests: a run with a download and a run without one
+   * produce the same file, so the absence of a line proved nothing and two diagnoses were built on
+   * it. A product whose own log cannot say whether a download was asked for cannot be diagnosed by
+   * anyone, including us. This is that line: the status code the engine gave, whether it was the
+   * input recogniser or the spoken-reply voices, and how long it took.
+   */
+  const prepareStartedAt = new WeakMap<object, number>();
+  app.post(
+    '/api/speech/prepare',
+    {
+      onRequest: (request, _reply, done) => {
+        prepareStartedAt.set(request, Date.now());
+        done();
+      },
+      /*
+       * A request whose socket closed before an answer is a request that was made, and it is the
+       * one most worth knowing about: this handler aborts the download when the reply closes, so a
+       * prepare that started and then lost its client is a download that was asked for and stopped.
+       * Without this hook it would leave the log silent, which is the same "absence proves nothing"
+       * trap this line exists to close.
+       */
+      onRequestAbort: (request) => {
+        const started = prepareStartedAt.get(request);
+        prepareStartedAt.delete(request);
+        /*
+         * No `input`/`reply` here: the body may not have been read when the socket closed, so
+         * asking which one it was would answer "reply" for every aborted input prepare - a
+         * plausible value from a line that cannot support it.
+         */
+        console.info(
+          `[voice] prepare status=aborted ` +
+            `ms=${started === undefined ? 'unknown' : Date.now() - started}`,
+        );
+      },
+      onResponse: (request, reply, done) => {
+        const started = prepareStartedAt.get(request);
+        prepareStartedAt.delete(request);
+        const asked = (request.body as { inputOnly?: unknown } | undefined)?.inputOnly;
+        console.info(
+          `[voice] prepare ${asked === true ? 'input' : 'reply'} status=${reply.statusCode} ` +
+            `ms=${started === undefined ? 'unknown' : Date.now() - started}`,
+        );
+        done();
+      },
+    },
+    async (request, reply) => {
+      const { inputOnly } = z
+        .object({ locale: z.string().max(35).optional(), inputOnly: z.boolean().optional() })
+        .strict()
+        .parse(request.body ?? {});
+      const saved = await preferences.get();
+      // Preparing the recogniser is part of listening. While voice input is off,
+      // nothing downloads for it, whoever asks; the explicit free-voices download
+      // for spoken replies is a different request and stays available.
+      if (inputOnly && !saved.voiceInputEnabled)
+        return reply.code(403).send({
+          error: 'Voice input is off. Turn it on in Settings, Voice and audio, then try again.',
+        });
+      if (inputOnly && !saved.speechVoice?.startsWith('local:') && speech.transcriptionConfigured)
+        return {
+          transcription: true,
+          transcriptionFormat: options.inputFormat?.(saved.speechVoice),
+        };
+      if (!options.local) return reply.code(404).send({ error: 'On-device audio is unavailable.' });
+      const controller = new AbortController();
+      preparations.add(controller);
+      const stop = () => controller.abort();
+      reply.raw.once('close', stop);
+      try {
+        if (inputOnly) await options.local.prepareTranscription(controller.signal);
+        else await options.local.prepare(controller.signal);
+        controller.signal.throwIfAborted();
+        return {
+          local: options.local.status(),
+          localInput: options.local.transcriptionStatus(),
+          transcription: true,
+          transcriptionFormat: options.inputFormat?.(saved.speechVoice),
+        };
+      } finally {
+        preparations.delete(controller);
+        reply.raw.off('close', stop);
+      }
+    },
+  );
   app.post('/api/speech/preview', async (request, reply) => {
     const { voice, locale } = z
       .object({
