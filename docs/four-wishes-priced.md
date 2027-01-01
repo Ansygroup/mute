@@ -3,7 +3,7 @@
 
 # The four wishes, priced
 
-Written 31 Dec 2026 for Ahmed's "Zero model" question (several models inside, sub-microsecond answers, big context, image generation). Numbers from measured hardware. The 6us router figure is his own from the 30 Dec run and is **unverified from here**: it needs a stated harness before anyone quotes it as a product property.
+Written 31 Dec 2026 for Ahmed's "Zero model" question (several models inside, sub-microsecond answers, big context, image generation). Numbers from measured hardware. The 6us router figure is his own from the 30 Dec run and is **unverified from here**: it needs a stated harness before anyone quotes it as a product property. The 57us in `docs/zero-architecture.md` is the Python reference port measuring a different thing: it is neither evidence for nor against 6us, and the two figures are not a contradiction.
 
 ## 1. "Several models inside"
 
