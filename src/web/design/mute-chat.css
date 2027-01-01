@@ -1527,8 +1527,22 @@ body:has(.chat-page) .room-ground {
   max-width: 600px;
   padding-inline: 20px;
 }
-.chat-page .messages {
-  padding-top: 20px;
+/* The column starts at the same 14px the rest of it uses. The 96/116px that
+   used to sit here was room for the disc standing over the thread; the disc
+   lives in the banner panel now, so that space is empty air between two cards. */
+html[data-surface='room'] .chat-page .messages.messages,
+.chat-page .messages.messages {
+  padding-top: 14px;
+}
+/* With nothing in the thread but the card that explains the machine, the room
+   above the thread is not scroll space, it is a gap between two cards, so it
+   goes and the card sits one gap under the status card. */
+:root[data-desktop='true'] .chat-page .conversation-scroll:has(.model-setup),
+html[data-surface='room'] .chat-page .conversation-scroll:has(.model-setup) {
+  padding-top: 0;
+  /* Nothing scrolls here, so the fade at the top of the column has nothing to
+     fade: it only cut the top off the one card on the screen. */
+  mask-image: none;
 }
 .chat-page .day-divider {
   display: flex;
