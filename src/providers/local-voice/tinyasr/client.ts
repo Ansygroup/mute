@@ -47,10 +47,14 @@ export interface TinyAsrDecoded {
 const frameSamples = 16_000 * 600;
 
 function frame(samples: Float32Array): Buffer {
-  if (samples.length > frameSamples) throw new Error('The frame is longer than ten minutes of audio.');
+  if (samples.length > frameSamples)
+    throw new Error('The frame is longer than ten minutes of audio.');
   const header = Buffer.alloc(4);
   header.writeUInt32LE(samples.length, 0);
-  return Buffer.concat([header, Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength)]);
+  return Buffer.concat([
+    header,
+    Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength),
+  ]);
 }
 
 /**

@@ -60,7 +60,11 @@ function distance<T>(a: T[], b: T[]): number {
     const current = [i];
     for (let j = 1; j <= b.length; j++) {
       const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      current[j] = Math.min((previous[j] ?? 0) + 1, (current[j - 1] ?? 0) + 1, (previous[j - 1] ?? 0) + cost);
+      current[j] = Math.min(
+        (previous[j] ?? 0) + 1,
+        (current[j - 1] ?? 0) + 1,
+        (previous[j - 1] ?? 0) + cost,
+      );
     }
     previous = current;
   }
@@ -68,7 +72,8 @@ function distance<T>(a: T[], b: T[]): number {
 }
 
 export function errorRate(reference: string, hypothesis: string, unit: 'word' | 'char'): number {
-  const split = (text: string) => (unit === 'word' ? text.split(' ').filter(Boolean) : [...text.replace(/ /g, '')]);
+  const split = (text: string) =>
+    unit === 'word' ? text.split(' ').filter(Boolean) : [...text.replace(/ /g, '')];
   const expected = split(normalizeArabic(reference));
   const heard = split(normalizeArabic(hypothesis));
   if (!expected.length) return heard.length ? 1 : 0;
@@ -105,7 +110,8 @@ for (const item of items) {
   for (const chunk of speechChunks(trimmed.samples, { sampleRate: 16_000 })) {
     const decoded = await sidecar.decode(chunk);
     decodeMs += decoded.ms;
-    if (decoded.text) heard = [heard, mergeTranscriptText(heard, decoded.text)].filter(Boolean).join(' ');
+    if (decoded.text)
+      heard = [heard, mergeTranscriptText(heard, decoded.text)].filter(Boolean).join(' ');
   }
   const audioMs = (trimmed.samples.length / 16_000) * 1000;
   rows.push({
@@ -159,7 +165,8 @@ for (const item of items.slice(0, streamCount)) {
     pushes += 1;
     const positionMs = (Math.min(offset + frame, samples.length) / 16_000) * 1000;
     for (const event of events) {
-      if (event.type === 'partial' && !firstPartial && event.open.length) firstPartial = at - started;
+      if (event.type === 'partial' && !firstPartial && event.open.length)
+        firstPartial = at - started;
       if (event.type === 'eou' && event.p > 0.5 && endOfTurnP === null) endOfTurnP = event.p;
       if (event.type === 'commit') {
         const words = event.words;
@@ -197,7 +204,8 @@ for (const item of items.slice(0, streamCount)) {
 
 await sidecar.close();
 
-const mean = (values: number[]) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0);
+const mean = (values: number[]) =>
+  values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
 const median = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted.length ? (sorted[Math.floor(sorted.length / 2)] ?? 0) : 0;
