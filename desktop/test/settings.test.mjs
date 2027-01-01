@@ -48,10 +48,19 @@ import { createDesktopAnalytics } from '../main/analytics.mjs';
 import { createAppPreferencesStore } from '../main/app-preferences.mjs';
 import { createChatReadCursorStore } from '../main/chat-read-cursors.mjs';
 import { createComputerHelper } from '../main/computer-helper.mjs';
-import { createReadinessNotice, createUnreadBadge, isQuietTime } from '../main/notifications.mjs';
+import {
+  assistantNotificationPreview,
+  createReadinessNotice,
+  createUnreadBadge,
+  isQuietTime,
+} from '../main/notifications.mjs';
 import { saveArtifactDownload } from '../main/downloads.mjs';
 import { createArtifactFiles } from '../main/artifact-files.mjs';
-import { createDesktopLifecycle, startupErrorDetails } from '../main/lifecycle.mjs';
+import {
+  createDesktopLifecycle,
+  startRuntimeWakeMonitor,
+  startupErrorDetails,
+} from '../main/lifecycle.mjs';
 import { createMacEncryption } from '../main/mac-encryption.mjs';
 import { computerNames, waitFor } from '../runtime/index.mjs';
 import { appOpenPath } from '../main/app-links.mjs';
@@ -116,9 +125,43 @@ import {
   createNoticeUpdater,
   createUpdateSource,
   startDesktopUpdateChecks,
+  trustedUpdateSource,
 } from '../main/updates.mjs';
-import { createFlatpakUpdater } from '../main/flatpak-update.mjs';
+import {
+  connectFlatpakPortal,
+  createFlatpakUpdater,
+  flatpakUpdatesEnabled,
+} from '../main/flatpak-update.mjs';
 import { clearInstalledWindowsUpdates } from '../main/windows-update.mjs';
+/*
+ * Every name main.mjs imports, imported here as the real module.
+ *
+ * The load below strips main.mjs's imports and runs the body in a context this file builds by hand,
+ * so each imported name has to be supplied. That list used to be kept by memory: `watchEventLoop`
+ * arrived in main.mjs and the harness did not know it, which turned into 204 failures whose message
+ * was a ReferenceError inside whichever test reached it. The real module is passed where one exists,
+ * a stub only where the name is Electron or the OS.
+ */
+import { spawn } from 'node:child_process';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { createEngineLog } from '../main/engine-log.mjs';
+import { watchEventLoop } from '../main/event-loop-watch.mjs';
+import { createMainProfile, profileFileName } from '../main/main-profile.mjs';
+import {
+  RENDER_TICK_MS,
+  rearmAfterBlock,
+  renderFailureMessage,
+  renderVerdict,
+  startupRecordLine,
+  tickCanJudge,
+} from '../main/render-deadline.mjs';
+import {
+  pastWelcome,
+  shouldOpenChatWindow,
+  waitForFirstScreen,
+  welcomeTransferStep,
+} from '../main/startup-gate.mjs';
+import { STARTUP_LOG_CAP_BYTES, rotatedStartupLog } from '../main/startup-log.mjs';
 import {
   protectWindowsProfile,
   stageWindowsUpdate,
@@ -696,6 +739,58 @@ async function runningDesktop(
     startupEventFacts,
     startupErrorFacts,
     computerNames,
+    // The names main.mjs imports: real modules where they exist, stubs only for Electron and the OS.
+    RENDER_TICK_MS,
+    STARTUP_LOG_CAP_BYTES,
+    assistantNotificationPreview,
+    connectFlatpakPortal,
+    createEngineLog,
+    createMainProfile,
+    flatpakUpdatesEnabled,
+    mkdirSync,
+    // Node globals the main process has and a bare vm context does not. watchEventLoop is a timer,
+    // so a harness that supplies the watcher but not setInterval turns every load into a ReferenceError.
+    appendFileSync,
+    writeFileSync,
+    chromiumFetch: () =>
+      Promise.reject(new Error('chromiumFetch is not available in this harness')),
+    startRuntimeWakeMonitor,
+    createDesktopUpdater,
+    createNoticeUpdater,
+    createUpdateSource,
+    startDesktopUpdateChecks,
+    createFlatpakUpdater,
+    clearInstalledWindowsUpdates,
+    // Electron's net, which the harness cannot import.
+    net: { fetch: () => Promise.reject(new Error('net is not available in this harness')) },
+    pastWelcome,
+    profileFileName,
+    rearmAfterBlock,
+    renderFailureMessage,
+    renderVerdict,
+    rotatedStartupLog,
+    shouldOpenChatWindow,
+    spawn,
+    startupRecordLine,
+    tickCanJudge,
+    trustedUpdateSource,
+    waitForFirstScreen,
+    watchEventLoop,
+    welcomeTransferStep,
+    // Electron surfaces the harness cannot import: inert, and named here so the gate below passes.
+    Tray: class {
+      setToolTip() {}
+      setImage() {}
+      setContextMenu() {}
+      popUpContextMenu() {}
+      on() {}
+      destroy() {}
+      isDestroyed() {
+        return false;
+      }
+    },
+    nativeImage: { createFromPath: () => ({ isEmpty: () => true }) },
+    systemPreferences: { isTrustedAccessibilityClient: () => false },
     app: {
       on: (name, listener) => appEvents.on(name, listener),
       once: (name, listener) => appEvents.once(name, listener),
@@ -1080,7 +1175,8 @@ async function runningDesktop(
       }
     },
   };
-  const source = (await readFile(new URL('../main/main.mjs', import.meta.url), 'utf8'))
+  const mainSource = await readFile(new URL('../main/main.mjs', import.meta.url), 'utf8');
+  const source = mainSource
     .replaceAll('\r\n', '\n')
     .replace(/^import[\s\S]*?;\n/gm, '')
     .replace(/^const \{ environmentSecrets \} = await import\([\s\S]*?\);\n/m, '')
@@ -1102,6 +1198,38 @@ async function runningDesktop(
   const loginItem = (await readFile(new URL('../main/login-item.mjs', import.meta.url), 'utf8'))
     .replace(/^import[\s\S]*?;\n/gm, '')
     .replaceAll('export function', 'function');
+  /*
+   * The list of names is derived from main.mjs rather than remembered, and then asserted: a name the
+   * harness cannot supply fails here, by name, instead of surfacing as `X is not defined` inside
+   * whichever test happens to reach it. A harness that stopped supplying anything would fail this
+   * assertion rather than quietly pass.
+   */
+  const importedNames = new Set();
+  for (const match of mainSource.matchAll(/^import\s+\{([^}]*)\}\s+from/gm))
+    for (const part of match[1].split(',')) {
+      const name = part.trim().split(/\s+as\s+/).pop();
+      if (name) importedNames.add(name);
+    }
+  for (const match of mainSource.matchAll(/^import\s+(\w+)\s+from/gm)) importedNames.add(match[1]);
+  for (const match of mainSource.matchAll(/^const \{([^}]*)\} = await import\(/gm))
+    for (const part of match[1].split(',')) {
+      const name = part.trim().split(':').pop();
+      if (name) importedNames.add(name);
+    }
+  const declaredInlined = new Set(
+    [...`${artifactHandlers}\n${loginItem}`.matchAll(/(?:function|const|let)\s+(\w+)/g)].map(
+      (match) => match[1],
+    ),
+  );
+  const unsatisfied = [...importedNames].filter(
+    (name) => !(name in context) && !declaredInlined.has(name),
+  );
+  assert.deepEqual(
+    unsatisfied,
+    [],
+    `main.mjs imports names this harness does not supply: ${unsatisfied.join(', ')}`,
+  );
+
   await runInNewContext(
     `(async () => {
     ${artifactHandlers}
@@ -7437,7 +7565,7 @@ function updateReleaseFixture(sourceUrl, arch = 'arm64', redirectAssets = false)
     prerelease: Boolean(sourceUrl),
     assets: [
       item(101, name('release'), 300),
-      item(103, `nod-${arch}.zip`, 1000),
+      item(103, `mute-${arch}.zip`, 1000),
       item(102, name('runtime-release'), 500),
       item(104, name('update'), 150),
     ],
@@ -7454,14 +7582,14 @@ function updateReleaseFixture(sourceUrl, arch = 'arm64', redirectAssets = false)
     source: 'a'.repeat(40),
     signing: { mode: 'self-signed' },
     runtime,
-    update: { file: `nod-${arch}.zip`, bytes: 1000, sha256: 'e'.repeat(64) },
+    update: { file: `mute-${arch}.zip`, bytes: 1000, sha256: 'e'.repeat(64) },
   };
   const base = sourceUrl || 'https://github.com/Ansygroup/mute/releases';
   const direct = (tag, file) =>
     `https://github.com/Ansygroup/mute/releases/download/${tag}/${file}`;
   const alias = `https://github.com/Ansygroup/mute/releases/latest/download/${name('release')}`;
   const redirects = new Map([[alias, direct(release.tag_name, name('release'))]]);
-  const feed = { url: direct(release.tag_name, `nod-${arch}.zip`), name: 'Mute 0.2.0' };
+  const feed = { url: direct(release.tag_name, `mute-${arch}.zip`), name: 'Mute 0.2.0' };
   const assetPath = (owner, entry) =>
     `${base}/releases/${owner.id}/assets/${entry.id}/${entry.name}`;
   const values = sourceUrl
@@ -12012,6 +12140,8 @@ async function updateDownloadFixture(t) {
   });
   const candidate = {
     version: '0.10.0',
+    // The metadata contract carries the signing mode, and staging refuses a candidate without one.
+    signing: 'unsigned',
     installer: entry('mute-Setup-x64.exe'),
     runtime: entry('mute-Runtime-win32-x64.tar.gz'),
   };
