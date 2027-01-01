@@ -151,15 +151,31 @@ async function waitFor(message, ms, check) {
 // of it aborts the install - the app's own startup log records `reason=second-instance-quit` - and
 // leaves a profile the next phase inherits and fails in. So the teardown waits for the app's own
 // record to say the install settled before it asks, and says so when it did not settle in time.
-const runtimeSettling = (record) =>
-  record.includes('Preparing local runtime.') && !/Local runtime (prepared|failed)\./.test(record);
+//
+// Only the record's two facts count. `Local runtime prepared.` or `Local runtime failed.` is a
+// settle; `Preparing local runtime.` with neither of those after it is not. And a record that says
+// neither is not a settle either: it is an app that has not begun. The old shape read "not
+// preparing" as "done", so on 25 December a run that had waited 4.0 s quit an app that had not
+// started preparing yet, and the app then took 132.9 s to exit while the check's own 35 s timer,
+// starved, did not fire until 106.3 s. An absence of evidence was read as evidence of absence.
+const runtimeState = (record) => {
+  if (/Local runtime (prepared|failed)\./.test(record)) return 'settled';
+  if (record.includes('Preparing local runtime.')) return 'preparing';
+  return 'unseen';
+};
 
-async function waitForRuntimeToSettle(limitMs = 300_000) {
+async function waitForRuntimeToSettle(limitMs = 300_000, unseenMs = 60_000) {
   const until = Date.now() + limitMs;
+  const startedAt = Date.now();
   while (Date.now() < until) {
     if (app?.exitCode !== null || app?.signalCode !== null) return 'gone';
     const record = await readFile(join(profile, 'logs', 'startup.log'), 'utf8').catch(() => '');
-    if (!runtimeSettling(record)) return 'settled';
+    const state = runtimeState(record);
+    if (state === 'settled') return 'settled';
+    // Seeing neither line is the one case that cannot wait forever: a phase whose runtime was
+    // already prepared by an earlier phase may write neither, so after a minute of seeing nothing,
+    // say what was seen and go on rather than spending five minutes on it.
+    if (state === 'unseen' && Date.now() - startedAt > unseenMs) return 'never-saw-it';
     await delay(2_000);
   }
   return 'timed out';
@@ -237,6 +253,10 @@ async function quit() {
   if (settled === 'timed out')
     console.log(
       'Teardown: the runtime install did not settle in 5 minutes; asking the app to quit anyway.',
+    );
+  if (settled === 'never-saw-it')
+    console.log(
+      'Teardown: the app wrote neither "Preparing local runtime." nor "Local runtime prepared." in 60 s, so there is nothing to wait on; asking it to quit.',
     );
   // An app that exited during the settle wait has already done what this function asks for. The old
   // shape went on to spawn --quit and wait on an exit event that had already fired, so a healthy app
