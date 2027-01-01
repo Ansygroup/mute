@@ -17,10 +17,14 @@
 
 const LOOKALIKE = /[\u00D8\u00F8]/g;
 const PASSES: readonly RegExp[] = [
-  /(?<=\d)[\u00D8\u00F8]/gu, // 418Ø
-  /[\u00D8\u00F8](?=\d)/gu, // Ø5
-  /(?<=\d\.)[\u00D8\u00F8]/gu, // 1250.ØØ
-  /[\u00D8\u00F8](?=\.\d)/gu, // Ø.50
+  // 418Ø
+  /(?<=\d)[\u00D8\u00F8]/gu,
+  // Ø5
+  /[\u00D8\u00F8](?=\d)/gu,
+  // 1250.ØØ
+  /(?<=\d\.)[\u00D8\u00F8]/gu,
+  // Ø.50
+  /[\u00D8\u00F8](?=\.\d)/gu,
 ];
 
 /** A whole OCR reading, repaired only where a zero was read as `Ø`. */
