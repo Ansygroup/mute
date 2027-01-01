@@ -10,7 +10,6 @@ import {
   pushToTalkError,
   pushToTalkUnavailable,
   pushToTalkWindow,
-  shouldPrepareOnDeviceInput,
   voiceButtonMode,
   voiceCannotHear,
 } from '../src/web/lib/push-to-talk.ts';
@@ -64,35 +63,6 @@ test('the one voice control dictates when Mute cannot answer, and records when i
   // Two capabilities, one button: with no model, dictation is the only way to speak at all.
   assert.equal(voiceButtonMode({ canAnswer: false }), 'dictate');
   assert.equal(voiceButtonMode({ canAnswer: true }), 'record');
-});
-
-test('the on-device model is fetched before the first press, and only once per state', () => {
-  // The model is not in the package. Without this the first sentence waits behind a 160 MB
-  // download with nothing on screen; with it the download happens while the chat is read.
-  assert.equal(
-    shouldPrepareOnDeviceInput({ mode: 'dictate', localInput: { state: 'not_downloaded' } }),
-    true,
-  );
-  assert.equal(
-    shouldPrepareOnDeviceInput({ mode: 'dictate', localInput: { state: 'downloading' } }),
-    false,
-    'a download already running is not asked for again',
-  );
-  assert.equal(
-    shouldPrepareOnDeviceInput({ mode: 'dictate', localInput: { state: 'ready' } }),
-    false,
-  );
-  assert.equal(
-    shouldPrepareOnDeviceInput({ mode: 'dictate', localInput: { state: 'failed' } }),
-    false,
-    'a failed download is not retried on every render',
-  );
-  assert.equal(
-    shouldPrepareOnDeviceInput({ mode: 'record', localInput: { state: 'not_downloaded' } }),
-    false,
-    'with a model the recorder prepares its own audio, as it already did',
-  );
-  assert.equal(shouldPrepareOnDeviceInput({ mode: 'dictate' }), false);
 });
 
 test('the composer imports every voice helper it uses from the lib', () => {
@@ -156,10 +126,23 @@ test('the composer shows one voice control, and it is disabled for both halves o
     /const microphoneDisabled =[^;]*dictation\.recording/s,
     'the recording button does not stop while a dictation session is open',
   );
-  assert.match(
+  /*
+   * The download belongs to the frame, not to this component.
+   *
+   * It used to be an effect here, and it was dead on every screen where the composer is collapsed -
+   * which is every first-run screen, because the chat page renders the composer only inside
+   * `composerOpen`. The frame draws the bar and polls the download, so the frame asks for it.
+   */
+  assert.doesNotMatch(
     composer,
-    /shouldPrepareOnDeviceInput\(\{ mode: voiceMode, localInput: speech\?\.localInput \}\)/,
-    'the on-device model is not fetched before the first press',
+    /onDevicePreparation/,
+    'the composer prepares the recogniser on mount again, which is dead while it is collapsed',
+  );
+  const shell = readFileSync(new URL('../src/frame/shell.tsx', import.meta.url).pathname, 'utf8');
+  assert.match(
+    shell,
+    /if \(answer === 'yes'\) void prepare\(\);/,
+    'nothing asks for the on-device model when the build can hear',
   );
   assert.match(
     composer,
