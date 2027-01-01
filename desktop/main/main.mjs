@@ -31,7 +31,7 @@ import {
 import { spawn } from 'node:child_process';
 import { watchEventLoop } from './event-loop-watch.mjs';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import {
   access,
   appendFile,
@@ -98,6 +98,9 @@ import {
   startRuntimeWakeMonitor,
   startupErrorDetails,
 } from './lifecycle.mjs';
+import { createMainProfile, profileFileName } from './main-profile.mjs';
+import { createMaskedText } from './masked-text.mjs';
+import { createStatusUi } from './status-ui.mjs';
 import { createMacEncryption } from './mac-encryption.mjs';
 import {
   createDesktopUpdater,
@@ -452,7 +455,15 @@ let status = {
 // the gap started in, because the phase is what says which call was running. Shutdown diagnostics go
 // to startup.log, not stderr, so an empty stderr is not silence - two attributions went wrong on that
 // reading in one night.
+/*
+ * One second, not five.
+ *
+ * The threshold used to sit above the complaint it was built for: a 3.0 s freeze at 100% garbage
+ * collection in a fresh launch produced no line at all, so "no block lines" could be true while the
+ * window was frozen. A freeze a person can feel is a line.
+ */
 watchEventLoop({
+  gapMs: 1_000,
   onGap: ({ lateMs, phase, stage, runtime }) => {
     void writeDiagnostic(
       `The main process was blocked for ${(lateMs / 1000).toFixed(1)}s, so the window could not repaint ` +
@@ -477,6 +488,17 @@ const { createLiteralMasker } = await import(
 const { startupStatusFacts, startupEventFacts, startupErrorFacts } = await import(
   pathToFileURL(join(engineRoot, 'src/shared/startup-feedback-facts.mjs')).href
 );
+/*
+ * The values that must never reach a log: the environment's secrets now, and five more added as they
+ * become known - the engine's auth token, the database password, the database URL, `MUTE_VAULT_KEY`
+ * and the traces token.
+ *
+ * `bounded` rebuilds its masker when the number of literals changes, so it picks each of those up on
+ * the line after it is added. That relies on this set only ever growing: a same-size swap - one
+ * secret removed as another is added, or a `clear()` - would keep the old masker and leave the new
+ * value unmasked, silently. If a removal is ever needed here, the masker has to be told some other
+ * way than by counting.
+ */
 const knownSecrets = new Set(environmentSecrets(process.env));
 const startupFeedback = createStartupFeedbackClient({
   fork: (...args) => utilityProcess.fork(...args),
@@ -785,20 +807,64 @@ function updateReadinessNotice() {
   });
 }
 
+/*
+ * Masked, then bounded.
+ *
+ * The two roots are fixed before this runs; the secrets are not. The engine's token, the database
+ * password and URL, the vault key and the traces token are added to `knownSecrets` later, so the
+ * masker is kept but rebuilt whenever that set grows - see `bounded` below. Building it on every call
+ * is what cost 2,672 ms on a blocked main thread, in the diagnostic that was trying to report the
+ * freeze it was inside; freezing it at the first call is what would leave those five values unmasked
+ * for the rest of the launch.
+ */
+let maskedText = null;
+const maskedTextSources = () => [
+  [profileRoot, '<profile>'],
+  [profileRoot.replaceAll('\\', '/'), '<profile>'],
+  [engineRoot, '<engine>'],
+  [engineRoot.replaceAll('\\', '/'), '<engine>'],
+  ...[...knownSecrets].filter(Boolean).map((secret) => [secret, '[redacted]']),
+  ['[redacted]', '[redacted]'],
+  ['<profile>', '<profile>'],
+  ['<engine>', '<engine>'],
+];
+
 function bounded(value, limit = 2000) {
-  let message = String(value || 'The operation could not be completed.');
-  const mask = createLiteralMasker([
-    [profileRoot, '<profile>'],
-    [profileRoot.replaceAll('\\', '/'), '<profile>'],
-    [engineRoot, '<engine>'],
-    [engineRoot.replaceAll('\\', '/'), '<engine>'],
-    ...[...knownSecrets].filter(Boolean).map((secret) => [secret, '[redacted]']),
-    ['[redacted]', '[redacted]'],
-    ['<profile>', '<profile>'],
-    ['<engine>', '<engine>'],
-  ]);
-  message = mask(message);
-  return message.replace(/\bsk-[A-Za-z0-9_-]+/g, '[redacted]').slice(0, limit);
+  // Built on the first call rather than at module evaluation, so a harness that loads this file
+  // without its imports still evaluates it. The masker rebuilds itself when the set of secrets grows
+  // - `knownSecrets` gains the engine's token, the database password and URL, the vault key and the
+  // traces token after startup - so a secret known later is masked on the next line, not never.
+  maskedText ??= createMaskedText({
+    literals: maskedTextSources,
+    createMasker: createLiteralMasker,
+  });
+  return maskedText.bounded(value, limit);
+}
+
+let lastTooltip = null;
+let statusUi = null;
+
+function flushStatusUi() {
+  if (tray) {
+    const tooltip = `Mute — ${status.phase === 'ready' ? 'Running' : status.message}`;
+    if (tooltip !== lastTooltip) {
+      lastTooltip = tooltip;
+      tray.setToolTip(tooltip);
+    }
+  }
+  refreshTray();
+  showDownloadProgress();
+  updateReadinessNotice();
+}
+
+function requestStatusUi() {
+  // Created on the first status update, not at module evaluation, for the same reason as `bounded`.
+  statusUi ??= createStatusUi({
+    flush: flushStatusUi,
+    onError: (error) =>
+      void writeDiagnostic(`The status refresh failed: ${error.message}`).catch(() => {}),
+  });
+  statusUi.request();
 }
 
 function update(value) {
@@ -817,10 +883,17 @@ function update(value) {
     delete status.details;
   for (const window of [setupWindow, engineWindow])
     if (window && !window.isDestroyed()) window.webContents.send('mute:status', status);
-  if (tray) tray.setToolTip(`Mute — ${status.phase === 'ready' ? 'Running' : status.message}`);
-  refreshTray();
-  showDownloadProgress();
-  updateReadinessNotice();
+  /*
+   * The native UI is refreshed once per turn of the loop, not once per status update.
+   *
+   * A runtime step reports progress many times in a burst, and every one of those updates set the
+   * tray tooltip and asked every window whether it is focused and snapped: the profile of a frozen
+   * first launch shows 2,173 ms in `setToolTip` and 2,237 ms in `isSnapped`, both reached from here,
+   * both inside one block. Coalescing changes nothing a person can see - the tooltip and the notice
+   * show the newest state a tick later - and the tooltip is skipped outright when its text has not
+   * changed.
+   */
+  requestStatusUi();
   captureLocalSetup();
 }
 
@@ -2158,12 +2231,31 @@ function captureLocalSetup() {
 
 async function engineRequest(path, options = {}) {
   if (!engineBound) throw new Error('Mute is not ready.');
-  return fetch(`${engineOrigin}${path}`, {
-    ...options,
-    headers: { ...options.headers, ...authenticationHeaders() },
-    redirect: 'error',
-    signal: options.signal ?? AbortSignal.timeout(5000),
-  });
+  /*
+   * An aborted engine request used to leave nothing behind: every caller catches it and most of them
+   * swallow it, so a request that timed out while the engine was busy preparing the first-run runtime
+   * was invisible. The profile of a frozen launch puts 7,658 ms of self time inside undici's teardown
+   * of one aborted fetch, and no log line said which request it was. This names it: the method, the
+   * path and how long it waited. It is written before the error is rethrown, so the caller's own
+   * handling is unchanged.
+   */
+  const started = Date.now();
+  try {
+    return await fetch(`${engineOrigin}${path}`, {
+      ...options,
+      headers: { ...options.headers, ...authenticationHeaders() },
+      redirect: 'error',
+      signal: options.signal ?? AbortSignal.timeout(5000),
+    });
+  } catch (error) {
+    if (error?.name === 'AbortError' || error?.name === 'TimeoutError')
+      void writeDiagnostic(
+        `An engine request was aborted after ${Date.now() - started} ms: ` +
+          `${options.method ?? 'GET'} ${path}.`,
+        { event: 'engine_request_aborted', ms: Date.now() - started },
+      ).catch(() => {});
+    throw error;
+  }
 }
 
 function authenticationHeaders() {
@@ -3475,7 +3567,21 @@ async function installUpdate({ relaunch = true } = {}) {
 
 const quitInstallDeadlineMs = Number(process.env.MUTE_QUIT_INSTALL_DEADLINE_MS || 10_000);
 
+/*
+ * Filled in when the profile is running, and called first in `quitApp`.
+ *
+ * The harness ends a failed run with `--quit`, so a profiler that only wrote on a clean exit wrote
+ * nothing in exactly the run it was added for: the first profile run reached the app, started the
+ * profiler, failed the walk, was quit, and left one line and no profile. This is the path that has
+ * to flush, and it is bounded so a quit never waits on an instrument.
+ */
+let flushMainProfile = async () => {};
+
 async function quitApp() {
+  await Promise.race([
+    flushMainProfile().catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, 3_000)),
+  ]);
   if (installUpdateOnQuit && process.platform === 'win32' && updates?.ready) {
     /*
      * Installing an update can stop without ever saying so: the launcher fails to start, or the
@@ -4079,6 +4185,46 @@ else {
     .whenReady()
     .then(async () => {
       app.setName(appName);
+      /*
+       * The main thread's own record, when a run asks for it. Three runs blocked this thread for
+       * 5.7 s to 99.2 s with the composer already painted, and the marks around the ready path and
+       * the computer region paired cleanly, so the work is somewhere no call site announces. The
+       * profiler names the function and the milliseconds instead of the next guess.
+       *
+       * Off unless MUTE_MAIN_PROFILE=1: a sample every millisecond for three minutes is real
+       * overhead and shipped behaviour must not carry it.
+       */
+      if (process.env.MUTE_MAIN_PROFILE === '1') {
+        const { Session } = await import('node:inspector');
+        const profileName = profileFileName();
+        const profiler = createMainProfile({
+          session: new Session(),
+          /*
+           * Written synchronously, because this runs on the quit path and the process exits under it:
+           * an async write that never lands leaves no profile and says nothing about it, which is the
+           * exact failure this instrument was added to stop repeating. A throw is caught by the
+           * profiler, which then writes down that the raw file is the part that is missing.
+           */
+          writeProfile: (value) => {
+            mkdirSync(join(profileRoot, 'logs'), { recursive: true, mode: 0o700 });
+            writeFileSync(join(profileRoot, 'logs', profileName), JSON.stringify(value), {
+              mode: 0o600,
+            });
+          },
+          writeSummary: (lines) => {
+            for (const line of lines) writeDiagnosticSync(line);
+          },
+        });
+        flushMainProfile = () => profiler.stop();
+        const started = await profiler.start();
+        writeDiagnosticSync(
+          started
+            ? `Main thread profile started. This launch writes ${profileName}.`
+            : 'Main thread profile did not start; this run has no profile.',
+        );
+        const windowMs = Number(process.env.MUTE_MAIN_PROFILE_MS ?? 180_000);
+        setTimeout(() => void profiler.stop(), windowMs).unref?.();
+      }
       await recordStart().catch(() => {});
       const setupSession = session.fromPartition('nod-settings');
       setupSession.setPermissionCheckHandler(() => false);
