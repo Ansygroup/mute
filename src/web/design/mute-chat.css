@@ -1425,3 +1425,125 @@ body:has(.chat-page)::after {
   font-size: 10px;
   letter-spacing: 0.02em;
 }
+
+/* ============================================================================
+   The chat screen he approved: the disc alone with the name in a pill on its
+   lower edge, the status card on its own under it, the conversation with no box
+   around it and anchored to the composer, bubbles that say who spoke by colour
+   and by a face, and his own ground dimmed behind the column.
+   ========================================================================= */
+body:has(.chat-page) .room-ground {
+  display: block;
+  opacity: 0.5;
+}
+.chat-page .mute-face,
+.chat-page .mute-face img {
+  width: 88px;
+  height: 88px;
+}
+.chat-page .mute-head-id {
+  position: relative;
+}
+.chat-page .mute-head-name {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: -13px;
+  padding: 3px 12px 3px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 999px;
+  background: rgba(10, 9, 15, 0.92);
+  box-shadow: 0 6px 18px -10px rgba(0, 0, 0, 0.9);
+  font-size: 12px;
+  font-weight: 600;
+  color: #e9e7f0;
+}
+.chat-page .mute-head-name::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4cb86a;
+}
+.chat-page .mute-head-word,
+.chat-page .mute-presence {
+  display: none;
+}
+/* the conversation is the column, not a box in one */
+.chat-page .conversation-scroll > .conversation-column {
+  max-width: 600px;
+  padding-inline: 20px;
+}
+.chat-page .messages {
+  padding-top: 20px;
+}
+.chat-page .day-divider {
+  display: flex;
+  justify-content: center;
+  margin: 2px 0 20px;
+}
+.chat-page .day-divider span {
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  font-size: 11px;
+  color: var(--mute-text-hint, #a3b1c6);
+}
+/* his bubbles: green for him, blue for Mute, and Mute wears its face */
+.chat-page .message-user .message-bubble {
+  padding: 9px 12px 21px;
+  border: 1px solid rgba(120, 200, 150, 0.2);
+  border-radius: 12px;
+  background: #1b3a27;
+  color: #e2ece5;
+}
+.chat-page .message-assistant .message-bubble {
+  padding: 9px 12px;
+  border: 1px solid rgba(120, 170, 255, 0.16);
+  border-radius: 12px;
+  background: #12202e;
+  color: #dbe3ef;
+}
+.chat-page .message-assistant .message-row {
+  position: relative;
+  padding-left: 36px;
+}
+.chat-page .message-assistant .message-row::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 2px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ffffff url('/mute/plush.png') center / cover no-repeat;
+}
+/* the time and the two ticks sit inside his own bubble */
+.chat-page .message-assistant .message-meta {
+  display: none;
+}
+.chat-page .message-user .message-meta {
+  position: absolute;
+  top: auto;
+  right: 10px;
+  bottom: 5px;
+  left: auto;
+  font-size: 10.5px;
+  color: rgba(210, 232, 218, 0.6);
+}
+.chat-page .message-user .message-meta .message-name {
+  display: none;
+}
+.chat-page .message-user .message-meta svg {
+  color: #4a9eff;
+}
+/* the status card, on its own under the disc */
+.chat-page .task-card {
+  border: 1px solid rgba(190, 160, 255, 0.32);
+  border-radius: 14px;
+  background: #100f1a;
+  box-shadow: 0 0 26px -12px rgba(200, 174, 255, 0.5);
+  color: var(--mute-text, #e9e7f0);
+}

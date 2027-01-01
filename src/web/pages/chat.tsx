@@ -3217,7 +3217,7 @@ export function Chat({
                     className="composer-resting-field"
                     onClick={() => setComposerOpen(true)}
                   >
-                    <span className="composer-resting-placeholder">Talk or type</span>
+                    <span className="composer-resting-placeholder">Ask Mute, or hold to talk</span>
                   </button>
                   <button
                     type="button"
