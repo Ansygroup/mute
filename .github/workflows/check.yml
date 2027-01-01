@@ -407,6 +407,34 @@ jobs:
             echo "::error::the desktop suite printed no counts, so this job cannot say it ran anything"
             exit 1
           }
+      # Counts alone do not tell a finished run from a stopped one: a suite that stops after 267 of
+      # 361 cases still prints a full TAP summary, and it is the smaller summary that makes it look
+      # green. Two guards close that, neither of them a fix to any failing case, so both are useful
+      # while the suite is still red.
+      #
+      # The floor is per commit on purpose. `361` is the count measured on `d42adc32` with
+      # `desktop/test/settings.test.mjs` reverted to the tree that runs every case; a commit that
+      # legitimately changes the number changes this line in the same commit, so a smaller number
+      # never arrives unnoticed.
+      - name: A stopped suite fails here, not just a failing one
+        if: always()
+        run: |
+          set -eu
+          tap="$RUNNER_TEMP/desktop-tests.tap"
+          floor=361
+          total=$(grep -E '^# tests [0-9]+$' "$tap" | tail -1 | awk '{print $3}')
+          if [ -z "${total:-}" ]; then
+            echo "::error::no '# tests' count in the TAP output, so the floor cannot be checked"
+            exit 1
+          fi
+          if [ "$total" -lt "$floor" ]; then
+            echo "::error::the desktop suite reported $total tests, below the floor of $floor for this commit - a suite that stops early is red here on purpose"
+            exit 1
+          fi
+          if grep -q 'Promise resolution is still pending' "$tap"; then
+            echo "::error::the desktop suite stopped with a promise still pending; that is a run that did not finish, not a run that passed"
+            exit 1
+          fi
 
   # The skip ceiling belongs to the whole suite, not to a shard: three shards each allowing twenty
   # would allow sixty. This adds up what the shards reported and refuses the pull request above the
