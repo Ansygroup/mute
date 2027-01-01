@@ -14,6 +14,14 @@ name: parts-board
 #
 # The artifact is uploaded before the verdict, so a run that hangs after the drive still leaves its
 # frames behind. A run that captured nothing fails with the reason rather than reporting a green.
+#
+# What the first run on a clean Windows runner measured, 2027-01-01, v0.10.30 (run 53087433713): the
+# window appeared 1062 ms after start and the composer could not be typed into for 201.8 s, with the
+# local runtime prepared at 141.8 s. That gap - a second to a window, three minutes to a window you
+# can use - is the experience this work is for, and this is the first measurement of it on a machine
+# nobody had touched. Warm start was 567 ms; the idle footprint fell from 763 MB across 28 processes
+# at the first window to 328 MB across 20 after fifteen quiet minutes. That run could not answer:
+# the app's only answerer was its bundled local model, which streamed reasoning and no content.
 on:
   # A dispatch trigger only appears once this file is on the default branch, so until it merges the
   # branch runs it on a push of its own. Removed with the merge if it is not wanted there.
@@ -73,6 +81,28 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24.22.3'
+      # The capture reads the app's own turns table and imports `pg` to do it, and this job installs
+      # the release rather than the repository: there is no node_modules here. Run 53087433713 printed
+      # "turn rows: could not read them (Cannot find package 'pg')", so the record the verdict is
+      # checked against was partly unreadable. Installed into a folder of its own, so a job that only
+      # wants a client cannot drift the repository's lockfile, and the script is told where it is.
+      - name: Install the client the record reader imports
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'pg-client'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          Push-Location $dir
+          try {
+            npm init -y | Out-Null
+            npm install pg@8 --omit=dev --no-audit --no-fund
+          } finally {
+            Pop-Location
+          }
+          $entry = Join-Path $dir 'node_modules/pg/lib/index.js'
+          if (-not (Test-Path $entry)) { throw "pg was not installed at $entry, so the record reader would fail the way it did in run 53087433713." }
+          "FIRST_RUN_PG_ENTRY=$entry" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "record reader client: $entry"
       - name: Drive one task that has three independent parts, and photograph the task list
         shell: pwsh
         env:
@@ -81,6 +111,15 @@ jobs:
           # A turn needs a provider: the installed app has no keyless road that carries one.
           MUTE_VERIFY_KEY: ${{ secrets.GOOGLE_AI_STUDIO_API_KEY }}
           FIRST_RUN_CAPTURE: '1'
+          # This job's question needs a model to have run: the board is only evidence if a task was
+          # actually worked. A saturated provider used to leave the drive green and the verdict to
+          # report the board as unsplit, which reads as the feature failing. Now the drive fails by
+          # name, at the point the reply is read.
+          FIRST_RUN_REQUIRE_ANSWER: '1'
+          # And the key it was given has to be the road it takes. Run 53087433713 passed a real key,
+          # the app reported llmReady from its own local model, every key screen was skipped, and the
+          # turn went to a local model that streamed reasoning and no content.
+          FIRST_RUN_REQUIRE_PROVIDER: '1'
           # Three separate sites, so the work has parts that do not need each other. A prompt with one
           # target gives the model nothing to split, and the frame this job exists to take would show
           # a single agent doing a single thing.
@@ -111,6 +150,14 @@ jobs:
           Write-Host "frames: $($frames.Count)"
           foreach ($frame in $frames) { Write-Host ("  {0,10} {1}" -f $frame.Length, $frame.Name) }
           $tasksFrame = @($frames | Where-Object { $_.Name -like 'page-tasks*' })
+          # The drive writes its own reason before it exits. Repeat that reason rather than adding a
+          # second and wronger one: a turn that never ran is not a task that failed to split, and run
+          # 53087433713 ended up saying the second thing when the first was the truth.
+          $failure = Join-Path $out 'failure.txt'
+          if (Test-Path $failure) {
+            $reason = (Get-Content -Path $failure -Raw).Trim()
+            throw "the drive stopped before a task ran, so this run says nothing about the board. It said: $reason"
+          }
           if (-not $tasksFrame.Count) {
             $log = @(Get-ChildItem -Path $out -Filter '*.jsonl' -ErrorAction SilentlyContinue)
             Write-Host "no frame of the task list. Files in the output directory:"
