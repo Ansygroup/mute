@@ -237,11 +237,14 @@ body:has(.chat-page) .room-ground {
    it, and the menu at the right. No title and no name beside the face - his screen
    puts the name under the face, not in the row. */
 .chat-page .chat-window {
+  /* The conversation is a window on the desk, not a column beside it: it takes its place from the
+     desk's layout, so the same drag, resize and stacking code carries it and the work beside it. */
   position: fixed;
-  left: 8px;
-  top: 8px;
-  bottom: 8px;
-  width: var(--mute-desk-chat, 46%);
+  left: var(--mute-chat-x, 8px);
+  top: var(--mute-chat-y, 8px);
+  bottom: auto;
+  width: var(--mute-chat-w, var(--mute-desk-chat, 46%));
+  height: var(--mute-chat-h, calc(100dvh - 16px));
   z-index: 31;
   display: flex;
   flex-direction: column;
@@ -1680,4 +1683,30 @@ html[data-surface='room'] .chat-page .conversation-scroll:has(.model-setup) {
 .chat-page .mute-status-steps li[data-state='current'] .mute-status-mark {
   background: currentColor;
   box-shadow: 0 0 0 3px rgba(215, 150, 40, 0.18);
+}
+
+/* The conversation's grips: the same two edges the work windows offer, drawn on the window the desk
+   does not render itself. They sit above the header's edge so a drag never starts on them. */
+.chat-page .chat-window > .mute-chat-grip {
+  position: absolute;
+  z-index: 4;
+  touch-action: none;
+}
+.chat-page .chat-window > .mute-chat-grip-e {
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  width: 10px;
+  cursor: ew-resize;
+}
+.chat-page .chat-window > .mute-chat-grip-s {
+  right: 0;
+  bottom: -3px;
+  left: 0;
+  height: 10px;
+  cursor: ns-resize;
+}
+.chat-page .chat-window[data-dragging='true'] .mute-chat-grip-e,
+.chat-page .chat-window[data-dragging='true'] .mute-chat-grip-s {
+  cursor: grabbing;
 }

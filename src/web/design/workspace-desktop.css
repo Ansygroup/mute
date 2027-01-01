@@ -6,7 +6,8 @@
 
 .mute-desk {
   position: fixed;
-  left: calc(var(--mute-desk-chat, 46%) + 16px);
+  /* The desk takes the room the conversation leaves, wherever the conversation has been moved to. */
+  left: calc(var(--mute-chat-x, 0px) + var(--mute-chat-w, var(--mute-desk-chat, 46%)) + 16px);
   right: 8px;
   top: 8px;
   bottom: 8px;
