@@ -26,6 +26,10 @@ export function OnboardingFrame({
   const welcome = step === 'welcome';
   const progressSteps = steps.filter((item) => item !== 'welcome');
   const index = progressSteps.findIndex((item) => item === step);
+  // One face per screen, at one size. Welcome and the model step draw the creature inside its ringed
+  // circle themselves; every other step gets the same disc and the same name pill from here, so no
+  // screen is left with a small glyph standing in for the face.
+  const ownFace = welcome || step === 'brain';
   return (
     <div className="ob" data-step={step}>
       {!welcome && (
@@ -47,6 +51,14 @@ export function OnboardingFrame({
             ))}
           </div>
         </header>
+      )}
+      {!ownFace && (
+        <div className="ob-face">
+          <div className="ob-welcome-disc" aria-hidden="true">
+            <img src="/mute/plush.png" alt="" draggable={false} />
+          </div>
+          <p className="ob-welcome-pill">Mute</p>
+        </div>
       )}
       <main className="ob-main" ref={mainRef} tabIndex={-1} aria-label={stepNames[step]}>
         {children}
