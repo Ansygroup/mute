@@ -22,6 +22,7 @@ import {
   utilityProcess,
 } from 'electron';
 import { createEngineLog } from './engine-log.mjs';
+import { loadSetupWithRetry, setupLoadAttempts } from './setup-load.mjs';
 import {
   pastWelcome,
   shouldOpenChatWindow,
@@ -307,6 +308,13 @@ function deferAppOpening() {
 }
 let setupWindow;
 let setupWindowLoaded;
+/*
+ * Which call to `showSettings` owns the setup document right now. Every open and every section
+ * change starts a new one and reassigns `setupWindowLoaded`; the older load is aborted by the newer
+ * navigation, and this token is how it knows to stop rather than reloading the address the person
+ * left - or, worse, destroying the window the newer call is filling.
+ */
+let setupLoadGeneration = 0;
 let engineWindow;
 let engineFocusRequested = false;
 let resumeWindow;
@@ -1635,19 +1643,32 @@ function showSettings(section = 'general', loading = false) {
       startupFeedbackOpen = false;
     }
   });
+  const setupAddress = `${setupURL}?${new URLSearchParams({
+    firstSetup: String(!onboardingCompleted && !welcomePassed),
+    ...(section === 'server' ? { server: 'true' } : {}),
+    ...(section === 'onboarding'
+      ? { onboarding: 'true', remote: String(Boolean(remoteConnection || status.remote)) }
+      : {}),
+    ...(status.unlockingKeys ? { unlocking: process.platform } : {}),
+  })}`;
+  /*
+   * A load that fails because this thread was inside a native call is not a window that cannot open:
+   * it is a window nobody was serving for a moment. `failed` destroys the window and tells the person
+   * to quit and open Mute again, so it is reached only after every attempt has been spent.
+   */
+  const generation = (setupLoadGeneration += 1);
   setupWindowLoaded = Promise.all([
-    window
-      .loadURL(
-        `${setupURL}?${new URLSearchParams({
-          firstSetup: String(!onboardingCompleted && !welcomePassed),
-          ...(section === 'server' ? { server: 'true' } : {}),
-          ...(section === 'onboarding'
-            ? { onboarding: 'true', remote: String(Boolean(remoteConnection || status.remote)) }
-            : {}),
-          ...(status.unlockingKeys ? { unlocking: process.platform } : {}),
-        })}`,
-      )
-      .catch(failed),
+    loadSetupWithRetry({
+      load: () => window.loadURL(setupAddress),
+      failed,
+      isCurrent: () => generation === setupLoadGeneration,
+      note: ({ attempt, delayMs, code }) => {
+        void writeDiagnostic(
+          `The setup document did not load (${code ?? 'no code'}), so it is asked for again in ${delayMs}ms: attempt ${attempt} of ${setupLoadAttempts()}.`,
+          { event: 'setup_load_retry', attempt, ms: delayMs, code: code ?? null },
+        ).catch(() => {});
+      },
+    }),
     ready,
   ]);
   return setupWindowLoaded;
