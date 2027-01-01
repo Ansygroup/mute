@@ -1,0 +1,183 @@
+{
+ "screens": {
+  "n": 16,
+  "blind_ok": 3,
+  "grounded_ok": 16,
+  "navy_detected": 14,
+  "eye_ms_median": 66.47,
+  "rows": [
+   {
+    "label": "Chat iOS approved",
+    "navy": 0.0629,
+    "dark": 0.8796,
+    "blind": "Chat",
+    "grounded": "Chat"
+   },
+   {
+    "label": "Chat Android approved",
+    "navy": 0.0629,
+    "dark": 0.8792,
+    "blind": "Chat",
+    "grounded": "Chat"
+   },
+   {
+    "label": "Chat closeup approved",
+    "navy": 0.1163,
+    "dark": 0.8344,
+    "blind": "Chat",
+    "grounded": "Chat"
+   },
+   {
+    "label": "Menu",
+    "navy": 0.0055,
+    "dark": 0.9455,
+    "blind": "Chat",
+    "grounded": "Menu"
+   },
+   {
+    "label": "Ideas",
+    "navy": 0.0552,
+    "dark": 0.8916,
+    "blind": "Chat",
+    "grounded": "Ideas"
+   },
+   {
+    "label": "Library",
+    "navy": 0.0145,
+    "dark": 0.936,
+    "blind": "Chat",
+    "grounded": "Library"
+   },
+   {
+    "label": "Files",
+    "navy": 0.0056,
+    "dark": 0.9404,
+    "blind": "Chat",
+    "grounded": "Files"
+   },
+   {
+    "label": "Media",
+    "navy": 0.3679,
+    "dark": 0.5348,
+    "blind": "Chat",
+    "grounded": "Media"
+   },
+   {
+    "label": "Connectors",
+    "navy": 0.0102,
+    "dark": 0.9375,
+    "blind": "Chat",
+    "grounded": "Connectors"
+   },
+   {
+    "label": "Activity",
+    "navy": 0.0005,
+    "dark": 0.9555,
+    "blind": "Chat",
+    "grounded": "Activity"
+   },
+   {
+    "label": "New Space",
+    "navy": 0.0641,
+    "dark": 0.8884,
+    "blind": "Chat",
+    "grounded": "New Space"
+   },
+   {
+    "label": "Settings",
+    "navy": 0.0,
+    "dark": 0.9613,
+    "blind": "Chat",
+    "grounded": "Settings"
+   },
+   {
+    "label": "Smoke iOS approved",
+    "navy": 0.2108,
+    "dark": 0.3464,
+    "blind": "Chat",
+    "grounded": "Smoke"
+   },
+   {
+    "label": "Smoke Android approved",
+    "navy": 0.2137,
+    "dark": 0.3388,
+    "blind": "Chat",
+    "grounded": "Smoke"
+   },
+   {
+    "label": "Mascot soft-eyes approved",
+    "navy": 0.0954,
+    "dark": 0.1391,
+    "blind": "Chat",
+    "grounded": "Mascot"
+   },
+   {
+    "label": "Mascot sheet Ansy source",
+    "navy": 0.0746,
+    "dark": 0.1683,
+    "blind": "Chat",
+    "grounded": "Mascot"
+   }
+  ]
+ },
+ "diff": {
+  "chat_ios_vs_android": {
+   "changed_ratio": 0.0002,
+   "region": [
+    0.489,
+    0.938,
+    0.778,
+    0.938
+   ]
+  },
+  "chat_vs_settings": {
+   "changed_ratio": 0.1331,
+   "region": [
+    0.044,
+    0.019,
+    0.944,
+    0.981
+   ]
+  },
+  "chat_vs_itself": {
+   "changed_ratio": 0.0,
+   "region": null
+  }
+ },
+ "ear": {
+  "n": 8,
+  "wake_detected": 2,
+  "normalized": [
+   "ميوت ابغي افتح الاعدادات",
+   "اريد اشوف الصور الان",
+   "ماذا صار بالشغل",
+   "لماذا ما رديت هكذا",
+   "اريد ارفع الملفات الان",
+   "ماذا افضل شيء موجود",
+   "mute open settings",
+   "كلام مع الناس بره"
+  ],
+  "silent_when_not_addressed": true
+ },
+ "context": {
+  "kept": [
+   "تصميم الشات معتمد فقاعات مدورة",
+   "الدخان الخارجي اطار كحلي"
+  ],
+  "chars": 54,
+  "memory_recall": 1,
+  "forgot": 1
+ },
+ "blood": [
+  "weak_model_act",
+  "escalate_eye",
+  "stay_silent",
+  "guard_confirm"
+ ],
+ "guard": [
+  true,
+  false,
+  false
+ ],
+ "total_ms": 1250.7
+}
