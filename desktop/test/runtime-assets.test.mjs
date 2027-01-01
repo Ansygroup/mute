@@ -3234,21 +3234,24 @@ test('an interrupted runtime download keeps its partial, so the next attempt can
   const bytes = await readFile(interrupted.archivePath);
   const half = Math.floor(bytes.length / 2);
   let sent = 0;
-  t.mock.method(globalThis, 'fetch', async () =>
-    new Response(
-      new ReadableStream({
-        pull(inner) {
-          // The first half reaches the consumer, then the connection drops: a resume has something
-          // to resume from, which is the whole difference between this case and a rejected one.
-          if (!sent) {
-            sent = 1;
-            inner.enqueue(bytes.subarray(0, half));
-            return;
-          }
-          inner.error(new Error('The connection dropped.'));
-        },
-      }),
-    ),
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async () =>
+      new Response(
+        new ReadableStream({
+          pull(inner) {
+            // The first half reaches the consumer, then the connection drops: a resume has something
+            // to resume from, which is the whole difference between this case and a rejected one.
+            if (!sent) {
+              sent = 1;
+              inner.enqueue(bytes.subarray(0, half));
+              return;
+            }
+            inner.error(new Error('The connection dropped.'));
+          },
+        }),
+      ),
   );
   await assert.rejects(ensureRuntimeAssets(interrupted));
   const kept = (await readdir(interrupted.cacheRoot)).filter((name) => name.endsWith('.download'));
