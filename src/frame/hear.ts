@@ -39,7 +39,16 @@ export type HearInput = {
 };
 
 export type HearPrepare =
-  { state: 'started' } | { state: 'idle' } | { state: 'failed'; status?: number; message: string };
+  | { state: 'started' }
+  | { state: 'idle' }
+  | {
+      state: 'failed';
+      status?: number;
+      /** The reason, for a log or a test. */
+      message: string;
+      /** What the engine said, when it said something a person can act on. */
+      said?: string;
+    };
 
 export type Hear = {
   /** Whether this build can hear, once per read. */
@@ -238,12 +247,23 @@ export function createHear(fetcher: typeof fetch = fetch): Hear {
       // download was started at all. True means it was; false means there is no wait to report.
       return post('/api/speech/prepare', { inputOnly: true })
         .then(async (response): Promise<HearPrepare> => {
-          if (!response.ok)
+          if (!response.ok) {
+            /*
+             * The engine's own sentence, when it has one, is the one to show. A refusal because voice
+             * input is off already says "Voice input is off. Turn it on in Settings, Voice and audio,
+             * then try again." - which a person can act on - and replacing it with "the voice could
+             * not be got ready" is the same disease as reporting the refusal as a started download,
+             * one level down.
+             */
+            const refusal = (await response.json().catch(() => null)) as { error?: unknown } | null;
+            const said = typeof refusal?.error === 'string' ? refusal.error.trim() : '';
             return {
               state: 'failed',
               status: response.status,
-              message: `The voice prepare was refused with ${response.status}.`,
+              message: said || `The voice prepare was refused with ${response.status}.`,
+              ...(said ? { said } : {}),
             };
+          }
           const body = (await response.json().catch(() => null)) as { localInput?: unknown } | null;
           return body && 'localInput' in body ? { state: 'started' } : { state: 'idle' };
         })

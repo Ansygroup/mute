@@ -671,6 +671,39 @@ try {
     assert.equal(process.platform, 'win32', 'The stall frame is a Windows check.');
     assert.ok(application, 'MUTE_APPLICATION is not set, so there is no app to block.');
     const origin = await browser.evaluate('location.origin');
+    /*
+     * Voice input is off on a fresh install, and while it is off nothing downloads for it: the engine
+     * answers `POST /api/speech/prepare` with 403 and says so in its own words - "Voice input is off.
+     * Turn it on in Settings, Voice and audio, then try again." The server's comment is explicit that
+     * this is the rule ("While voice input is off, nothing downloads for it, whoever asks"), and the
+     * settings page says the same to the person: "Off by default. Nothing listens, records, or
+     * downloads voice files until you turn this on."
+     *
+     * So a phase that waits for `Getting the voice ready` without turning it on is asserting behaviour
+     * the product refuses on purpose - it was red for that reason on 2027-01-01 and would be red
+     * forever. This turns it on through the same switch a person uses, and if the switch cannot be
+     * turned on it says that it found voice input off, which is a setup step this phase skipped and
+     * not the bar failing.
+     */
+    await browser.navigate(new URL('/settings/voice', origin).href);
+    const switched = await waitFor('voice input to be switched on', 60_000, async () =>
+      browser.evaluate(`(() => {
+        const toggle = document.querySelector('[role="switch"][aria-label="Voice input"], button[aria-label="Voice input"]');
+        if (!toggle) return false;
+        if (toggle.getAttribute('aria-checked') === 'true') return true;
+        toggle.click();
+        return false;
+      })()`),
+    );
+    const gate = await browser.evaluate(`fetch('/api/transcription/status')
+      .then((r) => r.json())
+      .then((body) => body?.voice ?? null)
+      .catch(() => null)`);
+    await writeFile(join(outDir, 'stall-gate.json'), JSON.stringify({ switched, gate }, null, 2));
+    if (gate === 'off')
+      throw new Error(
+        'Voice input is off, so nothing was asked for and there was no download to stall. That is a setup step this phase needs, not the bar failing: the switch at Settings, Voice and audio could not be turned on.',
+      );
     await browser.navigate(new URL('/talk', origin).href);
     const hint = `(() => {
       const line = document.querySelector('.shell > .voice .hint');
