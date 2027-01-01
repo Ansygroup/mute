@@ -58,6 +58,7 @@ import './pages/onboarding/steps/task.css';
 import './pages/onboarding/steps/notifications.css';
 import './components/app-account-manager.css';
 import './components/whatsapp-setup.css';
+import './components/settings-rows.css';
 import './components/account-settings.css';
 import './components/data-sharing.css';
 import './components/time-picker.css';

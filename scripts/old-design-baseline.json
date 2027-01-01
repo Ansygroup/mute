@@ -1,12 +1,8 @@
 {
   "src/web/components/account-settings.css": {
     "hairline border-right: 1px solid color-mix(in srgb, var(--border) 65%, transparent);": 1,
-    "hairline border: 1px solid var(--border);": 3,
     "warm-value border: 2px solid var(--warning, #c2410c);": 1,
-    "hairline border-top: 1px solid var(--border);": 3,
-    "hairline border-bottom: 1px solid var(--border);": 3,
-    "hairline border: 1px solid var(--gray-25);": 1,
-    "hairline border: 1px solid #ddd;": 1
+    "hairline border-top: 1px solid var(--border);": 3
   },
   "src/web/components/action-card.css": {
     "hairline border: 1px solid var(--border);": 3,
@@ -148,6 +144,12 @@
   "src/web/components/search-picker.css": {
     "hairline border: 1px solid var(--input);": 1,
     "hairline border-top: 1px solid var(--border);": 1
+  },
+  "src/web/components/settings-rows.css": {
+    "hairline border: 1px solid var(--border);": 3,
+    "hairline border: 1px solid var(--gray-25);": 1,
+    "hairline border: 1px solid #ddd;": 1,
+    "hairline border-bottom: 1px solid var(--border);": 2
   },
   "src/web/components/survey-card.css": {
     "hairline border: 1px solid var(--border);": 1

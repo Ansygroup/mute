@@ -5,22 +5,14 @@ file and what makes it old. The number below is the count, and it only goes down
 written by the same scan that fails a pull request, so the number here and the number in CI
 cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 
-**Count: 311**
+**Count: 310**
 
-## Hairline rules (290)
+## Hairline rules (289)
 
 - `src/web/components/account-settings.css:20` `border-right: 1px solid color-mix(in srgb, var(--border) 65%, transparent);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/account-settings.css:102` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/account-settings.css:223` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/account-settings.css:230` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/account-settings.css:400` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/account-settings.css:440` `border: 1px solid var(--gray-25);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/account-settings.css:499` `border: 1px solid #ddd;` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/account-settings.css:531` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/account-settings.css:571` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/account-settings.css:626` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/account-settings.css:946` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/account-settings.css:1140` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
+- `src/web/components/account-settings.css:147` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
+- `src/web/components/account-settings.css:159` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
+- `src/web/components/account-settings.css:199` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/action-card.css:8` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/action-card.css:151` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/action-card.css:195` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
@@ -139,6 +131,13 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/components/schedule-run.css:126` `border-top: 1px solid var(--surface-subtle);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/search-picker.css:79` `border: 1px solid var(--input);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/search-picker.css:102` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
+- `src/web/components/settings-rows.css:17` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
+- `src/web/components/settings-rows.css:246` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
+- `src/web/components/settings-rows.css:286` `border: 1px solid var(--gray-25);` - a 1px rule where the language uses a filled surface or space
+- `src/web/components/settings-rows.css:345` `border: 1px solid #ddd;` - a 1px rule where the language uses a filled surface or space
+- `src/web/components/settings-rows.css:404` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
+- `src/web/components/settings-rows.css:723` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
+- `src/web/components/settings-rows.css:907` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/survey-card.css:9` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/tabs.css:61` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/telegram-setup.css:98` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
@@ -324,7 +323,7 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 
 ## Warm values outside the design layer (2)
 
-- `src/web/components/account-settings.css:164` `border: 2px solid var(--warning, #c2410c);` - a warm accent outside the one accent and one green
+- `src/web/components/account-settings.css:95` `border: 2px solid var(--warning, #c2410c);` - a warm accent outside the one accent and one green
 - `src/web/theme.css:79` `--warning: #c2410c;` - a warm accent outside the one accent and one green
 
 ## The old Settings page (2)
@@ -339,3 +338,4 @@ primary action is the amber, everywhere", and `workspace-desktop.css:3` says the
 are the sheet's, where amber wants you and green is done. Sweeping it would delete the
 needs-you state. The scan skips the design layer for that reason and counts a warm value
 anywhere else as the previous generation.
+
