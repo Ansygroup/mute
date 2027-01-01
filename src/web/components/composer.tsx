@@ -51,12 +51,7 @@ import { useVoiceRecorder } from '../hooks/use-voice-recorder';
 import { MicrophonePicker, VoiceRecorder, VoiceSetup } from './voice-recorder';
 import { MuteMic, MuteSend } from '../design/mute-icons';
 import { usePushToTalk } from '../hooks/use-push-to-talk';
-import {
-  appendTranscript,
-  dictationUnavailable,
-  shouldPrepareOnDeviceInput,
-  voiceButtonMode,
-} from '../lib/push-to-talk';
+import { appendTranscript, dictationUnavailable, voiceButtonMode } from '../lib/push-to-talk';
 import { MessageQuote } from './message';
 
 interface DraftAttachment {
@@ -164,16 +159,10 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   const recorder = useVoiceRecorder(draftKey, speech?.transcriptionFormat, active);
   const [showAudioSetup, setShowAudioSetup] = useState(false);
   const [preparingAudio, setPreparingAudio] = useState(false);
-  // The on-device model is fetched without anyone pressing, so its progress needs a state of its
-  // own: the recorder's preparation is cancelled with the recorder, and this one must not be.
-  const [preparingOnDevice, setPreparingOnDevice] = useState(false);
   const [audioSetupError, setAudioSetupError] = useState('');
   const heldMicrophoneClick = useRef(false);
   const audioSetup = useRef<AbortController | null>(null);
   const audioPreparation = useRef<Promise<{ transcriptionFormat?: 'wav' }> | null>(null);
-  // One background fetch of the on-device model per mounted composer, however often the page data
-  // refreshes while it runs.
-  const onDevicePreparation = useRef(false);
   const audioActive = useRef(active);
   audioActive.current = active;
   const [sendingAudio, setSendingAudio] = useState(false);
@@ -377,19 +366,12 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     if (
       !active ||
       refreshingSpeech ||
-      (!preparingAudio && !preparingOnDevice && speech?.localInput?.state !== 'downloading')
+      (!preparingAudio && speech?.localInput?.state !== 'downloading')
     )
       return;
     const timer = window.setTimeout(() => void refreshSpeech(), 1000);
     return () => window.clearTimeout(timer);
-  }, [
-    active,
-    preparingAudio,
-    preparingOnDevice,
-    speech?.localInput?.state,
-    refreshSpeech,
-    refreshingSpeech,
-  ]);
+  }, [active, preparingAudio, speech?.localInput?.state, refreshSpeech, refreshingSpeech]);
   useEffect(() => {
     if (speech?.transcription) {
       setAudioSetupError('');
@@ -798,24 +780,22 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       focus();
     },
   });
+  /*
+   * The frame owns the download; the composer owns the recording.
+   *
+   * The on-device model is not in the package, so something has to ask for it before the first
+   * press. That something used to be an effect here, and it was dead on every screen where the
+   * composer is collapsed - which is every first-run screen, because `chat.tsx` renders this
+   * component only inside `composerOpen`, and on a keyless install nothing opens it. A download
+   * that only starts once a person finds the circle is a download that does not start.
+   *
+   * `src/frame/shell.tsx` asks instead: it reads `/api/transcription/status` on every route, on
+   * focus and when the voice switch changes, and posts `/api/speech/prepare` when the build can
+   * hear. It is the component that draws the bar, so it is the component that can say how the
+   * download is going - and the bar is what a person sees whether or not this composer exists.
+   * What this composer needs to know, it already polls from `/api/speech`.
+   */
   const voiceMode = voiceButtonMode({ canAnswer: answerable });
-  // The on-device engine is the only transcriber on a machine with no key, and its model is not
-  // in the package. Asking for it here, once, when dictation is already the path, is what keeps a
-  // 160 MB download out of the person's first sentence, and the state the page already polls is
-  // what says it is happening. The server refuses this request when a provider can already
-  // transcribe, so a connected key never pays for it.
-  useEffect(() => {
-    if (!active || onDevicePreparation.current) return;
-    if (!shouldPrepareOnDeviceInput({ mode: voiceMode, localInput: speech?.localInput })) return;
-    onDevicePreparation.current = true;
-    setPreparingOnDevice(true);
-    void api('/api/speech/prepare', { method: 'POST', body: JSON.stringify({ inputOnly: true }) })
-      .catch(() => {})
-      .finally(() => {
-        if (mounted.current) setPreparingOnDevice(false);
-        void refreshSpeech();
-      });
-  }, [active, voiceMode, speech?.localInput?.state, refreshSpeech]);
   const lengthError = text.length > messageTextLimit ? messageTooLongError : '';
   const showStop = Boolean(onStop && !text.trim() && !attachments.length && !hasRecording);
   function releaseRecording() {
@@ -824,7 +804,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     if (press?.phase === 'pending') recorder.discard();
     else if (press?.phase === 'recording') recorder.stop();
   }
-  const preparingOnDeviceSpeech = preparingOnDevice || speech?.localInput?.state === 'downloading';
+  const preparingOnDeviceSpeech = speech?.localInput?.state === 'downloading';
   const preparingSpeech = preparingAudio || preparingOnDeviceSpeech;
   const audioFailure = recorder.error;
   const canRecord = !recorder.error && !dictation.recording;
