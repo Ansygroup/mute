@@ -569,7 +569,28 @@ export async function openBrowser({
       const text = (document.body?.innerText ?? '').replace(/\\s+/g, ' ');
       const busy = shell?.getAttribute('aria-busy') === 'true';
       const preparing = /Preparing your workspace and browser|will prepare in the background|Starting Mute/i.test(text);
-      return { preparing: Boolean(busy || preparing), marker: busy ? 'setup shell busy' : preparing ? 'preparation copy' : '' };
+      /*
+       * The web app's own waiting screen, and the one 31 December sat on. After the last onboarding
+       * step the page posts its completion, and that call runs the local setup in the main process:
+       * it is the runtime import again, so it can take a minute or more. While it runs the page draws
+       * SetupProgress - a main element carrying .setup-progress whose status reads "Getting ready…" -
+       * and that is neither the setup shell nor any of the copy above, so the walk called it
+       * "nothing recognisable" after five seconds and reported that the onboarding root was gone. It
+       * is a preparation screen and has to be read as one: the preparation budget bounds it, not the
+       * unnamed budget. The status role and not the alert role, because the same component draws the
+       * failure, and a failure is not a screen to wait on.
+       */
+      const ready = document.querySelector('.setup-progress-status[role="status"]');
+      return {
+        preparing: Boolean(busy || preparing || ready),
+        marker: busy
+          ? 'setup shell busy'
+          : preparing
+            ? 'preparation copy'
+            : ready
+              ? 'getting ready screen'
+              : '',
+      };
     })()`).catch(() => ({ preparing: false, marker: '' }));
   }
 

@@ -243,6 +243,38 @@ test('an app that never exits and never writes still fails, on silence, and says
   });
 });
 
+test("the walk reads the app's own getting-ready screen as a preparation screen", () => {
+  /*
+   * 31 December: the walk finished onboarding, the page posted its completion, and the app drew
+   * `SetupProgress` reading "Getting ready…" while the main process ran the local setup. The page
+   * had no `.ob` root and none of the preparation copy, so the walk called it "nothing
+   * recognisable", counted five seconds and reported that the onboarding root was gone. The
+   * marker below is what makes that screen a screen to wait on.
+   */
+  assert.match(
+    driverSource,
+    /setup-progress-status\[role="status"\]/,
+    "the driver does not recognise the web app's getting-ready screen",
+  );
+  const component = readFileSync(join(repo, 'src/web/components/setup-progress.tsx'), 'utf8');
+  assert.match(
+    component,
+    /className="setup-progress-status"/,
+    'the component renamed the class the driver looks for',
+  );
+  assert.match(
+    component,
+    /role=\{error \? 'alert' : 'status'\}/,
+    'the component no longer draws the status role the driver keys on',
+  );
+  const onboarding = readFileSync(join(repo, 'src/web/pages/onboarding/index.tsx'), 'utf8');
+  assert.match(
+    onboarding,
+    /<SetupProgress title="Getting ready…"/,
+    'the onboarding page no longer draws the getting-ready screen',
+  );
+});
+
 test('the walk keeps waiting on a page it cannot name, and gives up on one that is gone', () => {
   const match = driverSource.match(/const unnamedBudgetMs = ([\d_]+);/);
   assert.ok(match, "the walk's unnamed budget is not in the driver");
