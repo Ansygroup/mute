@@ -30,6 +30,27 @@ type State = ReturnType<LocalSpeechControls['transcriptionStatus']>['state'];
 export const modelDownloadBytes = files.reduce((total, [, bytes]) => total + bytes, 0);
 
 /**
+ * The tokens a second of audio is allowed to become. sherpa bounds a decode at this rate times
+ * the audio's length, and its default of six leaves a 0.6 s turn three tokens: the measured
+ * failure was "and light up" where the words were "and light up to that", and a 0.9 s turn lost
+ * its last word and its full stop. Sixteen covers ordinary speech in English and Arabic several
+ * times over, and it only ever raises a ceiling: a normal decode still stops at its own
+ * end-of-text token, and past about fourteen seconds the context bound is what applies anyway.
+ */
+export const decodeTokensPerSecond = 16;
+
+/** The options a stream is given before it reads audio. */
+export function streamOptions(language?: string): Record<string, string> {
+  const options: Record<string, string> = {
+    max_tokens_per_second: String(decodeTokensPerSecond),
+    max_context_tokens: '224',
+  };
+  const lang = language?.toLowerCase().split(/[-_]/)[0];
+  if (lang && lang !== 'auto') options.language = lang;
+  return options;
+}
+
+/**
  * The first use of on-device speech downloads the model, and the download is 160 MB. Five
  * minutes, the deadline a decode gets, is 0.53 MB/s: a slow connection lost the person's first
  * sentence with a message that blamed the connection. A download is not a decode, so it gets its
@@ -287,8 +308,8 @@ export function createLocalTranscriber(directory: string, timeoutMs: number) {
       const work = queue.then(async () => {
         workSignal.throwIfAborted();
         const stream = recognizer.createStream();
-        const lang = language?.toLowerCase().split(/[-_]/)[0];
-        if (lang && lang !== 'auto') stream.setOption('language', lang);
+        for (const [key, value] of Object.entries(streamOptions(language)))
+          stream.setOption(key, value);
         stream.acceptWaveform({ samples, sampleRate: 16_000 });
         const result = await recognizer.decodeAsync(stream);
         workSignal.throwIfAborted();

@@ -4,11 +4,13 @@ import { mkdir, mkdtemp, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  decodeTokensPerSecond,
   modelDownloadBytes,
   modelDownloadDeadlineMs,
   modelDownloadPercent,
   modelFailureMessage,
   modelStorageMessage,
+  streamOptions,
   sweepStaleDownloads,
 } from '../src/providers/local-voice/offline-stt.ts';
 
@@ -81,4 +83,24 @@ test('a damaged model is named as damaged, not as a connection the person got wr
     modelFailureMessage({ code: 'MODULE_NOT_FOUND', damaged: true }),
     'On-device transcription is not included in this build.',
   );
+});
+
+test('a short turn is not cut off by the decoder token budget', () => {
+  // The measured failure: at sherpa's default of six tokens a second, a 0.6 s turn got three
+  // tokens and came back "and light up" where the words were "and light up to that", and a
+  // 0.9 s turn lost its last word and its full stop. The rate has to leave a short turn enough
+  // room for a whole short sentence.
+  const shortTurnSeconds = 0.6;
+  assert.ok(
+    decodeTokensPerSecond * shortTurnSeconds >= 8,
+    `${decodeTokensPerSecond * shortTurnSeconds} tokens is not enough for a 0.6 s turn`,
+  );
+  const options = streamOptions();
+  assert.equal(options.max_tokens_per_second, String(decodeTokensPerSecond));
+  assert.equal(options.max_context_tokens, '224');
+  // A language is set only when one is asked for, and never as "auto".
+  assert.equal(options.language, undefined);
+  assert.equal(streamOptions('auto').language, undefined);
+  assert.equal(streamOptions('AR').language, 'ar');
+  assert.equal(streamOptions('ar-EG').language, 'ar');
 });
