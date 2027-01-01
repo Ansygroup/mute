@@ -98,6 +98,7 @@ import {
   startRuntimeWakeMonitor,
   startupErrorDetails,
 } from './lifecycle.mjs';
+import { createMainProfile } from './main-profile.mjs';
 import { createMacEncryption } from './mac-encryption.mjs';
 import {
   createDesktopUpdater,
@@ -3475,7 +3476,21 @@ async function installUpdate({ relaunch = true } = {}) {
 
 const quitInstallDeadlineMs = Number(process.env.MUTE_QUIT_INSTALL_DEADLINE_MS || 10_000);
 
+/*
+ * Filled in when the profile is running, and called first in `quitApp`.
+ *
+ * The harness ends a failed run with `--quit`, so a profiler that only wrote on a clean exit wrote
+ * nothing in exactly the run it was added for: the first profile run reached the app, started the
+ * profiler, failed the walk, was quit, and left one line and no profile. This is the path that has
+ * to flush, and it is bounded so a quit never waits on an instrument.
+ */
+let flushMainProfile = async () => {};
+
 async function quitApp() {
+  await Promise.race([
+    flushMainProfile().catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, 3_000)),
+  ]);
   if (installUpdateOnQuit && process.platform === 'win32' && updates?.ready) {
     /*
      * Installing an update can stop without ever saying so: the launcher fails to start, or the
@@ -4079,6 +4094,38 @@ else {
     .whenReady()
     .then(async () => {
       app.setName(appName);
+      /*
+       * The main thread's own record, when a run asks for it. Three runs blocked this thread for
+       * 5.7 s to 99.2 s with the composer already painted, and the marks around the ready path and
+       * the computer region paired cleanly, so the work is somewhere no call site announces. The
+       * profiler names the function and the milliseconds instead of the next guess.
+       *
+       * Off unless MUTE_MAIN_PROFILE=1: a sample every millisecond for three minutes is real
+       * overhead and shipped behaviour must not carry it.
+       */
+      if (process.env.MUTE_MAIN_PROFILE === '1') {
+        const { Session } = await import('node:inspector');
+        const profiler = createMainProfile({
+          session: new Session(),
+          writeProfile: (value) =>
+            void writeFile(
+              join(profileRoot, 'logs', 'startup-profile.cpuprofile'),
+              JSON.stringify(value),
+            ).catch(() => {}),
+          writeSummary: (lines) => {
+            for (const line of lines) writeDiagnosticSync(line);
+          },
+        });
+        flushMainProfile = () => profiler.stop();
+        const started = await profiler.start();
+        writeDiagnosticSync(
+          started
+            ? 'Main thread profile started.'
+            : 'Main thread profile did not start; this run has no profile.',
+        );
+        const windowMs = Number(process.env.MUTE_MAIN_PROFILE_MS ?? 180_000);
+        setTimeout(() => void profiler.stop(), windowMs).unref?.();
+      }
       await recordStart().catch(() => {});
       const setupSession = session.fromPartition('nod-settings');
       setupSession.setPermissionCheckHandler(() => false);
