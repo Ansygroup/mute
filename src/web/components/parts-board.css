@@ -22,7 +22,7 @@
 
 .parts-board li {
   display: grid;
-  grid-template-columns: 8.5em 1fr auto;
+  grid-template-columns: minmax(9em, 11em) 1fr auto;
   gap: 8px;
   align-items: baseline;
   padding: 4px 8px;
@@ -33,9 +33,12 @@
 }
 
 .parts-board-agent {
+  overflow: hidden;
   font-variant-numeric: tabular-nums;
   font-size: 0.85em;
   color: var(--muted-foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .parts-board-title {

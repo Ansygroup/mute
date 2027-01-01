@@ -60,8 +60,8 @@ export function PartsBoard({ events }: { events: TaskDetail['events'] }) {
       <ol role="list">
         {rows.map((row) => (
           <li key={row.id} data-status={row.status}>
-            <span className="parts-board-agent">
-              {row.agent ? `Agent ${row.agent.slice(0, 8)}` : 'No agent yet'}
+            <span className="parts-board-agent" title={row.agent ?? undefined}>
+              {row.agent ?? 'No agent yet'}
             </span>
             <span className="parts-board-title">{row.title}</span>
             <span className="parts-board-status">{statusLine[row.status] ?? row.status}</span>
