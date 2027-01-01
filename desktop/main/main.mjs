@@ -29,7 +29,7 @@ import {
   welcomeTransferStep,
 } from './startup-gate.mjs';
 import { spawn } from 'node:child_process';
-import { watchEventLoop } from './event-loop-watch.mjs';
+import { gapShapeSentence, watchEventLoop } from './event-loop-watch.mjs';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import {
@@ -464,13 +464,27 @@ let status = {
  */
 watchEventLoop({
   gapMs: 1_000,
-  onGap: ({ lateMs, from, to, phase, stage, runtime }) => {
+  onGap: ({ lateMs, monoMs, shape, from, to, phase, stage, runtime }) => {
     void writeDiagnostic(
-      `The main process was blocked for ${(lateMs / 1000).toFixed(1)}s, so the window could not repaint ` +
-        `or take a click. phase=${phase} stage=${stage} runtime=${runtime}. ` +
+      /*
+       * What was measured, and only that. This clause used to read "was blocked for 9.5s, so the
+       * window could not repaint", which is a verdict the timer cannot reach: on a clock step the
+       * same line then said "the app was not blocked" and contradicted itself in one sentence.
+       * The timer arriving late is the fact; `shape` and the profile say what it means.
+       */
+      `The main process's timer arrived ${(lateMs / 1000).toFixed(1)}s late. ` +
+        `phase=${phase} stage=${stage} runtime=${runtime}. ` +
         // The window, so a profile can say afterwards whether the thread was busy or idle through it.
-        `from=${from} to=${to}.`,
-      { event: 'event_loop_gap', ms: lateMs, from, to },
+        `from=${from} to=${to}. ` +
+        /*
+         * Both clocks, and what their difference settles. The wall alone cannot say whether the timer
+         * arrived late because the thread was busy, because the process was not scheduled, or because
+         * the wall clock stepped; the monotonic clock does not follow a step, so the pair rules the
+         * third one in or out, and the profile decides between the other two.
+         */
+        `wall=${Math.round(lateMs)}ms mono=${Math.round(monoMs)}ms shape=${shape}. ` +
+        gapShapeSentence({ shape, lateMs, monoMs }),
+      { event: 'event_loop_gap', ms: lateMs, monoMs: Math.round(monoMs), shape, from, to },
     ).catch(() => {});
   },
   describe: () => ({
