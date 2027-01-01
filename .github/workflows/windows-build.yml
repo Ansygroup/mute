@@ -270,6 +270,26 @@ jobs:
                   if ($_.Extension -in '.txt', '.json') { Get-Content $_.FullName -Tail 40 | Write-Host }
                 }
               }
+              # Name the outcome, not only the screen: the check writes which of the three faults
+              # ended it - the workspace image, the block, the free-tier connect - with its own
+              # sentence and its own exit code, so the job log says which bug this run is about
+              # without anyone reading the walk's own log first.
+              $named = 'an outcome the check did not write'
+              $outcomeFile = Join-Path $out 'open-outcome.json'
+              if (Test-Path $outcomeFile) {
+                $record = Get-Content -Path $outcomeFile -Raw | ConvertFrom-Json
+                $named = "$($record.stage) - $($record.sentence)"
+                Write-Host "OUTCOME: $named"
+                # The check list has to say which of the three ended this run, and a flake has to
+                # read as a flake there and not only inside the log: an annotation is what a reader
+                # sees without opening the job, and a distinct exit code that only appears in a log
+                # has solved the problem for whoever wrote it and not for the next reader.
+                if ($LASTEXITCODE -eq 25) {
+                  Write-Host "::error title=Flaked, not green::$($record.sentence)"
+                } else {
+                  Write-Host "::error title=First run: $($record.stage)::$($record.sentence)"
+                }
+              }
               # Name the screen it stopped on, so a red says where the install stopped rather than
               # only that it did. The check writes the screens it walked in steps=[...].
               $reached = 'nothing it named'
@@ -281,7 +301,13 @@ jobs:
                   if ($named.Count) { $reached = $named[-1] }
                 }
               }
-              throw "The installed build did not reach chat with no key: it reached '$reached' and stopped."
+              if ($LASTEXITCODE -eq 25) {
+                # A stage that failed once and passed once is a flake: the app did reach chat, on
+                # the second attempt. That is not a green and it is not a fault either, so the run
+                # is red and says which of the two it is.
+                throw "The no-key check flaked rather than passed: $named"
+              }
+              throw "The installed build did not reach chat with no key: $named. It reached '$reached' and stopped."
             }
             $marker = Join-Path $env:VOICE_SMOKE_OUT 'open-reached-chat.txt'
             if (-not (Test-Path $marker)) {
@@ -447,7 +473,7 @@ jobs:
             cat release-notes.md
           } > release-body.md
           head -60 release-body.md
-      - uses: softprops/action-gh-release@v3
+      - uses: softprops/action-gh-release@v2
         if: github.ref_type == 'tag'
         with:
           body_path: release-body.md
