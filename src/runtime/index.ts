@@ -114,6 +114,7 @@ import { repeatedFailure } from './repeated-failure.ts';
 import { deferrablePause } from './pause-deferral.ts';
 import { stepApproval } from './batch-gate.ts';
 import type { BatchCall } from '../shared/batch-approval.ts';
+import type { ClaimSnapshot } from '../shared/browser-claims.ts';
 import { browserTools, delimitedTools, parallelTools } from '../shared/tool-classification.ts';
 
 const imageBytes = (5 * 1024 * 1024 * 3) / 4;
@@ -376,6 +377,12 @@ export function createAgentRuntime(dependencies: {
   documentation?: Documentation;
   flights?: FlightSearch;
   siteReads?: SiteReads;
+  /*
+   * Keeps what a page said and where it said it, so the browser window can pin a claim to the row
+   * it came from instead of guessing from the text afterwards. Optional: a runtime without it
+   * simply records nothing, and a claim without a record gets no pin.
+   */
+  browserClaims?: { record(snapshot: ClaimSnapshot): Promise<number> };
   /*
    * Reads one public page as markup, with no key and no browser. Injected so a keyless turn can
    * read a link before the request is built, the way a document's text is read.
@@ -1492,6 +1499,7 @@ export function createAgentRuntime(dependencies: {
             dependencies.flights,
             dependencies.siteReads,
             dependencies.approvals,
+            dependencies.browserClaims,
           ),
           ...(context.proactivity ? [] : connectedTools(turn)),
         ]

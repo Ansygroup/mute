@@ -15,6 +15,15 @@
   --mute-failed: #e8605b;
   --mute-idle: #757a87;
   --mute-needs-you: #e9e7f0;
+  /* One set of measures for every surface in this design. A window, the panel
+     inside it and a card on it share the radius; two blocks that sit next to
+     each other share the gap; every title bar, badge and divider is one height
+     and one line. */
+  --mute-radius: 26px;
+  --mute-gap: 14px;
+  --mute-bar: 40px;
+  --mute-badge: 18px;
+  --mute-line: rgba(255, 255, 255, 0.08);
 }
 
 /* The Mute chat surface: the approved dark design, applied to the chat page only.
@@ -170,11 +179,11 @@
   background: #1e2530;
 }
 .chat-page .composer-resting-bar .composer-send {
-  background: #6a49f0;
-  color: #f5f7fa;
+  background: #4cb86a;
+  color: #06240f;
 }
 .chat-page .composer-resting-bar .composer-send:hover {
-  background: #7c5cff;
+  background: #58c878;
 }
 .chat-page .composer-resting-field {
   display: flex;
@@ -227,12 +236,43 @@ body:has(.chat-page) .room-ground {
    with the presence dot on its lower right and the name and status stacked under
    it, and the menu at the right. No title and no name beside the face - his screen
    puts the name under the face, not in the row. */
+.chat-page .chat-window {
+  position: fixed;
+  left: 8px;
+  top: 8px;
+  bottom: 8px;
+  width: var(--mute-desk-chat, 46%);
+  z-index: 31;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: linear-gradient(180deg, rgba(20, 18, 30, 0.92) 0%, rgba(12, 11, 19, 0.94) 100%);
+  box-shadow:
+    0 40px 70px -40px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
 .chat-page .mute-head {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  z-index: 41;
+  position: relative;
+  z-index: 2;
+  flex: none;
+  /* The header is the banner: a rounded panel inset in the window, the artwork
+     clipped to its radius, the disc centred on it and the pill under the disc. */
+  margin: 8px 8px 0;
+  /* One number decides how much of the window the banner takes. It is white on
+     white with the artwork on it, so height is what keeps it from taking the
+     first glance away from the panel that wants an answer. */
+  min-height: var(--mute-banner-height, 126px);
+  border-radius: 26px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  background-color: #fff;
+  background-image: var(--mute-banner, url('/mute/banner-c.png'));
+  background-size: cover;
+  background-position: center;
+  overflow: hidden;
   display: grid;
   grid-template-columns: 40px 1fr 40px;
   align-items: start;
@@ -272,16 +312,17 @@ body:has(.chat-page) .room-ground {
   position: relative;
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
+  width: 96px;
+  height: 96px;
+  box-shadow: 0 0 0 5px rgba(246, 247, 250, 0.5);
   border-radius: 50%;
   background: #ffffff;
   overflow: visible;
 }
 .chat-page .mute-face img {
   display: block;
-  width: 56px;
-  height: 56px;
+  width: 96px;
+  height: 96px;
   border-radius: 50%;
   object-fit: cover;
 }
@@ -296,8 +337,12 @@ body:has(.chat-page) .room-ground {
   box-shadow: 0 0 0 2px #05070d;
 }
 .chat-page .mute-head-name {
-  margin-top: 6px;
-  font-size: 17px;
+  margin-top: -10px;
+  padding: 4px 12px 4px 22px;
+  border-radius: 999px;
+  background: #0d0b14;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.2;
   color: #f5f7fa;
@@ -307,6 +352,18 @@ body:has(.chat-page) .room-ground {
   font-size: 12px;
   line-height: 1.2;
   color: #8a94a6;
+}
+
+/* The chat window's header block ends at a line: the disc and its pill are one
+   part, the status card and the conversation are the next. The rule is the same
+   hairline the windows use under their title bars, not a border. */
+.chat-page .mute-head::after {
+  content: '';
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 1px;
+  margin-top: 10px;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 /* A time under each bubble, not a divider over the day. */
@@ -821,11 +878,18 @@ body:has(.chat-page)::after {
    blue button on the floor. */
 .chat-page .model-setup {
   display: grid;
-  justify-items: center;
+  justify-items: start;
   gap: 0;
-  width: min(560px, calc(100% - 48px));
-  margin: 0 auto;
-  padding: 34px 38px 30px;
+  /* Every other card on this screen is left-aligned, anchored at the top of the
+     column and exactly as tall as what it carries. This one was a centred slab
+     with a dead band under its button because the old welcome surface held a
+     46vh floor; that floor is gone. */
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  padding: 22px 22px 20px;
   border: 1px solid rgba(255, 255, 255, 0.13);
   border-radius: 24px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.028));
@@ -833,28 +897,18 @@ body:has(.chat-page)::after {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
     0 40px 80px -50px rgba(0, 0, 0, 0.95);
-  text-align: center;
+  text-align: left;
 }
-.chat-page .model-setup > svg {
-  display: none;
-}
+.chat-page .model-setup > svg,
 .chat-page .model-setup::before {
-  content: '';
-  width: 84px;
-  height: 84px;
-  margin-bottom: 18px;
-  border-radius: 50%;
-  background:
-    url('/mute/plush.png') center / 76% no-repeat,
-    radial-gradient(circle at 50% 42%, #ffffff 0%, #f1f2f6 64%, #e2e4ec 100%);
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.5),
-    0 0 34px rgba(255, 255, 255, 0.18),
-    0 18px 40px -22px rgba(0, 0, 0, 0.9),
-    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  /* The disc that used to sit over this card belonged to the old centred welcome
+     surface. The card starts with its own sentence now, like every other card on
+     the screen. */
+  display: none;
 }
 .chat-page .model-setup h2 {
   margin: 0;
+  text-align: left;
   font-size: 27px;
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -864,7 +918,7 @@ body:has(.chat-page)::after {
 }
 .chat-page .model-setup .welcome-note {
   margin: 10px 0 0;
-  max-width: 42ch;
+  max-width: 46ch;
   font-size: 14px;
   line-height: 1.6;
   color: rgba(232, 236, 243, 0.62);
@@ -875,7 +929,7 @@ body:has(.chat-page)::after {
 .chat-page .model-setup-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 10px;
   margin-top: 22px;
 }
@@ -926,12 +980,12 @@ body:has(.chat-page)::after {
 .chat-page .composer-resting-bar .composer-send,
 .chat-page .composer-resting-bar .composer-send:hover {
   border-color: transparent;
-  background: linear-gradient(180deg, #8f74ff, #6a49f0);
+  background: linear-gradient(180deg, #58c878, #4cb86a);
   box-shadow:
-    0 0 0 1px rgba(143, 116, 255, 0.45),
-    0 0 20px rgba(124, 92, 255, 0.55),
+    0 0 0 1px rgba(76, 184, 106, 0.45),
+    0 0 20px rgba(76, 184, 106, 0.45),
     inset 0 1px 0 rgba(255, 255, 255, 0.3);
-  color: #ffffff;
+  color: #06240f;
 }
 .chat-page .composer-resting-field {
   background: transparent;
@@ -1257,7 +1311,8 @@ body:has(.chat-page)::after {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
+  margin: 4px;
+  border-radius: 12px;
   overflow: hidden;
 }
 /* the empty state fills the window instead of sitting in a corner of it */
@@ -1338,6 +1393,7 @@ body:has(.chat-page)::after {
 .mute-browser-pages-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  grid-auto-flow: row dense;
   gap: 12px;
   align-content: start;
 }
@@ -1383,6 +1439,9 @@ body:has(.chat-page)::after {
   object-position: top left;
   opacity: 0.9;
 }
+.mute-browser-page[data-preview='true'] .mute-browser-page-head:empty {
+  display: none;
+}
 .mute-browser-page[data-preview='true'] .mute-browser-page-head {
   position: relative;
   padding: 2px 5px;
@@ -1402,6 +1461,7 @@ body:has(.chat-page)::after {
 }
 .mute-browser-page-badge {
   align-self: flex-start;
+  max-width: 100%;
   display: grid;
   place-items: center;
   min-width: 26px;
@@ -1424,4 +1484,200 @@ body:has(.chat-page)::after {
   white-space: nowrap;
   font-size: 10px;
   letter-spacing: 0.02em;
+}
+
+/* ============================================================================
+   The chat screen he approved: the disc alone with the name in a pill on its
+   lower edge, the status card on its own under it, the conversation with no box
+   around it and anchored to the composer, bubbles that say who spoke by colour
+   and by a face, and his own ground dimmed behind the column.
+   ========================================================================= */
+body:has(.chat-page) .room-ground {
+  display: block;
+  opacity: 0.5;
+}
+.chat-page .mute-face,
+.chat-page .mute-face img {
+  width: 88px;
+  height: 88px;
+}
+.chat-page .mute-head-id {
+  position: relative;
+}
+.chat-page .mute-head-name {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: -13px;
+  padding: 3px 12px 3px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 999px;
+  background: rgba(10, 9, 15, 0.92);
+  box-shadow: 0 6px 18px -10px rgba(0, 0, 0, 0.9);
+  font-size: 12px;
+  font-weight: 600;
+  color: #e9e7f0;
+}
+.chat-page .mute-head-name::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4cb86a;
+}
+.chat-page .mute-head-word,
+.chat-page .mute-presence {
+  display: none;
+}
+/* the conversation is the column, not a box in one */
+.chat-page .conversation-scroll > .conversation-column {
+  max-width: 600px;
+  padding-inline: 20px;
+}
+/* The column starts at the same 14px the rest of it uses. The 96/116px that
+   used to sit here was room for the disc standing over the thread; the disc
+   lives in the banner panel now, so that space is empty air between two cards. */
+html[data-surface='room'] .chat-page .messages.messages,
+.chat-page .messages.messages {
+  padding-top: 14px;
+}
+/* With nothing in the thread but the card that explains the machine, the room
+   above the thread is not scroll space, it is a gap between two cards, so it
+   goes and the card sits one gap under the status card. */
+:root[data-desktop='true'] .chat-page .conversation-scroll:has(.model-setup),
+html[data-surface='room'] .chat-page .conversation-scroll:has(.model-setup) {
+  padding-top: 0;
+  /* Nothing scrolls here, so the fade at the top of the column has nothing to
+     fade: it only cut the top off the one card on the screen. */
+  mask-image: none;
+}
+.chat-page .day-divider {
+  display: flex;
+  justify-content: center;
+  margin: 2px 0 20px;
+}
+.chat-page .day-divider span {
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  font-size: 11px;
+  color: var(--mute-text-hint, #a3b1c6);
+}
+/* his bubbles: green for him, blue for Mute, and Mute wears its face */
+.chat-page .message-user .message-bubble {
+  padding: 9px 12px 21px;
+  border: 1px solid rgba(120, 200, 150, 0.2);
+  border-radius: 12px;
+  background: #1b3a27;
+  color: #e2ece5;
+}
+.chat-page .message-assistant .message-bubble {
+  padding: 9px 12px;
+  border: 1px solid rgba(120, 170, 255, 0.16);
+  border-radius: 12px;
+  background: #12202e;
+  color: #dbe3ef;
+}
+.chat-page .message-assistant .message-row {
+  position: relative;
+  padding-left: 36px;
+}
+.chat-page .message-assistant .message-row::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 2px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ffffff url('/mute/plush.png') center / cover no-repeat;
+}
+/* the time and the two ticks sit inside his own bubble */
+.chat-page .message-assistant .message-meta {
+  display: none;
+}
+.chat-page .message-user .message-meta {
+  position: absolute;
+  top: auto;
+  right: 10px;
+  bottom: 5px;
+  left: auto;
+  font-size: 10.5px;
+  color: rgba(210, 232, 218, 0.6);
+}
+.chat-page .message-user .message-meta .message-name {
+  display: none;
+}
+.chat-page .message-user .message-meta svg {
+  color: #4a9eff;
+}
+/* the status card, on its own under the disc */
+.chat-page .task-card {
+  border: 1px solid rgba(190, 160, 255, 0.32);
+  border-radius: 14px;
+  background: #100f1a;
+  box-shadow: 0 0 26px -12px rgba(200, 174, 255, 0.5);
+  color: var(--mute-text, #e9e7f0);
+}
+
+/* ---- the status card, under the chat window's divider -------------------
+   The same task state a task window carries, in the conversation: what it is
+   waiting on, how far it has come, and the steps with their states. */
+.chat-page .mute-status-card {
+  flex: none;
+  margin: 8px 12px 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+}
+.chat-page .mute-status-card[data-state='needs_you'] {
+  border-color: rgba(215, 150, 40, 0.35);
+}
+.chat-page .mute-status-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #f4f2fa;
+}
+.chat-page .mute-status-note {
+  margin: 2px 0 8px;
+  font-size: 11px;
+  color: #8a94a6;
+}
+.chat-page .mute-status-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 5px;
+}
+.chat-page .mute-status-steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #8a94a6;
+}
+.chat-page .mute-status-steps li[data-state='done'] {
+  color: #8fe0a4;
+}
+.chat-page .mute-status-steps li[data-state='current'] {
+  color: #f0c374;
+}
+.chat-page .mute-status-mark {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+}
+.chat-page .mute-status-steps li[data-state='done'] .mute-status-mark {
+  background: currentColor;
+}
+.chat-page .mute-status-steps li[data-state='current'] .mute-status-mark {
+  background: currentColor;
+  box-shadow: 0 0 0 3px rgba(215, 150, 40, 0.18);
 }

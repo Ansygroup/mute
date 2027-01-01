@@ -1508,3 +1508,37 @@ html[data-surface='room'] .settings-group-foot {
   padding-top: 10px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
+
+/* ---- the chat screen he approved, at room specificity -------------------
+   The bubble is drawn by .message-body, not by the row around it, and the
+   column was being squeezed by a rule that assumed a side panel. These rules
+   carry the room prefix so they land after the app's own. */
+html[data-surface='room'] .chat-page .messages {
+  width: 100%;
+  max-width: none;
+  /* the disc stands over the top of the column; the history starts under it */
+  padding-top: 116px;
+}
+html[data-surface='room'] .chat-page .message {
+  width: 100%;
+}
+html[data-surface='room'] .chat-page .message-bubble {
+  max-width: min(78%, 560px);
+}
+html[data-surface='room'] .chat-page .message-user .message-body {
+  border: 1px solid rgba(120, 200, 150, 0.2);
+  border-radius: 14px;
+  background: #1b3a27;
+  color: #e2ece5;
+}
+html[data-surface='room'] .chat-page .message-assistant .message-body {
+  border: 1px solid rgba(120, 170, 255, 0.16);
+  border-radius: 14px;
+  background: #12202e;
+  color: #dbe3ef;
+}
+html[data-surface='room'] .chat-page .day-divider {
+  display: flex;
+  justify-content: center;
+  margin: 2px 0 20px;
+}

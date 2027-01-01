@@ -152,12 +152,12 @@ export function modelSetupCard(input: {
     };
   if (phase === 'loading')
     return {
-      title: 'Mute is loading the model on this computer',
+      title: 'Zero is loading on this computer',
       note: message || 'This takes a moment.',
       action: false,
     };
   return {
-    title: reconnect ? 'Reconnect your model to keep chatting' : 'Choose a model to start chatting',
+    title: reconnect ? 'Reconnect Zero to keep chatting' : 'Zero is not ready yet',
     action: true,
   };
 }
