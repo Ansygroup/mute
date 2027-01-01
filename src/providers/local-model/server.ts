@@ -22,6 +22,33 @@ export class LocalServerError extends Error {
   }
 }
 
+/**
+ * Whether a completion body carries an answer. A 200 says the server took the request; only the body
+ * says whether anything came back, and `ready` is allowed to mean the second thing.
+ *
+ * The probe asks for one token, so this looks for a token of words and nothing more: a reasoning
+ * model can spend that token thinking and answer 200 with empty content, which is the state that
+ * was read as ready on 0.10.30 and left the first real turn to find out.
+ */
+export function probeAnswer(body: unknown): boolean {
+  const choice = (body as { choices?: unknown[] } | undefined)?.choices?.[0] as
+    { message?: Record<string, unknown>; text?: unknown } | undefined;
+  const message = (choice?.message ?? {}) as Record<string, unknown>;
+  const content = message.content ?? choice?.text;
+  if (typeof content === 'string' && content.trim()) return true;
+  // A content array is how some servers send parts; a text part is an answer like any other.
+  if (
+    Array.isArray(content) &&
+    content.some((part) => {
+      const text = (part as { text?: unknown } | null)?.text;
+      return typeof text === 'string' && text.trim();
+    })
+  )
+    return true;
+  // A tool call is something the road produced, and the gateway accepts one as a reply.
+  return Array.isArray(message.tool_calls) && message.tool_calls.length > 0;
+}
+
 export interface LocalServer {
   baseUrl: string;
   pid: number | undefined;
@@ -228,8 +255,15 @@ export async function startLocalServer(start: ServerStart): Promise<LocalServer>
         'timeout',
       );
     }
-    // Drained, so the connection is released and the next turn is not queued behind this one.
-    await response.json().catch(() => undefined);
+    // Drained, so the connection is released and the next turn is not queued behind this one. What
+    // it carried is the answer: a 200 is the server saying it took the request, and only the body
+    // says whether anything came back. Reading the status alone made `ready` a claim about a
+    // response nobody had opened, and an empty one read as ready.
+    if (!probeAnswer(await response.json().catch(() => undefined)))
+      throw new LocalServerError(
+        'Mute started its own model and it did not answer. Add a key in Models, or connect a server you run yourself.',
+        'timeout',
+      );
   };
 
   const onExit = (listener: () => void) => {
