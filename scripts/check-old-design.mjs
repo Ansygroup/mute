@@ -24,6 +24,14 @@ const BASELINE = 'scripts/old-design-baseline.json';
 /* A hairline: a 1px edge drawn by a border. Radius and colour do not matter; the rule does. */
 const HAIRLINE =
   /border(?:-(?:top|bottom|left|right|block|inline)(?:-(?:start|end))?)?\s*:\s*(?:1px|0?\.5px|1\.5px)\s+(?:solid|dashed)\b/;
+/*
+ * A divider draws one side of a row, and that is the previous design's shape: a rule under every
+ * row instead of space between rows. A full border around a surface that is also filled is the
+ * current language's glass edge - the chat, the menu rows and the status cards are built on it -
+ * so it is reported and never swept. Counting the two together is how a person ends up "fixing" a
+ * surface that was designed.
+ */
+const SIDE = /border-(?:top|bottom|left|right|block|inline)/;
 /* An outlined pill: a fully round corner on a rule that also draws a border. */
 const PILL = /border-radius\s*:\s*(?:999|9999)px/;
 const BORDER = /border\s*:\s*(?:1px|0?\.5px|1\.5px)\s+solid/;
@@ -55,8 +63,16 @@ function scan() {
         body = [];
       } else body.push(line);
       if (HAIRLINE.test(line))
-        found.push({ file, line: index + 1, kind: 'hairline', text: line, rule });
-      if (PILL.test(line) && (BORDER.test(line) || BORDER.test(body.join(' '))))
+        found.push({
+          file,
+          line: index + 1,
+          kind: SIDE.test(line) ? 'divider' : 'surface-edge',
+          text: line,
+          rule,
+        });
+      /* Inside the design layer a translucent pill is the glass the chat and the menu are built
+         on; outside it, a pill drawn by its outline is the previous generation. */
+      if (PILL.test(line) && !inDesignLayer && (BORDER.test(line) || BORDER.test(body.join(' '))))
         found.push({ file, line: index + 1, kind: 'outlined-pill', text: line, rule });
       if (WARM.test(line) && !inDesignLayer)
         found.push({ file, line: index + 1, kind: 'warm-value', text: line, rule });
@@ -76,19 +92,25 @@ function tally(found) {
   return counts;
 }
 
-const found = scan();
+/* A surface edge is the current language's glass: reported in the inventory, never counted and
+   never failed, because sweeping it would redesign a surface that was designed. */
+const COUNTED = ['divider', 'outlined-pill', 'warm-value'];
+const scanned = scan();
+const found = scanned.filter((item) => COUNTED.includes(item.kind));
 const current = tally(found);
 
 if (process.argv.includes('--inventory')) {
   const KIND_TITLE = {
-    hairline: 'Hairline rules',
+    divider: 'Rules between rows',
     'outlined-pill': 'Outlined pills',
     'warm-value': 'Warm values outside the design layer',
+    'surface-edge': 'Surface edges kept on purpose',
   };
   const WHY = {
-    hairline: 'a 1px rule where the language uses a filled surface or space',
+    divider: 'a rule where the language puts space between rows',
     'outlined-pill': 'a pill drawn by its outline rather than filled',
     'warm-value': 'a warm accent outside the one accent and one green',
+    'surface-edge': 'a filled surface closed by a glass edge, which is the current language',
   };
   const lines = [
     '# Old design inventory',
@@ -101,12 +123,18 @@ if (process.argv.includes('--inventory')) {
     `**Count: ${found.length}**`,
     '',
   ];
-  for (const kind of ['hairline', 'outlined-pill', 'warm-value']) {
+  for (const kind of ['divider', 'outlined-pill', 'warm-value']) {
     const items = found.filter((item) => item.kind === kind);
     if (!items.length) continue;
     lines.push(`## ${KIND_TITLE[kind]} (${items.length})`, '');
     for (const item of items)
       lines.push(`- \`${item.file}:${item.line}\` \`${item.text}\` - ${WHY[kind]}`);
+    lines.push('');
+  }
+  const edges = scanned.filter((item) => item.kind === 'surface-edge');
+  if (edges.length) {
+    lines.push(`## ${KIND_TITLE['surface-edge']} (${edges.length})`, '');
+    for (const item of edges) lines.push(`- \`${item.file}:${item.line}\` \`${item.text}\` - ${WHY['surface-edge']}`);
     lines.push('');
   }
   const oldPage = 'src/web/components/account-settings.tsx';
@@ -144,9 +172,8 @@ if (process.argv.includes('--write')) {
     Object.entries(current).sort(([a], [b]) => a.localeCompare(b)),
   );
   writeFileSync(BASELINE, `${JSON.stringify(ordered, null, 2)}\n`);
-  const total = found.length;
   console.log(
-    `Wrote ${BASELINE}: ${total} old-design surfaces in ${Object.keys(ordered).length} files.`,
+    `Wrote ${BASELINE}: ${found.length} old-design surfaces.`,
   );
   process.exit(0);
 }

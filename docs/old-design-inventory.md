@@ -5,320 +5,310 @@ file and what makes it old. The number below is the count, and it only goes down
 written by the same scan that fails a pull request, so the number here and the number in CI
 cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 
-**Count: 304**
+**Count: 100**
 
-## Hairline rules (284)
+## Rules between rows (93)
 
-- `src/web/components/action-card.css:8` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/action-card.css:151` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/action-card.css:195` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/action-card.css:243` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/action-card.css:322` `border: 1px dashed var(--input);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/action-card.css:388` `border-bottom: 1px solid var(--surface-subtle);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/action-card.css:404` `border-top: 1px solid var(--surface-subtle);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/action-card.css:451` `border-top: 1px solid var(--surface-subtle);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/app-account-manager.css:39` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/app-connection-dialog.css:21` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/artifact-drawer.css:808` `border: 1px solid color-mix(in srgb, var(--black) 15%, transparent);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/attachment-card.css:178` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/attachment-card.css:231` `border-right: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/attachment-card.css:339` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/attachment-card.css:349` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/attachment-card.css:430` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/attachment-images.css:26` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/attachment-images.css:90` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/browser-live.css:4` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/command-palette.css:14` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/command-palette.css:26` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/command-palette.css:57` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/composer.css:15` `border: 1px solid transparent;` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/connect-row.css:11` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/desktop-update-toast.css:27` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/desktop-update-toast.css:40` `border: 1.5px solid currentColor;` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/editor-formatting.css:26` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/editor-formatting.css:64` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/editor-formatting.css:109` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/emoji-picker.css:7` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/emoji-picker.css:122` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/feedback-attachments.css:20` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/feedback-attachments.css:40` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/feedback-attachments.css:59` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/feedback-attachments.css:73` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/feedback-attachments.css:134` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/feedback-attachments.css:188` `border-block: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/feedback-attachments.css:247` `border: 1px dashed var(--foreground);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/feedback-attachments.css:266` `border: 1px solid var(--foreground);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/feedback-attachments.css:286` `border: 1px solid transparent;` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/feedback-attachments.css:307` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/feedback-attachments.css:324` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/feedback-diagnostics.css:42` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/feedback-diagnostics.css:91` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/feedback-diagnostics.css:180` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/feedback-diagnostics.css:289` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/feedback.css:56` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/feedback.css:75` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/feedback.css:102` `border: 1px solid var(--input);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/feedback.css:167` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/feedback.css:264` `border: 1px solid var(--hint-border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/feedback.css:281` `border-left: 1px solid var(--hint-border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/feedback.css:282` `border-top: 1px solid var(--hint-border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/integration-card.css:9` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/message-actions.css:153` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/message-presentation.css:9` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/message-presentation.css:60` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/message-presentation.css:112` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/message-presentation.css:204` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/message-presentation.css:241` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/model-failure.css:11` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/model-failure.css:23` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/models.css:75` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/models.css:151` `border-block: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/models.css:203` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/models.css:343` `border-block: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/mute-canvas.css:185` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/mute-canvas.css:197` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/mute-canvas.css:229` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/parts-board.css:29` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-booking.css:10` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-booking.css:233` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-booking.css:266` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-booking.css:307` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-cards.css:43` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-cards.css:74` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-cards.css:182` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-cards.css:206` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-cards.css:215` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-cards.css:350` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-cards.css:406` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-cards.css:499` `border: 1.5px solid var(--gray-50);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-cards.css:515` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-cards.css:817` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-cards.css:942` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-cards.css:1034` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-chart.css:91` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-places.css:41` `border-block: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-places.css:77` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-places.css:92` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-places.css:128` `border-inline-start: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-places.css:217` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-travel.css:9` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-travel.css:81` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-travel.css:250` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-travel.css:284` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-travel.css:377` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-travel.css:426` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-travel.css:446` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-travel.css:462` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-travel.css:526` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-travel.css:603` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/presentation-travel.css:657` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/private-entry.css:24` `border-left: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/receptionist-demo.css:12` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/receptionist-demo.css:92` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/receptionist-demo.css:116` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/request-panel.css:9` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/request-panel.css:94` `border: 1.5px solid var(--border-strong);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/request-panel.css:151` `border: 1.5px solid var(--hair);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/request-panel.css:233` `border-left: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/request-panel.css:241` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/request-panel.css:269` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/request-panel.css:283` `border: 1px solid var(--border-strong);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/schedule-run.css:34` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/schedule-run.css:126` `border-top: 1px solid var(--surface-subtle);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/search-picker.css:79` `border: 1px solid var(--input);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/search-picker.css:102` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/settings-rows.css:346` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/settings-theme.css:52` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/settings-theme.css:92` `border: 1px solid var(--gray-25);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/settings-theme.css:151` `border: 1px solid #ddd;` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/survey-card.css:9` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/tabs.css:61` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/telegram-setup.css:98` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/telegram-setup.css:149` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/time-picker.css:31` `border: 1px solid var(--input);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/trace-drawer.css:68` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/trace-drawer.css:215` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/trace-drawer.css:269` `border-left: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/trace-drawer.css:304` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/vault-details.css:73` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/vault-details.css:198` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/vault-details.css:337` `border-left: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/voice-panel.css:208` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/voice-settings.css:67` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/voice-settings.css:186` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/whatsapp-setup.css:265` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/whatsapp-setup.css:286` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/widen-request.css:5` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/work-panel.css:17` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/work-panel.css:52` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:258` `border: 1px solid rgba(255, 255, 255, 0.1);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:277` `border-bottom: 1px solid rgba(255, 255, 255, 0.12);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:463` `border: 1px solid rgba(245, 247, 250, 0.16);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:551` `border: 1px solid rgba(59, 130, 246, 0.35);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:579` `border: 1px solid rgba(245, 247, 250, 0.14);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:657` `border: 1px solid rgba(59, 130, 246, 0.45);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:692` `border: 1px solid transparent;` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:846` `border: 1px solid rgba(255, 255, 255, 0.14);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:870` `border: 1px solid rgba(255, 255, 255, 0.12);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:905` `border: 1px solid rgba(255, 255, 255, 0.13);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:955` `border: 1px solid rgba(255, 255, 255, 0.16);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:973` `border: 1px solid rgba(255, 255, 255, 0.12);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:983` `border: 1px solid rgba(255, 255, 255, 0.1);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:1030` `border: 1px solid rgba(255, 255, 255, 0.12);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:1039` `border: 1px solid rgba(255, 255, 255, 0.14);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:1056` `border: 1px solid rgba(255, 255, 255, 0.11);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:1080` `border: 1px solid rgba(255, 255, 255, 0.12);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:1159` `border: 1px solid rgba(255, 255, 255, 0.6);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:1202` `border: 1px solid #c3c9d8;` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:1275` `border: 1px solid rgba(var(--hue-rgb), 0.5);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:1303` `border: 1px solid rgba(255, 255, 255, 0.14);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:1346` `border: 1px solid rgba(255, 255, 255, 0.1);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:1364` `border: 1px solid rgba(76, 184, 106, 0.55);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:1388` `border: 1px solid rgba(255, 255, 255, 0.07);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:1419` `border: 1px dashed rgba(255, 255, 255, 0.14);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:1432` `border: 1px solid rgba(255, 255, 255, 0.12);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:1527` `border: 1px solid rgba(255, 255, 255, 0.13);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:1583` `border: 1px solid rgba(120, 200, 150, 0.2);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:1590` `border: 1px solid rgba(120, 170, 255, 0.16);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:1630` `border: 1px solid rgba(190, 160, 255, 0.32);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:1645` `border: 1px solid rgba(255, 255, 255, 0.08);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/mute-chat.css:1687` `border: 1px solid currentColor;` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/onboarding.css:20` `border: 1px solid rgba(255, 255, 255, 0.1);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/onboarding.css:37` `border-bottom: 1px solid var(--mute-line);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/onboarding.css:134` `border-top: 1px solid var(--mute-line);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/onboarding.css:168` `border-top: 1px solid var(--mute-line);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/room.css:559` `border-right: 1px solid rgba(255, 255, 255, 0.06);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/room.css:609` `border-right: 1px solid rgba(255, 255, 255, 0.06);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/room.css:1180` `border: 1px solid rgba(255, 255, 255, 0.11);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/room.css:1193` `border: 1px solid rgba(255, 255, 255, 0.11);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/room.css:1215` `border: 1.5px solid rgba(255, 255, 255, 0.28);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/room.css:1257` `border: 1px solid rgba(255, 255, 255, 0.11);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/room.css:1265` `border: 1px solid rgba(255, 255, 255, 0.11);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/room.css:1274` `border: 1px solid rgba(255, 255, 255, 0.11);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/room.css:1294` `border: 1px solid rgba(255, 255, 255, 0.12);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/room.css:1309` `border-right: 1px solid rgba(255, 255, 255, 0.07);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/room.css:1321` `border: 1px solid rgba(124, 92, 255, 0.5);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/room.css:1397` `border: 1px solid rgba(255, 255, 255, 0.14);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/room.css:1415` `border: 1px solid rgba(255, 255, 255, 0.26);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/room.css:1478` `border: 1px solid transparent;` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/room.css:1509` `border-top: 1px solid rgba(255, 255, 255, 0.08);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/room.css:1529` `border: 1px solid rgba(120, 200, 150, 0.2);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/room.css:1535` `border: 1px solid rgba(120, 170, 255, 0.16);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/settings-panel.css:59` `border: 1px solid rgba(255, 255, 255, 0.55);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/settings-panel.css:87` `border: 1px solid transparent;` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/settings-panel.css:151` `border: 1px solid rgba(var(--hue-rgb, 139, 107, 240), 0.5);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/settings-panel.css:170` `border: 1px solid rgba(255, 255, 255, 0.12);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/settings-panel.css:244` `border-top: 1px solid rgba(255, 255, 255, 0.08);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/vault-page.css:13` `border: 1px solid rgba(255, 255, 255, 0.1);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/vault-page.css:29` `border-bottom: 1px solid var(--mute-line);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/vault-page.css:58` `border: 1px solid rgba(255, 255, 255, 0.1);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/vault-page.css:78` `border: 1px solid rgba(255, 255, 255, 0.1);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/vault-page.css:102` `border: 1px solid rgba(255, 255, 255, 0.1);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/vault-page.css:109` `border: 1px solid rgba(255, 255, 255, 0.1);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/vault-page.css:114` `border-top: 1px solid var(--mute-line);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/vault-page.css:118` `border: 1px solid rgba(255, 255, 255, 0.1);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/vault-page.css:137` `border: 1px solid rgba(255, 255, 255, 0.16);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/vault-page.css:207` `border: 1px solid rgba(255, 255, 255, 0.14);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/vault-page.css:235` `border-bottom: 1px solid var(--mute-line);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/workspace-desktop.css:78` `border: 1px solid rgba(255, 255, 255, 0.14);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/workspace-desktop.css:119` `border: 1px solid rgba(255, 255, 255, 0.12);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/workspace-desktop.css:206` `border: 1px solid rgba(255, 255, 255, 0.14);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/workspace-desktop.css:349` `border: 1px solid rgba(76, 184, 106, 0.5);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/workspace-desktop.css:375` `border: 1px solid rgba(255, 255, 255, 0.09);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/workspace-desktop.css:457` `border-top: 1px solid var(--mute-line);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/workspace-desktop.css:469` `border: 1px solid rgba(76, 184, 106, 0.5);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/workspace-desktop.css:499` `border: 1px solid rgba(255, 255, 255, 0.08);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/workspace-desktop.css:606` `border: 1px dashed rgba(255, 255, 255, 0.18);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/workspace-desktop.css:637` `border: 1px solid rgba(255, 255, 255, 0.09);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/workspace-desktop.css:668` `border: 1px solid rgba(255, 255, 255, 0.07);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/browser.css:16` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/channels.css:31` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/channels.css:56` `border: 1px solid var(--input-hover);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/chat.css:414` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/chat.css:915` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/chat.css:1155` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/chat.css:1296` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/chat.css:1361` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/chat.css:1440` `border: 1.5px solid var(--hair);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/chat.css:1462` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/chat.css:1527` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/chat.css:1565` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/chat.css:1583` `border-left: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/memory.css:166` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/memory.css:353` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/memory.css:421` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/onboarding/steps/brain.css:120` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/onboarding/steps/brain.css:169` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/onboarding/steps/brain.css:256` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/onboarding/steps/brain.css:305` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/onboarding/steps/brain.css:343` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/onboarding/steps/brain.css:388` `border: 1px solid rgba(255, 255, 255, 0.13);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/onboarding/steps/notifications.css:10` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/onboarding/steps/task.css:18` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/onboarding/steps/task.css:48` `border: 1.5px solid var(--input-hover);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/onboarding/steps/task.css:63` `border: 1px solid var(--accent-border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/onboarding/steps/welcome.css:69` `border: 1px solid rgba(255, 255, 255, 0.13);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/onboarding/steps/welcome.css:192` `border: 1px solid rgba(255, 255, 255, 0.11);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/plan-controls.css:56` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/plan-controls.css:87` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/plan-controls.css:125` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/secondary-pages.css:66` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/secondary-pages.css:223` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/secondary-pages.css:272` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/secondary-pages.css:326` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/tasks.css:62` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/tasks.css:244` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/tasks.css:557` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/tasks.css:594` `border-block-start: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/templates.css:31` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/usage.css:198` `border-left: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/pages/usage.css:205` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/styles.css:305` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/styles.css:420` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/styles.css:425` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/styles.css:812` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/styles.css:926` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/styles.css:960` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/styles.css:1077` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/styles.css:1107` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/styles.css:1133` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/styles.css:1164` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/styles.css:1179` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/styles.css:1264` `border-left: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/styles.css:1288` `border-left: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/styles.css:1365` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/styles.css:1580` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/styles.css:1627` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/styles.css:1922` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/styles.css:2046` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/styles.css:2074` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/styles.css:2201` `border-right: 1px solid var(--hairline);` - a 1px rule where the language uses a filled surface or space
+- `src/web/components/action-card.css:243` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/action-card.css:388` `border-bottom: 1px solid var(--surface-subtle);` - a rule where the language puts space between rows
+- `src/web/components/action-card.css:404` `border-top: 1px solid var(--surface-subtle);` - a rule where the language puts space between rows
+- `src/web/components/action-card.css:451` `border-top: 1px solid var(--surface-subtle);` - a rule where the language puts space between rows
+- `src/web/components/app-account-manager.css:39` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/attachment-card.css:231` `border-right: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/attachment-card.css:430` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/command-palette.css:26` `border-bottom: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/emoji-picker.css:122` `border-bottom: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/feedback-attachments.css:188` `border-block: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/feedback-diagnostics.css:91` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/feedback-diagnostics.css:180` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/feedback-diagnostics.css:289` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/feedback.css:75` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/feedback.css:281` `border-left: 1px solid var(--hint-border);` - a rule where the language puts space between rows
+- `src/web/components/feedback.css:282` `border-top: 1px solid var(--hint-border);` - a rule where the language puts space between rows
+- `src/web/components/message-presentation.css:112` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/message-presentation.css:204` `border-bottom: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/models.css:75` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/models.css:151` `border-block: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/models.css:203` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/models.css:343` `border-block: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/mute-canvas.css:197` `border-bottom: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/mute-canvas.css:229` `border-bottom: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/presentation-booking.css:233` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/presentation-booking.css:307` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/presentation-cards.css:43` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/presentation-cards.css:206` `border-bottom: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/presentation-cards.css:350` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/presentation-cards.css:1034` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/presentation-places.css:41` `border-block: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/presentation-places.css:128` `border-inline-start: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/presentation-places.css:217` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/presentation-travel.css:81` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/presentation-travel.css:250` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/presentation-travel.css:284` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/presentation-travel.css:377` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/presentation-travel.css:446` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/presentation-travel.css:462` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/presentation-travel.css:603` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/private-entry.css:24` `border-left: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/request-panel.css:233` `border-left: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/request-panel.css:241` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/request-panel.css:269` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/schedule-run.css:126` `border-top: 1px solid var(--surface-subtle);` - a rule where the language puts space between rows
+- `src/web/components/search-picker.css:102` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/tabs.css:61` `border-bottom: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/trace-drawer.css:68` `border-bottom: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/trace-drawer.css:215` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/trace-drawer.css:269` `border-left: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/trace-drawer.css:304` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/vault-details.css:198` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/vault-details.css:337` `border-left: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/voice-panel.css:208` `border-bottom: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/voice-settings.css:67` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/voice-settings.css:186` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/components/whatsapp-setup.css:265` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/design/mute-chat.css:277` `border-bottom: 1px solid rgba(255, 255, 255, 0.12);` - a rule where the language puts space between rows
+- `src/web/design/onboarding.css:37` `border-bottom: 1px solid var(--mute-line);` - a rule where the language puts space between rows
+- `src/web/design/onboarding.css:134` `border-top: 1px solid var(--mute-line);` - a rule where the language puts space between rows
+- `src/web/design/onboarding.css:168` `border-top: 1px solid var(--mute-line);` - a rule where the language puts space between rows
+- `src/web/design/room.css:559` `border-right: 1px solid rgba(255, 255, 255, 0.06);` - a rule where the language puts space between rows
+- `src/web/design/room.css:609` `border-right: 1px solid rgba(255, 255, 255, 0.06);` - a rule where the language puts space between rows
+- `src/web/design/room.css:1309` `border-right: 1px solid rgba(255, 255, 255, 0.07);` - a rule where the language puts space between rows
+- `src/web/design/room.css:1509` `border-top: 1px solid rgba(255, 255, 255, 0.08);` - a rule where the language puts space between rows
+- `src/web/design/settings-panel.css:244` `border-top: 1px solid rgba(255, 255, 255, 0.08);` - a rule where the language puts space between rows
+- `src/web/design/vault-page.css:29` `border-bottom: 1px solid var(--mute-line);` - a rule where the language puts space between rows
+- `src/web/design/vault-page.css:114` `border-top: 1px solid var(--mute-line);` - a rule where the language puts space between rows
+- `src/web/design/vault-page.css:235` `border-bottom: 1px solid var(--mute-line);` - a rule where the language puts space between rows
+- `src/web/design/workspace-desktop.css:457` `border-top: 1px solid var(--mute-line);` - a rule where the language puts space between rows
+- `src/web/pages/chat.css:1155` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/pages/chat.css:1462` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/pages/chat.css:1583` `border-left: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/pages/memory.css:421` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/pages/onboarding/steps/brain.css:169` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/pages/onboarding/steps/brain.css:256` `border-bottom: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/pages/onboarding/steps/brain.css:305` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/pages/plan-controls.css:56` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/pages/plan-controls.css:87` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/pages/plan-controls.css:125` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/pages/tasks.css:244` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/pages/tasks.css:594` `border-block-start: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/pages/usage.css:198` `border-left: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/pages/usage.css:205` `border-bottom: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/styles.css:926` `border-bottom: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/styles.css:960` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/styles.css:1179` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/styles.css:1264` `border-left: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/styles.css:1288` `border-left: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/styles.css:1580` `border-bottom: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/styles.css:1922` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/styles.css:2046` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
+- `src/web/styles.css:2201` `border-right: 1px solid var(--hairline);` - a rule where the language puts space between rows
 
-## Outlined pills (19)
+## Outlined pills (6)
 
 - `src/web/components/action-card.css:196` `border-radius: 999px;` - a pill drawn by its outline rather than filled
 - `src/web/components/presentation-cards.css:75` `border-radius: 999px;` - a pill drawn by its outline rather than filled
 - `src/web/components/receptionist-demo.css:93` `border-radius: 999px;` - a pill drawn by its outline rather than filled
 - `src/web/components/request-panel.css:284` `border-radius: 999px;` - a pill drawn by its outline rather than filled
 - `src/web/components/work-panel.css:18` `border-radius: 999px;` - a pill drawn by its outline rather than filled
-- `src/web/design/mute-chat.css:847` `border-radius: 999px;` - a pill drawn by its outline rather than filled
-- `src/web/design/mute-chat.css:956` `border-radius: 999px;` - a pill drawn by its outline rather than filled
-- `src/web/design/mute-chat.css:974` `border-radius: 999px;` - a pill drawn by its outline rather than filled
-- `src/web/design/mute-chat.css:1040` `border-radius: 999px;` - a pill drawn by its outline rather than filled
-- `src/web/design/mute-chat.css:1304` `border-radius: 999px;` - a pill drawn by its outline rather than filled
-- `src/web/design/mute-chat.css:1347` `border-radius: 999px;` - a pill drawn by its outline rather than filled
-- `src/web/design/mute-chat.css:1365` `border-radius: 999px;` - a pill drawn by its outline rather than filled
-- `src/web/design/mute-chat.css:1528` `border-radius: 999px;` - a pill drawn by its outline rather than filled
-- `src/web/design/room.css:1398` `border-radius: 999px;` - a pill drawn by its outline rather than filled
-- `src/web/design/settings-panel.css:171` `border-radius: 999px;` - a pill drawn by its outline rather than filled
-- `src/web/design/workspace-desktop.css:79` `border-radius: 999px;` - a pill drawn by its outline rather than filled
-- `src/web/design/workspace-desktop.css:350` `border-radius: 999px;` - a pill drawn by its outline rather than filled
-- `src/web/design/workspace-desktop.css:470` `border-radius: 999px;` - a pill drawn by its outline rather than filled
 - `src/web/pages/chat.css:1566` `border-radius: 999px;` - a pill drawn by its outline rather than filled
 
 ## Warm values outside the design layer (1)
 
 - `src/web/theme.css:79` `--warning: #c2410c;` - a warm accent outside the one accent and one green
+
+## Surface edges kept on purpose (191)
+
+- `src/web/components/action-card.css:8` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/action-card.css:151` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/action-card.css:195` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/action-card.css:322` `border: 1px dashed var(--input);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/app-connection-dialog.css:21` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/artifact-drawer.css:808` `border: 1px solid color-mix(in srgb, var(--black) 15%, transparent);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/attachment-card.css:178` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/attachment-card.css:339` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/attachment-card.css:349` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/attachment-images.css:26` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/attachment-images.css:90` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/browser-live.css:4` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/command-palette.css:14` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/command-palette.css:57` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/composer.css:15` `border: 1px solid transparent;` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/connect-row.css:11` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/desktop-update-toast.css:27` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/desktop-update-toast.css:40` `border: 1.5px solid currentColor;` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/editor-formatting.css:26` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/editor-formatting.css:64` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/editor-formatting.css:109` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/emoji-picker.css:7` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/feedback-attachments.css:20` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/feedback-attachments.css:40` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/feedback-attachments.css:59` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/feedback-attachments.css:73` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/feedback-attachments.css:134` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/feedback-attachments.css:247` `border: 1px dashed var(--foreground);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/feedback-attachments.css:266` `border: 1px solid var(--foreground);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/feedback-attachments.css:286` `border: 1px solid transparent;` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/feedback-attachments.css:307` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/feedback-attachments.css:324` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/feedback-diagnostics.css:42` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/feedback.css:56` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/feedback.css:102` `border: 1px solid var(--input);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/feedback.css:167` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/feedback.css:264` `border: 1px solid var(--hint-border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/integration-card.css:9` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/message-actions.css:153` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/message-presentation.css:9` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/message-presentation.css:60` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/message-presentation.css:241` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/model-failure.css:11` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/model-failure.css:23` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/mute-canvas.css:185` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/parts-board.css:29` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/presentation-booking.css:10` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/presentation-booking.css:266` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/presentation-cards.css:74` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/presentation-cards.css:182` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/presentation-cards.css:215` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/presentation-cards.css:406` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/presentation-cards.css:499` `border: 1.5px solid var(--gray-50);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/presentation-cards.css:515` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/presentation-cards.css:817` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/presentation-cards.css:942` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/presentation-chart.css:91` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/presentation-places.css:77` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/presentation-places.css:92` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/presentation-travel.css:9` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/presentation-travel.css:426` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/presentation-travel.css:526` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/presentation-travel.css:657` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/receptionist-demo.css:12` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/receptionist-demo.css:92` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/receptionist-demo.css:116` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/request-panel.css:9` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/request-panel.css:94` `border: 1.5px solid var(--border-strong);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/request-panel.css:151` `border: 1.5px solid var(--hair);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/request-panel.css:283` `border: 1px solid var(--border-strong);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/schedule-run.css:34` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/search-picker.css:79` `border: 1px solid var(--input);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/settings-rows.css:346` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/settings-theme.css:52` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/settings-theme.css:92` `border: 1px solid var(--gray-25);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/settings-theme.css:151` `border: 1px solid #ddd;` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/survey-card.css:9` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/telegram-setup.css:98` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/telegram-setup.css:149` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/time-picker.css:31` `border: 1px solid var(--input);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/vault-details.css:73` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/whatsapp-setup.css:286` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/widen-request.css:5` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/work-panel.css:17` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/work-panel.css:52` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:258` `border: 1px solid rgba(255, 255, 255, 0.1);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:463` `border: 1px solid rgba(245, 247, 250, 0.16);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:551` `border: 1px solid rgba(59, 130, 246, 0.35);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:579` `border: 1px solid rgba(245, 247, 250, 0.14);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:657` `border: 1px solid rgba(59, 130, 246, 0.45);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:692` `border: 1px solid transparent;` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:846` `border: 1px solid rgba(255, 255, 255, 0.14);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:870` `border: 1px solid rgba(255, 255, 255, 0.12);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:905` `border: 1px solid rgba(255, 255, 255, 0.13);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:955` `border: 1px solid rgba(255, 255, 255, 0.16);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:973` `border: 1px solid rgba(255, 255, 255, 0.12);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:983` `border: 1px solid rgba(255, 255, 255, 0.1);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:1030` `border: 1px solid rgba(255, 255, 255, 0.12);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:1039` `border: 1px solid rgba(255, 255, 255, 0.14);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:1056` `border: 1px solid rgba(255, 255, 255, 0.11);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:1080` `border: 1px solid rgba(255, 255, 255, 0.12);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:1159` `border: 1px solid rgba(255, 255, 255, 0.6);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:1202` `border: 1px solid #c3c9d8;` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:1275` `border: 1px solid rgba(var(--hue-rgb), 0.5);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:1303` `border: 1px solid rgba(255, 255, 255, 0.14);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:1346` `border: 1px solid rgba(255, 255, 255, 0.1);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:1364` `border: 1px solid rgba(76, 184, 106, 0.55);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:1388` `border: 1px solid rgba(255, 255, 255, 0.07);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:1419` `border: 1px dashed rgba(255, 255, 255, 0.14);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:1432` `border: 1px solid rgba(255, 255, 255, 0.12);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:1527` `border: 1px solid rgba(255, 255, 255, 0.13);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:1583` `border: 1px solid rgba(120, 200, 150, 0.2);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:1590` `border: 1px solid rgba(120, 170, 255, 0.16);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:1630` `border: 1px solid rgba(190, 160, 255, 0.32);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:1645` `border: 1px solid rgba(255, 255, 255, 0.08);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:1687` `border: 1px solid currentColor;` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/onboarding.css:20` `border: 1px solid rgba(255, 255, 255, 0.1);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/room.css:1180` `border: 1px solid rgba(255, 255, 255, 0.11);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/room.css:1193` `border: 1px solid rgba(255, 255, 255, 0.11);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/room.css:1215` `border: 1.5px solid rgba(255, 255, 255, 0.28);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/room.css:1257` `border: 1px solid rgba(255, 255, 255, 0.11);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/room.css:1265` `border: 1px solid rgba(255, 255, 255, 0.11);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/room.css:1274` `border: 1px solid rgba(255, 255, 255, 0.11);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/room.css:1294` `border: 1px solid rgba(255, 255, 255, 0.12);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/room.css:1321` `border: 1px solid rgba(124, 92, 255, 0.5);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/room.css:1397` `border: 1px solid rgba(255, 255, 255, 0.14);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/room.css:1415` `border: 1px solid rgba(255, 255, 255, 0.26);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/room.css:1478` `border: 1px solid transparent;` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/room.css:1529` `border: 1px solid rgba(120, 200, 150, 0.2);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/room.css:1535` `border: 1px solid rgba(120, 170, 255, 0.16);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/settings-panel.css:59` `border: 1px solid rgba(255, 255, 255, 0.55);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/settings-panel.css:87` `border: 1px solid transparent;` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/settings-panel.css:151` `border: 1px solid rgba(var(--hue-rgb, 139, 107, 240), 0.5);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/settings-panel.css:170` `border: 1px solid rgba(255, 255, 255, 0.12);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/vault-page.css:13` `border: 1px solid rgba(255, 255, 255, 0.1);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/vault-page.css:58` `border: 1px solid rgba(255, 255, 255, 0.1);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/vault-page.css:78` `border: 1px solid rgba(255, 255, 255, 0.1);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/vault-page.css:102` `border: 1px solid rgba(255, 255, 255, 0.1);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/vault-page.css:109` `border: 1px solid rgba(255, 255, 255, 0.1);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/vault-page.css:118` `border: 1px solid rgba(255, 255, 255, 0.1);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/vault-page.css:137` `border: 1px solid rgba(255, 255, 255, 0.16);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/vault-page.css:207` `border: 1px solid rgba(255, 255, 255, 0.14);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/workspace-desktop.css:78` `border: 1px solid rgba(255, 255, 255, 0.14);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/workspace-desktop.css:119` `border: 1px solid rgba(255, 255, 255, 0.12);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/workspace-desktop.css:206` `border: 1px solid rgba(255, 255, 255, 0.14);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/workspace-desktop.css:349` `border: 1px solid rgba(76, 184, 106, 0.5);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/workspace-desktop.css:375` `border: 1px solid rgba(255, 255, 255, 0.09);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/workspace-desktop.css:469` `border: 1px solid rgba(76, 184, 106, 0.5);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/workspace-desktop.css:499` `border: 1px solid rgba(255, 255, 255, 0.08);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/workspace-desktop.css:606` `border: 1px dashed rgba(255, 255, 255, 0.18);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/workspace-desktop.css:637` `border: 1px solid rgba(255, 255, 255, 0.09);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/workspace-desktop.css:668` `border: 1px solid rgba(255, 255, 255, 0.07);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/browser.css:16` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/channels.css:31` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/channels.css:56` `border: 1px solid var(--input-hover);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/chat.css:414` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/chat.css:915` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/chat.css:1296` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/chat.css:1361` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/chat.css:1440` `border: 1.5px solid var(--hair);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/chat.css:1527` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/chat.css:1565` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/memory.css:166` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/memory.css:353` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/onboarding/steps/brain.css:120` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/onboarding/steps/brain.css:343` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/onboarding/steps/brain.css:388` `border: 1px solid rgba(255, 255, 255, 0.13);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/onboarding/steps/notifications.css:10` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/onboarding/steps/task.css:18` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/onboarding/steps/task.css:48` `border: 1.5px solid var(--input-hover);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/onboarding/steps/task.css:63` `border: 1px solid var(--accent-border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/onboarding/steps/welcome.css:69` `border: 1px solid rgba(255, 255, 255, 0.13);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/onboarding/steps/welcome.css:192` `border: 1px solid rgba(255, 255, 255, 0.11);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/secondary-pages.css:66` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/secondary-pages.css:223` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/secondary-pages.css:272` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/secondary-pages.css:326` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/tasks.css:62` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/tasks.css:557` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/templates.css:31` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/styles.css:305` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/styles.css:420` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/styles.css:425` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/styles.css:812` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/styles.css:1077` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/styles.css:1107` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/styles.css:1133` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/styles.css:1164` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/styles.css:1365` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/styles.css:1627` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/styles.css:2074` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 
 ## Amber: not in this list, and why
 
