@@ -3,7 +3,6 @@ import { ComputerUseSettings } from '../components/computer-use-settings';
 import { LanguageSettings } from '../components/language-settings';
 import { VoiceSettings } from '../components/voice-settings';
 import { MuteBack } from './mute-icons';
-import './settings-panel.css';
 
 /* Settings, in the shell he approved tonight: the creature's disc on the left with the
    section list under it, one window inside the green smoky frame, and the controls bar
