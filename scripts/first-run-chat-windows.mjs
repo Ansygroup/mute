@@ -882,16 +882,27 @@ try {
    * `llmReady` is the app saying it can answer, and on a packaged install the app's own local model
    * says it first: run 53087433713 took that as "a provider is set up", skipped all seven key
    * screens, and ran a turn on a local model that streamed reasoning and no content. The workflow
-   * had passed a real key and none of it was used. A job that needs a provider therefore says so,
-   * and readiness from whatever is already configured does not stand in for a key.
+   * had passed a real key and none of it was used.
+   *
+   * The provider road is therefore the default and the local road is the opt-in. It used to be the
+   * other way round - `FIRST_RUN_REQUIRE_PROVIDER=1` had to be set for a job to walk the key screens
+   * - and the two workflows that decide whether a release is good, `release-verify` and
+   * `windows-drive-turn`, never set it. So the release gate could skip every key screen on the
+   * strength of a field that `src/shared/contracts.ts:288` documents as answering yes for a local
+   * road that has not given up, and still report a pass. A job that means to test the local road
+   * asks for it by name.
+   *
+   * **`llmReady` itself is the deeper wrong-yes and is not changed here:** it is true for
+   * `not-installed`, `waiting`, `downloading` and `starting` (`turnCanStart()` in
+   * `src/shared/model-hold.ts:87-96`), so it cannot tell "a model answered" from "a model might".
+   * Anything that reads it as the first is wrong, this harness included.
    */
-  const requireProvider = process.env.FIRST_RUN_REQUIRE_PROVIDER === '1';
-  if (configured && requireProvider) {
-    say(
-      'first run: the app reports llmReady, but this run asked for a provider road, so the key screens are walked rather than skipped',
-    );
-    configured = false;
-  }
+  const roads = walkRoads({
+    configured,
+    allowLocalRoad: process.env.FIRST_RUN_ALLOW_LOCAL_ROAD === '1',
+  });
+  if (roads.line) say(roads.line);
+  if (!roads.skip) configured = false;
   /*
    * #62 found the app on the local-model road - "Mute is setting up a model on this computer" - with
    * no card to press and no provider to answer, because a packaged install prepares its own model
@@ -925,8 +936,11 @@ try {
       }
     }
   }
-  const skipKeyScreens = configured && !requireProvider;
-  if (skipKeyScreens) say('first run: the app reports llmReady, so the key screens are skipped');
+  /*
+   * Skipping the key screens is the check not running, so it is never a note: it happens only when
+   * the job asked for the local road by name, and `walkRoads` has already said so.
+   */
+  const skipKeyScreens = roads.skip;
   const keyScreens = new Set([
     'the key screen opens Settings > Models',
     'Settings > Models offers a connection',
@@ -1313,21 +1327,34 @@ try {
     return 'answered';
   })();
   say(`reply outcome: ${replyOutcome}`);
-  if (replyOutcome === 'provider busy') {
-    say(
-      'the provider was saturated, so this run says nothing about whether the build can answer; it neither passes nor fails on the reply',
-    );
-  }
   /*
-   * A job whose question needs a model to have run cannot treat a saturated provider as neutral.
-   * Run 53087433713 saved its frames, printed "provider busy", exited 0, and left the verdict step
-   * downstream to report the board as unsplit - a feature that never ran, read as the feature
-   * failing. So the job that needs an answer sets FIRST_RUN_REQUIRE_ANSWER=1, and the failure is
-   * named here, where the reply is read, instead of by whatever step opens the folder afterwards.
-   * The default stays the three-outcome reading, because the release check asks whether the build
-   * can answer and a busy provider is neither a yes nor a no.
+   * Three outcomes and three verdicts, and they are not the same three.
+   *
+   * A reply that never arrived, or that is the app's own failure copy while a provider was
+   * available, is a statement about the build and fails. A saturated provider is a statement about
+   * someone else's service: a build check must not redden on it, so it is neutral unless a job's own
+   * question needs a model to have run - run 53087433713 saved its frames, printed "provider busy",
+   * exited 0, and left the verdict step downstream to report a feature that never ran as a feature
+   * that failed - and then that job asks for the stricter reading by name.
+   *
+   * The verdict used to be the other way round: a job had to set `FIRST_RUN_REQUIRE_ANSWER=1` for an
+   * empty reply to fail, and the two workflows that decide whether a release is good never set it.
+   * `replyVerdict` holds the rule where a test can drive it.
    */
-  if (process.env.FIRST_RUN_REQUIRE_ANSWER === '1' && replyOutcome !== 'answered') {
+  const verdict = replyVerdict({
+    outcome: replyOutcome,
+    failOnBusyProvider: process.env.FIRST_RUN_FAIL_ON_BUSY === '1',
+    allowNoAnswer: process.env.FIRST_RUN_ALLOW_NO_ANSWER === '1',
+  });
+  if (verdict === 'neutral' && replyOutcome !== 'answered')
+    say(
+      `first run: ${replyOutcome}, and this run does not fail on it${
+        replyOutcome === 'provider busy' && process.env.FIRST_RUN_FAIL_ON_BUSY !== '1'
+          ? ' because a saturated provider says nothing about the build'
+          : ' because FIRST_RUN_ALLOW_NO_ANSWER=1 was asked for'
+      }`,
+    );
+  if (verdict === 'fail') {
     fail(
       `could not reach a model: ${
         replyOutcome === 'provider busy'

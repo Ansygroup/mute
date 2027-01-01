@@ -16,7 +16,8 @@
   max-height: min(90dvh, calc(var(--dialog-viewport-height) - 24px));
   overflow: auto;
   background: var(--surface-overlay);
-  border: 1px solid var(--border);
+  /* A dialog is a surface with a shadow, not a box with an outline. */
+  border: 0;
   box-shadow: var(--shadow-dialog);
   border-radius: var(--dialog-radius);
   padding: 24px;
