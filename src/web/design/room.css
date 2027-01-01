@@ -465,10 +465,15 @@ html[data-surface='room'] .page {
   min-height: 0;
 }
 
-/* ---- the accent is the room's amber ------------------------------------
-   One token flip, so every ported page inherits it instead of being patched.
-   Amber is light, so anything filled with it takes dark type rather than
-   white: the same rule the edge follows. */
+/* ---- the accent is chrome; the primary action is amber -----------------
+   Two colours, two meanings. Amber (`--warning`) is the action that wants a
+   person: the primary button on the room, the needs-you state. The violet is
+   chrome - the accent on a control, the ring, the selection, a link - and it is
+   never a primary action.
+   `--primary` below is the ported token the older components still read for
+   their own accent; it stays chrome on purpose, and `.button-primary` does not
+   take it. Amber is light, so anything filled with it takes dark type rather
+   than white: the same rule the edge follows. */
 html[data-surface='room'] {
   --accent: #7c5cff;
   --link: #a48cff;
@@ -955,7 +960,7 @@ html[data-surface='room'] #root {
    app's button variants: its primary action came out as the platform's grey
    button. On the room the primary action is the amber, everywhere. */
 html[data-surface='room'] .button-primary {
-  background: var(--accent);
+  background: var(--warning);
   color: #17110a;
   border: 0;
   /* The utility that would round and size it is generated from the app's
@@ -965,7 +970,7 @@ html[data-surface='room'] .button-primary {
   font-weight: 500;
 }
 html[data-surface='room'] .button-primary:is(:hover, :focus-visible) {
-  background: var(--link);
+  background: #ffc273;
 }
 html[data-surface='room'] .button-primary:active {
   background: #f0a24a;
