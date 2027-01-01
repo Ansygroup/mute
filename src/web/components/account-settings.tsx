@@ -514,10 +514,13 @@ export function AccountSettings({
    */
   const heldView = (section: MemoryViewSection) => {
     const held = memoryViews[section];
-    return held?.ownerId === account.user.id ? held.view : undefined;
+    // Both sides of this comparison can be absent, and `undefined === undefined` is true: without a
+    // `held` view or an owner id the test passed and the next line read `held.view` off nothing.
+    // The comparison is what has to be null-safe, not the dereference.
+    return held && held.ownerId === account.user?.id ? held.view : undefined;
   };
   const keepView = (section: MemoryViewSection, view: MemoryNavigationState) =>
-    setMemoryViews((held) => ({ ...held, [section]: { ownerId: account.user.id, view } }));
+    setMemoryViews((held) => ({ ...held, [section]: { ownerId: account.user?.id, view } }));
   const source = (section: MemoryViewSection) => (messageId: string, view: MemoryNavigationState) =>
     requestExit(() => {
       keepView(section, view);
