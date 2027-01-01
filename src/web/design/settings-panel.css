@@ -193,6 +193,12 @@
 .mute-settings-columns .settings-segmented {
   height: 34px;
 }
+/* a toggle in the on position is the affirmative state: the same green as a done
+   step, with the same soft glow. Off stays the neutral it already is. */
+.mute-settings-page .switch[aria-checked='true'] {
+  background: var(--mute-done);
+  box-shadow: 0 0 10px rgba(76, 184, 106, 0.45);
+}
 /* two columns only when there is a second group to put in the second one */
 .mute-settings-columns:has(> *:nth-child(2)) {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
