@@ -475,7 +475,7 @@ export function WorkspaceDesktop({
      content, so no window ends in emptiness and none clips what it carries. */
   useEffect(() => {
     if (!open) return;
-    const frame = window.requestAnimationFrame(() => {
+    const frame = window.setTimeout(() => {
       apply((current) => {
         const fitted: Layout = {};
         for (const [id, node] of Object.entries(shells.current)) {
@@ -487,7 +487,7 @@ export function WorkspaceDesktop({
         return Object.keys(fitted).length ? { ...current, ...fitted } : current;
       });
     });
-    return () => window.cancelAnimationFrame(frame);
+    return () => window.clearTimeout(frame);
   });
 
   const toggleMax = (id: string) =>
@@ -652,16 +652,12 @@ export function WorkspaceDesktop({
                 <Parts id={task.id} />
                 {isOwner && <Pages pages={pages} shot={shot} cursor={cursor} />}
               </div>
-              <footer className="mute-desk-foot">
-                <span
-                  className="mute-desk-dot"
-                  data-tone={mine ? 'green' : 'quiet'}
-                  aria-hidden="true"
-                />
-                <span className="mute-desk-driver">
-                  {mine ? 'Mute has the controls' : 'You have the controls'}
-                </span>
-                {!mine && (
+              {/* The foot appears only when the person has taken this window: a
+                  window Mute is driving asks nothing of him and says nothing. */}
+              {!mine && (
+                <footer className="mute-desk-foot">
+                  <span className="mute-desk-dot" data-tone="quiet" aria-hidden="true" />
+                  <span className="mute-desk-driver">You have the controls</span>
                   <button
                     type="button"
                     className="mute-desk-handback"
@@ -669,8 +665,8 @@ export function WorkspaceDesktop({
                   >
                     Hand back to Mute
                   </button>
-                )}
-              </footer>
+                </footer>
+              )}
               {(['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'] as Dir[]).map((dir) => (
                 <span
                   key={dir}
