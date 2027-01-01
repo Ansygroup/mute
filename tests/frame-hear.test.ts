@@ -64,8 +64,26 @@ test('a refused prepare is a failure, not a started download', async () => {
   assert.deepEqual(await hear.prepare(), {
     state: 'failed',
     status: 500,
-    message: 'The voice prepare was refused with 500.',
+    message: 'not now',
+    said: 'not now',
   });
+});
+
+test("the engine's own sentence is carried, because a consent refusal is actionable", async () => {
+  const hear = hearWith(async () =>
+    jsonResponse(
+      { error: 'Voice input is off. Turn it on in Settings, Voice and audio, then try again.' },
+      403,
+    ),
+  );
+  const answer = await hear.prepare();
+  assert.equal(answer.state, 'failed');
+  assert.equal(answer.status, 403);
+  assert.equal(
+    answer.said,
+    'Voice input is off. Turn it on in Settings, Voice and audio, then try again.',
+    'the bar shows this verbatim',
+  );
 });
 
 test('a prepare that never reached the engine is a failure, not a started download', async () => {

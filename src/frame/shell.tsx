@@ -339,7 +339,8 @@ export function Voice({
            an engine that was still coming up, and every render would be a loop. */
         stopPoll();
         setPreparing(null);
-        setError(voicePrepareFailedLine);
+        // The engine's sentence when it gave one - a consent refusal tells the person what to change.
+        setError(answer.said ?? voicePrepareFailedLine);
         const delay = voicePrepareRetryDelay(attempt);
         if (delay === null) return;
         retry = window.setTimeout(() => {
