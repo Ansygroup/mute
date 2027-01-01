@@ -171,10 +171,16 @@ export function SettingsPanel({
    * know what people open, and deleting the page must not delete the fact it reported. Recorded once
    * per open and section, so a re-render is not a second view.
    */
+  const opens = useRef(0);
+  useEffect(() => {
+    if (open) opens.current += 1;
+  }, [open]);
   const recordedSection = useRef<string | null>(null);
   useEffect(() => {
     if (!open) return;
-    const key = `${open}:${at}`;
+    // Once per opening and section: opening the panel again on the same section is a second view,
+    // and a re-render is not.
+    const key = `${opens.current}:${at}`;
     if (recordedSection.current === key) return;
     recordedSection.current = key;
     captureAnalytics('settings_viewed', {
