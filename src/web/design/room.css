@@ -537,6 +537,15 @@ html[data-surface='room']
   background: transparent;
 }
 
+/* A line of text on the ground is read against the wallpaper, not against a panel. The muted
+   colour the empty statements use was the same weight as the doodles behind it, so the sentence
+   about activity showed up only if you already knew it was there: it takes the secondary ink and
+   a little space above it, so it reads as a line of its own. */
+html[data-surface='room'] .statement-empty {
+  margin-top: 12px;
+  color: var(--mute-text-secondary, rgba(233, 231, 240, 0.72));
+}
+
 /* ---- the sidebar is part of the room -----------------------------------
    Same items, same icons, room surfaces: a clear rail on the ground, the
    active item marked with amber light rather than a blue chip. */
