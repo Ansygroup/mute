@@ -38,27 +38,46 @@ const bust = () => `cb=${Date.now()}${Math.random().toString(16).slice(2)}`;
 const authorization = process.env.MUTE_RELEASE_TOKEN
   ? { authorization: `Bearer ${process.env.MUTE_RELEASE_TOKEN}` }
   : {};
+/*
+ * Every read refuses in the same words. A thrown error here leaves a stack trace on the console and
+ * the reason buried in it: the first run of this script against a tag whose release did not exist
+ * yet printed `at async file:///...preflight.mjs:90:17` and nothing else, which reads like a broken
+ * script rather than a release that is not there. The exit code is the same either way; the sentence
+ * is the difference between a refusal someone can act on and one they have to go looking for.
+ */
 async function json(url) {
-  const response = await fetch(`${url}${url.includes('?') ? '&' : '?'}${bust()}`, {
-    headers: {
-      accept: 'application/vnd.github+json',
-      'user-agent': 'mute-release-preflight',
-      ...authorization,
-    },
-  });
-  if (!response.ok) throw new Error(`${url} answered HTTP ${response.status}`);
+  let response;
+  try {
+    response = await fetch(`${url}${url.includes('?') ? '&' : '?'}${bust()}`, {
+      headers: {
+        accept: 'application/vnd.github+json',
+        'user-agent': 'mute-release-preflight',
+        ...authorization,
+      },
+    });
+  } catch (cause) {
+    fail(`${url} could not be reached (${cause.message})`, 2);
+  }
+  if (!response.ok) fail(`${url} answered HTTP ${response.status}`, 2);
   return response.json();
 }
 async function text(url) {
-  const response = await fetch(url, {
-    headers: { 'user-agent': 'mute-release-preflight', ...authorization },
-  });
-  if (!response.ok) throw new Error(`${url} answered HTTP ${response.status}`);
+  let response;
+  try {
+    response = await fetch(url, {
+      headers: { 'user-agent': 'mute-release-preflight', ...authorization },
+    });
+  } catch (cause) {
+    fail(`${url} could not be reached (${cause.message})`, 2);
+  }
+  if (!response.ok) fail(`${url} answered HTTP ${response.status}`, 2);
   return response.text();
 }
-const fail = (message) => {
+/* A release that is wrong and a read that did not happen are different refusals: 1 is the release,
+ * 2 is this script being unable to see it. The sentence is the same shape either way. */
+const fail = (message, code = 1) => {
   console.error(`REFUSED: ${message}`);
-  process.exit(1);
+  process.exit(code);
 };
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 
