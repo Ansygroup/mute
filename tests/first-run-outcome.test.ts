@@ -277,3 +277,25 @@ test('the exit code is the result on every path, and a flake is visible in the c
     'a fault names its stage in the check list too',
   );
 });
+
+test('the stall phase turns voice input on before it waits for a download the engine refuses', () => {
+  const stall = walkSource.slice(walkSource.indexOf("if (phase === 'stall')"));
+  const settingsAt = stall.indexOf('/settings/voice');
+  // The regex the phase waits on, not the words in its own comment above.
+  const barAt = stall.indexOf('Getting the voice ready \\(\\d+%\\)');
+  assert.ok(settingsAt > 0, 'the phase goes to Settings, Voice and audio');
+  assert.ok(
+    settingsAt < barAt,
+    'the switch is turned on before the bar is waited on: while voice input is off the engine refuses to download at all',
+  );
+  assert.match(
+    stall,
+    /Voice input is off, so nothing was asked for/,
+    'a switch that could not be turned on is named as a skipped setup step, not as a broken bar',
+  );
+  assert.match(
+    stall,
+    /stall-gate\.json/,
+    'and which of the two it found is written to the artifact',
+  );
+});
