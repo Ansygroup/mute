@@ -1246,6 +1246,24 @@ export function registerFreeTierGateway(
       console.warn(
         `[free-tier] skipped for size: ${tooBig.map(([name, reason]) => `${name} (${reason})`).join('; ')}`,
       );
+    /*
+     * The sentence for a request the roads refused on its length, and the status that goes with it.
+     * Two endings reach it, and they must not say different things: every road refusing before the
+     * walk starts, and the walk ending with no road left to try. With no key at all, the missing key
+     * is the constraint and the size is only why the free road could not stand in for it: a person
+     * who cannot shorten a request into the free road's ceiling is being sent to do something that
+     * cannot work. Measured 2026-12-25 on a keyless install.
+     */
+    const sizeRefusal = (ceiling: { name: string; requestChars: number } | undefined) =>
+      !chain.some((provider) => provider.keyEnv && providerConfigured(provider))
+        ? {
+            code: 503,
+            body: noKeyForSizeBody(
+              ceiling,
+              chain.some((provider) => provider.local),
+            ),
+          }
+        : { code: 413, body: sizeRefusalBody(size.chars, ceiling) };
     // Every road refused the request on its size. That is not a provider being busy and the answer
     // must not say it is: no wait makes a request smaller. The sentence names the size and the
     // largest road, which are the two numbers that make the next step obvious.
@@ -1256,22 +1274,8 @@ export function registerFreeTierGateway(
       const ceiling = largest
         ? { name: largest.name, requestChars: largest.requestChars! }
         : undefined;
-      /*
-       * With no key at all, the missing key is the constraint and the size is only why the free
-       * road could not stand in for it: a person who cannot shorten a request into 27 characters is
-       * being sent to do something that cannot work. Measured 2026-12-25 on a keyless install.
-       */
-      if (!chain.some((provider) => provider.keyEnv && providerConfigured(provider)))
-        return reply
-          .code(503)
-          .type('application/json')
-          .send(
-            noKeyForSizeBody(
-              ceiling,
-              chain.some((provider) => provider.local),
-            ),
-          );
-      return reply.code(413).type('application/json').send(sizeRefusalBody(size.chars, ceiling));
+      const refusal = sizeRefusal(ceiling);
+      return reply.code(refusal.code).type('application/json').send(refusal.body);
     }
     /*
      * The roads that refused this request on its size, and the largest of their ceilings. They are
@@ -1327,6 +1331,18 @@ export function registerFreeTierGateway(
           .code(503)
           .type('application/json')
           .send(coolingBody(Math.ceil(coolingFor / 60_000)));
+      /*
+       * Nothing was tried and a road refused the size: the length is the cause, and the sentence has
+       * to name it. "No provider that may see this conversation" names a privacy gate this handler
+       * never consulted, and "mark this conversation as not sensitive" sends the person to change a
+       * setting that cannot make a request shorter. This is the ending the shipped chain actually
+       * reaches: the early branch above cannot fire there, because the keyed roads publish no
+       * ceiling and so never count as refusing the size, while the one keyless road does.
+       */
+      if (largestRefused) {
+        const refusal = sizeRefusal(largestRefused);
+        return reply.code(refusal.code).type('application/json').send(refusal.body);
+      }
       return reply.code(503).type('application/json').send(noRouteBody());
     };
     const attempted: string[] = [];
