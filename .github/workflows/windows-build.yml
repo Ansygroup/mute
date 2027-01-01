@@ -190,6 +190,10 @@ jobs:
         env:
           VOICE_SMOKE_OUT: ${{ runner.temp }}/first-run-voice
           MUTE_FIRST_RUN_CHECK: ${{ inputs.check }}
+          # The main thread's own profile, so a frozen window names the function that held it. The
+          # summary is written into startup.log and the raw profile is collected below.
+          MUTE_MAIN_PROFILE: '1'
+          MUTE_MAIN_PROFILE_MS: '180000'
         run: |
           $ErrorActionPreference = 'Stop'
           $setup = Join-Path $PWD 'dist/windows/mute-Setup-x64.exe'
@@ -345,6 +349,15 @@ jobs:
             Write-Host "the app wrote nothing under $root"
             'the app wrote no app data folder' | Set-Content -Path (Join-Path $out 'app-logs.txt')
             return
+          }
+          # The CPU profile is not a .log, and it is the only record of which function held the
+          # main thread. Collected beside the logs so a frozen window is named rather than guessed.
+          $profiles = @(Get-ChildItem -Path $root -Recurse -File -Filter '*.cpuprofile' -ErrorAction SilentlyContinue)
+          foreach ($profile in $profiles) {
+            $target = Join-Path (Join-Path $out 'app') $profile.Name
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+            Copy-Item -Path $profile.FullName -Destination $target -Force
+            Write-Host "== profile $($profile.Name), $($profile.Length) bytes"
           }
           $logs = @(Get-ChildItem -Path $root -Recurse -File -Filter '*.log' -ErrorAction SilentlyContinue)
           Write-Host "the app wrote $($logs.Count) log files under $root"

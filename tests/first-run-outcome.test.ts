@@ -221,11 +221,34 @@ test('the walk writes the outcome and exits with its code instead of a bare 1', 
   assert.match(walkSource, /-outcome\.json/, 'the outcome lands beside the evidence');
   assert.match(
     walkSource,
-    /process\.exitCode = code/,
-    'the failure exit code comes from the table',
+    /process\.exitCode = result\.exit/,
+    'the exit code is the outcome the walk recorded, not a bare 1',
   );
-  assert.match(walkSource, /process\.exitCode = FIRST_RUN_EXIT\.flaked/, 'a flake is not a green');
+  assert.match(walkSource, /exit: FIRST_RUN_EXIT\.flaked/, 'a flake is not a green');
   assert.match(walkSource, /OUTCOME: \$\{named\.stage\}/, 'the job log carries the sentence');
+});
+
+test('the outcome is reported after the app has quit, because the profile is flushed on the quit path', () => {
+  const quitAt = walkSource.indexOf('await quit()');
+  const reportAt = walkSource.indexOf('if (outcome) await reportOutcome(outcome)');
+  assert.ok(quitAt > 0, 'the walk still asks the app to quit');
+  assert.ok(
+    reportAt > quitAt,
+    'the OUTCOME line is written after the quit: read before it, a profile flushed on the quit path reads as missing',
+  );
+});
+
+test('a profile that failed is not reported as a profile that was taken', () => {
+  assert.match(
+    walkSource,
+    /\/Main thread profile over \\d\+s\\\.\//,
+    'only the ranked profile line counts as a profile',
+  );
+  assert.match(
+    walkSource,
+    /Main thread profile: the profiler could not be stopped/,
+    'the line that says the profiler failed is classified as missing, not as present',
+  );
 });
 
 test('the exit code is the result on every path, and a flake is visible in the check list', () => {
