@@ -9,7 +9,6 @@
     "divider border-top: 1px solid var(--border);": 1
   },
   "src/web/components/attachment-card.css": {
-    "divider border-right: 1px solid var(--border);": 1,
     "divider border-top: 1px solid var(--border);": 1
   },
   "src/web/components/command-palette.css": {
@@ -18,15 +17,11 @@
   "src/web/components/emoji-picker.css": {
     "divider border-bottom: 1px solid var(--border);": 1
   },
-  "src/web/components/feedback-attachments.css": {
-    "divider border-block: 1px solid var(--border);": 1
-  },
   "src/web/components/feedback-diagnostics.css": {
     "divider border-top: 1px solid var(--border);": 3
   },
   "src/web/components/feedback.css": {
     "divider border-top: 1px solid var(--border);": 1,
-    "divider border-left: 1px solid var(--hint-border);": 1,
     "divider border-top: 1px solid var(--hint-border);": 1
   },
   "src/web/components/message-presentation.css": {
@@ -34,8 +29,7 @@
     "divider border-bottom: 1px solid var(--border);": 1
   },
   "src/web/components/models.css": {
-    "divider border-top: 1px solid var(--border);": 2,
-    "divider border-block: 1px solid var(--border);": 2
+    "divider border-top: 1px solid var(--border);": 2
   },
   "src/web/components/mute-canvas.css": {
     "divider border-bottom: 1px solid var(--border);": 2
@@ -49,21 +43,15 @@
     "divider border-bottom: 1px solid var(--border);": 1
   },
   "src/web/components/presentation-places.css": {
-    "divider border-block: 1px solid var(--border);": 1,
-    "divider border-inline-start: 1px solid var(--border);": 1,
     "divider border-top: 1px solid var(--border);": 1
   },
   "src/web/components/presentation-travel.css": {
     "divider border-top: 1px solid var(--border);": 7
   },
-  "src/web/components/private-entry.css": {
-    "divider border-left: 1px solid var(--border);": 1
-  },
   "src/web/components/receptionist-demo.css": {
     "outlined-pill border-radius: 999px;": 1
   },
   "src/web/components/request-panel.css": {
-    "divider border-left: 1px solid var(--border);": 1,
     "divider border-top: 1px solid var(--border);": 2,
     "outlined-pill border-radius: 999px;": 1
   },
@@ -78,12 +66,10 @@
   },
   "src/web/components/trace-drawer.css": {
     "divider border-bottom: 1px solid var(--border);": 1,
-    "divider border-top: 1px solid var(--border);": 2,
-    "divider border-left: 1px solid var(--border);": 1
+    "divider border-top: 1px solid var(--border);": 2
   },
   "src/web/components/vault-details.css": {
-    "divider border-top: 1px solid var(--border);": 1,
-    "divider border-left: 1px solid var(--border);": 1
+    "divider border-top: 1px solid var(--border);": 1
   },
   "src/web/components/voice-panel.css": {
     "divider border-bottom: 1px solid var(--border);": 1
@@ -105,8 +91,6 @@
     "divider border-top: 1px solid var(--mute-line);": 2
   },
   "src/web/design/room.css": {
-    "divider border-right: 1px solid rgba(255, 255, 255, 0.06);": 2,
-    "divider border-right: 1px solid rgba(255, 255, 255, 0.07);": 1,
     "divider border-top: 1px solid rgba(255, 255, 255, 0.08);": 1
   },
   "src/web/design/settings-panel.css": {
@@ -121,8 +105,7 @@
   },
   "src/web/pages/chat.css": {
     "divider border-top: 1px solid var(--border);": 2,
-    "outlined-pill border-radius: 999px;": 1,
-    "divider border-left: 1px solid var(--border);": 1
+    "outlined-pill border-radius: 999px;": 1
   },
   "src/web/pages/memory.css": {
     "divider border-top: 1px solid var(--border);": 1
@@ -135,18 +118,14 @@
     "divider border-top: 1px solid var(--border);": 3
   },
   "src/web/pages/tasks.css": {
-    "divider border-top: 1px solid var(--border);": 1,
-    "divider border-block-start: 1px solid var(--border);": 1
+    "divider border-top: 1px solid var(--border);": 1
   },
   "src/web/pages/usage.css": {
-    "divider border-left: 1px solid var(--border);": 1,
     "divider border-bottom: 1px solid var(--border);": 1
   },
   "src/web/styles.css": {
     "divider border-bottom: 1px solid var(--border);": 2,
-    "divider border-top: 1px solid var(--border);": 4,
-    "divider border-left: 1px solid var(--border);": 2,
-    "divider border-right: 1px solid var(--hairline);": 1
+    "divider border-top: 1px solid var(--border);": 3
   },
   "src/web/theme.css": {
     "warm-value --warning: #c2410c;": 1

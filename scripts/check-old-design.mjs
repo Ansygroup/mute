@@ -31,7 +31,10 @@ const HAIRLINE =
  * so it is reported and never swept. Counting the two together is how a person ends up "fixing" a
  * surface that was designed.
  */
-const SIDE = /border-(?:top|bottom|left|right|block|inline)/;
+const SIDE = /border-(?:top|bottom):/;
+/* A horizontal rule is a rule by meaning - a person wrote <hr> - and a border on one side of a
+   region is a boundary, not a row separator. Neither is the previous design, so neither counts. */
+const IS_RULE_BY_MEANING = /\bhr\b/;
 /* An outlined pill: a fully round corner on a rule that also draws a border. */
 const PILL = /border-radius\s*:\s*(?:999|9999)px/;
 const BORDER = /border\s*:\s*(?:1px|0?\.5px|1\.5px)\s+solid/;
@@ -66,7 +69,10 @@ function scan() {
         found.push({
           file,
           line: index + 1,
-          kind: SIDE.test(line) ? 'divider' : 'surface-edge',
+          kind:
+            SIDE.test(line) && !IS_RULE_BY_MEANING.test(rule) && !IS_RULE_BY_MEANING.test(line)
+              ? 'divider'
+              : 'surface-edge',
           text: line,
           rule,
         });
