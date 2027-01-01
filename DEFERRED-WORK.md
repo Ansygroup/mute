@@ -185,3 +185,22 @@ noticed: a settings page is the one place where a wrong control costs the owner 
 control. If a switch there does nothing, they stop believing the ones that do. So the bar is not
 "it writes to a store"; it is "pressing it changes the thing it says it changes, and pressing it back
 changes it back".
+
+## One route per script, not two
+
+`scripts/lib` now has two ways to be typed, and a file may be on both or neither. The first is
+`tsconfig.scripts.json`, which puts `checkJs` over the whole directory and runs inside `pnpm run
+check`; it found eight untyped parameters in `scripts/lib/first-run-outcome.mjs` the first time the
+directory entered a checker. The second is a hand-written declaration beside the module
+(`browser-driver.d.mts`, `first-run-keyless.d.mts`, `local-model-answer.d.mts`), which types only
+the surface the tests import and leaves the rest of the file unchecked - which is why those three
+are silent under `check:scripts` and the ones without a declaration are not.
+
+The work: pick one route. The declaration files exist because their modules were written before
+`check:scripts` existed, and a module that is fully checked does not need a hand-written surface
+that can drift from it. Either delete a declaration once its module is under `checkJs`, or move a
+module out of the program and keep the declaration, but not both for one file.
+
+Not fixed in the change that found it: that change typed one module so the release gate is read by
+a checker, and widening it into a routing decision would have hidden the one-line question under a
+larger one.
