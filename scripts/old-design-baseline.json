@@ -1,17 +1,1 @@
-{
-  "src/web/components/action-card.css": {
-    "outlined-pill border-radius: 999px;": 1
-  },
-  "src/web/components/receptionist-demo.css": {
-    "outlined-pill border-radius: 999px;": 1
-  },
-  "src/web/components/request-panel.css": {
-    "outlined-pill border-radius: 999px;": 1
-  },
-  "src/web/components/work-panel.css": {
-    "outlined-pill border-radius: 999px;": 1
-  },
-  "src/web/pages/chat.css": {
-    "outlined-pill border-radius: 999px;": 1
-  }
-}
+{}

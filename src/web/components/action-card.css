@@ -195,7 +195,7 @@
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--text-secondary);
-  background: transparent;
+  background: var(--hover);
   font: inherit;
   font-size: 14px;
   font-weight: 500;

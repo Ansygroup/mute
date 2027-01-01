@@ -195,3 +195,22 @@ test('an exemption for a rule that is gone is refused', async () => {
   assert.match(refused.stderr, /declares a rule that is not there/);
   assert.match(refused.stderr, /the track an active tab sits on/);
 });
+
+test('a pill with a fill behind it is a surface, not an outline', async () => {
+  // The old pill is drawn by its outline alone. One that paints its own fill and keeps the edge is a
+  // filled surface, which is the language - so the fixture holds both, and only the outline counts.
+  await rm(baseline, { force: true });
+  await writeFile(exemptFile, JSON.stringify({ kept: [] }));
+  await write(
+    '.outline-pill {\n  border: 1px solid var(--border);\n  border-radius: 999px;\n  background: transparent;\n}\n' +
+      '.filled-pill {\n  border: 1px solid var(--border);\n  border-radius: 999px;\n  background: var(--hover);\n}\n',
+  );
+  const first = await ratchet('--write');
+  assert.equal(first.code, 0, first.stderr);
+  const written = JSON.parse(await readFile(baseline, 'utf8'));
+  const total = Object.values<Record<string, number>>(written).reduce(
+    (sum, rules) => sum + Object.values(rules).reduce((inner, count) => inner + count, 0),
+    0,
+  );
+  assert.equal(total, 1, 'a filled pill was counted, or the outline pill was not');
+});

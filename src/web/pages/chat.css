@@ -1562,7 +1562,7 @@ button.task-chip:is(:hover, :focus-visible) {
   padding: 2px 10px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: transparent;
+  background: var(--hover);
   color: inherit;
   font: inherit;
   font-weight: 500;

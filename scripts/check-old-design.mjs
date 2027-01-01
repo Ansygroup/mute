@@ -111,8 +111,20 @@ function scan() {
       }
       /* Inside the design layer a translucent pill is the glass the chat and the menu are built
          on; outside it, a pill drawn by its outline is the previous generation. */
-      if (PILL.test(line) && !inDesignLayer && (BORDER.test(line) || BORDER.test(body.join(' '))))
-        found.push({ file, line: index + 1, kind: 'outlined-pill', text: line, rule });
+      if (PILL.test(line) && !inDesignLayer && (BORDER.test(line) || BORDER.test(body.join(' ')))) {
+        /* The old pill is drawn by its outline: no fill behind it. A pill that paints its own
+           fill and keeps the edge is a filled surface, which is the current language. */
+        let whole = body.join(' ');
+        for (let ahead = index + 1; ahead < lines.length; ahead++) {
+          whole += ` ${lines[ahead].trim()}`;
+          if (lines[ahead].includes('}')) break;
+        }
+        const fills = [...whole.matchAll(/background(?:-color)?\s*:\s*([^;]+)/g)].map((match) =>
+          match[1].trim(),
+        );
+        const filled = fills.some((value) => value && value !== 'transparent' && value !== 'none');
+        if (!filled) found.push({ file, line: index + 1, kind: 'outlined-pill', text: line, rule });
+      }
       if (WARM.test(line) && !inDesignLayer && !TOKEN.test(line))
         found.push({ file, line: index + 1, kind: 'warm-value', text: line, rule });
     }
