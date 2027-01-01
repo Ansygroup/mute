@@ -23,6 +23,7 @@
  * @typedef {{ seconds: number, phase: string, stage: string, runtime: string }} BlockedGap
  * @typedef {{ reached?: boolean, steps?: string[], presses?: { label?: string, step?: string }[], timedOutWaitingForModelMs?: number, preparationTimedOutMs?: number, note?: string }} WalkResult
  * @typedef {{ walk?: WalkResult, record?: string, message?: string }} Evidence
+ * @typedef {{ stoppedStep?: string, lastPress?: { label?: string, step?: string }, pressOutstanding: boolean }} WalkPlace
  * @typedef {{ attempt: number, result: 'passed' | 'failed', message?: string }} AttemptRecord
  * @typedef {{ stage: string, status: 'passed' | 'flaked' | 'failed', attempts: AttemptRecord[], value?: unknown }} RetryResult
  */
@@ -77,14 +78,74 @@ export function blockedGaps(record = '') {
 }
 
 /**
+ * Where the walk stopped, and whether it left a press outstanding there.
+ *
+ * A press is outstanding when the walk stopped on the step it pressed: nothing moved after it. That
+ * is the only thing the walk's own record can say about a click, and it is what separates a press
+ * that did not land from a step that failed for its own reason. `steps` can hold the empty string
+ * while the page has not named itself yet, so the last step with a name is the one reported.
+ */
+/**
+ * @param {WalkResult} [walk]
+ * @returns {WalkPlace}
+ */
+export function walkPlace(walk = {}) {
+  const steps = Array.isArray(walk?.steps) ? walk.steps.filter((step) => Boolean(step)) : [];
+  const presses = Array.isArray(walk?.presses) ? walk.presses : [];
+  const lastPress = presses.at(-1);
+  const stoppedStep = steps.at(-1);
+  const pressOutstanding = Boolean(
+    lastPress && lastPress.step && stoppedStep && lastPress.step === stoppedStep,
+  );
+  return { stoppedStep, lastPress, pressOutstanding };
+}
+
+/*
+ * A gap, said beside a stopping reason it did not cause.
+ *
+ * The app's line carries a length and a phase and nothing that ties it to a press, so on its own it
+ * says only that the loop was held at some point during the run. It explains a click that did not
+ * land and it explains nothing else. A gap that fired after the walk had already pressed past its
+ * last press cannot be the reason that press failed, and saying it was is how a voice failure gets
+ * filed as a block and stops being investigated - which is what this check did to the no-key voice
+ * control on 31 December, when a 28.4s gap in one run was read as the cause of a control that a
+ * deterministic flag had kept off the page.
+ */
+/**
+ * @param {BlockedGap} gap
+ * @param {WalkPlace} place
+ * @returns {string}
+ */
+function besideSentence(gap, place) {
+  const said =
+    ` The app's record also shows the main process blocked for ${gap.seconds}s at ` +
+    `phase=${gap.phase} stage=${gap.stage} runtime=${gap.runtime}`;
+  if (place.pressOutstanding)
+    return (
+      `${said}, and the walk stopped on the step where it pressed ` +
+      `${JSON.stringify(place.lastPress?.label)}, so that press was still outstanding and the block ` +
+      `is named beside the reason above rather than as the cause.`
+    );
+  if (!place.lastPress)
+    return `${said}, and the walk had pressed nothing before it stopped, so nothing here ties that block to a press.`;
+  return (
+    `${said}, but the walk had already pressed past that point: it pressed ` +
+    `${JSON.stringify(place.lastPress.label)} on ${place.lastPress.step} and stopped on ` +
+    `${place.stoppedStep ?? 'a step it could not name'}. That block did not stop the press; whether ` +
+    `it also stalled the step the walk stopped on is not something this check can tell from the record.`
+  );
+}
+
+/**
  * Name the outcome from the evidence the walk already keeps.
  *
- * The order is deliberate and it is the order of what ended the run, not of what looks worst: the
- * walk's own terminal reason first, because that is what stopped it, then the app's record, then the
- * image. Every other piece of evidence found is kept in `facts` and named in the sentence rather
- * than dropped - a run that shows both a connect timeout and a block is reported as the connect
- * with the block beside it, because guessing which caused the other is how one bug becomes three
- * investigations.
+ * The order is the order of what ended the run, and the gap is the one piece of evidence that cannot
+ * name a cause by itself: the app's line says the loop was held, not which click it held. So a gap is
+ * the named cause only when the walk's own record shows the press it stopped on was still
+ * outstanding; otherwise it is carried beside the reason that did stop the walk, with the sentence
+ * saying which of the two the check can actually see. The connect timeout, the image and the walk's
+ * own message come first in the other direction because each of them is something the walk watched
+ * happen, and every piece of evidence found is still named in `facts` rather than dropped.
  */
 /**
  * @param {{ walk?: WalkResult, record?: string, message?: string }} [evidence]
@@ -93,6 +154,7 @@ export function blockedGaps(record = '') {
 export function classify({ walk, record = '', message = '' } = {}) {
   const blocks = blockedGaps(record);
   const modelTimedOutMs = Number(walk?.timedOutWaitingForModelMs ?? 0);
+  const place = walkPlace(walk);
   const facts = {
     modelTimedOutMs,
     blocks,
@@ -100,9 +162,36 @@ export function classify({ walk, record = '', message = '' } = {}) {
     steps: walk?.steps ?? [],
     presses: walk?.presses?.length ?? 0,
     preparationTimedOutMs: walk?.preparationTimedOutMs ?? 0,
+    stoppedStep: place.stoppedStep,
+    pressOutstanding: place.pressOutstanding,
+    lastPress: place.lastPress,
   };
   const worst = blocks.slice().sort((left, right) => right.seconds - left.seconds)[0];
   const image = IMAGE_FAILURES.map((pattern) => record.match(pattern)?.[0]).find(Boolean);
+  const stopped = place.stoppedStep ? ` on ${place.stoppedStep}` : '';
+  const beside = worst ? besideSentence(worst, place) : '';
+  /* A message from the walk that already ends its own sentence is not given a second stop. */
+  const why = message ? (/[.!?]$/.test(message) ? message : `${message}.`) : 'no message.';
+  const pressed = place.lastPress
+    ? ` The last press was ${JSON.stringify(place.lastPress.label)} on ${place.lastPress.step}` +
+      (place.pressOutstanding
+        ? ', and the walk was still on that step when it stopped.'
+        : ', and the walk stopped on a later step.')
+    : '';
+
+  if (worst && place.pressOutstanding)
+    return {
+      stage: 'block',
+      facts,
+      sentence:
+        `The app's main process was blocked for ${worst.seconds}s at phase=${worst.phase} ` +
+        `stage=${worst.stage} runtime=${worst.runtime}, so the window could not repaint or take a ` +
+        `click. The walk stopped${stopped} with its press there still outstanding: it pressed ` +
+        `${JSON.stringify(place.lastPress?.label)} and the screen did not move.` +
+        (worst.runtime === 'ready'
+          ? ' That block happened after the runtime was ready, which is a different phase from a block while it prepares.'
+          : ''),
+    };
 
   if (modelTimedOutMs)
     return {
@@ -111,24 +200,8 @@ export function classify({ walk, record = '', message = '' } = {}) {
       sentence:
         `The free tier did not connect: the model step offered only "Continue without a model" ` +
         `and the free tier did not answer within ${Math.round(modelTimedOutMs / 60_000)} minutes, ` +
-        `so the walk stopped there.` +
-        (worst
-          ? ` The app's record also shows the main process blocked for ${worst.seconds}s at ` +
-            `phase=${worst.phase} runtime=${worst.runtime}.`
-          : ''),
-    };
-
-  if (worst)
-    return {
-      stage: 'block',
-      facts,
-      sentence:
-        `The app's main process was blocked for ${worst.seconds}s at phase=${worst.phase} ` +
-        `stage=${worst.stage} runtime=${worst.runtime}, so the window could not repaint or take a ` +
-        `click and the walk's press did not land.` +
-        (worst.runtime === 'ready'
-          ? ' That block happened after the runtime was ready, which is a different phase from a block while it prepares.'
-          : ''),
+        `so the walk stopped${stopped || ' there'}.` +
+        beside,
     };
 
   if (image)
@@ -137,13 +210,18 @@ export function classify({ walk, record = '', message = '' } = {}) {
       facts,
       sentence:
         `The private computer's workspace image did not install: ${image} Nothing after it can ` +
-        'run, so the walk never had a chat window to reach.',
+        `run, so the walk never had a chat window to reach.` +
+        beside,
     };
 
   return {
     stage: 'unclassified',
     facts,
-    sentence: `The walk stopped for a reason this check does not name yet: ${message || 'no message'}`,
+    sentence:
+      `The walk stopped${stopped || ' without naming a step'} for a reason this check does not ` +
+      `name yet: ${why}` +
+      pressed +
+      beside,
   };
 }
 
