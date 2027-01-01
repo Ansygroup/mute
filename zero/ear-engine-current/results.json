@@ -1,0 +1,63 @@
+{
+ "dialect": {
+  "ok": 24,
+  "total": 24,
+  "misses": []
+ },
+ "addressed": {
+  "ok": 24,
+  "total": 24,
+  "misses": []
+ },
+ "vad_clips": {
+  "ar_nabra": {
+   "duration_ms": 3622,
+   "segments": 5,
+   "speech_ratio": 0.812,
+   "first_onset_ms": 260,
+   "realtime_factor": 429
+  },
+  "en_phonon": {
+   "duration_ms": 4880,
+   "segments": 8,
+   "speech_ratio": 0.715,
+   "first_onset_ms": 0,
+   "realtime_factor": 441
+  },
+  "en_pokka": {
+   "duration_ms": 6090,
+   "segments": 14,
+   "speech_ratio": 0.713,
+   "first_onset_ms": 40,
+   "realtime_factor": 405
+  },
+  "ar_omnivoice": {
+   "duration_ms": 4712,
+   "segments": 6,
+   "speech_ratio": 0.794,
+   "first_onset_ms": 100,
+   "realtime_factor": 419
+  }
+ },
+ "controls_segments": {
+  "silence_2s": 0,
+  "white_noise_2s_synthetic": 0
+ },
+ "ear_text_latency_ms": {
+  "p50": 0.0705,
+  "p95": 0.094
+ },
+ "streaming": {
+  "locked": [],
+  "events": [
+   [
+    "wake_early",
+    "ميوت"
+   ]
+  ]
+ },
+ "asr": {
+  "engine": null,
+  "wer": "not measured - no ASR weights bundled"
+ }
+}
