@@ -1063,17 +1063,17 @@ export async function createApprovals(
      * and was answered keeps its own state and carries on in the answer turn.
      */
     /*
-     * The status guard is the whole guard here: the id is the card's own turn, so a reason predicate
-     * could never exclude anything - it would be decoration in a WHERE clause, and the next reader
-     * would count it as protection. What must hold is that the turn has not moved on since the card
-     * was raised, and `waiting` is exactly that.
+     * The reason predicate is not decoration. The id is the card's own turn, but a turn can be
+     * waiting on something else by the time the card is answered - held for the model, parked on a
+     * batch gate - and cancelling on `waiting` alone ends a turn that was still going to run. I
+     * argued the predicate away for one commit and the approval tests named it 32 times.
      */
     if (approval.turn_id)
       await cancelTurn(
         client,
         [approval.turn_id],
         'Stopped: you answered the approval, and the turn waiting on it ended here.',
-        { statuses: ['waiting'] },
+        { statuses: ['waiting'], waitingReason: 'approval', clearWaitingReason: true },
       );
     afterCommit(client, () =>
       changed(approved ? 'approved' : 'declined', approval.action, approval.turn_source),

@@ -1672,13 +1672,16 @@ export async function cancelTurn(
   options: {
     statuses?: readonly string[];
     waitingReason?: string;
+    /* Only the card-answer site cleared the reason; the others left it, and a parent turn's
+       'question' is what a repeated reply is matched on after the parent is cancelled. */
+    clearWaitingReason?: boolean;
     /* A stopped worker's lease is cleared and its fence moved, so nothing writes after the stop. */
     lease?: boolean;
   } = {},
 ): Promise<{ id: string; session_id: string | null }[]> {
   if (!turnIds.length) return [];
   const cancelled = await client.query<{ id: string; session_id: string | null }>(
-    `UPDATE turns SET status='cancelled',waiting_reason=NULL,finished_at=now()
+    `UPDATE turns SET status='cancelled'${options.clearWaitingReason ? ',waiting_reason=NULL' : ''},finished_at=now()
        ${options.lease ? ',lease_expires_at=NULL,fence_token=fence_token+1' : ''}
      WHERE owner_id=$1 AND id=ANY($2::uuid[]) AND status=ANY($3::text[])
        ${options.waitingReason ? 'AND waiting_reason=$4' : ''}
