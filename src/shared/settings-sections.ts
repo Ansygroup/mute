@@ -24,6 +24,11 @@ export const settingsSections = [
 ] as const;
 
 export type SettingsSectionId = (typeof settingsSections)[number]['id'];
+/** Whether a path is one of the settings sections, which the app answers with the panel. */
+export function isSettingsPage(path: string) {
+  return settingsSections.some((section) => section.path === path);
+}
+
 /**
  * The rail's structure: five groups in the order a person looks for a thing, not the order the app
  * happens to have grown them. The flat list above stays the source of truth for paths, the router
