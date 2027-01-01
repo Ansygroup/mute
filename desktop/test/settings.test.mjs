@@ -1207,7 +1207,10 @@ async function runningDesktop(
   const importedNames = new Set();
   for (const match of mainSource.matchAll(/^import\s+\{([^}]*)\}\s+from/gm))
     for (const part of match[1].split(',')) {
-      const name = part.trim().split(/\s+as\s+/).pop();
+      const name = part
+        .trim()
+        .split(/\s+as\s+/)
+        .pop();
       if (name) importedNames.add(name);
     }
   for (const match of mainSource.matchAll(/^import\s+(\w+)\s+from/gm)) importedNames.add(match[1]);
