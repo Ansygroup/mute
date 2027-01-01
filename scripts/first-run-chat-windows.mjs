@@ -897,13 +897,12 @@ try {
    * `src/shared/model-hold.ts:87-96`), so it cannot tell "a model answered" from "a model might".
    * Anything that reads it as the first is wrong, this harness included.
    */
-  const allowLocalRoad = process.env.FIRST_RUN_ALLOW_LOCAL_ROAD === '1';
-  if (configured && !allowLocalRoad) {
-    say(
-      'first run: the app reports llmReady, but this run did not ask for the local road, so the key screens are walked rather than skipped',
-    );
-    configured = false;
-  }
+  const roads = walkRoads({
+    configured,
+    allowLocalRoad: process.env.FIRST_RUN_ALLOW_LOCAL_ROAD === '1',
+  });
+  if (roads.line) say(roads.line);
+  if (!roads.skip) configured = false;
   /*
    * #62 found the app on the local-model road - "Mute is setting up a model on this computer" - with
    * no card to press and no provider to answer, because a packaged install prepares its own model
@@ -939,13 +938,9 @@ try {
   }
   /*
    * Skipping the key screens is the check not running, so it is never a note: it happens only when
-   * the job asked for the local road by name, and the line says that is what it asked for.
+   * the job asked for the local road by name, and `walkRoads` has already said so.
    */
-  const skipKeyScreens = configured && allowLocalRoad;
-  if (skipKeyScreens)
-    say(
-      'first run: FIRST_RUN_ALLOW_LOCAL_ROAD=1 was asked for, so the key screens are skipped and the local road is what this run tests',
-    );
+  const skipKeyScreens = roads.skip;
   const keyScreens = new Set([
     'the key screen opens Settings > Models',
     'Settings > Models offers a connection',
@@ -1332,21 +1327,34 @@ try {
     return 'answered';
   })();
   say(`reply outcome: ${replyOutcome}`);
-  if (replyOutcome === 'provider busy') {
-    say(
-      'the provider was saturated, so this run says nothing about whether the build can answer; it neither passes nor fails on the reply',
-    );
-  }
   /*
-   * A job whose question needs a model to have run cannot treat a saturated provider as neutral.
-   * Run 53087433713 saved its frames, printed "provider busy", exited 0, and left the verdict step
-   * downstream to report the board as unsplit - a feature that never ran, read as the feature
-   * failing. So the job that needs an answer sets FIRST_RUN_REQUIRE_ANSWER=1, and the failure is
-   * named here, where the reply is read, instead of by whatever step opens the folder afterwards.
-   * The default stays the three-outcome reading, because the release check asks whether the build
-   * can answer and a busy provider is neither a yes nor a no.
+   * Three outcomes and three verdicts, and they are not the same three.
+   *
+   * A reply that never arrived, or that is the app's own failure copy while a provider was
+   * available, is a statement about the build and fails. A saturated provider is a statement about
+   * someone else's service: a build check must not redden on it, so it is neutral unless a job's own
+   * question needs a model to have run - run 53087433713 saved its frames, printed "provider busy",
+   * exited 0, and left the verdict step downstream to report a feature that never ran as a feature
+   * that failed - and then that job asks for the stricter reading by name.
+   *
+   * The verdict used to be the other way round: a job had to set `FIRST_RUN_REQUIRE_ANSWER=1` for an
+   * empty reply to fail, and the two workflows that decide whether a release is good never set it.
+   * `replyVerdict` holds the rule where a test can drive it.
    */
-  if (process.env.FIRST_RUN_REQUIRE_ANSWER === '1' && replyOutcome !== 'answered') {
+  const verdict = replyVerdict({
+    outcome: replyOutcome,
+    failOnBusyProvider: process.env.FIRST_RUN_FAIL_ON_BUSY === '1',
+    allowNoAnswer: process.env.FIRST_RUN_ALLOW_NO_ANSWER === '1',
+  });
+  if (verdict === 'neutral' && replyOutcome !== 'answered')
+    say(
+      `first run: ${replyOutcome}, and this run does not fail on it${
+        replyOutcome === 'provider busy' && process.env.FIRST_RUN_FAIL_ON_BUSY !== '1'
+          ? ' because a saturated provider says nothing about the build'
+          : ' because FIRST_RUN_ALLOW_NO_ANSWER=1 was asked for'
+      }`,
+    );
+  if (verdict === 'fail') {
     fail(
       `could not reach a model: ${
         replyOutcome === 'provider busy'

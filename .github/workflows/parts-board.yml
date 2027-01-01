@@ -113,9 +113,11 @@ jobs:
           FIRST_RUN_CAPTURE: '1'
           # This job's question needs a model to have run: the board is only evidence if a task was
           # actually worked. A saturated provider used to leave the drive green and the verdict to
-          # report the board as unsplit, which reads as the feature failing. Now the drive fails by
-          # name, at the point the reply is read.
-          FIRST_RUN_REQUIRE_ANSWER: '1'
+          # report the board as unsplit, which reads as the feature failing. A missing reply fails
+          # the walk by default; saturation is neutral by default, because it is a statement about
+          # someone else's service, so this job - whose question needs a model to have run - asks
+          # for it to fail too.
+          FIRST_RUN_FAIL_ON_BUSY: '1'
           # And the key it was given has to be the road it takes. Run 53087433713 passed a real key,
           # the app reported llmReady from its own local model, every key screen was skipped, and the
           # turn went to a local model that streamed reasoning and no content. The provider road is
