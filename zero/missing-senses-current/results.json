@@ -1,0 +1,20 @@
+{
+  "eye_contract": true,
+  "controls_blank_noise_escalate": 3,
+  "tongue_first_chunk_interruptible": true,
+  "touch_press_verify_refuse_ambiguous": true,
+  "persistent_context_budget_declared_drop_invalidate": true,
+  "connected_memory_source_consent_forget": true,
+  "skill_declared_permissions_no_network_default": true,
+  "battery_sleep_wake_duty": true,
+  "blood_routes": [
+    "execute",
+    "confirm_ansy",
+    "deny_out_of_scope",
+    "silence"
+  ],
+  "blood_route_ok": true,
+  "contract_latency_ms_p50": 0.0021,
+  "contract_latency_ms_p95": 0.0023,
+  "limits": "contracts only; no ASR/TTS/OCR weights, no device or battery proof"
+}
