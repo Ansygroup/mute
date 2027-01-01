@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Task, TaskDetail } from '../../shared/contracts';
 import { usePageData } from '../hooks/use-page-data';
+import {
+  blocksUsedBy,
+  pinBox,
+  type ClaimBlock,
+  type ClaimSnapshot,
+} from '../../shared/browser-claims.ts';
 import { useBrowserState } from '../hooks/use-browser-state';
 import { LiveMessageReader, liveEventKind } from '../../shared/browser-live';
 import {
@@ -291,6 +297,77 @@ function Parts({ id }: { id: string }) {
   );
 }
 
+/* The page's own record, drawn.
+   With a picture of the page the pins sit on the rows the record put them on. Without one - a
+   machine with no browser, or a page that has not been photographed yet - the reading itself is
+   drawn as the page: its blocks, in the page's own order, with a pin on each block the answer
+   used. A block the record does not hold has no pin either way. */
+function PagePins({
+  reading,
+  answer,
+  picture,
+}: {
+  reading: ClaimSnapshot | null;
+  answer: string;
+  picture: boolean;
+}) {
+  const [box, setBox] = useState({ width: 0, height: 0 });
+  const holder = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const node = holder.current;
+    if (!node) return;
+    const measure = () => setBox({ width: node.clientWidth, height: node.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  const used = reading && answer ? blocksUsedBy(reading, answer) : [];
+  const isUsed = (block: ClaimBlock) =>
+    used.some((one) => one.x === block.x && one.y === block.y && one.text === block.text);
+  const pinOf = (block: ClaimBlock) =>
+    used.findIndex((one) => one.x === block.x && one.y === block.y && one.text === block.text) + 1;
+  if (!reading) return null;
+  if (!picture) {
+    const rows = [...reading.blocks].sort((a, b) => a.y - b.y || a.x - b.x).slice(0, 40);
+    if (rows.length === 0) return null;
+    return (
+      <span className="mute-browser-lines" ref={holder}>
+        {rows.map((block) => (
+          <span
+            className="mute-browser-line"
+            data-used={isUsed(block) ? 'true' : 'false'}
+            key={`${block.x}:${block.y}:${block.text}`}
+          >
+            {isUsed(block) && (
+              <span className="mute-browser-pin mute-browser-pin-row">{pinOf(block)}</span>
+            )}
+            {block.text}
+          </span>
+        ))}
+      </span>
+    );
+  }
+  return (
+    <span className="mute-browser-pins" ref={holder} aria-hidden={used.length === 0}>
+      {used.map((block: ClaimBlock, index) => {
+        const place = pinBox(block, { width: reading.pageWidth, height: reading.pageHeight }, box);
+        if (!place) return null;
+        return (
+          <span
+            key={`${block.x}:${block.y}:${index}`}
+            className="mute-browser-pin"
+            style={{ left: place.left, top: place.top, height: Math.max(14, place.height) }}
+            title={block.text}
+          >
+            {index + 1}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 function Pages({ pages, shot, cursor }: { pages: OpenPage[]; shot: string; cursor: Point | null }) {
   return (
     <div className="mute-desk-pages">
@@ -352,6 +429,13 @@ export function WorkspaceDesktop({
   const ordered = useMemo(() => openTasks(tasks), [tasks]);
   const owner = ordered.find((task) => task.status === 'working') ?? ordered[0];
   const shot = usePageShot(open && Boolean(owner) && pages.some((page) => page.active));
+  /* What the page said and where, kept when it was read. The window draws a pin only for a block
+     the answer actually used, at the place the record holds: no record, no pin. */
+  const activeTab = pages.find((page) => page.active)?.tabId ?? '';
+  const { data: reading } = usePageData<{ reading: ClaimSnapshot | null }>(
+    activeTab ? `/api/browser/claims?tabId=${encodeURIComponent(activeTab)}` : '',
+  );
+  const answerText = owner?.result ?? '';
   const [layout, setLayout] = useState<Layout>(() => readLayout());
   /* The surface ends where the composer begins, measured rather than guessed, so
      the chat's own composer stays whole under the desktop. */
@@ -712,6 +796,11 @@ export function WorkspaceDesktop({
                       style={{ left: `${cursor.x * 100}%`, top: `${cursor.y * 100}%` }}
                     />
                   )}
+                  <PagePins
+                    reading={reading?.reading ?? null}
+                    answer={answerText}
+                    picture={Boolean(shot)}
+                  />
                 </div>
                 <Pages pages={pages} shot={shot} cursor={cursor} />
               </div>

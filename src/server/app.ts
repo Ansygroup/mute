@@ -88,6 +88,7 @@ import { registerAnalyticsRoutes, snapshotAnalytics, type CaptureAnalytics } fro
 import { messagePreview } from './message-preview.ts';
 import { validateRequestText } from './request-text.ts';
 import { createCardInteractions } from './card-interactions.ts';
+import { createBrowserClaims } from './browser-claims.ts';
 import { deliveryView } from '../shared/channel-delivery.ts';
 import { unverifiedClaimView } from '../shared/unverified-claim.ts';
 
@@ -1352,6 +1353,16 @@ export async function createApp(dependencies: AppDependencies = {}) {
       .tabs(current.browserId)
       .catch(() => [] as { tabId: string; url: string; active: boolean }[]);
     return { browserId: current.browserId, pages };
+  });
+  /* What the page said and where it said it, as it was recorded when the page was read. The
+     window pins a claim to the row the record holds; a claim with no row gets no pin. */
+  app.get('/api/browser/claims', async (request) => {
+    const tabId = String((request.query as { tabId?: string } | undefined)?.tabId ?? '');
+    if (!tabId) return { reading: null };
+    const reading = await createBrowserClaims(pool, ownerId)
+      .latest(tabId)
+      .catch(() => undefined);
+    return { reading: reading ?? null };
   });
   app.get('/api/browser/sessions', async () => ({
     sessions: await readBrowserSessions(),

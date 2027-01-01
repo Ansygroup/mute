@@ -80,3 +80,28 @@ export function pinBox(
     height: Math.max(1, block.h * scale),
   };
 }
+
+/**
+ * The blocks an answer actually used.
+ *
+ * The record holds what the page said; the answer is written from it. A block belongs to the answer
+ * when the answer carries that block's words as they were written, so the pin marks the row the
+ * person can check against the sentence they just read. Blocks too short to mean anything on their
+ * own are left out rather than sprinkled over the page.
+ */
+export function blocksUsedBy(
+  snapshot: Pick<ClaimSnapshot, 'blocks'>,
+  answer: string,
+): ClaimBlock[] {
+  const said = flat(answer);
+  if (!said) return [];
+  const used: ClaimBlock[] = [];
+  for (const block of snapshot.blocks) {
+    const key = flat(block.text);
+    if (key.length < 4) continue;
+    if (!said.includes(key)) continue;
+    if (used.some((seen) => flat(seen.text) === key)) continue;
+    used.push(block);
+  }
+  return used;
+}

@@ -715,3 +715,64 @@
   padding: 6px;
   gap: 2px;
 }
+
+/* ---- the pins ----------------------------------------------------------
+   A pin sits on the row the page's own record put it on. The picture is drawn
+   to fit inside its box, so the record's coordinates scale by the same factor
+   in both directions and a pin lands where the words are. */
+.mute-browser-page img {
+  object-fit: contain;
+}
+.mute-browser-pins {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+}
+.mute-browser-pin {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  padding: 0 4px;
+  transform: translate(-100%, -2px);
+  border-radius: 6px 3px 3px 6px;
+  background: #8b6bf0;
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 2px 8px -4px rgba(0, 0, 0, 0.9);
+}
+
+/* The reading as the page: its blocks in the page's order, a pin on the ones the answer used. */
+.mute-browser-lines {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 14px 14px 14px 30px;
+  overflow: hidden;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--mute-text-secondary);
+}
+.mute-browser-line {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mute-browser-line[data-used='true'] {
+  color: #f2f4f8;
+}
+.mute-browser-pin-row {
+  position: absolute;
+  left: -24px;
+  top: 0;
+  transform: none;
+  height: 16px;
+}

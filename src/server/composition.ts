@@ -1,5 +1,6 @@
 import { createReplyGate } from './reply-gate.ts';
 import { createReceipts, receiptEvidence, receiptTerms } from './receipt.ts';
+import { createBrowserClaims } from './browser-claims.ts';
 import { spawn } from 'node:child_process';
 import { transaction } from './transaction.ts';
 import { runProcess } from '../providers/process.ts';
@@ -578,6 +579,8 @@ export function createDefaultAdapters(
     transcription: localSpeech,
   });
   const voicePreferences = createPreferencesStore(pool, ownerId);
+  /* What each page said and where, kept from the reading itself so a pin is never a guess. */
+  const browserClaims = createBrowserClaims(pool, ownerId);
   const openAISpeech = createOpenAISpeechProvider({
     connection: () => models.apiCredential('openai'),
     configured: () => models.hasApiKey('openai'),
@@ -1371,6 +1374,7 @@ async function initializeApplication(
     ),
     flights: adapters.flights,
     siteReads: adapters.siteReads,
+    browserClaims: { record: (snapshot) => browserClaims.record(snapshot) },
     computer,
     workspace,
     redactError: createErrorRedactor(secrets),
