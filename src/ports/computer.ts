@@ -157,8 +157,18 @@ export interface BrowserViewFrame {
   image: Buffer;
   origin?: string;
 }
+/* One open page in a task's browser, as the panel lists it: the tab, the address
+   with secrets redacted, and whether it is the page the browser is on now. */
+export interface BrowserTabSummary {
+  tabId: string;
+  url: string;
+  active: boolean;
+}
 export interface Computer {
   act(threadId: string, input: BrowserAction, signal?: AbortSignal): Promise<BrowserObservation>;
+  /* The pages this task has open, in the browser's own order. Empty when the
+     session is not running, so a caller can tell "nothing open" from "failed". */
+  tabs(threadId: string, signal?: AbortSignal): Promise<BrowserTabSummary[]>;
   download(
     threadId: string,
     input: BrowserDownloadInput,

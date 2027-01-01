@@ -322,6 +322,7 @@ export interface AppDependencies {
     | 'screenStatus'
     | 'clear'
     | 'discard'
+    | 'tabs'
   >;
   saveLogin?: (login: {
     origin: string;
@@ -1339,6 +1340,18 @@ export async function createApp(dependencies: AppDependencies = {}) {
     machine: machineIdentity(),
     handoff: await openBrowserHandoff(),
   }));
+  /* The pages the current task's browser has open, for the panel's grid: the tab,
+     its address with secrets redacted, and which one the browser is on. Read-only,
+     and scoped to the owner's open thread by readCurrentBrowser. A machine that is
+     not running has no pages, which the panel draws as "nothing open yet". */
+  app.get('/api/browser/pages', async () => {
+    const current = await readCurrentBrowser();
+    if (!current || !dependencies.computer) return { browserId: current?.browserId ?? null, pages: [] };
+    const pages = await dependencies.computer
+      .tabs(current.browserId)
+      .catch(() => [] as { tabId: string; url: string; active: boolean }[]);
+    return { browserId: current.browserId, pages };
+  });
   app.get('/api/browser/sessions', async () => ({
     sessions: await readBrowserSessions(),
     live: liveBrowserEnabled(),

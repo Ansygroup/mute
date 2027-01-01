@@ -28,6 +28,7 @@ import type {
   CredentialSubmission,
   BrowserControl,
   BrowserPage,
+  BrowserTabSummary,
   BrowserViewFrame,
   TypedLogin,
 } from '../../ports/computer.ts';
@@ -2673,6 +2674,21 @@ export function createAgentBrowserComputer(options: {
     }
   }
 
+  /* The pages this task has open, for the panel's grid. A session that never
+     started has no pages and says so with an empty list rather than an error:
+     "nothing open yet" is a state the panel draws, not a failure. */
+  async function tabList(id: string): Promise<BrowserTabSummary[]> {
+    const state = await liveBrowser(id);
+    if (!state?.started) return [];
+    return serialize(state, async () =>
+      (await browserTabs(state)).map((tab) => ({
+        tabId: tab.tabId,
+        url: redactBrowserUrl(tab.url, state.secrets),
+        active: tab.active,
+      })),
+    );
+  }
+
   async function currentPage(id: string, step?: BrowserAction): Promise<BrowserPage> {
     const state = await liveBrowser(id);
     if (state?.saved.navigationFailed || (!state && (await screens.load(id))?.navigationFailed))
@@ -3013,6 +3029,7 @@ export function createAgentBrowserComputer(options: {
         (state) => !state.busy && !state.closing && !state.injecting && !holding(state),
       ),
     act: tracked(browserAction),
+    tabs: tracked(tabList),
     upload: tracked(upload),
     download: tracked(download),
     screenshot: tracked(getScreenshot),

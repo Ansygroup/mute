@@ -14,42 +14,81 @@ const BrowserScreen = lazy(async () => {
   return { default: module.BrowserScreen };
 });
 
-/* The browser, as his screen draws it: the task on the left with the creature above it, the page
-   Mute is working on in the middle inside a glass frame with the controls bar along its foot, and
-   the open pages beside it. This is the app's own live browser - the same /api/browser session and
-   the same frames the agent's tab produces - not a picture of one. */
+/* The browser, as he drew it: the creature on a light plate with the task card under it, the page
+   Mute is working on in the middle inside its green smoky frame, and the other open pages beside it.
+   This is the app's own live browser - the same /api/browser session and the same frames the agent's
+   tab produces - not a picture of one. */
 
-function TaskRail({ task }: { task?: Task }) {
+type OpenPage = { tabId: string; url: string; active: boolean };
+
+function addressOf(url: string) {
+  try {
+    const parsed = new URL(url);
+    const path = parsed.pathname === '/' ? '' : parsed.pathname;
+    return `${parsed.host}${path}`;
+  } catch {
+    return url;
+  }
+}
+
+function TaskCard({ task }: { task?: Task }) {
   const steps = task?.steps ?? [];
   const at = typeof task?.stepIndex === 'number' ? task.stepIndex : 0;
   return (
-    <aside className="mute-browser-rail" aria-label="What Mute is doing">
-      <div className="mute-browser-creature">
-        <img src="/mute/plush.png" alt="" />
-      </div>
-      <div className="mute-browser-card">
-        <p className="mute-browser-card-title">
-          {task?.status === 'needs_you' ? 'Waiting for you' : (task?.title ?? 'Working')}
-        </p>
-        {steps.length > 0 && (
-          <p className="mute-browser-card-note">
-            Paused at step {Math.min(at + 1, steps.length)} of {steps.length}
-          </p>
-        )}
-        {steps.length > 0 && (
-          <ol className="mute-browser-steps">
-            {steps.map((step, index) => (
-              <li
-                key={step}
-                data-state={index < at ? 'done' : index === at ? 'current' : 'next'}
-              >
-                <span className="mute-browser-step-mark" aria-hidden="true" />
-                {step}
-              </li>
-            ))}
-          </ol>
-        )}
-      </div>
+    <div className="mute-browser-card">
+      <p className="mute-browser-card-title">
+        {task?.status === 'needs_you' ? 'Waiting for you' : (task?.title ?? 'Working')}
+      </p>
+      <p className="mute-browser-card-note">
+        {steps.length > 0
+          ? `Paused at step ${Math.min(at + 1, steps.length)} of ${steps.length}`
+          : 'No steps yet'}
+      </p>
+      {steps.length > 0 && (
+        <ol className="mute-browser-steps">
+          {steps.map((step, index) => (
+            <li key={step} data-state={index < at ? 'done' : index === at ? 'current' : 'next'}>
+              <span className="mute-browser-step-mark" aria-hidden="true">
+                {index < at && (
+                  <svg viewBox="0 0 12 12" width="9" height="9" aria-hidden="true">
+                    <path
+                      d="M2.4 6.3 4.7 8.6 9.6 3.6"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.9"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                )}
+              </span>
+              {step}
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+function Pages({ pages, working }: { pages: OpenPage[]; working?: OpenPage }) {
+  /* The badge is the page's place in the browser's own order, not its place in
+     this column: the page in the window keeps its number, so the grid reads
+     1, 2, 4, 5 ... with 3 missing because it is the one being worked on. */
+  const others = pages.filter((page) => page !== working);
+  return (
+    <aside className="mute-browser-pages" aria-label="Open pages">
+      {others.length === 0 ? (
+        <p className="mute-browser-pages-empty">No pages open yet.</p>
+      ) : (
+        others.map((page) => (
+          <div className="mute-browser-page" key={page.tabId} data-live={page.active ? 'true' : 'false'}>
+            <span className="mute-browser-page-head">{addressOf(page.url)}</span>
+            <span className="mute-browser-page-badge">{pages.indexOf(page) + 1}</span>
+            {page.active && <span className="mute-browser-page-live">live</span>}
+          </div>
+        ))
+      )}
     </aside>
   );
 }
@@ -57,29 +96,46 @@ function TaskRail({ task }: { task?: Task }) {
 export function BrowserPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { data, error, browserStopped } = useBrowserState();
   const { data: taskData } = usePageData<Task[]>('/api/tasks');
+  const { data: pageData } = usePageData<{ pages: OpenPage[] }>('/api/browser/pages');
   const tasks = Array.isArray(taskData) ? taskData : [];
   const task = tasks.find((item) => item.status === 'needs_you') ?? tasks[0];
+  const pages = pageData?.pages ?? [];
+  const working = pages.find((page) => page.active);
 
   if (!open) return null;
 
   return (
     <div className="mute-browser" role="dialog" aria-modal="true" aria-label="Browser">
       <div className="mute-menu-head">
-        <button
-          type="button"
-          className="mute-head-control"
-          aria-label="Close browser"
-          onClick={onClose}
-        >
+        <button type="button" className="mute-head-control" aria-label="Close browser" onClick={onClose}>
           <MuteBack size={20} />
         </button>
         <h2 className="mute-menu-title">Browser</h2>
         <span className="mute-head-spacer" aria-hidden="true" />
       </div>
       <div className="mute-browser-body">
-        <TaskRail task={task} />
+        <div className="mute-browser-rail">
+          <div className="mute-browser-plate">
+            <img src="/mute/plush.png" alt="" />
+          </div>
+          <TaskCard task={task} />
+        </div>
         <div className="mute-browser-window">
           <div className="mute-browser-frame">
+            <div className="mute-browser-chrome">
+              <button type="button" className="mute-browser-chat" onClick={onClose}>
+                <MuteBack size={14} />
+                Chat
+              </button>
+              <span className="mute-browser-address">
+                {working ? addressOf(working.url) : 'No page open'}
+              </span>
+              {working && (
+                <span className="mute-browser-count">
+                  page {pages.indexOf(working) + 1} of {pages.length}
+                </span>
+              )}
+            </div>
             {error && <p className="mute-browser-note">{error}</p>}
             <Suspense fallback={null}>
               <BrowserScreen data={data} onStopped={browserStopped} />
@@ -87,16 +143,13 @@ export function BrowserPanel({ open, onClose }: { open: boolean; onClose: () => 
             <div className="mute-browser-controls">
               <span className="mute-browser-controls-dot" aria-hidden="true" />
               You have the controls
-              <button
-                type="button"
-                className="mute-browser-handback"
-                onClick={onClose}
-              >
+              <button type="button" className="mute-browser-handback" onClick={onClose}>
                 Hand back to Mute
               </button>
             </div>
           </div>
         </div>
+        <Pages pages={pages} working={working} />
       </div>
     </div>
   );
