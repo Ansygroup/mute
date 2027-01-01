@@ -464,11 +464,13 @@ let status = {
  */
 watchEventLoop({
   gapMs: 1_000,
-  onGap: ({ lateMs, phase, stage, runtime }) => {
+  onGap: ({ lateMs, from, to, phase, stage, runtime }) => {
     void writeDiagnostic(
       `The main process was blocked for ${(lateMs / 1000).toFixed(1)}s, so the window could not repaint ` +
-        `or take a click. phase=${phase} stage=${stage} runtime=${runtime}.`,
-      { event: 'event_loop_gap', ms: lateMs },
+        `or take a click. phase=${phase} stage=${stage} runtime=${runtime}. ` +
+        // The window, so a profile can say afterwards whether the thread was busy or idle through it.
+        `from=${from} to=${to}.`,
+      { event: 'event_loop_gap', ms: lateMs, from, to },
     ).catch(() => {});
   },
   describe: () => ({
