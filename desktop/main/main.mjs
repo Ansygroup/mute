@@ -22,6 +22,7 @@ import {
   utilityProcess,
 } from 'electron';
 import { createEngineLog } from './engine-log.mjs';
+import { loadSetupWithRetry, setupLoadAttempts } from './setup-load.mjs';
 import {
   pastWelcome,
   shouldOpenChatWindow,
@@ -30,6 +31,7 @@ import {
 } from './startup-gate.mjs';
 import { spawn } from 'node:child_process';
 import { gapShapeSentence, watchEventLoop } from './event-loop-watch.mjs';
+import { runPrepareImage } from './prepare-runner.mjs';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import {
@@ -307,6 +309,13 @@ function deferAppOpening() {
 }
 let setupWindow;
 let setupWindowLoaded;
+/*
+ * Which call to `showSettings` owns the setup document right now. Every open and every section
+ * change starts a new one and reassigns `setupWindowLoaded`; the older load is aborted by the newer
+ * navigation, and this token is how it knows to stop rather than reloading the address the person
+ * left - or, worse, destroying the window the newer call is filling.
+ */
+let setupLoadGeneration = 0;
 let engineWindow;
 let engineFocusRequested = false;
 let resumeWindow;
@@ -607,6 +616,31 @@ const lifecycle = createDesktopLifecycle({
       const prepared = await prepareRuntime({
         dataRoot: profileRoot,
         resourcesPath: engineRoot,
+        /*
+         * The 3 GB gunzip runs in a child process, forked from here rather than from the engine.
+         *
+         * `utilityProcess` exists only in the main process, and the thread that has to be freed is
+         * main's - it was 22,752 ms of file opens inside a 23.0 s gap where the window could not
+         * repaint. Forking from the engine would move the work into the process that answers
+         * `/api/desktop/status`, and its silence is what turned a poll into a 177-second false
+         * failure. The work leaves the thread that draws, and it does not land on the one that
+         * answers.
+         */
+        prepareImageFile: (job) =>
+          runPrepareImage({
+            job,
+            fork: (args) => {
+              const child = utilityProcess.fork(
+                join(desktopRoot, 'main', 'prepare-image.mjs'),
+                [],
+                {
+                  serviceName: 'Mute image preparation',
+                },
+              );
+              child.postMessage(args);
+              return child;
+            },
+          }),
         preserveRuntimeCache: testInstall,
         computerDirectory: await settings.computerDirectory(),
         resolveDownloadUrl: updateSource?.runtimeDownloadUrl,
@@ -1635,19 +1669,32 @@ function showSettings(section = 'general', loading = false) {
       startupFeedbackOpen = false;
     }
   });
+  const setupAddress = `${setupURL}?${new URLSearchParams({
+    firstSetup: String(!onboardingCompleted && !welcomePassed),
+    ...(section === 'server' ? { server: 'true' } : {}),
+    ...(section === 'onboarding'
+      ? { onboarding: 'true', remote: String(Boolean(remoteConnection || status.remote)) }
+      : {}),
+    ...(status.unlockingKeys ? { unlocking: process.platform } : {}),
+  })}`;
+  /*
+   * A load that fails because this thread was inside a native call is not a window that cannot open:
+   * it is a window nobody was serving for a moment. `failed` destroys the window and tells the person
+   * to quit and open Mute again, so it is reached only after every attempt has been spent.
+   */
+  const generation = (setupLoadGeneration += 1);
   setupWindowLoaded = Promise.all([
-    window
-      .loadURL(
-        `${setupURL}?${new URLSearchParams({
-          firstSetup: String(!onboardingCompleted && !welcomePassed),
-          ...(section === 'server' ? { server: 'true' } : {}),
-          ...(section === 'onboarding'
-            ? { onboarding: 'true', remote: String(Boolean(remoteConnection || status.remote)) }
-            : {}),
-          ...(status.unlockingKeys ? { unlocking: process.platform } : {}),
-        })}`,
-      )
-      .catch(failed),
+    loadSetupWithRetry({
+      load: () => window.loadURL(setupAddress),
+      failed,
+      isCurrent: () => generation === setupLoadGeneration,
+      note: ({ attempt, delayMs, code }) => {
+        void writeDiagnostic(
+          `The setup document did not load (${code ?? 'no code'}), so it is asked for again in ${delayMs}ms: attempt ${attempt} of ${setupLoadAttempts()}.`,
+          { event: 'setup_load_retry', attempt, ms: delayMs, code: code ?? null },
+        ).catch(() => {});
+      },
+    }),
     ready,
   ]);
   return setupWindowLoaded;

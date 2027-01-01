@@ -20,6 +20,7 @@ import {
   voiceHold,
   voicePrepareFailedLine,
   voicePrepareRetryDelay,
+  voicePrepareShowsRefusal,
   voiceSends,
   voiceUnsentLine,
 } from './voice';
@@ -342,12 +343,20 @@ export function Voice({
            rejection - so the bar said "Getting the voice ready" with nothing behind it, forever,
            and nothing anywhere said why. Now the bar stops claiming the wait, says the voice could
            not be got ready, and asks again on a growing delay a few times: once is not enough for
-           an engine that was still coming up, and every render would be a loop. */
-        stopPoll();
-        setPreparing(null);
-        // The engine's sentence when it gave one - a consent refusal tells the person what to change.
-        setError(answer.said ?? voicePrepareFailedLine);
+           an engine that was still coming up, and every render would be a loop.
+
+           A refusal that is going to be asked again is not shown at all. The route refuses with a
+           403 while voice input is off, and the first ask after the page turns it on is refused
+           against a preference that has not been written yet - so the bar used to tell a person to
+           turn on the thing they had just turned on, with the retry already pending. Nothing is
+           said and the bar keeps getting the voice ready, which is true: the ask is outstanding. */
+        const refusal = voicePrepareShowsRefusal({ attempt, answer });
         const delay = voicePrepareRetryDelay(attempt);
+        if (refusal !== null) {
+          stopPoll();
+          setPreparing(null);
+          setError(refusal);
+        }
         if (delay === null) return;
         retry = window.setTimeout(() => {
           if (live) void prepare(attempt + 1);
