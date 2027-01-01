@@ -26,6 +26,7 @@ import { WidenRequest } from '../components/widen-request';
 import { selfDriveNotice, useSelfDrive } from '../components/self-drive';
 import { usePageData } from '../hooks/use-page-data';
 import { widenStatusAt, type WidenRequestRecord } from '../../shared/widen-requests';
+import { captureAnalytics, type AnalyticsProperties } from '../lib/analytics';
 import { errorMessage } from '../lib/api';
 import { guardNavigation } from '../lib/navigation';
 import { VoiceSettings } from '../components/voice-settings';
@@ -163,6 +164,22 @@ export function SettingsPanel({
     return () => {
       void report(null);
     };
+  }, [open, at]);
+
+  /*
+   * Which section is on screen, for the same reason the old page recorded it: the product needs to
+   * know what people open, and deleting the page must not delete the fact it reported. Recorded once
+   * per open and section, so a re-render is not a second view.
+   */
+  const recordedSection = useRef<string | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const key = `${open}:${at}`;
+    if (recordedSection.current === key) return;
+    recordedSection.current = key;
+    captureAnalytics('settings_viewed', {
+      tab: at as AnalyticsProperties<'settings_viewed'>['tab'],
+    });
   }, [open, at]);
 
   function choose(item: Section) {
