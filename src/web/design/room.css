@@ -374,21 +374,12 @@ html[data-surface='room'] {
 /* ---- the welcome screen on the room ------------------------------------
    The first screen a person sees is the one that has to carry the idea: the
    glass, the room behind it, and light type that holds. The content sits on
-   the one surface rather than on the bare ground. */
-html[data-surface='room'] .ob-welcome-content {
-  padding: 40px 44px 36px;
-  border-radius: 26px;
-  background: var(--glass-fill);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  box-shadow:
-    0 44px 64px -42px rgba(0, 0, 0, 0.9),
-    0 12px 26px -18px rgba(0, 0, 0, 0.7),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.42),
-    inset 0 -1px 0 0 rgba(255, 255, 255, 0.16),
-    inset 1px 0 0 0 rgba(255, 255, 255, 0.26),
-    inset -1px 0 0 0 rgba(255, 255, 255, 0.26);
-}
-
+   the one surface rather than on the bare ground.
+   The surface is `.ob-welcome-panel`, which the step renders. The rule for
+   `.ob-welcome-content` went on 2 January: it dressed the older structure of
+   the same card, and no component has carried that class since the welcome was
+   rebuilt. A rule for a shape the component no longer has is not a hope worth
+   keeping. */
 html[data-surface='room'] .ob-welcome-copy {
   color: var(--ink);
 }
