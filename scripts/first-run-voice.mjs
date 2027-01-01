@@ -45,6 +45,7 @@ import {
   withRetry,
 } from './lib/first-run-outcome.mjs';
 import { run } from '../desktop/scripts/release-tools.mjs';
+import { gapSplitSentence, splitGaps } from './lib/gap-split.mjs';
 
 const phase = process.argv[2];
 /* Every phase this script runs, in one list. A phase named in the body and missing here is a walk
@@ -414,6 +415,43 @@ async function profileNote() {
 }
 
 /*
+ * What the watcher's gaps were made of: the loop running, or the loop never being given its timer.
+ *
+ * `watchEventLoop` can only see that its 1 s timer fired late, and that happens both when the thread is
+ * busy and when the process is not scheduled - on 2027-01-01 a 6.8 s line covered a window in which the
+ * profile showed the main thread 100% idle. So a reported total is an upper bound until the profile is
+ * put against it, which is what this does, per launch, using each launch's own profile window.
+ */
+async function blockSplits() {
+  const record = await readFile(join(profile, 'logs', 'startup.log'), 'utf8').catch(() => '');
+  const segments = record.split('Main thread profile started. This launch writes ').slice(1);
+  const splits = [];
+  for (const segment of segments) {
+    const end = segment.indexOf('.cpuprofile');
+    if (end < 0) continue;
+    const name = segment.slice(0, end + '.cpuprofile'.length);
+    const window = /Main thread profile over \d+s from (\S+)\./.exec(segment);
+    if (!window) continue;
+    const gaps = [
+      ...segment.matchAll(
+        /was blocked for [\d.]+s, so the window could not repaint or take a click\. phase=\S+ stage=\S+ runtime=\S+\. from=(\S+) to=(\S+)\./g,
+      ),
+    ].map((match) => ({ from: match[1], to: match[2] }));
+    if (!gaps.length) continue;
+    const raw = await readFile(join(profile, 'logs', name), 'utf8').catch(() => null);
+    if (!raw) continue;
+    let parsed = null;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      continue;
+    }
+    splits.push({ name, ...splitGaps(parsed, { fromMs: Date.parse(window[1]), gaps }) });
+  }
+  return splits;
+}
+
+/*
  * The OUTCOME line and its artifact, written after the app has quit rather than before it.
  *
  * The profile only exists once the app has flushed it, and the flush is on the quit path, so a report
@@ -426,6 +464,18 @@ async function reportOutcome(result) {
     state: { state: 'unknown' },
     note: ' [profile state unknown: the app record could not be read]',
   }));
+  /*
+   * The split, when the profile and the gaps are both there. The fresh launch is the first segment and
+   * the one this walk is about; every launch's split goes into the artifact.
+   */
+  const splits = await blockSplits().catch(() => []);
+  if (splits.length)
+    await writeFile(
+      join(outDir, `${phase}-block-split.json`),
+      JSON.stringify(splits, null, 2),
+    ).catch(() => {});
+  const split = splits[0];
+  const splitNote = split ? ` ${gapSplitSentence(split)}` : '';
   if (profileAtEnd.state.state.startsWith('missing'))
     await writeFile(
       join(outDir, `${phase}-profile-missing.txt`),
@@ -449,7 +499,7 @@ async function reportOutcome(result) {
     ).catch(() => {});
   const named = result.named;
   console.log(
-    `OUTCOME: ${named.stage} (exit ${result.exit}) ${named.sentence}${profileAtEnd.note}`,
+    `OUTCOME: ${named.stage} (exit ${result.exit}) ${named.sentence}${profileAtEnd.note}${splitNote}`,
   );
   process.exitCode = result.exit;
 }
