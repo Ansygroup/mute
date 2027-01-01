@@ -79,6 +79,18 @@ When a clarification has a few known answers, Mute uses `ask_user` with clickabl
 
 The server derives whether a question still accepts choices from its waiting turn and session. An answer, stop, reset or separate newer turn in that session closes the choices. A queued follow-up absorbed into the asking turn does not close its resulting question. Questions in other sessions stay independent. Structured answers bind to the owned question, are checked under the thread lock and preserve the selected labels and descriptions in the owner's message. Typed answers keep private-code screening; only an exact visible choice skips numeric-code interpretation. Retrying the same message ID returns its saved result; a different submission cannot reopen a question that was already answered.
 
+## Splitting one task into parts
+
+Work that has independent parts can run as several agents at the same time. The model calls `parts` with the task, its parts, the id of any part each one needs, and one merge agent. The plan is checked before anything runs: a cycle, a need that names no part, a duplicate id, and more parts than this deployment runs at once are refused, and the refusal is what the model gets back. The cap is `agentLimits.parallelParts`, three here, because a fourth agent on one core only makes the other three slower.
+
+Parts with no needs start together and a part that needs another waits for it. Every part is given the whole task and its facts as well as its own instruction, so no part starts from a blank context, and each part's result joins the context that later parts and the merge agent read. A part that fails is that part's outcome and not the run's: the other parts keep going, and the merge agent is told which part is missing so the one answer names the gap instead of filling it in.
+
+Each part runs as its own subagent with its own run ID, session and browser, so two agents never share a cookie jar or a workspace directory, and each agent's work can be watched in its own browser. The operating system has one pointer, so the agents do not move it at the same time: each one acts in its own session. The desktop overlay is one glow and one pill for that one hand, not one per part, because only one agent holds the desktop at a time. The per-agent view is the browser: each part's browser is its own, keyed by its agent ID, and that is the cursor the owner watches for that part.
+
+The turn records the split in `turn_events`: one `parts_plan` event listing every part, then one `part_status` event per change carrying that part's agent ID, which is also its browser ID. The task's activity view renders those rows as Waiting, Running, Needs you, Done or Failed, with the merge agent last.
+
+Measured on 2027-01-01 with `pnpm run measure:parts`: three parts of 1.2 s, 1.5 s and 0.9 s and a 0.7 s merge, three rounds each. One after another took 4,301 ms with one agent; the parts at once took 2,201 ms with three agents, 700 ms of which is the merge. What the split saves is the parts' total minus the slowest one, and the merge spends part of that back.
+
 ## Execution records and cost
 
 Each Pi execution has one scope: thread ID, session ID, turn ID, run ID, parent run ID, and browser ID.

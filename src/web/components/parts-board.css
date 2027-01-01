@@ -1,0 +1,69 @@
+.parts-board {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.parts-board-head {
+  margin: 0;
+  font-size: 0.85em;
+  color: var(--muted-foreground);
+}
+
+.parts-board ol {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.parts-board li {
+  display: grid;
+  grid-template-columns: minmax(9em, 11em) 1fr auto;
+  gap: 8px;
+  align-items: baseline;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--dialog-radius, 8px);
+  background: var(--surface-subtle);
+  font-size: 0.9em;
+}
+
+.parts-board-agent {
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85em;
+  color: var(--muted-foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.parts-board-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.parts-board-status {
+  color: var(--muted-foreground);
+}
+
+.parts-board li[data-status='running'] .parts-board-status {
+  color: var(--foreground);
+}
+
+.parts-board li[data-status='needs-you'] .parts-board-status {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.parts-board li[data-status='failed'] .parts-board-status {
+  color: var(--destructive);
+}
+
+.parts-board li[data-status='done'] .parts-board-status {
+  color: var(--success);
+}
