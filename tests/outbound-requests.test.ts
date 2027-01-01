@@ -32,7 +32,7 @@ const fixed: Record<string, string> = {
   'frame/use-server.ts':
     'relative URLs only, so the destination is the origin the page was served from',
   'providers/agent-browser/index.ts':
-    "the debugging socket of the browser this app launched: the host comes from our own cdpUrl, not from a user, a page or a model, and the page socket is refused unless it is ws://127.0.0.1:",
+    'the debugging socket of the browser this app launched: the host comes from our own cdpUrl, not from a user, a page or a model, and the page socket is refused unless it is ws://127.0.0.1:',
   'providers/agent-browser/downloads.ts':
     'fetch runs inside the browser, whose traffic goes through createBrowserProxy',
   'providers/attribution.ts': 'wraps the fetch of a fixed vendor client',
