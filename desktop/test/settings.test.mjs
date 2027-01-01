@@ -145,7 +145,11 @@ import { clearInstalledWindowsUpdates } from '../main/windows-update.mjs';
 import { spawn } from 'node:child_process';
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createEngineLog } from '../main/engine-log.mjs';
-import { watchEventLoop } from '../main/event-loop-watch.mjs';
+import { createMaskedText } from '../main/masked-text.mjs';
+import { runPrepareImage } from '../main/prepare-runner.mjs';
+import { loadSetupWithRetry, setupLoadAttempts } from '../main/setup-load.mjs';
+import { createStatusUi } from '../main/status-ui.mjs';
+import { gapShapeSentence, watchEventLoop } from '../main/event-loop-watch.mjs';
 import { createMainProfile, profileFileName } from '../main/main-profile.mjs';
 import {
   RENDER_TICK_MS,
@@ -742,6 +746,18 @@ async function runningDesktop(
     // The names main.mjs imports: real modules where they exist, stubs only for Electron and the OS.
     RENDER_TICK_MS,
     STARTUP_LOG_CAP_BYTES,
+    /*
+     * Imported, not stubbed. This list is the reason the suite reported nothing for hours: every
+     * name `main.mjs` gained was a name the harness did not supply, and the assertion below turned
+     * that into 229 failures across 130 tests rather than one sentence about a missing import. A
+     * stub would answer the assertion and tell the test a lie about what `main.mjs` calls.
+     */
+    createMaskedText,
+    createStatusUi,
+    gapShapeSentence,
+    loadSetupWithRetry,
+    runPrepareImage,
+    setupLoadAttempts,
     assistantNotificationPreview,
     connectFlatpakPortal,
     createEngineLog,
