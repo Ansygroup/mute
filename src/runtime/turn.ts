@@ -5,6 +5,8 @@ import type { Computer } from '../ports/computer.ts';
 import type { ExecutionScope } from '../shared/execution.ts';
 import type { OutputEvidence } from '../shared/output-rules.ts';
 import type { Claim } from '../shared/corrections.ts';
+import type { PartsPlan } from '../shared/parts-plan.ts';
+import type { PartsRun } from './parts.ts';
 
 export interface ReplyDelivery {
   delivered: boolean;
@@ -45,4 +47,9 @@ export interface Turn {
   claims?(): Claim[];
   visited(browserId: string, url: string): void;
   delegate?(title: string, instruction: string): Promise<string>;
+  /*
+   * One task run as several parts at the same time, then one merge agent over all of them. The plan
+   * is the split; this owns the order, the shared context and the single result.
+   */
+  parts?(plan: PartsPlan): Promise<PartsRun>;
 }
