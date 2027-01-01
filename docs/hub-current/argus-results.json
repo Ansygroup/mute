@@ -1,0 +1,1 @@
+{"supervision_cases": 10, "supervision_correct": 10, "gate_cases": 13, "gate_correct": 13, "median_evaluate_ms": 0.0065, "history_rows_kept": 2163, "history_top_last_day": {"name": "mute-worker", "mean_score": 83.0, "samples": 24}, "history_query_ms": 0.145, "redaction_clean": true, "note": "constructed cases + synthetic history; not Windows proof"}
