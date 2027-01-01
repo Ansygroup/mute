@@ -89,19 +89,6 @@ export function voiceButtonMode(input: { canAnswer: boolean }): 'record' | 'dict
 }
 
 /**
- * On a machine with no key, the on-device engine is the only thing that can transcribe, and its
- * model is not in the package: the first press would put a 160 MB download inside the person's
- * first sentence, with nothing on screen to say so. The page asks for the model as soon as it
- * knows dictation is the path, once, and the progress it already polls becomes visible.
- */
-export function shouldPrepareOnDeviceInput(input: {
-  mode: 'record' | 'dictate';
-  localInput?: { state: string } | undefined;
-}): boolean {
-  return input.mode === 'dictate' && input.localInput?.state === 'not_downloaded';
-}
-
-/**
  * Whether a build has no way to hear at all, which is the one case where the composer opens by
  * itself.
  *
