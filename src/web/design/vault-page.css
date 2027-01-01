@@ -1,0 +1,121 @@
+/* The Vault in the design's own frame.
+   Every function of this screen stays as it is: the list, the search, the item, the three ways in
+   when it is empty. What changes is the frame around them - the same window the desk draws, the
+   same bar, the same radius, the same gap, the same card - so it is one product and not a page
+   that happens to be dark. Nothing here reveals a password: the screen has no control that puts one
+   on the glass, and this file adds none. */
+html[data-surface='room'] .vault-page {
+  position: relative;
+  margin: 8px;
+  height: calc(100dvh - 16px);
+  padding: 0 20px 20px;
+  border-radius: var(--mute-radius);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: linear-gradient(180deg, rgba(24, 21, 34, 0.88) 0%, rgba(15, 13, 22, 0.92) 100%);
+  box-shadow:
+    0 34px 60px -34px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+/* The title is the window's bar: one height, one line, the same as every other window. */
+html[data-surface='room'] .vault-page .secondary-heading {
+  height: var(--mute-bar);
+  margin: 0 -20px 0;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  gap: var(--mute-gap);
+  border-bottom: 1px solid var(--mute-line);
+}
+html[data-surface='room'] .vault-page .secondary-heading h1,
+html[data-surface='room'] .vault-page .secondary-heading .page-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--mute-text);
+}
+html[data-surface='room'] .vault-page .secondary-heading-actions {
+  margin-left: auto;
+}
+
+/* Everything in the screen sits one gap apart, the same gap the desk uses. */
+html[data-surface='room'] .vault-page .vault-layout {
+  display: grid;
+  gap: var(--mute-gap);
+  padding-top: var(--mute-gap);
+  min-height: 0;
+  height: calc(100% - var(--mute-bar));
+}
+
+/* The empty state is a card like every other card: left-aligned, anchored at the top, as tall as
+   what it carries. */
+html[data-surface='room'] .vault-page .vault-start {
+  align-self: start;
+  padding: 20px;
+  border-radius: var(--mute-radius);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+}
+html[data-surface='room'] .vault-page .statement-summary {
+  margin: 0;
+  font-size: 15px;
+  color: var(--mute-text);
+}
+html[data-surface='room'] .vault-page .vault-doors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--mute-gap);
+  margin-top: var(--mute-gap);
+}
+html[data-surface='room'] .vault-page .vault-door {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border-radius: calc(var(--mute-radius) - 8px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.045);
+  text-align: left;
+}
+html[data-surface='room'] .vault-page .vault-door:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.07);
+}
+html[data-surface='room'] .vault-page .vault-door-text strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--mute-text);
+}
+html[data-surface='room'] .vault-page .vault-door-text span {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--mute-text-hint);
+}
+
+/* The list is the same card: rows separated by the same line, no second frame around it. */
+html[data-surface='room'] .vault-page .vault-browser {
+  border-radius: var(--mute-radius);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.035);
+  overflow: hidden;
+}
+html[data-surface='room'] .vault-page .vault-search input {
+  height: 34px;
+  border-radius: calc(var(--mute-radius) - 12px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--mute-text);
+}
+html[data-surface='room'] .vault-page .vault-items > * + * {
+  border-top: 1px solid var(--mute-line);
+}
+html[data-surface='room'] .vault-page .vault-detail-column {
+  border-radius: var(--mute-radius);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.035);
+  overflow: hidden;
+}
