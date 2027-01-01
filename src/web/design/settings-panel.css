@@ -248,3 +248,67 @@
   font-size: 12.5px;
   color: var(--mute-text-hint);
 }
+
+/* An unsaved change is the one thing in this window that is waiting on the person, so it is the
+   one thing that speaks in the amber the room uses for a surface that wants you. The top line and
+   the foot line say the same number in the same words: nothing claims the change is saved while
+   it is still held. */
+.mute-settings-saved[data-state='unsaved'] {
+  color: var(--warning);
+}
+.mute-settings-unsaved {
+  margin-left: auto;
+  color: var(--warning);
+  font-size: 12.5px;
+}
+.mute-settings-save-actions {
+  display: inline-flex;
+  gap: 8px;
+  margin-left: 10px;
+}
+.mute-settings-error {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(232, 96, 91, 0.14);
+  color: #ffd9d7;
+  font-size: 12.5px;
+}
+/* The review: what changed, before and after, in the panel's own surface rather than the page's. */
+.mute-settings-review {
+  max-width: 520px;
+  border-radius: 18px;
+  background: var(--mute-well);
+  color: #f5f7fa;
+}
+.mute-settings-change-list {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.mute-settings-change-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 13px;
+}
+.mute-settings-change-label {
+  min-width: 120px;
+  color: var(--mute-text-secondary);
+}
+.mute-settings-change-before {
+  color: var(--mute-text-hint);
+  text-decoration: line-through;
+}
+.mute-settings-review-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}

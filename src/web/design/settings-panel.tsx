@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { AboutSettings } from '../components/about-settings';
 import { AgentsSettings } from '../components/agents-settings';
 import { BrowserNotificationSettings } from '../components/browser-notifications';
@@ -13,12 +13,22 @@ import { ModelSettings } from '../components/models';
 import { RulesSettings } from '../components/rules-settings';
 import { GeneralPreferences, QuietHours } from '../components/settings-preferences';
 import { SkillsSettings } from '../components/skills-settings';
-import { Switch } from '../components/ui';
+import { SettingsDraftContext, useSettingsDrafts } from '../components/settings-drafts';
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  Switch,
+} from '../components/ui';
+import { errorMessage } from '../lib/api';
+import { guardNavigation } from '../lib/navigation';
 import { VoiceSettings } from '../components/voice-settings';
 import type { AccountControls } from '../components/account-menu';
 import { Memory, type MemoryNavigationState } from '../pages/memory';
 import { desktopSettingsAvailable } from '../lib/desktop';
-import { settingsSections } from '../../shared/settings-sections';
+import { isSettingsPage, settingsSections } from '../../shared/settings-sections';
 import { MuteBack } from './mute-icons';
 
 /* Settings, in the shell he approved tonight: the creature's disc on the left with the
@@ -130,6 +140,155 @@ export function SettingsPanel({
 
   function choose(item: Section) {
     onTabChange?.(item.label);
+  }
+
+  /*
+   * A change is held until the person says so. Every row registers its unsaved edit here, so
+   * leaving - by the close button, by Chat, by Hand back, by Escape, by the browser going back -
+   * opens the review instead of throwing the edit away. This is the old page's guard, moved with
+   * the rows it protects rather than left behind with the page's stylesheet.
+   */
+  const { drafts, register } = useSettingsDrafts();
+  const [review, setReview] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const exitAction = useRef<(() => void) | null>(null);
+  const allowExit = useRef(false);
+  const active = useRef(true);
+  const busy = saving || native.busy || account.saving || drafts.some((draft) => draft.busy);
+  const current = useRef({ drafts, busy });
+  current.current = { drafts, busy };
+  const changed = drafts.filter((draft) => draft.changes.length);
+  const changes = changed.flatMap((draft) => draft.changes);
+  const runExit = useCallback((action: () => void) => {
+    allowExit.current = true;
+    action();
+    queueMicrotask(() => {
+      allowExit.current = false;
+    });
+  }, []);
+  const requestExit = useCallback(
+    (action: () => void) => {
+      if (current.current.busy) {
+        setError('Wait for the current change to finish.');
+        return false;
+      }
+      if (current.current.drafts.some((draft) => draft.changes.length)) {
+        exitAction.current = action;
+        setReview(true);
+        return false;
+      }
+      runExit(action);
+      return true;
+    },
+    [runExit],
+  );
+  const leave = () => requestExit(onClose);
+
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    return guardNavigation((path, proceed) => {
+      if (allowExit.current || isSettingsPage(path.split(/[?#]/, 1)[0])) return true;
+      if (!current.current.busy && !current.current.drafts.some((draft) => draft.changes.length))
+        return true;
+      requestExit(proceed);
+      return false;
+    });
+  }, [open, requestExit]);
+  useEffect(() => {
+    const unload = (event: BeforeUnloadEvent) => {
+      if (
+        open &&
+        (current.current.busy || current.current.drafts.some((draft) => draft.changes.length))
+      )
+        event.preventDefault();
+    };
+    window.addEventListener('beforeunload', unload);
+    return () => window.removeEventListener('beforeunload', unload);
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const escape = (event: KeyboardEvent) => {
+      if (
+        event.key !== 'Escape' ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.repeat ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey
+      )
+        return;
+      const overlays = document.querySelectorAll<HTMLElement>(
+        '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="combobox"][aria-expanded="true"], dialog[open]',
+      );
+      if (
+        [...overlays].some(
+          (overlay) =>
+            !overlay.closest('[hidden], [inert]') &&
+            overlay.dataset.state !== 'closed' &&
+            overlay.getClientRects().length &&
+            getComputedStyle(overlay).visibility !== 'hidden',
+        )
+      )
+        return;
+      event.preventDefault();
+      leave();
+    };
+    window.addEventListener('keydown', escape);
+    return () => window.removeEventListener('keydown', escape);
+  }, [open, requestExit]);
+
+  async function saveAll(leaveAfter: boolean) {
+    if (current.current.busy) return;
+    const pending = current.current.drafts.filter((draft) => draft.changes.length);
+    setSaving(true);
+    setError('');
+    let success = true;
+    for (const draft of pending) {
+      const latest = current.current.drafts.find((entry) => entry.id === draft.id);
+      if (!latest || latest.revision !== draft.revision) {
+        if (latest?.changes.length) success = false;
+        continue;
+      }
+      try {
+        if (!(await draft.save())) success = false;
+      } catch (cause) {
+        success = false;
+        if (active.current) setError(errorMessage(cause));
+      }
+    }
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    if (!active.current) return;
+    setSaving(false);
+    if (!success || current.current.drafts.some((draft) => draft.changes.length)) {
+      setError('Some changes still need attention. Your edits are kept.');
+      return;
+    }
+    setReview(false);
+    if (leaveAfter && exitAction.current) {
+      const action = exitAction.current;
+      exitAction.current = null;
+      runExit(action);
+    }
+  }
+  function discardAll(leaveAfter: boolean) {
+    if (current.current.busy) return;
+    for (const draft of current.current.drafts) draft.discard();
+    setError('');
+    setReview(false);
+    if (leaveAfter && exitAction.current) {
+      const action = exitAction.current;
+      exitAction.current = null;
+      runExit(action);
+    }
   }
 
   if (!open) return null;
@@ -298,7 +457,7 @@ export function SettingsPanel({
           type="button"
           className="mute-head-control"
           aria-label="Close settings"
-          onClick={onClose}
+          onClick={leave}
         >
           <MuteBack size={20} />
         </button>
@@ -334,29 +493,109 @@ export function SettingsPanel({
         <div className="mute-settings-window">
           <div className="mute-settings-frame">
             <div className="mute-browser-chrome">
-              <button type="button" className="mute-browser-chat" onClick={onClose}>
+              <button type="button" className="mute-browser-chat" onClick={leave}>
                 <MuteBack size={14} />
                 Chat
               </button>
               <span className="mute-browser-address">Settings</span>
-              <span className="mute-settings-saved">Saved as you go</span>
+              {changes.length ? (
+                <span className="mute-settings-saved" data-state="unsaved" role="status">
+                  {changes.length} unsaved {changes.length === 1 ? 'change' : 'changes'}
+                </span>
+              ) : (
+                <span className="mute-settings-saved">Saved as you go</span>
+              )}
             </div>
             <div className="mute-settings-page">
               <h1 className="mute-settings-title">{section.title}</h1>
               <p className="mute-settings-note">{section.note}</p>
-              <div className="mute-settings-columns">{section.rows()}</div>
+              <SettingsDraftContext.Provider value={register}>
+                <div className="mute-settings-columns">{section.rows()}</div>
+              </SettingsDraftContext.Provider>
               <p className="mute-settings-governs">{section.governs}</p>
             </div>
             <div className="mute-browser-controls">
               <span className="mute-browser-controls-dot" aria-hidden="true" />
-              You have the controls
-              <button type="button" className="mute-browser-handback" onClick={onClose}>
-                Hand back to Mute
-              </button>
+              {changes.length ? (
+                <>
+                  <span className="mute-settings-unsaved">
+                    {changes.length} unsaved {changes.length === 1 ? 'change' : 'changes'}
+                  </span>
+                  <span className="mute-settings-save-actions">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => discardAll(false)}
+                    >
+                      Discard
+                    </Button>
+                    <Button size="sm" disabled={busy} onClick={() => void saveAll(false)}>
+                      {saving ? 'Saving…' : 'Save changes'}
+                    </Button>
+                  </span>
+                </>
+              ) : (
+                <>
+                  You have the controls
+                  <button type="button" className="mute-browser-handback" onClick={leave}>
+                    Hand back to Mute
+                  </button>
+                </>
+              )}
             </div>
+            {error ? (
+              <p className="mute-settings-error" role="alert">
+                {error}
+              </p>
+            ) : null}
           </div>
         </div>
       </div>
+      <Dialog
+        open={review}
+        onOpenChange={(next) => {
+          if (saving) return;
+          setReview(next);
+          if (!next) exitAction.current = null;
+        }}
+      >
+        <DialogContent className="mute-settings-review">
+          <DialogTitle>{exitAction.current ? 'Save your changes?' : 'Unsaved changes'}</DialogTitle>
+          <DialogDescription>
+            {exitAction.current
+              ? 'Review your edits before leaving Settings.'
+              : 'These changes haven’t been saved.'}
+          </DialogDescription>
+          <ul className="mute-settings-change-list">
+            {changes.map((change, index) => (
+              <li key={`${change.label}-${index}`}>
+                <span className="mute-settings-change-label">{change.label}</span>
+                <span className="mute-settings-change-before">{change.before || 'Not set'}</span>
+                <span aria-hidden="true">→</span>
+                <strong>{change.after || 'Not set'}</strong>
+              </li>
+            ))}
+          </ul>
+          <div className="mute-settings-review-actions">
+            <Button
+              variant="ghost"
+              disabled={busy}
+              onClick={() => discardAll(Boolean(exitAction.current))}
+            >
+              Discard
+            </Button>
+            <Button disabled={busy} onClick={() => void saveAll(Boolean(exitAction.current))}>
+              {saving ? 'Saving…' : 'Save changes'}
+            </Button>
+            {exitAction.current ? null : (
+              <Button variant="ghost" onClick={() => setReview(false)}>
+                Keep editing
+              </Button>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
