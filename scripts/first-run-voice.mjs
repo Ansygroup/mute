@@ -536,8 +536,18 @@ try {
       .catch(() => false),
   );
   if (phase === 'fresh') {
+    /* The model step has two shapes on the road: the provider list, whose footer skip is labelled
+       "Continue without a model", and the redesigned "Start with Zero." screen, whose primary
+       button says "Continue" and runs the same skip (src/web/pages/onboarding/steps/brain.tsx
+       calls onSkip then onNext). The press has to be on the brain step either way, so a
+       "Continue" on another step cannot satisfy this. Run 380 on 0.10.31 pressed "Continue" on
+       "brain" and was failed by this assertion alone, before the voice half of the walk ran. */
     assert.ok(
-      walk.presses.some(({ label }) => /continue without a model/i.test(label)),
+      walk.presses.some(
+        ({ step, label }) =>
+          /continue without a model/i.test(label) ||
+          (step === 'brain' && /^continue$/i.test(label.trim())),
+      ),
       'Did not exercise the first-run model skip.',
     );
   }
