@@ -372,6 +372,89 @@ async function quit() {
 }
 
 /*
+ * What the main-thread profile did, read from the app's own record rather than assumed.
+ *
+ * The first profile run wrote `Main thread profile started.` and nothing else: the reducer only ran
+ * when the app exited on its own, and the harness quits with `--quit` after a failure, so the run
+ * that most needed a profile left a line that reads as though one was taken. A run that asked for a
+ * profile and did not get one is now its own fact in the outcome, and it is said out loud.
+ */
+async function profileState() {
+  const requested = process.env.MUTE_MAIN_PROFILE === '1';
+  const record = await readFile(join(profile, 'logs', 'startup.log'), 'utf8').catch(() => '');
+  const started = /Main thread profile started\./.test(record);
+  /*
+   * `over Ns.` is the ranked profile. The two other profile lines say the opposite of a profile,
+   * and one of them starts `Main thread profile:` - a looser pattern reads a failure to stop the
+   * profiler as a profile that was taken, which is how a report ends up claiming the one thing it
+   * was added to prove.
+   */
+  const written = /Main thread profile over \d+s\./.test(record);
+  const state = !requested
+    ? 'not requested'
+    : written
+      ? 'present'
+      : /Main thread profile: the profiler could not be stopped/.test(record)
+        ? 'missing: the profiler could not be stopped'
+        : /Main thread profile did not start/.test(record)
+          ? 'missing: the profiler did not start'
+          : 'missing: it started and nothing was written';
+  return { requested, started, written, state };
+}
+
+/** The suffix the OUTCOME line carries, so a missing profile cannot read as a quiet success. */
+async function profileNote() {
+  const state = await profileState();
+  if (state.state === 'not requested') return { state, note: '' };
+  if (state.state === 'present') return { state, note: ' [profile present]' };
+  return {
+    state,
+    note: ` [profile MISSING (${state.state}): MUTE_MAIN_PROFILE=1 was set, so this run cannot name the block]`,
+  };
+}
+
+/*
+ * The OUTCOME line and its artifact, written after the app has quit rather than before it.
+ *
+ * The profile only exists once the app has flushed it, and the flush is on the quit path, so a report
+ * taken before teardown says `[profile MISSING]` about a profile that lands a second later - a report
+ * that tells the owner something different from what happened. The sentence is therefore printed
+ * last, after the app is gone, and the profile is read when it exists.
+ */
+async function reportOutcome(result) {
+  const profileAtEnd = await profileNote().catch(() => ({
+    state: { state: 'unknown' },
+    note: ' [profile state unknown: the app record could not be read]',
+  }));
+  if (profileAtEnd.state.state.startsWith('missing'))
+    await writeFile(
+      join(outDir, `${phase}-profile-missing.txt`),
+      `MUTE_MAIN_PROFILE=1 was set and the app wrote no main-thread profile (${profileAtEnd.state.state}).\n` +
+        'The app record was read after the app quit and holds no ranked profile line.\n',
+    ).catch(() => {});
+  if (result.status === 'failed')
+    await writeFile(
+      join(outDir, `${phase}-outcome.json`),
+      JSON.stringify(
+        {
+          phase,
+          status: 'failed',
+          exit: result.exit,
+          ...result.named,
+          profile: profileAtEnd.state,
+        },
+        null,
+        2,
+      ),
+    ).catch(() => {});
+  const named = result.named;
+  console.log(
+    `OUTCOME: ${named.stage} (exit ${result.exit}) ${named.sentence}${profileAtEnd.note}`,
+  );
+  process.exitCode = result.exit;
+}
+
+/*
  * Why the walk stopped, in one sentence, from the result it returned. Three of the four ways out of
  * this walk are not "the app did not move": the setup screen was still preparing, the model step
  * offered only its skip and the free tier never connected, or no control was drawn at all. The
@@ -398,6 +481,9 @@ function reachMessage(walk) {
     '.'
   );
 }
+
+/* Set by the walk and printed after teardown, because the profile is flushed on the quit path. */
+let outcome = null;
 
 try {
   const launchedAt = Date.now();
@@ -791,13 +877,21 @@ try {
       `${phase}: Arabic words appeared with no key; end of audio to observed draft ${latencyMs} ms.`,
     );
   }
-  if (reach.status === 'flaked') {
-    console.log(`OUTCOME: flaked (exit ${FIRST_RUN_EXIT.flaked}) ${flakeSentence(reach)}`);
-    process.exitCode = FIRST_RUN_EXIT.flaked;
-  } else
-    console.log(
-      `OUTCOME: reached (exit 0) The walk reached the composer with no key on attempt 1.`,
-    );
+  outcome =
+    reach.status === 'flaked'
+      ? {
+          status: 'flaked',
+          exit: FIRST_RUN_EXIT.flaked,
+          named: { stage: 'flaked', sentence: flakeSentence(reach) },
+        }
+      : {
+          status: 'reached',
+          exit: 0,
+          named: {
+            stage: 'reached',
+            sentence: 'The walk reached the composer with no key on attempt 1.',
+          },
+        };
 } catch (thrown) {
   /*
    * Nothing here may leave the exit code at 0, and nothing may escape as a bare 1: a value thrown
@@ -843,12 +937,7 @@ try {
       ? error.firstRunExit
       : FIRST_RUN_EXIT.unclassified;
   const named = error.outcome ?? { stage: 'unclassified', sentence: error.message };
-  await writeFile(
-    join(outDir, `${phase}-outcome.json`),
-    JSON.stringify({ phase, status: 'failed', exit: code, ...named }, null, 2),
-  ).catch(() => {});
-  console.log(`OUTCOME: ${named.stage} (exit ${code}) ${named.sentence}`);
-  process.exitCode = code;
+  outcome = { status: 'failed', exit: code, named };
 } finally {
   browser?.close();
   try {
@@ -863,5 +952,7 @@ try {
     app?.kill('SIGKILL');
   } finally {
     clearTimeout(watchdog);
+    // After the app is gone, because the profile is flushed on the quit path.
+    if (outcome) await reportOutcome(outcome);
   }
 }
