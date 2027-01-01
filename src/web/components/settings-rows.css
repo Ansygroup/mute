@@ -358,11 +358,12 @@
    accent is the violet sampled from the running welcome screen. */
 /* No rule between the rail and the page: the gap is the separation. */
 /* A row is a surface with space around it, not a line under the row above. */
+/* A region is a group of rows, not a card: the surface it used to paint was a token that was
+   never defined anywhere, so it never painted anything. The rows sit on whatever surface holds
+   them and the space between groups is what separates them. */
 .account-region {
   padding: 18px;
   border-bottom: 0;
-  border-radius: 16px;
-  background: var(--set-row);
 }
 .account-region + .account-region {
   margin-top: 10px;
@@ -373,8 +374,6 @@
 .account-region:last-child {
   padding-bottom: 18px;
 }
-.account-region:hover {
-  background: var(--set-row-hover);
-}
+
 /* Sections are separated by space, not by a line. */
 /* The selected section is violet, not the old blue. */
