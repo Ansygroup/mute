@@ -44,7 +44,7 @@
     "gate:local-model": "tsx scripts/local-model-gate.mts",
     "experiment:local-model": "tsx scripts/local-model-experiment.mts",
     "typecheck": "bun check --no-script",
-    "check:scripts": "bun check --no-script -p tsconfig.scripts.json",
+    "check:scripts": "bun check --no-script -p tsconfig.scripts.json && bun check --no-script -p tsconfig.harness.json",
     "generate:app-schemas": "tsx scripts/app-schemas.ts",
     "smoke:install": "node scripts/install-smoke.mjs",
     "perf": "node scripts/perf-report.mjs",

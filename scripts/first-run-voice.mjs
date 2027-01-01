@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// @ts-check
 // The installed-package voice check: a fresh profile, no key, the model setup skipped, a
 // Real Arabic clip played into the app's own push-to-talk control, and the words required
 // To appear in the draft. The cached phase runs the same thing again with the machine cut
@@ -77,6 +78,7 @@ const files = ['base-encoder.int8.onnx', 'base-decoder.int8.onnx', 'base-tokens.
 // The one voice control, found by its class rather than its name: its accessible name follows
 // Its state now, so waiting for a fixed string would pass on the wrong state.
 const ptt = '.composer-right button.record-button';
+/** @type {Record<string, string | undefined>} */
 const testEnvironment = { ...process.env, MUTE_DEBUG_PORT: String(port) };
 for (const key of Object.keys(testEnvironment)) {
   if (

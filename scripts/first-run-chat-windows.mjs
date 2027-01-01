@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// @ts-check
 // Does the installed Windows app answer a message, on the machine it was installed on?
 //
 // The Linux check drives a browser against the dev server, where the access value is printed in the
@@ -124,6 +125,8 @@ say(`harness cwd ${process.cwd()}`);
 say(`harness argv ${process.argv.join(' ')}`);
 say(`harness file ${import.meta.url}`);
 say(`driver file ${driverUrl.pathname} sha256 ${driverSha}`);
+/** How the app process ended, once it has: the two values node reports on exit. */
+/** @type {{ code: number | null, signal: string | null } | undefined} */
 let exited;
 app.on('exit', (code, signal) => (exited = { code, signal }));
 const stderr = [];
@@ -259,7 +262,7 @@ async function idleFootprint() {
     // The guest's name is the desktop's own derivation from the profile root it installs into, not
     // a prefix: a prefix match was right only while the data root happened to start with the old
     // word, and it would pick the wrong distribution the day another one shares that shape.
-    const distro = distributionName(path.join(appData, 'Mute', 'profiles', 'local'));
+    const distro = distributionName(path.join(appDataRoot, 'Mute', 'profiles', 'local'));
     if (!registered.includes(distro)) {
       sample.guestError = `the guest distribution ${distro} is not registered; this machine has ${JSON.stringify(registered)}`;
     } else {
@@ -843,9 +846,10 @@ try {
      * the first console error verbatim. Diagnostics only - nothing here changes what the walk waits
      * for, so it cannot turn a red green by accident.
      */
-    const setup = await browser
-      .evaluate(
-        `(async () => {
+    const setup = /** @type {string} */ (
+      await browser
+        .evaluate(
+          `(async () => {
         const root = document.getElementById('root');
         // Not fetch: the app's own policy is default-src 'none' with no connect-src, so a fetch of
         // its script from inside the page is refused by design and this diagnostic used to report
@@ -872,13 +876,14 @@ try {
           text: (document.body.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 200),
         });
       })()`,
-      )
-      .catch((error) =>
-        JSON.stringify({ error: String(error && error.message ? error.message : error) }),
-      );
+        )
+        .catch((error) =>
+          JSON.stringify({ error: String(error && error.message ? error.message : error) }),
+        )
+    );
     const page = JSON.parse(setup);
     const firstError = (browser.met().console || []).find((line) =>
-      /error|failed|refused/i.test(typeof line === 'string' ? line : JSON.stringify(line)),
+      /error|failed|refused/i.test(typeof line === 'string' ? line : String(JSON.stringify(line))),
     );
     const scripts = (page.scripts || [])
       .map((entry) => `${entry.src} -> ${entry.status ?? entry.error}`)
@@ -1041,6 +1046,36 @@ try {
     }
     say('first run: opened Settings > Models by its route');
   });
+
+  /*
+   * The key form is read as a state, not as copy.
+   *
+   * It is a <form class="model-key-form"> inside the dialog (src/web/components/models.tsx), so that
+   * is what this reads, and the submit control is found by its role in that form rather than by its
+   * label, which changes with the provider's catalog ("Connect" or "Save key"). When the form is not
+   * there, the object carries what is: the dialog's words, its field labels with whether each was
+   * filled, and the submit control's label and disabled state.
+   */
+  const keyForm = () =>
+    browser.evaluate(`(() => {
+      const dialog = document.querySelector('[role="dialog"], dialog, .model-dialog') || document.body;
+      const form = dialog.querySelector('form.model-key-form') || document.querySelector('form.model-key-form');
+      const text = (node) => ((node && (node.innerText || node.textContent)) || '').replace(/\\s+/g, ' ').trim();
+      const submit = form ? form.querySelector('button[type="submit"]') : null;
+      return {
+        dialog: Boolean(dialog),
+        form: Boolean(form),
+        submit: submit ? { label: text(submit), disabled: Boolean(submit.disabled) } : null,
+        fields: form
+          ? [...form.querySelectorAll('input, select, textarea')].map((field) => ({
+              type: field.tagName === 'SELECT' ? 'select' : field.getAttribute('type') || 'text',
+              name: field.getAttribute('aria-label') || field.getAttribute('placeholder') || '',
+              filled: Boolean(field.value),
+            }))
+          : [],
+        words: text(dialog).slice(0, 400),
+      };
+    })()`);
 
   await step('Settings > Models offers a connection', async () => {
     // Two structures, both the component's own: the heading's actions when a connection already
