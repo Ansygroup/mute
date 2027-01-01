@@ -236,6 +236,7 @@ export const browserRequest = z.discriminatedUnion('method', [
       input: browserAction.optional(),
     })
     .strict(),
+  z.object({ ...identity, method: z.literal('tabs'), threadId: thread }).strict(),
   z
     .object({
       ...identity,

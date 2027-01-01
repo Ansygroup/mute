@@ -1,3 +1,22 @@
+/* The approved colour system. One meaning per colour, never reused: a task owns
+   its hue and nothing else, green means a step is done and nothing else, red means
+   it broke, and the surfaces stack in the order below. */
+:root {
+  --mute-ground: #0b0a10;
+  --mute-chrome: #0d0b14;
+  --mute-window: #100e18;
+  --mute-well: #16131f;
+  --mute-card: #f6f7fa;
+  --mute-violet: #8b6bf0;
+  --mute-text: #e9e7f0;
+  --mute-text-secondary: #c9c3dc;
+  --mute-text-hint: #a3b1c6;
+  --mute-done: #4cb86a;
+  --mute-failed: #e8605b;
+  --mute-idle: #757a87;
+  --mute-needs-you: #e9e7f0;
+}
+
 /* The Mute chat surface: the approved dark design, applied to the chat page only.
    Tokens are the sheet's (bg #05070D, card #171C26, raised #1E2530, text #F5F7FA,
    muted #8A94A6, presence #3B82F6, userBubble #1D4ED8). The window frame is the
@@ -18,17 +37,17 @@
   --border: rgba(245, 247, 250, 0.08);
   --border-strong: rgba(245, 247, 250, 0.14);
   --hairline: rgba(245, 247, 250, 0.08);
-  --accent: #2563eb;
+  --accent: #7c5cff;
   --accent-soft: rgba(59, 130, 246, 0.16);
-  --primary: #1d4ed8;
-  --primary-hover: #2563eb;
-  --chat-sent: #1d4ed8;
+  --primary: #6a49f0;
+  --primary-hover: #8f74ff;
+  --chat-sent: #6a49f0;
   --chat-sent-foreground: #fff;
   --hover: rgba(245, 247, 250, 0.06);
   --control: rgba(245, 247, 250, 0.08);
   --control-hover: rgba(245, 247, 250, 0.12);
   --input-background: #171c26;
-  --ring: #3b82f6;
+  --ring: #8f74ff;
   --focus-border: rgba(59, 130, 246, 0.55);
   --focus-halo: 0 0 0 4px rgba(29, 78, 216, 0.18);
   background: var(--background);
@@ -117,7 +136,7 @@
 }
 .chat-page .composer-right .button[type='submit'],
 .chat-page .composer-right .button.primary {
-  background: #1d4ed8;
+  background: #6a49f0;
   color: #fff;
 }
 
@@ -151,11 +170,11 @@
   background: #1e2530;
 }
 .chat-page .composer-resting-bar .composer-send {
-  background: #1d4ed8;
+  background: #6a49f0;
   color: #f5f7fa;
 }
 .chat-page .composer-resting-bar .composer-send:hover {
-  background: #2a5ae0;
+  background: #7c5cff;
 }
 .chat-page .composer-resting-field {
   display: flex;
@@ -273,7 +292,7 @@ body:has(.chat-page) .room-ground {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #3b82f6;
+  background: #7c5cff;
   box-shadow: 0 0 0 2px #05070d;
 }
 .chat-page .mute-head-name {
@@ -335,7 +354,7 @@ body:has(.chat-page) .room-ground {
 }
 .chat-page .mute-ticks {
   align-self: center;
-  color: #2563eb;
+  color: #a48cff;
 }
 .chat-page .message-name {
   color: #8a94a6;
@@ -359,7 +378,7 @@ body:has(.chat-page) .room-ground {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #3b82f6;
+  background: #7c5cff;
   flex: none;
 }
 .mute-strip .mute-what {
@@ -583,7 +602,8 @@ body:has(.chat-page) .room-ground {
   color: #f5f7fa;
 }
 .chat-page:has(.mute-menu) .mute-head,
-.chat-page:has(.mute-browser) .mute-head {
+.chat-page:has(.mute-browser) .mute-head,
+.chat-page:has(.mute-settings) .mute-head {
   visibility: hidden;
 }
 .mute-menu-rows {
@@ -657,7 +677,7 @@ body:has(.chat-page) .room-ground {
   flex-direction: column;
   gap: 14px;
   padding: 12px 24px 24px;
-  background: #05070d;
+  background: var(--mute-ground);
   color: #f5f7fa;
   overflow: auto;
 }
@@ -672,7 +692,7 @@ body:has(.chat-page) .room-ground {
 }
 .mute-browser-note {
   margin: 0 0 8px;
-  color: #8a94a6;
+  color: var(--mute-text-hint);
   font-size: 13px;
 }
 .mute-menu-row-browser {
@@ -682,4 +702,726 @@ body:has(.chat-page) .room-ground {
   display: block;
   width: 40px;
   height: 40px;
+}
+
+/* ============================================================================
+   The approved surface, on chat. His ground behind frosted glass, the creature
+   in a white disc as the mark, the name in a glass pill under it, and controls
+   that are glass rather than filled circles. Nothing here is a token flip: each
+   block below draws the element the approved screens draw.
+   ========================================================================= */
+
+/* His ground, painted on the screen itself: the app's ambient layer draws a
+   horizon line and a top glow that his ground does not have. */
+body:has(.chat-page)::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: url('/mute/ground.png') center / cover no-repeat;
+  opacity: 0.85;
+}
+body:has(.chat-page)::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    120% 90% at 50% 0%,
+    rgba(4, 5, 10, 0.35) 0%,
+    rgba(4, 5, 10, 0.62) 55%,
+    rgba(4, 5, 10, 0.82) 100%
+  );
+}
+.chat-page {
+  position: relative;
+  z-index: 1;
+}
+
+/* The mark: the creature, in the white glass disc the approved first screen
+   puts it in. */
+.chat-page .mute-face {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f2f3f7 62%, #e4e6ee 100%);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.55),
+    0 0 26px rgba(255, 255, 255, 0.22),
+    0 14px 30px -18px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+.chat-page .mute-face img {
+  width: 46px;
+  height: 46px;
+  border-radius: 0;
+  object-fit: contain;
+}
+.chat-page .mute-presence {
+  right: 0;
+  bottom: 2px;
+  width: 9px;
+  height: 9px;
+  background: #7c5cff;
+  box-shadow:
+    0 0 0 2px #06070c,
+    0 0 10px rgba(124, 92, 255, 0.85);
+}
+
+/* The name, in the glass pill the approved screens use under the disc. */
+.chat-page .mute-head-name {
+  margin-top: 7px;
+  padding: 3px 13px 4px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.045));
+  backdrop-filter: blur(18px) saturate(140%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 8px 20px -14px rgba(0, 0, 0, 0.9);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: #f2f4f8;
+}
+.chat-page .mute-head-word {
+  margin-top: 5px;
+  font-size: 11.5px;
+  letter-spacing: 0.01em;
+  color: rgba(240, 243, 248, 0.5);
+}
+
+/* The controls: glass, with a light edge, not a filled grey circle. */
+.chat-page .mute-head-control {
+  width: 38px;
+  height: 38px;
+  margin-top: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.04));
+  backdrop-filter: blur(20px) saturate(140%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 10px 24px -16px rgba(0, 0, 0, 0.9);
+  color: rgba(245, 247, 250, 0.86);
+  transition:
+    background 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+.chat-page .mute-head-control:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.07));
+  color: #ffffff;
+}
+
+/* The empty conversation: one glass panel holding the disc, the line, the
+   promise and the one action. The old screen centred a bare mark and a filled
+   blue button on the floor. */
+.chat-page .model-setup {
+  display: grid;
+  justify-items: center;
+  gap: 0;
+  width: min(560px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 34px 38px 30px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.028));
+  backdrop-filter: blur(30px) saturate(150%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 40px 80px -50px rgba(0, 0, 0, 0.95);
+  text-align: center;
+}
+.chat-page .model-setup > svg {
+  display: none;
+}
+.chat-page .model-setup::before {
+  content: '';
+  width: 84px;
+  height: 84px;
+  margin-bottom: 18px;
+  border-radius: 50%;
+  background:
+    url('/mute/plush.png') center / 76% no-repeat,
+    radial-gradient(circle at 50% 42%, #ffffff 0%, #f1f2f6 64%, #e2e4ec 100%);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.5),
+    0 0 34px rgba(255, 255, 255, 0.18),
+    0 18px 40px -22px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+.chat-page .model-setup h2 {
+  margin: 0;
+  font-size: 27px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: #f7f8fb;
+  text-wrap: balance;
+}
+.chat-page .model-setup .welcome-note {
+  margin: 10px 0 0;
+  max-width: 42ch;
+  font-size: 14px;
+  line-height: 1.6;
+  color: rgba(232, 236, 243, 0.62);
+}
+.chat-page .model-setup .model-reason {
+  color: rgba(232, 236, 243, 0.5);
+}
+.chat-page .model-setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 22px;
+}
+.chat-page .model-setup-actions :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 22px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #8f74ff, #6a49f0);
+  box-shadow:
+    0 0 0 1px rgba(143, 116, 255, 0.4),
+    0 14px 30px -14px rgba(124, 92, 255, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.chat-page .model-setup-actions :is(a, button):hover {
+  background: linear-gradient(180deg, #9a82ff, #7554f5);
+}
+
+/* The composer: one glass bar on the floor, the send circle the only violet. */
+.chat-page .composer-resting-bar {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.035));
+  backdrop-filter: blur(26px) saturate(150%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 24px 50px -34px rgba(0, 0, 0, 0.95);
+  padding: 5px;
+}
+.chat-page .composer-resting-bar .composer-circle {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(245, 247, 250, 0.8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.chat-page .composer-resting-bar .composer-circle:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+.chat-page .composer-resting-bar .composer-send,
+.chat-page .composer-resting-bar .composer-send:hover {
+  border-color: transparent;
+  background: linear-gradient(180deg, #8f74ff, #6a49f0);
+  box-shadow:
+    0 0 0 1px rgba(143, 116, 255, 0.45),
+    0 0 20px rgba(124, 92, 255, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+}
+.chat-page .composer-resting-field {
+  background: transparent;
+}
+.chat-page .composer-resting-placeholder {
+  color: rgba(232, 236, 243, 0.5);
+}
+
+/* ============================================================================
+   The sheet. This is Mute's shell: not a rail of the app's nouns but the four
+   places from the first screen he approved, opened over the conversation and
+   closed back onto it.
+   ========================================================================= */
+.mute-menu {
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 28px;
+  background: rgba(4, 5, 10, 0.6);
+  backdrop-filter: blur(20px) saturate(130%);
+}
+.mute-menu::before {
+  display: none;
+}
+.mute-menu-head {
+  width: min(520px, 92vw);
+  grid-template-columns: 40px 1fr 40px;
+}
+.mute-menu-head .mute-head-control {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.04));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 10px 24px -16px rgba(0, 0, 0, 0.9);
+  color: rgba(245, 247, 250, 0.86);
+}
+.mute-menu-title {
+  padding: 3px 13px 4px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.045));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #f2f4f8;
+}
+.mute-menu-rows {
+  width: min(520px, 92vw);
+  gap: 10px;
+}
+.mute-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.028));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 20px 44px -36px rgba(0, 0, 0, 0.95);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease,
+    transform 160ms ease;
+}
+.mute-menu-row:hover {
+  border-color: rgba(163, 145, 255, 0.5);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.05));
+  transform: translateY(-1px);
+}
+.mute-menu-glyph {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.035));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  color: #cbbcff;
+}
+.mute-menu-label {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #f4f6fa;
+}
+.mute-menu-note {
+  font-size: 12.5px;
+  color: rgba(232, 236, 243, 0.55);
+}
+.mute-menu-row-current {
+  border-color: rgba(124, 92, 255, 0.45);
+  background: linear-gradient(180deg, rgba(124, 92, 255, 0.26), rgba(124, 92, 255, 0.1));
+}
+.mute-menu-row-browser {
+  text-align: left;
+}
+.mute-menu-text {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+}
+
+/* ============================================================================
+   The browser shell, as he drew it: the creature on its light plate with the
+   task card under it, the page in the middle inside the green smoky frame, and
+   the other open pages in two columns beside it.
+   ========================================================================= */
+.mute-browser {
+  background: var(--mute-ground);
+  padding: 16px 24px 22px;
+}
+.mute-browser-body {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr) 316px;
+  gap: 20px;
+  align-items: start;
+  max-width: 1440px;
+  border-radius: 0;
+  overflow: visible;
+}
+.mute-browser-rail {
+  display: grid;
+  justify-items: center;
+  gap: 0;
+  padding-top: 4px;
+}
+
+/* the plate: a soft white circle with the creature's whole body on it */
+.mute-browser-plate {
+  display: grid;
+  place-items: center;
+  width: 232px;
+  height: 232px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 44%, #f6f7fa 0%, #eef0f5 58%, #e4e7ee 100%);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.55),
+    0 24px 60px -30px rgba(0, 0, 0, 0.85),
+    inset 0 -8px 24px rgba(190, 197, 214, 0.35);
+}
+.mute-browser-plate img {
+  width: 176px;
+  height: 176px;
+  object-fit: contain;
+  display: block;
+}
+
+/* the card: dark blue glass, green border, green glow, stuck under the plate */
+.mute-browser-card {
+  width: 232px;
+  margin-top: 12px;
+  padding: 16px 16px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 16px;
+  background: rgba(246, 247, 250, 0.9);
+  backdrop-filter: blur(18px) saturate(130%);
+  box-shadow:
+    0 0 20px rgba(var(--hue-rgb), 0.18),
+    0 12px 44px -14px rgba(var(--hue-rgb), 0.22),
+    0 0 64px -22px rgba(var(--hue-rgb), 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+.mute-browser-card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #141a2e;
+}
+.mute-browser-card-note {
+  margin: 2px 0 14px;
+  font-size: 12.5px;
+  color: #6b7280;
+}
+.mute-browser-steps {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mute-browser-steps li {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.25;
+  color: #4b5563;
+}
+.mute-browser-step-mark {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border: 1px solid #c3c9d8;
+  border-radius: 50%;
+  background: transparent;
+  color: #06170d;
+}
+.mute-browser-steps li[data-state='done'] .mute-browser-step-mark {
+  border-color: transparent;
+  background: var(--mute-done);
+  box-shadow: 0 0 10px rgba(76, 184, 106, 0.5);
+}
+.mute-browser-steps li[data-state='done'] {
+  color: #4b5563;
+}
+.mute-browser-steps li[data-state='current'] {
+  color: #0f172a;
+  font-weight: 600;
+}
+.mute-browser-steps li[data-state='current'] .mute-browser-step-mark {
+  border-color: rgba(var(--hue-rgb), 0.9);
+  box-shadow: 0 0 0 2px rgba(var(--hue-rgb), 0.22);
+  background: radial-gradient(circle at 50% 50%, rgba(var(--hue-rgb), 1) 0 2.5px, transparent 3px);
+}
+
+/* the window: the page, wrapped in the green smoky frame. The glow is light on
+   purpose: a thin green edge, a soft inner wash, and two slow halos behind it
+   that breathe instead of pulsing. */
+.mute-browser-window {
+  position: relative;
+  min-width: 0;
+}
+.mute-browser-window::before,
+.mute-browser-window::after {
+  content: '';
+  position: absolute;
+  inset: -10px -8px;
+  border-radius: 32px;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(60% 58% at 50% 44%, rgba(var(--hue-rgb), 0.24), transparent 74%);
+  filter: blur(30px);
+  opacity: 0.32;
+  animation: mute-frame-breath 9s ease-in-out infinite alternate;
+}
+.mute-browser-window::after {
+  inset: -4px -2px;
+  background: radial-gradient(70% 70% at 50% 50%, rgba(var(--hue-rgb), 0.15), transparent 74%);
+  filter: blur(16px);
+  animation-duration: 5.5s;
+}
+@keyframes mute-frame-breath {
+  from {
+    opacity: 0.18;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0.52;
+    transform: scale(1.03);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mute-browser-window::before,
+  .mute-browser-window::after {
+    animation: none;
+    opacity: 0.3;
+  }
+}
+.mute-browser-frame {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 620px;
+  padding: 12px;
+  border: 1px solid rgba(var(--hue-rgb), 0.5);
+  border-radius: 24px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(var(--hue-rgb), 0.18), transparent 62%),
+    radial-gradient(120% 90% at 50% 100%, rgba(var(--hue-rgb), 0.12), transparent 66%),
+    linear-gradient(180deg, rgba(18, 22, 30, 0.55), rgba(8, 10, 14, 0.62));
+  backdrop-filter: blur(20px) saturate(135%);
+  box-shadow:
+    inset 0 0 64px rgba(var(--hue-rgb), 0.2),
+    inset 0 0 0 2px rgba(var(--hue-rgb), 0.45),
+    0 0 72px -10px rgba(var(--hue-rgb), 0.16);
+}
+.mute-browser-chrome {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(8, 14, 12, 0.55);
+  color: rgba(232, 240, 236, 0.6);
+  font-size: 12px;
+}
+.mute-browser-chat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #eef3f0;
+  font-size: 12px;
+  cursor: pointer;
+}
+.mute-browser-address {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: rgba(232, 240, 236, 0.75);
+}
+.mute-browser-count {
+  flex: 0 0 auto;
+  color: rgba(232, 240, 236, 0.5);
+}
+.mute-browser-frame > section {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  overflow: hidden;
+}
+/* the empty state fills the window instead of sitting in a corner of it */
+.mute-browser-frame > section > .browser-control {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.mute-browser-frame .screen-empty {
+  flex: 1 1 auto;
+}
+.mute-browser-controls {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 10px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  background: rgba(8, 14, 12, 0.6);
+  font-size: 12.5px;
+  color: var(--mute-text-secondary);
+}
+.mute-browser-controls-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #9aa3b8;
+  box-shadow: 0 0 8px rgba(154, 163, 184, 0.5);
+}
+/* handing the controls back is the affirmative state, the same green as a step
+   that is done and a toggle that is on; the task's hue stays on the frame */
+.mute-browser-handback {
+  margin-left: auto;
+  padding: 7px 16px;
+  border: 1px solid rgba(76, 184, 106, 0.55);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #4cb86a, #3ea75b);
+  box-shadow:
+    0 0 0 1px rgba(76, 184, 106, 0.3),
+    0 10px 24px -14px rgba(76, 184, 106, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  color: #0b0f14;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mute-browser-handback:hover {
+  filter: brightness(1.08);
+}
+
+/* the other open pages, two columns, numbered, the working one marked live */
+/* the previews sit in one panel of the window's own chrome, not floating on the
+   ground: a small header line with the count, then the two columns inside it */
+.mute-browser-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 20px;
+  background: rgba(22, 19, 31, 0.74);
+}
+.mute-browser-pages-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 3px 4px 0;
+  font-size: 12px;
+  color: var(--mute-text-secondary);
+}
+.mute-browser-pages-count {
+  font-size: 11.5px;
+  color: var(--mute-text-hint);
+}
+.mute-browser-pages-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-content: start;
+}
+/* an odd last tile takes the width of the box instead of leaving an orphan */
+.mute-browser-pages-grid > .mute-browser-page:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.mute-browser-pages-empty {
+  margin: 0;
+  padding: 14px;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  font-size: 12.5px;
+  color: rgba(232, 236, 243, 0.45);
+}
+.mute-browser-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 7px;
+  aspect-ratio: 16 / 10;
+  padding: 8px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025));
+  overflow: hidden;
+}
+.mute-browser-page[data-working='true'] {
+  border-color: rgba(var(--hue-rgb), 0.5);
+  box-shadow: 0 0 18px -4px rgba(var(--hue-rgb), 0.45);
+}
+.mute-browser-page[data-live='true'] {
+  border-color: rgba(var(--hue-rgb), 0.6);
+  box-shadow: 0 0 18px -4px rgba(var(--hue-rgb), 0.5);
+}
+.mute-browser-page-shot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+  opacity: 0.9;
+}
+.mute-browser-page[data-preview='true'] .mute-browser-page-head {
+  position: relative;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: rgba(6, 10, 16, 0.66);
+  color: #eef2f7;
+}
+.mute-browser-page[data-preview='true'] .mute-browser-page-badge {
+  position: relative;
+}
+.mute-browser-page-head {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  color: var(--mute-text-hint);
+}
+.mute-browser-page-badge {
+  align-self: flex-start;
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 15px;
+  font-weight: 700;
+  color: #f2f5fa;
+}
+.mute-browser-page-live {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(var(--hue-rgb), 0.18);
+  color: rgb(var(--hue-rgb));
+  white-space: nowrap;
+  font-size: 10px;
+  letter-spacing: 0.02em;
 }
