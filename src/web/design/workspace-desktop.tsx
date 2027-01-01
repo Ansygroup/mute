@@ -472,22 +472,37 @@ export function WorkspaceDesktop({
   };
 
   /* A window is the size of its work: once it is drawn, its height is its own
-     content, so no window ends in emptiness and none clips what it carries. */
+     content, so no window ends in emptiness and none clips what it carries. The
+     height is lifted before it is measured, because a box that already has a
+     height reports that height back and nothing about what is inside it. */
   useEffect(() => {
     if (!open) return;
-    const frame = window.setTimeout(() => {
+    let frame = 0;
+    const passes = [0, 120, 420];
+    const fit = () => {
       apply((current) => {
         const fitted: Layout = {};
         for (const [id, node] of Object.entries(shells.current)) {
           const place = current[id];
           if (!node || !place || place.max) continue;
-          const wanted = Math.min(560, Math.max(120, Math.round(node.scrollHeight)));
+          const held = node.style.height;
+          node.style.height = 'auto';
+          const content = node.offsetHeight;
+          node.style.height = held;
+          const wanted = Math.min(620, Math.max(96, Math.round(content)));
           if (Math.abs(wanted - place.h) > 6) fitted[id] = { ...place, h: wanted };
         }
         return Object.keys(fitted).length ? { ...current, ...fitted } : current;
       });
-    });
-    return () => window.clearTimeout(frame);
+    };
+    const timers = passes.map((delay) => window.setTimeout(fit, delay));
+    const onResize = () => fit();
+    window.addEventListener('resize', onResize);
+    return () => {
+      for (const timer of timers) window.clearTimeout(timer);
+      window.removeEventListener('resize', onResize);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
   });
 
   const toggleMax = (id: string) =>

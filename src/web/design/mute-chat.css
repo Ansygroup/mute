@@ -253,7 +253,10 @@ body:has(.chat-page) .room-ground {
   /* The header is the banner: a rounded panel inset in the window, the artwork
      clipped to its radius, the disc centred on it and the pill under the disc. */
   margin: 8px 8px 0;
-  min-height: 196px;
+  /* One number decides how much of the window the banner takes. It is white on
+     white with the artwork on it, so height is what keeps it from taking the
+     first glance away from the panel that wants an answer. */
+  min-height: var(--mute-banner-height, 126px);
   border-radius: 26px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
   background-color: #fff;
@@ -866,11 +869,18 @@ body:has(.chat-page)::after {
    blue button on the floor. */
 .chat-page .model-setup {
   display: grid;
-  justify-items: center;
+  justify-items: start;
   gap: 0;
-  width: min(560px, calc(100% - 48px));
-  margin: 0 auto;
-  padding: 34px 38px 30px;
+  /* Every other card on this screen is left-aligned, anchored at the top of the
+     column and exactly as tall as what it carries. This one was a centred slab
+     with a dead band under its button because the old welcome surface held a
+     46vh floor; that floor is gone. */
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  padding: 22px 22px 20px;
   border: 1px solid rgba(255, 255, 255, 0.13);
   border-radius: 24px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.028));
@@ -878,28 +888,18 @@ body:has(.chat-page)::after {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
     0 40px 80px -50px rgba(0, 0, 0, 0.95);
-  text-align: center;
+  text-align: left;
 }
-.chat-page .model-setup > svg {
-  display: none;
-}
+.chat-page .model-setup > svg,
 .chat-page .model-setup::before {
-  content: '';
-  width: 84px;
-  height: 84px;
-  margin-bottom: 18px;
-  border-radius: 50%;
-  background:
-    url('/mute/plush.png') center / 76% no-repeat,
-    radial-gradient(circle at 50% 42%, #ffffff 0%, #f1f2f6 64%, #e2e4ec 100%);
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.5),
-    0 0 34px rgba(255, 255, 255, 0.18),
-    0 18px 40px -22px rgba(0, 0, 0, 0.9),
-    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  /* The disc that used to sit over this card belonged to the old centred welcome
+     surface. The card starts with its own sentence now, like every other card on
+     the screen. */
+  display: none;
 }
 .chat-page .model-setup h2 {
   margin: 0;
+  text-align: left;
   font-size: 27px;
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -909,7 +909,7 @@ body:has(.chat-page)::after {
 }
 .chat-page .model-setup .welcome-note {
   margin: 10px 0 0;
-  max-width: 42ch;
+  max-width: 46ch;
   font-size: 14px;
   line-height: 1.6;
   color: rgba(232, 236, 243, 0.62);
@@ -920,7 +920,7 @@ body:has(.chat-page)::after {
 .chat-page .model-setup-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 10px;
   margin-top: 22px;
 }
