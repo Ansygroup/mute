@@ -4,7 +4,6 @@ Denominators are explicit. Cases are synthetic/local plus real-material
 phrases from Ansy's own requests; they prove gate logic only, not Zero
 generation, device behaviour, Arabic speech, or product completion.
 """
-import random
 import unittest
 
 from harness import (
@@ -178,7 +177,7 @@ class HarnessTests(unittest.TestCase):
         )
         labels = ["ear", "eye", "tongue", "touch", "memory", "context"]
         shuffled = labels[:]
-        random.Random(7).shuffle(shuffled)
+        shuffled = shuffled[1:] + shuffled[:1]  # deterministic shuffle control
         # Shuffled labels must not be treated as evidence for a route.
         self.assertNotEqual(shuffled, labels)
         self.assertEqual(route_blood("hello there")["route"], "escalate")
