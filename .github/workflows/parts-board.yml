@@ -123,7 +123,14 @@ jobs:
           # Three separate sites, so the work has parts that do not need each other. A prompt with one
           # target gives the model nothing to split, and the frame this job exists to take would show
           # a single agent doing a single thing.
-          FIRST_RUN_PROMPT: 'Check the current front-page headline of bbc.com, cnn.com and reuters.com at the same time, then tell me the three headlines and where each came from.'
+          #
+          # The output is three files, not a sentence, because a sentence is what the free road
+          # answered last time: run 53101370249 sent "tell me the three headlines" and got back
+          # "Done." - five characters, no attempt, nothing to measure. Three files that have to exist
+          # and hold something make a one-word answer visibly wrong rather than technically complete,
+          # and each file is its own part, so a split is visible in the artifacts as well as in the
+          # board.
+          FIRST_RUN_PROMPT: 'Write three files at the same time: bbc.txt holding the current front-page headline from bbc.com, cnn.txt holding the one from cnn.com, and reuters.txt holding the one from reuters.com. Then list the three file names and the headline each one holds.'
           # The task list, where an open task shows its own activity: the parts, the agent on each one
           # and that agent's line. This is the surface the split has to be legible in.
           FIRST_RUN_PAGES: '/tasks'
