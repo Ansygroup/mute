@@ -80,3 +80,58 @@ test('raising the ceiling is its own, deliberately named action', async () => {
   );
   assert.equal(total, 2);
 });
+
+test('a shape drawn by a pseudo-element is not a rule between rows', async () => {
+  // The arrow of a hint is two borders on a rotated ::before. It reads as a hairline and it is not
+  // one: counting it asks someone to delete the arrow, so the scan tells the two apart and this is
+  // the fixture that shows it does - the arrow is free, the row separator beside it is not.
+  await write(
+    '.hint::before {\n  border-left: 1px solid var(--border);\n  border-top: 1px solid var(--border);\n}\n' +
+      hairline('row'),
+  );
+  const first = await ratchet('--write');
+  assert.equal(first.code, 0);
+  const written = JSON.parse(await readFile(baseline, 'utf8'));
+  const total = Object.values<Record<string, number>>(written).reduce(
+    (sum, rules) => sum + Object.values(rules).reduce((inner, count) => inner + count, 0),
+    0,
+  );
+  assert.equal(total, 1, 'the arrow counted as a surface, so the ceiling is one too high');
+  assert.match(first.stdout, /1 old-design surface/);
+});
+
+test('a field edge and a palette token are not surfaces', async () => {
+  // A search box's underline is the shape of the box; a `--warning:` line is the definition of what
+  // amber means, not a use of it. Neither is the previous design, and sweeping either leaves a field
+  // with no bottom or a palette that no longer says what its colours are.
+  await write(
+    '.palette input {\n  border-bottom: 1px solid var(--border);\n}\n' +
+      ':root {\n  --warning: #c2410c;\n}\n' +
+      hairline('row'),
+  );
+  const first = await ratchet('--write');
+  assert.equal(first.code, 0);
+  const written = JSON.parse(await readFile(baseline, 'utf8'));
+  const total = Object.values<Record<string, number>>(written).reduce(
+    (sum, rules) => sum + Object.values(rules).reduce((inner, count) => inner + count, 0),
+    0,
+  );
+  assert.equal(total, 1, 'a field edge or a token was counted as a surface');
+});
+
+test('a region that paints its own background keeps its edge', async () => {
+  // A border on something that also paints its own fill is the surface's glass edge, which is the
+  // current language; a border on a row with no fill is the previous one. The fixture holds both.
+  await write(
+    '.diagram {\n  background: var(--surface-subtle);\n  border-bottom: 1px solid var(--border);\n}\n' +
+      hairline('row'),
+  );
+  const first = await ratchet('--write');
+  assert.equal(first.code, 0);
+  const written = JSON.parse(await readFile(baseline, 'utf8'));
+  const total = Object.values<Record<string, number>>(written).reduce(
+    (sum, rules) => sum + Object.values(rules).reduce((inner, count) => inner + count, 0),
+    0,
+  );
+  assert.equal(total, 1, 'a painted surface edge counted as a rule between rows');
+});

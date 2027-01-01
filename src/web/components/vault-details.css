@@ -195,7 +195,7 @@
   display: grid;
 }
 .vault-inset:not(.vault-edit-form, .vault-add-form) > * + * {
-  border-top: 1px solid var(--border);
+  margin-top: 10px;
 }
 .vault-add-heading .vault-hero-icon {
   grid-row: 1;

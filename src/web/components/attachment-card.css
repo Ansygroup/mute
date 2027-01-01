@@ -427,7 +427,7 @@
 }
 
 .shared-contact + .shared-contact {
-  border-top: 1px solid var(--border);
+  margin-top: 8px;
 }
 
 .shared-contact-avatar {

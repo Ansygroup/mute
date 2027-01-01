@@ -41,6 +41,18 @@ const SIDE = /border-(?:top|bottom):/;
 /* A horizontal rule is a rule by meaning - a person wrote <hr> - and a border on one side of a
    region is a boundary, not a row separator. Neither is the previous design, so neither counts. */
 const IS_RULE_BY_MEANING = /\bhr\b/;
+/* A pseudo-element draws a shape, not a row: the arrow of a hint is two borders rotated 45deg,
+   and reading it as a rule between rows would delete the arrow. It is a surface edge at most. */
+const SHAPE = /::?(?:before|after)\b/;
+/* A region that paints its own background is a surface, and its border is that surface's edge -
+   the current language's glass - not a rule between two rows inside it. */
+const PAINTED = /background(?:-color)?\s*:/;
+/* A field draws its own edge. The underline of a search box is the shape of the box, not a rule
+   between two rows, and sweeping it leaves a field with no bottom. */
+const FIELD = /\b(?:input|textarea|select)\b/;
+/* A custom property is the palette, not a surface: `--warning: ...` defines what amber means and
+   using it is what the scan is for. */
+const TOKEN = /^\s*--[\w-]+\s*:/;
 /* An outlined pill: a fully round corner on a rule that also draws a border. */
 const PILL = /border-radius\s*:\s*(?:999|9999)px/;
 const BORDER = /border\s*:\s*(?:1px|0?\.5px|1\.5px)\s+solid/;
@@ -76,7 +88,12 @@ function scan() {
           file,
           line: index + 1,
           kind:
-            SIDE.test(line) && !IS_RULE_BY_MEANING.test(rule) && !IS_RULE_BY_MEANING.test(line)
+            SIDE.test(line) &&
+            !SHAPE.test(rule) &&
+            !FIELD.test(rule) &&
+            !(PAINTED.test(body.join(' ')) || PAINTED.test(line)) &&
+            !IS_RULE_BY_MEANING.test(rule) &&
+            !IS_RULE_BY_MEANING.test(line)
               ? 'divider'
               : 'surface-edge',
           text: line,
@@ -86,7 +103,7 @@ function scan() {
          on; outside it, a pill drawn by its outline is the previous generation. */
       if (PILL.test(line) && !inDesignLayer && (BORDER.test(line) || BORDER.test(body.join(' '))))
         found.push({ file, line: index + 1, kind: 'outlined-pill', text: line, rule });
-      if (WARM.test(line) && !inDesignLayer)
+      if (WARM.test(line) && !inDesignLayer && !TOKEN.test(line))
         found.push({ file, line: index + 1, kind: 'warm-value', text: line, rule });
     }
   }
@@ -175,7 +192,8 @@ if (process.argv.includes('--inventory')) {
     'anywhere else as the previous generation.',
     '',
   );
-  writeFileSync('docs/old-design-inventory.md', `${lines.join('\n')}\n`);
+  /* Prettier's markdown rule: no blank line at the end of the file. */
+  writeFileSync('docs/old-design-inventory.md', `${lines.join('\n').replace(/\n+$/, '')}\n`);
   console.log(`Wrote docs/old-design-inventory.md: ${found.length} surfaces.`);
   process.exit(0);
 }

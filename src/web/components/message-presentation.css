@@ -109,7 +109,6 @@
   flex: 0 0 auto;
 }
 .presentation-sources {
-  border-top: 1px solid var(--border);
   padding: 4px 16px;
   color: var(--muted-foreground);
   font-size: 12px;

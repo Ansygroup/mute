@@ -205,7 +205,6 @@
 }
 .voice-connect-option {
   padding: 20px 0;
-  border-bottom: 1px solid var(--border);
 }
 .voice-provider-connection .voice-connect-option {
   border-bottom: 0;
