@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  decodeThreads,
   decodeTokensPerSecond,
   modelDownloadBytes,
   modelDownloadDeadlineMs,
@@ -83,6 +84,24 @@ test('a damaged model is named as damaged, not as a connection the person got wr
     modelFailureMessage({ code: 'MODULE_NOT_FOUND', damaged: true }),
     'On-device transcription is not included in this build.',
   );
+});
+
+test('the decoder uses the machine it is on, without taking every core', () => {
+  // One core keeps one: the decoder may not starve the loop that has to hear the next word.
+  assert.equal(decodeThreads(1), 1);
+  assert.equal(decodeThreads(2), 1);
+  assert.equal(decodeThreads(3), 2);
+  // A four-core laptop gives three and keeps one for the loop.
+  assert.equal(decodeThreads(4), 3);
+  // Past four threads CPU inference stops paying, so the cap holds however large the machine.
+  assert.equal(decodeThreads(8), 4);
+  assert.equal(decodeThreads(64), 4);
+  // An override wins over both rules, and is still never zero or fractional.
+  assert.equal(decodeThreads(64, 2), 2);
+  assert.equal(decodeThreads(1, 6), 6);
+  assert.equal(decodeThreads(8, 0), 1);
+  assert.equal(decodeThreads(8, 2.7), 2);
+  assert.equal(decodeThreads(8, Number.NaN), 4);
 });
 
 test('a short turn is not cut off by the decoder token budget', () => {
