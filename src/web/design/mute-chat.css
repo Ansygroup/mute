@@ -12,6 +12,10 @@
   --mute-text-secondary: #c9c3dc;
   --mute-text-hint: #a3b1c6;
   --mute-done: #4cb86a;
+  /* the two shades the done green needs to read as a lit surface: the top of its
+     gradient and the bottom of the one that goes past the base */
+  --mute-done-lift: #58c878;
+  --mute-done-deep: #3ea75b;
   --mute-failed: #e8605b;
   --mute-idle: #757a87;
   --mute-needs-you: #e9e7f0;
@@ -179,11 +183,11 @@
   background: #1e2530;
 }
 .chat-page .composer-resting-bar .composer-send {
-  background: #4cb86a;
+  background: var(--mute-done);
   color: #06240f;
 }
 .chat-page .composer-resting-bar .composer-send:hover {
-  background: #58c878;
+  background: var(--mute-done-lift);
 }
 .chat-page .composer-resting-field {
   display: flex;
@@ -988,7 +992,7 @@ body:has(.chat-page)::after {
 .chat-page .composer-resting-bar .composer-send,
 .chat-page .composer-resting-bar .composer-send:hover {
   border-color: transparent;
-  background: linear-gradient(180deg, #58c878, #4cb86a);
+  background: linear-gradient(180deg, var(--mute-done-lift), var(--mute-done));
   box-shadow:
     0 0 0 1px rgba(76, 184, 106, 0.45),
     0 0 20px rgba(76, 184, 106, 0.45),
@@ -1359,7 +1363,7 @@ body:has(.chat-page)::after {
   padding: 7px 16px;
   border: 1px solid rgba(76, 184, 106, 0.55);
   border-radius: 999px;
-  background: linear-gradient(180deg, #4cb86a, #3ea75b);
+  background: linear-gradient(180deg, var(--mute-done), var(--mute-done-deep));
   box-shadow:
     0 0 0 1px rgba(76, 184, 106, 0.3),
     0 10px 24px -14px rgba(76, 184, 106, 0.9),
@@ -1533,7 +1537,7 @@ body:has(.chat-page) .room-ground {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #4cb86a;
+  background: var(--mute-done);
 }
 .chat-page .mute-head-word,
 .chat-page .mute-presence {
