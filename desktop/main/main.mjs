@@ -30,6 +30,7 @@ import {
 } from './startup-gate.mjs';
 import { spawn } from 'node:child_process';
 import { gapShapeSentence, watchEventLoop } from './event-loop-watch.mjs';
+import { runPrepareImage } from './prepare-runner.mjs';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import {
@@ -607,6 +608,31 @@ const lifecycle = createDesktopLifecycle({
       const prepared = await prepareRuntime({
         dataRoot: profileRoot,
         resourcesPath: engineRoot,
+        /*
+         * The 3 GB gunzip runs in a child process, forked from here rather than from the engine.
+         *
+         * `utilityProcess` exists only in the main process, and the thread that has to be freed is
+         * main's - it was 22,752 ms of file opens inside a 23.0 s gap where the window could not
+         * repaint. Forking from the engine would move the work into the process that answers
+         * `/api/desktop/status`, and its silence is what turned a poll into a 177-second false
+         * failure. The work leaves the thread that draws, and it does not land on the one that
+         * answers.
+         */
+        prepareImageFile: (job) =>
+          runPrepareImage({
+            job,
+            fork: (args) => {
+              const child = utilityProcess.fork(
+                join(desktopRoot, 'main', 'prepare-image.mjs'),
+                [],
+                {
+                  serviceName: 'Mute image preparation',
+                },
+              );
+              child.postMessage(args);
+              return child;
+            },
+          }),
         preserveRuntimeCache: testInstall,
         computerDirectory: await settings.computerDirectory(),
         resolveDownloadUrl: updateSource?.runtimeDownloadUrl,
