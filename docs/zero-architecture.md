@@ -48,7 +48,7 @@ _arithmetic_ is neither.**
 | 5   | diacritiser       | arbtok with `lect='ar-EG'` behind `align_guard`  | not measured here | 1 ms per sentence _(reported)_                                            | built, and it needs no training run - see below                                                |
 | 6   | judge             | four hashed-perceptron heads                     | 176 KB            | 57 us mean, 83 us p95 _(measured)_; 53 us over the ear _(reported)_       | built, and closed at its honest limit                                                          |
 | 7   | writer            | Qwen3.5-2B, Q4_K_M                               | 1280.8 MB         | 0.9-2.5 s to first token on a laptop CPU _(arithmetic)_                   | **not built, and the only part that is not** - the corpus and the adapter need one rented hour |
-| 8   | tools and actions | the existing Mute 46-tool registry               | code              | 0-50 ms in process                                                        | built, and deliberately a pointer rather than a ninth design                                   |
+| 8   | tools and actions | the existing Mute tool registry                  | code              | 0-50 ms in process                                                        | built, and deliberately a pointer rather than a ninth design                                   |
 
 Two of these are worth more than their size suggests, and neither was the expectation when the night
 started: the diacritiser, which turns out shippable with no training at all, and the judge, which
@@ -459,12 +459,14 @@ A thing that cannot invent, because it does not generate.
 The existing `LocalTools`, `Instant` and `ZeroDirect.plan` are this part. Their value is not that they
 are fast; it is that a template either matches or does not, and a miss climbs instead of guessing.
 
-**Part 8 is a pointer, and that is a decision rather than an omission.** There is a working 46-tool
-registry in Mute already, and this architecture does not design a second one. Two registries for one
-job would be two sources of truth for what the assistant can do, and the failure that follows is the
-one this whole document is organised against: a list that is right in one place and stale in the other,
-with nothing to say which one the phone read. A reader who asks why part eight has no design of its own
-should read that as the design: **the tools stay where they are, and Zero calls them.**
+**Part 8 is a pointer, and that is a decision rather than an omission.** There is a working tool
+registry in Mute already - 25 tools in `toolDefinitions` and 27 actions behind `memory` and `mute`,
+counted in `src/runtime/tools.ts` at `f37b2755` - and this architecture does not design a second
+one. Two registries for one job would be two sources of truth for what the assistant can do, and the
+failure that follows is the one this whole document is organised against: a list that is right in
+one place and stale in the other, with nothing to say which one the phone read. A reader who asks
+why part eight has no design of its own should read that as the design: **the tools stay where they
+are, and Zero calls them.**
 
 ## One real turn, end to end
 

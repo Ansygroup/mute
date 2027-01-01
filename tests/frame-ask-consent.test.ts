@@ -79,7 +79,7 @@ function hearing(): Pick<Hear, 'status' | 'input' | 'prepare'> {
     input: async () => ({ state: 'ready' as const }),
     // A build that can hear and has nothing to fetch: the engine answers at once that no
     // download started, which is what takes the bar down rather than leaving it claiming a wait.
-    prepare: async () => false,
+    prepare: async () => ({ state: 'idle' as const }),
   };
 }
 

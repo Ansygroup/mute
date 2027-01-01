@@ -3224,6 +3224,41 @@ test('an offline retry uses the installed cache if another caller already consum
   }
 });
 
+test('an interrupted runtime download keeps its partial, so the next attempt can resume from it', async (t) => {
+  const interrupted = await fixture(t);
+  interrupted.release.url = 'https://runtime.example.invalid/fixture.tar.gz';
+  await writeFile(
+    join(interrupted.resourcesPath, 'runtime-release.json'),
+    JSON.stringify(interrupted.release),
+  );
+  const bytes = await readFile(interrupted.archivePath);
+  const half = Math.floor(bytes.length / 2);
+  let sent = 0;
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async () =>
+      new Response(
+        new ReadableStream({
+          pull(inner) {
+            // The first half reaches the consumer, then the connection drops: a resume has something
+            // to resume from, which is the whole difference between this case and a rejected one.
+            if (!sent) {
+              sent = 1;
+              inner.enqueue(bytes.subarray(0, half));
+              return;
+            }
+            inner.error(new Error('The connection dropped.'));
+          },
+        }),
+      ),
+  );
+  await assert.rejects(ensureRuntimeAssets(interrupted));
+  const kept = (await readdir(interrupted.cacheRoot)).filter((name) => name.endsWith('.download'));
+  assert.equal(kept.length, 1, 'the partial is kept, because a resume can use it');
+  assert.ok((await stat(join(interrupted.cacheRoot, kept[0]))).size > 0);
+});
+
 test('runtime download rejects corrupt bytes, cleans its download and allows a verified retry', async (t) => {
   const options = await fixture(t);
   options.release.url = 'https://runtime.example.invalid/fixture.tar.gz';

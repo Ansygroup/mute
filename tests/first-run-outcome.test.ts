@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-// @ts-expect-error plain .mjs with no declarations
 import * as outcome from '../scripts/lib/first-run-outcome.mjs';
 
 /*
@@ -30,17 +29,68 @@ test('a block is read from the app’s own line, with its phase and its length',
   ]);
 });
 
+/*
+ * The walk's own record of what it pressed, in the two shapes that decide the naming. A walk that
+ * stopped on the step it pressed leaves that press outstanding; one that pressed its way onward and
+ * stopped later did not, and no gap can be blamed on a press that already moved the screen.
+ */
+const PRESS_STILL_OUTSTANDING = {
+  reached: false,
+  steps: ['welcome', 'brain'],
+  presses: [{ label: 'Continue', step: 'brain' }],
+};
+const PRESSED_PAST = {
+  reached: false,
+  steps: ['welcome', 'brain', 'composer', 'voice'],
+  presses: [{ label: 'Continue', step: 'brain' }],
+};
+
 test('a block at runtime=ready is not folded into a block while the runtime prepares', () => {
-  const ready = outcome.classify({ record: READY_BLOCK, walk: { reached: false } });
+  const ready = outcome.classify({ record: READY_BLOCK, walk: PRESS_STILL_OUTSTANDING });
   assert.equal(ready.stage, 'block');
   assert.equal(ready.facts.blockAfterReady, true);
   assert.match(ready.sentence, /blocked for 8\.9s at phase=ready/);
   assert.match(ready.sentence, /after the runtime was ready/);
 
-  const preparing = outcome.classify({ record: PREPARING_BLOCK, walk: { reached: false } });
+  const preparing = outcome.classify({ record: PREPARING_BLOCK, walk: PRESS_STILL_OUTSTANDING });
   assert.equal(preparing.stage, 'block');
   assert.equal(preparing.facts.blockAfterReady, false);
   assert.doesNotMatch(preparing.sentence, /after the runtime was ready/);
+});
+
+test('the block names the step it stopped on and the press it left outstanding', () => {
+  const named = outcome.classify({ record: READY_BLOCK, walk: PRESS_STILL_OUTSTANDING });
+  assert.equal(named.stage, 'block');
+  assert.equal(named.facts.stoppedStep, 'brain');
+  assert.equal(named.facts.pressOutstanding, true);
+  assert.match(named.sentence, /stopped on brain/);
+  assert.match(named.sentence, /"Continue"/);
+});
+
+test('a gap that fired after the walk pressed past it is not blamed on the press', () => {
+  /*
+   * The no-key voice failure: the walk pressed its way to the composer and stopped on the voice
+   * step, and the app's record carries a block from some other moment in the run. A sentence saying
+   * the press did not land files that as a block and closes the investigation on a defect that is
+   * still open - which is exactly what the 28.4s annotation did on 31 December.
+   */
+  const named = outcome.classify({ record: READY_BLOCK, walk: PRESSED_PAST });
+  assert.notEqual(named.stage, 'block', 'a gap after the press is not the name for this failure');
+  assert.equal(named.facts.pressOutstanding, false);
+  assert.match(named.sentence, /stopped on voice/, 'the step it did stop on is named');
+  assert.match(named.sentence, /blocked for 8\.9s at phase=ready/, 'the block is still named');
+  assert.match(named.sentence, /already pressed past that point/);
+  assert.match(named.sentence, /That block did not stop the press/);
+});
+
+test('a gap with no press before it claims no press', () => {
+  const named = outcome.classify({
+    record: READY_BLOCK,
+    walk: { reached: false, steps: ['welcome'] },
+  });
+  assert.notEqual(named.stage, 'block');
+  assert.match(named.sentence, /stopped on welcome/);
+  assert.match(named.sentence, /pressed nothing before it stopped/);
 });
 
 test('the free-tier connect is named as itself, and a block beside it is not dropped', () => {
@@ -141,7 +191,7 @@ test('a stage that fails twice is a fault, after exactly two attempts', async ()
   assert.equal(runs, 2, 'a bounded retry is two attempts and never three');
   assert.equal(result.status, 'failed');
   assert.deepEqual(
-    result.attempts.map((record: { message: string }) => record.message),
+    result.attempts.map((record) => record.message ?? ''),
     ['attempt 1 failed', 'attempt 2 failed'],
     'both failures are kept, so a fault and a flake are told apart by the record',
   );
@@ -171,11 +221,34 @@ test('the walk writes the outcome and exits with its code instead of a bare 1', 
   assert.match(walkSource, /-outcome\.json/, 'the outcome lands beside the evidence');
   assert.match(
     walkSource,
-    /process\.exitCode = code/,
-    'the failure exit code comes from the table',
+    /process\.exitCode = result\.exit/,
+    'the exit code is the outcome the walk recorded, not a bare 1',
   );
-  assert.match(walkSource, /process\.exitCode = FIRST_RUN_EXIT\.flaked/, 'a flake is not a green');
+  assert.match(walkSource, /exit: FIRST_RUN_EXIT\.flaked/, 'a flake is not a green');
   assert.match(walkSource, /OUTCOME: \$\{named\.stage\}/, 'the job log carries the sentence');
+});
+
+test('the outcome is reported after the app has quit, because the profile is flushed on the quit path', () => {
+  const quitAt = walkSource.indexOf('await quit()');
+  const reportAt = walkSource.indexOf('if (outcome) await reportOutcome(outcome)');
+  assert.ok(quitAt > 0, 'the walk still asks the app to quit');
+  assert.ok(
+    reportAt > quitAt,
+    'the OUTCOME line is written after the quit: read before it, a profile flushed on the quit path reads as missing',
+  );
+});
+
+test('a profile that failed is not reported as a profile that was taken', () => {
+  assert.match(
+    walkSource,
+    /\/Main thread profile over \\d\+s\\\.\//,
+    'only the ranked profile line counts as a profile',
+  );
+  assert.match(
+    walkSource,
+    /Main thread profile: the profiler could not be stopped/,
+    'the line that says the profiler failed is classified as missing, not as present',
+  );
 });
 
 test('the exit code is the result on every path, and a flake is visible in the check list', () => {
@@ -202,5 +275,27 @@ test('the exit code is the result on every path, and a flake is visible in the c
     workflow,
     /::error title=First run: \$\(\$record\.stage\)::/,
     'a fault names its stage in the check list too',
+  );
+});
+
+test('the stall phase turns voice input on before it waits for a download the engine refuses', () => {
+  const stall = walkSource.slice(walkSource.indexOf("if (phase === 'stall')"));
+  const settingsAt = stall.indexOf('/settings/voice');
+  // The regex the phase waits on, not the words in its own comment above.
+  const barAt = stall.indexOf('Getting the voice ready \\(\\d+%\\)');
+  assert.ok(settingsAt > 0, 'the phase goes to Settings, Voice and audio');
+  assert.ok(
+    settingsAt < barAt,
+    'the switch is turned on before the bar is waited on: while voice input is off the engine refuses to download at all',
+  );
+  assert.match(
+    stall,
+    /Voice input is off, so nothing was asked for/,
+    'a switch that could not be turned on is named as a skipped setup step, not as a broken bar',
+  );
+  assert.match(
+    stall,
+    /stall-gate\.json/,
+    'and which of the two it found is written to the artifact',
   );
 });

@@ -569,7 +569,28 @@ export async function openBrowser({
       const text = (document.body?.innerText ?? '').replace(/\\s+/g, ' ');
       const busy = shell?.getAttribute('aria-busy') === 'true';
       const preparing = /Preparing your workspace and browser|will prepare in the background|Starting Mute/i.test(text);
-      return { preparing: Boolean(busy || preparing), marker: busy ? 'setup shell busy' : preparing ? 'preparation copy' : '' };
+      /*
+       * The web app's own waiting screen, and the one 31 December sat on. After the last onboarding
+       * step the page posts its completion, and that call runs the local setup in the main process:
+       * it is the runtime import again, so it can take a minute or more. While it runs the page draws
+       * SetupProgress - a main element carrying .setup-progress whose status reads "Getting ready…" -
+       * and that is neither the setup shell nor any of the copy above, so the walk called it
+       * "nothing recognisable" after five seconds and reported that the onboarding root was gone. It
+       * is a preparation screen and has to be read as one: the preparation budget bounds it, not the
+       * unnamed budget. The status role and not the alert role, because the same component draws the
+       * failure, and a failure is not a screen to wait on.
+       */
+      const ready = document.querySelector('.setup-progress-status[role="status"]');
+      return {
+        preparing: Boolean(busy || preparing || ready),
+        marker: busy
+          ? 'setup shell busy'
+          : preparing
+            ? 'preparation copy'
+            : ready
+              ? 'getting ready screen'
+              : '',
+      };
     })()`).catch(() => ({ preparing: false, marker: '' }));
   }
 
@@ -658,6 +679,12 @@ export async function openBrowser({
     // cold runner. Eight is generous on purpose; the number to tune is this one, and a failure
     // that expires here says so by name.
     const preparationBudgetMs = 8 * 60_000;
+    // How long a page may show no step, no preparation screen and no composer before the walk
+    // calls it. Five seconds was the whole budget, so on 31 December a run whose app had moved off
+    // onboarding onto a "Getting ready" screen - no root to name, no composer yet - was reported as
+    // "could not reach chat" while the app was still preparing. A minute, and the failure names the
+    // state and the wait rather than only the fact.
+    const unnamedBudgetMs = 60_000;
     let preparationDeadline = 0;
     // How long the model step may offer only the skip before the walk takes it. Two minutes: the
     // free tier connects within the same window the runtime does, and a tier that has not appeared
@@ -721,11 +748,19 @@ export async function openBrowser({
           continue;
         }
         unnamedSince ||= Date.now();
-        if (Date.now() - unnamedSince > 5_000) {
+        const unnamedForMs = Date.now() - unnamedSince;
+        if (unnamedForMs > unnamedBudgetMs) {
           const page = await describePage();
-          note(`the onboarding root is gone; what is on the page: ${JSON.stringify(page)}`);
-          return { reached: false, steps, presses, attempts, frames, page };
+          note(
+            `no step, no preparation screen and no composer for ${(unnamedForMs / 1000).toFixed(0)} s; what is on the page: ${JSON.stringify(page)}`,
+          );
+          return { reached: false, steps, presses, attempts, frames, page, unnamedForMs };
         }
+        // The page is between two screens, not out of time, so this does not spend the walk's
+        // clock while it waits, and the loop still asks `until` on every pass: on the open phase
+        // the composer can appear on a page with no onboarding root at all, and a branch that
+        // waited without asking would miss it for a minute.
+        deadline += 250;
       }
       note('asking whether the page is where we want it');
       if (await until(step)) return { reached: true, steps, presses, attempts, frames };

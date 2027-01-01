@@ -38,16 +38,33 @@ export type HearInput = {
   progress?: number;
 };
 
+export type HearPrepare =
+  | { state: 'started' }
+  | { state: 'idle' }
+  | {
+      state: 'failed';
+      status?: number;
+      /** The reason, for a log or a test. */
+      message: string;
+      /** What the engine said, when it said something a person can act on. */
+      said?: string;
+    };
+
 export type Hear = {
   /** Whether this build can hear, once per read. */
   status(): Promise<HearStatus>;
   /** The recogniser's own state, so a download can start before the first hold. */
   input(): Promise<HearInput>;
   /**
-   * Asks for that download. True when the engine started preparing the recogniser, false when it
-   * answered that nothing needs preparing, which is a wait the bar must not report.
+   * Asks for that download. `started` when the engine began preparing the recogniser, `idle` when it
+   * answered that nothing needs preparing (a wait the bar must not report), and `failed` when the
+   * request did not reach the engine or the engine refused it.
+   *
+   * `failed` is not `idle`. This used to be a boolean that answered `true` for both a refusal and a
+   * rejection, so a prepare that never reached the engine left the bar claiming a download nobody had
+   * started, with nothing anywhere saying why.
    */
-  prepare(): Promise<boolean>;
+  prepare(): Promise<HearPrepare>;
   /** Opens a session and records until stop(). Each heard line arrives as it lands. */
   start(onLine: (text: string) => void): Promise<void>;
   /** Stops recording, waits for the last window to land, and closes the session. */
@@ -229,12 +246,33 @@ export function createHear(fetcher: typeof fetch = fetch): Hear {
       // it reads the progress on its own clock, and reads this answer only to learn whether a
       // download was started at all. True means it was; false means there is no wait to report.
       return post('/api/speech/prepare', { inputOnly: true })
-        .then(async (response) => {
-          if (!response.ok) return true;
+        .then(async (response): Promise<HearPrepare> => {
+          if (!response.ok) {
+            /*
+             * The engine's own sentence, when it has one, is the one to show. A refusal because voice
+             * input is off already says "Voice input is off. Turn it on in Settings, Voice and audio,
+             * then try again." - which a person can act on - and replacing it with "the voice could
+             * not be got ready" is the same disease as reporting the refusal as a started download,
+             * one level down.
+             */
+            const refusal = (await response.json().catch(() => null)) as { error?: unknown } | null;
+            const said = typeof refusal?.error === 'string' ? refusal.error.trim() : '';
+            return {
+              state: 'failed',
+              status: response.status,
+              message: said || `The voice prepare was refused with ${response.status}.`,
+              ...(said ? { said } : {}),
+            };
+          }
           const body = (await response.json().catch(() => null)) as { localInput?: unknown } | null;
-          return Boolean(body && 'localInput' in body);
+          return body && 'localInput' in body ? { state: 'started' } : { state: 'idle' };
         })
-        .catch(() => true);
+        .catch((error: unknown): HearPrepare => ({
+          state: 'failed',
+          message: `The voice prepare did not reach the engine: ${String(
+            (error as { message?: string } | null)?.message ?? error,
+          )}`,
+        }));
     },
 
     async start(onLine) {

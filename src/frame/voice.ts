@@ -70,6 +70,23 @@ export function voicePreparingLine(progress: number): string {
 export const voicePreparingUnreportedLine =
   'Getting the voice ready. This happens once, and the words you say before it is ready cannot be heard. The download has not said how far along it is.';
 
+/**
+ * How many times the bar re-asks for the voice, and how long it waits between asks.
+ *
+ * A prepare that failed used to be reported as a started download and never retried, so a single
+ * failed request at the moment the engine was still coming up left the model unfetched for the life
+ * of the window. Growing delays, not every poll: a prepare that fails and is re-sent on every render
+ * is a different bug from the one this fixes.
+ */
+export const voicePrepareAttempts = 3;
+export const voicePrepareRetryMs = [2_000, 10_000, 30_000] as const;
+
+/** The wait before the next ask, or null when the bar has asked as many times as it will. */
+export function voicePrepareRetryDelay(attempt: number): number | null {
+  if (!Number.isInteger(attempt) || attempt < 0) return voicePrepareRetryMs[0];
+  return voicePrepareRetryMs[attempt] ?? null;
+}
+
 /** How long one percentage may stand still before the bar says the download stopped. */
 export const voicePrepareStalledMs = 10_000;
 

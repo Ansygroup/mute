@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import ts from 'typescript';
 import { lstat, readFile, readdir, realpath } from 'node:fs/promises';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -87,6 +86,23 @@ export const browserEntries = [
 export const browserTools = ['agent-browser', 'esbuild'];
 
 export async function browserInputs(root = repository) {
+  /*
+   * TypeScript is imported here rather than at the top of the file, because this module is also
+   * imported for `runtimePlatform` alone - by `release-tools.mjs`, and through it by
+   * `scripts/first-run-voice.mjs` - in workflows that install the app rather than the repository and
+   * therefore have no node_modules. A top-level import made those workflows die in five seconds with
+   * "Cannot find package 'typescript'", which is a check that cannot run, and a check that cannot run
+   * is the shape we have spent this week killing. Only a caller that actually reads the source graph
+   * needs the parser, and every such caller builds the app and has the packages installed.
+   */
+  let ts;
+  try {
+    ts = (await import('typescript')).default;
+  } catch {
+    throw new Error(
+      'Reading the browser runtime inputs needs typescript, which this checkout does not have: run pnpm install first.',
+    );
+  }
   const sources = new Set();
   const packages = new Set(browserTools);
   const visit = async (path) => {
