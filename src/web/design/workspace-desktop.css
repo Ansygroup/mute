@@ -395,32 +395,11 @@
   inset: 0;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 8px 9px;
+  gap: 6px;
+  /* The number sits in the corner of the picture, so the page starts under it
+     instead of running behind it. */
+  padding: 26px 9px 8px;
   background: linear-gradient(180deg, #1b1828 0%, #141220 100%);
-}
-.mute-desk-sheet-bar {
-  height: 5px;
-  width: 42%;
-  border-radius: 3px;
-  background: rgba(200, 174, 255, 0.55);
-}
-.mute-desk-sheet-title {
-  font-size: 10.5px;
-  font-weight: 600;
-  color: #f0edf8;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.mute-desk-sheet-url {
-  font-size: 8.5px;
-  color: rgba(200, 174, 255, 0.8);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding-bottom: 3px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
 .mute-desk-sheet-line {
   height: 4px;
@@ -429,13 +408,6 @@
 }
 .mute-desk-sheet-line-short {
   width: 58%;
-}
-.mute-desk-sheet-path {
-  font-size: 8px;
-  color: rgba(255, 255, 255, 0.4);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .mute-desk-page-badge {
   position: absolute;
@@ -467,13 +439,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.mute-desk-page-live {
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #8fe0a4;
 }
 
 /* ---- the foot of a window --------------------------------------------- */

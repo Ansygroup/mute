@@ -303,9 +303,10 @@ function Pages({ pages, shot, cursor }: { pages: OpenPage[]; shot: string; curso
               {page.active && shot ? (
                 <img src={shot} alt="" draggable={false} />
               ) : (
+                /* No text in the stand-in: the page's name and address are
+                   written once, under the picture. A thumbnail that also
+                   carried them said every fact twice in two weights. */
                 <div className="mute-desk-sheet" aria-hidden="true">
-                  <span className="mute-desk-sheet-title">{pageName(page.url)}</span>
-                  <span className="mute-desk-sheet-url">{host}</span>
                   <span className="mute-desk-sheet-line" />
                   <span className="mute-desk-sheet-line mute-desk-sheet-line-short" />
                 </div>
@@ -321,7 +322,6 @@ function Pages({ pages, shot, cursor }: { pages: OpenPage[]; shot: string; curso
             </div>
             <p className="mute-desk-page-name">{pageName(page.url)}</p>
             <p className="mute-desk-page-host">{host}</p>
-            {page.active && <span className="mute-desk-page-live">live now</span>}
           </article>
         );
       })}
