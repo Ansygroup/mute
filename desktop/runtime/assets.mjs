@@ -782,7 +782,12 @@ export async function resumableDownload(
       }
     } catch (error) {
       interrupted = true;
-      Object.assign(error, { url, received });
+      /*
+       * The interruption has to travel on the error. When the transfer itself fails, `downloadAsset`
+       * throws and no handle ever reaches the caller, so the only thing that can tell a resumable
+       * failure from a terminal one is the error - and until this line it did not say.
+       */
+      Object.assign(error, { url, received, interrupted: () => interrupted });
       throw error;
     }
   }
@@ -982,15 +987,18 @@ export function downloadRuntime(release, options) {
       // The manifest's size decides the address, and every failure says which shape was tried: a
       // Run on 2026-12-20 failed the first-run download while both parts were published, and the
       // Log could not say whether the single address or the parts had been asked for.
-      const { stream } = await downloadAsset({ url, bytes: total }, partial, {
+      // The handle, not just the stream: `finish` below has to know whether this failure was an
+      // interruption that resume can use or a terminal one whose partial must go, and `onStatus`
+      // needs `start` to turn progress into seconds left.
+      download = await downloadAsset({ url, bytes: total }, partial, {
         fetch: options.fetch,
         signal: downloadSignal,
         save,
         onData: alive,
         onStatus,
       });
-      stream.once('end', () => clearTimeout(timer));
-      return stream;
+      download.stream.once('end', () => clearTimeout(timer));
+      return download.stream;
     },
     {
       message: setupMessage,
@@ -1005,7 +1013,11 @@ export function downloadRuntime(release, options) {
       },
       onBytes: alive,
       finish: async (error) => {
-        if (!error || (download && !download.interrupted())) await rm(partial, { force: true });
+        // A terminal failure removes what it wrote; an interrupted one keeps it, because the next
+        // attempt resumes from those bytes. The fact comes from the handle when there is one and
+        // from the error when the transfer failed before a handle existed.
+        const interrupted = download ? download.interrupted() : Boolean(error?.interrupted?.());
+        if (!error || !interrupted) await rm(partial, { force: true });
       },
       signal: downloadSignal,
       cacheRoot,
