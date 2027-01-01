@@ -31,6 +31,7 @@ import type { AccountTab } from '../components/account-menu';
 import { WorkspaceDesktop } from '../design/workspace-desktop';
 import { openTasks } from '../design/workspace-desktop-model';
 import { TraceDrawer } from '../components/trace-drawer';
+import { ModelLine } from '../components/model-line';
 import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
 import type {
   Activity,
@@ -2636,6 +2637,7 @@ export function Chat({
               )}
             </section>
           )}
+          <ModelLine />
           <div
             className="conversation-scroll"
             ref={scroll}

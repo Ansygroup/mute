@@ -37,6 +37,9 @@ Object.assign(globalThis, {
 });
 dom.window.Element.prototype.scrollIntoView = function () {};
 dom.window.Element.prototype.scrollTo = function () {};
+dom.window.Element.prototype.getClientRects = function () {
+  return [];
+};
 // The models read is where the server owns this fact, so the page reads it there; each case
 // sets the body it wants before rendering.
 // body it wants before rendering.
@@ -158,7 +161,22 @@ async function render(configuration, models = {}, messages = [failedReply], opti
       await new Promise((resolve) => setTimeout(resolve, 80));
     });
   }
+  const lineEl = document.querySelector('.model-line');
   const read = {
+    line: lineEl
+      ? {
+          phase: lineEl.getAttribute('data-phase'),
+          text: (lineEl.textContent || '').replace(/\s+/g, ' ').trim(),
+          buttons: lineEl.querySelectorAll('button').length,
+          alerts: lineEl.querySelectorAll('[role="alert"]').length,
+          // Where it is mounted, which is the thing that keeps the composer still: the line sits
+          // between the room's header and the conversation it scrolls, never inside the box.
+          anchored: Boolean(
+            lineEl.nextElementSibling?.classList.contains('conversation-scroll'),
+          ),
+          classes: lineEl.className,
+        }
+      : null,
     text: document.getElementById('root').textContent || '',
     cards: document.querySelectorAll('.model-failure-card').length,
     retry: Array.from(document.querySelectorAll('button')).some(
@@ -399,6 +417,115 @@ assert.doesNotMatch(
 );
 
 dom.window.close();
+// 12. The room's own line about the model, driven in the states the contract names. It is the
+// product speaking, so the state whose action is waiting carries no control at all - a button there
+// would do nothing - and no state is drawn as a failure banner. It sits above the composer, and its
+// own class list is the same in every state, so a line that appears cannot change the height of the
+// box under someone's hands.
+const lineDownloading = await render(
+  { llmReady: false, providerConfigured: false },
+  { localModel: { phase: 'downloading', message: 'Downloading 3 of 8 GB.' } },
+  [],
+);
+assert.ok(lineDownloading.line, 'a download in progress said nothing at the top of the room');
+assert.equal(lineDownloading.line.phase, 'downloading');
+assert.match(lineDownloading.line.text, /Zero is getting ready on this computer/);
+assert.equal(
+  lineDownloading.line.buttons,
+  0,
+  'a download in progress offered a control that would do nothing',
+);
+assert.equal(lineDownloading.line.alerts, 0, 'a normal download was drawn as a failure');
+assert.ok(lineDownloading.line.anchored, 'the line is not mounted above the conversation');
+
+const lineStarting = await render(
+  { llmReady: false, providerConfigured: false },
+  { localModel: { phase: 'starting' } },
+  [],
+);
+assert.ok(lineStarting.line, 'starting said nothing at the top of the room');
+assert.equal(lineStarting.line.phase, 'starting');
+assert.equal(lineStarting.line.buttons, 0, 'starting offered a control');
+assert.equal(lineStarting.line.alerts, 0, 'starting was drawn as a failure');
+assert.equal(
+  lineStarting.line.classes,
+  lineDownloading.line.classes,
+  'the line changes its own shape between states, so the composer moves under a hand',
+);
+
+const lineCannot = await render(
+  { llmReady: false, providerConfigured: false },
+  { localModel: { phase: 'cannot-run', message: 'Needs 16GB of memory, this computer has 8.' } },
+  [],
+);
+assert.ok(lineCannot.line, 'a computer that cannot run the model said nothing');
+assert.match(lineCannot.line.text, /Zero cannot run on this computer/);
+assert.equal(lineCannot.line.alerts, 0, 'the line was drawn as a failure banner');
+assert.ok(lineCannot.line.anchored, 'the line is not mounted above the conversation');
+
+// The one state whose action is waiting on a person: the line carries the action, and pressing it
+// opens the field in the line itself rather than sending anyone to another screen.
+const fieldHost = document.createElement('div');
+document.getElementById('root').append(fieldHost);
+globalThis.__models = {
+  localModel: { phase: 'cannot-run', message: 'Needs 16GB of memory, this computer has 8.' },
+};
+{
+  const root = createRoot(fieldHost);
+  await act(async () =>
+    root.render(
+      createElement(Chat, {
+        ownerId: 'synthetic-owner',
+        state: {
+          threadId: 'synthetic-thread',
+          messages: [],
+          turns: [],
+          activity: [],
+          tasks: [],
+          configuration: { llmReady: false, providerConfigured: false },
+          verificationRequests: [],
+        },
+        streams: {},
+        refresh: async () => {},
+        visible: true,
+      }),
+    ),
+  );
+  for (
+    let attempt = 0;
+    attempt < 100 && !fieldHost.querySelector('.model-line button');
+    attempt++
+  )
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  const line = fieldHost.querySelector('.model-line');
+  assert.ok(line, 'the line was gone in the state that needs an action');
+  const classes = line.className;
+  const action = line.querySelector('button');
+  assert.ok(action, 'the state that needs a key offered no way to add one');
+  assert.equal(action.textContent.trim(), 'A free key takes a minute');
+  await act(async () => {
+    action.click();
+    await new Promise((resolve) => setTimeout(resolve, 40));
+  });
+  assert.ok(
+    fieldHost.querySelector('.model-line-field input[aria-label="API key"]'),
+    'pressing the action opened no field',
+  );
+  assert.equal(
+    fieldHost.querySelector('.model-line').className,
+    classes,
+    'opening the field changed the line\'s own shape, so the composer moved',
+  );
+  await act(async () => root.unmount());
+}
+
+const lineReady = await render(
+  { llmReady: true, providerConfigured: false },
+  { localModel: { phase: 'ready' } },
+  [],
+);
+assert.equal(lineReady.line, null, 'a model that can answer still carried a line');
+
 `;
 
 test('the first screen with no model says what Mute is doing, not what the owner must do', async () => {

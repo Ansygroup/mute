@@ -1719,3 +1719,66 @@ html[data-surface='room'] .chat-page .conversation-scroll:has(.model-setup) {
 .chat-page .chat-window[data-dragging='true'] .mute-chat-grip-s {
   cursor: grabbing;
 }
+
+/* The room's line about the model. It is the product speaking: no red, no warning icon, and no
+   control on the state whose action is waiting. */
+.chat-page .model-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 12px 16px;
+  margin: 0 auto 12px;
+  max-width: 720px;
+  border-radius: 14px;
+  background: var(--mute-well);
+  color: var(--mute-text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.chat-page .model-line-text {
+  margin: 0;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.chat-page .model-line-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 100%;
+}
+.chat-page .model-line-field input,
+.chat-page .model-line-field select {
+  min-height: 36px;
+  flex: 1 1 160px;
+  min-width: 0;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--mute-text);
+  padding: 0 10px;
+  font-size: 14px;
+}
+/* The one action this line offers sits inside its sentence, so it reads as words that can be
+   pressed rather than a control bolted on: the room's own text colour, underlined. */
+.chat-page .model-line .button-ghost {
+  color: var(--mute-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 0;
+  min-height: 0;
+  height: auto;
+}
+/* The affirmative in the room is the done-green; a violet button is the theme's chrome showing
+   through, and it is not a meaning this product gives one. */
+.chat-page .model-line .button-primary {
+  background: linear-gradient(180deg, var(--mute-done-lift), var(--mute-done));
+  color: #06240f;
+}
+.chat-page .model-line-error {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--mute-text-secondary);
+  font-size: 13px;
+}
