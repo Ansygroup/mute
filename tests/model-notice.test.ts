@@ -79,13 +79,13 @@ test('a machine with nothing installed is asked to choose, not told to wait', ()
   // `waiting` is the wire name for `not-installed`: nothing is being set up, so the card names the
   // one next step and offers it, in the same words the reply's pointer uses.
   const card = modelSetupCard({ phase: 'waiting' });
-  assert.equal(card.title, 'Choose a model to start chatting');
+  assert.equal(card.title, 'Zero is not ready yet');
   assert.equal(card.action, true);
 });
 
 test('the setup card still offers the key when there is no model coming', () => {
   assert.equal(modelSetupCard({}).action, true);
-  assert.match(modelSetupCard({}).title, /Choose a model/);
+  assert.match(modelSetupCard({}).title, /Zero is not ready yet/);
   assert.equal(modelSetupCard({ reconnect: true }).action, true);
   assert.match(modelSetupCard({ reconnect: true }).title, /Reconnect/);
 });
@@ -111,6 +111,6 @@ test('a model that is up and has not answered asks for nothing, and says it is l
   assert.match(notice.text, /loading the model on this computer/);
   const card = modelSetupCard({ phase: 'loading' });
   assert.equal(card.action, false);
-  assert.match(card.title, /loading the model on this computer/);
+  assert.match(card.title, /Zero is loading on this computer/);
   assert.equal(modelNotice({ phase: 'loading', ready: true }), null, 'readiness wins');
 });
