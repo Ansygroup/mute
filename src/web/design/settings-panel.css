@@ -354,10 +354,17 @@
     justify-items: stretch;
     align-content: start;
   }
-  /* The mascot is his face on this app and the design rule is that it sits whole on its white
-     circle. A narrow window does not shrink it; the strip of sections starts under it instead. */
+  /* The mascot sits whole on its white circle and a narrow window never clips it or draws across
+     it - but it also never pushes the first setting below the fold. A capped disc: the face is
+     still the face at 160, and the strip and the content move up under it. */
   .mute-settings-plate {
+    width: 160px;
+    height: 160px;
     justify-self: start;
+  }
+  .mute-settings-plate img {
+    width: 120px;
+    height: 120px;
   }
   .mute-settings-list {
     display: flex;
