@@ -45,6 +45,12 @@ jobs:
           fetch-depth: 0
       - run: node src/frame/scripts/check-routes.mjs
       - run: node scripts/capability-check.mjs
+      # The list of files a packaged engine carries is kept by hand, and it went stale within hours of a
+      # new import: the module was in the repository and absent from the package, so the app failed at
+      # startup with ERR_MODULE_NOT_FOUND and the walk reported a download that never began. This reads
+      # the module graph instead of the list, on every pull request, in a required job.
+      - name: Every module the packaged engine imports is in the package
+        run: node scripts/check-engine-source.mjs
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
