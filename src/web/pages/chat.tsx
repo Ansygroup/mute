@@ -27,6 +27,7 @@ import { ConsentSheet } from '../components/consent-sheet';
 import { MuteBack, MuteCamera, MuteMenu, MuteMic, MutePlus } from '../design/mute-icons';
 import { MenuPage } from '../design/menu-page';
 import { BrowserPanel } from '../design/browser-panel';
+import { SettingsPanel } from '../design/settings-panel';
 import { TraceDrawer } from '../components/trace-drawer';
 import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
 import type {
@@ -2481,6 +2482,7 @@ export function Chat({
   const muteStep = live[0]?.step ?? live[0]?.title ?? '';
   const [menuOpen, setMenuOpen] = useState(false);
   const [browserOpen, setBrowserOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   return (
     <PrivateEntryWorkspace key={`${ownerId}.${threadId}`} active={visible}>
@@ -2533,8 +2535,10 @@ export function Chat({
           open={menuOpen}
           onClose={() => setMenuOpen(false)}
           onOpenBrowser={() => setBrowserOpen(true)}
+          onOpenSettings={() => setSettingsOpen(true)}
         />
         <BrowserPanel open={browserOpen} onClose={() => setBrowserOpen(false)} />
+        <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} />
         <button
           type="button"
           className="work-toggle"

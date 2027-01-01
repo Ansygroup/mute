@@ -38,10 +38,12 @@ export function MenuPage({
   open,
   onClose,
   onOpenBrowser,
+  onOpenSettings,
 }: {
   open: boolean;
   onClose: () => void;
   onOpenBrowser: () => void;
+  onOpenSettings: () => void;
 }) {
   useEffect(() => {
     if (!open) return;
@@ -73,6 +75,28 @@ export function MenuPage({
       <nav className="mute-menu-rows" aria-label="Menu">
         {ROWS.map((row) => {
           const Icon = row.icon;
+          /* Settings opens in his shell over the chat rather than the old page: same
+             window, same frame, same foot as the browser screen. */
+          if (row.label === 'Settings')
+            return (
+              <button
+                key={row.label}
+                type="button"
+                className="mute-menu-row"
+                onClick={() => {
+                  onClose();
+                  onOpenSettings();
+                }}
+              >
+                <span className="mute-menu-glyph" aria-hidden="true">
+                  <Icon size={20} />
+                </span>
+                <span className="mute-menu-text">
+                  <span className="mute-menu-label">{row.label}</span>
+                  <span className="mute-menu-note">{row.note}</span>
+                </span>
+              </button>
+            );
           return (
             <a
               key={row.label}

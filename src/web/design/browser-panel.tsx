@@ -3,6 +3,7 @@ import type { Task } from '../../shared/contracts';
 import { useBrowserState } from '../hooks/use-browser-state';
 import { usePageData } from '../hooks/use-page-data';
 import { MuteBack } from './mute-icons';
+import { defaultHue, hueFor, hueVars, rankTasks } from './task-hue';
 
 /* The screen is loaded when the panel opens, not when the chat page mounts. It
    carries the live frame and its own stylesheet, and the chat page has no use for
@@ -114,14 +115,24 @@ export function BrowserPanel({ open, onClose }: { open: boolean; onClose: () => 
   const { data: taskData } = usePageData<Task[]>('/api/tasks');
   const { data: pageData } = usePageData<{ pages: OpenPage[] }>('/api/browser/pages');
   const tasks = Array.isArray(taskData) ? taskData : [];
-  const task = tasks.find((item) => item.status === 'needs_you') ?? tasks[0];
+  /* The task that needs him most carries the hue the window takes; the others keep
+     theirs, walking to the next hue so two open tasks never share one. */
+  const ranked = rankTasks(tasks);
+  const task = ranked[0];
+  const hue = task ? hueFor(task.id, []) : defaultHue;
   const pages = pageData?.pages ?? [];
   const working = pages.find((page) => page.active);
 
   if (!open) return null;
 
   return (
-    <div className="mute-browser" role="dialog" aria-modal="true" aria-label="Browser">
+    <div
+      className="mute-browser"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Browser"
+      style={hueVars(hue)}
+    >
       <div className="mute-menu-head">
         <button type="button" className="mute-head-control" aria-label="Close browser" onClick={onClose}>
           <MuteBack size={20} />
