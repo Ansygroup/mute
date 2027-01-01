@@ -299,10 +299,30 @@ async function quit() {
       `MUTE_DESKTOP_USER_DATA=${testEnvironment.MUTE_DESKTOP_USER_DATA ?? 'unset'} ` +
       `| ${quitPid()} argv=${JSON.stringify(quitArgs)} same profile, same environment`,
   );
-  const stopped = await Promise.race([
-    closed.then(() => true),
-    delay(35_000, false, { ref: false }),
-  ]);
+  /*
+   * Progress, not wall clock. A flat 35 seconds measured the machine rather than the app: on 25
+   * December this timer fired 106.3 seconds after the handoff because the runner was busy importing
+   * a runtime, and the app then exited at 132.9 seconds, well after the check had called it a
+   * failure. So the clock resets on evidence that the app is still doing something - a line it had
+   * not written before - and it fails only after 35 seconds in which the record did not move.
+   */
+  let stopped = false;
+  void closed.then(() => {
+    stopped = true;
+  });
+  const quietBudgetMs = 35_000;
+  let quietMs = 0;
+  let lastRecord = null;
+  while (!stopped && quietMs < quietBudgetMs) {
+    await delay(1_000);
+    const record = await readFile(join(profile, 'logs', 'startup.log'), 'utf8').catch(() => '');
+    if (record !== lastRecord) {
+      lastRecord = record;
+      quietMs = 0;
+    } else {
+      quietMs += 1_000;
+    }
+  }
   const waited = ((Date.now() - askedAt) / 1000).toFixed(1);
   if (!stopped) {
     const alive = (() => {
@@ -314,7 +334,8 @@ async function quit() {
       }
     })();
     console.log(
-      `Teardown: the app did not exit within ${waited} s of the handoff. app pid=${app.pid} ` +
+      `Teardown: the app did not exit within ${waited} s of the handoff, and its own record had ` +
+        `not moved for ${(quietMs / 1000).toFixed(0)} s of that. app pid=${app.pid} ` +
         `alive=${alive} profile=${profile} ${quitPid()} ${requestEnded}` +
         (requestStderr ? ` quit stderr=${requestStderr}` : '') +
         ` ${appRecord({ stderr: terminal, root: profile })}`,
@@ -342,6 +363,9 @@ function reachMessage(walk) {
     `Could not reach chat with no key; steps=${JSON.stringify(walk.steps)} ` +
     `presses=${JSON.stringify(walk.presses)}` +
     (walk.attempts ? ` attempts=${JSON.stringify(walk.attempts)}` : '') +
+    (walk.unnamedForMs
+      ? ` unnamed=${(walk.unnamedForMs / 1000).toFixed(0)}s with no step, no preparation screen and no composer`
+      : '') +
     (walk.page ? ` page=${JSON.stringify(walk.page)}` : '') +
     (walk.preparationTimedOutMs
       ? ` preparation=the setup screen was still preparing after ${walk.preparationTimedOutMs / 60_000} minutes`
@@ -392,10 +416,14 @@ try {
   const startupRecord = join(profile, 'logs', 'startup.log');
   const appIsPreparing = async () => {
     const record = await readFile(startupRecord, 'utf8').catch(() => '');
-    return (
-      record.includes('Preparing local runtime.') &&
-      !/Local runtime (prepared|failed)\./.test(record)
-    );
+    const state = runtimeState(record);
+    if (state === 'preparing') return true;
+    if (state === 'settled') return false;
+    // Neither line yet. The walk must not read that as "not preparing" - that reading is what let
+    // the teardown quit an app before it began on 25 December - but it cannot wait on nothing for
+    // ever either, so the first half minute after launch counts as preparing and after that the
+    // record's silence is reported as silence rather than as readiness.
+    return Date.now() - launchedAt < 30_000;
   };
   /*
    * Two attempts inside the budget this stage always had, so a retry cannot double it: the first

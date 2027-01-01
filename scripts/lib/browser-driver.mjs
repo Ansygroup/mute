@@ -658,6 +658,12 @@ export async function openBrowser({
     // cold runner. Eight is generous on purpose; the number to tune is this one, and a failure
     // that expires here says so by name.
     const preparationBudgetMs = 8 * 60_000;
+    // How long a page may show no step, no preparation screen and no composer before the walk
+    // calls it. Five seconds was the whole budget, so on 31 December a run whose app had moved off
+    // onboarding onto a "Getting ready" screen - no root to name, no composer yet - was reported as
+    // "could not reach chat" while the app was still preparing. A minute, and the failure names the
+    // state and the wait rather than only the fact.
+    const unnamedBudgetMs = 60_000;
     let preparationDeadline = 0;
     // How long the model step may offer only the skip before the walk takes it. Two minutes: the
     // free tier connects within the same window the runtime does, and a tier that has not appeared
@@ -721,11 +727,19 @@ export async function openBrowser({
           continue;
         }
         unnamedSince ||= Date.now();
-        if (Date.now() - unnamedSince > 5_000) {
+        const unnamedForMs = Date.now() - unnamedSince;
+        if (unnamedForMs > unnamedBudgetMs) {
           const page = await describePage();
-          note(`the onboarding root is gone; what is on the page: ${JSON.stringify(page)}`);
-          return { reached: false, steps, presses, attempts, frames, page };
+          note(
+            `no step, no preparation screen and no composer for ${(unnamedForMs / 1000).toFixed(0)} s; what is on the page: ${JSON.stringify(page)}`,
+          );
+          return { reached: false, steps, presses, attempts, frames, page, unnamedForMs };
         }
+        // The page is between two screens, not out of time, so this does not spend the walk's
+        // clock while it waits, and the loop still asks `until` on every pass: on the open phase
+        // the composer can appear on a page with no onboarding root at all, and a branch that
+        // waited without asking would miss it for a minute.
+        deadline += 250;
       }
       note('asking whether the page is where we want it');
       if (await until(step)) return { reached: true, steps, presses, attempts, frames };
