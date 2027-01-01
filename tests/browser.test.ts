@@ -123,6 +123,7 @@ test(
       configuration: () => configuration(),
       computer: {
         screenStatus: () => ({ state: 'live', capturedAt }),
+        tabs: async () => [],
         screenshot: async (id) => {
           captures.push(id!);
           if (locked)
