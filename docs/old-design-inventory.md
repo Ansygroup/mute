@@ -5,9 +5,9 @@ file and what makes it old. The number below is the count, and it only goes down
 written by the same scan that fails a pull request, so the number here and the number in CI
 cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 
-**Count: 62**
+**Count: 60**
 
-## Rules between rows (56)
+## Rules between rows (54)
 
 - `src/web/components/action-card.css:243` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
 - `src/web/components/action-card.css:388` `border-bottom: 1px solid var(--surface-subtle);` - a rule where the language puts space between rows
@@ -28,8 +28,6 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/components/models.css:203` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
 - `src/web/components/mute-canvas.css:197` `border-bottom: 1px solid var(--border);` - a rule where the language puts space between rows
 - `src/web/components/mute-canvas.css:229` `border-bottom: 1px solid var(--border);` - a rule where the language puts space between rows
-- `src/web/components/presentation-booking.css:233` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
-- `src/web/components/presentation-booking.css:307` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
 - `src/web/components/presentation-places.css:217` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
 - `src/web/components/request-panel.css:241` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
 - `src/web/components/request-panel.css:269` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
