@@ -12,7 +12,11 @@ import { requestTool } from '../src/providers/pi/index.ts';
 
 // Measured 2026-12-10 on b01520f67: the 23 definitions shipped 45,182 characters, of which the tool descriptions were 24,124 and the parameter schemas 19,834. The schemas are not touched here; the prose above them moves to mute_tool_search, which returns it on request.
 const descriptionCap = 8_000;
-const shippedCap = 28_000;
+// Raised from 28,000 on 2027-01-01 for one new tool: `parts` ships 979 characters, and it is the
+// tool that runs one task's independent parts at the same time, so it cannot be folded into a
+// declaration that already exists. Measured at 28,967 shipped with it; the cap stays close above
+// the measurement rather than being rounded up generously.
+const shippedCap = 29_000;
 
 const definitions = Object.values(
   toolDefinitions as unknown as Record<

@@ -10,6 +10,8 @@ import {
   replyTimingLine,
 } from '../shared/reply-timing.ts';
 import { enterTurn } from '../shared/turn-scope.ts';
+import type { PartsPlan } from '../shared/parts-plan.ts';
+import { runParts, type PartsRun } from './parts.ts';
 import { cardKind, presentationInputSchema, type Presentation } from '../shared/presentation.ts';
 import {
   askedToRemember,
@@ -1771,9 +1773,22 @@ export function createAgentRuntime(dependencies: {
           if (host) sites.set(browserId, host);
         },
       };
-      const delegate = async (title: string, instruction: string) => {
+      /*
+       * What one subagent ended with, so a run of parts can tell a finished part from one that
+       * stopped short, and record which agent did it: its own run id is its session and its browser.
+       */
+      const runChild = async (
+        title: string,
+        instruction: string,
+        agentId: string = randomUUID(),
+      ): Promise<{
+        status: 'done' | 'needs-you';
+        text: string;
+        reason?: string;
+        agent: string;
+      }> => {
         assertActive();
-        const runId = randomUUID();
+        const runId = agentId;
         const childBrowser = runId;
         const source: ExecutionScope = {
           ...execution,
@@ -1923,9 +1938,15 @@ export function createAgentRuntime(dependencies: {
              * parent that quotes it would otherwise hand the owner a draft as a conclusion.
              */
             const partial = collectedAnswer();
-            return partial
-              ? `Stopped after ${Math.round(childTimeoutMs / 1000)}s with this part unfinished. What it had so far, not a conclusion:\n\n${partial}`
-              : `Stopped after ${Math.round(childTimeoutMs / 1000)}s with this part unfinished. Use what other subagents found or try one quick lookup.`;
+            const reason = `Stopped after ${Math.round(childTimeoutMs / 1000)}s with this part unfinished.`;
+            return {
+              status: 'needs-you',
+              reason,
+              text: partial
+                ? `${reason} What it had so far, not a conclusion:\n\n${partial}`
+                : `${reason} Use what other subagents found or try one quick lookup.`,
+              agent: runId,
+            };
           }
           if (failure) throw new Error(`The subagent model request failed: ${failure}`);
           if (incomplete) throw new Error('The subagent response was incomplete.');
@@ -1947,13 +1968,84 @@ export function createAgentRuntime(dependencies: {
             .catch(() => {});
         }
         signal.throwIfAborted();
-        return collectedAnswer() || 'The subagent finished without an answer.';
+        return {
+          status: 'done',
+          text: collectedAnswer() || 'The subagent finished without an answer.',
+          agent: runId,
+        };
+      };
+      const delegate = async (title: string, instruction: string) =>
+        (await runChild(title, instruction)).text;
+      /*
+       * One task, several agents at once. The plan decides which parts are independent; this runs
+       * the independent ones together, gives every part the whole task and what the parts before it
+       * found, and hands all of it to one merge agent that delivers the single answer. Each part
+       * runs as its own subagent, so each has its own session and its own browser to be watched in.
+       */
+      const parts = async (plan: PartsPlan): Promise<PartsRun> => {
+        assertActive();
+        /*
+         * The screen reads the split and each part's state from the turn's own events: the plan
+         * once, so the parts that have not started are visible as queued, and then one event per
+         * change with the part's agent id, which is also its browser, so that agent's own work can
+         * be watched while it runs.
+         */
+        const note = (
+          type: string,
+          summary: string,
+          agent: string | null,
+          status: string,
+          detail: string,
+        ) =>
+          void context
+            .emit(type, summary, {
+              execution: agent
+                ? { ...execution, runId: agent, parentRunId: execution.runId, browserId: agent }
+                : execution,
+              detail,
+              outcome: status,
+            })
+            .catch(() => {});
+        note(
+          'parts_plan',
+          `Split into ${plan.parts.length} parts: ${plan.parts.map((part) => part.title).join(', ')}`,
+          null,
+          'planned',
+          // The plan itself, so the screen can show the parts that have not started yet.
+          JSON.stringify({
+            parts: plan.parts.map((part) => ({
+              id: part.id,
+              title: part.title,
+              needs: part.needs,
+            })),
+            merge: plan.merge.title,
+          }),
+        );
+        return runParts({
+          plan,
+          runPart: (part, prompt, _signal, agent) => runChild(part.title, prompt, agent),
+          runMerge: (prompt, _signal, agent) => runChild(plan.merge.title, prompt, agent),
+          onStatus: (record) =>
+            note('part_status', record.title, record.agent, record.status, record.id),
+          ...(signal ? { signal } : {}),
+        }).then((run) => {
+          // The merge agent is the last one the owner sees working, so it gets the same line.
+          note(
+            'part_status',
+            plan.merge.title,
+            run.merged.agent ?? null,
+            run.merged.status,
+            'merge',
+          );
+          return run;
+        });
       };
       const tools = bind(
         {
           ...shared,
           execution,
           delegate,
+          parts,
         },
         async () => {
           if (!browsed) await computer.hold(browserId, false).catch(() => {});

@@ -20,6 +20,7 @@ import './components/app-discovery-dialog.css';
 import './components/composer.css';
 import './pages/chat.css';
 import './components/request-panel.css';
+import './components/parts-board.css';
 import './components/work-panel.css';
 import './theme.css';
 import './design/mute-chat.css';
