@@ -799,7 +799,14 @@ try {
     let state = await shell();
     const deadline = Date.now() + 300_000;
     while (Date.now() < deadline) {
-      const usable = !state.splash && state.composer && (state.settings || state.settingsNav);
+      /*
+       * A painted composer is the shell. Settings was a proxy for "the rail is drawn", and the step
+       * after this one reaches the key screen from the composer's own path, not from the rail - so
+       * requiring it failed a page that was exactly right (run 53113006075: splash=false,
+       * composer=true, settings=false, on a live chat shell). Settings stays as the fallback for a
+       * window whose composer has not drawn yet, and is never a requirement.
+       */
+      const usable = !state.splash && (state.composer || state.settings || state.settingsNav);
       if (usable) return state;
       await wait(500);
       state = await shell();
@@ -1007,30 +1014,42 @@ try {
     // The window can be on the composer while still painting its splash, so the first thing this
     // step does is wait for a control that is only there once the shell is drawn.
     await waitForShell('the key screen needs a drawn window');
+    /*
+     * The composer drawing does not promise the rail has drawn beside it: on a blocked main process
+     * they arrive seconds apart. So each route is tried until one of them works, rather than once -
+     * a single attempt measured when the rail was missing and called a page with a live composer and
+     * a drawn chat shell unusable.
+     */
+    const deadline = Date.now() + 60_000;
     let openedFrom = '';
-    try {
-      await browser.clickSelector('[data-testid="model-setup-action"]');
-      openedFrom = 'the model setup action';
-    } catch {}
-    for (const label of ['Add a key', 'Connect a key', 'Open Settings > Models']) {
-      if (openedFrom) break;
+    while (!openedFrom && Date.now() < deadline) {
       try {
-        await browser.clickText(label);
-        openedFrom = label;
+        await browser.clickSelector('[data-testid="model-setup-action"]');
+        openedFrom = 'the model setup action';
         break;
       } catch {}
+      for (const label of ['Add a key', 'Connect a key', 'Open Settings > Models']) {
+        if (openedFrom) break;
+        try {
+          await browser.clickText(label);
+          openedFrom = label;
+        } catch {}
+      }
+      if (!openedFrom) {
+        try {
+          await browser.clickText('Settings');
+          await browser.clickText('Models');
+          openedFrom = 'the Settings control in the rail, then Models';
+        } catch {}
+      }
+      if (!openedFrom) await wait(1000);
     }
     if (!openedFrom) {
-      try {
-        await browser.clickText('Settings');
-        await browser.clickText('Models');
-        openedFrom = 'the Settings control in the rail, then Models';
-      } catch {}
-    }
-    if (!openedFrom)
+      const state = await shell();
       throw new Error(
-        'no control with data-testid="model-setup-action", none labelled "Add a key", "Connect a key" or "Open Settings > Models", and no control named "Settings" that opens a section named "Models"',
+        `no control with data-testid="model-setup-action", none labelled "Add a key", "Connect a key" or "Open Settings > Models", and no control named "Settings" that opens a section named "Models", after 60s of trying; splash=${state.splash} composer=${state.composer} settings=${state.settings || state.settingsNav}`,
       );
+    }
     say(`first run: opened Settings > Models from ${openedFrom}`);
   });
 

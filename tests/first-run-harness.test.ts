@@ -98,3 +98,29 @@ test('the drive reports the page it was on when the shell never became usable', 
     'a shell that never drew has no message of its own',
   );
 });
+
+test('the shell observer takes a painted composer and only falls back to the rail', () => {
+  // Run 53113006075 had splash=false, composer=true, settings=false on a live chat shell, and the
+  // observer failed the page because it demanded Settings. Settings is a fallback, never a
+  // requirement: the step after it reaches the key screen from the composer's own path.
+  assert.match(
+    harness,
+    /const usable = !state\.splash && \(state\.composer \|\|/,
+    'the shell observer requires something other than a painted composer again',
+  );
+  assert.doesNotMatch(
+    harness,
+    /state\.composer && \(state\.settings/,
+    'the shell observer requires the rail again: a live chat shell would fail it',
+  );
+});
+
+test('opening the key screen keeps trying while the rail is still drawing', () => {
+  // The composer can be painted before the rail beside it: on a blocked main process they arrived
+  // seconds apart, and a single attempt measured the gap and called it a broken page.
+  assert.match(
+    harness,
+    /while \(!openedFrom && Date\.now\(\) < deadline\)/,
+    'the key-screen step tries once again, so a rail that draws a second late fails the run',
+  );
+});
