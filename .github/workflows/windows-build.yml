@@ -470,6 +470,12 @@ jobs:
             # the second, because the commit that added the key store is older than the hundred the
             # entry lists.
             printf 'Two changes here are worth knowing before the list: the free road now takes a request of up to 16,000 characters, which is the limit the provider itself states, instead of the 27 it had been measured at; and a key typed into Settings now has somewhere to be stored, because the app asks the provider for a real answer before it saves it.\n\n'
+            # The lesson from the 0.10.31 build that failed, said here because the generated notes
+            # are a list of changes and this is not a change. Run 53091964865 died in the runtime job
+            # on a dependency that never existed: the scan read the word "failed" out of a comment in
+            # src/ports/computer.ts as a package name. The job that would have caught it had been red
+            # and unread for as long as it took, because it is not a required check.
+            printf 'One more thing, because it cost a release tonight. The runtime build refused a dependency that does not exist: the scan that lists what the runtime needs read the word "failed" out of a comment in the source as a package name. It had been failing that way in a job nobody was reading, because that job is not a required check. A check nobody requires is a check that rots, and tonight the rot reached the release. The scan now reads the source properly and a missing package fails with its own name.\n\n'
             cat release-notes.md
           } > release-body.md
           head -60 release-body.md

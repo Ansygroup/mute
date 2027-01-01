@@ -12,6 +12,7 @@
 
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
+import { pathToFileURL } from 'node:url';
 
 import { distributionName } from '../desktop/runtime/windows.mjs';
 import { createHash } from 'node:crypto';
@@ -324,7 +325,16 @@ async function turnCounts() {
     const state = JSON.parse(readFileSync(statePath, 'utf8'));
     const port = Number(readFileSync(lockPath, 'utf8').split(/\r?\n/)[3]);
     if (!Number.isSafeInteger(port) || port < 1) throw new Error(`no port in ${lockPath}`);
-    const { default: pg } = await import('pg');
+    /*
+     * `pg` is the app's dependency, not this folder's. A job that installs the release and runs this
+     * file from the repository has no node_modules, so the import failed with "Cannot find package
+     * 'pg'" (run 53087433713) and the record the verdict is checked against was unreadable - the
+     * third number missing for a missing package, not for a measurement. FIRST_RUN_PG_ENTRY names
+     * the file when the caller installed pg somewhere of its own, which keeps the repository's
+     * lockfile out of a job that only wants a client.
+     */
+    const pgEntry = (process.env.FIRST_RUN_PG_ENTRY ?? '').trim();
+    const { default: pg } = await import(pgEntry ? pathToFileURL(pgEntry).href : 'pg');
     client = new pg.Client({
       host: '127.0.0.1',
       port,
@@ -869,6 +879,20 @@ try {
       .catch(() => false);
   let configured = Boolean(await ready());
   /*
+   * `llmReady` is the app saying it can answer, and on a packaged install the app's own local model
+   * says it first: run 53087433713 took that as "a provider is set up", skipped all seven key
+   * screens, and ran a turn on a local model that streamed reasoning and no content. The workflow
+   * had passed a real key and none of it was used. A job that needs a provider therefore says so,
+   * and readiness from whatever is already configured does not stand in for a key.
+   */
+  const requireProvider = process.env.FIRST_RUN_REQUIRE_PROVIDER === '1';
+  if (configured && requireProvider) {
+    say(
+      'first run: the app reports llmReady, but this run asked for a provider road, so the key screens are walked rather than skipped',
+    );
+    configured = false;
+  }
+  /*
    * #62 found the app on the local-model road - "Mute is setting up a model on this computer" - with
    * no card to press and no provider to answer, because a packaged install prepares its own model
    * before anything else. That road is a download and a build inside a job with its own ceiling, so
@@ -901,7 +925,8 @@ try {
       }
     }
   }
-  if (configured) say('first run: the app reports llmReady, so the key screens are skipped');
+  const skipKeyScreens = configured && !requireProvider;
+  if (skipKeyScreens) say('first run: the app reports llmReady, so the key screens are skipped');
   const keyScreens = new Set([
     'the key screen opens Settings > Models',
     'Settings > Models offers a connection',
@@ -911,7 +936,7 @@ try {
     'the app offers a model to choose',
   ]);
   const step = async (name, run) => {
-    if (configured && keyScreens.has(name)) return say(`first run: skipped "${name}"`);
+    if (skipKeyScreens && keyScreens.has(name)) return say(`first run: skipped "${name}"`);
     try {
       return await run();
     } catch (error) {
@@ -1291,6 +1316,26 @@ try {
   if (replyOutcome === 'provider busy') {
     say(
       'the provider was saturated, so this run says nothing about whether the build can answer; it neither passes nor fails on the reply',
+    );
+  }
+  /*
+   * A job whose question needs a model to have run cannot treat a saturated provider as neutral.
+   * Run 53087433713 saved its frames, printed "provider busy", exited 0, and left the verdict step
+   * downstream to report the board as unsplit - a feature that never ran, read as the feature
+   * failing. So the job that needs an answer sets FIRST_RUN_REQUIRE_ANSWER=1, and the failure is
+   * named here, where the reply is read, instead of by whatever step opens the folder afterwards.
+   * The default stays the three-outcome reading, because the release check asks whether the build
+   * can answer and a busy provider is neither a yes nor a no.
+   */
+  if (process.env.FIRST_RUN_REQUIRE_ANSWER === '1' && replyOutcome !== 'answered') {
+    fail(
+      `could not reach a model: ${
+        replyOutcome === 'provider busy'
+          ? "the app answered with its own 'Every provider Mute can use is busy this minute' copy, so no model ran and nothing after this point measures the build"
+          : replyOutcome === 'no reply'
+            ? 'no reply appeared in the window'
+            : "the reply is the app's own failure copy rather than a model's answer"
+      } (reply outcome ${replyOutcome})`,
     );
   }
   if (!reply && replyOutcome !== 'provider busy') {
