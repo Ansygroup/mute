@@ -53,7 +53,11 @@ export function DesktopUpdateToast() {
         {failure ? (
           <>
             <p role="alert">{failure.message}</p>
-            <p>You can keep using Mute.</p>
+            {/* The recovery line is the one that says the failure is not the end of the session. On
+                the room it reads as the note it is rather than in the alarm's own colour, so it
+                carries its own name: the design layer styles .desktop-update-toast-recovery and
+                nothing wore it. */}
+            <p className="desktop-update-toast-recovery">You can keep using Mute.</p>
           </>
         ) : (
           <p>
@@ -90,7 +94,7 @@ export function DesktopUpdateToast() {
                 : 'Restart to update'}
           </Button>
           {failure && (
-            <Button asChild variant="outline" size="sm">
+            <Button asChild variant="ghost" size="sm">
               <a
                 href="https://github.com/Ansygroup/mute/blob/main/docs/src/content/docs/get-started/install-desktop.mdx"
                 target="_blank"

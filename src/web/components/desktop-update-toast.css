@@ -74,3 +74,19 @@
     right: 16px;
   }
 }
+
+/* The affirmative is the done-green, and a secondary action is quieter than the one beside it,
+   not a bordered pill: the outline variant is the previous generation's shape and the ratchet
+   refuses it. Violet stays the window's chrome. */
+html[data-surface='room'] .desktop-update-toast-actions .button-primary {
+  background: var(--success);
+  color: #06210f;
+  /* A ring in the button's own light rather than the accent, for the same reason as the fill. */
+  --ring: #a8efc2;
+}
+html[data-surface='room'] .desktop-update-toast-actions .button-primary:is(:hover, :focus-visible) {
+  background: #a8efc2;
+}
+html[data-surface='room'] .desktop-update-toast-actions .button-primary:active {
+  background: #74d297;
+}
