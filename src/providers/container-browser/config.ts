@@ -1,4 +1,5 @@
 import { perProjectSetting, type createAgentBrowserComputer } from '../agent-browser/index.ts';
+import { backgroundEngineSetting } from '../agent-browser/lightpanda.ts';
 import { browserSessionBudget } from '../../shared/browser-budget.ts';
 
 export function containerBrowserOptions(
@@ -24,6 +25,10 @@ export function containerBrowserOptions(
       `/app/node_modules/agent-browser/bin/agent-browser-linux-${architecture}`,
     browserExecutable:
       env.MUTE_BROWSER_CHROMIUM?.trim() || '/app/src/providers/container-browser/chromium.sh',
+    // A session nobody watches does not need the page drawn, so it can run on Lightpanda, which
+    // has no rendering and costs a fraction of the memory. A watched page always stays on Chromium.
+    backgroundEngine: backgroundEngineSetting(env),
+    backgroundEngineExecutable: env.MUTE_BROWSER_LIGHTPANDA?.trim() || '/app/lightpanda',
     platform: 'linux',
     headless: false,
     sandbox: false,

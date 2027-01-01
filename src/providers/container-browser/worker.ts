@@ -146,9 +146,15 @@ export async function startContainerBrowserWorker(
   // Project's own even though the worker never sees the project store.
   const projects = new Map<string, string>();
   const projectOf = (threadId: string) => projects.get(threadId);
+  // Whether a person is watching this session's page. A background session runs on the engine
+  // that does not draw, because nothing on it is ever shown. The last value the runtime sent wins:
+  // a page the owner opens a live view on moves to the visible browser with its next request.
+  const surfaces = new Map<string, 'visible' | 'background'>();
+  const background = (threadId: string) => surfaces.get(threadId) === 'background';
   const createComputer =
     options.createComputer ??
-    ((root) => createAgentBrowserComputer({ ...containerBrowserOptions(root), projectOf }));
+    ((root) =>
+      createAgentBrowserComputer({ ...containerBrowserOptions(root), projectOf, background }));
   const namespaces = new Map<string, Namespace>();
   const connections = new Set<Socket>();
   let closing = false;
@@ -312,6 +318,8 @@ export async function startContainerBrowserWorker(
         } else {
           if (input.project !== undefined && 'threadId' in input)
             projects.set(input.threadId, input.project);
+          if (input.surface !== undefined && 'threadId' in input)
+            surfaces.set(input.threadId, input.surface);
           entry = namespace(input.namespace);
           if (entry.pending.has(input.id)) throw new Error();
           if (input.method === 'view') viewing = entry.computer;

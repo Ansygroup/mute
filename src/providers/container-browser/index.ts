@@ -62,6 +62,8 @@ export function createContainerBrowserComputer(options: {
   timeoutMs?: number;
   drainTimeoutMs?: number;
   projectOf?(threadId: string): string | undefined;
+  /** Whether a person is watching this thread's page. A background session may run on Lightpanda. */
+  surfaceOf?(threadId: string): 'visible' | 'background' | undefined;
   ready?(signal?: AbortSignal): Promise<void>;
 }): Computer {
   const container = options.container ?? 'mute-browser';
@@ -73,6 +75,7 @@ export function createContainerBrowserComputer(options: {
     timeoutMs: options.timeoutMs,
     drainTimeoutMs: options.drainTimeoutMs,
     projectOf: options.projectOf,
+    surfaceOf: options.surfaceOf,
     ready: options.ready,
     ...containerBridgeProcess(launch, container),
   });
@@ -92,6 +95,8 @@ export function createLocalBrowserComputer(options: {
   timeoutMs?: number;
   drainTimeoutMs?: number;
   projectOf?(threadId: string): string | undefined;
+  /** Whether a person is watching this thread's page. A background session may run on Lightpanda. */
+  surfaceOf?(threadId: string): 'visible' | 'background' | undefined;
   ready?(signal?: AbortSignal): Promise<void>;
 }): Computer {
   const launch = options.spawn ?? spawn;
@@ -100,6 +105,7 @@ export function createLocalBrowserComputer(options: {
     timeoutMs: options.timeoutMs,
     drainTimeoutMs: options.drainTimeoutMs,
     projectOf: options.projectOf,
+    surfaceOf: options.surfaceOf,
     ready: options.ready,
     ...localBridgeProcess(launch),
   });
@@ -118,6 +124,8 @@ export function browserComputerFor(options: {
   dataRoot: string;
   spawn?: BrowserBridgeLauncher;
   projectOf?(threadId: string): string | undefined;
+  /** Whether a person is watching this thread's page. A background session may run on Lightpanda. */
+  surfaceOf?(threadId: string): 'visible' | 'background' | undefined;
   ready?(signal?: AbortSignal): Promise<void>;
 }): Computer {
   const container = options.env.BROWSER_CONTAINER?.trim() || 'mute-browser';
@@ -126,6 +134,7 @@ export function browserComputerFor(options: {
       dataRoot: options.dataRoot,
       spawn: options.spawn,
       projectOf: options.projectOf,
+      surfaceOf: options.surfaceOf,
       ready: options.ready,
     });
   return createContainerBrowserComputer({
@@ -133,6 +142,7 @@ export function browserComputerFor(options: {
     container,
     spawn: options.spawn,
     projectOf: options.projectOf,
+    surfaceOf: options.surfaceOf,
     ready: options.ready,
   });
 }
