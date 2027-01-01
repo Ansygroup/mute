@@ -1,0 +1,179 @@
+#!/usr/bin/env node
+/*
+ * What a release must be before its tag is worth anything.
+ *
+ * Two questions, and neither is answerable by reading the release page:
+ *
+ * 1. Is the commit the tag points at the commit that is actually current? On 1 January the tag for
+ *    0.10.31 pointed at a commit main had already moved past, so the release described itself
+ *    correctly - the manifest named its own commit, the body named the same one, every asset matched
+ *    its hash - and was still undeliverable, because the fix that made its split runtime
+ *    downloadable had landed after the cut. A release that is internally honest and externally stale is worse than one that
+ *    fails loudly, so this refuses a tag that is behind main at all.
+ *
+ * 2. Do the bytes a person downloads hash to what the manifest says? Each part is checked against
+ *    the release's own list, and then the parts are hashed in order and compared to the joined
+ *    file's sha256. The arithmetic (parts add up to the pack) is not that check: it proves the sizes
+ *    and says nothing about the bytes, which is the same shape as every other check tonight that
+ *    could not see what it was checking. The 2 GB is read and discarded, never written.
+ *
+ * Usage: node preflight.mjs <tag> [--allow-behind] [--no-download]
+ * Exit 0 only when every check passes. Every refusal names the check and the values it saw.
+ */
+import { createHash } from 'node:crypto';
+
+const repository = process.env.MUTE_RELEASE_REPOSITORY || 'Ansygroup/mute';
+const tag = process.argv[2];
+const allowBehind = process.argv.includes('--allow-behind');
+const noDownload = process.argv.includes('--no-download');
+if (!tag) {
+  console.error('usage: node preflight.mjs <tag> [--allow-behind] [--no-download]');
+  process.exit(2);
+}
+
+const api = `https://api.github.com/repos/${repository}`;
+const bust = () => `cb=${Date.now()}${Math.random().toString(16).slice(2)}`;
+/* Unauthenticated reads are 60 an hour, which one release uses a third of. A token is used when
+ * there is one so the same script runs in a job without a rate limit to think about. */
+const authorization = process.env.MUTE_RELEASE_TOKEN
+  ? { authorization: `Bearer ${process.env.MUTE_RELEASE_TOKEN}` }
+  : {};
+async function json(url) {
+  const response = await fetch(`${url}${url.includes('?') ? '&' : '?'}${bust()}`, {
+    headers: {
+      accept: 'application/vnd.github+json',
+      'user-agent': 'mute-release-preflight',
+      ...authorization,
+    },
+  });
+  if (!response.ok) throw new Error(`${url} answered HTTP ${response.status}`);
+  return response.json();
+}
+async function text(url) {
+  const response = await fetch(url, {
+    headers: { 'user-agent': 'mute-release-preflight', ...authorization },
+  });
+  if (!response.ok) throw new Error(`${url} answered HTTP ${response.status}`);
+  return response.text();
+}
+const fail = (message) => {
+  console.error(`REFUSED: ${message}`);
+  process.exit(1);
+};
+const sha256 = (value) => createHash('sha256').update(value).digest('hex');
+
+/* 1. the tag, the commit, and how far behind main it is */
+const ref = await json(`${api}/git/ref/tags/${encodeURIComponent(tag)}`);
+let commit = ref.object.sha;
+if (ref.object.type === 'tag') {
+  const annotated = await json(`${api}/git/tags/${ref.object.sha}`);
+  commit = annotated.object.sha;
+}
+const main = await json(`${api}/git/ref/heads/main`);
+/*
+ * `compare/BASE...HEAD` reports how HEAD stands against BASE, so with the tag as the base and main
+ * as the head, `ahead_by` is how far main has moved past the tag - which is how far behind the tag
+ * is. Reading `behind_by` here inverts the whole check and lets a stale tag through; the first run
+ * of this script did exactly that and printed "0 behind and 40 ahead" for a tag that was 40 behind.
+ */
+const comparison = await json(`${api}/compare/${commit}...${main.object.sha}`);
+const behind = comparison.ahead_by ?? 0;
+const ahead = comparison.behind_by ?? 0;
+console.log(`tag ${tag} -> ${commit}`);
+console.log(`main ${main.object.sha}, the tag is ${behind} commits behind and ${ahead} ahead`);
+if (behind > 0 && !allowBehind)
+  fail(
+    `the tag is ${behind} commits behind main. A release cut from a commit that is not current ships code nobody has reviewed since, and 0.10.31 shipped that way.`,
+  );
+
+/* 2. the release, its assets, and what the manifest says they are */
+const release = await json(`${api}/releases/tags/${encodeURIComponent(tag)}`);
+if (release.draft) fail('the release is a draft');
+const assets = new Map(release.assets.map((asset) => [asset.name, asset]));
+const asset = (name) => {
+  const found = assets.get(name);
+  if (!found) fail(`the release has no asset named ${name}`);
+  return found;
+};
+const manifest = JSON.parse(await text(asset('release-win32-x64.json').browser_download_url));
+const runtime = JSON.parse(await text(asset('runtime-release.json').browser_download_url));
+const sums = new Map(
+  (await text(asset('SHA256SUMS-win32-x64').browser_download_url))
+    .split('\n')
+    .map((line) => line.trim().split(/\s+/))
+    .filter((pair) => pair.length === 2 && pair[0])
+    .map(([hash, name]) => [name, hash]),
+);
+console.log(
+  `release ${release.id}, ${release.assets.length} assets, manifest says version ${manifest.version} from ${manifest.source}`,
+);
+if (manifest.source !== commit)
+  fail(`the manifest says it was built from ${manifest.source} and the tag points at ${commit}`);
+if (
+  runtime.archive.file !== manifest.runtime.file ||
+  runtime.archive.bytes !== manifest.runtime.bytes
+)
+  fail('runtime-release.json and release-win32-x64.json disagree about the pack');
+if (runtime.archive.sha256 !== manifest.runtime.sha256)
+  fail('runtime-release.json and release-win32-x64.json disagree about the pack hash');
+
+/* the installer: manifest, sums file and the asset itself must agree */
+/*
+ * Only the installer is an asset of its own. The pack the manifest names is the joined file, and a
+ * release that carries it split never uploads that name at all - the parts below are its bytes. The
+ * first run of this script asked for the pack as an asset and refused a release that was complete.
+ */
+for (const [what, expected] of [['installer', manifest.installer]]) {
+  const found = asset(expected.file);
+  if (found.size !== expected.bytes)
+    fail(`the ${what} is ${found.size} bytes and the manifest says ${expected.bytes}`);
+  if (found.digest && found.digest !== `sha256:${expected.sha256}`)
+    fail(`the ${what} digest is ${found.digest} and the manifest says ${expected.sha256}`);
+  const listed = sums.get(expected.file);
+  if (listed && listed !== expected.sha256)
+    fail(`SHA256SUMS says the ${what} is ${listed} and the manifest says ${expected.sha256}`);
+}
+
+/* the parts: named, sized, summed, and hashed against the release's own list */
+const parts = runtime.parts ?? [];
+if (!parts.length)
+  fail('the manifest names no parts, so there is nothing to join and this is the wrong shape');
+const total = parts.reduce((sum, part) => sum + part.bytes, 0);
+if (total !== runtime.archive.bytes)
+  fail(`the parts are ${total} bytes and the pack is ${runtime.archive.bytes}`);
+for (const part of parts) {
+  const found = asset(part.path);
+  if (found.size !== part.bytes)
+    fail(`${part.path} is ${found.size} bytes and the manifest says ${part.bytes}`);
+  const listed = sums.get(part.path);
+  if (!listed) fail(`${part.path} has no line in SHA256SUMS`);
+  if (found.digest && found.digest !== `sha256:${listed}`)
+    fail(`${part.path} digest is ${found.digest} and SHA256SUMS says ${listed}`);
+}
+console.log(
+  `parts: ${parts.map((part) => `${part.path} ${part.bytes}`).join(', ')} = ${total} bytes`,
+);
+
+/* 3. the bytes: hash the parts in order and compare to the pack's hash */
+if (noDownload) {
+  console.log('skipped the join hash (--no-download): the parts are checked individually only');
+  process.exit(0);
+}
+const joined = createHash('sha256');
+for (const part of parts) {
+  const response = await fetch(asset(part.path).browser_download_url);
+  if (!response.ok) fail(`${part.path} answered HTTP ${response.status}`);
+  let bytes = 0;
+  for await (const chunk of response.body) {
+    bytes += chunk.length;
+    joined.update(chunk);
+  }
+  if (bytes !== part.bytes)
+    fail(`${part.path} streamed ${bytes} bytes and the manifest says ${part.bytes}`);
+  console.log(`${part.path}: ${bytes} bytes read`);
+}
+const digest = joined.digest('hex');
+if (digest !== runtime.archive.sha256)
+  fail(`the joined parts hash to ${digest} and the manifest says ${runtime.archive.sha256}`);
+console.log(`joined: ${digest} - the pack a person installs`);
+console.log(`OK: ${tag} is current, and its bytes are the bytes its manifest names.`);
