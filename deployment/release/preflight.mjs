@@ -95,9 +95,7 @@ const asset = (name) => {
   if (!found) fail(`the release has no asset named ${name}`);
   return found;
 };
-const manifest = JSON.parse(
-  await text(asset('release-win32-x64.json').browser_download_url),
-);
+const manifest = JSON.parse(await text(asset('release-win32-x64.json').browser_download_url));
 const runtime = JSON.parse(await text(asset('runtime-release.json').browser_download_url));
 const sums = new Map(
   (await text(asset('SHA256SUMS-win32-x64').browser_download_url))
@@ -106,10 +104,15 @@ const sums = new Map(
     .filter((pair) => pair.length === 2 && pair[0])
     .map(([hash, name]) => [name, hash]),
 );
-console.log(`release ${release.id}, ${release.assets.length} assets, manifest says version ${manifest.version} from ${manifest.source}`);
+console.log(
+  `release ${release.id}, ${release.assets.length} assets, manifest says version ${manifest.version} from ${manifest.source}`,
+);
 if (manifest.source !== commit)
   fail(`the manifest says it was built from ${manifest.source} and the tag points at ${commit}`);
-if (runtime.archive.file !== manifest.runtime.file || runtime.archive.bytes !== manifest.runtime.bytes)
+if (
+  runtime.archive.file !== manifest.runtime.file ||
+  runtime.archive.bytes !== manifest.runtime.bytes
+)
   fail('runtime-release.json and release-win32-x64.json disagree about the pack');
 if (runtime.archive.sha256 !== manifest.runtime.sha256)
   fail('runtime-release.json and release-win32-x64.json disagree about the pack hash');
@@ -133,7 +136,8 @@ for (const [what, expected] of [['installer', manifest.installer]]) {
 
 /* the parts: named, sized, summed, and hashed against the release's own list */
 const parts = runtime.parts ?? [];
-if (!parts.length) fail('the manifest names no parts, so there is nothing to join and this is the wrong shape');
+if (!parts.length)
+  fail('the manifest names no parts, so there is nothing to join and this is the wrong shape');
 const total = parts.reduce((sum, part) => sum + part.bytes, 0);
 if (total !== runtime.archive.bytes)
   fail(`the parts are ${total} bytes and the pack is ${runtime.archive.bytes}`);
@@ -146,7 +150,9 @@ for (const part of parts) {
   if (found.digest && found.digest !== `sha256:${listed}`)
     fail(`${part.path} digest is ${found.digest} and SHA256SUMS says ${listed}`);
 }
-console.log(`parts: ${parts.map((part) => `${part.path} ${part.bytes}`).join(', ')} = ${total} bytes`);
+console.log(
+  `parts: ${parts.map((part) => `${part.path} ${part.bytes}`).join(', ')} = ${total} bytes`,
+);
 
 /* 3. the bytes: hash the parts in order and compare to the pack's hash */
 if (noDownload) {
@@ -162,7 +168,8 @@ for (const part of parts) {
     bytes += chunk.length;
     joined.update(chunk);
   }
-  if (bytes !== part.bytes) fail(`${part.path} streamed ${bytes} bytes and the manifest says ${part.bytes}`);
+  if (bytes !== part.bytes)
+    fail(`${part.path} streamed ${bytes} bytes and the manifest says ${part.bytes}`);
   console.log(`${part.path}: ${bytes} bytes read`);
 }
 const digest = joined.digest('hex');
