@@ -1,6 +1,5 @@
 import type { TaskDetail } from '../../shared/contracts';
 import { partRows } from '../../shared/parts-events';
-import boardStyles from './parts-board.css?inline';
 
 /**
  * The parts of one task, as the task's own events hold them.
@@ -24,7 +23,6 @@ export function PartsBoard({ events }: { events: TaskDetail['events'] }) {
   const running = rows.filter((row) => row.status === 'running').length;
   return (
     <section className="parts-board" aria-label="Parts of this task">
-      <style>{boardStyles}</style>
       <p className="parts-board-head">
         {rows.length} parts{rows.length > 1 ? ', one merge agent at the end' : ''}
         {running ? ` · ${running} running now` : ''}
