@@ -148,7 +148,6 @@ export function Task({ arrived, onNext, onBack, onSkip }: StepProps) {
         onNext={() => void save()}
         nextLabel={saving ? 'Saving…' : 'Continue'}
         nextDisabled={!ready}
-        summary={ready || saving ? undefined : 'Pick one, or write your own.'}
       />
     </section>
   );
