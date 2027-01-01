@@ -105,6 +105,82 @@ async function json(url, request, signal, accept = 'application/json') {
   throw new Error('The desktop update address redirected too many times.');
 }
 
+/**
+ * The same request as `json`, read as text. `SHA256SUMS-win32-x64` is the release's own list of what
+ * each file is, and it is the only place a split runtime's parts carry individual hashes.
+ */
+async function text(url, request, signal) {
+  let address = https(url);
+  for (let redirects = 0; redirects <= 3; redirects++) {
+    const response = await request(address, {
+      signal: AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(30_000)]),
+      headers: { accept: 'text/plain' },
+      redirect: 'manual',
+    });
+    if ([301, 302, 303, 307, 308].includes(response.status)) {
+      address = https(new URL(response.headers.get('location') || '', address).href);
+      await response.body?.cancel();
+      continue;
+    }
+    if (!response.ok)
+      throw new Error(`The desktop update request failed (HTTP ${response.status}).`);
+    if (!response.body) throw new Error('The desktop update response is empty.');
+    const chunks = [];
+    let bytes = 0;
+    for await (const chunk of response.body) {
+      bytes += chunk.length;
+      if (bytes > 1024 * 1024) throw new Error('The desktop update response is too large.');
+      chunks.push(chunk);
+    }
+    return Buffer.concat(chunks).toString('utf8');
+  }
+  throw new Error('The desktop update address redirected too many times.');
+}
+
+/**
+ * The runtime's parts, when the release carries it split rather than as one file.
+ *
+ * The manifest is the contract and it does not change: `release-win32-x64.json` states the joined
+ * file's name, bytes and sha256, and that is what is verified before anything is staged. What this
+ * adds is where the bytes come from. A release whose runtime is 2 GB ships it as `.part1` and
+ * `.part2` - measured on mute-v0.10.31, where the whole-file address answers 404 and `.part1`
+ * answers 200 - so a reader that flattens the runtime to one address cannot download it at all.
+ * The sizes are the release's own, from `runtime-release.json`, and each part's hash is from
+ * `SHA256SUMS-win32-x64`. Both are read, neither is inferred, and a part with no hash is refused
+ * rather than trusted.
+ */
+async function runtimeParts(tag, runtime, { request, signal, direct }) {
+  const metadata = await json(direct(tag, 'runtime-release.json'), request, signal).catch(
+    () => undefined,
+  );
+  const parts = Array.isArray(metadata?.parts) ? metadata.parts : [];
+  if (metadata?.archive?.file !== runtime.file || !parts.length) return undefined;
+  if (
+    parts.some(
+      (part) =>
+        typeof part.path !== 'string' ||
+        !part.path ||
+        !Number.isSafeInteger(part.bytes) ||
+        part.bytes < 1,
+    )
+  )
+    throw new Error('The desktop runtime parts are invalid.');
+  if (parts.reduce((total, part) => total + part.bytes, 0) !== runtime.bytes)
+    throw new Error('The desktop runtime parts do not add up to the file.');
+  const sums = await text(direct(tag, 'SHA256SUMS-win32-x64'), request, signal);
+  const hashes = new Map();
+  for (const line of sums.split('\n')) {
+    const [sha256, name] = line.trim().split(/\s+/);
+    if (sha256 && name) hashes.set(name, sha256);
+  }
+  return parts.map((part) => {
+    const sha256 = hashes.get(part.path);
+    if (!hash.test(sha256 ?? ''))
+      throw new Error(`The desktop runtime part ${part.path} has no hash in the release.`);
+    return { url: direct(tag, part.path), bytes: part.bytes, sha256 };
+  });
+}
+
 async function githubReleaseTag(repository, name, request, signal) {
   const alias = `https://github.com/${repository}/releases/latest/download/${name}`;
   const response = await request(alias, {
@@ -251,6 +327,8 @@ export function createUpdateSource({
               throw new Error('The desktop update files do not match their metadata.');
             files[key] = { ...entry, url: direct(tag, entry.file) };
           }
+          const parts = await runtimeParts(tag, files.runtime, { request, signal, direct });
+          if (parts) files.runtime = { ...files.runtime, parts };
           return { version, source: manifest.source, signing: manifest.signing.mode, ...files };
         },
       };
