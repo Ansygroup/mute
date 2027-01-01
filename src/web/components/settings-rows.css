@@ -139,6 +139,7 @@
 }
 .settings-segmented {
   display: inline-flex;
+  flex: none;
   align-items: center;
   padding: 3px;
   gap: 2px;
@@ -148,6 +149,7 @@
 .settings-segmented .button {
   min-height: 32px;
   padding: 6px 12px;
+  white-space: nowrap;
   color: var(--muted-foreground);
   font-size: 13px;
   font-weight: 400;

@@ -352,10 +352,11 @@
   }
   .mute-settings-rail {
     justify-items: stretch;
+    align-content: start;
   }
+  /* The mascot is his face on this app and the design rule is that it sits whole on its white
+     circle. A narrow window does not shrink it; the strip of sections starts under it instead. */
   .mute-settings-plate {
-    width: 96px;
-    height: 96px;
     justify-self: start;
   }
   .mute-settings-list {
