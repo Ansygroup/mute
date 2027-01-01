@@ -9,7 +9,10 @@
  *    correctly - the manifest named its own commit, the body named the same one, every asset matched
  *    its hash - and was still undeliverable, because the fix that made its split runtime
  *    downloadable had landed after the cut. A release that is internally honest and externally stale is worse than one that
- *    fails loudly, so this refuses a tag that is behind main at all.
+ *    fails loudly. Being behind main now is not that failure, though: every release drifts the
+ *    moment main moves, so the question is whether it was behind when the release published. The
+ *    commits main gained since the cut carry their own dates, so this splits them at the publish
+ *    time and refuses only the ones that were already there - and says the number either way.
  *
  * 2. Do the bytes a person downloads hash to what the manifest says? Each part is checked against
  *    the release's own list, and then the parts are hashed in order and compared to the joined
@@ -100,14 +103,59 @@ const behind = comparison.ahead_by ?? 0;
 const ahead = comparison.behind_by ?? 0;
 console.log(`tag ${tag} -> ${commit}`);
 console.log(`main ${main.object.sha}, the tag is ${behind} commits behind and ${ahead} ahead`);
-if (behind > 0 && !allowBehind)
-  fail(
-    `the tag is ${behind} commits behind main. A release cut from a commit that is not current ships code nobody has reviewed since, and 0.10.31 shipped that way.`,
-  );
 
 /* 2. the release, its assets, and what the manifest says they are */
 const release = await json(`${api}/releases/tags/${encodeURIComponent(tag)}`);
 if (release.draft) fail('the release is a draft');
+
+/*
+ * Drift after the cut is the normal state of a release, so "behind main" alone is not a defect, and
+ * refusing on it sends the next reader looking for a problem in a release that is fine. The
+ * question is whether it was behind when it published.
+ *
+ * A commit's own date cannot answer that: it says when the commit was written, not when it reached
+ * main, so a branch merged after the release carries dates from before it. What does carry a
+ * landing time is main's first-parent chain - each entry there is the merge or push that put a set
+ * of commits on main - so this walks that chain from main's tip back to the tag and counts the
+ * entries that landed before the release published. The publish time is the release's own, so the
+ * answer does not change with when this script runs.
+ */
+async function landedSince(commit) {
+  const entries = [];
+  let cursor = main.object.sha;
+  for (let step = 0; step < 100; step += 1) {
+    if (!cursor || cursor === commit) return { reached: true, entries };
+    entries.push(await json(`${api}/commits/${cursor}`));
+    cursor = entries[entries.length - 1].parents?.[0]?.sha;
+  }
+  return { reached: false, entries };
+}
+
+if (behind > 0 && !allowBehind) {
+  const published = release.published_at ? Date.parse(release.published_at) : NaN;
+  if (Number.isNaN(published))
+    fail(
+      `the tag is ${behind} commits behind main and this release has not published, so there is no later moment at which that drift would have been expected. A release is cut from main's tip: ${behind} behind now is expected after a cut, not before one.`,
+    );
+  const { reached, entries } = await landedSince(commit);
+  if (!reached)
+    fail(
+      `the tag is ${behind} commits behind main and main's chain did not reach ${commit} in 100 steps, so this cannot say which of those commits were already there when the release published at ${release.published_at}.`,
+    );
+  const atPublish = entries.filter((entry) => Date.parse(entry.commit.committer.date) <= published);
+  if (atPublish.length > 0) {
+    const named = atPublish
+      .map((entry) => `${entry.sha.slice(0, 9)} (${entry.commit.committer.date})`)
+      .join(', ');
+    fail(
+      `the tag was ${atPublish.length} commits behind main when the release published at ${release.published_at}: ${named}. A release cut from a commit that was already behind ships code nobody has reviewed since, and 0.10.31 shipped that way.`,
+    );
+  }
+  console.log(
+    `${behind} behind now, which is expected after a cut: main has taken ${entries.length} ${entries.length === 1 ? 'commit' : 'commits'} since the tag, and ${entries.length === 1 ? 'it landed' : 'they all landed'} after the release published at ${release.published_at}, so the tag was current when it mattered.`,
+  );
+}
+
 const assets = new Map(release.assets.map((asset) => [asset.name, asset]));
 const asset = (name) => {
   const found = assets.get(name);
