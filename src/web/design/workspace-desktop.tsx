@@ -42,6 +42,9 @@ type Layout = Record<string, Place>;
 type Dir = 'move' | 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 
 const STORE = 'mute.workspace.desktop.v3';
+/* The browser is a window on this desk, not a task: it has an id of its own so the
+   same drag, resize and stacking code carries it. */
+const BROWSER = 'mute-browser';
 const COL_X = [24, 744];
 const SIDE = 24;
 const GAP = 14;
@@ -395,19 +398,29 @@ export function WorkspaceDesktop({
       const column = Math.max(260, Math.floor((width - SIDE * 2 - GAP * (count - 1)) / count));
       const columns = Array.from({ length: count }, (_, index) => SIDE + index * (column + GAP));
       const placed: Layout = {};
-      for (const task of ordered) {
-        if (current[task.id] || placed[task.id]) continue;
+      const slots = pages.length ? [{ id: BROWSER, status: 'browser' }, ...ordered] : ordered;
+      /* A window that is no longer on the surface leaves no place behind: the
+         stale place held a column open and pushed the next window down it. Only
+         once the work is known, so a slow first read cannot wipe an arrangement. */
+      let base = current;
+      if (data) {
+        const live = new Set(slots.map((slot) => slot.id));
+        const pruned = Object.entries(current).filter(([id]) => live.has(id));
+        if (pruned.length !== Object.keys(current).length) base = Object.fromEntries(pruned);
+      }
+      for (const task of slots) {
+        if (base[task.id] || placed[task.id]) continue;
         const size = sizeFor(task.status);
         placed[task.id] = freeSpot(
-          Object.assign({}, current, placed),
+          Object.assign({}, base, placed),
           Math.min(size.w, column),
           size.h,
           columns,
         );
       }
-      return Object.keys(placed).length ? { ...current, ...placed } : current;
+      return Object.keys(placed).length || base !== current ? { ...base, ...placed } : current;
     });
-  }, [open, ordered, apply]);
+  }, [open, ordered, pages.length, data, apply]);
 
   useEffect(() => {
     if (!open) return;
@@ -590,6 +603,137 @@ export function WorkspaceDesktop({
             Nothing is running right now. Ask Mute for something and it opens here.
           </p>
         )}
+        {(() => {
+          const place = layout[BROWSER];
+          if (!pages.length || !place || place.shut) return null;
+          const active = Math.max(
+            0,
+            pages.findIndex((page) => page.active),
+          );
+          const page = pages[active] ?? pages[0];
+          const { host, path } = addressOf(page.url);
+          const pill = pillFor('browser');
+          const handBack = () =>
+            apply((current) => ({
+              ...current,
+              [BROWSER]: { ...current[BROWSER], shut: true },
+            }));
+          return (
+            <section
+              className="mute-desk-window mute-browser-window"
+              data-max={place.max ? 'true' : 'false'}
+              data-state="browser"
+              style={
+                place.max
+                  ? { zIndex: place.z }
+                  : {
+                      left: place.x,
+                      top: place.y,
+                      width: place.w,
+                      height: place.h,
+                      zIndex: place.z,
+                    }
+              }
+              ref={(node) => {
+                shells.current[BROWSER] = node;
+              }}
+              onPointerDown={() => front(BROWSER)}
+              aria-label="Mute's browser"
+            >
+              <header
+                className="mute-desk-bar"
+                onPointerDown={begin(BROWSER, 'move')}
+                onDoubleClick={() => toggleMax(BROWSER)}
+              >
+                <span className="mute-desk-dot" data-tone={pill.tone} aria-hidden="true" />
+                <span className="mute-desk-name">Mute's browser</span>
+                <span className="mute-desk-age">{host}</span>
+                <span className="mute-desk-pill" data-tone={pill.tone}>
+                  {pill.label}
+                </span>
+                <span className="mute-desk-controls">
+                  <button
+                    type="button"
+                    className="mute-desk-control"
+                    aria-label="Collapse window"
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={() =>
+                      apply((current) => ({
+                        ...current,
+                        [BROWSER]: { ...current[BROWSER], h: Math.min(current[BROWSER].h, 60) },
+                      }))
+                    }
+                  />
+                  <button
+                    type="button"
+                    className="mute-desk-control"
+                    aria-label={place.max ? 'Restore window' : 'Maximise window'}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={() => toggleMax(BROWSER)}
+                  />
+                  <button
+                    type="button"
+                    className="mute-desk-control mute-desk-control-close"
+                    aria-label="Close window"
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={handBack}
+                  />
+                </span>
+              </header>
+              <div className="mute-desk-body mute-browser-body">
+                {/* The address is the page Mute is on, and the count is how many
+                    pages it has open: the two facts a person needs to know where
+                    they are before they read anything. */}
+                <div className="mute-browser-bar">
+                  <span className="mute-browser-address" title={page.url}>
+                    <span className="mute-browser-host">{host}</span>
+                    {path}
+                  </span>
+                  <span className="mute-browser-count">
+                    page {active + 1} of {pages.length}
+                  </span>
+                </div>
+                <div className="mute-browser-page">
+                  {shot ? (
+                    <img src={shot} alt="" draggable={false} />
+                  ) : (
+                    <div className="mute-browser-sheet" aria-hidden="true">
+                      <span className="mute-browser-sheet-line" />
+                      <span className="mute-browser-sheet-line" />
+                      <span className="mute-browser-sheet-line mute-browser-sheet-short" />
+                      <span className="mute-browser-sheet-line" />
+                      <span className="mute-browser-sheet-line mute-browser-sheet-short" />
+                    </div>
+                  )}
+                  {cursor && (
+                    <span
+                      className="mute-desk-cursor"
+                      aria-hidden="true"
+                      style={{ left: `${cursor.x * 100}%`, top: `${cursor.y * 100}%` }}
+                    />
+                  )}
+                </div>
+                <Pages pages={pages} shot={shot} cursor={cursor} />
+              </div>
+              <footer className="mute-desk-foot">
+                <span className="mute-desk-dot" data-tone="quiet" aria-hidden="true" />
+                <span className="mute-desk-driver">You have the controls</span>
+                <button type="button" className="mute-desk-handback" onClick={handBack}>
+                  Hand back to Mute
+                </button>
+              </footer>
+              {(['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'] as Dir[]).map((dir) => (
+                <span
+                  key={dir}
+                  className="mute-desk-grip"
+                  data-dir={dir}
+                  onPointerDown={begin(BROWSER, dir)}
+                  aria-hidden="true"
+                />
+              ))}
+            </section>
+          );
+        })()}
         {ordered.map((task) => {
           const place = layout[task.id];
           if (!place || place.shut) return null;

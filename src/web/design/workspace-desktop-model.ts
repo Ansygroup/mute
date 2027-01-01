@@ -18,6 +18,9 @@ export const PILLS: Record<string, { label: string; tone: string }> = {
   failed: { label: 'FAILED', tone: 'red' },
   done: { label: 'DONE', tone: 'green' },
   cancelled: { label: 'CLOSED', tone: 'quiet' },
+  /* The browser is not a task: it is the screen Mute is working on, and violet is
+     the colour this screen gives a surface that is not a piece of work. */
+  browser: { label: 'BROWSER', tone: 'violet' },
 };
 
 export function pillFor(status: string) {
@@ -25,6 +28,9 @@ export function pillFor(status: string) {
 }
 
 export function sizeFor(status: string) {
+  /* The browser is the widest window on the desk: a page and the pages beside it
+     cannot be read in a narrow column. */
+  if (status === 'browser') return { w: 780, h: 560 };
   if (status === 'needs_you') return { w: 660, h: 356 };
   if (status === 'working') return { w: 600, h: 330 };
   if (status === 'queued' || status === 'waiting' || status === 'scheduled')

@@ -607,3 +607,106 @@
 .mute-desk-restore:hover {
   background: rgba(255, 255, 255, 0.09);
 }
+
+/* ---- the browser window ------------------------------------------------
+   The page Mute is working on, with the pages it has open beside it. The page
+   and the pages carry the same numbers, so a card and the thing it stands for
+   are one thing said once. */
+.mute-browser-window .mute-desk-body.mute-browser-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 188px;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 0 12px 12px;
+  overflow: hidden;
+}
+.mute-browser-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 11.5px;
+  color: var(--mute-text-secondary);
+}
+.mute-browser-address {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mute-browser-host {
+  color: #f2f4f8;
+  font-weight: 600;
+}
+.mute-browser-count {
+  flex: none;
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  color: var(--mute-text-hint);
+}
+.mute-browser-page {
+  position: relative;
+  min-height: 0;
+  /* A page has a shape: without one the window measured the page as nothing and
+     then took the tallest height the desk allows. */
+  aspect-ratio: 16 / 10;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #0f0d17;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.mute-browser-page img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+.mute-browser-sheet {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 16px;
+  background: linear-gradient(180deg, #1b1828 0%, #141220 100%);
+}
+.mute-browser-sheet-line {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.mute-browser-sheet-short {
+  width: 46%;
+}
+.mute-browser-body .mute-desk-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.mute-browser-body .mute-desk-page {
+  flex: none;
+}
+.mute-browser-body .mute-desk-page-name,
+.mute-browser-body .mute-desk-page-host {
+  font-size: 10.5px;
+}
+/* Three pages have to fit in the strip without the third one being cut in half:
+   a card is a picture and two lines, not a page. */
+.mute-browser-body .mute-desk-shot {
+  aspect-ratio: 16 / 9;
+}
+.mute-browser-body .mute-desk-page {
+  padding: 6px;
+  gap: 2px;
+}
