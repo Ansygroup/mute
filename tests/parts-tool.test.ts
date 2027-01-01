@@ -25,9 +25,11 @@ function turnWith(seen: PartsPlan[], run?: (plan: PartsPlan) => Promise<PartsRun
     execution: {} as Turn['execution'],
     reply: async () => ({ delivered: true, presentation: 'none' as const }),
     pause: async () => true,
-    confirm: async (result) => result,
+    // The object is cast to Turn, so the compiler cannot read these two from the interface: the
+    // annotations are Turn's own types, written out where the cast hides them.
+    confirm: async (result: unknown) => result,
     visited: () => {},
-    parts: async (plan) => {
+    parts: async (plan: PartsPlan) => {
       seen.push(plan);
       if (run) return run(plan);
       return runParts({
