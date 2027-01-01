@@ -1,0 +1,6 @@
+{
+  "plan_cases": "8/8",
+  "guard_cases": "6/6",
+  "median_ms": 0.0005,
+  "note": "contract tests only; no download, no extractor run, no protected content"
+}
