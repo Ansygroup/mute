@@ -37,6 +37,6 @@ export function modelStepContinue(input: { connected: boolean }): {
  * with the place to get a free key named where the person meets the dead end.
  */
 export const freeEndpointNote =
-  'Mute needs a key before it can answer. A free one from Groq takes a minute: open console.groq.com/keys, create it, and paste it in Settings under Models. The keyless free endpoint answers only very short messages and cannot carry a conversation.';
+  'Mute answers on Zero, the model that runs with it; until Zero is set up, Mute can only take short messages.';
 
-export const freeEndpointAction = 'Add a key';
+export const freeEndpointAction = 'Set up Zero';

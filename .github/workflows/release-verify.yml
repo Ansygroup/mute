@@ -217,6 +217,92 @@ jobs:
           FIRST_RUN_CAPTURE: ${{ inputs.capture && '1' || '0' }}
         run: node scripts/first-run-chat-windows.mjs
 
+      # The three footprint figures the owner asked for on 22 December had no place to print: this
+      # workflow drove the app, read its reply, and threw the numbers away. Everything below is read
+      # from what the run itself wrote, and the caveat is printed with the numbers rather than left
+      # to whoever reads the log later.
+      - name: Print the footprint the owner asked for
+        if: always()
+        shell: pwsh
+        env:
+          IDLE_SECONDS: '60'
+          IDLE_SAMPLES: '6'
+          IDLE_INTERVAL_SECONDS: '5'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $footprint = Join-Path $env:RUNNER_TEMP 'footprint.txt'
+          function Say([string]$line) {
+            Write-Host $line
+            Add-Content -Path $footprint -Value $line
+          }
+          Say 'footprint: measured on a CI runner after a cold start, so every number here is an upper bound and not what a person sees on their own machine.'
+
+          # 1. Window to engine-ready. Both ends are on the app's own line, so the ms value is the
+          # app's own measurement from process start; it is not recomputed from the harness clock,
+          # which starts about ten seconds earlier and would make the number look worse.
+          $log = Join-Path $env:APPDATA 'Mute\profiles\local\logs\startup.log'
+          if (-not (Test-Path $log)) { throw "No startup.log at $log, so window-to-engine-ready cannot be measured." }
+          $line = @(Get-Content $log | Where-Object { $_ -match 'Chat window created\.' })[-1]
+          if (-not $line) { throw 'startup.log carries no "Chat window created." line, so the window time is unknown.' }
+          $match = [regex]::Match($line, 'ms=(\d+)')
+          if (-not $match.Success) { throw "The window line carries no ms= value: $line" }
+          $windowMs = [int]$match.Groups[1].Value
+          $engineReady = $line -match 'engineReady=true'
+          Say ("window-to-engine-ready: {0} ms from process start, engineReady={1}, samples=1 (one launch)" -f $windowMs, $engineReady.ToString().ToLower())
+          if (-not $engineReady) { throw "The window opened with engineReady=false: $line" }
+
+          # 2. The pack and its split: the size from the published manifest, the parts from the
+          # release's own assets, and a refusal when the two disagree.
+          $manifest = Get-Content (Join-Path $env:RUNNER_TEMP 'release-win32-x64.json') | ConvertFrom-Json
+          $pack = [int64]$manifest.runtime.bytes
+          Say ("runtime pack: {0} bytes from the published manifest ({1})" -f $pack, $manifest.runtime.file)
+          # Single quotes so PowerShell leaves the jq program alone: it carries $ and backslashes.
+          $jq = '.assets[] | select(.name | test("part[0-9]+$")) | "\(.name) \(.size)"'
+          $parts = @(gh api "repos/${{ github.repository }}/releases/tags/$env:TAG" --jq $jq)
+          if ($LASTEXITCODE -ne 0) { throw 'The release assets could not be listed, so the split cannot be printed.' }
+          if (-not $parts.Count) { throw 'The release carries no part files, so the split cannot be printed.' }
+          $sum = [int64]0
+          foreach ($p in $parts) {
+            $name, $size = $p -split '\s+', 2
+            $sum += [int64]$size
+            Say ("  part: {0} {1} bytes" -f $name, $size)
+          }
+          Say ("runtime split: {0} parts, {1} bytes in total" -f $parts.Count, $sum)
+          if ($sum -ne $pack) { throw "The parts add to $sum bytes, which is not the manifest's $pack." }
+
+          # 3. Idle RSS, sampled after a stated idle period, with the period and the count printed
+          # beside the number. Every path out of this block prints a figure or throws: a step that
+          # quietly omits the third number is the failure class this repository keeps finding.
+          $idle = [int]$env:IDLE_SECONDS
+          $samples = [int]$env:IDLE_SAMPLES
+          $interval = [int]$env:IDLE_INTERVAL_SECONDS
+          $installRoot = Split-Path $env:MUTE_APPLICATION
+          Say ("idle: waiting {0} s after the reply, then {1} samples {2} s apart, over every process running from {3}" -f $idle, $samples, $interval, $installRoot)
+          Start-Sleep -Seconds $idle
+          $values = New-Object System.Collections.Generic.List[double]
+          for ($i = 1; $i -le $samples; $i++) {
+            $procs = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($installRoot, [System.StringComparison]::OrdinalIgnoreCase) })
+            if (-not $procs.Count) { throw "No process is running from $installRoot at sample $i, so idle RSS cannot be measured." }
+            $rss = ($procs | Measure-Object -Property WorkingSet64 -Sum).Sum
+            $values.Add([double]$rss)
+            Say ("  sample {0}: {1} processes ({2}), {3} MB" -f $i, $procs.Count, (($procs | ForEach-Object { $_.ProcessName }) -join ','), [math]::Round($rss / 1MB, 1))
+            if ($i -lt $samples) { Start-Sleep -Seconds $interval }
+          }
+          $sorted = @($values | Sort-Object)
+          $half = [int]($sorted.Count / 2)
+          $median = if ($sorted.Count % 2 -eq 1) { $sorted[$half] } else { ($sorted[$half - 1] + $sorted[$half]) / 2 }
+          Say ("idle-rss: {0} MB median of n={1} samples, taken {2} s after the first reply" -f [math]::Round($median / 1MB, 1), $samples, $idle)
+
+
+          # The footprint figures live in a log that expires; the artifact does not. Copy them in so
+          # the three numbers outlive the run they were measured in.
+          $footprint = Join-Path $env:RUNNER_TEMP 'footprint.txt'
+          if (Test-Path $footprint) {
+            Copy-Item -Path $footprint -Destination $out -Force
+          } else {
+            Write-Host 'no footprint.txt: the footprint step printed nothing, which is itself the finding'
+          }
+
       - name: Show what the app wrote while it started
         if: always()
         shell: pwsh
@@ -320,4 +406,6 @@ jobs:
         with:
           name: ${{ steps.tag.outputs.artifact }}
           path: ${{ runner.temp }}/evidence
-          if-no-files-found: warn
+          # `error`, not `warn`: the collect step above writes summary.txt unconditionally, so an
+          # upload that finds nothing means the collect step did not run, which is a failure.
+          if-no-files-found: error

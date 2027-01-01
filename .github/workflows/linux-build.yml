@@ -537,7 +537,7 @@ jobs:
           rm mute-linux-x64.tar.gz
           ls -l
           cat SHA256SUMS-linux-x64
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           body_path: release-body.md
           files: |

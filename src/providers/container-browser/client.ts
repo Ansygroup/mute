@@ -878,6 +878,19 @@ export function createBridgeComputer(options: {
         .nullable()
         .parse(await call({ method: 'typedLogin', threadId: threadIdentity(id), since })) ??
       undefined,
+    tabs: async (id, signal) =>
+      z
+        .array(
+          z
+            .object({
+              tabId: z.string(),
+              url: z.string(),
+              active: z.boolean(),
+              preview: z.string().optional(),
+            })
+            .strict(),
+        )
+        .parse(await call({ method: 'tabs', threadId: threadIdentity(id) }, signal)),
     currentPage: async (id, step) =>
       pageSchema.parse(
         await call({

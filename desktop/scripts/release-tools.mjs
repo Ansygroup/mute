@@ -76,6 +76,21 @@ export async function copyAgentDesktop(application, platform = 'darwin', arch = 
     join(resources, 'licenses', 'agent-desktop.md'),
   );
 }
+// Chromium ships 55 locale packs, one per language, and this app's interface is English only:
+// there is no language picker and nothing reads a translated string. Keeping en-US and dropping the
+// rest removes 54 files that can never be shown. Measured 2026-12-31 on electron 44.9.3 linux-x64:
+// locales/ was 8,992,817 B in 55 files, of which en-US.pak is 106,969 B.
+export async function trimElectronLocales(application) {
+  const directory = join(application, 'locales');
+  const removed = [];
+  for (const name of await readdir(directory)) {
+    if (name === 'en-US.pak') continue;
+    await rm(join(directory, name), { force: true });
+    removed.push(name);
+  }
+  return removed;
+}
+
 export function desktopBuildOptions(env = process.env) {
   const tracesToken = env.MUTE_TRACES_TOKEN;
   if (tracesToken && !/^[A-Za-z0-9_-]{32,128}$/.test(tracesToken))

@@ -9,6 +9,7 @@ export function fakeExecution(threadId: string, turnId = randomUUID()): Executio
 export function fakeComputer(overrides: Partial<Computer> = {}): Computer {
   return {
     act: async () => ({ text: 'Fixture page', url: 'https://example.com' }),
+    tabs: async () => [],
     download: async () => ({
       bytes: Buffer.from('fixture'),
       name: 'fixture.txt',

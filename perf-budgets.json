@@ -1,7 +1,14 @@
 {
-  "depCount": 60,
-  "depSizeMB": 1800,
+  "depCount": 50,
+  "depSizeMB": 1374,
   "serverLoadMs": 15000,
   "webDistMB": 15,
-  "downloadMB": 2600
+  "downloadMB": 2600,
+  "measuredAt": {
+    "depCount": "2026-12-31",
+    "depSizeMB": "2026-12-31",
+    "webDistMB": "2026-12-31",
+    "downloadMB": "2026-12-31"
+  },
+  "unmeasured": ["serverLoadMs"]
 }

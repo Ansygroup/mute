@@ -38,6 +38,9 @@ const classifications: Readonly<Record<string, Autonomy>> = {
   projects: 'unattended',
   proactive_issue: 'unattended',
   delegate: 'unattended',
+  // A plan runs subagents that write only inside the workspace, like one delegate call: the
+  // isolation is the worker's own directory and the tools it is not given, not a person watching.
+  parts: 'unattended',
   // Exported and registered by the code path, not in toolDefinitions today; classified so it
   // Cannot arrive unclassified when it is.
   delegate_land: 'owner',

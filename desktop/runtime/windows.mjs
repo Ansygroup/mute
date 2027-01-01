@@ -6,6 +6,7 @@ import {
   lstat,
   mkdtemp,
   mkdir,
+  open,
   readdir,
   readFile,
   rename,
@@ -185,6 +186,48 @@ export async function unsignedWindowsFiles(files, { release = false, signal } = 
   return unsigned;
 }
 
+/**
+ * The runtime as parts, joined and verified.
+ *
+ * A release can carry the runtime as one file or split into parts, and an updater that only knew the
+ * one file asked for an address that answers 404 on every split release - measured on mute-v0.10.31,
+ * where `mute-Runtime-win32-x64.tar.gz` 404s and `.part1` answers 200. Each part is checked against
+ * its own hash and size from the release, and the joined file is then checked against the manifest's
+ * bytes and sha256, so the contract the manifest states is still the one that decides. The parts are
+ * removed once the joined file is verified; nothing keeps two copies of a 2 GB runtime.
+ */
+async function downloadParts(file, target, { signal, fetch, stallTimeout, onProgress }) {
+  const pieces = [];
+  try {
+    for (const [index, part] of file.parts.entries()) {
+      const path = join(target, `${file.file}.part${index + 1}`);
+      await downloadVerified(part, path, { signal, fetch, stallTimeout });
+      pieces.push(path);
+    }
+    const joined = join(target, file.file);
+    await rm(joined, { force: true });
+    // The parts are appended in order rather than piped as one stream chain: a chain of three
+    // streams is not what pipeline takes, and the order is the whole point of a split file.
+    const out = await open(joined, 'w');
+    try {
+      for (const path of pieces)
+        for await (const chunk of createReadStream(path)) await out.write(chunk);
+    } finally {
+      await out.close();
+    }
+    const { size } = await stat(joined);
+    if (size !== file.bytes) throw new Error('The Mute runtime parts do not add up to the file.');
+    if ((await assetHash(joined, signal)) !== file.sha256)
+      throw new Error('The Mute runtime download does not match its manifest.');
+    onProgress(1);
+  } catch (error) {
+    await rm(join(target, file.file), { force: true });
+    throw error;
+  } finally {
+    for (const path of pieces) await rm(path, { force: true });
+  }
+}
+
 export async function stageWindowsUpdate(
   candidate,
   {
@@ -230,12 +273,21 @@ export async function stageWindowsUpdate(
   const total = files.reduce((sum, file) => sum + file.bytes, 0);
   let done = 0;
   for (const file of files) {
-    await downloadVerified(file, join(target, file.file), {
-      signal,
-      fetch,
-      stallTimeout,
-      onProgress: (progress) => onProgress((done + progress * file.bytes) / total),
-    });
+    if (file.parts?.length) {
+      await downloadParts(file, target, {
+        signal,
+        fetch,
+        stallTimeout,
+        onProgress: (progress) => onProgress((done + progress * file.bytes) / total),
+      });
+    } else {
+      await downloadVerified(file, join(target, file.file), {
+        signal,
+        fetch,
+        stallTimeout,
+        onProgress: (progress) => onProgress((done + progress * file.bytes) / total),
+      });
+    }
     done += file.bytes;
     onProgress(done / total);
   }
@@ -258,12 +310,34 @@ export async function stageWindowsUpdate(
   return target;
 }
 
+// Two strings for two readers. The owner needs the step and a short reason; the log needs everything,
+// because a line like "ip6tables: No chain/target/match by that name" is perfect evidence and useless
+// advice. The step's own words go to both, trimmed for the screen and whole in the diagnostic that
+// main.mjs writes.
+export function failureMessage(step, error) {
+  const reason = String(error?.details ?? error?.message ?? '')
+    .split('\n')[0]
+    .trim();
+  const trimmed = reason.length > 160 ? `${reason.slice(0, 157)}…` : reason;
+  return `Mute could not finish preparing its computer (step: ${step}).${trimmed ? ` ${trimmed}` : ''}`;
+}
+
 export async function prepareWindowsRuntime(options, onComputerStart) {
   const progress = { step: 'wsl' };
   try {
     return await prepareWindows(options, onComputerStart, progress);
   } catch (error) {
-    throw Object.assign(error, { step: error.step ?? progress.step });
+    const step = error.step ?? progress.step;
+    // The screen was only ever told about progress, so a failure left the last line standing for the
+    // whole budget: "Preparing secure storage and tools…" forever, with the reason in a log nobody
+    // reads. The failure goes through the same channel now, naming the step that failed.
+    options?.onStatus?.({
+      phase: 'error',
+      stage: step,
+      message: failureMessage(step, error),
+      failure: { message: String(error?.message ?? ''), details: error?.details },
+    });
+    throw Object.assign(error, { step });
   }
 }
 

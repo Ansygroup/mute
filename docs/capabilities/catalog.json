@@ -47,7 +47,7 @@
       "test": "browser, browser-live, browser-sign-in, browser-neko, browser-idle.sh",
       "measurement": "5 test files green",
       "spec": null,
-      "testCount": 156,
+      "testCount": 162,
       "tools": ["browser", "browser_run"]
     },
     {
@@ -488,6 +488,16 @@
       "spec": "site-reads.md",
       "testCount": 11,
       "tools": ["read_source", "site_read"]
+    },
+    {
+      "name": "One task across several agents",
+      "status": "working",
+      "path": "shared/parts-plan.ts, runtime/parts.ts, shared/parts-events.ts, runtime/index.ts, runtime/tools.ts, web/components/parts-board.tsx",
+      "test": "parts-plan, parts-run, parts-tool, parts-events",
+      "measurement": "23 tests green; 4,301 ms one after another against 2,201 ms with three parts at once, 700 ms of coordination, 1.95x",
+      "spec": "parts.md",
+      "testCount": 23,
+      "tools": ["parts"]
     }
   ]
 }

@@ -1316,19 +1316,20 @@ export function createTasks(options: {
       if (!task) throw failure('Task not found.', 404);
       const events = (
         await pool.query<TaskDetail['events'][number]>(
-          `SELECT e.id,e.type,e.summary,e.app,e.run_id AS "runId",e.parent_run_id AS "parentRunId",e.created_at AS "createdAt"
+          `SELECT e.id,e.type,e.summary,e.app,e.run_id AS "runId",e.parent_run_id AS "parentRunId",e.detail,e.outcome,e.created_at AS "createdAt"
          FROM turn_events e JOIN turns u ON u.id=e.turn_id
-         WHERE u.task_id=$1 AND u.owner_id=$2 AND e.type IN ('step','tool_complete','tool_failed')
+         WHERE u.task_id=$1 AND u.owner_id=$2
+           AND e.type IN ('step','tool_complete','tool_failed','parts_plan','part_status')
            AND NOT (e.type='tool_complete' AND e.summary='apps')
          UNION ALL
-         SELECT a.id,'action',a.action,a.target,NULL,NULL,a.created_at
+         SELECT a.id,'action',a.action,a.target,NULL,NULL,NULL,NULL,a.created_at
          FROM app_actions a JOIN turns u ON u.id=a.turn_id
          WHERE u.task_id=$1 AND u.owner_id=$2 AND a.owner_id=$2
          UNION ALL
-         SELECT m.id,'message',m.text,NULL,NULL,NULL,m.created_at
+         SELECT m.id,'message',m.text,NULL,NULL,NULL,NULL,NULL,m.created_at
          FROM messages m JOIN turns u ON u.id=m.turn_id
          WHERE u.task_id=$1 AND u.owner_id=$2 AND m.owner_id=$2 AND m.role='assistant' AND m.text<>'' AND m.hidden_at IS NULL
-         ORDER BY 7,1`,
+         ORDER BY 9,1`,
           [id, ownerId],
         )
       ).rows.map((event) => {
@@ -1336,7 +1337,12 @@ export function createTasks(options: {
           const { label, target } = recordedAction(event.summary, event.app);
           return { ...event, type: 'tool_complete', summary: label, app: target ?? null };
         }
-        return event.type === 'message' || event.type === 'step'
+        // A part's own summary is its title, already written for the owner; only tool events are
+        // rewritten into the tool's title here.
+        return event.type === 'message' ||
+          event.type === 'step' ||
+          event.type === 'parts_plan' ||
+          event.type === 'part_status'
           ? event
           : { ...event, summary: toolTitle(event.summary) };
       });
