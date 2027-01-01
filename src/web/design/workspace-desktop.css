@@ -114,7 +114,7 @@
   flex-direction: column;
   min-width: 340px;
   min-height: 60px;
-  border-radius: 15px;
+  border-radius: var(--mute-radius);
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: linear-gradient(180deg, rgba(24, 21, 34, 0.86) 0%, rgba(15, 13, 22, 0.9) 100%);
   backdrop-filter: blur(26px) saturate(140%);
@@ -150,7 +150,8 @@
   align-items: center;
   gap: 9px;
   flex: none;
-  padding: 11px 14px 9px;
+  height: var(--mute-bar);
+  padding: 0 14px;
   cursor: grab;
   user-select: none;
   touch-action: none;
@@ -196,7 +197,10 @@
   color: var(--mute-text-hint);
 }
 .mute-desk-pill {
-  padding: 2px 8px;
+  display: inline-flex;
+  align-items: center;
+  height: var(--mute-badge);
+  padding: 0 8px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   font-size: 9.5px;
@@ -447,8 +451,9 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 7px 14px 9px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  height: calc(var(--mute-bar) - 6px);
+  padding: 0 14px;
+  border-top: 1px solid var(--mute-line);
   font-size: 11px;
   color: var(--mute-text-hint);
 }

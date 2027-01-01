@@ -15,6 +15,15 @@
   --mute-failed: #e8605b;
   --mute-idle: #757a87;
   --mute-needs-you: #e9e7f0;
+  /* One set of measures for every surface in this design. A window, the panel
+     inside it and a card on it share the radius; two blocks that sit next to
+     each other share the gap; every title bar, badge and divider is one height
+     and one line. */
+  --mute-radius: 26px;
+  --mute-gap: 14px;
+  --mute-bar: 40px;
+  --mute-badge: 18px;
+  --mute-line: rgba(255, 255, 255, 0.08);
 }
 
 /* The Mute chat surface: the approved dark design, applied to the chat page only.
