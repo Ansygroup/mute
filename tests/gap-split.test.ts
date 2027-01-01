@@ -77,3 +77,40 @@ test('a run with no profile, or no gaps, says so rather than quoting zero', () =
     /no gaps/,
   );
 });
+
+/*
+ * The sentence follows the numbers, and it did not.
+ *
+ * It ended with "the loop was not given its timer" whatever the split said, so on the first real
+ * data it was read against - 38.4 s reported, 38,353 ms busy, 77 ms idle - it named the opposite
+ * fault from the one its own figures describe.
+ */
+test('the sentence names the fault the numbers show, not the one it was written with', () => {
+  const blocked = gapSplitSentence({
+    measured: true,
+    reportedMs: 38430,
+    busyMs: 38353,
+    idleMs: 77,
+    gaps: [],
+  });
+  assert.match(
+    blocked,
+    /Of the 38\.4s the watcher reported, 38\.4s had the loop running and 0\.1s did not/,
+  );
+  assert.match(blocked, /the thread running, which is a block/);
+  assert.doesNotMatch(
+    blocked,
+    /different fault from a blocked thread/,
+    'a gap that was almost entirely the thread was called a timer that did not arrive',
+  );
+
+  const idle = gapSplitSentence({
+    measured: true,
+    reportedMs: 6800,
+    busyMs: 1200,
+    idleMs: 5600,
+    gaps: [],
+  });
+  assert.match(idle, /different fault from a blocked thread/);
+  assert.doesNotMatch(idle, /which is a block/);
+});
