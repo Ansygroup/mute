@@ -12,6 +12,7 @@ import {
   voicePrepareFailedLine,
   voicePrepareOverdueLine,
   voicePrepareRetryDelay,
+  voicePrepareShowsRefusal,
   voicePrepareStalledLine,
   voicePrepareStalledMs,
   voicePreparingLine,
@@ -259,6 +260,45 @@ test('a download that has not moved for ten seconds says the number and says it 
     }),
     'none',
   );
+});
+
+/*
+ * The bar told a person to turn on voice input at the moment they turned it on. The route refuses a
+ * prepare with a 403 while `voiceInputEnabled` is false, the frame asks at the instant the page
+ * writes that preference, and the first ask is refused in 3 ms against the old value. The refusal
+ * is not the answer while a retry is pending, and the retry is what made the run work at all.
+ */
+const voiceInputOff = {
+  state: 'failed' as const,
+  status: 403,
+  message: 'Voice input is off.',
+  said: 'Voice input is off. Turn it on in Settings, Voice and audio, then try again.',
+};
+
+test('a 403 while a retry is pending is not shown, and the ask goes out again', () => {
+  assert.equal(voicePrepareShowsRefusal({ attempt: 0, answer: voiceInputOff }), null);
+  assert.equal(voicePrepareRetryDelay(0), 2_000);
+});
+
+test('a 403 on the last attempt is shown, in the engine own words', () => {
+  const last = voicePrepareAttempts;
+  assert.equal(voicePrepareRetryDelay(last), null, 'this is the last attempt');
+  assert.equal(
+    voicePrepareShowsRefusal({ attempt: last, answer: voiceInputOff }),
+    voiceInputOff.said,
+  );
+});
+
+test('a 500 is shown at once, because it is not a preference that might still land', () => {
+  assert.equal(
+    voicePrepareShowsRefusal({
+      attempt: 0,
+      answer: { state: 'failed', status: 500, message: 'boom' },
+    }),
+    voicePrepareFailedLine,
+  );
+  assert.equal(voicePrepareShowsRefusal({ attempt: 0, answer: { state: 'started' } }), null);
+  assert.equal(voicePrepareShowsRefusal({ attempt: 0, answer: { state: 'idle' } }), null);
 });
 
 test('a voice that could not be prepared says so in one line', () => {
