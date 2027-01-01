@@ -408,3 +408,11 @@
   background: var(--ob-row);
   color: var(--muted-foreground);
 }
+
+/* The resting label is white on the violet, not only on hover: the resting state is the one
+   people read. This out-specifies whatever the frame's button inherits its label colour from. */
+.ob button.ob-next:not(:disabled),
+.ob button.ob-next:not(:disabled):hover {
+  color: #fff;
+  border-color: transparent;
+}
