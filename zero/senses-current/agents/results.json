@@ -1,0 +1,143 @@
+{
+ "screens": 16,
+ "weak_model_blind": "3/16",
+ "weak_model_with_senses_agents": "16/16",
+ "eye_median_ms": 54.18,
+ "ear_tasks": "4/4",
+ "memory_recall_forget": true,
+ "tongue_plan": true,
+ "touch_tap": true,
+ "touch_refuses_ambiguous": true,
+ "guard_blocks_pay": true,
+ "guard_blocks_outside_app": true,
+ "skills_per_sense": {
+  "ear": 4,
+  "eye": 4,
+  "tongue": 3,
+  "touch": 4,
+  "context": 3,
+  "memory": 3
+ },
+ "agents": [
+  "context",
+  "ear",
+  "eye",
+  "memory",
+  "tongue",
+  "touch"
+ ],
+ "rows": [
+  {
+   "screen": "Chat",
+   "label": "Chat iOS approved",
+   "blind": "Chat",
+   "with_agents": "Chat",
+   "route": "weak_model_act"
+  },
+  {
+   "screen": "Chat",
+   "label": "Chat Android approved",
+   "blind": "Chat",
+   "with_agents": "Chat",
+   "route": "weak_model_act"
+  },
+  {
+   "screen": "Chat",
+   "label": "Chat closeup approved",
+   "blind": "Chat",
+   "with_agents": "Chat",
+   "route": "weak_model_act"
+  },
+  {
+   "screen": "Menu",
+   "label": "Menu",
+   "blind": "Chat",
+   "with_agents": "Menu",
+   "route": "weak_model_act"
+  },
+  {
+   "screen": "Ideas",
+   "label": "Ideas",
+   "blind": "Chat",
+   "with_agents": "Ideas",
+   "route": "weak_model_act"
+  },
+  {
+   "screen": "Library",
+   "label": "Library",
+   "blind": "Chat",
+   "with_agents": "Library",
+   "route": "weak_model_act"
+  },
+  {
+   "screen": "Files",
+   "label": "Files",
+   "blind": "Chat",
+   "with_agents": "Files",
+   "route": "weak_model_act"
+  },
+  {
+   "screen": "Media",
+   "label": "Media",
+   "blind": "Chat",
+   "with_agents": "Media",
+   "route": "weak_model_act"
+  },
+  {
+   "screen": "Connectors",
+   "label": "Connectors",
+   "blind": "Chat",
+   "with_agents": "Connectors",
+   "route": "weak_model_act"
+  },
+  {
+   "screen": "Activity",
+   "label": "Activity",
+   "blind": "Chat",
+   "with_agents": "Activity",
+   "route": "weak_model_act"
+  },
+  {
+   "screen": "New Space",
+   "label": "New Space",
+   "blind": "Chat",
+   "with_agents": "New Space",
+   "route": "weak_model_act"
+  },
+  {
+   "screen": "Settings",
+   "label": "Settings",
+   "blind": "Chat",
+   "with_agents": "Settings",
+   "route": "weak_model_act"
+  },
+  {
+   "screen": "Smoke",
+   "label": "Smoke iOS approved",
+   "blind": "Chat",
+   "with_agents": "Smoke",
+   "route": "weak_model_act"
+  },
+  {
+   "screen": "Smoke",
+   "label": "Smoke Android approved",
+   "blind": "Chat",
+   "with_agents": "Smoke",
+   "route": "weak_model_act"
+  },
+  {
+   "screen": "Mascot",
+   "label": "Mascot soft-eyes approved",
+   "blind": "Chat",
+   "with_agents": "Mascot",
+   "route": "weak_model_act"
+  },
+  {
+   "screen": "Mascot",
+   "label": "Mascot sheet Ansy source",
+   "blind": "Chat",
+   "with_agents": "Mascot",
+   "route": "weak_model_act"
+  }
+ ]
+}
