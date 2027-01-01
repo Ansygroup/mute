@@ -5,9 +5,9 @@ file and what makes it old. The number below is the count, and it only goes down
 written by the same scan that fails a pull request, so the number here and the number in CI
 cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 
-**Count: 305**
+**Count: 304**
 
-## Hairline rules (285)
+## Hairline rules (284)
 
 - `src/web/components/action-card.css:8` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/action-card.css:151` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
@@ -127,8 +127,7 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/components/schedule-run.css:126` `border-top: 1px solid var(--surface-subtle);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/search-picker.css:79` `border: 1px solid var(--input);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/search-picker.css:102` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/settings-rows.css:194` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/settings-rows.css:408` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
+- `src/web/components/settings-rows.css:346` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/settings-theme.css:52` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/settings-theme.css:92` `border: 1px solid var(--gray-25);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/settings-theme.css:151` `border: 1px solid #ddd;` - a 1px rule where the language uses a filled surface or space

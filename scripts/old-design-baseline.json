@@ -141,7 +141,6 @@
     "hairline border-top: 1px solid var(--border);": 1
   },
   "src/web/components/settings-rows.css": {
-    "hairline border-bottom: 1px solid var(--border);": 1,
     "hairline border: 1px solid var(--border);": 1
   },
   "src/web/components/settings-theme.css": {
