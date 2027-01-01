@@ -31,8 +31,18 @@ after(async () => {
 });
 
 const write = async (css: string) => writeFile(join(root, 'a.css'), css);
+const exemptFile = join(directory, 'exempt.json');
 const ratchet = (...args: string[]) =>
-  run(process.execPath, [script, ...args, '--root', root, '--baseline', baseline]).then(
+  run(process.execPath, [
+    script,
+    ...args,
+    '--root',
+    root,
+    '--baseline',
+    baseline,
+    '--exempt',
+    exemptFile,
+  ]).then(
     (result) => ({ code: 0, ...result }),
     (error: { code?: number; stdout?: string; stderr?: string }) => ({
       code: error.code ?? 1,
@@ -134,4 +144,54 @@ test('a region that paints its own background keeps its edge', async () => {
     0,
   );
   assert.equal(total, 1, 'a painted surface edge counted as a rule between rows');
+});
+
+test('a declared shape leaves the count, and its reason is written down', async () => {
+  // The track under a tab strip is not the previous design. Declaring it costs nothing; leaving it
+  // in the count forever teaches the next person to delete it.
+  await write('.rail {\n  border-bottom: 1px solid var(--border);\n}\n' + hairline('row'));
+  await writeFile(
+    exemptFile,
+    JSON.stringify({
+      kept: [
+        {
+          file: join(root, 'a.css'),
+          rule: '.rail',
+          text: 'border-bottom: 1px solid var(--border);',
+          reason: 'the track an active tab sits on',
+        },
+      ],
+    }),
+  );
+  const first = await ratchet('--write');
+  assert.equal(first.code, 0, first.stderr);
+  const written = JSON.parse(await readFile(baseline, 'utf8'));
+  const total = Object.values<Record<string, number>>(written).reduce(
+    (sum, rules) => sum + Object.values(rules).reduce((inner, count) => inner + count, 0),
+    0,
+  );
+  assert.equal(total, 1, 'the declared shape was counted anyway');
+});
+
+test('an exemption for a rule that is gone is refused', async () => {
+  // A reason for a rule nobody can find is how a list like this rots: the check has to say so
+  // rather than carry it.
+  await write(hairline('row'));
+  await writeFile(
+    exemptFile,
+    JSON.stringify({
+      kept: [
+        {
+          file: join(root, 'a.css'),
+          rule: '.rail',
+          text: 'border-bottom: 1px solid var(--border);',
+          reason: 'the track an active tab sits on',
+        },
+      ],
+    }),
+  );
+  const refused = await ratchet();
+  assert.equal(refused.code, 1, 'a stale exemption passed');
+  assert.match(refused.stderr, /declares a rule that is not there/);
+  assert.match(refused.stderr, /the track an active tab sits on/);
 });

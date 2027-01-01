@@ -5,30 +5,7 @@ file and what makes it old. The number below is the count, and it only goes down
 written by the same scan that fails a pull request, so the number here and the number in CI
 cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 
-**Count: 25**
-
-## Rules between rows (20)
-
-- `src/web/components/presentation-places.css:217` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
-- `src/web/components/tabs.css:61` `border-bottom: 1px solid var(--border);` - a rule where the language puts space between rows
-- `src/web/components/trace-drawer.css:68` `border-bottom: 1px solid var(--border);` - a rule where the language puts space between rows
-- `src/web/design/mute-chat.css:277` `border-bottom: 1px solid rgba(255, 255, 255, 0.12);` - a rule where the language puts space between rows
-- `src/web/design/onboarding.css:37` `border-bottom: 1px solid var(--mute-line);` - a rule where the language puts space between rows
-- `src/web/design/onboarding.css:134` `border-top: 1px solid var(--mute-line);` - a rule where the language puts space between rows
-- `src/web/design/onboarding.css:168` `border-top: 1px solid var(--mute-line);` - a rule where the language puts space between rows
-- `src/web/design/settings-panel.css:256` `border-top: 1px solid rgba(255, 255, 255, 0.08);` - a rule where the language puts space between rows
-- `src/web/design/vault-page.css:29` `border-bottom: 1px solid var(--mute-line);` - a rule where the language puts space between rows
-- `src/web/design/vault-page.css:114` `border-top: 1px solid var(--mute-line);` - a rule where the language puts space between rows
-- `src/web/design/vault-page.css:235` `border-bottom: 1px solid var(--mute-line);` - a rule where the language puts space between rows
-- `src/web/design/workspace-desktop.css:457` `border-top: 1px solid var(--mute-line);` - a rule where the language puts space between rows
-- `src/web/pages/chat.css:1155` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
-- `src/web/pages/chat.css:1462` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
-- `src/web/pages/memory.css:421` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
-- `src/web/pages/plan-controls.css:56` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
-- `src/web/pages/plan-controls.css:87` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
-- `src/web/pages/plan-controls.css:125` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
-- `src/web/pages/tasks.css:244` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
-- `src/web/pages/usage.css:205` `border-bottom: 1px solid var(--border);` - a rule where the language puts space between rows
+**Count: 5**
 
 ## Outlined pills (5)
 
@@ -36,9 +13,9 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/components/receptionist-demo.css:93` `border-radius: 999px;` - a pill drawn by its outline rather than filled
 - `src/web/components/request-panel.css:282` `border-radius: 999px;` - a pill drawn by its outline rather than filled
 - `src/web/components/work-panel.css:18` `border-radius: 999px;` - a pill drawn by its outline rather than filled
-- `src/web/pages/chat.css:1566` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/pages/chat.css:1564` `border-radius: 999px;` - a pill drawn by its outline rather than filled
 
-## Surface edges kept on purpose (205)
+## Surface edges kept on purpose (208)
 
 - `src/web/components/action-card.css:8` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/components/action-card.css:151` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
@@ -136,6 +113,7 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/components/work-panel.css:17` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/components/work-panel.css:52` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/mute-chat.css:258` `border: 1px solid rgba(255, 255, 255, 0.1);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/mute-chat.css:277` `border-bottom: 1px solid rgba(255, 255, 255, 0.12);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/mute-chat.css:463` `border: 1px solid rgba(245, 247, 250, 0.16);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/mute-chat.css:551` `border: 1px solid rgba(59, 130, 246, 0.35);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/mute-chat.css:579` `border: 1px solid rgba(245, 247, 250, 0.14);` - a filled surface closed by a glass edge, which is the current language
@@ -168,6 +146,8 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/design/mute-chat.css:1687` `border: 1px solid currentColor;` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/mute-chat.css:1757` `border: 1px solid rgba(255, 255, 255, 0.12);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/onboarding.css:20` `border: 1px solid rgba(255, 255, 255, 0.1);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/onboarding.css:37` `border-bottom: 1px solid var(--mute-line);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/onboarding.css:134` `border-top: 1px solid var(--mute-line);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/room.css:543` `border-right: 1px solid rgba(255, 255, 255, 0.06);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/room.css:1104` `border: 1px solid rgba(255, 255, 255, 0.11);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/room.css:1117` `border: 1px solid rgba(255, 255, 255, 0.11);` - a filled surface closed by a glass edge, which is the current language
@@ -207,12 +187,12 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/pages/channels.css:56` `border: 1px solid var(--input-hover);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/pages/chat.css:414` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/pages/chat.css:915` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/pages/chat.css:1296` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/pages/chat.css:1361` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/pages/chat.css:1440` `border: 1.5px solid var(--hair);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/pages/chat.css:1527` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/pages/chat.css:1565` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/pages/chat.css:1583` `border-left: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/chat.css:1295` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/chat.css:1360` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/chat.css:1439` `border: 1.5px solid var(--hair);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/chat.css:1525` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/chat.css:1563` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/chat.css:1581` `border-left: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/pages/memory.css:166` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/pages/memory.css:353` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/pages/onboarding/steps/notifications.css:10` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
@@ -226,8 +206,8 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/pages/secondary-pages.css:272` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/pages/secondary-pages.css:326` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/pages/tasks.css:62` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/pages/tasks.css:557` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/pages/tasks.css:594` `border-block-start: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/tasks.css:556` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/tasks.css:593` `border-block-start: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/pages/templates.css:31` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/pages/usage.css:198` `border-left: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/styles.css:305` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
@@ -245,6 +225,16 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/styles.css:1630` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/styles.css:2075` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/styles.css:2202` `border-right: 1px solid var(--hairline);` - a filled surface closed by a glass edge, which is the current language
+
+## Kept, with a reason (7)
+
+- `src/web/components/presentation-places.css:217` `border-top: 1px solid var(--border);` - the edge two panes swap when they stack, declared as border-inline-start: 0 beside it
+- `src/web/components/tabs.css:61` `border-bottom: 1px solid var(--border);` - the track an active tab's indicator sits on, not a rule between rows
+- `src/web/components/trace-drawer.css:68` `border-bottom: 1px solid var(--border);` - the same track, under the trace drawer's tabs
+- `src/web/design/onboarding.css:168` `border-top: 1px solid var(--mute-line);` - the window's foot: the bar that closes the sheet, drawn as its glass edge
+- `src/web/design/vault-page.css:29` `border-bottom: 1px solid var(--mute-line);` - the window's own title bar, closed by its glass edge
+- `src/web/design/vault-page.css:235` `border-bottom: 1px solid var(--mute-line);` - the hero is a filled surface; this is its edge, not a rule between two rows
+- `src/web/design/workspace-desktop.css:457` `border-top: 1px solid var(--mute-line);` - the foot of a window, the same bar as every other window's
 
 ## Amber: not in this list, and why
 

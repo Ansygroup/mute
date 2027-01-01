@@ -26,6 +26,7 @@ const flag = (name, fallback) => {
 };
 const ROOT = flag('root', 'src/web');
 const BASELINE = flag('baseline', 'scripts/old-design-baseline.json');
+const EXEMPT = flag('exempt', 'scripts/old-design-exempt.json');
 
 /* A hairline: a 1px edge drawn by a border. Radius and colour do not matter; the rule does. */
 const HAIRLINE =
@@ -83,7 +84,15 @@ function scan() {
         rule = line.slice(0, line.indexOf('{')).trim();
         body = [];
       } else body.push(line);
-      if (HAIRLINE.test(line))
+      if (HAIRLINE.test(line)) {
+        /* The whole rule, not just the lines before the edge: a rule that paints its background
+           usually declares the fill after the border, and reading forward to the closing brace is
+           what tells a surface edge from a row separator. */
+        let whole = body.join(' ');
+        for (let ahead = index + 1; ahead < lines.length; ahead++) {
+          whole += ` ${lines[ahead].trim()}`;
+          if (lines[ahead].includes('}')) break;
+        }
         found.push({
           file,
           line: index + 1,
@@ -91,7 +100,7 @@ function scan() {
             SIDE.test(line) &&
             !SHAPE.test(rule) &&
             !FIELD.test(rule) &&
-            !(PAINTED.test(body.join(' ')) || PAINTED.test(line)) &&
+            !(PAINTED.test(whole) || PAINTED.test(line)) &&
             !IS_RULE_BY_MEANING.test(rule) &&
             !IS_RULE_BY_MEANING.test(line)
               ? 'divider'
@@ -99,6 +108,7 @@ function scan() {
           text: line,
           rule,
         });
+      }
       /* Inside the design layer a translucent pill is the glass the chat and the menu are built
          on; outside it, a pill drawn by its outline is the previous generation. */
       if (PILL.test(line) && !inDesignLayer && (BORDER.test(line) || BORDER.test(body.join(' '))))
@@ -125,7 +135,43 @@ function tally(found) {
    never failed, because sweeping it would redesign a surface that was designed. */
 const COUNTED = ['divider', 'outlined-pill', 'warm-value'];
 const scanned = scan();
-const found = scanned.filter((item) => COUNTED.includes(item.kind));
+
+/*
+ * A hairline that is not the previous design at all: the track an active tab's indicator sits on,
+ * the edge two panes swap when they stack. Deleting one of those to make a number go down is worse
+ * than the number, and leaving it in the count forever teaches the next person to delete it. So each
+ * one is declared here with the clause that says why, the count is baseline + exempt, and a rule in
+ * neither fails. An exemption that matches nothing fails too: a reason for a rule that is gone is
+ * how a list like this rots.
+ */
+const exempt = existsSync(EXEMPT) ? (JSON.parse(readFileSync(EXEMPT, 'utf8')).kept ?? []) : [];
+const normal = (text) => text.replace(/\s+/g, ' ').trim();
+const declared = (item) =>
+  exempt.find(
+    (entry) =>
+      entry.file === item.file &&
+      normal(entry.rule ?? '') === normal(item.rule) &&
+      normal(entry.text ?? '') === normal(item.text),
+  );
+const keptAside = scanned.filter((item) => declared(item));
+const stale = exempt.filter(
+  (entry) =>
+    !scanned.some(
+      (item) =>
+        item.file === entry.file &&
+        normal(item.rule) === normal(entry.rule ?? '') &&
+        normal(item.text) === normal(entry.text ?? ''),
+    ),
+);
+if (stale.length) {
+  console.error(`Refusing to run: ${EXEMPT} declares a rule that is not there.`);
+  for (const entry of stale)
+    console.error(`  ${entry.file}  ${entry.rule}  ${entry.text}\n    ${entry.reason}`);
+  console.error('\nAn exemption for a rule that is gone is how this list rots. Delete the entry.');
+  process.exit(1);
+}
+
+const found = scanned.filter((item) => COUNTED.includes(item.kind) && !declared(item));
 const current = tally(found);
 
 if (process.argv.includes('--inventory')) {
@@ -165,6 +211,12 @@ if (process.argv.includes('--inventory')) {
     lines.push(`## ${KIND_TITLE['surface-edge']} (${edges.length})`, '');
     for (const item of edges)
       lines.push(`- \`${item.file}:${item.line}\` \`${item.text}\` - ${WHY['surface-edge']}`);
+    lines.push('');
+  }
+  if (keptAside.length) {
+    lines.push(`## Kept, with a reason (${keptAside.length})`, '');
+    for (const item of keptAside)
+      lines.push(`- \`${item.file}:${item.line}\` \`${item.text}\` - ${declared(item).reason}`);
     lines.push('');
   }
   const oldPage = 'src/web/components/account-settings.tsx';

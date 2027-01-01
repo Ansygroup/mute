@@ -1,0 +1,46 @@
+{
+  "kept": [
+    {
+      "file": "src/web/components/tabs.css",
+      "rule": ".tabs-underline",
+      "text": "border-bottom: 1px solid var(--border);",
+      "reason": "the track an active tab's indicator sits on, not a rule between rows"
+    },
+    {
+      "file": "src/web/components/trace-drawer.css",
+      "rule": ".trace-tabs",
+      "text": "border-bottom: 1px solid var(--border);",
+      "reason": "the same track, under the trace drawer's tabs"
+    },
+    {
+      "file": "src/web/components/presentation-places.css",
+      "rule": ".places-list",
+      "text": "border-top: 1px solid var(--border);",
+      "reason": "the edge two panes swap when they stack, declared as border-inline-start: 0 beside it"
+    },
+    {
+      "file": "src/web/design/onboarding.css",
+      "rule": "html[data-surface='room'] .ob-frame-footer",
+      "text": "border-top: 1px solid var(--mute-line);",
+      "reason": "the window's foot: the bar that closes the sheet, drawn as its glass edge"
+    },
+    {
+      "file": "src/web/design/vault-page.css",
+      "rule": "html[data-surface='room'] .vault-page .secondary-heading",
+      "text": "border-bottom: 1px solid var(--mute-line);",
+      "reason": "the window's own title bar, closed by its glass edge"
+    },
+    {
+      "file": "src/web/design/vault-page.css",
+      "rule": "html[data-surface='room'] .vault-page .vault-detail-column .vault-hero",
+      "text": "border-bottom: 1px solid var(--mute-line);",
+      "reason": "the hero is a filled surface; this is its edge, not a rule between two rows"
+    },
+    {
+      "file": "src/web/design/workspace-desktop.css",
+      "rule": ".mute-desk-foot",
+      "text": "border-top: 1px solid var(--mute-line);",
+      "reason": "the foot of a window, the same bar as every other window's"
+    }
+  ]
+}
