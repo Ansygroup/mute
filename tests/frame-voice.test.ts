@@ -8,15 +8,17 @@ import {
   voiceHold,
   voiceNoThreadLine,
   voiceOffLine,
+  voicePrepareAttempts,
   voicePrepareFailedLine,
-  voicePreparingLine,
   voicePrepareOverdueLine,
-  voicePreparingUnreportedLine,
+  voicePrepareRetryDelay,
   voicePrepareStalledLine,
   voicePrepareStalledMs,
-  voiceUnreachableLine,
+  voicePreparingLine,
+  voicePreparingUnreportedLine,
   voiceSends,
   voiceUnknownTurnLine,
+  voiceUnreachableLine,
   voiceUnsentLine,
   voiceWorkingLine,
 } from '../src/frame/voice.ts';
@@ -284,4 +286,14 @@ test('a bar that read the turn says Working and offers the stop, as before', () 
     tone: 'hint',
   });
   assert.equal(voiceHold({ ...idle, working: true }), 'stop');
+});
+
+test('the bar asks again a few times, on growing delays, and then stops', () => {
+  assert.equal(voicePrepareAttempts, 3);
+  assert.deepEqual(
+    [0, 1, 2, 3, 4].map((attempt) => voicePrepareRetryDelay(attempt)),
+    [2000, 10000, 30000, null, null],
+    'a failing prepare is retried, and a permanently failing one stops being retried',
+  );
+  assert.equal(voicePrepareRetryDelay(-1), 2000, 'a nonsense attempt still waits before asking');
 });
