@@ -272,7 +272,12 @@ body:has(.chat-page) .room-ground {
   border-radius: 26px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
   background-color: #fff;
-  background-image: var(--mute-banner, url('/mute/banner-c.png'));
+  /* White stays white, but the artwork under it is washed back so the banner reads as the frame
+     around the conversation rather than the brightest thing in the room: the message is what the
+     eye should reach first. */
+  background-image:
+    linear-gradient(180deg, rgba(247, 245, 251, 0.34), rgba(233, 229, 242, 0.46)),
+    var(--mute-banner, url('/mute/banner-c.png'));
   background-size: cover;
   background-position: center;
   overflow: hidden;
