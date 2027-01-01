@@ -1,0 +1,182 @@
+/* First run, in the design's own frame.
+   The steps ask what they always asked and in the order they always asked it. What changes is the
+   frame around them: the same window the desk draws, the same bar across the top, the same radius,
+   the same gap between blocks, the same badge and the same divider, so the first screen and the
+   product behind it are one product. */
+html[data-surface='room'] .ob,
+html[data-surface='room'] .shell > .page > .page-body > .ob {
+  /* The whole sequence is one window: the frame is the .ob box itself, so a step without a header
+     still sits inside the same frame instead of on the wallpaper. It is pinned to the window rather
+     than sized from its parent, because the page body sizes itself to the step and the frame would
+     otherwise stop at the card and leave the foot on the bare ground. */
+  position: fixed;
+  inset: calc(var(--desktop-titlebar-height, 0px) + 8px) 8px 8px;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  border-radius: var(--mute-radius);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: linear-gradient(180deg, rgba(24, 21, 34, 0.88) 0%, rgba(15, 13, 22, 0.92) 100%);
+  box-shadow:
+    0 34px 60px -34px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+/* The header is the window's bar: one height, one line under it, the name on the left and the
+   steps in the middle where the same kind of progress sits on every other window. */
+html[data-surface='room'] .ob-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--mute-bar);
+  padding: 0 18px;
+  border-bottom: 1px solid var(--mute-line);
+  background: rgba(255, 255, 255, 0.03);
+}
+/* The bar names the product in words only. The face is the ringed disc below it, so the bar drops
+   the small disc and the small name pill the older bar drew: two sizes of the same face on one
+   screen read as two faces. */
+html[data-surface='room'] .ob-header .ob-brand {
+  visibility: visible;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  height: auto;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--mute-text);
+}
+html[data-surface='room'] .ob-header .ob-brand::before {
+  content: none;
+}
+html[data-surface='room'] .ob-header .ob-brand > svg {
+  display: none;
+}
+html[data-surface='room'] .ob-header .ob-brand > span {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  backdrop-filter: none;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--mute-text);
+}
+html[data-surface='room'] .ob-header .ob-dots {
+  margin: 0;
+}
+html[data-surface='room'] .ob-dots > span {
+  width: 6px;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.16);
+}
+html[data-surface='room'] .ob-dots > span[data-state='done'],
+html[data-surface='room'] .ob-dots > span[data-state='current'] {
+  background: var(--mute-violet);
+}
+html[data-surface='room'] .ob-dots > span[data-state='current'] {
+  width: 18px;
+}
+
+/* The step is the window's card: one panel, the same radius, the same border, and every block in it
+   one gap apart. */
+html[data-surface='room'] .ob-main {
+  padding: 0 0 calc(var(--mute-bar) + 8px);
+  /* A short step sits in the middle of its window; a long one starts at the top and scrolls. */
+  justify-content: center;
+}
+
+/* One face per screen: the same ringed disc and the same name pill the first screen draws, held at
+   the top of the frame for the steps that do not draw their own. */
+html[data-surface='room'] .ob-face {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-top: 18px;
+}
+
+/* The bubble lost its avatar, so the blocks under it start where the bubble starts instead of one
+   avatar to the right of it. */
+html[data-surface='room'] .ob-chips,
+html[data-surface='room'] .ob-notify,
+html[data-surface='room'] .ob-notifications-actions {
+  padding-left: 0;
+}
+
+/* No small creature beside a bubble: the face above the card is the only one on the screen. */
+html[data-surface='room'] .ob-step .ob-avatar {
+  display: none;
+}
+
+/* The step's own foot becomes the window's foot. It was pinned to the viewport, which put Back,
+   Skip and Continue on the ground outside the frame. */
+html[data-surface='room'] .ob .ob-footer {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  width: auto;
+  min-height: 0;
+  height: calc(var(--mute-bar) + 8px);
+  margin: 0;
+  padding: 0 18px;
+  gap: var(--mute-gap);
+  transform: none;
+  border-top: 1px solid var(--mute-line);
+  background: none;
+}
+html[data-surface='room'] .ob-step {
+  gap: var(--mute-gap);
+  max-width: 660px;
+  padding: 24px 0 20px;
+}
+html[data-surface='room'] .ob-step h1,
+html[data-surface='room'] .ob-step h2 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: #f6f7fa;
+}
+html[data-surface='room'] .ob-step p {
+  color: var(--mute-text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+}
+html[data-surface='room'] .ob-step :is(ul, ol) {
+  gap: 10px;
+}
+
+/* The foot is the window's foot: one line, the same height, the action on the right. */
+html[data-surface='room'] .ob-frame-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--mute-gap);
+  height: calc(var(--mute-bar) + 8px);
+  padding: 0 18px;
+  border-top: 1px solid var(--mute-line);
+}
+html[data-surface='room'] .ob-navigation {
+  margin: 0;
+}
+
+/* A button on these screens is the same control as everywhere else: one shape, one height. */
+html[data-surface='room'] .ob :is(button, a)[class*='button'],
+html[data-surface='room'] .ob-frame-footer :is(button, a) {
+  min-height: 32px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+}
