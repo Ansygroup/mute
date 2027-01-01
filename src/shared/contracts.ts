@@ -378,6 +378,10 @@ export interface TaskDetail {
     app: string | null;
     runId: string | null;
     parentRunId: string | null;
+    /** The event's own detail: for a part, the id of the agent running it. */
+    detail: string | null;
+    /** How the event ended: for a part, running, needs-you, done or failed. */
+    outcome: string | null;
     createdAt: string;
   }>;
 }
