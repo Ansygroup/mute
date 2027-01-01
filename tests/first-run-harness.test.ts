@@ -115,12 +115,77 @@ test('the shell observer takes a painted composer and only falls back to the rai
   );
 });
 
-test('opening the key screen keeps trying while the rail is still drawing', () => {
-  // The composer can be painted before the rail beside it: on a blocked main process they arrived
-  // seconds apart, and a single attempt measured the gap and called it a broken page.
+/*
+ * The rule, as a test: a step asserts on a state the app reports or a structure the component draws,
+ * never on copy a designer can change. Five label-instead-of-state failures in one morning were one
+ * bug with five symptoms, so the guard is the absence of copy matching rather than five fixes.
+ */
+const sections = readFileSync(
+  new URL('../src/shared/settings-sections.ts', import.meta.url),
+  'utf8',
+);
+const onboarding = readFileSync(
+  new URL('../src/web/pages/onboarding/frame.tsx', import.meta.url),
+  'utf8',
+);
+
+test('the drive matches no visible copy', () => {
+  assert.doesNotMatch(
+    harness,
+    /browser\.clickText\(/,
+    'the drive clicks a control by its words again; use the structure the component draws',
+  );
+  assert.doesNotMatch(
+    harness,
+    /browser\.waitForText\(/,
+    'the drive waits for a sentence again; wait for the element or the state instead',
+  );
+});
+
+test('every structure the drive selects is one the components still draw', () => {
+  for (const className of ['model-settings', 'model-provider-options', 'model-provider-option'])
+    assert.ok(models.includes(className), `models.tsx no longer draws .${className}`);
+  // The picker is drawn in models.tsx (ModelPicker), not in model-choices.tsx.
+  assert.ok(
+    models.includes('model-picker-trigger'),
+    'the picker trigger class moved, so the drive finds no picker',
+  );
+  assert.match(
+    onboarding,
+    /ob-frame-footer/,
+    'the onboarding footer class moved, so the walk presses nothing',
+  );
+});
+
+test('the section the drive opens is still the path the app publishes', () => {
+  assert.match(sections, /path: '\/settings\/models'/, 'the models section path changed');
   assert.match(
     harness,
-    /while \(!openedFrom && Date\.now\(\) < deadline\)/,
-    'the key-screen step tries once again, so a rail that draws a second late fails the run',
+    /location\.assign\('\/settings\/models'\)/,
+    'the drive no longer opens the section by its route',
   );
+});
+
+test('the drive reads the app’s own report of a model instead of the sentence about it', () => {
+  assert.match(
+    harness,
+    /configuration\.model/,
+    'the drive stopped reading the model the app reports',
+  );
+  assert.match(
+    harness,
+    /providerConfigured/,
+    'the drive stopped reading whether a provider is configured',
+  );
+});
+
+test('the one consent label the drive presses is still the component’s', () => {
+  // This is the only word the drive presses: the free tier's consent panel is drawn by models.tsx
+  // and the button is a label with no structural marker of its own. It is bound here so a rename
+  // fails this test rather than a forty-minute run.
+  assert.ok(
+    models.includes('Enable anyway'),
+    'the free-tier consent button was renamed, so the drive presses nothing and the model is never saved',
+  );
+  assert.match(harness, /Enable anyway/, 'the drive stopped pressing the consent button');
 });
