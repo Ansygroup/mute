@@ -26,7 +26,7 @@ import {
   soonestReported,
 } from './router.ts';
 import { chainForDifficulty, freeTierChain } from './providers.ts';
-import { roadBudget } from './budget.ts';
+import { firstContentMsFor, roadBudget } from './budget.ts';
 import type { LocalModelStatus } from '../../ports/local-model.ts';
 import { newestAsk } from './ask-text.ts';
 import type { CredentialKeyStore } from '../../ports/key-store.ts';
@@ -410,11 +410,21 @@ export function carriesContent(text: string): boolean {
     if (!payload || payload === '[DONE]') continue;
     try {
       const parsed = JSON.parse(payload) as {
-        choices?: Array<{ delta?: { content?: unknown }; message?: { content?: unknown } }>;
+        choices?: Array<{
+          delta?: { content?: unknown; tool_calls?: unknown };
+          message?: { content?: unknown; tool_calls?: unknown };
+        }>;
       };
       const choice = parsed.choices?.[0];
       const content = choice?.delta?.content ?? choice?.message?.content;
       if (typeof content === 'string' && content.length > 0) return true;
+      // A tool call is the answer for a tool-first assistant. Mute sends its compact declarations
+      // with the local turn, so a model that answers by calling one streams `tool_calls` and no
+      // text at all; counting only text made that reply indistinguishable from a silent provider,
+      // and the turn failed over with the call thrown away. Measured 2027-01-01 on a clean Windows
+      // install of 0.10.30: every call of the first turn to the bundled model read "no content".
+      const calls = choice?.delta?.tool_calls ?? choice?.message?.tool_calls;
+      if (Array.isArray(calls) && calls.length > 0) return true;
     } catch {
       continue;
     }
@@ -1503,11 +1513,14 @@ export function registerFreeTierGateway(
         // Nothing has been sent to the caller yet, so an empty one can still fail over.
         // What is left of the request budget is the ceiling: a stream that reasons must not
         // outlive the turn it is answering, or the owner waits past the budget for a busy sentence.
+        // The window is the road's own. Eight seconds is the network number, and a model on this
+        // computer is allowed 180 s for the whole turn, so it cannot be called dead at eight.
+        const firstContentMs = firstContentMsFor(route.provider, FIRST_CONTENT_MS);
         const peeked = await untilContent(
           upstream.body,
-          FIRST_CONTENT_MS,
+          firstContentMs,
           Math.min(
-            FIRST_CONTENT_MS * REASONING_CEILING_FACTOR,
+            firstContentMs * REASONING_CEILING_FACTOR,
             budgetMs - (Date.now() - requestStartedAt),
           ),
         );
