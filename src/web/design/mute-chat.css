@@ -1019,3 +1019,182 @@ body:has(.chat-page)::after {
   gap: 2px;
   text-align: left;
 }
+
+/* ============================================================================
+   The browser shell, as he drew it: the task and the creature on the left, the
+   page in the middle inside a glass frame with the controls along its foot, and
+   the open pages beside it.
+   ========================================================================= */
+.mute-browser {
+  /* his ground stays behind the glass: the veil dims it, it does not replace it */
+  background: rgba(5, 7, 13, 0.3);
+  backdrop-filter: blur(10px) saturate(130%);
+  padding: 16px 24px 22px;
+}
+.mute-browser-body {
+  display: grid;
+  grid-template-columns: 258px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  max-width: 1440px;
+  border-radius: 0;
+  overflow: visible;
+}
+.mute-browser-rail {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding-top: 4px;
+}
+.mute-browser-creature {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background:
+    url('/mute/plush.png') center / 76% no-repeat,
+    radial-gradient(circle at 50% 42%, #ffffff 0%, #f1f2f6 64%, #e2e4ec 100%);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.5),
+    0 0 34px rgba(255, 255, 255, 0.18),
+    0 18px 40px -22px rgba(0, 0, 0, 0.9);
+}
+.mute-browser-creature img {
+  display: none;
+}
+.mute-browser-card {
+  width: 100%;
+  padding: 16px 16px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 26px 50px -40px rgba(0, 0, 0, 0.95);
+}
+.mute-browser-card-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #f4f6fa;
+}
+.mute-browser-card-note {
+  margin: 3px 0 12px;
+  font-size: 12.5px;
+  color: rgba(232, 236, 243, 0.55);
+}
+.mute-browser-steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mute-browser-steps li {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  align-items: center;
+  gap: 9px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: rgba(232, 236, 243, 0.45);
+}
+.mute-browser-step-mark {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.05);
+}
+.mute-browser-steps li[data-state='done'] {
+  color: rgba(232, 236, 243, 0.62);
+}
+.mute-browser-steps li[data-state='done'] .mute-browser-step-mark {
+  border-color: transparent;
+  background: linear-gradient(180deg, #8f74ff, #5f3fe0);
+  box-shadow: 0 0 10px rgba(124, 92, 255, 0.6);
+}
+.mute-browser-steps li[data-state='current'] {
+  color: #ffffff;
+}
+.mute-browser-steps li[data-state='current'] .mute-browser-step-mark {
+  border-color: rgba(163, 145, 255, 0.9);
+  box-shadow: 0 0 0 3px rgba(124, 92, 255, 0.18);
+}
+
+/* the window: the page, wrapped in its glass frame */
+.mute-browser-window {
+  min-width: 0;
+}
+.mute-browser-frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 560px;
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025));
+  backdrop-filter: blur(24px) saturate(140%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 40px 80px -50px rgba(0, 0, 0, 0.95);
+}
+.mute-browser-frame > section {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  overflow: hidden;
+}
+/* the empty state fills the window instead of sitting in a corner of it */
+.mute-browser-frame > section > .browser-control {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.mute-browser-frame .screen-empty {
+  flex: 1 1 auto;
+}
+.mute-browser-controls {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 12px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 12.5px;
+  color: rgba(232, 236, 243, 0.7);
+}
+.mute-browser-controls-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3ddc84;
+  box-shadow: 0 0 10px rgba(61, 220, 132, 0.8);
+}
+.mute-browser-handback {
+  margin-left: auto;
+  padding: 7px 16px;
+  border: 1px solid rgba(61, 220, 132, 0.5);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #34c977, #1f9e59);
+  box-shadow:
+    0 0 0 1px rgba(61, 220, 132, 0.3),
+    0 10px 24px -14px rgba(52, 201, 119, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  color: #04140a;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mute-browser-handback:hover {
+  background: linear-gradient(180deg, #43d886, #23ac62);
+}
