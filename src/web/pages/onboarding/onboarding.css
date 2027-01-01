@@ -416,3 +416,11 @@
   color: #fff;
   border-color: transparent;
 }
+
+/* The same treatment for the first brain screen's primary: it is the first button a person sees
+   when no model is connected, and its label was inheriting the theme's dark foreground. */
+.ob button.ob-model-primary:not(:disabled),
+.ob button.ob-model-primary:not(:disabled):hover {
+  color: #fff;
+  border-color: transparent;
+}
