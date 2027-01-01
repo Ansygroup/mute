@@ -349,6 +349,33 @@ test('a pending ask is marked in the rail, on its own section and not as an unsa
   widen = [];
 });
 
+test('the quiet hours set their values on a surface that cannot scroll', async () => {
+  // A surface with no scrollTo - a small window, an embedded view - used to break the time fields.
+  // The page that replaced it must set a value with the same keys and no scrolling involved.
+  const original = window.HTMLElement.prototype.scrollTo;
+  // @ts-expect-error the point of the case is that this is absent
+  window.HTMLElement.prototype.scrollTo = undefined;
+  try {
+    await openSection(act, 'Notifications');
+    await waitFor(
+      act,
+      () => document.querySelector('[aria-label="From hours"]'),
+      'the quiet hours fields',
+    );
+    const hours = document.querySelector('[aria-label="From hours"]') as HTMLInputElement;
+    await act(async () => {
+      hours.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }),
+      );
+    });
+    await waitFor(act, () => hours.value !== '10', 'a changed hour');
+    await click(button('Save changes', saveBar()!));
+    await waitFor(act, () => preferences.quietStart !== '10:00', 'the saved quiet hour');
+  } finally {
+    window.HTMLElement.prototype.scrollTo = original;
+  }
+});
+
 test('the panel is closed and open again, and the values it saved are the ones it shows', async () => {
   await act(async () => root.unmount());
   opened += 1;
