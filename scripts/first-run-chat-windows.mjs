@@ -759,6 +759,56 @@ try {
   say(`timing composer=${elapsed()}s, the walk reached the composer ${composerFrom}`);
   reached('composer');
   /*
+   * The composer existing is not the shell being usable.
+   *
+   * Run 53108928627 reached `stage=composer`, and the page was still painting its splash - "Opening
+   * Mute…" - because the main process had been blocked for 12.8s. The next step then reported that
+   * no Settings control existed on a window that had not been drawn yet. A stage name is a fact about
+   * the walk, not about the screen, and this is the third time in one file that a label stood in for
+   * a state.
+   *
+   * So the shell is observed rather than assumed: a control that is only there when the app is usable
+   * and actually painted - the rail's Settings button, or the composer itself - has to be visible,
+   * and the splash's own words have to be gone. Nothing here sleeps longer; a slower runner just
+   * takes longer to satisfy the same condition.
+   */
+  const shell = () =>
+    browser.evaluate(`(() => {
+      const shown = (node) => {
+        if (!node) return false;
+        const box = node.getBoundingClientRect();
+        if (box.width < 2 || box.height < 2) return false;
+        const style = getComputedStyle(node);
+        return style.visibility !== 'hidden' && style.display !== 'none' && Number(style.opacity) > 0.05;
+      };
+      const named = (selector, label) =>
+        [...document.querySelectorAll(selector)].find(
+          (node) => (node.innerText || '').trim() === label && shown(node),
+        );
+      return {
+        settings: Boolean(named('button, [role="button"]', 'Settings')),
+        settingsNav: Boolean([...document.querySelectorAll('button.settings-nav-item')].find(shown)),
+        composer: shown(document.querySelector('[contenteditable="true"]')) ||
+          shown(document.querySelector('textarea')) ||
+          shown(document.querySelector('.composer-circle')),
+        splash: /Opening Mute/i.test(document.body.innerText || ''),
+        words: (document.body.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 300),
+      };
+    })()`);
+  const waitForShell = async (why) => {
+    let state = await shell();
+    const deadline = Date.now() + 300_000;
+    while (Date.now() < deadline) {
+      const usable = !state.splash && state.composer && (state.settings || state.settingsNav);
+      if (usable) return state;
+      await wait(500);
+      state = await shell();
+    }
+    throw new Error(
+      `${why}: the shell never became usable - splash=${state.splash} composer=${state.composer} settings=${state.settings || state.settingsNav}; the page says: ${state.words}`,
+    );
+  };
+  /*
    * Reaching the chat first is the point of this check, but answering needs the computer behind it:
    * release-verify #76 reached the composer at 46s, sent the ask, and the app answered with its own
    * key screen for five minutes because the runtime was not up yet. So the runtime is waited for
@@ -954,6 +1004,9 @@ try {
   // release, where the card is correctly absent (a local road that has not given up reports ready)
   // and the only route to a key is the gear.
   await step('the key screen opens Settings > Models', async () => {
+    // The window can be on the composer while still painting its splash, so the first thing this
+    // step does is wait for a control that is only there once the shell is drawn.
+    await waitForShell('the key screen needs a drawn window');
     let openedFrom = '';
     try {
       await browser.clickSelector('[data-testid="model-setup-action"]');

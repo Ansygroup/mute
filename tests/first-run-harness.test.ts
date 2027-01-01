@@ -64,3 +64,37 @@ test('the provider the drive picks is still the product’s name for it', () => 
   );
   assert.match(harness, /Google Gemini/, 'the drive no longer names the provider it picks');
 });
+
+/*
+ * Readiness is a state of the window, not a stage name.
+ *
+ * Run 53108928627 reached `stage=composer` while the page still said "Opening Mute…", and the next
+ * step then reported that no Settings control existed on a window that had not been drawn. The drive
+ * now observes a painted control before it looks for one, and these assertions keep it that way.
+ */
+test('the drive waits for a drawn shell instead of trusting the stage it reached', () => {
+  assert.match(harness, /const waitForShell = async/, 'the shell observer is gone');
+  assert.match(
+    harness,
+    /getBoundingClientRect\(\)[\s\S]{0,400}?visibility/,
+    'the shell observer stopped checking that the control is actually painted',
+  );
+  assert.match(
+    harness,
+    /Opening Mute/,
+    'the shell observer no longer reads the splash, so a window painting "Opening Mute…" would pass again',
+  );
+  assert.match(
+    harness,
+    /the key screen opens Settings > Models[\s\S]{0,400}?await waitForShell\(/,
+    'the key-screen step looks for controls before the shell is drawn',
+  );
+});
+
+test('the drive reports the page it was on when the shell never became usable', () => {
+  assert.match(
+    harness,
+    /the shell never became usable/,
+    'a shell that never drew has no message of its own',
+  );
+});
