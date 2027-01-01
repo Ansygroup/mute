@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, mkdtemp, readdir, rename, rm, stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -28,6 +29,21 @@ type State = ReturnType<LocalSpeechControls['transcriptionStatus']>['state'];
 
 /** The whole model, as the progress is measured against it. */
 export const modelDownloadBytes = files.reduce((total, [, bytes]) => total + bytes, 0);
+
+/**
+ * How many threads the decoder gets. On-device speech to text is the one step on the hearing
+ * path that costs real time: a turn costs about a sixth of its own length to decode on one core
+ * (measured: 0.16 of realtime over a minute of continuous speech, mean turn 3.55 s in 577 ms).
+ *
+ * CPU inference keeps paying to about four threads and stops after that, so four is the cap. One
+ * core is left for the loop, because a decoder that takes every core stalls the VAD, and a
+ * stalled VAD is a person talking that the app does not hear start. An override wins over both
+ * rules, so a machine that needs one thread can say so.
+ */
+export function decodeThreads(cores = availableParallelism(), override?: number): number {
+  if (override !== undefined && Number.isFinite(override)) return Math.max(1, Math.trunc(override));
+  return Math.max(1, Math.min(4, cores - 1));
+}
 
 /**
  * The first use of on-device speech downloads the model, and the download is 160 MB. Five
@@ -186,7 +202,7 @@ function wait<T>(pending: Promise<T>, signal?: AbortSignal): Promise<T> {
   });
 }
 
-export function createLocalTranscriber(directory: string, timeoutMs: number) {
+export function createLocalTranscriber(directory: string, timeoutMs: number, threads?: number) {
   // Fire and forget: a failure to sweep must never stop the engine from loading.
   void sweepStaleDownloads(directory).catch(() => {});
   const require = createRequire(import.meta.url);
@@ -236,7 +252,7 @@ export function createLocalTranscriber(directory: string, timeoutMs: number) {
             task: 'transcribe',
           },
           tokens: join(directory, files[2][0]),
-          numThreads: 1,
+          numThreads: decodeThreads(availableParallelism(), threads),
           provider: 'cpu',
         },
         decodingMethod: 'greedy_search',
