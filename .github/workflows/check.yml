@@ -399,6 +399,16 @@ jobs:
         run: |
           set -o pipefail
           node --test --test-reporter=tap desktop/test/*.test.mjs | tee "$RUNNER_TEMP/desktop-tests.tap"
+      # The TAP is written to $RUNNER_TEMP and never leaves the runner, so the only thing anyone
+      # outside can see is the five counts. That is why the names of the failing cases have never
+      # been read: the file that has them is deleted with the runner. This keeps it.
+      - name: Keep the TAP where it can be read
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-tests-tap
+          path: ${{ runner.temp }}/desktop-tests.tap
+          if-no-files-found: error
       - name: Say how many ran
         if: always()
         run: |
