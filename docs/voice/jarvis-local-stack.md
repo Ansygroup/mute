@@ -13,9 +13,19 @@ works.
 | -------------- | -------------------------------------------------------------- | ------------------------------------------------------- | ------------------ | --------------------- | ------------------------------- |
 | Voice activity | Silero VAD v5 (`silero_vad.onnx`)                              | MIT                                                     | 629 KB             | yes, ONNX Runtime CPU | language-free                   |
 | Wake word      | phrase test on the transcript, no second model                 | MIT (Whisper)                                           | 0 MB extra         | yes                   | Egyptian, by near-miss match    |
-| Speech to text | Whisper tiny int8 / base int8 via `sherpa-onnx-node`           | Apache-2.0 (sherpa-onnx), MIT (Whisper and its weights) | 40 MB / 75 MB int8 | yes                   | multilingual, dialects included |
+| Speech to text | Whisper tiny int8 / base int8 via `sherpa-onnx-node`           | Apache-2.0 (sherpa-onnx), MIT (Whisper and its weights) | 99 MB tiny, measured (see note) | yes                   | multilingual, dialects included |
 | Reply          | Mute's existing free-provider rotation (unchanged)             | -                                                       | -                  | yes                   | yes                             |
 | Voice out      | Mute's existing local Arabic voice (`src/providers/local-tts`) | Apache-2.0 model, MIT diacritizer                       | 43 MB              | yes, ONNX Runtime CPU | MSA, Egyptian input accepted    |
+
+**The tiny int8 download is 99 MB, not 40 MB, and the name is wrong.** Measured on
+1 January 2027 from the files the loop actually loads: `tiny-encoder.int8.onnx` is
+12.9 MB, `tiny-tokens.txt` is 0.8 MB, and `tiny-decoder.int8.onnx` is **89.9 MB** -
+a size that no int8 quantisation of that decoder produces, so the file is not
+quantised despite its name. The 40 MB figure was carried from the upstream model
+card and never checked against the download. `base` has not been measured; it is
+left unstated rather than estimated. The same measurement is what replaced this
+recogniser: on a 12.03 s Arabic clip it returned 17 of 21 words wrong, including
+words that are not Arabic, where BloodASR returned the sentence.
 
 One speech model serves both the wake word and the conversation, so the wake word
 costs no download and no extra process. Everything runs in-process: no child process
