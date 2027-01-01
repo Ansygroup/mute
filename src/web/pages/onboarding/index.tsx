@@ -125,8 +125,7 @@ export function Onboarding({
   const [completionFailed, setCompletionFailed] = useState(false);
   const [error, setError] = useState('');
   const steps = onboardingSteps.filter(
-    (item) =>
-      (item !== 'notifications' || askNotifications) && (item !== 'privacy' || privacy),
+    (item) => (item !== 'notifications' || askNotifications) && (item !== 'privacy' || privacy),
   );
   // A saved step can be one this copy no longer asks, or the last one it does: continue from the
   // Next step it asks, and finish when there is none.
