@@ -149,6 +149,9 @@ import { createMaskedText } from '../main/masked-text.mjs';
 import { runPrepareImage } from '../main/prepare-runner.mjs';
 import { loadSetupWithRetry, setupLoadAttempts } from '../main/setup-load.mjs';
 import { createStatusUi } from '../main/status-ui.mjs';
+import { writeEngineOrigin } from '../main/engine-origin.mjs';
+import { setupFiles, setupPrefix } from '../main/setup-server.mjs';
+import { setupDocumentUrl, startSetupServer } from '../main/setup-server-main.mjs';
 import { gapShapeSentence, watchEventLoop } from '../main/event-loop-watch.mjs';
 import { createMainProfile, profileFileName } from '../main/main-profile.mjs';
 import {
@@ -758,6 +761,12 @@ async function runningDesktop(
     loadSetupWithRetry,
     runPrepareImage,
     setupLoadAttempts,
+    // The loopback move's names, imported rather than stubbed for the reason the harness exists.
+    setupDocumentUrl,
+    setupFiles,
+    setupPrefix,
+    startSetupServer,
+    writeEngineOrigin,
     assistantNotificationPreview,
     connectFlatpakPortal,
     createEngineLog,

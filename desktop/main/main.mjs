@@ -22,6 +22,9 @@ import {
   utilityProcess,
 } from 'electron';
 import { createEngineLog } from './engine-log.mjs';
+import { setupFiles, setupPrefix } from './setup-server.mjs';
+import { setupDocumentUrl, startSetupServer } from './setup-server-main.mjs';
+import { writeEngineOrigin } from './engine-origin.mjs';
 import { loadSetupWithRetry, setupLoadAttempts } from './setup-load.mjs';
 import {
   pastWelcome,
@@ -309,6 +312,12 @@ function deferAppOpening() {
 }
 let setupWindow;
 let setupWindowLoaded;
+/*
+ * The child that serves the setup document, once it has bound a port. It is the only thing that
+ * answers the document: `mute-setup://` forwards to it rather than serving files itself, because two
+ * servers over one allowlist is how the two drift apart.
+ */
+let setupServer;
 /*
  * Which call to `showSettings` owns the setup document right now. Every open and every section
  * change starts a new one and reassigns `setupWindowLoaded`; the older load is aborted by the newer
@@ -1669,7 +1678,7 @@ function showSettings(section = 'general', loading = false) {
       startupFeedbackOpen = false;
     }
   });
-  const setupAddress = `${setupURL}?${new URLSearchParams({
+  const setupSearch = `?${new URLSearchParams({
     firstSetup: String(!onboardingCompleted && !welcomePassed),
     ...(section === 'server' ? { server: 'true' } : {}),
     ...(section === 'onboarding'
@@ -1677,6 +1686,15 @@ function showSettings(section = 'general', loading = false) {
       : {}),
     ...(status.unlockingKeys ? { unlocking: process.platform } : {}),
   })}`;
+  /*
+   * The child's address when there is one, and the scheme when there is not. The fallback is not a
+   * second server: with no child the protocol handler answers 404, so a window opened in that state
+   * fails to load and says so, rather than quietly being served by the thread this change exists to
+   * take out of the path.
+   */
+  const setupAddress = setupServer
+    ? setupDocumentUrl({ ...setupServer, search: setupSearch })
+    : `${setupURL}${setupSearch}`;
   /*
    * A load that fails because this thread was inside a native call is not a window that cannot open:
    * it is a window nobody was serving for a moment. `failed` destroys the window and tells the person
@@ -3834,6 +3852,19 @@ async function startEngine({ database, signal }) {
   authToken = randomBytes(32).toString('base64url');
   knownSecrets.add(authToken);
   engineOrigin = `http://127.0.0.1:${port}`;
+  /*
+   * Written down here, before the engine answers, because this is the only moment the address is
+   * known and the only place it is decided. The startup log cannot carry it: `writeDiagnostic`
+   * redacts every URL by design. A check that needs to tell the chat window from the setup document
+   * reads this file rather than guessing from a page's shape.
+   */
+  try {
+    writeEngineOrigin(profileRoot, engineOrigin);
+  } catch (error) {
+    void writeDiagnostic(`The engine address could not be written down: ${String(error)}`, {
+      event: 'engine_origin_unwritten',
+    }).catch(() => {});
+  }
   update({
     phase: 'starting',
     stage: 'storage',
@@ -4295,29 +4326,50 @@ else {
         setTimeout(() => void profiler.stop(), windowMs).unref?.();
       }
       await recordStart().catch(() => {});
+      /*
+       * Started before any window exists, and awaited, because a window with no document is the
+       * failure this whole change is about. The address is written down as well, so a check that has
+       * to tell the chat window from this one reads it instead of guessing from a page's shape.
+       */
+      setupServer = await startSetupServer({
+        fork: ({ root, nonce }) =>
+          utilityProcess.fork(
+            join(dirname(fileURLToPath(import.meta.url)), 'setup-server-child.mjs'),
+            [],
+            {
+              serviceName: 'Mute setup server',
+              stdio: 'ignore',
+              env: { ...process.env, MUTE_SETUP_ROOT: root, MUTE_SETUP_NONCE: nonce },
+            },
+          ),
+        root: dirname(setupPath),
+        nonce: randomBytes(16).toString('hex'),
+      }).catch((error) => {
+        void writeDiagnostic(`The setup document has no server: ${String(error)}`, {
+          event: 'setup_server_failed',
+        }).catch(() => {});
+        return undefined;
+      });
       const setupSession = session.fromPartition('nod-settings');
       setupSession.setPermissionCheckHandler(() => false);
       setupSession.setPermissionRequestHandler((_sender, _permission, callback) => callback(false));
+      /*
+       * The scheme stays for one release, so a saved link still opens - but it forwards. The child
+       * is the only server over the allowlist, so there is one place the list and the policy can be
+       * wrong, and the answer a page gets does not depend on which of the two addresses it used.
+       */
       const serveSetup = async (request) => {
-        /*
-         * The page asking for a file is the page being alive, and it is the only evidence the window
-         * deadline has that the app is still working. `mute-setup://` is answered here, on the main
-         * thread, so a thread inside a native call serves nothing - which on 2027-01-01 was reported
-         * as a window that failed to load, 30 s after the service answered, while the runtime it was
-         * preparing finished 42 s later.
-         */
         lastSetupServedAt = Date.now();
         const file = setupResource(request.url);
-        if (!file || !['GET', 'HEAD'].includes(request.method))
+        if (!file || !['GET', 'HEAD'].includes(request.method) || !setupServer)
           return new Response('Not found', { status: 404 });
-        const response = await net.fetch(pathToFileURL(join(dirname(setupPath), file)).href);
-        const headers = new Headers(response.headers);
-        headers.set(
-          'Content-Security-Policy',
-          "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        const response = await net.fetch(
+          `${setupServer.origin}${setupPrefix(setupServer.nonce)}${file}`,
         );
-        headers.set('X-Content-Type-Options', 'nosniff');
-        return new Response(request.method === 'HEAD' ? null : response.body, { headers });
+        return new Response(request.method === 'HEAD' ? null : response.body, {
+          status: response.status,
+          headers: response.headers,
+        });
       };
       setupSession.protocol.handle('mute-setup', serveSetup);
       setupSession.protocol.handle('nod-setup', serveSetup);
@@ -4604,6 +4656,14 @@ else {
         icon: join(desktopRoot, 'assets/mute-macos.png'),
       });
       ipcMain.handle('mute:renderer-ready', (event) => {
+        /*
+         * The page asking the app for anything is the only evidence the window deadline has that the
+         * app is still working, and it is now the page's own IPC calls rather than a request for the
+         * document: the document is served by a child process, so a busy main thread no longer shows
+         * up there. What it still shows up in is exactly this - the page's question, queued behind
+         * the same block.
+         */
+        if (isSetup(event)) lastSetupServedAt = Date.now();
         const window = isSetup(event)
           ? setupWindow
           : isEngine(event)
@@ -4616,6 +4676,9 @@ else {
       });
       ipcMain.handle('mute:status', (event) => {
         if (!isSetup(event) && !isEngine(event)) throw new Error('This action is unavailable.');
+        // The page polls this, so it is the clock the deadline reads: a thread that cannot answer it
+        // is a thread that is not running, whatever the document's own server is doing.
+        if (isSetup(event)) lastSetupServedAt = Date.now();
         return status;
       });
       ipcMain.handle('mute:updates:status', (event) => {
