@@ -1,0 +1,321 @@
+{
+  "src/web/components/account-settings.css": {
+    "hairline border-right: 1px solid color-mix(in srgb, var(--border) 65%, transparent);": 1,
+    "hairline border: 1px solid var(--border);": 3,
+    "warm-value border: 2px solid var(--warning, #c2410c);": 1,
+    "hairline border-top: 1px solid var(--border);": 3,
+    "hairline border-bottom: 1px solid var(--border);": 3,
+    "hairline border: 1px solid var(--gray-25);": 1,
+    "hairline border: 1px solid #ddd;": 1
+  },
+  "src/web/components/action-card.css": {
+    "hairline border: 1px solid var(--border);": 3,
+    "outlined-pill border-radius: 999px;": 1,
+    "hairline border-top: 1px solid var(--border);": 1,
+    "hairline border: 1px dashed var(--input);": 1,
+    "hairline border-bottom: 1px solid var(--surface-subtle);": 1,
+    "hairline border-top: 1px solid var(--surface-subtle);": 2
+  },
+  "src/web/components/app-account-manager.css": {
+    "hairline border-top: 1px solid var(--border);": 1
+  },
+  "src/web/components/app-connection-dialog.css": {
+    "hairline border: 1px solid var(--border);": 1
+  },
+  "src/web/components/artifact-drawer.css": {
+    "hairline border: 1px solid color-mix(in srgb, var(--black) 15%, transparent);": 1
+  },
+  "src/web/components/attachment-card.css": {
+    "hairline border: 1px solid var(--border);": 3,
+    "hairline border-right: 1px solid var(--border);": 1,
+    "hairline border-top: 1px solid var(--border);": 1
+  },
+  "src/web/components/attachment-images.css": {
+    "hairline border: 1px solid var(--border);": 2
+  },
+  "src/web/components/browser-live.css": {
+    "hairline border: 1px solid var(--border);": 1
+  },
+  "src/web/components/command-palette.css": {
+    "hairline border: 1px solid var(--border);": 2,
+    "hairline border-bottom: 1px solid var(--border);": 1
+  },
+  "src/web/components/composer.css": {
+    "hairline border: 1px solid transparent;": 1
+  },
+  "src/web/components/connect-row.css": {
+    "hairline border: 1px solid var(--border);": 1
+  },
+  "src/web/components/desktop-update-toast.css": {
+    "hairline border: 1px solid var(--border);": 1,
+    "hairline border: 1.5px solid currentColor;": 1
+  },
+  "src/web/components/editor-formatting.css": {
+    "hairline border: 1px solid var(--border);": 3
+  },
+  "src/web/components/emoji-picker.css": {
+    "hairline border: 1px solid var(--border);": 1,
+    "hairline border-bottom: 1px solid var(--border);": 1
+  },
+  "src/web/components/feedback-attachments.css": {
+    "hairline border: 1px solid var(--border);": 7,
+    "hairline border-block: 1px solid var(--border);": 1,
+    "hairline border: 1px dashed var(--foreground);": 1,
+    "hairline border: 1px solid var(--foreground);": 1,
+    "hairline border: 1px solid transparent;": 1
+  },
+  "src/web/components/feedback-diagnostics.css": {
+    "hairline border: 1px solid var(--border);": 1,
+    "hairline border-top: 1px solid var(--border);": 3
+  },
+  "src/web/components/feedback.css": {
+    "hairline border: 1px solid var(--border);": 2,
+    "hairline border-top: 1px solid var(--border);": 1,
+    "hairline border: 1px solid var(--input);": 1,
+    "hairline border: 1px solid var(--hint-border);": 1,
+    "hairline border-left: 1px solid var(--hint-border);": 1,
+    "hairline border-top: 1px solid var(--hint-border);": 1
+  },
+  "src/web/components/integration-card.css": {
+    "hairline border: 1px solid var(--border);": 1
+  },
+  "src/web/components/message-actions.css": {
+    "hairline border: 1px solid var(--border);": 1
+  },
+  "src/web/components/message-presentation.css": {
+    "hairline border: 1px solid var(--border);": 3,
+    "hairline border-top: 1px solid var(--border);": 1,
+    "hairline border-bottom: 1px solid var(--border);": 1
+  },
+  "src/web/components/model-failure.css": {
+    "hairline border: 1px solid var(--border);": 2
+  },
+  "src/web/components/models.css": {
+    "hairline border-top: 1px solid var(--border);": 2,
+    "hairline border-block: 1px solid var(--border);": 2
+  },
+  "src/web/components/mute-canvas.css": {
+    "hairline border: 1px solid var(--border);": 1,
+    "hairline border-bottom: 1px solid var(--border);": 2
+  },
+  "src/web/components/parts-board.css": {
+    "hairline border: 1px solid var(--border);": 1
+  },
+  "src/web/components/presentation-booking.css": {
+    "hairline border: 1px solid var(--border);": 2,
+    "hairline border-top: 1px solid var(--border);": 2
+  },
+  "src/web/components/presentation-cards.css": {
+    "hairline border-top: 1px solid var(--border);": 3,
+    "hairline border: 1px solid var(--border);": 7,
+    "outlined-pill border-radius: 999px;": 1,
+    "hairline border-bottom: 1px solid var(--border);": 1,
+    "hairline border: 1.5px solid var(--gray-50);": 1
+  },
+  "src/web/components/presentation-chart.css": {
+    "hairline border: 1px solid var(--border);": 1
+  },
+  "src/web/components/presentation-places.css": {
+    "hairline border-block: 1px solid var(--border);": 1,
+    "hairline border: 1px solid var(--border);": 2,
+    "hairline border-inline-start: 1px solid var(--border);": 1,
+    "hairline border-top: 1px solid var(--border);": 1
+  },
+  "src/web/components/presentation-travel.css": {
+    "hairline border: 1px solid var(--border);": 4,
+    "hairline border-top: 1px solid var(--border);": 7
+  },
+  "src/web/components/private-entry.css": {
+    "hairline border-left: 1px solid var(--border);": 1
+  },
+  "src/web/components/receptionist-demo.css": {
+    "hairline border: 1px solid var(--border);": 3,
+    "outlined-pill border-radius: 999px;": 1
+  },
+  "src/web/components/request-panel.css": {
+    "hairline border: 1px solid var(--border);": 1,
+    "hairline border: 1.5px solid var(--border-strong);": 1,
+    "hairline border: 1.5px solid var(--hair);": 1,
+    "hairline border-left: 1px solid var(--border);": 1,
+    "hairline border-top: 1px solid var(--border);": 2,
+    "hairline border: 1px solid var(--border-strong);": 1,
+    "outlined-pill border-radius: 999px;": 1
+  },
+  "src/web/components/schedule-run.css": {
+    "hairline border: 1px solid var(--border);": 1,
+    "hairline border-top: 1px solid var(--surface-subtle);": 1
+  },
+  "src/web/components/search-picker.css": {
+    "hairline border: 1px solid var(--input);": 1,
+    "hairline border-top: 1px solid var(--border);": 1
+  },
+  "src/web/components/survey-card.css": {
+    "hairline border: 1px solid var(--border);": 1
+  },
+  "src/web/components/tabs.css": {
+    "hairline border-bottom: 1px solid var(--border);": 1
+  },
+  "src/web/components/telegram-setup.css": {
+    "hairline border: 1px solid var(--border);": 2
+  },
+  "src/web/components/time-picker.css": {
+    "hairline border: 1px solid var(--input);": 1
+  },
+  "src/web/components/trace-drawer.css": {
+    "hairline border-bottom: 1px solid var(--border);": 1,
+    "hairline border-top: 1px solid var(--border);": 2,
+    "hairline border-left: 1px solid var(--border);": 1
+  },
+  "src/web/components/vault-details.css": {
+    "hairline border: 1px solid var(--border);": 1,
+    "hairline border-top: 1px solid var(--border);": 1,
+    "hairline border-left: 1px solid var(--border);": 1
+  },
+  "src/web/components/voice-settings.css": {
+    "hairline border-top: 1px solid var(--border);": 2
+  },
+  "src/web/components/whatsapp-setup.css": {
+    "hairline border-top: 1px solid var(--border);": 1,
+    "hairline border: 1px solid var(--border);": 1
+  },
+  "src/web/components/work-panel.css": {
+    "hairline border: 1px solid var(--border);": 2,
+    "outlined-pill border-radius: 999px;": 1
+  },
+  "src/web/design/mute-chat.css": {
+    "hairline border: 1px solid rgba(255, 255, 255, 0.1);": 3,
+    "hairline border-bottom: 1px solid rgba(255, 255, 255, 0.12);": 1,
+    "hairline border: 1px solid rgba(245, 247, 250, 0.16);": 1,
+    "hairline border: 1px solid rgba(59, 130, 246, 0.35);": 1,
+    "hairline border: 1px solid rgba(245, 247, 250, 0.14);": 1,
+    "hairline border: 1px solid rgba(59, 130, 246, 0.45);": 1,
+    "hairline border: 1px solid transparent;": 1,
+    "hairline border: 1px solid rgba(255, 255, 255, 0.14);": 3,
+    "outlined-pill border-radius: 999px;": 8,
+    "hairline border: 1px solid rgba(255, 255, 255, 0.12);": 5,
+    "hairline border: 1px solid rgba(255, 255, 255, 0.13);": 2,
+    "hairline border: 1px solid rgba(255, 255, 255, 0.16);": 1,
+    "hairline border: 1px solid rgba(255, 255, 255, 0.11);": 1,
+    "hairline border: 1px solid rgba(255, 255, 255, 0.6);": 1,
+    "hairline border: 1px solid #c3c9d8;": 1,
+    "hairline border: 1px solid rgba(var(--hue-rgb), 0.5);": 1,
+    "hairline border: 1px solid rgba(76, 184, 106, 0.55);": 1,
+    "hairline border: 1px solid rgba(255, 255, 255, 0.07);": 1,
+    "hairline border: 1px dashed rgba(255, 255, 255, 0.14);": 1,
+    "hairline border: 1px solid rgba(120, 200, 150, 0.2);": 1,
+    "hairline border: 1px solid rgba(120, 170, 255, 0.16);": 1,
+    "hairline border: 1px solid rgba(190, 160, 255, 0.32);": 1,
+    "hairline border: 1px solid rgba(255, 255, 255, 0.08);": 1,
+    "hairline border: 1px solid currentColor;": 1
+  },
+  "src/web/design/onboarding.css": {
+    "hairline border: 1px solid rgba(255, 255, 255, 0.1);": 1,
+    "hairline border-bottom: 1px solid var(--mute-line);": 1,
+    "hairline border-top: 1px solid var(--mute-line);": 2
+  },
+  "src/web/design/room.css": {
+    "hairline border-right: 1px solid rgba(255, 255, 255, 0.06);": 2,
+    "hairline border: 1px solid rgba(255, 255, 255, 0.11);": 5,
+    "hairline border: 1.5px solid rgba(255, 255, 255, 0.28);": 1,
+    "hairline border: 1px solid rgba(255, 255, 255, 0.12);": 1,
+    "hairline border-right: 1px solid rgba(255, 255, 255, 0.07);": 1,
+    "hairline border: 1px solid rgba(124, 92, 255, 0.5);": 1,
+    "hairline border: 1px solid rgba(255, 255, 255, 0.14);": 1,
+    "outlined-pill border-radius: 999px;": 1,
+    "hairline border: 1px solid rgba(255, 255, 255, 0.26);": 1,
+    "hairline border: 1px solid transparent;": 1,
+    "hairline border-top: 1px solid rgba(255, 255, 255, 0.08);": 1,
+    "hairline border: 1px solid rgba(120, 200, 150, 0.2);": 1,
+    "hairline border: 1px solid rgba(120, 170, 255, 0.16);": 1
+  },
+  "src/web/design/settings-panel.css": {
+    "hairline border: 1px solid rgba(255, 255, 255, 0.55);": 1,
+    "hairline border: 1px solid transparent;": 1,
+    "hairline border: 1px solid rgba(var(--hue-rgb, 139, 107, 240), 0.5);": 1,
+    "hairline border: 1px solid rgba(255, 255, 255, 0.12);": 1,
+    "outlined-pill border-radius: 999px;": 1,
+    "hairline border-top: 1px solid rgba(255, 255, 255, 0.08);": 1
+  },
+  "src/web/design/vault-page.css": {
+    "hairline border: 1px solid rgba(255, 255, 255, 0.1);": 6,
+    "hairline border-bottom: 1px solid var(--mute-line);": 2,
+    "hairline border-top: 1px solid var(--mute-line);": 1,
+    "hairline border: 1px solid rgba(255, 255, 255, 0.16);": 1,
+    "hairline border: 1px solid rgba(255, 255, 255, 0.14);": 1
+  },
+  "src/web/design/workspace-desktop.css": {
+    "hairline border: 1px solid rgba(255, 255, 255, 0.14);": 2,
+    "outlined-pill border-radius: 999px;": 3,
+    "hairline border: 1px solid rgba(255, 255, 255, 0.12);": 1,
+    "hairline border: 1px solid rgba(76, 184, 106, 0.5);": 2,
+    "hairline border: 1px solid rgba(255, 255, 255, 0.09);": 2,
+    "hairline border-top: 1px solid var(--mute-line);": 1,
+    "hairline border: 1px solid rgba(255, 255, 255, 0.08);": 1,
+    "hairline border: 1px dashed rgba(255, 255, 255, 0.18);": 1,
+    "hairline border: 1px solid rgba(255, 255, 255, 0.07);": 1
+  },
+  "src/web/pages/browser.css": {
+    "hairline border: 1px solid var(--border);": 1
+  },
+  "src/web/pages/channels.css": {
+    "hairline border: 1px solid var(--border);": 1,
+    "hairline border: 1px solid var(--input-hover);": 1
+  },
+  "src/web/pages/chat.css": {
+    "hairline border: 1px solid var(--border);": 6,
+    "hairline border-top: 1px solid var(--border);": 2,
+    "hairline border: 1.5px solid var(--hair);": 1,
+    "outlined-pill border-radius: 999px;": 1,
+    "hairline border-left: 1px solid var(--border);": 1
+  },
+  "src/web/pages/memory.css": {
+    "hairline border: 1px solid var(--border);": 2,
+    "hairline border-top: 1px solid var(--border);": 1
+  },
+  "src/web/pages/onboarding/steps/brain.css": {
+    "hairline border: 1px solid var(--border);": 2,
+    "hairline border-top: 1px solid var(--border);": 2,
+    "hairline border-bottom: 1px solid var(--border);": 1,
+    "hairline border: 1px solid rgba(255, 255, 255, 0.13);": 1
+  },
+  "src/web/pages/onboarding/steps/notifications.css": {
+    "hairline border: 1px solid var(--border);": 1
+  },
+  "src/web/pages/onboarding/steps/task.css": {
+    "hairline border: 1px solid var(--border);": 1,
+    "hairline border: 1.5px solid var(--input-hover);": 1,
+    "hairline border: 1px solid var(--accent-border);": 1
+  },
+  "src/web/pages/onboarding/steps/welcome.css": {
+    "hairline border: 1px solid rgba(255, 255, 255, 0.13);": 1,
+    "hairline border: 1px solid rgba(255, 255, 255, 0.11);": 1
+  },
+  "src/web/pages/plan-controls.css": {
+    "hairline border-top: 1px solid var(--border);": 3
+  },
+  "src/web/pages/secondary-pages.css": {
+    "hairline border: 1px solid var(--border);": 4
+  },
+  "src/web/pages/tasks.css": {
+    "hairline border: 1px solid var(--border);": 2,
+    "hairline border-top: 1px solid var(--border);": 1,
+    "hairline border-block-start: 1px solid var(--border);": 1
+  },
+  "src/web/pages/templates.css": {
+    "hairline border: 1px solid var(--border);": 1
+  },
+  "src/web/pages/usage.css": {
+    "hairline border-left: 1px solid var(--border);": 1,
+    "hairline border-bottom: 1px solid var(--border);": 1
+  },
+  "src/web/styles.css": {
+    "hairline border: 1px solid var(--border);": 11,
+    "hairline border-bottom: 1px solid var(--border);": 2,
+    "hairline border-top: 1px solid var(--border);": 4,
+    "hairline border-left: 1px solid var(--border);": 2,
+    "hairline border-right: 1px solid var(--hairline);": 1
+  },
+  "src/web/theme.css": {
+    "warm-value --warning: #c2410c;": 1
+  }
+}

@@ -1,0 +1,198 @@
+#!/usr/bin/env node
+/*
+ * The old design does not come back.
+ *
+ * The previous design drew its edges: a 1px hairline under every row, a pill carried by its
+ * outline, a card carried by a border and a shadow at once. The language that replaced it uses
+ * filled surfaces, space instead of rules, and one accent plus one affirmative green.
+ *
+ * This check is a ratchet, not a ban. Every occurrence that exists today is in the baseline beside
+ * this file, with its file and the declaration itself, so sweeping is allowed to make the list
+ * shorter and nothing is allowed to make it longer. A new hairline fails the pull request and
+ * names the file and the line, which is the whole point: a removal nobody can verify is a removal
+ * that comes back.
+ *
+ * Regenerate the baseline only when the count went down, with:
+ *   node scripts/check-old-design.mjs --write
+ */
+import { existsSync, readdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+
+const ROOT = 'src/web';
+const BASELINE = 'scripts/old-design-baseline.json';
+
+/* A hairline: a 1px edge drawn by a border. Radius and colour do not matter; the rule does. */
+const HAIRLINE =
+  /border(?:-(?:top|bottom|left|right|block|inline)(?:-(?:start|end))?)?\s*:\s*(?:1px|0?\.5px|1\.5px)\s+(?:solid|dashed)\b/;
+/* An outlined pill: a fully round corner on a rule that also draws a border. */
+const PILL = /border-radius\s*:\s*(?:999|9999)px/;
+const BORDER = /border\s*:\s*(?:1px|0?\.5px|1\.5px)\s+solid/;
+/* A warm value outside the design layer. The amber is the current language's needs-you state;
+   it lives in src/web/design/, and anywhere else a warm value is the previous generation. */
+const WARM = /#(?:f59e0b|d97706|fbbf24|b45309|fcd34d|ffb020|f5a623|ffa726|e8a33d|d98324|c2410c)\b/i;
+
+function cssFiles(dir) {
+  const out = [];
+  for (const entry of readdirSync(dir)) {
+    const path = join(dir, entry);
+    if (statSync(path).isDirectory()) out.push(...cssFiles(path));
+    else if (entry.endsWith('.css')) out.push(path);
+  }
+  return out;
+}
+
+function scan() {
+  const found = [];
+  for (const file of cssFiles(ROOT)) {
+    const inDesignLayer = file.includes('/design/');
+    const lines = readFileSync(file, 'utf8').split('\n');
+    let rule = '';
+    let body = [];
+    for (const [index, raw] of lines.entries()) {
+      const line = raw.trim();
+      if (line.includes('{')) {
+        rule = line.slice(0, line.indexOf('{')).trim();
+        body = [];
+      } else body.push(line);
+      if (HAIRLINE.test(line))
+        found.push({ file, line: index + 1, kind: 'hairline', text: line, rule });
+      if (PILL.test(line) && (BORDER.test(line) || BORDER.test(body.join(' '))))
+        found.push({ file, line: index + 1, kind: 'outlined-pill', text: line, rule });
+      if (WARM.test(line) && !inDesignLayer)
+        found.push({ file, line: index + 1, kind: 'warm-value', text: line, rule });
+    }
+  }
+  return found;
+}
+
+/** A count per file and declaration, so a line moving does not read as a new surface. */
+function tally(found) {
+  const counts = {};
+  for (const item of found) {
+    const key = `${item.kind} ${item.text}`;
+    counts[item.file] ??= {};
+    counts[item.file][key] = (counts[item.file][key] ?? 0) + 1;
+  }
+  return counts;
+}
+
+const found = scan();
+const current = tally(found);
+
+if (process.argv.includes('--inventory')) {
+  const KIND_TITLE = {
+    hairline: 'Hairline rules',
+    'outlined-pill': 'Outlined pills',
+    'warm-value': 'Warm values outside the design layer',
+  };
+  const WHY = {
+    hairline: 'a 1px rule where the language uses a filled surface or space',
+    'outlined-pill': 'a pill drawn by its outline rather than filled',
+    'warm-value': 'a warm accent outside the one accent and one green',
+  };
+  const lines = [
+    '# Old design inventory',
+    '',
+    'Every surface in the app that still belongs to the previous design, one line each, with the',
+    'file and what makes it old. The number below is the count, and it only goes down. It is',
+    'written by the same scan that fails a pull request, so the number here and the number in CI',
+    'cannot disagree: `node scripts/check-old-design.mjs --inventory`.',
+    '',
+    `**Count: ${found.length}**`,
+    '',
+  ];
+  for (const kind of ['hairline', 'outlined-pill', 'warm-value']) {
+    const items = found.filter((item) => item.kind === kind);
+    if (!items.length) continue;
+    lines.push(`## ${KIND_TITLE[kind]} (${items.length})`, '');
+    for (const item of items)
+      lines.push(`- \`${item.file}:${item.line}\` \`${item.text}\` - ${WHY[kind]}`);
+    lines.push('');
+  }
+  const oldPage = 'src/web/components/account-settings.tsx';
+  const oldStyles = 'src/web/components/account-settings.css';
+  const stillHere = [oldPage, oldStyles].filter((file) => existsSync(file));
+  if (stillHere.length) {
+    lines.push(`## The old Settings page (${stillHere.length})`, '');
+    for (const file of stillHere)
+      lines.push(
+        `- \`${file}\` - ${
+          file.endsWith('.tsx')
+            ? 'the page being replaced'
+            : 'the previous generation settings chrome'
+        }`,
+      );
+    lines.push('');
+  }
+  lines.push(
+    '## Amber: not in this list, and why',
+    '',
+    'The amber is not the old design. It is the current one: `room.css:1041` says "on the room the',
+    'primary action is the amber, everywhere", and `workspace-desktop.css:3` says the state colours',
+    "are the sheet's, where amber wants you and green is done. Sweeping it would delete the",
+    'needs-you state. The scan skips the design layer for that reason and counts a warm value',
+    'anywhere else as the previous generation.',
+    '',
+  );
+  writeFileSync('docs/old-design-inventory.md', `${lines.join('\n')}\n`);
+  console.log(`Wrote docs/old-design-inventory.md: ${found.length} surfaces.`);
+  process.exit(0);
+}
+
+if (process.argv.includes('--write')) {
+  const ordered = Object.fromEntries(
+    Object.entries(current).sort(([a], [b]) => a.localeCompare(b)),
+  );
+  writeFileSync(BASELINE, `${JSON.stringify(ordered, null, 2)}\n`);
+  const total = found.length;
+  console.log(
+    `Wrote ${BASELINE}: ${total} old-design surfaces in ${Object.keys(ordered).length} files.`,
+  );
+  process.exit(0);
+}
+
+let baseline;
+try {
+  baseline = JSON.parse(readFileSync(BASELINE, 'utf8'));
+} catch {
+  console.error(
+    `Missing ${BASELINE}. Generate it once with: node scripts/check-old-design.mjs --write`,
+  );
+  process.exit(1);
+}
+
+const added = [];
+for (const item of found) {
+  const key = `${item.kind} ${item.text}`;
+  const allowed = baseline[item.file]?.[key] ?? 0;
+  const seenSoFar = found
+    .slice(0, found.indexOf(item) + 1)
+    .filter((other) => other.file === item.file && `${other.kind} ${other.text}` === key).length;
+  if (seenSoFar > allowed) added.push(item);
+}
+
+if (added.length) {
+  console.error('The previous design came back:\n');
+  for (const item of added) {
+    console.error(`  ${relative('.', item.file)}:${item.line}  ${item.kind}  ${item.text}`);
+    console.error(`    in rule: ${item.rule}`);
+  }
+  console.error(
+    '\nDraw it with a filled surface, space, the accent or the affirmative green instead.' +
+      '\nThe inventory this ratchets down is docs/old-design-inventory.md.',
+  );
+  process.exit(1);
+}
+
+const swept = Object.entries(baseline).reduce((sum, [, rules]) => {
+  return (
+    sum +
+    Object.entries(rules).reduce((inner, [key, count]) => {
+      const kind = key.split(' ', 1)[0];
+      return inner + count;
+    }, 0)
+  );
+}, 0);
+console.log(
+  `Old design: ${found.length} surfaces left, ${swept} in the baseline, ${swept - found.length} swept.`,
+);

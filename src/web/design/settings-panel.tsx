@@ -60,9 +60,7 @@ function DesktopNotifications({ native }: { native: ReturnType<typeof useDesktop
           checked={native.settings.notifications ?? false}
           disabled={native.busy || !native.settings}
           aria-label="Notifications"
-          onCheckedChange={(notifications) =>
-            void native.save({ notifications }).catch(() => {})
-          }
+          onCheckedChange={(notifications) => void native.save({ notifications }).catch(() => {})}
         />
       </div>
       <div className="account-preference-row">
@@ -179,7 +177,8 @@ export function SettingsPanel({
       group: 'How Mute answers',
       title: 'Free LLM API',
       note: 'The free keys Mute can fall back on when a paid one is not set.',
-      governs: 'Keys are checked before they are saved, so a dead one cannot sit here looking alive.',
+      governs:
+        'Keys are checked before they are saved, so a dead one cannot sit here looking alive.',
       rows: () => <FreeLlmSettings />,
     },
     {
