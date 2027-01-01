@@ -1,0 +1,31 @@
+{
+  "gate": {
+    "cases": 7,
+    "identical": 7,
+    "recorded": 2,
+    "edge": 3,
+    "held_out": 2,
+    "baseline": {
+      "p50_ms": 5.8344,
+      "p95_ms": 6.3496
+    },
+    "candidate": {
+      "p50_ms": 0.0833,
+      "p95_ms": 0.1038
+    },
+    "aa_control_p50_ms": 5.7155,
+    "speedup_p50": 70.04,
+    "activate": true
+  },
+  "memory_bridge_top5": [
+    "d0",
+    "d1"
+  ],
+  "tests_run": 8,
+  "tests_passed": 8,
+  "limits": [
+    "synthetic local measurement of our own modules only",
+    "no trained Zero weights; generation still unproven",
+    "no iPhone 11, Windows, or battery claim"
+  ]
+}
