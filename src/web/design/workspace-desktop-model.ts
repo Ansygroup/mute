@@ -6,6 +6,24 @@ import type { Task } from '../../shared/contracts';
 
 export type Point = { x: number; y: number };
 
+/* Every window says what state it is in, in the same words and colours: amber
+   wants you, green is running or done, violet is a screen that is only scheduled,
+   red broke, grey is idle. No task reaches the surface without one. */
+export const PILLS: Record<string, { label: string; tone: string }> = {
+  needs_you: { label: 'NEEDS YOU', tone: 'amber' },
+  working: { label: 'RUNNING', tone: 'green' },
+  queued: { label: 'QUEUED', tone: 'quiet' },
+  waiting: { label: 'WAITING', tone: 'quiet' },
+  scheduled: { label: 'SCHEDULED', tone: 'violet' },
+  failed: { label: 'FAILED', tone: 'red' },
+  done: { label: 'DONE', tone: 'green' },
+  cancelled: { label: 'CLOSED', tone: 'quiet' },
+};
+
+export function pillFor(status: string) {
+  return PILLS[status] ?? PILLS.queued;
+}
+
 export function sizeFor(status: string) {
   if (status === 'needs_you') return { w: 660, h: 356 };
   if (status === 'working') return { w: 600, h: 330 };

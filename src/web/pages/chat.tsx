@@ -2485,6 +2485,16 @@ export function Chat({
   const [browserOpen, setBrowserOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [desktopOpen, setDesktopOpen] = useState(false);
+  /* The choices a task's question carries, read off the message that asked it, so
+     the workspace window offers the real answers instead of a way to go and find
+     them. */
+  const answersByTask = Object.fromEntries(
+    (state.tasks ?? []).flatMap((task) => {
+      const message = (state.messages ?? []).find((entry) => entry.id === task.questionMessageId);
+      const labels = (message?.answerChoices?.options ?? []).map((option) => option.label);
+      return labels.length ? [[task.id, labels]] : [];
+    }),
+  ) as Record<string, string[]>;
   /* The workspace opens by asking for it: Mute says the work is spread over
      windows and the screen answers the same way a link would. */
   useEffect(() => {
@@ -2553,6 +2563,7 @@ export function Chat({
           open={desktopOpen}
           onClose={() => setDesktopOpen(false)}
           tasks={state.tasks ?? []}
+          answers={answersByTask}
         />
         <button
           type="button"

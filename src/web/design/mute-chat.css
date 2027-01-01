@@ -170,11 +170,11 @@
   background: #1e2530;
 }
 .chat-page .composer-resting-bar .composer-send {
-  background: #6a49f0;
-  color: #f5f7fa;
+  background: #4cb86a;
+  color: #06240f;
 }
 .chat-page .composer-resting-bar .composer-send:hover {
-  background: #7c5cff;
+  background: #58c878;
 }
 .chat-page .composer-resting-field {
   display: flex;
@@ -927,12 +927,12 @@ body:has(.chat-page)::after {
 .chat-page .composer-resting-bar .composer-send,
 .chat-page .composer-resting-bar .composer-send:hover {
   border-color: transparent;
-  background: linear-gradient(180deg, #8f74ff, #6a49f0);
+  background: linear-gradient(180deg, #58c878, #4cb86a);
   box-shadow:
-    0 0 0 1px rgba(143, 116, 255, 0.45),
-    0 0 20px rgba(124, 92, 255, 0.55),
+    0 0 0 1px rgba(76, 184, 106, 0.45),
+    0 0 20px rgba(76, 184, 106, 0.45),
     inset 0 1px 0 rgba(255, 255, 255, 0.3);
-  color: #ffffff;
+  color: #06240f;
 }
 .chat-page .composer-resting-field {
   background: transparent;

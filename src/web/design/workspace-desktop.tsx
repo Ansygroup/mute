@@ -10,6 +10,7 @@ import {
   openTasks,
   pageName,
   partsOf,
+  pillFor,
   pointerFromEvent,
   pointerVisible,
   sizeFor,
@@ -45,17 +46,6 @@ const STORE = 'mute.workspace.desktop.v2';
 const COL_X = [24, 744];
 const SIDE = 24;
 const GAP = 18;
-
-const PILL: Record<string, { label: string; tone: string }> = {
-  needs_you: { label: 'NEEDS YOU', tone: 'amber' },
-  working: { label: 'RUNNING', tone: 'green' },
-  queued: { label: 'QUEUED', tone: 'quiet' },
-  waiting: { label: 'WAITING', tone: 'quiet' },
-  scheduled: { label: 'SCHEDULED', tone: 'violet' },
-  failed: { label: 'FAILED', tone: 'red' },
-  done: { label: 'DONE', tone: 'green' },
-  cancelled: { label: 'CLOSED', tone: 'quiet' },
-};
 
 function readLayout(): Layout {
   try {
@@ -315,11 +305,8 @@ function Pages({ pages, shot, cursor }: { pages: OpenPage[]; shot: string; curso
                 <img src={shot} alt="" draggable={false} />
               ) : (
                 <div className="mute-desk-sheet" aria-hidden="true">
-                  <span className="mute-desk-sheet-url">
-                    {host}
-                    {addressOf(page.url).path}
-                  </span>
                   <span className="mute-desk-sheet-title">{pageName(page.url)}</span>
+                  <span className="mute-desk-sheet-url">{host}</span>
                   <span className="mute-desk-sheet-line" />
                   <span className="mute-desk-sheet-line mute-desk-sheet-line-short" />
                 </div>
@@ -347,10 +334,13 @@ export function WorkspaceDesktop({
   open,
   onClose,
   tasks,
+  answers,
 }: {
   open: boolean;
   onClose: () => void;
   tasks: Task[];
+  /* The choices the task's question actually carries, by task id. */
+  answers?: Record<string, string[]>;
 }) {
   const { data } = usePageData<{ pages: OpenPage[] }>('/api/browser/pages');
   const { data: browser } = useBrowserState();
@@ -366,6 +356,7 @@ export function WorkspaceDesktop({
   const [foot, setFoot] = useState(108);
   const [driving, setDriving] = useState<Record<string, boolean>>({});
   const canvas = useRef<HTMLDivElement>(null);
+  const shells = useRef<Record<string, HTMLElement | null>>({});
   const drag = useRef<null | { id: string; dir: Dir; x: number; y: number; start: Place }>(null);
 
   const apply = useCallback((change: (current: Layout) => Layout) => {
@@ -476,6 +467,25 @@ export function WorkspaceDesktop({
     drag.current = null;
   };
 
+  /* A window is the size of its work: once it is drawn, its height is its own
+     content, so no window ends in emptiness and none clips what it carries. */
+  useEffect(() => {
+    if (!open) return;
+    const frame = window.requestAnimationFrame(() => {
+      apply((current) => {
+        let next = current;
+        for (const [id, node] of Object.entries(shells.current)) {
+          const place = next[id];
+          if (!node || !place || place.max) continue;
+          const wanted = Math.min(560, Math.max(120, Math.round(node.scrollHeight)));
+          if (Math.abs(wanted - place.h) > 6) next = { ...next, [id]: { ...place, h: wanted } };
+        }
+        return next;
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  });
+
   const toggleMax = (id: string) =>
     apply((current) => {
       const place = current[id];
@@ -526,7 +536,7 @@ export function WorkspaceDesktop({
         {ordered.map((task) => {
           const place = layout[task.id];
           if (!place || place.shut) return null;
-          const pill = PILL[task.status] ?? PILL.queued;
+          const pill = pillFor(task.status);
           const mine = driving[task.id] !== false;
           const isOwner = task === owner && pages.length > 0;
           return (
@@ -546,6 +556,9 @@ export function WorkspaceDesktop({
                       zIndex: place.z,
                     }
               }
+              ref={(node) => {
+                shells.current[task.id] = node;
+              }}
               onPointerDown={() => front(task.id)}
               onPointerMove={() => {
                 if (driving[task.id] !== false)
@@ -601,18 +614,40 @@ export function WorkspaceDesktop({
               <div className="mute-desk-body">
                 <Work task={task} />
                 {task.status === 'needs_you' && (
-                  <button
-                    type="button"
-                    className="mute-desk-answer"
-                    onClick={() => {
-                      onClose();
-                      window.setTimeout(() => {
-                        document.querySelector<HTMLElement>('.composer-resting-field')?.click();
-                      }, 60);
-                    }}
-                  >
-                    Answer in chat
-                  </button>
+                  <div className="mute-desk-answers">
+                    {(answers?.[task.id] ?? []).slice(0, 3).map((label) => (
+                      <button
+                        type="button"
+                        className="mute-desk-answer"
+                        key={label}
+                        onClick={() => {
+                          onClose();
+                          if (task.questionMessageId)
+                            window.dispatchEvent(
+                              new CustomEvent('mute:focus-message', {
+                                detail: { messageId: task.questionMessageId },
+                              }),
+                            );
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                    {(answers?.[task.id] ?? []).length === 0 && (
+                      <button
+                        type="button"
+                        className="mute-desk-answer"
+                        onClick={() => {
+                          onClose();
+                          window.setTimeout(() => {
+                            document.querySelector<HTMLElement>('.composer-resting-field')?.click();
+                          }, 60);
+                        }}
+                      >
+                        Answer in chat
+                      </button>
+                    )}
+                  </div>
                 )}
                 <Parts id={task.id} />
                 {isOwner && <Pages pages={pages} shot={shot} cursor={cursor} />}

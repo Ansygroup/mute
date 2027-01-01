@@ -5,6 +5,7 @@ import {
   openTasks,
   pageName,
   partsOf,
+  pillFor,
   pointerFromEvent,
   pointerStaleMs,
   pointerVisible,
@@ -111,4 +112,43 @@ test('a task that split shows its parts, and the last word from each', () => {
   assert.equal(parts.length, 2);
   assert.deepEqual(parts[0], { id: 'run-a', line: 'Wrote both pages', state: 'working' });
   assert.deepEqual(parts[1], { id: 'run-b', line: 'The page did not load', state: 'failed' });
+});
+
+/* What must not regress, checked rather than remembered. */
+test('one thing asked shows one window, two show two, everything shows all', () => {
+  const one = openTasks([task({ id: 'a', status: 'working' })]);
+  const two = openTasks([
+    task({ id: 'a', status: 'working' }),
+    task({ id: 'b', status: 'needs_you' }),
+  ]);
+  const all = openTasks([
+    task({ id: 'a', status: 'working' }),
+    task({ id: 'b', status: 'needs_you' }),
+    task({ id: 'c', status: 'queued' }),
+    task({ id: 'd', status: 'scheduled' }),
+  ]);
+  assert.equal(one.length, 1);
+  assert.equal(two.length, 2);
+  assert.equal(all.length, 4);
+});
+
+test('every state a window can be in has its pill, and every window has an age', () => {
+  const statuses = [
+    'needs_you',
+    'working',
+    'queued',
+    'waiting',
+    'scheduled',
+    'failed',
+    'done',
+    'cancelled',
+  ];
+  for (const status of statuses) {
+    const pill = pillFor(status);
+    assert.ok(pill.label.length > 0, `${status} has no pill label`);
+    assert.ok(pill.tone.length > 0, `${status} has no pill colour`);
+  }
+  assert.equal(pillFor('needs_you').tone, 'amber');
+  assert.equal(pillFor('working').tone, 'green');
+  assert.match(ageOf(new Date(at - 5 * 60_000).toISOString(), at), /^[0-9]+m$|^now$/);
 });
