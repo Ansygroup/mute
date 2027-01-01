@@ -1257,7 +1257,8 @@ body:has(.chat-page)::after {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
+  margin: 4px;
+  border-radius: 12px;
   overflow: hidden;
 }
 /* the empty state fills the window instead of sitting in a corner of it */
@@ -1338,6 +1339,7 @@ body:has(.chat-page)::after {
 .mute-browser-pages-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  grid-auto-flow: row dense;
   gap: 12px;
   align-content: start;
 }
@@ -1383,6 +1385,9 @@ body:has(.chat-page)::after {
   object-position: top left;
   opacity: 0.9;
 }
+.mute-browser-page[data-preview='true'] .mute-browser-page-head:empty {
+  display: none;
+}
 .mute-browser-page[data-preview='true'] .mute-browser-page-head {
   position: relative;
   padding: 2px 5px;
@@ -1402,6 +1407,7 @@ body:has(.chat-page)::after {
 }
 .mute-browser-page-badge {
   align-self: flex-start;
+  max-width: 100%;
   display: grid;
   place-items: center;
   min-width: 26px;
