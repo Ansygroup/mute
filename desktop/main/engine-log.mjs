@@ -5,8 +5,16 @@
 import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** The prefixes worth keeping: each one carries a provider, a model, a status or a token count. */
-export const keptPrefixes = ['[call]', '[calls]', '[free-tier]', '[toolblock]'];
+/**
+ * The prefixes worth keeping: each one carries a provider, a model, a status or a token count.
+ *
+ * `[voice]` is here because a first-run walk spent a night asking whether the recogniser download
+ * was ever requested, and the one line that answers it - `[voice] prepare input status=200` - was
+ * written to the engine's stdout and then dropped by this filter before it reached the file. An
+ * instrument whose output is filtered out on the way to the artifact is in a drawer, and the absence
+ * then reads as evidence that nothing happened.
+ */
+export const keptPrefixes = ['[call]', '[calls]', '[free-tier]', '[toolblock]', '[voice]'];
 
 /** Bytes after which the file keeps only its newest half, so a long run cannot fill a disk. */
 export const limitBytes = 256 * 1024;
