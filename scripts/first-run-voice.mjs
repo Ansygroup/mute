@@ -47,7 +47,27 @@ import {
 import { run } from '../desktop/scripts/release-tools.mjs';
 
 const phase = process.argv[2];
-assert.ok(['fresh', 'cached', 'open'].includes(phase), 'Use fresh, cached or open.');
+/* Every phase this script runs, in one list. A phase named in the body and missing here is a walk
+   that dies before it starts: run 381 on 0.10.31 passed the fresh phase and then failed on
+   `Use fresh, cached or open.` because `stall` had a body and no entry in this list. The check
+   below makes that mismatch fail at import on every platform instead of at the end of a Windows
+   run. */
+const PHASES = ['fresh', 'cached', 'stall', 'open'];
+assert.ok(PHASES.includes(phase), `Use ${PHASES.join(', ')}.`);
+const namedInBody = [
+  ...new Set(
+    [
+      ...(await readFile(fileURLToPath(import.meta.url), 'utf8')).matchAll(
+        /phase === '([a-z-]+)'/g,
+      ),
+    ].map((match) => match[1]),
+  ),
+];
+assert.deepEqual(
+  namedInBody.filter((name) => !PHASES.includes(name)),
+  [],
+  'A phase named in the body is missing from PHASES.',
+);
 const mac = process.platform === 'darwin';
 const linux = process.platform === 'linux';
 // One description of the first run for every platform: the Linux pipeline runs this same walk rather
@@ -151,15 +171,31 @@ async function waitFor(message, ms, check) {
 // of it aborts the install - the app's own startup log records `reason=second-instance-quit` - and
 // leaves a profile the next phase inherits and fails in. So the teardown waits for the app's own
 // record to say the install settled before it asks, and says so when it did not settle in time.
-const runtimeSettling = (record) =>
-  record.includes('Preparing local runtime.') && !/Local runtime (prepared|failed)\./.test(record);
+//
+// Only the record's two facts count. `Local runtime prepared.` or `Local runtime failed.` is a
+// settle; `Preparing local runtime.` with neither of those after it is not. And a record that says
+// neither is not a settle either: it is an app that has not begun. The old shape read "not
+// preparing" as "done", so on 25 December a run that had waited 4.0 s quit an app that had not
+// started preparing yet, and the app then took 132.9 s to exit while the check's own 35 s timer,
+// starved, did not fire until 106.3 s. An absence of evidence was read as evidence of absence.
+const runtimeState = (record) => {
+  if (/Local runtime (prepared|failed)\./.test(record)) return 'settled';
+  if (record.includes('Preparing local runtime.')) return 'preparing';
+  return 'unseen';
+};
 
-async function waitForRuntimeToSettle(limitMs = 300_000) {
+async function waitForRuntimeToSettle(limitMs = 300_000, unseenMs = 60_000) {
   const until = Date.now() + limitMs;
+  const startedAt = Date.now();
   while (Date.now() < until) {
     if (app?.exitCode !== null || app?.signalCode !== null) return 'gone';
     const record = await readFile(join(profile, 'logs', 'startup.log'), 'utf8').catch(() => '');
-    if (!runtimeSettling(record)) return 'settled';
+    const state = runtimeState(record);
+    if (state === 'settled') return 'settled';
+    // Seeing neither line is the one case that cannot wait forever: a phase whose runtime was
+    // already prepared by an earlier phase may write neither, so after a minute of seeing nothing,
+    // say what was seen and go on rather than spending five minutes on it.
+    if (state === 'unseen' && Date.now() - startedAt > unseenMs) return 'never-saw-it';
     await delay(2_000);
   }
   return 'timed out';
@@ -238,6 +274,10 @@ async function quit() {
     console.log(
       'Teardown: the runtime install did not settle in 5 minutes; asking the app to quit anyway.',
     );
+  if (settled === 'never-saw-it')
+    console.log(
+      'Teardown: the app wrote neither "Preparing local runtime." nor "Local runtime prepared." in 60 s, so there is nothing to wait on; asking it to quit.',
+    );
   // An app that exited during the settle wait has already done what this function asks for. The old
   // shape went on to spawn --quit and wait on an exit event that had already fired, so a healthy app
   // that quit on its own was reported as one that would not quit.
@@ -279,10 +319,30 @@ async function quit() {
       `MUTE_DESKTOP_USER_DATA=${testEnvironment.MUTE_DESKTOP_USER_DATA ?? 'unset'} ` +
       `| ${quitPid()} argv=${JSON.stringify(quitArgs)} same profile, same environment`,
   );
-  const stopped = await Promise.race([
-    closed.then(() => true),
-    delay(35_000, false, { ref: false }),
-  ]);
+  /*
+   * Progress, not wall clock. A flat 35 seconds measured the machine rather than the app: on 25
+   * December this timer fired 106.3 seconds after the handoff because the runner was busy importing
+   * a runtime, and the app then exited at 132.9 seconds, well after the check had called it a
+   * failure. So the clock resets on evidence that the app is still doing something - a line it had
+   * not written before - and it fails only after 35 seconds in which the record did not move.
+   */
+  let stopped = false;
+  void closed.then(() => {
+    stopped = true;
+  });
+  const quietBudgetMs = 35_000;
+  let quietMs = 0;
+  let lastRecord = null;
+  while (!stopped && quietMs < quietBudgetMs) {
+    await delay(1_000);
+    const record = await readFile(join(profile, 'logs', 'startup.log'), 'utf8').catch(() => '');
+    if (record !== lastRecord) {
+      lastRecord = record;
+      quietMs = 0;
+    } else {
+      quietMs += 1_000;
+    }
+  }
   const waited = ((Date.now() - askedAt) / 1000).toFixed(1);
   if (!stopped) {
     const alive = (() => {
@@ -294,7 +354,8 @@ async function quit() {
       }
     })();
     console.log(
-      `Teardown: the app did not exit within ${waited} s of the handoff. app pid=${app.pid} ` +
+      `Teardown: the app did not exit within ${waited} s of the handoff, and its own record had ` +
+        `not moved for ${(quietMs / 1000).toFixed(0)} s of that. app pid=${app.pid} ` +
         `alive=${alive} profile=${profile} ${quitPid()} ${requestEnded}` +
         (requestStderr ? ` quit stderr=${requestStderr}` : '') +
         ` ${appRecord({ stderr: terminal, root: profile })}`,
@@ -322,6 +383,9 @@ function reachMessage(walk) {
     `Could not reach chat with no key; steps=${JSON.stringify(walk.steps)} ` +
     `presses=${JSON.stringify(walk.presses)}` +
     (walk.attempts ? ` attempts=${JSON.stringify(walk.attempts)}` : '') +
+    (walk.unnamedForMs
+      ? ` unnamed=${(walk.unnamedForMs / 1000).toFixed(0)}s with no step, no preparation screen and no composer`
+      : '') +
     (walk.page ? ` page=${JSON.stringify(walk.page)}` : '') +
     (walk.preparationTimedOutMs
       ? ` preparation=the setup screen was still preparing after ${walk.preparationTimedOutMs / 60_000} minutes`
@@ -372,10 +436,14 @@ try {
   const startupRecord = join(profile, 'logs', 'startup.log');
   const appIsPreparing = async () => {
     const record = await readFile(startupRecord, 'utf8').catch(() => '');
-    return (
-      record.includes('Preparing local runtime.') &&
-      !/Local runtime (prepared|failed)\./.test(record)
-    );
+    const state = runtimeState(record);
+    if (state === 'preparing') return true;
+    if (state === 'settled') return false;
+    // Neither line yet. The walk must not read that as "not preparing" - that reading is what let
+    // the teardown quit an app before it began on 25 December - but it cannot wait on nothing for
+    // ever either, so the first half minute after launch counts as preparing and after that the
+    // record's silence is reported as silence rather than as readiness.
+    return Date.now() - launchedAt < 30_000;
   };
   /*
    * Two attempts inside the budget this stage always had, so a retry cannot double it: the first
@@ -488,8 +556,18 @@ try {
       .catch(() => false),
   );
   if (phase === 'fresh') {
+    /* The model step has two shapes on the road: the provider list, whose footer skip is labelled
+       "Continue without a model", and the redesigned "Start with Zero." screen, whose primary
+       button says "Continue" and runs the same skip (src/web/pages/onboarding/steps/brain.tsx
+       calls onSkip then onNext). The press has to be on the brain step either way, so a
+       "Continue" on another step cannot satisfy this. Run 380 on 0.10.31 pressed "Continue" on
+       "brain" and was failed by this assertion alone, before the voice half of the walk ran. */
     assert.ok(
-      walk.presses.some(({ label }) => /continue without a model/i.test(label)),
+      walk.presses.some(
+        ({ step, label }) =>
+          /continue without a model/i.test(label) ||
+          (step === 'brain' && /^continue$/i.test(label.trim())),
+      ),
       'Did not exercise the first-run model skip.',
     );
   }
