@@ -91,6 +91,7 @@ import { money } from '../lib/money';
 import type { ImagePreview } from '../components/attachment-images';
 import { reuseFile } from '../components/file-actions';
 import { ownedArtifactUrl } from '../lib/attachment-url';
+import { MascotPanel } from '../components/mascot-panel';
 import {
   hasUnreadHistory,
   loadUnreadChatBoundary,
@@ -2635,6 +2636,9 @@ export function Chat({
               )}
             </section>
           )}
+          {/* The product's face, in the column above the transcript: it takes its own height and
+              pushes the messages down rather than floating over them. */}
+          <MascotPanel state={muteState.sprite} word={muteState.word} />
           <div
             className="conversation-scroll"
             ref={scroll}
