@@ -102,20 +102,33 @@ export function SettingsPanel({
   onOpenSource?(messageId: string): void;
   onTabChange?(label: string, replace?: boolean): void;
 }) {
-  const [at, setAt] = useState<string>(() => sectionId(initialTab));
+  /* The URL owns which section is on screen. A rail click navigates, and the navigation comes
+     back as `initialTab`, so there is one answer to what is open rather than two that can drift. */
+  const at = sectionId(initialTab);
   const [memoryView, setMemoryView] = useState<MemoryNavigationState>();
   const [skillsView, setSkillsView] = useState<MemoryNavigationState>();
   const desktop = desktopSettingsAvailable();
   const native = useDesktopSettings(desktop && open);
 
-  /* The URL owns which section is on screen: a link to /settings/models, or Mute opening its own
-     settings by name, arrives here as a label and the rail follows it. */
+  /*
+   * Says which settings section is on screen, so computer use can refuse the three surfaces Mute
+   * never changes while it drives this page. The panel is the only thing that knows, and a driver
+   * working the mouse and the keyboard cannot change what it reports.
+   */
   useEffect(() => {
-    setAt(sectionId(initialTab));
-  }, [initialTab]);
+    const report = (shown: string | null) =>
+      fetch('/api/computer-use/self-surface', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ section: shown }),
+      }).catch(() => {});
+    void report(open ? at : null);
+    return () => {
+      void report(null);
+    };
+  }, [open, at]);
 
   function choose(item: Section) {
-    setAt(item.id);
     onTabChange?.(item.label);
   }
 
