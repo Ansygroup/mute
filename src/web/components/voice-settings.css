@@ -244,7 +244,7 @@
     font-size: 12px;
   }
 }
-@container account-settings (max-width: 380px) {
+@container account-settings (max-width: 480px) {
   .voice-settings .voice-settings-choice,
   .voice-microphone-control {
     width: min(190px, 64%);
