@@ -2496,14 +2496,6 @@ export function Chat({
       return labels.length ? [[task.id, labels]] : [];
     }),
   ) as Record<string, string[]>;
-  /* The workspace opens by asking for it: Mute says the work is spread over
-     windows and the screen answers the same way a link would. */
-  useEffect(() => {
-    const openDesktop = () => setDesktopOpen(true);
-    window.addEventListener('mute:open-workspace', openDesktop);
-    return () => window.removeEventListener('mute:open-workspace', openDesktop);
-  }, []);
-
   return (
     <PrivateEntryWorkspace key={`${ownerId}.${threadId}`} active={visible}>
       <ArtifactWorkspace
