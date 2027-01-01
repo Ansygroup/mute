@@ -256,9 +256,8 @@ body:has(.chat-page) .room-ground {
   min-height: 196px;
   border-radius: 26px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  background-image:
-    linear-gradient(180deg, rgba(6, 7, 13, 0.42) 0%, rgba(6, 7, 13, 0.62) 100%),
-    var(--mute-banner, url('/mute/banner-c.png'));
+  background-color: #fff;
+  background-image: var(--mute-banner, url('/mute/banner-c.png'));
   background-size: cover;
   background-position: center;
   overflow: hidden;
