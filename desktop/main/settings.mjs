@@ -3,6 +3,8 @@ import { constants } from 'node:fs';
 import { access, mkdir, open, readFile, realpath, rename, rm } from 'node:fs/promises';
 import { dirname, isAbsolute, resolve } from 'node:path';
 
+import { setupFiles } from './setup-server.mjs';
+
 const preferenceFields = ['launchAtLogin', 'notifications'];
 const onboardingPreferenceSteps = ['notifications', 'launchAtLogin', 'complete'];
 const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -20,17 +22,9 @@ export function setupResource(value) {
       !url.username &&
       !url.password &&
       !url.port &&
-      [
-        '/index.html',
-        '/setup.js',
-        '/setup.css',
-        '/styles.css',
-        '/Geist-Variable.woff2',
-        // The approved first screen's own artwork: the doodle ground and the creature.
-        '/mute/ground.png',
-        '/mute/plush.png',
-        '/mute/idle.png',
-      ].includes(url.pathname)
+      /* One allowlist, in setup-server.mjs, because the server and this scheme must not disagree
+         about what the document is made of. */
+      setupFiles.includes(url.pathname.slice(1))
     )
       return url.pathname.slice(1);
   } catch {}
