@@ -52,7 +52,7 @@ const fontSizeSteps = [0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 /*
  * A theme is a colour, so the choice shows the colour: one swatch per theme, split down the middle
  * for System because that is what System means. The three drawn mini-windows that used to sit here
- * were Nod's, and they took most of the window to say what a 20px swatch says.
+ * took most of the window to say what a 20px swatch says.
  */
 function ThemeSwatch({ theme }: { theme: AccountTheme }) {
   return <span className={`account-theme-swatch ${theme}`} aria-hidden="true" />;
