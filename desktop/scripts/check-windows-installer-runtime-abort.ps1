@@ -260,3 +260,6 @@ try {
   }
 }
 Write-Host 'the installer refuses to install without its runtime, in both modes'
+
+# probe: this comment exists so a pull request touches only this file, and the installer job
+# that runs this check is watched starting on it. It is removed before merge.
