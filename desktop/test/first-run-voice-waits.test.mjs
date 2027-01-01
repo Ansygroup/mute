@@ -283,6 +283,6 @@ test('the walk keeps waiting on a page it cannot name, and gives up on one that 
     budget >= 60_000,
     `a page gets ${budget} ms before it is called empty, which is under a minute`,
   );
-  assert.equal(11_000 > budget, false, "31 December's 11 s of silence is no longer a give-up");
-  assert.equal(70_000 > budget, true, 'a page gone for over a minute still fails');
+  assert.equal(budget < 11_000, false, "31 December's 11 s of silence is no longer a give-up");
+  assert.equal(budget < 70_000, true, 'a page gone for over a minute still fails');
 });
