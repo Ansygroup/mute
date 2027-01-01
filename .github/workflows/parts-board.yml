@@ -15,6 +15,11 @@ name: parts-board
 # The artifact is uploaded before the verdict, so a run that hangs after the drive still leaves its
 # frames behind. A run that captured nothing fails with the reason rather than reporting a green.
 on:
+  # A dispatch trigger only appears once this file is on the default branch, so until it merges the
+  # branch runs it on a push of its own. Removed with the merge if it is not wanted there.
+  push:
+    branches:
+      - feat/parallel-parts-cut5
   workflow_dispatch:
     inputs:
       tag:
