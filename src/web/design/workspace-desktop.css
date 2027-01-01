@@ -1,0 +1,778 @@
+/* The workspace as a desktop. The ground is his wallpaper, dimmed, and every
+   task is a window of the one glass system on top of it. Nothing here draws a
+   new colour: the state colours are the sheet's (amber wants you, green is
+   working, violet is a scheduled screen, red failed), and the rim of a window
+   takes its state so a surface full of windows reads at a glance. */
+
+.mute-desk {
+  position: fixed;
+  left: calc(var(--mute-desk-chat, 46%) + 16px);
+  right: 8px;
+  top: 8px;
+  bottom: 8px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  background: transparent;
+  color: #f5f7fa;
+  overflow: hidden;
+}
+
+/* The one line that answers the whole screen before a window is read: how many
+   tasks want him, how many are running, how many failed. The windows below it
+   are the explanation of that line. */
+.mute-desk-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 2px 6px;
+  font-size: 12px;
+  color: var(--mute-text-hint);
+}
+.mute-desk-summary strong {
+  color: #f2f0f8;
+  font-weight: 600;
+}
+
+/* His marks, the same strength the menu carries them at, with the ground dimmed
+   under the glass so the windows read first and the wallpaper still shows
+   between them. */
+.mute-desk::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: var(--room-image, url('/mute/ground.png'));
+  background-size: cover;
+  background-position: center;
+  background-repeat: repeat;
+  opacity: 0.42;
+}
+.mute-desk::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(8, 9, 14, 0.12) 0%, rgba(5, 7, 13, 0.3) 70%),
+    linear-gradient(180deg, rgba(5, 7, 13, 0.04) 0%, rgba(5, 7, 13, 0.22) 100%);
+}
+
+.mute-desk-canvas,
+.mute-desk-closed {
+  position: relative;
+  z-index: 1;
+}
+
+.mute-desk-chat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px 5px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #eef3f0;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.mute-desk-chat:hover {
+  background: rgba(255, 255, 255, 0.11);
+}
+.mute-desk-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #f2f0f8;
+}
+.mute-desk-count {
+  font-size: 12px;
+  color: var(--mute-text-hint);
+}
+
+.mute-desk-canvas {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  border-radius: 14px;
+}
+
+.mute-desk-empty {
+  margin: 18px 4px;
+  font-size: 13px;
+  color: var(--mute-text-hint);
+}
+
+/* ---- a window ---------------------------------------------------------- */
+.mute-desk-window {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  min-width: 340px;
+  min-height: 60px;
+  border-radius: var(--mute-radius);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(180deg, rgba(24, 21, 34, 0.86) 0%, rgba(15, 13, 22, 0.9) 100%);
+  backdrop-filter: blur(26px) saturate(140%);
+  box-shadow:
+    0 34px 60px -34px rgba(0, 0, 0, 0.95),
+    0 8px 22px -14px rgba(0, 0, 0, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+}
+.mute-desk-window[data-max='true'] {
+  inset: 8px;
+}
+.mute-desk-window[data-state='needs_you'] {
+  border-color: rgba(215, 150, 40, 0.5);
+  box-shadow:
+    0 34px 60px -34px rgba(0, 0, 0, 0.95),
+    0 0 0 1px rgba(215, 150, 40, 0.22),
+    0 0 42px -18px rgba(215, 150, 40, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+.mute-desk-window[data-state='working'] {
+  border-color: rgba(76, 184, 106, 0.42);
+}
+.mute-desk-window[data-state='scheduled'] {
+  border-color: rgba(139, 107, 240, 0.42);
+}
+.mute-desk-window[data-state='failed'] {
+  border-color: rgba(232, 96, 91, 0.45);
+}
+
+.mute-desk-bar {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: none;
+  height: var(--mute-bar);
+  padding: 0 14px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.mute-desk-bar:active {
+  cursor: grabbing;
+}
+.mute-desk-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--mute-idle);
+}
+.mute-desk-dot[data-tone='amber'] {
+  background: #d79628;
+  box-shadow: 0 0 0 3px rgba(215, 150, 40, 0.18);
+}
+.mute-desk-dot[data-tone='green'] {
+  background: #4cb86a;
+  box-shadow: 0 0 0 3px rgba(76, 184, 106, 0.16);
+}
+.mute-desk-dot[data-tone='violet'] {
+  background: #8b6bf0;
+}
+.mute-desk-dot[data-tone='red'] {
+  background: #e8605b;
+}
+.mute-desk-dot[data-tone='quiet'] {
+  background: #757a87;
+}
+.mute-desk-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #f4f2fa;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 56%;
+}
+.mute-desk-age {
+  font-size: 11.5px;
+  color: var(--mute-text-hint);
+}
+.mute-desk-pill {
+  display: inline-flex;
+  align-items: center;
+  height: var(--mute-badge);
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #e7e4f2;
+  background: rgba(255, 255, 255, 0.05);
+}
+.mute-desk-pill[data-tone='amber'] {
+  border-color: rgba(215, 150, 40, 0.55);
+  color: #f0c374;
+  background: rgba(215, 150, 40, 0.12);
+}
+.mute-desk-pill[data-tone='green'] {
+  border-color: rgba(76, 184, 106, 0.5);
+  color: #8fe0a4;
+  background: rgba(76, 184, 106, 0.12);
+}
+.mute-desk-pill[data-tone='violet'] {
+  border-color: rgba(139, 107, 240, 0.5);
+  color: #c3b0ff;
+  background: rgba(139, 107, 240, 0.12);
+}
+.mute-desk-pill[data-tone='red'] {
+  border-color: rgba(232, 96, 91, 0.5);
+  color: #f3a3a0;
+  background: rgba(232, 96, 91, 0.12);
+}
+.mute-desk-controls {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.mute-desk-window:hover .mute-desk-controls,
+.mute-desk-window:focus-within .mute-desk-controls {
+  opacity: 1;
+}
+.mute-desk-control {
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #4b4657;
+  cursor: pointer;
+}
+.mute-desk-control:hover {
+  background: #6b6479;
+}
+.mute-desk-control:nth-child(2):hover {
+  background: #4cb86a;
+}
+.mute-desk-control-close:hover {
+  background: #e8605b;
+}
+
+.mute-desk-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 14px 10px;
+}
+.mute-desk-line,
+.mute-desk-done-when {
+  margin: 0 0 8px;
+  font-size: 11.5px;
+  color: var(--mute-text-hint);
+}
+.mute-desk-question {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--mute-text-secondary);
+}
+.mute-desk-done-when {
+  margin: 0 0 8px;
+  font-size: 11.5px;
+  color: var(--mute-text-hint);
+}
+.mute-desk-question {
+  font-size: 15px;
+  line-height: 1.4;
+  color: #f4f2fa;
+  font-weight: 600;
+}
+.mute-desk-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.mute-desk-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #4cb86a;
+}
+.mute-desk-step {
+  margin: 5px 0 8px;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--mute-text-hint);
+}
+.mute-desk-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+.mute-desk-steps li {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--mute-text-hint);
+}
+.mute-desk-steps li[data-state='done'] {
+  color: #8fe0a4;
+}
+.mute-desk-steps li[data-state='current'] {
+  color: #f2f0f8;
+}
+.mute-desk-mark {
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.7;
+}
+.mute-desk-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 2px 0 10px;
+}
+.mute-desk-answer {
+  margin: 0;
+  padding: 7px 14px;
+  border: 1px solid rgba(76, 184, 106, 0.5);
+  border-radius: 999px;
+  background: rgba(76, 184, 106, 0.14);
+  color: #a9edbb;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mute-desk-answer:hover {
+  background: rgba(76, 184, 106, 0.24);
+}
+
+/* ---- the pages inside a window ---------------------------------------- */
+.mute-desk-pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.mute-desk-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.035);
+}
+.mute-desk-page[data-live='true'] {
+  border-color: rgba(76, 184, 106, 0.65);
+  box-shadow:
+    0 0 0 1px rgba(76, 184, 106, 0.3),
+    0 0 26px -14px rgba(76, 184, 106, 0.7);
+}
+.mute-desk-shot {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #16131f;
+}
+.mute-desk-shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+}
+.mute-desk-sheet {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  /* The number sits in the corner of the picture, so the page starts under it
+     instead of running behind it. */
+  padding: 26px 9px 8px;
+  background: linear-gradient(180deg, #1b1828 0%, #141220 100%);
+}
+.mute-desk-sheet-line {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.13);
+}
+.mute-desk-sheet-line-short {
+  width: 58%;
+}
+.mute-desk-page-badge {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 5px;
+  background: rgba(9, 11, 16, 0.72);
+  color: #cfc8e4;
+  font-size: 9.5px;
+  line-height: 15px;
+  text-align: center;
+}
+.mute-desk-page-name {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #ece9f5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mute-desk-page-host {
+  margin: 0;
+  font-size: 10.5px;
+  color: var(--mute-text-hint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- the foot of a window --------------------------------------------- */
+.mute-desk-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: calc(var(--mute-bar) - 6px);
+  padding: 0 14px;
+  border-top: 1px solid var(--mute-line);
+  font-size: 11px;
+  color: var(--mute-text-hint);
+}
+.mute-desk-driver {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mute-desk-handback {
+  margin-left: auto;
+  padding: 4px 10px;
+  border: 1px solid rgba(76, 184, 106, 0.5);
+  border-radius: 999px;
+  background: rgba(76, 184, 106, 0.14);
+  color: #a9edbb;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Mute's pointer, drawn where the session says it acted. It is placed from the
+   stream's own points and never animated by this file: no event, no cursor. */
+.mute-desk-cursor {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  border: 2px solid #c8aeff;
+  background: rgba(200, 174, 255, 0.35);
+  box-shadow: 0 0 12px rgba(139, 107, 240, 0.8);
+  pointer-events: none;
+}
+
+/* ---- parts of a task that split across helpers ------------------------- */
+.mute-desk-parts {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 8px 9px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+}
+.mute-desk-parts-head {
+  margin: 0 0 2px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mute-text-hint);
+}
+.mute-desk-part {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 11.5px;
+  color: var(--mute-text-secondary);
+}
+.mute-desk-part-name {
+  flex: none;
+  color: #ece9f5;
+  font-weight: 600;
+}
+.mute-desk-part-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mute-desk-merge {
+  margin: 2px 0 0;
+  font-size: 10.5px;
+  color: var(--mute-text-hint);
+}
+
+/* ---- edges: resize, revealed with the controls ------------------------- */
+.mute-desk-grip {
+  position: absolute;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.mute-desk-window:hover .mute-desk-grip {
+  opacity: 1;
+}
+.mute-desk-grip[data-dir='n'],
+.mute-desk-grip[data-dir='s'] {
+  left: 12px;
+  right: 12px;
+  height: 7px;
+  cursor: ns-resize;
+}
+.mute-desk-grip[data-dir='n'] {
+  top: -3px;
+}
+.mute-desk-grip[data-dir='s'] {
+  bottom: -3px;
+}
+.mute-desk-grip[data-dir='e'],
+.mute-desk-grip[data-dir='w'] {
+  top: 12px;
+  bottom: 12px;
+  width: 7px;
+  cursor: ew-resize;
+}
+.mute-desk-grip[data-dir='e'] {
+  right: -3px;
+}
+.mute-desk-grip[data-dir='w'] {
+  left: -3px;
+}
+.mute-desk-grip[data-dir='ne'],
+.mute-desk-grip[data-dir='nw'],
+.mute-desk-grip[data-dir='se'],
+.mute-desk-grip[data-dir='sw'] {
+  width: 14px;
+  height: 14px;
+}
+.mute-desk-grip[data-dir='ne'] {
+  top: -4px;
+  right: -4px;
+  cursor: nesw-resize;
+}
+.mute-desk-grip[data-dir='nw'] {
+  top: -4px;
+  left: -4px;
+  cursor: nwse-resize;
+}
+.mute-desk-grip[data-dir='se'] {
+  bottom: -4px;
+  right: -4px;
+  cursor: nwse-resize;
+}
+.mute-desk-grip[data-dir='sw'] {
+  bottom: -4px;
+  left: -4px;
+  cursor: nesw-resize;
+}
+
+/* ---- windows that are closed ------------------------------------------ */
+.mute-desk-closed {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 4px 0;
+}
+.mute-desk-restore {
+  padding: 5px 12px;
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--mute-text-secondary);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.mute-desk-restore:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+/* ---- the browser window ------------------------------------------------
+   The page Mute is working on, with the pages it has open beside it. The page
+   and the pages carry the same numbers, so a card and the thing it stands for
+   are one thing said once. */
+.mute-browser-window .mute-desk-body.mute-browser-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 188px;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 0 12px 12px;
+  overflow: hidden;
+}
+.mute-browser-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 11.5px;
+  color: var(--mute-text-secondary);
+}
+.mute-browser-address {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mute-browser-host {
+  color: #f2f4f8;
+  font-weight: 600;
+}
+.mute-browser-count {
+  flex: none;
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  color: var(--mute-text-hint);
+}
+.mute-browser-page {
+  position: relative;
+  min-height: 0;
+  /* A page has a shape: without one the window measured the page as nothing and
+     then took the tallest height the desk allows. */
+  aspect-ratio: 16 / 10;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #0f0d17;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.mute-browser-page img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+.mute-browser-sheet {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 16px;
+  background: linear-gradient(180deg, #1b1828 0%, #141220 100%);
+}
+.mute-browser-sheet-line {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.mute-browser-sheet-short {
+  width: 46%;
+}
+.mute-browser-body .mute-desk-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.mute-browser-body .mute-desk-page {
+  flex: none;
+}
+.mute-browser-body .mute-desk-page-name,
+.mute-browser-body .mute-desk-page-host {
+  font-size: 10.5px;
+}
+/* Three pages have to fit in the strip without the third one being cut in half:
+   a card is a picture and two lines, not a page. */
+.mute-browser-body .mute-desk-shot {
+  aspect-ratio: 16 / 9;
+}
+.mute-browser-body .mute-desk-page {
+  padding: 6px;
+  gap: 2px;
+}
+
+/* ---- the pins ----------------------------------------------------------
+   A pin sits on the row the page's own record put it on. The picture is drawn
+   to fit inside its box, so the record's coordinates scale by the same factor
+   in both directions and a pin lands where the words are. */
+.mute-browser-page img {
+  object-fit: contain;
+}
+.mute-browser-pins {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+}
+.mute-browser-pin {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  padding: 0 4px;
+  transform: translate(-100%, -2px);
+  border-radius: 6px 3px 3px 6px;
+  background: #8b6bf0;
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 2px 8px -4px rgba(0, 0, 0, 0.9);
+}
+
+/* The reading as the page: its blocks in the page's order, a pin on the ones the answer used. */
+.mute-browser-lines {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 14px 14px 14px 30px;
+  overflow: hidden;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--mute-text-secondary);
+}
+.mute-browser-line {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mute-browser-line[data-used='true'] {
+  color: #f2f4f8;
+}
+.mute-browser-pin-row {
+  position: absolute;
+  left: -24px;
+  top: 0;
+  transform: none;
+  height: 16px;
+}
