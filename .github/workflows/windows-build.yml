@@ -32,6 +32,11 @@ on:
       - 'desktop/scripts/prepare-windows-runtime.mjs'
       - 'desktop/scripts/windows-signing.mjs'
       - 'desktop/scripts/build-ui.mjs'
+      # The check this workflow runs against the built installer (the "refuses to install without
+      # its runtime" step). Its own file was outside the filter, so editing the check re-ran
+      # nothing: the next time it executed was the next unrelated installer change, and a check
+      # that has stopped checking reads green from the last time it worked.
+      - 'desktop/scripts/check-windows-installer-runtime-abort.ps1'
       - '.github/workflows/windows-build.yml'
   workflow_dispatch:
     inputs:

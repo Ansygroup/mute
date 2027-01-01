@@ -61,6 +61,14 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      # The old name's ceiling. It used to run in `check`'s `fast` job, which is gated on
+      # `needs.scope.outputs.code == 'true'`, and `scripts/ci-code-scope.mjs` says a change confined
+      # to `docs/` or a Markdown file is not code - so a docs-only rename skipped the one gate that
+      # exists to stop the old name growing, and the increase it left behind failed the next code
+      # pull request instead, weeks later, against whoever made that one. The script needs git and
+      # node and no install, so it runs here first, in the job that runs on every pull request.
+      - name: The old name's ceiling
+        run: node scripts/old-name-ceiling.mjs
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:

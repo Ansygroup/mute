@@ -113,9 +113,9 @@ jobs:
         with:
           # The format check diffs against the base commit, so it needs the history.
           fetch-depth: 0
-      # The old name's count is a ceiling only when something refuses to raise it. This needs no
-      # dependencies, only git and node, so it runs before the install and fails in seconds.
-      - run: node scripts/old-name-ceiling.mjs
+      # The old name's ceiling is not in this job. This job is gated on `code`, and a docs-only
+      # rename is exactly the change the ceiling exists to catch, so it runs in `format.yml`'s
+      # `docs` job instead - same script, same triggers, the one that is not gated on `code`.
       # The shape the ceiling cannot see: an escape that renders the whitespace in front of the
       # word. Its own list, so widening this rule never moves the ceiling's number.
       - run: node scripts/old-name-escaped.mjs
