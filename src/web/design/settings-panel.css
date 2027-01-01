@@ -173,6 +173,9 @@
   color: var(--mute-text-hint);
 }
 .mute-settings-page {
+  /* The rows ask how much room they have by this name, the same question the old page's body
+     answered. Without it a narrow window would keep the wide layout and clip the controls. */
+  container: account-settings / inline-size;
   flex: 0 0 auto;
   margin-bottom: 10px;
   padding: 18px 22px 24px;

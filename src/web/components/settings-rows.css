@@ -1,7 +1,8 @@
 /* The settings row vocabulary: the row, the region, the hint, the subheading, the segmented
    control and the pieces the rows are built from. It used to live in account-settings.css, a
    file named after the page it dressed, which is why deleting the page would have taken every
-   row in the app with it. */
+   row in the app with it. The rules that were scoped to that page's body are scoped to the
+   panel's page instead, which is where the rows are drawn now. */
 /*
  * A widening request is a card, not loose text in a settings panel: it is asking a question and it has
  * to look like something that wants an answer. It carries none of the `account-region` class on
@@ -45,13 +46,13 @@
   padding-bottom: 0;
   border-bottom: 0;
 }
-.account-settings-body .account-links .field-hint a {
+.mute-settings-page .account-links .field-hint a {
   display: inline;
   color: var(--link);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.account-settings-body .account-links .field-hint a:hover {
+.mute-settings-page .account-links .field-hint a:hover {
   color: var(--link-hover);
   background: none;
 }
@@ -92,7 +93,7 @@
 .account-preference-row > .button {
   flex: none;
 }
-.account-settings-body .search-picker-trigger {
+.mute-settings-page .search-picker-trigger {
   width: min(270px, 54%);
 }
 .account-region .field-hint {
@@ -104,7 +105,7 @@
 .account-region .field-hint + .account-preference-row {
   margin-top: 12px;
 }
-.account-settings-body .field-hint a {
+.mute-settings-page .field-hint a {
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -112,11 +113,11 @@
   text-decoration: none;
   border-radius: 4px;
 }
-.account-settings-body .field-hint a:hover {
+.mute-settings-page .field-hint a:hover {
   color: var(--link-hover);
   background: var(--hover);
 }
-.account-settings-body .notice {
+.mute-settings-page .notice {
   margin-top: 12px;
 }
 .account-settings-actions {
@@ -177,7 +178,7 @@
     flex-basis: 208px;
     padding-inline: 12px;
   }
-  .account-settings-body {
+  .mute-settings-page {
     padding-inline: 28px;
   }
 }
@@ -233,7 +234,7 @@
     margin: 0;
     padding-inline: 6px;
   }
-  .account-settings-body {
+  .mute-settings-page {
     padding: 24px 20px 28px;
   }
   .settings-category > h2 {
@@ -262,7 +263,7 @@
   .account-preference-row:has(.settings-segmented) {
     flex-wrap: wrap;
   }
-  .account-settings-body .search-picker-trigger {
+  .mute-settings-page .search-picker-trigger {
     width: 100%;
   }
   .settings-segmented {

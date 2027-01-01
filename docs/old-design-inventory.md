@@ -5,14 +5,10 @@ file and what makes it old. The number below is the count, and it only goes down
 written by the same scan that fails a pull request, so the number here and the number in CI
 cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 
-**Count: 310**
+**Count: 305**
 
-## Hairline rules (289)
+## Hairline rules (285)
 
-- `src/web/components/account-settings.css:20` `border-right: 1px solid color-mix(in srgb, var(--border) 65%, transparent);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/account-settings.css:147` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/account-settings.css:159` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/account-settings.css:199` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/action-card.css:8` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/action-card.css:151` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/action-card.css:195` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
@@ -131,8 +127,8 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/components/schedule-run.css:126` `border-top: 1px solid var(--surface-subtle);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/search-picker.css:79` `border: 1px solid var(--input);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/search-picker.css:102` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/settings-rows.css:193` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/settings-rows.css:407` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
+- `src/web/components/settings-rows.css:194` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
+- `src/web/components/settings-rows.css:408` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/settings-theme.css:52` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/settings-theme.css:92` `border: 1px solid var(--gray-25);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/settings-theme.css:151` `border: 1px solid #ddd;` - a 1px rule where the language uses a filled surface or space
@@ -213,7 +209,7 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/design/settings-panel.css:87` `border: 1px solid transparent;` - a 1px rule where the language uses a filled surface or space
 - `src/web/design/settings-panel.css:151` `border: 1px solid rgba(var(--hue-rgb, 139, 107, 240), 0.5);` - a 1px rule where the language uses a filled surface or space
 - `src/web/design/settings-panel.css:170` `border: 1px solid rgba(255, 255, 255, 0.12);` - a 1px rule where the language uses a filled surface or space
-- `src/web/design/settings-panel.css:241` `border-top: 1px solid rgba(255, 255, 255, 0.08);` - a 1px rule where the language uses a filled surface or space
+- `src/web/design/settings-panel.css:244` `border-top: 1px solid rgba(255, 255, 255, 0.08);` - a 1px rule where the language uses a filled surface or space
 - `src/web/design/vault-page.css:13` `border: 1px solid rgba(255, 255, 255, 0.1);` - a 1px rule where the language uses a filled surface or space
 - `src/web/design/vault-page.css:29` `border-bottom: 1px solid var(--mute-line);` - a 1px rule where the language uses a filled surface or space
 - `src/web/design/vault-page.css:58` `border: 1px solid rgba(255, 255, 255, 0.1);` - a 1px rule where the language uses a filled surface or space
@@ -321,15 +317,9 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/design/workspace-desktop.css:470` `border-radius: 999px;` - a pill drawn by its outline rather than filled
 - `src/web/pages/chat.css:1566` `border-radius: 999px;` - a pill drawn by its outline rather than filled
 
-## Warm values outside the design layer (2)
+## Warm values outside the design layer (1)
 
-- `src/web/components/account-settings.css:95` `border: 2px solid var(--warning, #c2410c);` - a warm accent outside the one accent and one green
 - `src/web/theme.css:79` `--warning: #c2410c;` - a warm accent outside the one accent and one green
-
-## The old Settings page (2)
-
-- `src/web/components/account-settings.tsx` - the page being replaced
-- `src/web/components/account-settings.css` - the previous generation settings chrome
 
 ## Amber: not in this list, and why
 

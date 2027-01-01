@@ -62,7 +62,6 @@ import './components/settings-rows.css';
 import './components/voice-panel.css';
 import './components/widen-request.css';
 import './components/settings-theme.css';
-import './components/account-settings.css';
 import './components/data-sharing.css';
 import './components/time-picker.css';
 import './components/voice-settings.css';

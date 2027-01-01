@@ -1,9 +1,4 @@
 {
-  "src/web/components/account-settings.css": {
-    "hairline border-right: 1px solid color-mix(in srgb, var(--border) 65%, transparent);": 1,
-    "warm-value border: 2px solid var(--warning, #c2410c);": 1,
-    "hairline border-top: 1px solid var(--border);": 3
-  },
   "src/web/components/action-card.css": {
     "hairline border: 1px solid var(--border);": 3,
     "outlined-pill border-radius: 999px;": 1,
