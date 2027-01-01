@@ -39,7 +39,12 @@ jobs:
       - name: Resolve the release tag
         shell: pwsh
         run: |
+          # A push carries no inputs, so it installs the newest published release. A dispatch
+          # names its tag as before.
           $tag = '${{ inputs.tag }}'
+          if (-not $tag) {
+            $tag = gh release view --repo '${{ github.repository }}' --json tagName --jq .tagName
+          }
           if (-not $tag) { throw 'No tag to install.' }
           Write-Host "installing release $tag"
           "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
