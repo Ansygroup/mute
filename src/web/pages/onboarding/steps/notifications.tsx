@@ -25,13 +25,11 @@ function SampleBanner() {
     return (
       <div className="ob-notify-banner" data-platform="windows" aria-hidden="true">
         <span className="ob-notify-app">
-          <img src="/mute/plush.png" alt="" />
           <span>Mute</span>
           <Ellipsis size={14} />
           <X size={14} />
         </span>
         <span className="ob-notify-content">
-          <img src="/mute/plush.png" alt="" />
           <span className="ob-notify-text">
             <strong>Mute</strong>
             <span>{sample}</span>
@@ -41,7 +39,6 @@ function SampleBanner() {
     );
   return (
     <div className="ob-notify-banner" aria-hidden="true">
-      <img src="/mute/plush.png" alt="" />
       <div className="ob-notify-text">
         <span className="ob-notify-head">
           <strong>Mute</strong>

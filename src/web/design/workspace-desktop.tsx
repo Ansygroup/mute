@@ -51,6 +51,9 @@ const STORE = 'mute.workspace.desktop.v3';
 /* The browser is a window on this desk, not a task: it has an id of its own so the
    same drag, resize and stacking code carries it. */
 const BROWSER = 'mute-browser';
+/* The conversation is a window on this desk too. It holds a place in the same layout, so it drags,
+   resizes and stacks by the same code as the work beside it instead of being a fixed column. */
+const CHAT = 'mute-chat';
 const COL_X = [24, 744];
 const SIDE = 24;
 const GAP = 14;
@@ -444,6 +447,8 @@ export function WorkspaceDesktop({
   const canvas = useRef<HTMLDivElement>(null);
   const shells = useRef<Record<string, HTMLElement | null>>({});
   const drag = useRef<null | { id: string; dir: Dir; x: number; y: number; start: Place }>(null);
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
 
   const apply = useCallback((change: (current: Layout) => Layout) => {
     setLayout((current) => {
@@ -488,10 +493,20 @@ export function WorkspaceDesktop({
          once the work is known, so a slow first read cannot wipe an arrangement. */
       let base = current;
       if (data) {
-        const live = new Set(slots.map((slot) => slot.id));
+        const live = new Set([CHAT, ...slots.map((slot) => slot.id)]);
         const pruned = Object.entries(current).filter(([id]) => live.has(id));
         if (pruned.length !== Object.keys(current).length) base = Object.fromEntries(pruned);
       }
+      /* The conversation keeps the left of the desk, the height of the window, and its own place
+         in the arrangement so a drag or a resize survives a reload. */
+      if (!base[CHAT] && !placed[CHAT])
+        placed[CHAT] = {
+          x: 8,
+          y: 8,
+          w: Math.max(340, Math.round(window.innerWidth * 0.46)),
+          h: Math.max(240, window.innerHeight - 16),
+          z: 1,
+        };
       for (const task of slots) {
         if (base[task.id] || placed[task.id]) continue;
         const size = sizeFor(task.status);
@@ -515,6 +530,22 @@ export function WorkspaceDesktop({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
+  /* The conversation's place, published to CSS so the window itself moves without this component
+     having to render it: the chat window wraps the desk, not the other way round. */
+  useEffect(() => {
+    if (!open) return;
+    const place = layout[CHAT];
+    const root = document.documentElement;
+    if (!place) return;
+    root.style.setProperty('--mute-chat-x', `${place.x}px`);
+    root.style.setProperty('--mute-chat-y', `${place.y}px`);
+    root.style.setProperty('--mute-chat-w', `${place.w}px`);
+    root.style.setProperty('--mute-chat-h', `${place.h}px`);
+    return () => {
+      for (const name of ['x', 'y', 'w', 'h']) root.style.removeProperty(`--mute-chat-${name}`);
+    };
+  }, [open, layout]);
+
   const front = useCallback(
     (id: string) =>
       apply((current) => {
@@ -524,6 +555,81 @@ export function WorkspaceDesktop({
       }),
     [apply],
   );
+
+  /* The header drags it and two grips resize it, with the same arithmetic the task windows use.
+     Attached by hand because the chat window is the desk's parent: its pointer events never reach
+     the canvas the other windows listen on. */
+  useEffect(() => {
+    if (!open) return;
+    const win = canvas.current?.closest('.chat-window') as HTMLElement | null;
+    const head = win?.querySelector('.mute-head') as HTMLElement | null;
+    if (!win || !head) return;
+    let held: null | { dir: Dir; x: number; y: number; start: Place } = null;
+    const start = (dir: Dir) => (event: PointerEvent) => {
+      if (event.button !== 0) return;
+      const place = layoutRef.current[CHAT];
+      if (!place) return;
+      held = { dir, x: event.clientX, y: event.clientY, start: { ...place } };
+      event.preventDefault();
+      event.stopPropagation();
+      win.dataset.dragging = 'true';
+      front(CHAT);
+    };
+    const shift = (event: PointerEvent) => {
+      if (!held) return;
+      const dx = event.clientX - held.x;
+      const dy = event.clientY - held.y;
+      const { dir, start: from } = held;
+      apply((current) => {
+        const place = current[CHAT];
+        if (!place) return current;
+        const next = { ...place };
+        if (dir === 'move') {
+          /* The conversation holds the composer at its foot, so it stays on the screen: it can be
+             moved anywhere the window still fits, and no further. */
+          next.x = Math.min(Math.max(8, from.x + dx), Math.max(8, window.innerWidth - place.w - 8));
+          next.y = Math.min(
+            Math.max(8, from.y + dy),
+            Math.max(8, window.innerHeight - place.h - 8),
+          );
+        }
+        if (dir.includes('e'))
+          next.w = Math.min(
+            Math.max(340, from.w + dx),
+            Math.max(340, window.innerWidth - place.x - 8),
+          );
+        if (dir.includes('s'))
+          next.h = Math.min(
+            Math.max(240, from.h + dy),
+            Math.max(240, window.innerHeight - place.y - 8),
+          );
+        return { ...current, [CHAT]: next };
+      });
+    };
+    const stop = () => {
+      held = null;
+      delete win.dataset.dragging;
+    };
+    const grips = ['e', 's'].map((dir) => {
+      const grip = document.createElement('span');
+      grip.className = `mute-chat-grip mute-chat-grip-${dir}`;
+      grip.setAttribute('aria-hidden', 'true');
+      grip.addEventListener('pointerdown', start(dir as Dir));
+      win.appendChild(grip);
+      return grip;
+    });
+    head.addEventListener('pointerdown', start('move'));
+    window.addEventListener('pointermove', shift);
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+    return () => {
+      head.removeEventListener('pointerdown', start('move'));
+      window.removeEventListener('pointermove', shift);
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+      for (const grip of grips) grip.remove();
+    };
+  }, [open, apply, front]);
 
   const begin = (id: string, dir: Dir) => (event: React.PointerEvent) => {
     const place = layout[id];
