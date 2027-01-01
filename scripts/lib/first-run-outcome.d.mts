@@ -10,6 +10,12 @@ export interface BlockedGap {
   phase: string;
   stage: string;
   runtime: string;
+  /**
+   * What the gap's own line says it was: `clocks-agree` (both clocks moved together, so the thread
+   * was blocked or the process was not scheduled), `clock-step` (the wall moved alone, so nothing
+   * was blocked), or `unmeasured` for a line from a build that predates the monotonic stamp.
+   */
+  shape: 'clocks-agree' | 'clock-step' | 'unmeasured';
 }
 
 /** A press the walk made, as the walk recorded it. */
@@ -20,7 +26,12 @@ export interface WalkPress {
 
 export interface OutcomeFacts {
   modelTimedOutMs: number;
+  /** Gaps that can be a block: `shape=clocks-agree` only. */
   blocks: BlockedGap[];
+  /** Gaps whose own line says the wall clock moved alone. Recorded, never counted. */
+  clockSteps: BlockedGap[];
+  /** Gaps from builds without the stamp, which cannot say which of the two they were. */
+  unmeasured: BlockedGap[];
   blockAfterReady: boolean;
   steps: string[];
   presses: number;
