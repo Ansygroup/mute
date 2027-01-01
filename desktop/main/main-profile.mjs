@@ -105,11 +105,19 @@ export function idleLines(stretches) {
 }
 
 /** One line per hot function, in the shape the rest of startup.log uses. */
-export function profileLines(summary, { totalMs } = {}) {
+export function profileLines(summary, { totalMs, from } = {}) {
+  /*
+   * The window, not only its length. `startTime` in a V8 profile is microseconds since the process
+   * started, and the gaps the event-loop watcher writes are absolute times, so without the wall clock
+   * the two cannot be put together - and putting them together is what says whether a gap was a busy
+   * thread or a thread that was never given its timer.
+   */
   const head =
     totalMs === undefined
       ? 'Main thread profile.'
-      : `Main thread profile over ${Math.round(totalMs / 1000)}s.`;
+      : from
+        ? `Main thread profile over ${Math.round(totalMs / 1000)}s from ${from}.`
+        : `Main thread profile over ${Math.round(totalMs / 1000)}s.`;
   if (!summary.length) return [`${head} Nothing was sampled.`];
   return [
     head,
@@ -145,12 +153,14 @@ export function createMainProfile({
     }
   };
   let startedAt = null;
+  let startedWall = null;
   return {
     get running() {
       return startedAt !== null;
     },
     async start() {
       if (startedAt !== null) return false;
+      startedWall = new Date(now()).toISOString();
       try {
         session.connect();
         await post('Profiler.enable');
@@ -202,11 +212,12 @@ export function createMainProfile({
        * run that reads "77% idle" and nothing else concludes the launch was healthy.
        */
       const absence = idleLines(idleStretches(profile));
+      const lines = profileLines(summary, { totalMs, from: startedWall });
       emit(
         fileWritten
-          ? [...profileLines(summary, { totalMs }), ...absence]
+          ? [...lines, ...absence]
           : [
-              ...profileLines(summary, { totalMs }),
+              ...lines,
               ...absence,
               'Main thread profile: the raw .cpuprofile could not be written, so the lines above ' +
                 'are the whole record of this run.',

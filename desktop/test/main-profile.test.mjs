@@ -164,7 +164,11 @@ test('a completed profile writes the file and the summary lines', async () => {
     ['profile', 'summary'],
     'the raw profile and the readable lines both land',
   );
-  assert.match(written[1][1][0], /Main thread profile over 180s\./);
+  assert.match(
+    written[1][1][0],
+    /Main thread profile over 180s from \S+\./,
+    'the summary carries the window, so a gap can be matched against the samples',
+  );
 });
 
 test('a raw profile that cannot be written still leaves the ranked lines, and says what is missing', async () => {
@@ -184,7 +188,11 @@ test('a raw profile that cannot be written still leaves the ranked lines, and sa
     'the measurement survives the file that did not land',
   );
   const text = written.flat().join('\n');
-  assert.match(text, /Main thread profile over \d+s\./, 'the ranked lines are still written');
+  assert.match(
+    text,
+    /Main thread profile over \d+s from \S+\./,
+    'the ranked lines are still written, with the window they cover',
+  );
   assert.match(
     text,
     /raw \.cpuprofile could not be written/,
