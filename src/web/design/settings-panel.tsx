@@ -124,6 +124,9 @@ export function SettingsPanel({
    * selection outlive a close, and the panel is handed them again when it opens. It is stored with
    * the owner it belongs to, so a different account never opens onto someone else's search.
    */
+  /* Thirteen sections in a column is too long to scan, so the rail shows six groups and only the
+     one you are in is open. Opening another closes the first; nothing is ever unreachable. */
+  const [openedGroup, setOpenedGroup] = useState<string | null>(null);
   const [memoryView, setMemoryView] = useState<{ ownerId: string; view: MemoryNavigationState }>();
   const [skillsView, setSkillsView] = useState<{ ownerId: string; view: MemoryNavigationState }>();
   const memoryHere = memoryView?.ownerId === ownerId ? memoryView.view : undefined;
@@ -518,35 +521,50 @@ export function SettingsPanel({
             <img src="/mute/plush.png" alt="" />
           </div>
           <nav className="mute-settings-list" aria-label="Settings sections">
-            {GROUPS.map((group) => (
-              <div key={group} className="mute-settings-group">
-                <span className="mute-settings-group-label">{group}</span>
-                {SECTIONS.filter((item) => item.group === group).map((item) => (
+            {GROUPS.map((group) => {
+              const expanded = (openedGroup ?? section.group) === group;
+              return (
+                <div
+                  key={group}
+                  className="mute-settings-group"
+                  data-open={expanded ? 'true' : 'false'}
+                >
                   <button
-                    key={item.id}
                     type="button"
-                    className="mute-settings-item"
-                    data-current={item.id === section.id ? 'true' : 'false'}
-                    aria-current={item.id === section.id ? 'page' : undefined}
-                    onClick={() => choose(item)}
+                    className="mute-settings-group-label"
+                    aria-expanded={expanded}
+                    onClick={() => setOpenedGroup(expanded ? '' : group)}
                   >
-                    <span className="mute-settings-dot" aria-hidden="true" />
-                    {item.label}
-                    {changed.some((draft) => draft.id.toLowerCase().startsWith(item.id)) ? (
-                      <span className="mute-settings-dirty" aria-label="Unsaved changes" />
-                    ) : null}
-                    {asked.has(item.id) ? (
-                      <span
-                        className="mute-settings-ask"
-                        role="img"
-                        aria-label="Mute asked to change this"
-                        title="Mute asked to change this"
-                      />
-                    ) : null}
+                    {group}
                   </button>
-                ))}
-              </div>
-            ))}
+                  {expanded &&
+                    SECTIONS.filter((item) => item.group === group).map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className="mute-settings-item"
+                        data-current={item.id === section.id ? 'true' : 'false'}
+                        aria-current={item.id === section.id ? 'page' : undefined}
+                        onClick={() => choose(item)}
+                      >
+                        <span className="mute-settings-dot" aria-hidden="true" />
+                        {item.label}
+                        {changed.some((draft) => draft.id.toLowerCase().startsWith(item.id)) ? (
+                          <span className="mute-settings-dirty" aria-label="Unsaved changes" />
+                        ) : null}
+                        {asked.has(item.id) ? (
+                          <span
+                            className="mute-settings-ask"
+                            role="img"
+                            aria-label="Mute asked to change this"
+                            title="Mute asked to change this"
+                          />
+                        ) : null}
+                      </button>
+                    ))}
+                </div>
+              );
+            })}
           </nav>
         </div>
         <div className="mute-settings-window">
@@ -561,9 +579,7 @@ export function SettingsPanel({
                 <span className="mute-settings-saved" data-state="unsaved" role="status">
                   {changes.length} unsaved {changes.length === 1 ? 'change' : 'changes'}
                 </span>
-              ) : (
-                <span className="mute-settings-saved">Saved as you go</span>
-              )}
+              ) : null}
             </div>
             <div className="mute-settings-page">
               <h1 className="mute-settings-title">{section.title}</h1>
@@ -594,7 +610,6 @@ export function SettingsPanel({
               <p className="mute-settings-governs">{section.governs}</p>
             </div>
             <div className="mute-browser-controls">
-              <span className="mute-browser-controls-dot" aria-hidden="true" />
               {changes.length ? (
                 <>
                   <span className="mute-settings-unsaved">
@@ -615,12 +630,9 @@ export function SettingsPanel({
                   </span>
                 </>
               ) : (
-                <>
-                  You have the controls
-                  <button type="button" className="mute-browser-handback" onClick={leave}>
-                    Hand back to Mute
-                  </button>
-                </>
+                <button type="button" className="mute-browser-handback" onClick={leave}>
+                  Hand back to Mute
+                </button>
               )}
             </div>
             {error ? (

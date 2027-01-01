@@ -71,12 +71,26 @@
   margin-top: 6px;
 }
 .mute-settings-group-label {
-  padding: 2px 10px 0;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 8px 10px 4px;
+  border: 0;
+  background: transparent;
   color: #8b93a7;
+  font: inherit;
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.06em;
+  text-align: left;
   text-transform: uppercase;
+  cursor: pointer;
+}
+.mute-settings-group-label:hover {
+  color: #b9c0d2;
+}
+.mute-settings-group[data-open='true'] .mute-settings-group-label {
+  color: #2b3242;
 }
 .mute-settings-item {
   display: flex;
