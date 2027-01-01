@@ -2422,7 +2422,10 @@ await render();
 await waitFor(()=>document.querySelector('[data-step="task"]'));
 assert.ok(rendererReady>0,'A screen must become visible before account discovery finishes');
 assert.equal(button('Continue').disabled,true,'The first task waits for an answer or a skip');
-assert.ok(document.querySelector('.ob-footer-summary')?.textContent.includes('Pick one'));
+// The instruction belongs to the question, not to the foot: the bubble that asks says what to
+// do, and the foot carries no second copy of it.
+assert.ok(document.querySelector('.ob-task .ob-message')?.textContent.includes('Pick as many'));
+assert.equal(document.querySelector('.ob-footer-summary'),null);
 const profilesBeforeTask=calls.filter(path=>path==='/api/onboarding/profile').length;
 await act(async()=>[...document.querySelectorAll('.ob-chip')].find(chip=>chip.textContent.includes('Manage my calendar')).click());
 assert.equal(button('Continue').disabled,false);
