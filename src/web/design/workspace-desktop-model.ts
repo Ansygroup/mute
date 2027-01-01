@@ -7,8 +7,8 @@ import type { Task } from '../../shared/contracts';
 export type Point = { x: number; y: number };
 
 export function sizeFor(status: string) {
-  if (status === 'needs_you') return { w: 660, h: 400 };
-  if (status === 'working') return { w: 600, h: 360 };
+  if (status === 'needs_you') return { w: 660, h: 356 };
+  if (status === 'working') return { w: 600, h: 330 };
   if (status === 'queued' || status === 'waiting' || status === 'scheduled')
     return { w: 460, h: 168 };
   return { w: 420, h: 150 };
