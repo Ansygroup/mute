@@ -58,15 +58,13 @@ export function ZeroModelSettings() {
             {models.loading ? 'Checking…' : 'Check now'}
           </button>
         </div>
-      </section>
-      {local?.model ? (
-        <section className="account-region">
+        {local?.model ? (
           <p className="field-hint">
             {local.model.name} runs on this computer, {Math.round(local.model.bytes / 1e9)} GB on
             disk, {Math.round(local.model.contextTokens / 1000)}k of context, {local.model.license}.
           </p>
-        </section>
-      ) : null}
+        ) : null}
+      </section>
     </>
   );
 }
