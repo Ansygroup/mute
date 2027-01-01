@@ -140,7 +140,8 @@ if (process.argv.includes('--inventory')) {
   const edges = scanned.filter((item) => item.kind === 'surface-edge');
   if (edges.length) {
     lines.push(`## ${KIND_TITLE['surface-edge']} (${edges.length})`, '');
-    for (const item of edges) lines.push(`- \`${item.file}:${item.line}\` \`${item.text}\` - ${WHY['surface-edge']}`);
+    for (const item of edges)
+      lines.push(`- \`${item.file}:${item.line}\` \`${item.text}\` - ${WHY['surface-edge']}`);
     lines.push('');
   }
   const oldPage = 'src/web/components/account-settings.tsx';
@@ -178,9 +179,7 @@ if (process.argv.includes('--write')) {
     Object.entries(current).sort(([a], [b]) => a.localeCompare(b)),
   );
   writeFileSync(BASELINE, `${JSON.stringify(ordered, null, 2)}\n`);
-  console.log(
-    `Wrote ${BASELINE}: ${found.length} old-design surfaces.`,
-  );
+  console.log(`Wrote ${BASELINE}: ${found.length} old-design surfaces.`);
   process.exit(0);
 }
 

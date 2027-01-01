@@ -386,6 +386,10 @@
     max-height: none;
     overflow-x: auto;
     overscroll-behavior-x: contain;
+    /* The strip scrolls sideways and a chip cut at the edge is the only hint that it does, which
+       reads as the end of the list. The fade says there is more without drawing over the chips. */
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%);
   }
   .mute-settings-group {
     display: flex;

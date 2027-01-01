@@ -297,4 +297,3 @@ primary action is the amber, everywhere", and `workspace-desktop.css:3` says the
 are the sheet's, where amber wants you and green is done. Sweeping it would delete the
 needs-you state. The scan skips the design layer for that reason and counts a warm value
 anywhere else as the previous generation.
-
