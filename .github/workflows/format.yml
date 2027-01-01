@@ -70,6 +70,12 @@ jobs:
       # pull request and every push to main.
       - name: The old name's ceiling
         run: node scripts/old-name-ceiling.mjs
+      # The shape the ceiling cannot see: an escape that renders the whitespace in front of the word.
+      # It sat in `check.yml`'s `fast` job, which is gated on `code == 'true'`, so the change that
+      # adds the escape - usually a Markdown one - skipped the rule that exists to catch it. Its own
+      # list, so widening this rule never moves the ceiling's number.
+      - name: The old name behind an escape
+        run: node scripts/old-name-escaped.mjs
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:

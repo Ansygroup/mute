@@ -113,12 +113,16 @@ jobs:
         with:
           # The format check diffs against the base commit, so it needs the history.
           fetch-depth: 0
-      # The old name's count is a ceiling only when something refuses to raise it. This needs no
-      # dependencies, only git and node, so it runs before the install and fails in seconds.
-      - run: node scripts/old-name-ceiling.mjs
-      # The shape the ceiling cannot see: an escape that renders the whitespace in front of the
-      # word. Its own list, so widening this rule never moves the ceiling's number.
-      - run: node scripts/old-name-escaped.mjs
+      # The old name's ceiling is not here. This job is gated on `needs.scope.outputs.code == 'true'`
+      # and `scripts/ci-code-scope.mjs` says a docs-only change is not code, so the one gate that
+      # exists to stop the old name growing was skipped on exactly the changes that rename things -
+      # and the increase it left behind failed the next code pull request instead, against whoever
+      # made that one. It runs in `format.yml`'s `docs` job, which runs on every pull request and
+      # every push to main and needs only git and node.
+      # The shape the ceiling cannot see - an escape that renders the whitespace in front of the
+      # word - is not here either, for the same reason: this job is gated on code, and the change
+      # that adds the escape is often a Markdown one. It runs beside the ceiling in `format.yml`'s
+      # `docs` job. Its own list, so widening that rule never moves the ceiling's number.
       - uses: pnpm/action-setup@v4
       - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
