@@ -2,6 +2,7 @@ import { type Ref, useEffect, useRef, useState, useSyncExternalStore } from 'rea
 import { LayoutGrid, Moon, PanelLeftClose, PanelLeftOpen, Settings, Sun } from './icons';
 import { BrandMark, BrandWord } from './brand';
 import { Tooltip } from './tooltip';
+import { useOwnChrome } from './screen-chrome';
 import { desktopSettingsAvailable } from '../lib/desktop';
 import type { AccountControls } from './account-menu';
 import { currentTheme, setTheme, subscribeTheme } from '../lib/theme';
@@ -35,6 +36,7 @@ export function Sidebar({
   account?: AccountControls;
   actionsRef?: Ref<HTMLDivElement>;
 }) {
+  const ownChrome = useOwnChrome();
   const [hints, setHints] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const unreadLabel =
@@ -197,21 +199,26 @@ export function Sidebar({
   return (
     <aside className="sidebar" aria-label="Sidebar">
       <div className="sidebar-header">
-        <a
-          href="/"
-          className="brand"
-          aria-label="Mute"
-          onClick={(event) => {
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            event.preventDefault();
-            onNavigate('/');
-          }}
-        >
-          <BrandMark />
-          <span className="brand-word">
-            <BrandWord />
-          </span>
-        </a>
+        {/* The rail's lockup is its only chrome when the rail is the whole surface. Inside
+            the frame the shell draws the mark above it, so the same lockup 24px under the
+            first one reads as a duplicate rather than as a second home. */}
+        {ownChrome && (
+          <a
+            href="/"
+            className="brand"
+            aria-label="Mute"
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              onNavigate('/');
+            }}
+          >
+            <BrandMark />
+            <span className="brand-word">
+              <BrandWord />
+            </span>
+          </a>
+        )}
         <button
           type="button"
           className="sidebar-collapse"
