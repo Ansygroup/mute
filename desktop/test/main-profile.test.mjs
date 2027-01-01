@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { createMainProfile, profileLines, summariseProfile } from '../main/main-profile.mjs';
+import {
+  createMainProfile,
+  profileFileName,
+  profileLines,
+  summariseProfile,
+} from '../main/main-profile.mjs';
 
 /*
  * The block that freezes the window has been guessed at three times and named zero times. This
@@ -196,4 +201,21 @@ test('a summary that cannot be written does not throw into the quit path', async
   assert.equal(await profiler.start(), true);
   const summary = await profiler.stop();
   assert.equal(summary[0].ms, 3, 'the stop still reports the measurement it took');
+});
+
+/*
+ * One file per launch, because the launch that matters is the first one. A run that walks the app
+ * twice used to write both profiles to one name, and the second launch's write destroyed the fresh
+ * launch's - the only profile that can say whether a block sat inside a native call or beside it.
+ */
+test('two launches write two profiles, and the name carries the launch time', () => {
+  const fresh = profileFileName(new Date('2027-01-01T12:25:52.012Z'));
+  const offline = profileFileName(new Date('2027-01-01T12:29:24.015Z'));
+  assert.equal(fresh, 'startup-profile-2027-01-01T12-25-52-012Z.cpuprofile');
+  assert.equal(offline, 'startup-profile-2027-01-01T12-29-24-015Z.cpuprofile');
+  assert.notEqual(fresh, offline, 'the second launch does not overwrite the first');
+  for (const name of [fresh, offline]) {
+    assert.ok(!/[:]/.test(name), 'a Windows file name cannot carry a colon');
+    assert.ok(name.endsWith('.cpuprofile'), 'the collector copies *.cpuprofile and nothing else');
+  }
 });
