@@ -676,6 +676,24 @@ try {
       const line = document.querySelector('.shell > .voice .hint');
       return line ? { text: line.textContent.trim(), tone: line.getAttribute('data-tone') } : null;
     })()`;
+    /*
+     * Ask the engine what there is to download before asking the bar to report it.
+     *
+     * Two failures used to share one sentence here: a bar that cannot show progress on a download
+     * that is running, and a download that is not running at all because the recogniser is already
+     * on disk. The second is what a stale cache produces, and it read as the first - "the bar never
+     * said how far" - so a run that never had a download to stall looked like a broken bar.
+     */
+    const speech = await browser.evaluate(`fetch('/api/speech')
+      .then((r) => r.json())
+      .then((body) => body?.localInput ?? null)
+      .catch(() => null)`);
+    await writeFile(join(outDir, 'stall-speech.json'), JSON.stringify({ speech }, null, 2));
+    if (speech?.state === 'ready') {
+      throw new Error(
+        `The recogniser is already on disk (${JSON.stringify(speech)}), so this phase had nothing to download and could not test the stalled bar. The cache is meant to be removed before this phase runs; a run that reaches here has a cache removal that did not happen.`,
+      );
+    }
     const started = await waitFor(
       'the bar to say how far the download has come',
       240_000,

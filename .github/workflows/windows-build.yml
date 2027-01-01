@@ -225,7 +225,13 @@ jobs:
             # taken away mid-flight so the bar has to say the download stopped. Dispatch only, so a
             # diagnostic can never redden a release build.
             $cache = Join-Path $env:APPDATA 'Mute/profiles/local/models/whisper-base-int8'
-            if (Test-Path $cache) { Remove-Item $cache -Recurse -Force }
+            if (Test-Path $cache) { Remove-Item $cache -Recurse -Force -ErrorAction Stop }
+            # A removal that did not happen leaves the recogniser on disk, and the stall phase then
+            # has nothing to download: it waits out its whole budget for a bar that is right not to
+            # appear, and reports it as a broken bar. The deletion is checked, not assumed.
+            if (Test-Path $cache) {
+              throw "The recogniser cache is still at $cache, so the stall phase would have nothing to download."
+            }
             node scripts/first-run-voice.mjs stall
             if ($LASTEXITCODE -ne 0) { throw 'The bar did not say the voice download stopped.' }
             $fw = Get-NetFirewallProfile -PolicyStore ActiveStore
