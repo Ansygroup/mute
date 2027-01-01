@@ -1,0 +1,140 @@
+{
+  "cases": [
+    {
+      "name": "good",
+      "expect_ok": true,
+      "got_ok": true,
+      "pass": true
+    },
+    {
+      "name": "missing_goal",
+      "expect_ok": false,
+      "got_ok": false,
+      "pass": true
+    },
+    {
+      "name": "missing_users",
+      "expect_ok": false,
+      "got_ok": false,
+      "pass": true
+    },
+    {
+      "name": "missing_scope",
+      "expect_ok": false,
+      "got_ok": false,
+      "pass": true
+    },
+    {
+      "name": "missing_non_goals",
+      "expect_ok": false,
+      "got_ok": false,
+      "pass": true
+    },
+    {
+      "name": "missing_acceptance",
+      "expect_ok": false,
+      "got_ok": false,
+      "pass": true
+    },
+    {
+      "name": "missing_denominator",
+      "expect_ok": false,
+      "got_ok": false,
+      "pass": true
+    },
+    {
+      "name": "missing_evidence_label",
+      "expect_ok": false,
+      "got_ok": false,
+      "pass": true
+    },
+    {
+      "name": "missing_limits",
+      "expect_ok": false,
+      "got_ok": false,
+      "pass": true
+    },
+    {
+      "name": "missing_rollback",
+      "expect_ok": false,
+      "got_ok": false,
+      "pass": true
+    },
+    {
+      "name": "missing_glossary",
+      "expect_ok": false,
+      "got_ok": false,
+      "pass": true
+    },
+    {
+      "name": "forbidden_secret",
+      "expect_ok": false,
+      "got_ok": false,
+      "pass": true
+    },
+    {
+      "name": "undefined_term",
+      "expect_ok": false,
+      "got_ok": false,
+      "pass": true
+    },
+    {
+      "name": "vague_acceptance",
+      "expect_ok": false,
+      "got_ok": false,
+      "pass": true
+    },
+    {
+      "name": "real_no_source",
+      "expect_ok": false,
+      "got_ok": false,
+      "pass": true
+    },
+    {
+      "name": "open_question",
+      "expect_ok": false,
+      "got_ok": false,
+      "pass": true
+    },
+    {
+      "name": "no_tasks",
+      "expect_ok": false,
+      "got_ok": false,
+      "pass": true
+    },
+    {
+      "name": "not_red",
+      "expect_ok": false,
+      "got_ok": false,
+      "pass": true
+    },
+    {
+      "name": "too_many_files",
+      "expect_ok": false,
+      "got_ok": false,
+      "pass": true
+    },
+    {
+      "name": "no_verify",
+      "expect_ok": false,
+      "got_ok": false,
+      "pass": true
+    },
+    {
+      "name": "goldfish_no_leak",
+      "expect_ok": true,
+      "got_ok": true,
+      "pass": true
+    },
+    {
+      "name": "elephant_no_raw_chat",
+      "expect_ok": true,
+      "got_ok": true,
+      "pass": true
+    }
+  ],
+  "passed": 22,
+  "total": 22,
+  "ms_per_gate": 0.0398,
+  "label": "synthetic author-made"
+}

@@ -1,0 +1,117 @@
+{
+  "cases": 22,
+  "passed": 22,
+  "ms_per_gate": 0.0068,
+  "detail": [
+    {
+      "name": "good card passes gate",
+      "got": true,
+      "want": true
+    },
+    {
+      "name": "missing agent blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "missing project blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "missing behaviour blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "missing test_name blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "missing assertion blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "missing denominator blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "missing evidence_label blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "missing limits blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "missing rollback blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "no red blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "impl before red blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "unlabelled evidence blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "real w/o source blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "undefined term blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "secret path blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "out of scope blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "too many files blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "full walk ok",
+      "got": true,
+      "want": true
+    },
+    {
+      "name": "stage skip blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "review w/o evidence blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "ready w/o reviewer blocked",
+      "got": false,
+      "want": false
+    }
+  ]
+}

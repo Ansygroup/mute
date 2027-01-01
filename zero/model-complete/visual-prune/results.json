@@ -1,0 +1,142 @@
+{
+  "seed": 7,
+  "screens": 120,
+  "tokens_per_screen": 1536,
+  "important_per_screen_mean": 52.1,
+  "important_frac": 0.0339,
+  "bytes_per_token_proxy": 20,
+  "full_payload_bytes": 30720,
+  "pruning": {
+    "random": {
+      "keep_5pct": {
+        "recall_important_mean": 0.0494,
+        "precision_mean": 0.034,
+        "teacher_mass_preserved_mean": 0.0494,
+        "payload_bytes": 1520
+      },
+      "keep_10pct": {
+        "recall_important_mean": 0.1007,
+        "precision_mean": 0.0343,
+        "teacher_mass_preserved_mean": 0.0998,
+        "payload_bytes": 3060
+      },
+      "keep_25pct": {
+        "recall_important_mean": 0.2493,
+        "precision_mean": 0.0339,
+        "teacher_mass_preserved_mean": 0.2503,
+        "payload_bytes": 7680
+      },
+      "keep_50pct": {
+        "recall_important_mean": 0.5008,
+        "precision_mean": 0.034,
+        "teacher_mass_preserved_mean": 0.5009,
+        "payload_bytes": 15360
+      }
+    },
+    "saliency_topk": {
+      "keep_5pct": {
+        "recall_important_mean": 0.0048,
+        "precision_mean": 0.0033,
+        "teacher_mass_preserved_mean": 0.1412,
+        "payload_bytes": 1520
+      },
+      "keep_10pct": {
+        "recall_important_mean": 0.3377,
+        "precision_mean": 0.1143,
+        "teacher_mass_preserved_mean": 0.2883,
+        "payload_bytes": 3060
+      },
+      "keep_25pct": {
+        "recall_important_mean": 0.9748,
+        "precision_mean": 0.1324,
+        "teacher_mass_preserved_mean": 0.456,
+        "payload_bytes": 7680
+      },
+      "keep_50pct": {
+        "recall_important_mean": 0.9995,
+        "precision_mean": 0.0678,
+        "teacher_mass_preserved_mean": 0.6518,
+        "payload_bytes": 15360
+      }
+    },
+    "proposed_score_topk": {
+      "keep_5pct": {
+        "recall_important_mean": 0.0818,
+        "precision_mean": 0.0564,
+        "teacher_mass_preserved_mean": 0.1629,
+        "payload_bytes": 1520
+      },
+      "keep_10pct": {
+        "recall_important_mean": 0.5193,
+        "precision_mean": 0.1763,
+        "teacher_mass_preserved_mean": 0.2933,
+        "payload_bytes": 3060
+      },
+      "keep_25pct": {
+        "recall_important_mean": 1.0,
+        "precision_mean": 0.1357,
+        "teacher_mass_preserved_mean": 0.4607,
+        "payload_bytes": 7680
+      },
+      "keep_50pct": {
+        "recall_important_mean": 1.0,
+        "precision_mean": 0.0679,
+        "teacher_mass_preserved_mean": 0.6579,
+        "payload_bytes": 15360
+      }
+    },
+    "proposed_diverse_structured": {
+      "keep_5pct": {
+        "recall_important_mean": 0.1959,
+        "precision_mean": 0.1339,
+        "teacher_mass_preserved_mean": 0.1097,
+        "payload_bytes": 1520
+      },
+      "keep_10pct": {
+        "recall_important_mean": 0.3494,
+        "precision_mean": 0.1187,
+        "teacher_mass_preserved_mean": 0.2508,
+        "payload_bytes": 3060
+      },
+      "keep_25pct": {
+        "recall_important_mean": 0.9823,
+        "precision_mean": 0.1333,
+        "teacher_mass_preserved_mean": 0.4579,
+        "payload_bytes": 7680
+      },
+      "keep_50pct": {
+        "recall_important_mean": 1.0,
+        "precision_mean": 0.0679,
+        "teacher_mass_preserved_mean": 0.6567,
+        "payload_bytes": 15360
+      }
+    }
+  },
+  "pruner_latency_ms_per_screen_mean": {
+    "random": 0.44,
+    "saliency_topk": 0.553,
+    "proposed_score_topk": 0.62,
+    "proposed_diverse_structured": 2.632
+  },
+  "gate": {
+    "scenarios": 600,
+    "exact_match": 546,
+    "exact_rate": 0.91,
+    "under_look_dangerous": 0,
+    "over_look_wasteful": 54,
+    "confusion_need_vs_got": {
+      "skip": {
+        "skip": 212
+      },
+      "crop": {
+        "crop": 217,
+        "full": 54
+      },
+      "full": {
+        "full": 117
+      }
+    },
+    "vision_cost_vs_always_full": 0.3754,
+    "vision_cost_saved_frac": 0.6246
+  }
+}

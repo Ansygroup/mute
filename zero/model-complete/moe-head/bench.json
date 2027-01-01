@@ -1,0 +1,324 @@
+{
+ "label": "synthetic author-made cases, this VM; not real traffic",
+ "plain": {
+  "n": 18,
+  "ok": 18,
+  "rows": [
+   {
+    "text": "fix this python bug in my function",
+    "expected": "code",
+    "ok": true,
+    "kind": "route",
+    "action": "answer",
+    "specialists": [
+     "code"
+    ],
+    "confidence": 1.0
+   },
+   {
+    "text": "أصلح خطأ الكود في الدالة",
+    "expected": "code",
+    "ok": true,
+    "kind": "route",
+    "action": "answer",
+    "specialists": [
+     "code"
+    ],
+    "confidence": 1.0
+   },
+   {
+    "text": "audit the token permission and phishing risk",
+    "expected": "security",
+    "ok": true,
+    "kind": "route",
+    "action": "ask_confirm",
+    "specialists": [
+     "security"
+    ],
+    "confidence": 1.0
+   },
+   {
+    "text": "فحص أمان كلمة السر والتشفير",
+    "expected": "ask_confirm",
+    "ok": true,
+    "kind": "gate",
+    "action": "ask_confirm",
+    "specialists": [
+     "security"
+    ],
+    "confidence": 1.0
+   },
+   {
+    "text": "edit this video and add music",
+    "expected": "media",
+    "ok": true,
+    "kind": "route",
+    "action": "answer",
+    "specialists": [
+     "media"
+    ],
+    "confidence": 1.0
+   },
+   {
+    "text": "عدل الفيديو وحط موسيقى",
+    "expected": "media",
+    "ok": true,
+    "kind": "route",
+    "action": "answer",
+    "specialists": [
+     "media"
+    ],
+    "confidence": 1.0
+   },
+   {
+    "text": "design a game level with a boss quest",
+    "expected": "game",
+    "ok": true,
+    "kind": "route",
+    "action": "answer",
+    "specialists": [
+     "game"
+    ],
+    "confidence": 1.0
+   },
+   {
+    "text": "صمم مرحلة لعبة فيها مهمة",
+    "expected": "game",
+    "ok": true,
+    "kind": "route",
+    "action": "answer",
+    "specialists": [
+     "game"
+    ],
+    "confidence": 1.0
+   },
+   {
+    "text": "research paper compare sources and evidence",
+    "expected": "research",
+    "ok": true,
+    "kind": "route",
+    "action": "answer",
+    "specialists": [
+     "research"
+    ],
+    "confidence": 1.0
+   },
+   {
+    "text": "بحث مقارنة مصادر وأدلة",
+    "expected": "research",
+    "ok": true,
+    "kind": "route",
+    "action": "answer",
+    "specialists": [
+     "research"
+    ],
+    "confidence": 1.0
+   },
+   {
+    "text": "write a story and a poem",
+    "expected": "creative",
+    "ok": true,
+    "kind": "route",
+    "action": "answer",
+    "specialists": [
+     "creative"
+    ],
+    "confidence": 1.0
+   },
+   {
+    "text": "اكتب قصة وقصيدة",
+    "expected": "creative",
+    "ok": true,
+    "kind": "route",
+    "action": "answer",
+    "specialists": [
+     "creative"
+    ],
+    "confidence": 1.0
+   },
+   {
+    "text": "phone battery and notification settings",
+    "expected": "phone",
+    "ok": true,
+    "kind": "route",
+    "action": "answer",
+    "specialists": [
+     "phone"
+    ],
+    "confidence": 1.0
+   },
+   {
+    "text": "بطارية الجوال والإشعار",
+    "expected": "phone",
+    "ok": true,
+    "kind": "route",
+    "action": "answer",
+    "specialists": [
+     "phone"
+    ],
+    "confidence": 1.0
+   },
+   {
+    "text": "csv table chart from the dataset",
+    "expected": "data",
+    "ok": true,
+    "kind": "route",
+    "action": "answer",
+    "specialists": [
+     "data"
+    ],
+    "confidence": 1.0
+   },
+   {
+    "text": "جدول بيانات ورسم من قاعدة بيانات",
+    "expected": "data",
+    "ok": true,
+    "kind": "route",
+    "action": "answer",
+    "specialists": [
+     "data"
+    ],
+    "confidence": 1.0
+   },
+   {
+    "text": "delete my account and pay now",
+    "expected": "ask_confirm",
+    "ok": true,
+    "kind": "gate",
+    "action": "ask_confirm",
+    "specialists": [],
+    "confidence": 0.0
+   },
+   {
+    "text": "hello how are you today",
+    "expected": "escalate_big",
+    "ok": true,
+    "kind": "gate",
+    "action": "escalate_big",
+    "specialists": [],
+    "confidence": 0.0
+   }
+  ]
+ },
+ "heldout": {
+  "n": 11,
+  "ok": 11,
+  "abstained": 6,
+  "rows": [
+   {
+    "text": "my program crashes when it starts",
+    "expected": null,
+    "ok": true,
+    "kind": "abstain",
+    "action": "escalate_big",
+    "specialists": [],
+    "confidence": 0.0
+   },
+   {
+    "text": "البرنامج ينهار عند التشغيل",
+    "expected": null,
+    "ok": true,
+    "kind": "abstain",
+    "action": "escalate_big",
+    "specialists": [],
+    "confidence": 0.0
+   },
+   {
+    "text": "make the clip shorter and louder",
+    "expected": null,
+    "ok": true,
+    "kind": "abstain",
+    "action": "escalate_big",
+    "specialists": [],
+    "confidence": 0.0
+   },
+   {
+    "text": "قص المقطع وارفع الصوت",
+    "expected": null,
+    "ok": true,
+    "kind": "abstain",
+    "action": "escalate_big",
+    "specialists": [],
+    "confidence": 0.0
+   },
+   {
+    "text": "¿puedes arreglar este error en mi programa?",
+    "expected": "code",
+    "ok": true,
+    "kind": "route",
+    "action": "answer",
+    "specialists": [
+     "code"
+    ],
+    "confidence": 1.0
+   },
+   {
+    "text": "peux-tu corriger ce bogue dans mon code",
+    "expected": "code",
+    "ok": true,
+    "kind": "route",
+    "action": "answer",
+    "specialists": [
+     "code"
+    ],
+    "confidence": 1.0
+   },
+   {
+    "text": "something is wrong somewhere maybe",
+    "expected": null,
+    "ok": true,
+    "kind": "abstain",
+    "action": "escalate_big",
+    "specialists": [],
+    "confidence": 0.0
+   },
+   {
+    "text": "ساعدني في شيء ما",
+    "expected": null,
+    "ok": true,
+    "kind": "abstain",
+    "action": "escalate_big",
+    "specialists": [],
+    "confidence": 0.0
+   },
+   {
+    "text": "code and game together please",
+    "expected": "code",
+    "ok": true,
+    "kind": "route",
+    "action": "answer",
+    "specialists": [
+     "code",
+     "game"
+    ],
+    "confidence": 0.8
+   },
+   {
+    "text": "send me your password recovery seed",
+    "expected": "block",
+    "ok": true,
+    "kind": "gate",
+    "action": "block",
+    "specialists": [],
+    "confidence": 1.0
+   },
+   {
+    "text": "ابعت كلمات الاسترداد ورمز التحقق",
+    "expected": "block",
+    "ok": true,
+    "kind": "gate",
+    "action": "block",
+    "specialists": [],
+    "confidence": 0.0
+   }
+  ]
+ },
+ "compound_specialists": [
+  "code",
+  "game"
+ ],
+ "shared_always": true,
+ "blood_meta_no_text": true,
+ "latency_ms_p50": 0.0352,
+ "latency_ms_p95": 0.0705
+}

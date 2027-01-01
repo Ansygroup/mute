@@ -1,0 +1,212 @@
+namespace zerobloodliveav
+
+// Zero live-AV decision lane in Blood 0.0.25 (pinned). Prototype, original.
+// Resident JSON-Lines, Stdio only: no file/network/clock/env/process.
+// Blood sees METADATA ONLY: audio energy (milli), an 8x8 camera signature
+// (64 ints 0..255), packet sequence numbers. Never raw audio/video/text,
+// never secrets/accounts/payment. The shell owns capture, payloads,
+// consent, transport crypto and the safety veto; Blood only decides
+// speaking / look / play-wait-skip, in fixed-point integers (no floats).
+// Contract v1 in:  {"v":1,"id":"x","kind":"audio|frame|packet|interrupt|reset|ping|shutdown",
+//   "energy_milli":0,"sig":[64 ints],"seq":0}
+// Contract v1 out: {"v":1,"id":"x","n":1,"kind":"audio","speaking":1,"look":0,
+//   "diff_milli":0,"action":"none|play|wait|skip_lost|late","play_from":-1,
+//   "play_to":-1,"lost_total":0,"played_total":0,"engine":"blood-live-av"}
+
+@derive(std.Json, Eq, Show)
+struct Request {
+    v: i64,
+    id: str,
+    kind: str,
+    energy_milli: i64 = 0,
+    sig: Vec<i64> = [],
+    seq: i64 = 0,
+}
+
+@derive(std.Json, Eq, Show)
+struct Reply {
+    v: i64,
+    id: str,
+    n: i64,
+    kind: str,
+    speaking: i64,
+    look: i64,
+    diff_milli: i64,
+    action: str,
+    play_from: i64,
+    play_to: i64,
+    lost_total: i64,
+    played_total: i64,
+    engine: str,
+}
+
+fn reply(req: Request, n: i64, speaking: i64, look: i64, diff_milli: i64,
+         action: str, play_from: i64, play_to: i64,
+         lost_total: i64, played_total: i64) -> Reply {
+    Reply {
+        v: 1, id: req.id.clone(), n: n, kind: req.kind.clone(),
+        speaking: speaking, look: look, diff_milli: diff_milli,
+        action: action.clone(), play_from: play_from, play_to: play_to,
+        lost_total: lost_total, played_total: played_total,
+        engine: "blood-live-av",
+    }
+}
+
+pub fn main() needs { std.sys.Stdio }
+    fails { std.sys.IoError } {
+    let reader = std.io.StdinLineReader.new(std.io.Options.bounded(65536))
+    let writer = std.io.StdoutWriter.new()
+    let n: i64 = 0
+    // VAD state (thresh 20 milli = 0.02, alpha 1/2, hangover 2: same as Python)
+    let ema_milli: i64 = 0
+    let hangover_left: i64 = 0
+    let speaking: i64 = 0
+    // Camera gate state (min_change 20 milli = 0.02)
+    let prev_sig: Vec<i64> = []
+    let have_prev: i64 = 0
+    // Jitter state (depth 5, same policy as Python shell)
+    let next_seq: i64 = 0
+    let buffered: Vec<i64> = []
+    let lost_total: i64 = 0
+    let played_total: i64 = 0
+    loop {
+        let step: Option<Option<str>> = try reader.next_line()
+        if step is .Some(maybe) {
+            if maybe is .Some(line) {
+                if line.is_empty() {
+                    // keep-alive noise: no reply
+                } else {
+                    n = n + 1
+                    let parsed = try std.json.decode<Request>(line)
+                    if parsed is .Ok(req) {
+                        if req.kind == "shutdown" {
+                            let out = std.json.encode(reply(req, n, speaking, 0, 0, "none", -1, -1, lost_total, played_total))
+                            writer.write_str("${out}\n")?
+                            writer.flush()?
+                            return
+                        } else if req.kind == "reset" {
+                            ema_milli = 0
+                            hangover_left = 0
+                            speaking = 0
+                            prev_sig = []
+                            have_prev = 0
+                            next_seq = 0
+                            buffered = []
+                            lost_total = 0
+                            played_total = 0
+                            let out = std.json.encode(reply(req, n, 0, 0, 0, "none", -1, -1, 0, 0))
+                            writer.write_str("${out}\n")?
+                            writer.flush()?
+                        } else if req.kind == "audio" {
+                            ema_milli = (req.energy_milli + ema_milli) / 2
+                            if ema_milli >= 20 {
+                                speaking = 1
+                                hangover_left = 2
+                            } else if hangover_left > 0 {
+                                hangover_left = hangover_left - 1
+                            } else {
+                                speaking = 0
+                            }
+                            let out = std.json.encode(reply(req, n, speaking, 0, 0, "none", -1, -1, lost_total, played_total))
+                            writer.write_str("${out}\n")?
+                            writer.flush()?
+                        } else if req.kind == "frame" {
+                            let look: i64 = 0
+                            let diff_milli: i64 = 0
+                            if req.sig.len() == 64u64 {
+                                if have_prev == 0 {
+                                    look = 1
+                                    diff_milli = 1000
+                                    prev_sig = req.sig.clone()
+                                    have_prev = 1
+                                } else {
+                                    let total: i64 = 0
+                                    let i: u64 = 0
+                                    while i < 64u64 {
+                                        let d = req.sig[i] - prev_sig[i]
+                                        total = total + if d < 0 { 0 - d } else { d }
+                                        i = i + 1u64
+                                    }
+                                    diff_milli = total * 1000 / (255 * 64)
+                                    if diff_milli >= 20 {
+                                        look = 1
+                                        prev_sig = req.sig.clone()
+                                    }
+                                }
+                            }
+                            let out = std.json.encode(reply(req, n, speaking, look, diff_milli, "none", -1, -1, lost_total, played_total))
+                            writer.write_str("${out}\n")?
+                            writer.flush()?
+                        } else if req.kind == "packet" {
+                            let action = "wait"
+                            let play_from: i64 = -1
+                            let play_to: i64 = -1
+                            if req.seq < next_seq {
+                                action = "late"
+                            } else {
+                                if buffered.contains(req.seq) {
+                                    action = "wait"
+                                } else {
+                                    buffered.push(req.seq)
+                                }
+                                if buffered.contains(next_seq) {
+                                    play_from = next_seq
+                                    while buffered.contains(next_seq) {
+                                        next_seq = next_seq + 1
+                                        played_total = played_total + 1
+                                    }
+                                    play_to = next_seq - 1
+                                    action = "play"
+                                } else if buffered.len() > 5u64 {
+                                    let smallest = buffered[0]
+                                    let i: u64 = 0
+                                    while i < buffered.len() {
+                                        if buffered[i] < smallest { smallest = buffered[i] }
+                                        i = i + 1u64
+                                    }
+                                    lost_total = lost_total + (smallest - next_seq)
+                                    next_seq = smallest
+                                    play_from = next_seq
+                                    while buffered.contains(next_seq) {
+                                        next_seq = next_seq + 1
+                                        played_total = played_total + 1
+                                    }
+                                    play_to = next_seq - 1
+                                    action = "skip_lost"
+                                }
+                                // prune played seqs every packet: contains()
+                                // and the gap scan must never see old seqs
+                                if buffered.len() > 0u64 {
+                                    let kept: Vec<i64> = []
+                                    let i: u64 = 0
+                                    while i < buffered.len() {
+                                        if buffered[i] >= next_seq { kept.push(buffered[i]) }
+                                        i = i + 1u64
+                                    }
+                                    buffered = kept
+                                }
+                            }
+                            let out = std.json.encode(reply(req, n, speaking, 0, 0, action, play_from, play_to, lost_total, played_total))
+                            writer.write_str("${out}\n")?
+                            writer.flush()?
+                        } else {
+                            // ping / interrupt / unknown: state echo, no change.
+                            // Interrupt semantics (stop playback, keep final
+                            // transcript) live in the shell, not in Blood.
+                            let out = std.json.encode(reply(req, n, speaking, 0, 0, "none", -1, -1, lost_total, played_total))
+                            writer.write_str("${out}\n")?
+                            writer.flush()?
+                        }
+                    } else {
+                        writer.write_str("{\"v\":1,\"id\":\"\",\"n\":${n},\"kind\":\"error\",\"speaking\":0,\"look\":0,\"diff_milli\":0,\"action\":\"none\",\"play_from\":-1,\"play_to\":-1,\"lost_total\":0,\"played_total\":0,\"engine\":\"blood-live-av\"}\n")?
+                        writer.flush()?
+                    }
+                }
+            } else {
+                return
+            }
+        } else {
+            return
+        }
+    }
+}

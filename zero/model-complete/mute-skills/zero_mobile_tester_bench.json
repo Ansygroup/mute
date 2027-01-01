@@ -1,0 +1,53 @@
+{
+  "kind": "synthetic-bench",
+  "label": "SYNTHETIC stand-in traces; not real-device testing",
+  "personas": 6,
+  "tasks_per_persona": 5,
+  "denominator_per_persona": 5,
+  "planted_defects_total": 140,
+  "detected_total": 140,
+  "detection_rate": 1.0,
+  "clean_false_positives_total": 0,
+  "per_persona": {
+    "arabic-reader": {
+      "planted": 25,
+      "detected": 25,
+      "clean_false_positives": 0,
+      "score_on_planted": "0/5"
+    },
+    "large-text": {
+      "planted": 25,
+      "detected": 25,
+      "clean_false_positives": 0,
+      "score_on_planted": "0/5"
+    },
+    "dark-fast-tapper": {
+      "planted": 20,
+      "detected": 20,
+      "clean_false_positives": 0,
+      "score_on_planted": "0/5"
+    },
+    "first-time": {
+      "planted": 25,
+      "detected": 25,
+      "clean_false_positives": 0,
+      "score_on_planted": "0/5"
+    },
+    "low-vision": {
+      "planted": 25,
+      "detected": 25,
+      "clean_false_positives": 0,
+      "score_on_planted": "0/5"
+    },
+    "impatient": {
+      "planted": 20,
+      "detected": 20,
+      "clean_false_positives": 0,
+      "score_on_planted": "0/5"
+    }
+  },
+  "runtime_ms_per_suite": 2.517,
+  "runtime_suites_measured": 50,
+  "first_pass_wall_s": 0.0029,
+  "report_sample": "# Zero mobile persona-tester report\n\nEvidence rule: every finding cites step + screenshot reference from its trace. Synthetic traces are labelled synthetic; this is not real-device proof.\n\n## Arabic reader (arabic-reader) — 0/5 tasks passed, 25 issues, 5 blocking\n- [FAIL] first-success: 5/12 steps, success screen not reached\n  - missing_label (major) step 0 screen 'start' evidence synthetic/start.png: Tappable element 'mystery' has no label.\n  - tiny_tap_target (major) step 0 screen 'start' evidence synthetic/start.png: Element 'tiny' is 24x24dp, below this persona's 48dp.\n  - low_contrast (major) step 0 screen 'start' evidence synthetic/start.png: Text 'Hint' contrast 1.89:1, below this persona's 4.5:1.\n  - dead_end (blocking) step 1 screen 'stuck' evidence synthetic/stuck.png: No tappable element and not the success screen.\n  - repeated_screen (major) step 4 screen 'loop' evidence synthetic/loop.png: Same screen 3 steps in a row with no progress.\n- [FAIL] start-stop: 5/8 steps, success screen not reached\n  - missing_label (major) step 0 screen 'start' evidence synthetic/start.png: Tappable element 'mystery' has no label.\n  - tiny_tap_target (major) step 0 screen 'start' evidence synthetic/start.png: Element 'tiny' is 24x24dp, below this persona's 48dp.\n  - low_contrast (major) step 0 screen 'start' evidence synthetic/start.png: Text 'Hint' contrast 1.89:1, below this persona's 4.5:1.\n  - dead_end (blocking) step 1 screen 'stuck' evidence synthetic/stuck.png: No tappable element and not the success screen.\n  - repeated_screen (major) step 4 screen 'loop' evidence synthetic/loop.png: Same screen 3 steps in a row with no progress.\n- [FAIL] find-settings: 5/10 steps, success screen not reached\n  - missing_label (major) step 0 screen 'start' evidence synthetic/start.png: Tappable element 'mystery' has no label.\n  - tiny_tap_target (major) step 0 screen 'start' evidence synthetic/start.png: Element 'tiny' is 24x24dp, below this persona's 48dp.\n  - low_contrast (major) step 0 screen 'start' evidence synthetic/start.png: Text 'Hint' contrast 1.89:1, below this persona's 4.5:1.\n  - dead_end (blocking) step 1 screen 'stuck' evidence synthetic/stuck.png: No tappable element and not the success screen.\n  - repeated_screen (major) step 4 screen 'loop' evidence synthetic/loop.png: Same screen 3 steps in a row with no progress.\n- [FAIL] recover-error: 5/10 steps, success screen not reached\n  - missing_label (major) step 0 screen 'start' evidence synthetic/start.png: Tappable element 'mystery' has no label.\n  - tiny_tap_target (major) step 0 screen 'start' evidence synthetic/start.png: Element 'tiny' is 24x24dp, below this persona's 48dp.\n  - low_contrast (major) step 0 screen 'start' evidence synthetic/start.png: Text 'Hint' contrast 1.89:1, below this persona's 4.5:1.\n  - dead_end (blocking) step 1 screen 'stuck' evidence synthetic/stuck.png: No tappable element and not the success screen.\n  - repeated_screen (major) step 4 screen 'loop' evidence synthetic/loop.png: Same screen 3 steps in a row with no progress.\n- [FAIL] read-status: 5/8 steps, success screen not reached\n  - missing_label (major) step 0 screen 'start' evidence synthetic/start.png: Tappable element 'mystery' has no label.\n  - tiny_tap_target (major) step 0 screen 'start' evidence synthetic/start.png: Element 'tiny' is 24x24dp, below this persona's 48dp.\n  - low_contrast (major) step 0 screen 'start' evidence synthetic/start.png: Text 'Hint' contrast 1.89:1, below this persona's 4.5:1.\n  - dead_end (blocking) step 1 screen 'stuck' evidence synthetic/stuck.png: No tappable element and not the success screen.\n  - repeated_screen (major) step 4 screen 'loop' evidence synthetic/loop.png: Same screen 3 steps in a row with no progress.\n"
+}

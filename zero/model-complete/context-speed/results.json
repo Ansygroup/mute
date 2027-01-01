@@ -1,0 +1,250 @@
+{
+  "corpus_docs": 92,
+  "clusters": 20,
+  "relevant_per_query": 4,
+  "index": {
+    "docs": 92,
+    "exact_terms": 249,
+    "stems": 227,
+    "concepts_used": 23,
+    "trigrams": 738,
+    "lexicon_variants": 176,
+    "lexicon_concepts": 30
+  },
+  "build_ms": 16.76,
+  "tiers": {
+    "morph": {
+      "recall_at_5": "80/80",
+      "recall": 1.0,
+      "precision_at_5": "80/84",
+      "precision": 0.9524,
+      "old_tokenizer_recall_at_5": "0/80",
+      "misses": []
+    },
+    "synonym": {
+      "recall_at_5": "80/80",
+      "recall": 1.0,
+      "precision_at_5": "80/83",
+      "precision": 0.9639,
+      "old_tokenizer_recall_at_5": "0/80",
+      "misses": []
+    },
+    "global": {
+      "recall_at_5": "80/80",
+      "recall": 1.0,
+      "precision_at_5": "80/83",
+      "precision": 0.9639,
+      "old_tokenizer_recall_at_5": "0/80",
+      "misses": []
+    },
+    "unseen": {
+      "recall_at_5": "0/80",
+      "recall": 0.0,
+      "precision_at_5": "0/10",
+      "precision": 0.0,
+      "old_tokenizer_recall_at_5": "0/80",
+      "misses": [
+        {
+          "cluster": 0,
+          "query": "دار الكتب العتيقة",
+          "got": [
+            "x04",
+            "c07-3",
+            "c07-0",
+            "c07-2",
+            "c07-1"
+          ]
+        },
+        {
+          "cluster": 1,
+          "query": "العربة",
+          "got": []
+        },
+        {
+          "cluster": 2,
+          "query": "المعالج",
+          "got": []
+        },
+        {
+          "cluster": 3,
+          "query": "دار التعليم",
+          "got": [
+            "c07-3",
+            "c07-0",
+            "c07-2",
+            "c07-1"
+          ]
+        },
+        {
+          "cluster": 4,
+          "query": "السائل الشفاف",
+          "got": []
+        },
+        {
+          "cluster": 5,
+          "query": "الدراهم",
+          "got": []
+        },
+        {
+          "cluster": 6,
+          "query": "الجهاز المحمول",
+          "got": [
+            "c13-3"
+          ]
+        },
+        {
+          "cluster": 7,
+          "query": "المسكن",
+          "got": []
+        },
+        {
+          "cluster": 8,
+          "query": "الوجبة",
+          "got": []
+        },
+        {
+          "cluster": 9,
+          "query": "المجلد",
+          "got": []
+        },
+        {
+          "cluster": 10,
+          "query": "الدرب",
+          "got": []
+        },
+        {
+          "cluster": 11,
+          "query": "البازار",
+          "got": []
+        },
+        {
+          "cluster": 12,
+          "query": "التكلفة",
+          "got": []
+        },
+        {
+          "cluster": 13,
+          "query": "المدخرة الكهربائية",
+          "got": []
+        },
+        {
+          "cluster": 14,
+          "query": "الواجهة الزجاجية",
+          "got": []
+        },
+        {
+          "cluster": 15,
+          "query": "الصبي",
+          "got": []
+        },
+        {
+          "cluster": 16,
+          "query": "الأجواء",
+          "got": []
+        },
+        {
+          "cluster": 17,
+          "query": "اللقطة",
+          "got": []
+        },
+        {
+          "cluster": 18,
+          "query": "السلامة",
+          "got": []
+        },
+        {
+          "cluster": 19,
+          "query": "المهنة",
+          "got": []
+        }
+      ]
+    }
+  },
+  "negatives": {
+    "queries": 24,
+    "false_positive_queries": 1,
+    "examples": [
+      "playing the violin"
+    ]
+  },
+  "token_counts": {
+    "arabic": {
+      "old": 0,
+      "new": 3,
+      "tokens": [
+        "المكتبه",
+        "تحفظ",
+        "الارشيف"
+      ]
+    },
+    "cyrillic": {
+      "old": 0,
+      "new": 2,
+      "tokens": [
+        "библиотека",
+        "архив"
+      ]
+    },
+    "cjk": {
+      "old": 0,
+      "new": 9,
+      "tokens": [
+        "图",
+        "书",
+        "馆",
+        "档",
+        "案",
+        "图书",
+        "书馆",
+        "馆档",
+        "档案"
+      ]
+    },
+    "hebrew": {
+      "old": 0,
+      "new": 2,
+      "tokens": [
+        "ספרייה",
+        "ארכיון"
+      ]
+    },
+    "devanagari": {
+      "old": 0,
+      "new": 2,
+      "tokens": [
+        "पुस्तकालय",
+        "अभिलेख"
+      ]
+    },
+    "english": {
+      "old": 2,
+      "new": 2,
+      "tokens": [
+        "library",
+        "archive"
+      ]
+    }
+  },
+  "latency_ms": {
+    "n": 3120,
+    "p50": 0.0377,
+    "p95": 0.099,
+    "max": 27.1262
+  },
+  "stem_probes": {
+    "المكتبة": "مكتب",
+    "المكتب": "مكتب",
+    "مدرسة": "مدرس",
+    "مدرس": "مدرس",
+    "كتاب": "كتاب",
+    "كاتب": "كاتب",
+    "سيارة": "سيار",
+    "سير": "سير"
+  },
+  "scale_5000": {
+    "build_ms": 2399.2,
+    "search_p50_ms": 0.186,
+    "search_p95_ms": 0.229,
+    "note": "synthetic vocab; common-term posting lists are the worst case"
+  }
+}

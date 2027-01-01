@@ -1,0 +1,68 @@
+{
+  "started_cairo": "2026-12-29T12:49:10+02:00",
+  "finished_cairo": "2026-12-29T12:49:10+02:00",
+  "synthetic": true,
+  "real_user_data": false,
+  "tokenizer_regression": {
+    "legacy_zero_tokens": "80/80",
+    "new_zero_tokens": "0/80"
+  },
+  "recall_at_5": {
+    "exact_anchor_kept": {
+      "hits": 80,
+      "n": 80,
+      "pct": 100.0
+    },
+    "in_lexicon_synonym_anchor_kept": {
+      "hits": 80,
+      "n": 80,
+      "pct": 100.0
+    },
+    "fold_diacritic_tatweel_anchor_kept": {
+      "hits": 80,
+      "n": 80,
+      "pct": 100.0
+    },
+    "anchor_removed_paraphrase": {
+      "hits": 5,
+      "n": 80,
+      "pct": 6.2
+    },
+    "out_of_lexicon_synonym_anchor_swapped": {
+      "hits": 5,
+      "n": 20,
+      "pct": 25.0
+    }
+  },
+  "lifetime": {
+    "transient_recall_before_expiry": {
+      "hits": 40,
+      "n": 40,
+      "pct": 100.0
+    },
+    "transient_recall_after_expiry": {
+      "hits": 0,
+      "n": 40,
+      "pct": 0.0
+    },
+    "expired_promotion_succeeded": "0/10 (want 0)",
+    "promote_without_consent_succeeded": "0/20 (want 0)",
+    "direct_persistent_without_consent_succeeded": "0/20 (want 0)",
+    "promote_with_consent_succeeded": "20/20",
+    "promoted_recall_after_session_clear": {
+      "hits": 20,
+      "n": 20,
+      "pct": 100.0
+    },
+    "non_promoted_transient_recall_after_clear": {
+      "hits": 0,
+      "n": 20,
+      "pct": 0.0
+    }
+  },
+  "pack": {
+    "avg_pack_bytes_top5": 363.8,
+    "naive_all_80_docs_bytes": 4710,
+    "reduction_pct": 92.3
+  }
+}

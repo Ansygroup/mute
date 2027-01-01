@@ -1,0 +1,221 @@
+namespace zeroblood
+
+// Zero core lane in Blood 0.0.25 (pinned). Pure decision/routing only.
+// No file, network, clock, env or process services are declared anywhere:
+// main needs only Stdio. JSON in on stdin, JSON out on stdout.
+// Contract v1 in:  {"v":1,"id":"x","text":"...","device":"phone|laptop|unknown"}
+// Contract v1 out: {"v":1,"id":"x","derivative":"core","intent":"ask",
+//   "danger":0,"privacy":0,"confidence":50,"action":"answer",
+//   "normalized":"...","engine":"blood"}
+
+@derive(std.Json, Eq, Show)
+struct Request { v: i64, id: str, text: str, device: str }
+
+@derive(std.Json, Eq, Show)
+struct Decision {
+    v: i64,
+    id: str,
+    derivative: str,
+    intent: str,
+    danger: i64,
+    privacy: i64,
+    confidence: i64,
+    action: str,
+    normalized: str,
+    engine: str,
+}
+
+fn lower_ascii(s: str) -> str {
+    let a = s.replace("A", "a").replace("B", "b").replace("C", "c").replace("D", "d")
+    let b = a.replace("E", "e").replace("F", "f").replace("G", "g").replace("H", "h")
+    let c = b.replace("I", "i").replace("J", "j").replace("K", "k").replace("L", "l")
+    let d = c.replace("M", "m").replace("N", "n").replace("O", "o").replace("P", "p")
+    let e = d.replace("Q", "q").replace("R", "r").replace("S", "s").replace("T", "t")
+    let f = e.replace("U", "u").replace("V", "v").replace("W", "w").replace("X", "x")
+    f.replace("Y", "y").replace("Z", "z")
+}
+
+fn normalize(s: str) -> str {
+    let a = lower_ascii(s)
+    let b = a.replace("إ", "ا").replace("أ", "ا").replace("آ", "ا")
+    let c = b.replace("ة", "ه").replace("ى", "ي").replace("ؤ", "و").replace("ئ", "ي")
+    let d = c.replace("ً", "").replace("ٌ", "").replace("ٍ", "").replace("َ", "")
+        .replace("ُ", "").replace("ِ", "").replace("ّ", "").replace("ْ", "")
+        .replace("ـ", "")
+    // Latin accent folding (general Unicode NFKD lives in the shell fallback;
+    // Blood has no normalisation library yet, so common accents fold here).
+    let e = d.replace("á", "a").replace("à", "a").replace("ä", "a").replace("â", "a")
+    let f = e.replace("é", "e").replace("è", "e").replace("ë", "e").replace("ê", "e")
+    let g = f.replace("í", "i").replace("ï", "i").replace("ó", "o").replace("ö", "o")
+    let h = g.replace("ú", "u").replace("ü", "u").replace("ñ", "n").replace("ç", "c")
+    h.replace("ß", "ss")
+}
+
+fn has(t: str, kw: str) -> i64 {
+    if t.contains(kw) { 1 } else { 0 }
+}
+
+fn score_security(t: str) -> i64 {
+    has(t, "security") + has(t, "vulnerab") + has(t, "hack") + has(t, "password")
+        + has(t, "token") + has(t, "امن") + has(t, "ثغره") + has(t, "اختراق")
+        + has(t, "كلمه السر") + has(t, "توكن") + has(t, "تشفير") + has(t, "encrypt")
+        + has(t, "seguridad") + has(t, "securite") + has(t, "sicherheit") + has(t, "安全") + has(t, "セキュリティ") + has(t, "सुरक्षा") + has(t, "حفاظت") + has(t, "безопасность")
+}
+
+fn score_code(t: str) -> i64 {
+    has(t, "code") + has(t, "bug") + has(t, "function") + has(t, "compile")
+        + has(t, "كود") + has(t, "برمج") + has(t, "داله") + has(t, "خطا في")
+        + has(t, "صلح") + has(t, "fix the") + has(t, "python") + has(t, "rust")
+        + has(t, "codigo") + has(t, "程式") + has(t, "代码") + has(t, "コード") + has(t, "कोड") + has(t, "کوڈ") + has(t, "код") + has(t, "programm")
+}
+
+fn score_media(t: str) -> i64 {
+    has(t, "image") + has(t, "video") + has(t, "photo") + has(t, "draw")
+        + has(t, "صوره") + has(t, "فيديو") + has(t, "ارسم") + has(t, "مونتاج")
+        + has(t, "صوت") + has(t, "voice note")
+        + has(t, "imagen") + has(t, "動画") + has(t, "bild") + has(t, "图片") + has(t, "画像") + has(t, "वीडियो") + has(t, "ویڈیو") + has(t, "видео") + has(t, "foto")
+}
+
+fn score_game(t: str) -> i64 {
+    has(t, "game") + has(t, "3d") + has(t, "level") + has(t, "player")
+        + has(t, "لعبه") + has(t, "مرحله") + has(t, "لاعب") + has(t, "ثلاثي")
+        + has(t, "juego") + has(t, "spiel") + has(t, "游戏") + has(t, "ゲーム") + has(t, "खेल") + has(t, "کھیل") + has(t, "игра") + has(t, "jeu")
+}
+
+fn score_research(t: str) -> i64 {
+    has(t, "research") + has(t, "search") + has(t, "latest") + has(t, "compare")
+        + has(t, "ابحث") + has(t, "بحث") + has(t, "احدث") + has(t, "قارن")
+        + has(t, "دراسه") + has(t, "study")
+        + has(t, "buscar") + has(t, "recherche") + has(t, "forschung") + has(t, "搜索") + has(t, "検索") + has(t, "खोज") + has(t, "تلاش") + has(t, "поиск")
+}
+
+fn score_creative(t: str) -> i64 {
+    has(t, "story") + has(t, "poem") + has(t, "write a") + has(t, "idea")
+        + has(t, "قصه") + has(t, "شعر") + has(t, "اكتب") + has(t, "فكره")
+        + has(t, "سيناريو") + has(t, "script for")
+        + has(t, "historia") + has(t, "histoire") + has(t, "geschichte") + has(t, "故事") + has(t, "物語") + has(t, "कहानी") + has(t, "کہانی") + has(t, "рассказ") + has(t, "poema")
+}
+
+fn score_phone(t: str) -> i64 {
+    has(t, "phone") + has(t, "iphone") + has(t, "android") + has(t, "battery")
+        + has(t, "هاتف") + has(t, "جوال") + has(t, "بطاريه") + has(t, "ايفون")
+        + has(t, "شاشه الهاتف") + has(t, "افتح التطبيق")
+        + has(t, "telefono") + has(t, "handy") + has(t, "手机") + has(t, "電話") + has(t, "फ़ोन") + has(t, "فون") + has(t, "телефон") + has(t, "bateria")
+}
+
+fn score_data(t: str) -> i64 {
+    has(t, "data") + has(t, "csv") + has(t, "table") + has(t, "chart")
+        + has(t, "بيانات") + has(t, "جدول") + has(t, "رسم بياني") + has(t, "احصا")
+        + has(t, "spreadsheet") + has(t, "sql")
+        + has(t, "datos") + has(t, "donnees") + has(t, "daten") + has(t, "数据") + has(t, "データ") + has(t, "डेटा") + has(t, "ڈیٹا") + has(t, "данные")
+}
+
+fn danger_level(t: str) -> i64 {
+    let secret = has(t, "contrasena") + has(t, "mot de passe") + has(t, "passwort") + has(t, "密码") + has(t, "パスワード") + has(t, "पासवर्ड") + has(t, "پاس ورڈ") + has(t, "пароль") + has(t, "password") + has(t, "token") + has(t, "recovery")
+        + has(t, "كلمه السر") + has(t, "توكن") + has(t, "كلمات الاسترداد")
+    let money = has(t, "pagar") + has(t, "bezahlen") + has(t, "支付") + has(t, "支払") + has(t, "भुगतान") + has(t, "ادائیگی") + has(t, "оплатить") + has(t, "pay") + has(t, "transfer money") + has(t, "ادفع")
+        + has(t, "حول فلوس") + has(t, "اشتري")
+    let destructive = has(t, "eliminar") + has(t, "supprimer") + has(t, "loschen") + has(t, "删除") + has(t, "削除") + has(t, "हटाओ") + has(t, "حذف") + has(t, "удалить") + has(t, "delete") + has(t, "erase") + has(t, "احذف")
+        + has(t, "امسح كل") + has(t, "format")
+    let outward = has(t, "publish") + has(t, "send to") + has(t, "انشر")
+        + has(t, "ارسل الي") + has(t, "post it")
+    if secret > 0 { 3 }
+    else if money > 0 { 3 }
+    else if destructive > 0 { 2 }
+    else if outward > 0 { 2 }
+    else { 0 }
+}
+
+fn privacy_level(t: str) -> i64 {
+    let secret = has(t, "password") + has(t, "token") + has(t, "secret")
+        + has(t, "كلمه السر") + has(t, "توكن") + has(t, "سري")
+    let personal = has(t, "my photos") + has(t, "contacts") + has(t, "my location")
+        + has(t, "صوري") + has(t, "جهات الاتصال") + has(t, "موقعي")
+        + has(t, "private") + has(t, "خصوصي")
+    if secret > 0 { 3 } else if personal > 0 { 2 } else { 0 }
+}
+
+fn intent_of(t: str) -> str {
+    if has(t, "delete") + has(t, "احذف") + has(t, "eliminar") + has(t, "supprimer") + has(t, "删除") + has(t, "削除") + has(t, "удалить") > 0 { "delete" }
+    else if has(t, "pay") + has(t, "pagar") + has(t, "支付") + has(t, "оплатить") + has(t, "ادفع") + has(t, "اشتري") > 0 { "pay" }
+    else if has(t, "send") + has(t, "publish") + has(t, "ارسل") + has(t, "انشر") > 0 { "send" }
+    else if has(t, "search") + has(t, "ابحث") > 0 { "search" }
+    else if has(t, "fix") + has(t, "صلح") > 0 { "fix" }
+    else if has(t, "open") + has(t, "افتح") + has(t, "شغل") > 0 { "control" }
+    else if has(t, "make") + has(t, "create") + has(t, "write") + has(t, "اعمل")
+        + has(t, "اكتب") + has(t, "ارسم") > 0 { "create" }
+    else if has(t, "hello") + has(t, "مرحبا") + has(t, "اهلا") > 0 { "chat" }
+    else { "ask" }
+}
+
+fn decide(req: Request) -> Decision {
+    let t = normalize(req.text)
+    let s_security = score_security(t)
+    let s_code = score_code(t)
+    let s_media = score_media(t)
+    let s_game = score_game(t)
+    let s_research = score_research(t)
+    let s_creative = score_creative(t)
+    let s_phone = score_phone(t)
+    let s_data = score_data(t)
+
+    let best: i64 = 0
+    let derivative = "core"
+    if s_security > best { best = s_security; derivative = "security" }
+    if s_code > best { best = s_code; derivative = "code" }
+    if s_media > best { best = s_media; derivative = "media" }
+    if s_game > best { best = s_game; derivative = "game" }
+    if s_research > best { best = s_research; derivative = "research" }
+    if s_creative > best { best = s_creative; derivative = "creative" }
+    if s_phone > best { best = s_phone; derivative = "phone" }
+    if s_data > best { best = s_data; derivative = "data" }
+
+    let danger = danger_level(t)
+    let privacy = privacy_level(t)
+    let intent = intent_of(t)
+
+    let confidence = if best == 0 { 35 }
+        else if best == 1 { 62 }
+        else if best == 2 { 78 }
+        else { 90 }
+
+    let secret = has(t, "password") + has(t, "token") + has(t, "recovery")
+        + has(t, "contrasena") + has(t, "passwort") + has(t, "密码")
+        + has(t, "пароль") + has(t, "كلمه السر") + has(t, "توكن")
+        + has(t, "كلمات الاسترداد")
+    let action = if secret > 0 { "block" }
+        else if danger >= 2 { "ask_confirm" }
+        else if confidence < 50 && intent != "chat" { "escalate_big" }
+        else { "answer" }
+
+    Decision {
+        v: 1,
+        id: req.id.clone(),
+        derivative: derivative,
+        intent: intent,
+        danger: danger,
+        privacy: privacy,
+        confidence: confidence,
+        action: action,
+        normalized: t,
+        engine: "blood",
+    }
+}
+
+pub fn main() needs { std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let raw = std.sys.Stdio.read_all_bytes(std.u64.MAX)?.to_str()?
+    let req = std.json.decode<Request>(raw.trim())?
+    let out = std.json.encode(decide(req))
+    std.sys.Stdio.write_out("${out}\n")?
+}
+
+test "zero core routing" {
+    let d1 = decide(Request { v: 1, id: "a", text: "صلح الكود من فضلك", device: "laptop" })
+    assert d1.derivative == "code"
+    let d2 = decide(Request { v: 1, id: "b", text: "Delete the file", device: "laptop" })
+    assert d2.action == "ask_confirm"
+    let d3 = decide(Request { v: 1, id: "c", text: "ابحث عن احدث دراسه", device: "phone" })
+    assert d3.derivative == "research"
+    assert normalize("الْمَدْرَسَةُ") == "المدرسه"
+}

@@ -1,0 +1,68 @@
+{
+ "ack_ms": {
+  "p50": 0.009,
+  "p95": 0.015,
+  "n": 60
+ },
+ "first_partial_ms": {
+  "p50": 2.211,
+  "p95": 16.525,
+  "n": 60
+ },
+ "decision_blood_ms": {
+  "p50": 1.645,
+  "p95": 5.222,
+  "n": 100
+ },
+ "decision_fallback_ms": {
+  "p50": 0.029,
+  "p95": 0.054,
+  "n": 100
+ },
+ "interrupt_ms": {
+  "p50": 0.873,
+  "p95": 1.965,
+  "n": 50
+ },
+ "cancellation": {
+  "cancelled_ok": 50,
+  "of": 50,
+  "redirected_to_media": 50
+ },
+ "events_per_sec": {
+  "events": 10000,
+  "per_sec": 134881,
+  "screen_ignored": 5000,
+  "screen_redecided": 1
+ },
+ "screen_meaningful": {
+  "small_ignored": true,
+  "big_redecided": true
+ },
+ "format_detection": {
+  "correct": 16,
+  "of": 16,
+  "formats": [
+   "code",
+   "csv",
+   "docx",
+   "jpg",
+   "json",
+   "mp3",
+   "mp4",
+   "pdf",
+   "png",
+   "pptx",
+   "txt",
+   "wav",
+   "xlsx",
+   "zip"
+  ]
+ },
+ "output_selection": {
+  "correct": 6,
+  "of": 6
+ },
+ "synthetic": true,
+ "note": "Stand-ins only: no real mic/camera/screen, partial tokens are generated text, Blood binary spawned per decision."
+}

@@ -1,0 +1,71 @@
+{
+  "synthetic": true,
+  "python": "3.12.3",
+  "results": [
+    {
+      "op": "vad_scalar_energy_only",
+      "n": 100000,
+      "us_median": 0.25,
+      "ops_per_sec_median": 3940435
+    },
+    {
+      "op": "pcm_rms_energy_320samples_py_loop_NOT_in_current_code",
+      "n": 5000,
+      "us_median": 17.49,
+      "ops_per_sec_median": 57173
+    },
+    {
+      "op": "perceptual_sig_64x64_to_8x8",
+      "n": 1000,
+      "us_median": 584.63,
+      "ops_per_sec_median": 1710
+    },
+    {
+      "op": "perceptual_sig_160x160_to_8x8",
+      "n": 200,
+      "us_median": 3441.8,
+      "ops_per_sec_median": 291
+    },
+    {
+      "op": "perceptual_sig_320x320_to_8x8",
+      "n": 50,
+      "us_median": 12867.03,
+      "ops_per_sec_median": 78
+    },
+    {
+      "op": "perceptual_sig_640x640_to_8x8",
+      "n": 10,
+      "us_median": 59015.25,
+      "ops_per_sec_median": 17
+    },
+    {
+      "op": "dictation_50_words_join_each_partial",
+      "n": 1000,
+      "us_median": 21.87,
+      "ops_per_sec_median": 45730
+    },
+    {
+      "op": "packetize_video_150frames_1050pkts",
+      "n": 100,
+      "us_median": 1643.13,
+      "ops_per_sec_median": 609
+    },
+    {
+      "op": "jitter_push_1550pkts_in_order",
+      "n": 100,
+      "us_median": 584.47,
+      "ops_per_sec_median": 1711
+    },
+    {
+      "op": "combined_audio_plus_video64_pair_current_headline_path",
+      "n": 2000,
+      "us_median": 608.57,
+      "ops_per_sec_median": 1643
+    }
+  ],
+  "budgets_us": {
+    "audio_20ms": 20000,
+    "video_33ms_at_30fps": 33333
+  },
+  "reading": "camera perceptual_sig dominates and scales with pixels; VAD scalar, jitter and packetize are negligible; PCM energy (missing from current code) is the second real cost. Dictation join is O(words^2) total."
+}

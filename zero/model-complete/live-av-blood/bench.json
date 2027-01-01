@@ -1,0 +1,45 @@
+{
+  "synthetic": true,
+  "correctness": {
+    "consent_off_blocks": true,
+    "vad_frames": 4000,
+    "vad_agree": 4000,
+    "vad_agree_frac": 1.0,
+    "vad_speaking_blood_vs_python": [
+      1943,
+      1943
+    ],
+    "camera_frames": 121,
+    "camera_agree": 121,
+    "camera_looks_blood_vs_python": [
+      12,
+      12
+    ],
+    "jitter_sent": 1550,
+    "jitter_delivered": 1513,
+    "jitter_python_played_lost": [
+      1512,
+      36
+    ],
+    "jitter_blood_played_lost": [
+      1512,
+      36
+    ]
+  },
+  "speed": {
+    "events": 20000,
+    "mix": "50% audio, 30% frame(sig64), 20% packet",
+    "python_fallback_events_per_sec": 272374,
+    "python_fallback_us_per_event": 3.67,
+    "blood_request_response_events_per_sec": 21471,
+    "blood_rr_us_median": 38.67,
+    "blood_rr_us_p95": 74.54,
+    "blood_pipelined_events_per_sec": 200008,
+    "budgets_us": {
+      "audio_frame_20ms": 20000,
+      "video_frame_33ms": 33333
+    },
+    "note": "IPC+JSON dominates Blood rr latency; compute is trivial. Win is removing Python pixel loops + GIL jitter from the capture thread, not raw decision speed."
+  },
+  "limits": "no mic/camera/network/ASR/TTS/WebRTC/crypto/battery; sig/energy computed by shell stand-ins"
+}

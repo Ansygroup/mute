@@ -1,0 +1,7 @@
+base            keep10%: {'saliency': 0.3578, 'score_topk': 0.533, 'diverse': 0.3613}
+no_decoys       keep10%: {'saliency': 0.9153, 'score_topk': 1.0, 'diverse': 0.9446}
+many_decoys     keep10%: {'saliency': 0.0006, 'score_topk': 0.0443, 'diverse': 0.1052}
+all_low_contrast keep10%: {'saliency': 0.139, 'score_topk': 0.4266, 'diverse': 0.2809}
+dense_ui        keep10%: {'saliency': 0.206, 'score_topk': 0.3315, 'diverse': 0.2907}
+base            keep5% : {'saliency': 0.0034, 'score_topk': 0.0917, 'diverse': 0.2022}
+ALL TESTS PASS

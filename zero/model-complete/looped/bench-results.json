@@ -1,0 +1,4 @@
+{"task":"grid shortest-path (maze/navigation)","method":"hand-set weights (4 neighbour weights=1, goal pin=0), min-plus layer looped to fixed point, no training","runs":[
+{"seed":20261229,"unseen_mazes":300,"sizes":[12,16,20,24],"wall_p":0.28,"looped_solved":300,"looped_optimal":300,"avg_loops":37.6,"avg_ms_full_grid":15.646,"greedy_solved":6,"greedy_avg_ms":0.033,"random_weight_optimal":71},
+{"seed":20261230,"unseen_mazes":300,"sizes":[12,16,20,24],"wall_p":0.28,"looped_solved":300,"looped_optimal":300,"avg_loops":37.7,"avg_ms_frontier":1.136,"greedy_solved":13,"greedy_avg_ms":0.03,"random_weight_optimal":57}],
+"oracle":"BFS shortest length","note":"weights encode one dynamic-programming step; exact for unweighted grids; classic BFS is also exact and simpler/faster in code -- value is the expert pattern, not beating BFS"}

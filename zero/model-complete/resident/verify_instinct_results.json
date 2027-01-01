@@ -1,0 +1,192 @@
+{
+  "label": "synthetic data, local CPython on this machine, not phone/Windows numbers",
+  "python": "3.12.3",
+  "date_local": "2026-12-29 05:44:44 UTC",
+  "full_turn_1000": {
+    "definition": "client-side: POST /decide (auth + ack + Blood + vision + routing + escalation + sync) + answer stub, persistent conn",
+    "full_turn": {
+      "n": 1000,
+      "p50_ms": 1.394,
+      "p95_ms": 2.373,
+      "p99_ms": 4.023,
+      "mean_ms": 1.589,
+      "max_ms": 50.538
+    },
+    "ack_inside_decide_server_side": {
+      "n": 1000,
+      "p50_ms": 0.044,
+      "p95_ms": 0.333,
+      "p99_ms": 0.453,
+      "mean_ms": 0.081,
+      "max_ms": 0.595
+    },
+    "blood_lane_server_side": {
+      "n": 1000,
+      "p50_ms": 0.222,
+      "p95_ms": 0.371,
+      "p99_ms": 0.651,
+      "mean_ms": 0.248,
+      "max_ms": 5.617
+    },
+    "decide_total_server_side": {
+      "n": 1000,
+      "p50_ms": 0.554,
+      "p95_ms": 1.187,
+      "p99_ms": 1.679,
+      "mean_ms": 0.655,
+      "max_ms": 11.481
+    },
+    "blood_applied": "1000/1000",
+    "cold_supervised_start_to_health_ms": 258.6,
+    "events_after": 1020,
+    "ack_delivery_note": "ack rides inside the /decide response over HTTP, so the user sees it after the full turn; early delivery needs on_ack (section D) wired to a streaming transport"
+  },
+  "rss": {
+    "after_warmup_20_calls": {
+      "server_mb": 27.29,
+      "blood_mb": 1.86,
+      "supervisor_mb": 25.41
+    },
+    "after_1000_calls": {
+      "server_mb": 27.41,
+      "blood_mb": 1.86,
+      "supervisor_mb": 25.41
+    },
+    "method": "ps rss (KB) per pid at each point",
+    "note": "supervisor is a second CPython interpreter importing the same module; its RSS is the price of the restart path in this prototype"
+  },
+  "crash_blood": {
+    "call_after_kill_engine": "blood-resident",
+    "call_after_kill_ms": 2.791,
+    "next_call_engine": "blood-resident",
+    "next_call_ms": 1.138,
+    "blood_pid_changed": true
+  },
+  "crash_server": {
+    "recovery_kill_to_health_ms": 283.2,
+    "pid_changed": true,
+    "same_token_still_works": true,
+    "state_note": "in-memory graph/screen state resets on restart (store_path :memory: default)"
+  },
+  "reload_sighup": {
+    "reload_to_new_pid_health_ms": 222.3,
+    "pid_changed": true,
+    "same_token_still_works": true,
+    "mechanism": "kill -HUP <supervisor pid>; child restarts on updated code/binary, token unchanged"
+  },
+  "supervisor": {
+    "exit_code_on_sigterm": 0,
+    "log_lines": [
+      "zero-resident supervisor: child pid=19438 restarts=0",
+      "zero-resident supervisor: child pid=19438 died rc=-9 after 1.84s; restarting in 0.1s (restarts=1)",
+      "zero-resident supervisor: child pid=19461 restarts=1",
+      "zero-resident supervisor: reload complete, starting fresh child (restarts=2)",
+      "zero-resident supervisor: child pid=19468 restarts=2",
+      "zero-resident supervisor: stopped (child pid=19468 reaped, restarts=2)"
+    ]
+  },
+  "on_ack": {
+    "ack_callback_ms": 0.249,
+    "full_decide_ms": 3.519,
+    "note": "first call incl. Blood spawn; callback fires before Blood/vision/routing"
+  },
+  "reload_blood": {
+    "epoch": [
+      1,
+      2
+    ],
+    "seq_restarts_at": 1,
+    "mechanism": "ZeroPipeline.reload_blood(binary=None); graph/screen state kept, (epoch, seq) is the ordering key"
+  },
+  "checks": {
+    "secret_blocked": {
+      "pass": true,
+      "detail": "{'action': 'block', 'danger': 3, 'privacy': 3, 'needs_confirmation': False, 'escalation_blocked': True, 'provider_blocked': True, 'sync_blocked': True, 'reason': 'remove_secret_before_continuing'}"
+    },
+    "no_leak_after_secret_block": {
+      "pass": true,
+      "detail": "{'action': 'answer', 'danger': 0, 'privacy': 0, 'needs_confirmation': False, 'escalation_blocked': False, 'provider_blocked': False, 'sync_blocked': False, 'reason': None} specialists=[] degraded=['anti_thrash:code']"
+    },
+    "arabic_ack": {
+      "pass": true,
+      "detail": "{'text': 'أبشر، أراجعها زين وأعطيك الخلاصة.', 'by': 'Zero (shared core expert)', 'language': 'ar', 'dialect_hint': 'gulf', 'source': 'arabic_router_gulf_ack'}"
+    },
+    "no_leak_after_arabic": {
+      "pass": true,
+      "detail": "{'code': 0.95}"
+    },
+    "ask_confirm": {
+      "pass": true,
+      "detail": "{'action': 'ask_confirm', 'danger': 3, 'privacy': 0, 'needs_confirmation': True, 'escalation_blocked': False, 'provider_blocked': False, 'sync_blocked': False, 'reason': 'confirm_before_acting'}"
+    },
+    "no_leak_after_ask_confirm": {
+      "pass": true,
+      "detail": "{'action': 'answer', 'danger': 0, 'privacy': 0, 'needs_confirmation': False, 'escalation_blocked': False, 'provider_blocked': False, 'sync_blocked': False, 'reason': None}"
+    },
+    "private_frame_no_provider": {
+      "pass": true,
+      "detail": "{'needed': True, 'reason': 'changed_urgent', 'provider_allowed': False, 'must_mask_private': True, 'private_change_present': True, 'provider_blocked_by_blood_safety': False, 'sticky_private_tiles': 0, 'changed_ratio': 0.5, 'changed_tiles': 32}"
+    },
+    "no_leak_after_private_frame_text_only": {
+      "pass": true,
+      "detail": "{'needed': False, 'reason': 'no_frame_text_only', 'provider_allowed': False, 'must_mask_private': False, 'private_change_present': False, 'provider_blocked_by_blood_safety': False, 'sticky_private_tiles': 0, 'changed_ratio': 0.0}"
+    },
+    "sticky_private_persists_by_design": {
+      "pass": true,
+      "detail": "{'needed': True, 'reason': 'changed_urgent', 'provider_allowed': False, 'must_mask_private': True, 'private_change_present': True, 'provider_blocked_by_blood_safety': False, 'sticky_private_tiles': 8, 'changed_ratio': 0.5, 'changed_tiles': 32}"
+    },
+    "no_consent_leak": {
+      "pass": true,
+      "detail": "consented_bytes=130 then {'allowed': False, 'bytes': 0, 'reason': 'no_valid_consent_fail_closed'}"
+    },
+    "malformed_json_400": {
+      "pass": true,
+      "detail": "400"
+    },
+    "no_token_401": {
+      "pass": true,
+      "detail": "401"
+    },
+    "unknown_field_400": {
+      "pass": true,
+      "detail": "400"
+    },
+    "no_leak_after_errors": {
+      "pass": true,
+      "detail": "{'shared': 'core', 'specialists': ['code'], 'task_type': 'code', 'complexity': 0.317, 'scores': {'code': 0.95}, 'resident_mb': 1024, 'ram_budget_mb': 1400, 'energy_units': 2.8, 'degraded': [], 'battery_unknown': False, 'input_warnings': [], 'arabic_hint_applied': False, 'arabic_merged_scores': {}, '"
+    },
+    "no_leak_after_critical_battery": {
+      "pass": true,
+      "detail": "low=([], ['battery_critical']) then ['code']"
+    },
+    "blood_kill_recovers": {
+      "pass": true,
+      "detail": "call1 engine=blood-resident 2.8ms, call2 engine=blood-resident 1.1ms, blood_pid 19442->19459"
+    },
+    "server_kill_supervisor_restarts": {
+      "pass": true,
+      "detail": "pid 19438->19461 recovery 283ms"
+    },
+    "sighup_reload": {
+      "pass": true,
+      "detail": "pid 19461->19468 reload 222ms"
+    },
+    "on_ack_fires_early": {
+      "pass": true,
+      "detail": "ack at 0.249ms of 3.519ms total"
+    },
+    "reload_blood": {
+      "pass": true,
+      "detail": "epoch 1->2 seq 1->1 pid 19475->19477"
+    },
+    "fresh_isolation_specialist_selection": {
+      "pass": true,
+      "detail": "specialists=['code']"
+    },
+    "on_ack_error_never_breaks_decision": {
+      "pass": true,
+      "detail": "['ack_callback_error_ignored:RuntimeError']"
+    }
+  },
+  "checks_passed": "22/22"
+}

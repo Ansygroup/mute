@@ -1,0 +1,803 @@
+{
+ "name": "bench island",
+ "seed": 7,
+ "units": "metres",
+ "world": [
+  40.0,
+  40.0
+ ],
+ "terrain": {
+  "grid": 65,
+  "obj": "scene-terrain.obj",
+  "stats": {
+   "height_min": -0.891,
+   "height_max": 2.368,
+   "height_mean": 0.552,
+   "slope_mean_deg": 11.41,
+   "slope_max_deg": 39.86,
+   "walkable_under_30deg_pct": 98.5
+  }
+ },
+ "materials": {
+  "grass": {
+   "base": [
+    86,
+    140,
+    62
+   ],
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "pattern": "speckle"
+  },
+  "sand": {
+   "base": [
+    214,
+    186,
+    130
+   ],
+   "roughness": 1.0,
+   "metallic": 0.0,
+   "pattern": "grain"
+  },
+  "rock": {
+   "base": [
+    122,
+    118,
+    112
+   ],
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "pattern": "cracks"
+  },
+  "water": {
+   "base": [
+    42,
+    110,
+    160
+   ],
+   "roughness": 0.15,
+   "metallic": 0.0,
+   "pattern": "waves"
+  },
+  "wood": {
+   "base": [
+    146,
+    102,
+    62
+   ],
+   "roughness": 0.8,
+   "metallic": 0.0,
+   "pattern": "rings"
+  },
+  "dark": {
+   "base": [
+    28,
+    24,
+    18
+   ],
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "pattern": "matte"
+  },
+  "amber": {
+   "base": [
+    232,
+    179,
+    75
+   ],
+   "roughness": 0.4,
+   "metallic": 0.2,
+   "pattern": "glow"
+  }
+ },
+ "objects": [
+  {
+   "id": 1,
+   "kind": "rock",
+   "material": "rock",
+   "position": [
+    14.01,
+    1.05,
+    8.13
+   ],
+   "scale": 1.38,
+   "rotation_y_deg": 26.1,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.69
+   }
+  },
+  {
+   "id": 2,
+   "kind": "crate",
+   "material": "wood",
+   "position": [
+    4.97,
+    0.9,
+    20.25
+   ],
+   "scale": 0.64,
+   "rotation_y_deg": 156.1,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.32
+   }
+  },
+  {
+   "id": 3,
+   "kind": "pillar",
+   "material": "dark",
+   "position": [
+    17.43,
+    1.14,
+    31.11
+   ],
+   "scale": 0.75,
+   "rotation_y_deg": 80.4,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.38
+   }
+  },
+  {
+   "id": 4,
+   "kind": "marker",
+   "material": "amber",
+   "position": [
+    24.33,
+    0.7,
+    35.22
+   ],
+   "scale": 1.29,
+   "rotation_y_deg": 142.8,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.65
+   }
+  },
+  {
+   "id": 5,
+   "kind": "rock",
+   "material": "rock",
+   "position": [
+    36.19,
+    0.24,
+    4.58
+   ],
+   "scale": 1.63,
+   "rotation_y_deg": 104.3,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.81
+   }
+  },
+  {
+   "id": 6,
+   "kind": "crate",
+   "material": "wood",
+   "position": [
+    7.9,
+    0.17,
+    7.0
+   ],
+   "scale": 0.97,
+   "rotation_y_deg": 293.8,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.48
+   }
+  },
+  {
+   "id": 7,
+   "kind": "pillar",
+   "material": "dark",
+   "position": [
+    9.14,
+    1.05,
+    22.77
+   ],
+   "scale": 1.37,
+   "rotation_y_deg": 134.1,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.69
+   }
+  },
+  {
+   "id": 8,
+   "kind": "marker",
+   "material": "amber",
+   "position": [
+    21.62,
+    0.15,
+    5.13
+   ],
+   "scale": 0.67,
+   "rotation_y_deg": 74.1,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.34
+   }
+  },
+  {
+   "id": 9,
+   "kind": "rock",
+   "material": "rock",
+   "position": [
+    26.13,
+    0.97,
+    17.54
+   ],
+   "scale": 0.98,
+   "rotation_y_deg": 210.8,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.49
+   }
+  },
+  {
+   "id": 10,
+   "kind": "crate",
+   "material": "wood",
+   "position": [
+    18.41,
+    0.47,
+    13.19
+   ],
+   "scale": 1.55,
+   "rotation_y_deg": 251.6,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.78
+   }
+  },
+  {
+   "id": 11,
+   "kind": "pillar",
+   "material": "dark",
+   "position": [
+    11.3,
+    0.82,
+    22.53
+   ],
+   "scale": 1.23,
+   "rotation_y_deg": 315.0,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.61
+   }
+  },
+  {
+   "id": 12,
+   "kind": "marker",
+   "material": "amber",
+   "position": [
+    27.8,
+    2.09,
+    12.79
+   ],
+   "scale": 1.78,
+   "rotation_y_deg": 42.5,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.89
+   }
+  },
+  {
+   "id": 13,
+   "kind": "rock",
+   "material": "rock",
+   "position": [
+    17.22,
+    1.35,
+    28.74
+   ],
+   "scale": 0.78,
+   "rotation_y_deg": 176.0,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.39
+   }
+  },
+  {
+   "id": 14,
+   "kind": "crate",
+   "material": "wood",
+   "position": [
+    4.33,
+    1.21,
+    25.72
+   ],
+   "scale": 1.52,
+   "rotation_y_deg": 206.3,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.76
+   }
+  },
+  {
+   "id": 15,
+   "kind": "pillar",
+   "material": "dark",
+   "position": [
+    32.77,
+    0.95,
+    13.67
+   ],
+   "scale": 1.43,
+   "rotation_y_deg": 214.0,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.71
+   }
+  },
+  {
+   "id": 16,
+   "kind": "marker",
+   "material": "amber",
+   "position": [
+    31.56,
+    0.18,
+    35.12
+   ],
+   "scale": 1.17,
+   "rotation_y_deg": 239.1,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.58
+   }
+  },
+  {
+   "id": 17,
+   "kind": "rock",
+   "material": "rock",
+   "position": [
+    5.06,
+    1.4,
+    26.85
+   ],
+   "scale": 1.38,
+   "rotation_y_deg": 357.5,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.69
+   }
+  },
+  {
+   "id": 18,
+   "kind": "crate",
+   "material": "wood",
+   "position": [
+    30.95,
+    1.9,
+    12.68
+   ],
+   "scale": 1.06,
+   "rotation_y_deg": 240.7,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.53
+   }
+  },
+  {
+   "id": 19,
+   "kind": "pillar",
+   "material": "dark",
+   "position": [
+    3.77,
+    0.72,
+    18.7
+   ],
+   "scale": 0.8,
+   "rotation_y_deg": 42.2,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.4
+   }
+  },
+  {
+   "id": 20,
+   "kind": "marker",
+   "material": "amber",
+   "position": [
+    5.0,
+    1.3,
+    29.12
+   ],
+   "scale": 0.76,
+   "rotation_y_deg": 89.1,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.38
+   }
+  },
+  {
+   "id": 21,
+   "kind": "rock",
+   "material": "rock",
+   "position": [
+    16.29,
+    0.87,
+    32.63
+   ],
+   "scale": 0.7,
+   "rotation_y_deg": 161.7,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.35
+   }
+  },
+  {
+   "id": 22,
+   "kind": "crate",
+   "material": "wood",
+   "position": [
+    21.68,
+    1.24,
+    33.04
+   ],
+   "scale": 1.58,
+   "rotation_y_deg": 311.0,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.79
+   }
+  },
+  {
+   "id": 23,
+   "kind": "pillar",
+   "material": "dark",
+   "position": [
+    12.47,
+    0.48,
+    17.12
+   ],
+   "scale": 1.03,
+   "rotation_y_deg": 318.3,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.52
+   }
+  },
+  {
+   "id": 24,
+   "kind": "marker",
+   "material": "amber",
+   "position": [
+    35.56,
+    0.46,
+    8.13
+   ],
+   "scale": 0.81,
+   "rotation_y_deg": 83.5,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.41
+   }
+  },
+  {
+   "id": 25,
+   "kind": "rock",
+   "material": "rock",
+   "position": [
+    10.93,
+    1.32,
+    19.49
+   ],
+   "scale": 1.31,
+   "rotation_y_deg": 94.6,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.66
+   }
+  },
+  {
+   "id": 26,
+   "kind": "crate",
+   "material": "wood",
+   "position": [
+    3.14,
+    0.62,
+    17.24
+   ],
+   "scale": 1.04,
+   "rotation_y_deg": 203.9,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.52
+   }
+  },
+  {
+   "id": 27,
+   "kind": "pillar",
+   "material": "dark",
+   "position": [
+    35.41,
+    0.27,
+    26.48
+   ],
+   "scale": 1.22,
+   "rotation_y_deg": 222.3,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.61
+   }
+  },
+  {
+   "id": 28,
+   "kind": "marker",
+   "material": "amber",
+   "position": [
+    33.58,
+    1.05,
+    29.52
+   ],
+   "scale": 1.65,
+   "rotation_y_deg": 287.2,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.82
+   }
+  },
+  {
+   "id": 29,
+   "kind": "rock",
+   "material": "rock",
+   "position": [
+    6.52,
+    1.21,
+    24.57
+   ],
+   "scale": 0.67,
+   "rotation_y_deg": 24.2,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.34
+   }
+  },
+  {
+   "id": 30,
+   "kind": "crate",
+   "material": "wood",
+   "position": [
+    10.1,
+    0.82,
+    8.52
+   ],
+   "scale": 1.01,
+   "rotation_y_deg": 18.9,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.51
+   }
+  },
+  {
+   "id": 31,
+   "kind": "pillar",
+   "material": "dark",
+   "position": [
+    3.01,
+    0.21,
+    8.14
+   ],
+   "scale": 0.72,
+   "rotation_y_deg": 130.9,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.36
+   }
+  },
+  {
+   "id": 32,
+   "kind": "marker",
+   "material": "amber",
+   "position": [
+    3.87,
+    0.67,
+    32.73
+   ],
+   "scale": 1.34,
+   "rotation_y_deg": 53.5,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.67
+   }
+  },
+  {
+   "id": 33,
+   "kind": "rock",
+   "material": "rock",
+   "position": [
+    11.58,
+    0.96,
+    14.81
+   ],
+   "scale": 1.04,
+   "rotation_y_deg": 44.2,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.52
+   }
+  },
+  {
+   "id": 34,
+   "kind": "crate",
+   "material": "wood",
+   "position": [
+    5.92,
+    0.11,
+    6.47
+   ],
+   "scale": 1.01,
+   "rotation_y_deg": 95.3,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.51
+   }
+  },
+  {
+   "id": 35,
+   "kind": "pillar",
+   "material": "dark",
+   "position": [
+    31.18,
+    1.66,
+    8.49
+   ],
+   "scale": 0.63,
+   "rotation_y_deg": 342.4,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.32
+   }
+  },
+  {
+   "id": 36,
+   "kind": "marker",
+   "material": "amber",
+   "position": [
+    20.96,
+    1.33,
+    7.98
+   ],
+   "scale": 1.25,
+   "rotation_y_deg": 9.7,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.62
+   }
+  },
+  {
+   "id": 37,
+   "kind": "rock",
+   "material": "rock",
+   "position": [
+    32.35,
+    1.0,
+    26.67
+   ],
+   "scale": 0.91,
+   "rotation_y_deg": 132.0,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.46
+   }
+  },
+  {
+   "id": 38,
+   "kind": "crate",
+   "material": "wood",
+   "position": [
+    8.68,
+    1.18,
+    29.25
+   ],
+   "scale": 1.24,
+   "rotation_y_deg": 280.5,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.62
+   }
+  },
+  {
+   "id": 39,
+   "kind": "pillar",
+   "material": "dark",
+   "position": [
+    14.21,
+    1.18,
+    10.58
+   ],
+   "scale": 1.57,
+   "rotation_y_deg": 354.6,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.79
+   }
+  },
+  {
+   "id": 40,
+   "kind": "marker",
+   "material": "amber",
+   "position": [
+    31.99,
+    1.53,
+    30.41
+   ],
+   "scale": 1.58,
+   "rotation_y_deg": 266.4,
+   "physics": {
+    "body": "static",
+    "shape": "sphere",
+    "radius": 0.79
+   }
+  }
+ ],
+ "light": {
+  "kind": "directional",
+  "direction": [
+   -0.5,
+   -1,
+   -0.35
+  ],
+  "colour": [
+   255,
+   226,
+   180
+  ],
+  "ambient": 0.35
+ },
+ "camera": {
+  "position": [
+   20.0,
+   26,
+   -14
+  ],
+  "look_at": [
+   20.0,
+   0,
+   20.0
+  ],
+  "fov_deg": 55
+ },
+ "note": "original scene graph; primitives only, no copied assets"
+}

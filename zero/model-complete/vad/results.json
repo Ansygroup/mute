@@ -1,0 +1,365 @@
+{
+  "config": {
+    "frame_ms": 10,
+    "sample_rate": 16000,
+    "calibration_frames": 20,
+    "calibration_bypass_db": -40.0,
+    "start_delta_db": 10.0,
+    "end_delta_db": 5.0,
+    "start_min_db": -48.0,
+    "end_min_db": -53.0,
+    "zcr_max": 0.4,
+    "fricative_hold_ms": 200,
+    "min_speech_ms": 100,
+    "min_silence_ms": 300,
+    "max_segment_ms": 3000,
+    "pre_roll_ms": 200,
+    "noise_ema_alpha": 0.02,
+    "noise_floor_min_db": -80.0,
+    "noise_floor_max_db": -20.0,
+    "initial_noise_floor_db": -55.0
+  },
+  "main": {
+    "clean_two_utterances": {
+      "frames": 350,
+      "tp": 180,
+      "fp": 0,
+      "fn": 0,
+      "tn": 170,
+      "segments_predicted": 2,
+      "segments_truth": 2,
+      "false_starts": 0,
+      "missed_segments": 0,
+      "onset_errors_ms": [
+        0,
+        0
+      ],
+      "offset_errors_ms": [
+        0,
+        0
+      ],
+      "candidates_rejected": 0
+    },
+    "noisy_ambient_-42db": {
+      "frames": 380,
+      "tp": 160,
+      "fp": 0,
+      "fn": 0,
+      "tn": 220,
+      "segments_predicted": 2,
+      "segments_truth": 2,
+      "false_starts": 0,
+      "missed_segments": 0,
+      "onset_errors_ms": [
+        0,
+        0
+      ],
+      "offset_errors_ms": [
+        0,
+        0
+      ],
+      "candidates_rejected": 0
+    },
+    "internal_pause_bridged": {
+      "frames": 230,
+      "tp": 100,
+      "fp": 20,
+      "fn": 0,
+      "tn": 110,
+      "segments_predicted": 1,
+      "segments_truth": 1,
+      "false_starts": 0,
+      "missed_segments": 0,
+      "onset_errors_ms": [
+        0
+      ],
+      "offset_errors_ms": [
+        0
+      ],
+      "candidates_rejected": 0
+    },
+    "long_pause_splits": {
+      "frames": 260,
+      "tp": 100,
+      "fp": 0,
+      "fn": 0,
+      "tn": 160,
+      "segments_predicted": 2,
+      "segments_truth": 2,
+      "false_starts": 0,
+      "missed_segments": 0,
+      "onset_errors_ms": [
+        0,
+        0
+      ],
+      "offset_errors_ms": [
+        0,
+        0
+      ],
+      "candidates_rejected": 0
+    },
+    "quiet_speech_-38db": {
+      "frames": 190,
+      "tp": 80,
+      "fp": 0,
+      "fn": 0,
+      "tn": 110,
+      "segments_predicted": 1,
+      "segments_truth": 1,
+      "false_starts": 0,
+      "missed_segments": 0,
+      "onset_errors_ms": [
+        0
+      ],
+      "offset_errors_ms": [
+        0
+      ],
+      "candidates_rejected": 0
+    },
+    "short_blip_and_noise_burst": {
+      "frames": 313,
+      "tp": 70,
+      "fp": 0,
+      "fn": 3,
+      "tn": 240,
+      "segments_predicted": 1,
+      "segments_truth": 2,
+      "false_starts": 0,
+      "missed_segments": 1,
+      "onset_errors_ms": [
+        0
+      ],
+      "offset_errors_ms": [
+        0
+      ],
+      "candidates_rejected": 1
+    },
+    "long_speech_max_split": {
+      "frames": 810,
+      "tp": 700,
+      "fp": 0,
+      "fn": 0,
+      "tn": 110,
+      "segments_predicted": 3,
+      "segments_truth": 1,
+      "false_starts": 0,
+      "missed_segments": 0,
+      "onset_errors_ms": [
+        0
+      ],
+      "offset_errors_ms": [
+        0
+      ],
+      "candidates_rejected": 0
+    },
+    "speech_at_stream_start_loud": {
+      "frames": 140,
+      "tp": 80,
+      "fp": 0,
+      "fn": 0,
+      "tn": 60,
+      "segments_predicted": 1,
+      "segments_truth": 1,
+      "false_starts": 0,
+      "missed_segments": 0,
+      "onset_errors_ms": [
+        0
+      ],
+      "offset_errors_ms": [
+        0
+      ],
+      "candidates_rejected": 0
+    },
+    "soft_onset_ramp": {
+      "frames": 210,
+      "tp": 97,
+      "fp": 0,
+      "fn": 3,
+      "tn": 110,
+      "segments_predicted": 1,
+      "segments_truth": 1,
+      "false_starts": 0,
+      "missed_segments": 0,
+      "onset_errors_ms": [
+        30
+      ],
+      "offset_errors_ms": [
+        0
+      ],
+      "candidates_rejected": 0
+    },
+    "fricative_tail": {
+      "frames": 185,
+      "tp": 75,
+      "fp": 0,
+      "fn": 0,
+      "tn": 110,
+      "segments_predicted": 1,
+      "segments_truth": 1,
+      "false_starts": 0,
+      "missed_segments": 0,
+      "onset_errors_ms": [
+        0
+      ],
+      "offset_errors_ms": [
+        0
+      ],
+      "candidates_rejected": 0
+    },
+    "flavour_b_harmonics": {
+      "frames": 210,
+      "tp": 100,
+      "fp": 0,
+      "fn": 0,
+      "tn": 110,
+      "segments_predicted": 1,
+      "segments_truth": 1,
+      "false_starts": 0,
+      "missed_segments": 0,
+      "onset_errors_ms": [
+        0
+      ],
+      "offset_errors_ms": [
+        0
+      ],
+      "candidates_rejected": 0
+    }
+  },
+  "probes": {
+    "fricative_only_-18db": {
+      "frames": 190,
+      "tp": 0,
+      "fp": 0,
+      "fn": 80,
+      "tn": 110,
+      "segments_predicted": 0,
+      "segments_truth": 1,
+      "false_starts": 0,
+      "missed_segments": 1,
+      "onset_errors_ms": [],
+      "offset_errors_ms": []
+    },
+    "very_quiet_speech_-55db": {
+      "frames": 190,
+      "tp": 0,
+      "fp": 0,
+      "fn": 80,
+      "tn": 110,
+      "segments_predicted": 0,
+      "segments_truth": 1,
+      "false_starts": 0,
+      "missed_segments": 1,
+      "onset_errors_ms": [],
+      "offset_errors_ms": []
+    },
+    "quiet_speech_at_stream_start_-38db": {
+      "frames": 140,
+      "tp": 80,
+      "fp": 0,
+      "fn": 0,
+      "tn": 60,
+      "segments_predicted": 1,
+      "segments_truth": 1,
+      "false_starts": 0,
+      "missed_segments": 0,
+      "onset_errors_ms": [
+        0
+      ],
+      "offset_errors_ms": [
+        0
+      ]
+    },
+    "speech_at_stream_start_-45db": {
+      "frames": 140,
+      "tp": 0,
+      "fp": 0,
+      "fn": 80,
+      "tn": 60,
+      "segments_predicted": 0,
+      "segments_truth": 1,
+      "false_starts": 0,
+      "missed_segments": 1,
+      "onset_errors_ms": [],
+      "offset_errors_ms": []
+    },
+    "tonal_hum_-30db_no_speech": {
+      "frames": 260,
+      "tp": 0,
+      "fp": 150,
+      "fn": 0,
+      "tn": 110,
+      "segments_predicted": 1,
+      "segments_truth": 0,
+      "false_starts": 1,
+      "missed_segments": 0,
+      "onset_errors_ms": [],
+      "offset_errors_ms": []
+    },
+    "speech_barely_above_noise": {
+      "frames": 260,
+      "tp": 0,
+      "fp": 0,
+      "fn": 100,
+      "tn": 160,
+      "segments_predicted": 0,
+      "segments_truth": 1,
+      "false_starts": 0,
+      "missed_segments": 1,
+      "onset_errors_ms": [],
+      "offset_errors_ms": []
+    }
+  },
+  "main_totals": {
+    "frames": 3278,
+    "tp": 1742,
+    "fp": 20,
+    "fn": 6,
+    "tn": 1510,
+    "false_starts": 0,
+    "missed_segments": 1,
+    "segments_predicted": 16,
+    "segments_truth": 15,
+    "frame_accuracy": 0.9921,
+    "speech_frame_recall": 0.9966,
+    "speech_frame_precision": 0.9886,
+    "onset_error_ms_mean": 2.1,
+    "onset_error_ms_max": 30,
+    "offset_error_ms_mean": 0,
+    "offset_error_ms_max": 0,
+    "matched_truth_segments": 14
+  },
+  "language_mechanism_check": {
+    "flavour_a_segments": [
+      [
+        50,
+        150
+      ],
+      [
+        210,
+        290
+      ]
+    ],
+    "flavour_b_segments": [
+      [
+        50,
+        150
+      ],
+      [
+        210,
+        290
+      ]
+    ],
+    "identical_segmentation": true,
+    "claim_scope": "mechanism only (energy+ZCR, no language input); not evidence about real Arabic or any real speech"
+  },
+  "runtime": {
+    "frames_per_trial": 100000,
+    "push_frame_us_per_frame_median_of_3": 42.34,
+    "push_feature_us_per_frame_median_of_3": 3.99,
+    "realtime_factor_push_frame": 236,
+    "note": "generation excluded; CPython on this VM; 10 ms frame budget"
+  },
+  "state_size_bytes_approx": 336,
+  "confirmation_latency_ms": 100,
+  "close_latency_ms": 300
+}

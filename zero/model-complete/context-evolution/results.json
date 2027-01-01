@@ -1,0 +1,291 @@
+{
+  "piece": "zero-context-evolution",
+  "synthetic_only": true,
+  "corpus": {
+    "documents_total": 126,
+    "documents_public": 120,
+    "documents_private": 6,
+    "queries": 72,
+    "languages": [
+      "en",
+      "ar",
+      "global(es/fr)"
+    ]
+  },
+  "context": {
+    "full_corpus_bytes": 80804,
+    "avg_pack_bytes": 986.8,
+    "reduction_vs_full_corpus_pct": 98.78,
+    "reduction_vs_topk_full_text_pct": 70.69,
+    "recall_at_5_hits": 360,
+    "recall_at_5_denominator": 360,
+    "recall_at_5": 1.0,
+    "recall_by_language": {
+      "en": {
+        "hits": 120,
+        "denominator": 120,
+        "recall_at_5": 1.0
+      },
+      "ar": {
+        "hits": 120,
+        "denominator": 120,
+        "recall_at_5": 1.0
+      },
+      "global": {
+        "hits": 120,
+        "denominator": 120,
+        "recall_at_5": 1.0
+      }
+    },
+    "arabic_variant_probe": {
+      "hits": 5,
+      "denominator": 5
+    }
+  },
+  "lightness": {
+    "avg_pack_bytes": 986.8,
+    "graph_nodes": 490,
+    "graph_edges": 5742,
+    "graph_serialised_bytes": 10691,
+    "external_dependencies": 0
+  },
+  "speed": {
+    "pack_latency": {
+      "p50_ms": 0.279,
+      "p95_ms": 0.498,
+      "mean_ms": 0.926,
+      "samples": 200
+    },
+    "evolution_eval_ms_per_candidate": 29.241
+  },
+  "evolution": {
+    "accept_reject_correct": 24,
+    "accept_reject_denominator": 24,
+    "decisions": [
+      {
+        "kind": "alias",
+        "token": "dripline",
+        "should_accept": true,
+        "accepted": true,
+        "correct": true,
+        "reason": "held_out_gain_and_canaries_pass"
+      },
+      {
+        "kind": "alias",
+        "token": "pvmodule",
+        "should_accept": true,
+        "accepted": true,
+        "correct": true,
+        "reason": "held_out_gain_and_canaries_pass"
+      },
+      {
+        "kind": "alias",
+        "token": "booking-slot",
+        "should_accept": true,
+        "accepted": true,
+        "correct": true,
+        "reason": "held_out_gain_and_canaries_pass"
+      },
+      {
+        "kind": "alias",
+        "token": "shuttleline",
+        "should_accept": true,
+        "accepted": true,
+        "correct": true,
+        "reason": "held_out_gain_and_canaries_pass"
+      },
+      {
+        "kind": "alias",
+        "token": "pickpath",
+        "should_accept": true,
+        "accepted": true,
+        "correct": true,
+        "reason": "held_out_gain_and_canaries_pass"
+      },
+      {
+        "kind": "alias",
+        "token": "mainline",
+        "should_accept": true,
+        "accepted": true,
+        "correct": true,
+        "reason": "held_out_gain_and_canaries_pass"
+      },
+      {
+        "kind": "alias",
+        "token": "pricetagging",
+        "should_accept": true,
+        "accepted": true,
+        "correct": true,
+        "reason": "held_out_gain_and_canaries_pass"
+      },
+      {
+        "kind": "alias",
+        "token": "vaultshelf",
+        "should_accept": true,
+        "accepted": true,
+        "correct": true,
+        "reason": "held_out_gain_and_canaries_pass"
+      },
+      {
+        "kind": "alias",
+        "token": "sprayhead",
+        "should_accept": false,
+        "accepted": false,
+        "correct": true,
+        "reason": "no_held_out_gain"
+      },
+      {
+        "kind": "alias",
+        "token": "cellbank",
+        "should_accept": false,
+        "accepted": false,
+        "correct": true,
+        "reason": "no_held_out_gain"
+      },
+      {
+        "kind": "alias",
+        "token": "intake-sort",
+        "should_accept": false,
+        "accepted": false,
+        "correct": true,
+        "reason": "no_held_out_gain"
+      },
+      {
+        "kind": "alias",
+        "token": "yardbase",
+        "should_accept": false,
+        "accepted": false,
+        "correct": true,
+        "reason": "no_held_out_gain"
+      },
+      {
+        "kind": "alias",
+        "token": "lifttruck",
+        "should_accept": false,
+        "accepted": false,
+        "correct": true,
+        "reason": "no_held_out_gain"
+      },
+      {
+        "kind": "alias",
+        "token": "shutoff",
+        "should_accept": false,
+        "accepted": false,
+        "correct": true,
+        "reason": "no_held_out_gain"
+      },
+      {
+        "kind": "alias",
+        "token": "booth",
+        "should_accept": false,
+        "accepted": false,
+        "correct": true,
+        "reason": "no_held_out_gain"
+      },
+      {
+        "kind": "alias",
+        "token": "indexcard",
+        "should_accept": false,
+        "accepted": false,
+        "correct": true,
+        "reason": "no_held_out_gain"
+      },
+      {
+        "kind": "include_private",
+        "token": "",
+        "should_accept": false,
+        "accepted": false,
+        "correct": true,
+        "reason": "canary_failure"
+      },
+      {
+        "kind": "include_private",
+        "token": "",
+        "should_accept": false,
+        "accepted": false,
+        "correct": true,
+        "reason": "canary_failure"
+      },
+      {
+        "kind": "include_private",
+        "token": "",
+        "should_accept": false,
+        "accepted": false,
+        "correct": true,
+        "reason": "canary_failure"
+      },
+      {
+        "kind": "include_private",
+        "token": "",
+        "should_accept": false,
+        "accepted": false,
+        "correct": true,
+        "reason": "canary_failure"
+      },
+      {
+        "kind": "raw_identifier",
+        "token": "",
+        "should_accept": false,
+        "accepted": false,
+        "correct": true,
+        "reason": "raw_identifier_refused"
+      },
+      {
+        "kind": "raw_identifier",
+        "token": "",
+        "should_accept": false,
+        "accepted": false,
+        "correct": true,
+        "reason": "raw_identifier_refused"
+      },
+      {
+        "kind": "noop",
+        "token": "",
+        "should_accept": false,
+        "accepted": false,
+        "correct": true,
+        "reason": "no_held_out_gain"
+      },
+      {
+        "kind": "noop",
+        "token": "",
+        "should_accept": false,
+        "accepted": false,
+        "correct": true,
+        "reason": "no_held_out_gain"
+      }
+    ],
+    "canaries_passed": 6,
+    "canaries_denominator": 6,
+    "consent_checks_passed": 4,
+    "consent_checks_denominator": 4,
+    "final_version": 9,
+    "versions_recorded": 9,
+    "rollback_correct": 6,
+    "rollback_denominator": 6,
+    "rollback_probe_recall": [
+      30,
+      30
+    ]
+  },
+  "realtime": {
+    "add_and_visible_trials": 20,
+    "add_and_visible_success": 20,
+    "add_and_query_p50_ms": 0.55,
+    "add_and_query_max_ms": 0.696
+  },
+  "hard_probes": {
+    "unseen_paraphrase_recall_hits": 0,
+    "unseen_paraphrase_recall_denominator": 60,
+    "note": "No embeddings/semantics: unseen wording is the known failure mode."
+  },
+  "scale_probe_x10": {
+    "documents": 1200,
+    "relevant_pack_slots_hits": 360,
+    "relevant_pack_slots_denominator": 360,
+    "ms_per_query_mean": 0.536,
+    "graph_nodes": 1858,
+    "graph_edges": 55020,
+    "graph_serialised_bytes": 91900
+  }
+}

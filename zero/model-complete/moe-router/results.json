@@ -1,0 +1,230 @@
+{
+ "skill": "zero_moe_router_budget",
+ "date": "2026-12-29",
+ "basis": "SYNTHETIC task streams (seeded) + SYNTHETIC size/energy table; routing ms and counts MEASURED locally; MB figures are arithmetic on the synthetic table, not measured model sizes",
+ "specialists": [
+  "code",
+  "creative",
+  "data",
+  "game",
+  "media",
+  "phone",
+  "research",
+  "security"
+ ],
+ "scenarios": [
+  {
+   "scenario": "mixed_iphone11",
+   "device": "iphone11_4gb",
+   "tasks": 3000,
+   "state": {
+    "battery_pct": 80
+   },
+   "routing_ms_measured": {
+    "mean": 0.0153,
+    "p50": 0.014,
+    "p95": 0.0226,
+    "max": 0.4589
+   },
+   "peak_resident_mb_synthetic_table": 1280,
+   "load_all_mb_synthetic_table": 4480,
+   "peak_vs_load_all_pct": 28.6,
+   "served_pct": {
+    "0_specialists": 22.6,
+    "1_specialists": 74.1,
+    "2_specialists": 3.3
+   },
+   "cache_hit_rate_selected": 0.5888,
+   "selected_total": 2422,
+   "cache_hits": 1426,
+   "loads": 1017,
+   "evictions": 1016,
+   "prefetches": 21,
+   "prefetch_used": 16,
+   "degraded_tasks_pct": 21.2
+  },
+  {
+   "scenario": "mixed_modern_phone",
+   "device": "modern_phone",
+   "tasks": 3000,
+   "state": {
+    "battery_pct": 80
+   },
+   "routing_ms_measured": {
+    "mean": 0.0165,
+    "p50": 0.0136,
+    "p95": 0.0245,
+    "max": 1.4771
+   },
+   "peak_resident_mb_synthetic_table": 2560,
+   "load_all_mb_synthetic_table": 4480,
+   "peak_vs_load_all_pct": 57.1,
+   "served_pct": {
+    "0_specialists": 17.3,
+    "1_specialists": 74.4,
+    "2_specialists": 8.3
+   },
+   "cache_hit_rate_selected": 0.7424,
+   "selected_total": 2729,
+   "cache_hits": 2026,
+   "loads": 711,
+   "evictions": 708,
+   "prefetches": 8,
+   "prefetch_used": 8,
+   "degraded_tasks_pct": 12.2
+  },
+  {
+   "scenario": "mixed_laptop",
+   "device": "laptop",
+   "tasks": 3000,
+   "state": {
+    "battery_pct": 80,
+    "charging": true
+   },
+   "routing_ms_measured": {
+    "mean": 0.0142,
+    "p50": 0.0127,
+    "p95": 0.0209,
+    "max": 0.1333
+   },
+   "peak_resident_mb_synthetic_table": 3072,
+   "load_all_mb_synthetic_table": 4480,
+   "peak_vs_load_all_pct": 68.6,
+   "served_pct": {
+    "0_specialists": 17.1,
+    "1_specialists": 74.6,
+    "2_specialists": 8.3
+   },
+   "cache_hit_rate_selected": 0.7545,
+   "selected_total": 2737,
+   "cache_hits": 2065,
+   "loads": 672,
+   "evictions": 668,
+   "prefetches": 0,
+   "prefetch_used": 0,
+   "degraded_tasks_pct": 12.0
+  },
+  {
+   "scenario": "low_battery_iphone11",
+   "device": "iphone11_4gb",
+   "tasks": 3000,
+   "state": {
+    "battery_pct": 18
+   },
+   "routing_ms_measured": {
+    "mean": 0.0136,
+    "p50": 0.0126,
+    "p95": 0.0193,
+    "max": 0.1265
+   },
+   "peak_resident_mb_synthetic_table": 1280,
+   "load_all_mb_synthetic_table": 4480,
+   "peak_vs_load_all_pct": 28.6,
+   "served_pct": {
+    "0_specialists": 26.1,
+    "1_specialists": 73.9,
+    "2_specialists": 0.0
+   },
+   "cache_hit_rate_selected": 0.6128,
+   "selected_total": 2216,
+   "cache_hits": 1358,
+   "loads": 858,
+   "evictions": 856,
+   "prefetches": 0,
+   "prefetch_used": 0,
+   "degraded_tasks_pct": 21.6
+  },
+  {
+   "scenario": "battery_critical_iphone11",
+   "device": "iphone11_4gb",
+   "tasks": 3000,
+   "state": {
+    "battery_pct": 8
+   },
+   "routing_ms_measured": {
+    "mean": 0.0105,
+    "p50": 0.0097,
+    "p95": 0.0125,
+    "max": 0.1346
+   },
+   "peak_resident_mb_synthetic_table": 256,
+   "load_all_mb_synthetic_table": 4480,
+   "peak_vs_load_all_pct": 5.7,
+   "served_pct": {
+    "0_specialists": 100.0,
+    "1_specialists": 0.0,
+    "2_specialists": 0.0
+   },
+   "cache_hit_rate_selected": null,
+   "selected_total": 0,
+   "cache_hits": 0,
+   "loads": 0,
+   "evictions": 0,
+   "prefetches": 0,
+   "prefetch_used": 0,
+   "degraded_tasks_pct": 86.6
+  },
+  {
+   "scenario": "thermal_serious_iphone11",
+   "device": "iphone11_4gb",
+   "tasks": 3000,
+   "state": {
+    "battery_pct": 80,
+    "thermal": "serious"
+   },
+   "routing_ms_measured": {
+    "mean": 0.0145,
+    "p50": 0.0129,
+    "p95": 0.0212,
+    "max": 0.4373
+   },
+   "peak_resident_mb_synthetic_table": 1280,
+   "load_all_mb_synthetic_table": 4480,
+   "peak_vs_load_all_pct": 28.6,
+   "served_pct": {
+    "0_specialists": 24.0,
+    "1_specialists": 76.0,
+    "2_specialists": 0.0
+   },
+   "cache_hit_rate_selected": 0.6006,
+   "selected_total": 2281,
+   "cache_hits": 1370,
+   "loads": 911,
+   "evictions": 909,
+   "prefetches": 0,
+   "prefetch_used": 0,
+   "degraded_tasks_pct": 23.5
+  },
+  {
+   "scenario": "thermal_critical_iphone11",
+   "device": "iphone11_4gb",
+   "tasks": 3000,
+   "state": {
+    "battery_pct": 80,
+    "thermal": "critical"
+   },
+   "routing_ms_measured": {
+    "mean": 0.0107,
+    "p50": 0.0096,
+    "p95": 0.0115,
+    "max": 0.5056
+   },
+   "peak_resident_mb_synthetic_table": 256,
+   "load_all_mb_synthetic_table": 4480,
+   "peak_vs_load_all_pct": 5.7,
+   "served_pct": {
+    "0_specialists": 100.0,
+    "1_specialists": 0.0,
+    "2_specialists": 0.0
+   },
+   "cache_hit_rate_selected": null,
+   "selected_total": 0,
+   "cache_hits": 0,
+   "loads": 0,
+   "evictions": 0,
+   "prefetches": 0,
+   "prefetch_used": 0,
+   "degraded_tasks_pct": 89.9
+  }
+ ]
+}

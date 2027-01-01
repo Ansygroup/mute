@@ -1,0 +1,67 @@
+{
+  "cases": 12,
+  "passed": 12,
+  "ms_per_gate": 0.0059,
+  "detail": [
+    {
+      "name": "good plan passes",
+      "got": true,
+      "want": true
+    },
+    {
+      "name": "no red blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "impl before red blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "no assertion blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "undefined term flagged",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "defined term passes",
+      "got": true,
+      "want": true
+    },
+    {
+      "name": "out of scope blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "secret path blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "path escape blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "too many files blocked",
+      "got": false,
+      "want": false
+    },
+    {
+      "name": "in scope passes",
+      "got": true,
+      "want": true
+    },
+    {
+      "name": "empty behaviour blocked",
+      "got": false,
+      "want": false
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "mute_ar2_fixed": {
+    "wall_s": 7.255,
+    "outcome": "answered",
+    "route": "cheap",
+    "lane": "local",
+    "cache_hit": false,
+    "instant_route": "simple_local",
+    "reply": "1. الأول: تعيين المهمة الأولى (الخيار الأكبر)\n2. الثاني: التخطيط للمهمة الثانية (من الصعب الوصول إليها الآن)\n3. الثالث: البدء في المهمة الأخيرة، من الصعب الحصول عليها الآن"
+  },
+  "direct_en_fixed": {
+    "ttft_s": 0.775,
+    "wall_s": 4.697,
+    "prompt_tokens": 17,
+    "prompt_tok_s": 22.08,
+    "gen_tokens": 46,
+    "gen_tok_s": 11.73,
+    "reply": "RAM (Random Access Memory) stores data temporarily while a computer performs operations such as reading from disk or writing to memory, whereas storage can hold larger amounts of information that are permanent like files on hard drives or databases in servers."
+  },
+  "mute_rss_kib": {
+    "VmHWM": 4824,
+    "VmRSS": 4824
+  },
+  "llama_rss_kib": {
+    "VmHWM": 617324,
+    "VmRSS": 524608
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "label": "synthetic payloads, interleaved A/B, one persistent loopback connection, local CPython on this machine -- not phone/Windows numbers; client JSON serialisation included in both arms",
+  "python": "3.12.3",
+  "scenarios": {
+    "text_plus_frame_192x384": {
+      "before_decide_ack_arrival": {
+        "n": 300,
+        "p50_ms": 3.351,
+        "p95_ms": 4.06,
+        "mean_ms": 3.43
+      },
+      "before_decide_full": {
+        "n": 300,
+        "p50_ms": 3.351,
+        "p95_ms": 4.06,
+        "mean_ms": 3.43
+      },
+      "after_stream_ack_arrival": {
+        "n": 300,
+        "p50_ms": 2.982,
+        "p95_ms": 3.662,
+        "mean_ms": 2.707
+      },
+      "after_stream_full": {
+        "n": 300,
+        "p50_ms": 3.494,
+        "p95_ms": 4.238,
+        "mean_ms": 3.606
+      },
+      "ack_p50_speedup": 1.12
+    },
+    "text_only": {
+      "before_decide_ack_arrival": {
+        "n": 300,
+        "p50_ms": 1.183,
+        "p95_ms": 1.887,
+        "mean_ms": 1.3
+      },
+      "before_decide_full": {
+        "n": 300,
+        "p50_ms": 1.183,
+        "p95_ms": 1.887,
+        "mean_ms": 1.3
+      },
+      "after_stream_ack_arrival": {
+        "n": 300,
+        "p50_ms": 0.93,
+        "p95_ms": 1.559,
+        "mean_ms": 1.002
+      },
+      "after_stream_full": {
+        "n": 300,
+        "p50_ms": 1.304,
+        "p95_ms": 2.115,
+        "mean_ms": 1.428
+      },
+      "ack_p50_speedup": 1.27
+    }
+  }
+}

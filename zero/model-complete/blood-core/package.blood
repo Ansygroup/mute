@@ -1,0 +1,5 @@
+Package {
+    name: "zeroblood"
+    version: "0.1.0"
+    entry: "zeroblood.main"
+}

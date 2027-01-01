@@ -1,0 +1,5 @@
+Package {
+    name: "zerobloodliveav"
+    version: "0.1.0"
+    entry: "zerobloodliveav.main"
+}
