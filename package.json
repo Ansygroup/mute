@@ -51,7 +51,8 @@
     "measure:attachment": "tsx scripts/attachment-read-measure.ts",
     "measure:first-reply": "tsx scripts/first-reply-probe.mts --runs 3",
     "measure:parts": "tsx scripts/parts-bench.ts",
-    "test:shell": "bash scripts/test-parallel.sh"
+    "test:shell": "bash scripts/test-parallel.sh",
+    "check:old-design": "node scripts/check-old-design.mjs"
   },
   "dependencies": {
     "@audio/decode-mp3": "1.3.1",

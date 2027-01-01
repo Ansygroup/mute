@@ -2552,7 +2552,7 @@ export function Chat({
             onOpenSettings={() => onOpenSettings?.('General')}
           />
           <BrowserPanel open={browserOpen} onClose={() => setBrowserOpen(false)} />
-          
+
           <WorkspaceDesktop
             open
             onClose={() => {}}

@@ -137,6 +137,11 @@ jobs:
           GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           GITHUB_EVENT_BEFORE: ${{ github.event.before }}
       - run: pnpm run check:apps
+      # The previous design does not come back. Every hairline, outlined pill and warm value
+      # that exists today is in scripts/old-design-baseline.json, so sweeping shortens the list
+      # and nothing lengthens it. A new one fails here with its file and line, and the count it
+      # ratchets down is docs/old-design-inventory.md.
+      - run: pnpm run check:old-design
       # The bridge's address check needs npx and the craft-anything CLI. A runner without the CLI
       # Says so in the log, so the check is never silently absent from CI.
       - name: craft bridge address
