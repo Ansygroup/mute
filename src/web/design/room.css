@@ -953,11 +953,16 @@ html[data-surface='room'] #root {
 
 /* The first-run window builds its own stylesheet, which does not carry the
    app's button variants: its primary action came out as the platform's grey
-   button. On the room the primary action is the amber, everywhere. */
+   button. On the room the primary action is the navy, everywhere.
+
+   Navy is also the chrome, so the button cannot be found by its hue alone. It
+   is found by its edge instead: a filled navy, white type, and a hairline of a
+   lighter navy that separates it from a ground the same family. The fill alone
+   on this ground reads as a hole. */
 html[data-surface='room'] .button-primary {
-  background: var(--accent);
-  color: #17110a;
-  border: 0;
+  background: #1b2a5e;
+  color: #ffffff;
+  border: 1px solid #35508f;
   /* The utility that would round and size it is generated from the app's
      stylesheet, which this window does not carry. */
   border-radius: 999px;
@@ -965,10 +970,12 @@ html[data-surface='room'] .button-primary {
   font-weight: 500;
 }
 html[data-surface='room'] .button-primary:is(:hover, :focus-visible) {
-  background: var(--link);
+  background: #22346f;
+  border-color: #4060a8;
 }
 html[data-surface='room'] .button-primary:active {
-  background: #f0a24a;
+  background: #141f47;
+  border-color: #2a4070;
 }
 /* That window also draws a 1px border round the whole body. On the room the
    ground is the surface, so the window edge is not a drawn line. */

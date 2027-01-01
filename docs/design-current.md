@@ -26,11 +26,14 @@ own comment and its values disagree, the disagreement is written down rather tha
 Two rules decide every coloured control in the app. Both cost several corrections to settle, so they
 are written here as rules rather than as tokens:
 
-- **The amber is the primary, and the violet is chrome. A button never takes the violet.** Amber
-  (`--warning: #ffb055`, `room.css:497`) is the action that wants a person: the primary on the room,
-  the needs-you state, the thing to press. Violet (`--accent` and `--primary`, `#7c5cff`,
-  `room.css:472-478`) is chrome: the accent on a control, the ring, the selection, the link. A
-  primary button painted violet is the mistake that rule exists to prevent.
+- **The primary action is navy, and the violet is chrome. A button never takes the violet.** Navy
+  (`#1b2a5e`, filled with white type) is the primary on the room, the thing to press. Violet
+  (`--accent` and `--primary`, `#7c5cff`, `room.css:472-478`) is chrome: the accent on a control, the
+  ring, the selection, the link. A primary button painted violet is the mistake that rule exists to
+  prevent. Because navy is also the chrome, the button is not found by its hue: it is found by its
+  edge, a hairline of lighter navy (`#35508f`) round the fill, and by its weight. A navy fill with no
+  edge on this ground reads as a hole rather than a button. Amber (`--warning: #ffb055`) is not the
+  primary; it is the needs-you state and nothing else.
 - **A green action is the affirmative, and only the affirmative.** Green (`--success: #8fe3b0`,
   `room.css:498`) means done, confirmed, succeeded. It is not decoration, not a highlight, and never
   a second primary: if a control is green and pressing it does not affirm something, the green is
