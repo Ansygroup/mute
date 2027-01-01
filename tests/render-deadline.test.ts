@@ -27,7 +27,8 @@ test('a window whose page is being served is not called late, however long the s
   // old grace had already started and expired 30 s later - while the thread that serves the page was
   // inside a 10.8 s native call. The page was not late; the app was not running.
   const openedAt = 0;
-  const listeningAt = -1_500; // the service answered before the window existed
+  // The service answered before the window existed.
+  const listeningAt = -1_500;
   const verdict = renderVerdict({
     listened: true,
     listeningAt,
