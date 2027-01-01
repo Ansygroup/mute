@@ -192,3 +192,83 @@ html[data-surface='room'] .vault-page .vault-detail-column :is(button, a)[data-v
 html[data-surface='room'] .vault-page .vault-detail-column button {
   border-radius: calc(var(--mute-radius) - 14px);
 }
+
+/* The item pane's controls are the window's controls: one shape, one height, the same border and the
+   same step between them. The destructive one keeps the colour that means "this removes something",
+   and it is a word on the card rather than a slab. */
+html[data-surface='room'] .vault-page .vault-detail-column :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--mute-text);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: none;
+}
+html[data-surface='room'] .vault-page .vault-detail-column :is(button, a):hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+html[data-surface='room'] .vault-page .vault-detail-column .vault-delete,
+html[data-surface='room'] .vault-page .vault-detail-column .vault-confirm {
+  min-height: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--mute-failed);
+  font-size: 12px;
+}
+html[data-surface='room'] .vault-page .vault-detail-column .vault-delete:hover,
+html[data-surface='room'] .vault-page .vault-detail-column .vault-confirm:hover {
+  background: none;
+  color: #ff7b76;
+}
+html[data-surface='room'] .vault-page .vault-detail-column .vault-hero {
+  gap: var(--mute-gap);
+  padding-bottom: var(--mute-gap);
+  border-bottom: 1px solid var(--mute-line);
+}
+html[data-surface='room'] .vault-page .vault-detail-column .vault-inset {
+  padding-top: var(--mute-gap);
+}
+
+/* The retry under a failure note is a control beside the note, not a bar across the card: a button
+   that fills the width reads as the thing the screen is asking for, and here the screen is asking
+   for nothing but a second try at a read that failed. */
+html[data-surface='room'] .vault-page .vault-detail-column .vault-inset-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+html[data-surface='room'] .vault-page .vault-detail-column .vault-inset-note > button,
+html[data-surface='room'] .vault-page .vault-detail-column .vault-inset-note > a {
+  width: auto;
+  align-self: flex-start;
+}
+
+/* A failure says what happened, in words, beside the thing it is about. It is not a field: no
+   border, no fill, nothing to type into. */
+html[data-surface='room'] .vault-page .vault-detail-column .vault-inset-note .notice {
+  margin: 0;
+  padding: 0 0 0 12px;
+  border: 0;
+  border-left: 2px solid var(--mute-failed);
+  border-radius: 0;
+  background: none;
+  color: var(--mute-text-secondary);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+/* While the Vault is empty the three tiles are the way in: a second door in the header would say the
+   same thing again without saying what kind of thing you are adding. */
+html[data-surface='room'] .vault-page:has(.vault-start) .secondary-heading-actions {
+  display: none;
+}
