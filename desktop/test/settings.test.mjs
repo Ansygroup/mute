@@ -61,6 +61,36 @@ import appPages from '../../src/shared/app-pages.json' with { type: 'json' };
 import posthogHost from '../../src/shared/posthog-host.json' with { type: 'json' };
 import { environmentSecrets } from '../../src/shared/environment-secrets.mjs';
 import { createLiteralMasker } from '../../src/shared/literal-masks.mjs';
+import { watchEventLoop } from '../main/event-loop-watch.mjs';
+import {
+  pastWelcome,
+  shouldOpenChatWindow,
+  waitForFirstScreen,
+  welcomeTransferStep,
+} from '../main/startup-gate.mjs';
+import {
+  RENDER_TICK_MS,
+  rearmAfterBlock,
+  renderFailureMessage,
+  renderVerdict,
+  startupRecordLine,
+  tickCanJudge,
+} from '../main/render-deadline.mjs';
+// Filled from `main.mjs`'s own import statements, so a name added there cannot go missing here
+// without the check below naming it. The real module is used wherever it imports cleanly; the four
+// electron surface names are stubs, which is honest because no test in this file is about Tray,
+// nativeImage, net or systemPreferences themselves. `chromiumFetch` is stubbed for the same reason
+// rather than imported: its module imports `net` from electron at load, which a node test process
+// cannot resolve.
+import { STARTUP_LOG_CAP_BYTES, rotatedStartupLog } from '../main/startup-log.mjs';
+import { assistantNotificationPreview } from '../main/notifications.mjs';
+import { connectFlatpakPortal, flatpakUpdatesEnabled } from '../main/flatpak-update.mjs';
+import { trustedUpdateSource } from '../main/updates.mjs';
+import { createEngineLog } from '../main/engine-log.mjs';
+import { startRuntimeWakeMonitor } from '../main/lifecycle.mjs';
+import { access } from "node:fs/promises";
+import { appendFileSync, mkdirSync } from "node:fs";
+import { spawn } from "node:child_process";
 import {
   startupStatusFacts,
   startupEventFacts,
@@ -683,6 +713,14 @@ async function runningDesktop(
     }
     return appSessions.get(partition);
   };
+  // Electron's Tray, nativeImage, net and systemPreferences are not importable in a node test
+  // process - the electron package there is a path shim, not the API - and no test in this file is
+  // about those four. Everything else the sandbox supplies is the real module.
+  const inert = new Proxy(function () {}, {
+    get: () => inert,
+    apply: () => inert,
+    construct: () => ({}),
+  });
   const context = {
     readFileSync: (path) =>
       JSON.stringify(path.endsWith('posthog-host.json') ? posthogHost : appPages),
@@ -692,6 +730,40 @@ async function runningDesktop(
     createStartupFeedbackClient,
     environmentSecrets,
     createLiteralMasker,
+    watchEventLoop,
+    pastWelcome,
+    shouldOpenChatWindow,
+    waitForFirstScreen,
+    welcomeTransferStep,
+    RENDER_TICK_MS,
+    rearmAfterBlock,
+    renderFailureMessage,
+    renderVerdict,
+    startupRecordLine,
+    tickCanJudge,
+    Tray: inert,
+    nativeImage: inert,
+    net: inert,
+    systemPreferences: inert,
+    STARTUP_LOG_CAP_BYTES,
+    rotatedStartupLog,
+    assistantNotificationPreview,
+    chromiumFetch: inert,
+    clearInstalledWindowsUpdates,
+    connectFlatpakPortal,
+    createFlatpakUpdater,
+    flatpakUpdatesEnabled,
+    createDesktopUpdater,
+    createNoticeUpdater,
+    createUpdateSource,
+    startDesktopUpdateChecks,
+    trustedUpdateSource,
+    createEngineLog,
+    startRuntimeWakeMonitor,
+    access,
+    appendFileSync,
+    mkdirSync,
+    spawn,
     startupStatusFacts,
     startupEventFacts,
     startupErrorFacts,
@@ -1102,6 +1174,42 @@ async function runningDesktop(
   const loginItem = (await readFile(new URL('../main/login-item.mjs', import.meta.url), 'utf8'))
     .replace(/^import[\s\S]*?;\n/gm, '')
     .replaceAll('export function', 'function');
+  // The vm runs `main.mjs` with every `import` line stripped out, so each name it imported has to
+  // come from the context object above. That list was maintained by hand and it drifted: a name
+  // added to `main.mjs` broke nothing until some test reached the first line that used it, and then
+  // it took out a whole family of tests nobody was touching. So the names are read from `main.mjs`
+  // itself, and anything this harness cannot supply is named here, once, instead of surfacing as
+  // "<name> is not defined" inside whichever test happened to get there first.
+  {
+    const imported = [
+      ...(await readFile(new URL('../main/main.mjs', import.meta.url), 'utf8')).matchAll(
+        /^import\s+(?:([\w$]+)\s*,?\s*)?(?:\{([^}]*)\})?\s*from/gm,
+      ),
+    ].flatMap(([, named, braces]) => [
+      ...(named ? [named] : []),
+      ...(braces
+        ? braces
+            .split(',')
+            .map((part) => part.trim())
+            .filter(Boolean)
+            .map((part) => part.split(' as ').pop().trim())
+        : []),
+    ]);
+    // Two modules are pasted into the vm script itself rather than passed in the context, so
+    // their exports are supplied without appearing as keys.
+    const inlined = new Set(
+      [artifactHandlers, loginItem].flatMap((text) =>
+        [...text.matchAll(/^(?:export )?function ([\w$]+)/gm)].map(([, name]) => name),
+      ),
+    );
+    const unsupplied = [...new Set(imported)].filter(
+      (name) => !(name in context) && !inlined.has(name),
+    );
+    if (unsupplied.length)
+      throw new Error(
+        `the desktop vm sandbox supplies no value for: ${unsupplied.sort().join(', ')}`,
+      );
+  }
   await runInNewContext(
     `(async () => {
     ${artifactHandlers}
