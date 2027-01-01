@@ -434,7 +434,10 @@ async function blockSplits() {
     if (!window) continue;
     const gaps = [
       ...segment.matchAll(
-        /was blocked for [\d.]+s, so the window could not repaint or take a click\. phase=\S+ stage=\S+ runtime=\S+\. from=(\S+) to=(\S+)\./g,
+        // The line names what was measured and then what it means: the opening clause is the
+        // timer's lateness, and `shape` says whether the wall moved alone. Only the window is read
+        // here, because the split is what decides the rest.
+        /timer arrived [\d.]+s late\. phase=\S+ stage=\S+ runtime=\S+\. from=(\S+) to=(\S+)\./g,
       ),
     ].map((match) => ({ from: match[1], to: match[2] }));
     if (!gaps.length) continue;
