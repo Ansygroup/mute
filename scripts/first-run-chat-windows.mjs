@@ -846,10 +846,10 @@ try {
      * the first console error verbatim. Diagnostics only - nothing here changes what the walk waits
      * for, so it cannot turn a red green by accident.
      */
-    const setup = /** @type {string} */ (
-      await browser
-        .evaluate(
-          `(async () => {
+    /** @type {string} */
+    const setup = await browser
+      .evaluate(
+        `(async () => {
         const root = document.getElementById('root');
         // Not fetch: the app's own policy is default-src 'none' with no connect-src, so a fetch of
         // its script from inside the page is refused by design and this diagnostic used to report
@@ -876,11 +876,10 @@ try {
           text: (document.body.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 200),
         });
       })()`,
-        )
-        .catch((error) =>
-          JSON.stringify({ error: String(error && error.message ? error.message : error) }),
-        )
-    );
+      )
+      .catch((error) =>
+        JSON.stringify({ error: String(error && error.message ? error.message : error) }),
+      );
     const page = JSON.parse(setup);
     const firstError = (browser.met().console || []).find((line) =>
       /error|failed|refused/i.test(typeof line === 'string' ? line : String(JSON.stringify(line))),

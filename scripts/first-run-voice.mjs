@@ -415,7 +415,7 @@ try {
     return lastWalk;
   });
   /** @type {WalkResult} */
-  const walk = /** @type {WalkResult} */ (reach.value ?? lastWalk);
+  const walk = reach.value ?? lastWalk;
   const chatMs = walk.reached ? Date.now() - launchedAt : undefined;
   // The presses matter as much as the steps when this fails. A run that stopped on a screen with
   // no presses never found a control to press, which is the check's fault; one that pressed twenty
