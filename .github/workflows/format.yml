@@ -57,6 +57,13 @@ jobs:
           node-version: '24.22.3'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # A stylesheet import that no longer resolves fails here and nowhere else: a type check does not
+      # read a CSS import and neither does a lint, so `bun check` and `check:local` both went green
+      # while the app could not build at all. Only a build resolves the import graph. It runs in this
+      # job because `format` is a required context and runs on every pull request, including the ones
+      # `check`'s `fast` job skips.
+      - name: The web bundle builds
+        run: pnpm exec vite build
       - run: pnpm run format:check
         env:
           GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
