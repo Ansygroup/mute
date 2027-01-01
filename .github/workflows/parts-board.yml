@@ -118,8 +118,9 @@ jobs:
           FIRST_RUN_REQUIRE_ANSWER: '1'
           # And the key it was given has to be the road it takes. Run 53087433713 passed a real key,
           # the app reported llmReady from its own local model, every key screen was skipped, and the
-          # turn went to a local model that streamed reasoning and no content.
-          FIRST_RUN_REQUIRE_PROVIDER: '1'
+          # turn went to a local model that streamed reasoning and no content. The provider road is
+          # the walk's default now, so this job asks for nothing to get it: a job that means to test
+          # the local road sets FIRST_RUN_ALLOW_LOCAL_ROAD=1 instead.
           # Three separate sites, so the work has parts that do not need each other. A prompt with one
           # target gives the model nothing to split, and the frame this job exists to take would show
           # a single agent doing a single thing.

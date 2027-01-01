@@ -882,13 +882,25 @@ try {
    * `llmReady` is the app saying it can answer, and on a packaged install the app's own local model
    * says it first: run 53087433713 took that as "a provider is set up", skipped all seven key
    * screens, and ran a turn on a local model that streamed reasoning and no content. The workflow
-   * had passed a real key and none of it was used. A job that needs a provider therefore says so,
-   * and readiness from whatever is already configured does not stand in for a key.
+   * had passed a real key and none of it was used.
+   *
+   * The provider road is therefore the default and the local road is the opt-in. It used to be the
+   * other way round - `FIRST_RUN_REQUIRE_PROVIDER=1` had to be set for a job to walk the key screens
+   * - and the two workflows that decide whether a release is good, `release-verify` and
+   * `windows-drive-turn`, never set it. So the release gate could skip every key screen on the
+   * strength of a field that `src/shared/contracts.ts:288` documents as answering yes for a local
+   * road that has not given up, and still report a pass. A job that means to test the local road
+   * asks for it by name.
+   *
+   * **`llmReady` itself is the deeper wrong-yes and is not changed here:** it is true for
+   * `not-installed`, `waiting`, `downloading` and `starting` (`turnCanStart()` in
+   * `src/shared/model-hold.ts:87-96`), so it cannot tell "a model answered" from "a model might".
+   * Anything that reads it as the first is wrong, this harness included.
    */
-  const requireProvider = process.env.FIRST_RUN_REQUIRE_PROVIDER === '1';
-  if (configured && requireProvider) {
+  const allowLocalRoad = process.env.FIRST_RUN_ALLOW_LOCAL_ROAD === '1';
+  if (configured && !allowLocalRoad) {
     say(
-      'first run: the app reports llmReady, but this run asked for a provider road, so the key screens are walked rather than skipped',
+      'first run: the app reports llmReady, but this run did not ask for the local road, so the key screens are walked rather than skipped',
     );
     configured = false;
   }
@@ -925,8 +937,15 @@ try {
       }
     }
   }
-  const skipKeyScreens = configured && !requireProvider;
-  if (skipKeyScreens) say('first run: the app reports llmReady, so the key screens are skipped');
+  /*
+   * Skipping the key screens is the check not running, so it is never a note: it happens only when
+   * the job asked for the local road by name, and the line says that is what it asked for.
+   */
+  const skipKeyScreens = configured && allowLocalRoad;
+  if (skipKeyScreens)
+    say(
+      'first run: FIRST_RUN_ALLOW_LOCAL_ROAD=1 was asked for, so the key screens are skipped and the local road is what this run tests',
+    );
   const keyScreens = new Set([
     'the key screen opens Settings > Models',
     'Settings > Models offers a connection',
