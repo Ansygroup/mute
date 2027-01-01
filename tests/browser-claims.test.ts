@@ -9,6 +9,45 @@ const block = (text: string, x: number, y: number, w = 120, h = 18) => ({ text, 
 /* A pool that answers the three statements the store issues, so the test crosses the whole path -
    record a reading, read it back by tab, and pin against what comes back - instead of testing the
    arithmetic in isolation and staying green over a feature that cannot work. */
+/*
+ * The columns `browser_claim_snapshots` actually declares, and the reason this exists.
+ *
+ * This fake used to store an invented `created_at` on every row and then sort by whichever column
+ * the statement named, so a statement that ordered by a column the table does not have passed here
+ * and answered `column "created_at" does not exist` in production - `/api/browser/claims` then
+ * returned `{reading: null}` for every tab and the pins never rendered. The fake now refuses what
+ * Postgres refuses, and names the column it does not have.
+ */
+const declaredSnapshotColumns = [
+  'id',
+  'owner_id',
+  'browser_id',
+  'tab_id',
+  'url',
+  'page_width',
+  'page_height',
+  'scroll_x',
+  'scroll_y',
+  'taken_at',
+];
+function orderedBy(text: string): string {
+  const column = /ORDER BY (\w+)/.exec(text)?.[1];
+  if (!column) throw new Error(`no ORDER BY in: ${text.slice(0, 60)}`);
+  if (!declaredSnapshotColumns.includes(column))
+    throw new Error(`column "${column}" does not exist in browser_claim_snapshots`);
+  return column;
+}
+
+/** `ORDER BY <column> DESC, id DESC`, which is what both statements ask for. */
+function byColumnThenId(
+  a: Record<string, unknown>,
+  b: Record<string, unknown>,
+  column: string,
+): number {
+  const byColumn = String(b[column]).localeCompare(String(a[column]));
+  return byColumn !== 0 ? byColumn : String(b.id).localeCompare(String(a.id));
+}
+
 function fakePool() {
   const snapshots: Record<string, unknown>[] = [];
   const blocks: Record<string, unknown>[] = [];
@@ -19,7 +58,6 @@ function fakePool() {
       if (text.startsWith('INSERT INTO browser_claim_snapshots')) {
         const id = `snap-${++next}`;
         snapshots.push({
-          created_at: new Date(Date.UTC(2027, 0, 1, 0, 0, next)).toISOString(),
           id,
           owner_id: params[0],
           browser_id: params[1],
@@ -58,12 +96,10 @@ function fakePool() {
       }
       if (text.startsWith('DELETE FROM browser_claim_snapshots')) {
         const [owner, tabId, keep] = params as [string, string, number];
-        /* The fake honours the column the statement orders by, so a prune that sorts on the caller's
-           clock instead of the row's own insertion fails the case below rather than passing it. */
-        const column = text.includes('ORDER BY taken_at') ? 'taken_at' : 'created_at';
+        const column = orderedBy(text);
         const mine = snapshots
           .filter((row) => row.owner_id === owner && row.tab_id === tabId)
-          .sort((a, b) => String(b[column]).localeCompare(String(a[column])));
+          .sort((a, b) => byColumnThenId(a, b, column));
         const doomed = new Set(mine.slice(keep).map((row) => row.id));
         for (let index = snapshots.length - 1; index >= 0; index -= 1)
           if (doomed.has(snapshots[index]!.id)) snapshots.splice(index, 1);
@@ -71,10 +107,10 @@ function fakePool() {
       }
       if (text.startsWith('SELECT id,url,page_width')) {
         const [owner, tabId] = params as [string, string];
-        const column = text.includes('ORDER BY taken_at') ? 'taken_at' : 'created_at';
+        const column = orderedBy(text);
         const found = snapshots
           .filter((row) => row.owner_id === owner && row.tab_id === tabId)
-          .sort((a, b) => String(b[column]).localeCompare(String(a[column])));
+          .sort((a, b) => byColumnThenId(a, b, column));
         return { rows: found.slice(0, 1) };
       }
       if (text.startsWith('SELECT text,x,y,w,h')) {
@@ -209,14 +245,21 @@ test('the newest twenty readings of a tab are kept, the rest are pruned', async 
   }
   const kept = fake.snapshots.filter((row) => row.tab_id === 'tab-a');
   assert.equal(kept.length, 20, 'the store did not keep exactly twenty readings');
+  /*
+   * `taken_at` is the only clock this table has, so a reading stamped an hour early is the oldest
+   * reading - it is what the prune drops, and `latest()` answers the newest `taken_at`, not the
+   * last insert. The version of this case that expected the last-inserted row was written for an
+   * ORDER BY on a `created_at` column that does not exist; that statement failed on Postgres, so
+   * the expectation went with it.
+   */
   assert.ok(
-    !kept.some((row) => row.url === 'https://www.airbnb.com/rooms/maadi-0'),
-    'the oldest reading was not pruned',
+    !kept.some((row) => row.url === 'https://www.airbnb.com/rooms/maadi-20'),
+    'the reading whose clock was behind was not pruned',
   );
   const newest = await claims.latest('tab-a');
   assert.equal(
     newest?.url,
-    'https://www.airbnb.com/rooms/maadi-20',
-    'the reading written last was not the one kept as newest',
+    'https://www.airbnb.com/rooms/maadi-19',
+    'latest() did not answer the reading with the newest taken_at',
   );
 });
