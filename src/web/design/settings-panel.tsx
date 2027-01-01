@@ -22,6 +22,10 @@ import {
   DialogTitle,
   Switch,
 } from '../components/ui';
+import { WidenRequest } from '../components/widen-request';
+import { selfDriveNotice, useSelfDrive } from '../components/self-drive';
+import { usePageData } from '../hooks/use-page-data';
+import { widenStatusAt, type WidenRequestRecord } from '../../shared/widen-requests';
 import { errorMessage } from '../lib/api';
 import { guardNavigation } from '../lib/navigation';
 import { VoiceSettings } from '../components/voice-settings';
@@ -115,10 +119,30 @@ export function SettingsPanel({
   /* The URL owns which section is on screen. A rail click navigates, and the navigation comes
      back as `initialTab`, so there is one answer to what is open rather than two that can drift. */
   const at = sectionId(initialTab);
-  const [memoryView, setMemoryView] = useState<MemoryNavigationState>();
-  const [skillsView, setSkillsView] = useState<MemoryNavigationState>();
+  /*
+   * The Memory and Skills view belongs to the shell, not to the panel: the search, the stage and the
+   * selection outlive a close, and the panel is handed them again when it opens. It is stored with
+   * the owner it belongs to, so a different account never opens onto someone else's search.
+   */
+  const [memoryView, setMemoryView] = useState<{ ownerId: string; view: MemoryNavigationState }>();
+  const [skillsView, setSkillsView] = useState<{ ownerId: string; view: MemoryNavigationState }>();
+  const memoryHere = memoryView?.ownerId === ownerId ? memoryView.view : undefined;
+  const skillsHere = skillsView?.ownerId === ownerId ? skillsView.view : undefined;
   const desktop = desktopSettingsAvailable();
   const native = useDesktopSettings(desktop && open);
+  /*
+   * While Mute is driving its own window, the three surfaces it never changes are off, and a
+   * surface the owner has asked to widen carries a marker in the rail so the request is found
+   * without being told where to look.
+   */
+  const selfDrive = useSelfDrive(open);
+  const driving = selfDrive.driving;
+  const { data: widen } = usePageData<{ requests: WidenRequestRecord[] }>('/api/widen-requests');
+  const asked = new Set<string>(
+    (widen?.requests ?? [])
+      .filter((request) => widenStatusAt(request) === 'pending')
+      .map((request) => request.section),
+  );
 
   /*
    * Says which settings section is on screen, so computer use can refuse the three surfaces Mute
@@ -382,8 +406,8 @@ export function SettingsPanel({
         <SkillsSettings
           onDone={onClose}
           onOpenSource={onOpenSource}
-          onViewChange={setSkillsView}
-          initialView={skillsView}
+          onViewChange={(view) => setSkillsView({ ownerId, view })}
+          initialView={skillsHere}
         />
       ),
     },
@@ -408,9 +432,9 @@ export function SettingsPanel({
         <Memory
           onDone={onClose}
           onOpenSource={onOpenSource}
-          onViewChange={setMemoryView}
+          onViewChange={(view) => setMemoryView({ ownerId, view })}
           stages={['tentative', 'observed', 'stated', 'archive']}
-          initialView={memoryView}
+          initialView={memoryHere}
         />
       ),
     },
@@ -484,6 +508,17 @@ export function SettingsPanel({
                   >
                     <span className="mute-settings-dot" aria-hidden="true" />
                     {item.label}
+                    {changed.some((draft) => draft.id.toLowerCase().startsWith(item.id)) ? (
+                      <span className="mute-settings-dirty" aria-label="Unsaved changes" />
+                    ) : null}
+                    {asked.has(item.id) ? (
+                      <span
+                        className="mute-settings-ask"
+                        role="img"
+                        aria-label="Mute asked to change this"
+                        title="Mute asked to change this"
+                      />
+                    ) : null}
                   </button>
                 ))}
               </div>
@@ -510,8 +545,27 @@ export function SettingsPanel({
               <h1 className="mute-settings-title">{section.title}</h1>
               <p className="mute-settings-note">{section.note}</p>
               <SettingsDraftContext.Provider value={register}>
-                <div className="mute-settings-columns">{section.rows()}</div>
+                <div
+                  className="mute-settings-columns"
+                  inert={
+                    driving && ['rules', 'computer', 'privacy'].includes(section.id)
+                      ? true
+                      : undefined
+                  }
+                >
+                  {section.rows()}
+                  {section.id === 'rules' ||
+                  section.id === 'computer' ||
+                  section.id === 'privacy' ? (
+                    <WidenRequest section={section.id} />
+                  ) : null}
+                </div>
               </SettingsDraftContext.Provider>
+              {driving && selfDriveNotice(selfDrive) ? (
+                <p className="mute-settings-driven" role="status">
+                  {selfDriveNotice(selfDrive)}
+                </p>
+              ) : null}
               <p className="mute-settings-governs">{section.governs}</p>
             </div>
             <div className="mute-browser-controls">

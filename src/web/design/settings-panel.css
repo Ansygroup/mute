@@ -312,3 +312,29 @@
   gap: 8px;
   margin-top: 16px;
 }
+/* Two marks in the rail, both of them a thing waiting on the person rather than a decoration: an
+   unsaved change in this section, and a surface Mute has asked to widen. */
+.mute-settings-dirty,
+.mute-settings-ask {
+  width: 6px;
+  height: 6px;
+  margin-left: auto;
+  border-radius: 50%;
+}
+.mute-settings-dirty {
+  background: var(--warning);
+}
+.mute-settings-ask {
+  background: rgb(var(--hue-rgb, 139, 107, 240));
+  box-shadow: 0 0 8px rgba(var(--hue-rgb, 139, 107, 240), 0.8);
+}
+/* While Mute is driving, the line that says which surfaces are off and how to stop it. */
+.mute-settings-driven {
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(255, 176, 85, 0.12);
+  color: #ffe2c2;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
