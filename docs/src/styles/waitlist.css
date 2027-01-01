@@ -199,16 +199,6 @@ a:hover {
   width: 28px;
   height: 28px;
 }
-.labs {
-  margin-left: 4px;
-  color: var(--fg);
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: 0;
-  white-space: nowrap;
-  transform: translateY(2px);
-}
-
 .chat {
   display: flex;
   flex: 1;
