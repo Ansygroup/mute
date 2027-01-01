@@ -119,9 +119,10 @@ jobs:
       # and the increase it left behind failed the next code pull request instead, against whoever
       # made that one. It runs in `format.yml`'s `docs` job, which runs on every pull request and
       # every push to main and needs only git and node.
-      # The shape the ceiling cannot see: an escape that renders the whitespace in front of the
-      # word. Its own list, so widening this rule never moves the ceiling's number.
-      - run: node scripts/old-name-escaped.mjs
+      # The shape the ceiling cannot see - an escape that renders the whitespace in front of the
+      # word - is not here either, for the same reason: this job is gated on code, and the change
+      # that adds the escape is often a Markdown one. It runs beside the ceiling in `format.yml`'s
+      # `docs` job. Its own list, so widening that rule never moves the ceiling's number.
       - uses: pnpm/action-setup@v4
       - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
