@@ -20,6 +20,19 @@ const DEFAULT_LIMIT = 15;
  * the thread is the one whose own samples are long. Total time would name its caller instead, which
  * is the app's whole startup and not an answer.
  */
+/**
+ * The file one launch's profile goes in.
+ *
+ * Two launches in a single run used to write the same name, so the second destroyed the first - and
+ * the one destroyed was the fresh launch's, the only profile that can say whether a block sat inside
+ * a native call or beside it. The name carries the launch's own start, so a run with two launches
+ * leaves two files, and the started line carries the name so a log says which file is which.
+ */
+export function profileFileName(startedAt = new Date()) {
+  const stamp = new Date(startedAt).toISOString().replace(/[:.]/g, '-');
+  return `startup-profile-${stamp}.cpuprofile`;
+}
+
 export function summariseProfile(profile, { limit = DEFAULT_LIMIT } = {}) {
   const nodes = Array.isArray(profile?.nodes) ? profile.nodes : [];
   const samples = Array.isArray(profile?.samples) ? profile.samples : [];

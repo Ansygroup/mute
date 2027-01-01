@@ -98,7 +98,7 @@ import {
   startRuntimeWakeMonitor,
   startupErrorDetails,
 } from './lifecycle.mjs';
-import { createMainProfile } from './main-profile.mjs';
+import { createMainProfile, profileFileName } from './main-profile.mjs';
 import { createMacEncryption } from './mac-encryption.mjs';
 import {
   createDesktopUpdater,
@@ -4105,6 +4105,7 @@ else {
        */
       if (process.env.MUTE_MAIN_PROFILE === '1') {
         const { Session } = await import('node:inspector');
+        const profileName = profileFileName();
         const profiler = createMainProfile({
           session: new Session(),
           /*
@@ -4115,11 +4116,9 @@ else {
            */
           writeProfile: (value) => {
             mkdirSync(join(profileRoot, 'logs'), { recursive: true, mode: 0o700 });
-            writeFileSync(
-              join(profileRoot, 'logs', 'startup-profile.cpuprofile'),
-              JSON.stringify(value),
-              { mode: 0o600 },
-            );
+            writeFileSync(join(profileRoot, 'logs', profileName), JSON.stringify(value), {
+              mode: 0o600,
+            });
           },
           writeSummary: (lines) => {
             for (const line of lines) writeDiagnosticSync(line);
@@ -4129,7 +4128,7 @@ else {
         const started = await profiler.start();
         writeDiagnosticSync(
           started
-            ? 'Main thread profile started.'
+            ? `Main thread profile started. This launch writes ${profileName}.`
             : 'Main thread profile did not start; this run has no profile.',
         );
         const windowMs = Number(process.env.MUTE_MAIN_PROFILE_MS ?? 180_000);
