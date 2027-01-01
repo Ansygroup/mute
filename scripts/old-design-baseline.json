@@ -45,9 +45,6 @@
   "src/web/components/presentation-places.css": {
     "divider border-top: 1px solid var(--border);": 1
   },
-  "src/web/components/presentation-travel.css": {
-    "divider border-top: 1px solid var(--border);": 7
-  },
   "src/web/components/receptionist-demo.css": {
     "outlined-pill border-radius: 999px;": 1
   },
