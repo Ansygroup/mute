@@ -1152,7 +1152,6 @@ html[data-surface='room'] body:has(.desktop-update-toast) .content-page {
   }
 }
 
-
 /* ---- the approved ground -------------------------------------------------
    The ground is the owner's own doodle wallpaper, coloured through the strokes,
    at the size it was approved at. It fills the window and is cropped, never

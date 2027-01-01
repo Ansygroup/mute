@@ -1346,7 +1346,8 @@ export async function createApp(dependencies: AppDependencies = {}) {
      not running has no pages, which the panel draws as "nothing open yet". */
   app.get('/api/browser/pages', async () => {
     const current = await readCurrentBrowser();
-    if (!current || !dependencies.computer) return { browserId: current?.browserId ?? null, pages: [] };
+    if (!current || !dependencies.computer)
+      return { browserId: current?.browserId ?? null, pages: [] };
     const pages = await dependencies.computer
       .tabs(current.browserId)
       .catch(() => [] as { tabId: string; url: string; active: boolean }[]);

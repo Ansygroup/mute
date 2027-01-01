@@ -38,7 +38,6 @@ export const settingsRailGroups = [
 
 export const settingsRailFoot: readonly SettingsSectionId[] = ['about'];
 
-
 /**
  * The path a section's id stands for. The server sends the id when Mute opens its own settings
  * ("open the voice settings" arrives as `voice`), so the page needs the same mapping the table

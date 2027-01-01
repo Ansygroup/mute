@@ -103,13 +103,16 @@ function Pages({ pages, working }: { pages: OpenPage[]; working?: OpenPage }) {
               data-working={page === working ? 'true' : 'false'}
             >
               {page.preview && (
-                <img className="mute-browser-page-shot" src={page.preview} alt="" draggable={false} />
+                <img
+                  className="mute-browser-page-shot"
+                  src={page.preview}
+                  alt=""
+                  draggable={false}
+                />
               )}
               <span className="mute-browser-page-badge">{index + 1}</span>
               <span className="mute-browser-page-head">{shortAddress(page.url)}</span>
-              {page === working && (
-                <span className="mute-browser-page-live">in the window</span>
-              )}
+              {page === working && <span className="mute-browser-page-live">in the window</span>}
             </div>
           ))}
         </div>
@@ -142,7 +145,12 @@ export function BrowserPanel({ open, onClose }: { open: boolean; onClose: () => 
       style={hueVars(hue)}
     >
       <div className="mute-menu-head">
-        <button type="button" className="mute-head-control" aria-label="Close browser" onClick={onClose}>
+        <button
+          type="button"
+          className="mute-head-control"
+          aria-label="Close browser"
+          onClick={onClose}
+        >
           <MuteBack size={20} />
         </button>
         <h2 className="mute-menu-title">Browser</h2>

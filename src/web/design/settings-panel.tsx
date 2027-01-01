@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactElement } from 'react';
 import { ComputerUseSettings } from '../components/computer-use-settings';
 import { LanguageSettings } from '../components/language-settings';
 import { VoiceSettings } from '../components/voice-settings';
@@ -19,7 +19,7 @@ type Section = {
   title: string;
   note: string;
   governs: string;
-  rows: () => JSX.Element;
+  rows: () => ReactElement;
 };
 
 const SECTIONS: Section[] = [
@@ -60,7 +60,12 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
   return (
     <div className="mute-settings" role="dialog" aria-modal="true" aria-label="Settings">
       <div className="mute-menu-head">
-        <button type="button" className="mute-head-control" aria-label="Close settings" onClick={onClose}>
+        <button
+          type="button"
+          className="mute-head-control"
+          aria-label="Close settings"
+          onClick={onClose}
+        >
           <MuteBack size={20} />
         </button>
         <h2 className="mute-menu-title">Settings</h2>

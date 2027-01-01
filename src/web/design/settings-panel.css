@@ -103,14 +103,22 @@
   border-radius: 32px;
   pointer-events: none;
   z-index: 0;
-  background: radial-gradient(60% 58% at 50% 44%, rgba(var(--hue-rgb, 139, 107, 240), 0.24), transparent 74%);
+  background: radial-gradient(
+    60% 58% at 50% 44%,
+    rgba(var(--hue-rgb, 139, 107, 240), 0.24),
+    transparent 74%
+  );
   filter: blur(30px);
   opacity: 0.32;
   animation: mute-frame-breath 9s ease-in-out infinite alternate;
 }
 .mute-settings-window::after {
   inset: -4px -2px;
-  background: radial-gradient(70% 70% at 50% 50%, rgba(var(--hue-rgb, 139, 107, 240), 0.15), transparent 74%);
+  background: radial-gradient(
+    70% 70% at 50% 50%,
+    rgba(var(--hue-rgb, 139, 107, 240), 0.15),
+    transparent 74%
+  );
   filter: blur(16px);
   animation-duration: 5.5s;
 }
@@ -124,7 +132,11 @@
   border-radius: 24px;
   background:
     radial-gradient(120% 90% at 50% 0%, rgba(var(--hue-rgb, 139, 107, 240), 0.18), transparent 62%),
-    radial-gradient(120% 90% at 50% 100%, rgba(var(--hue-rgb, 139, 107, 240), 0.12), transparent 66%),
+    radial-gradient(
+      120% 90% at 50% 100%,
+      rgba(var(--hue-rgb, 139, 107, 240), 0.12),
+      transparent 66%
+    ),
     linear-gradient(180deg, rgba(18, 22, 30, 0.55), rgba(8, 10, 14, 0.62));
   backdrop-filter: blur(20px) saturate(135%);
   box-shadow:

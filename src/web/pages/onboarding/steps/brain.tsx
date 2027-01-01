@@ -769,42 +769,42 @@ export function Brain({ arrived, onNext, onBack, onSkip }: StepProps) {
           </div>
           <p className="ob-welcome-pill">Mute</p>
           <div className="ob-model-panel">
-          <button
-            type="button"
-            className="ob-model-back-button"
-            aria-label="Back"
-            onClick={onBack}
-          >
-            <ChevronLeft size={18} aria-hidden="true" />
-          </button>
-          <p className="ob-model-state">
-            <span className="ob-model-dot" aria-hidden="true" />
-            Measuring this computer
-          </p>
-          <h1 className="ob-model-heading">Start with Zero.</h1>
-          <p className="ob-model-promise">
-            Mute reads all of this computer’s resources, runs Zero, our own model, on them here, and
-            stays light and fast. Nothing leaves the machine, and nothing is downloaded until it
-            has.
-          </p>
-          <div className="ob-model-actions">
-            <Button
-              className="ob-model-primary"
-              onClick={() => {
-                onSkip?.();
-                onNext();
-              }}
+            <button
+              type="button"
+              className="ob-model-back-button"
+              aria-label="Back"
+              onClick={onBack}
             >
-              Continue
-              <ArrowRight size={16} aria-hidden="true" />
-            </Button>
-            <button type="button" className="ob-model-secondary" onClick={() => setKeys(true)}>
-              Use a key instead
+              <ChevronLeft size={18} aria-hidden="true" />
             </button>
-          </div>
-          <p className="ob-model-note">
-            Your first reply is instant, and the rest continues once Zero has arrived.
-          </p>
+            <p className="ob-model-state">
+              <span className="ob-model-dot" aria-hidden="true" />
+              Measuring this computer
+            </p>
+            <h1 className="ob-model-heading">Start with Zero.</h1>
+            <p className="ob-model-promise">
+              Mute reads all of this computer’s resources, runs Zero, our own model, on them here,
+              and stays light and fast. Nothing leaves the machine, and nothing is downloaded until
+              it has.
+            </p>
+            <div className="ob-model-actions">
+              <Button
+                className="ob-model-primary"
+                onClick={() => {
+                  onSkip?.();
+                  onNext();
+                }}
+              >
+                Continue
+                <ArrowRight size={16} aria-hidden="true" />
+              </Button>
+              <button type="button" className="ob-model-secondary" onClick={() => setKeys(true)}>
+                Use a key instead
+              </button>
+            </div>
+            <p className="ob-model-note">
+              Your first reply is instant, and the rest continues once Zero has arrived.
+            </p>
           </div>
         </div>
       </section>
