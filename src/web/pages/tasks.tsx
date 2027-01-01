@@ -131,7 +131,10 @@ function TaskCommands({ id }: { id: string }) {
 }
 
 export function TaskCard({ task, live, number }: { task: Task; live?: Activity; number: number }) {
-  const [showActivity, setShowActivity] = useState(false);
+  // An open task shows its own activity without being asked: the split into parts and which agent is
+  // on each one is the thing the owner is watching, and a click to see it is a click between him and
+  // the work. A closed task starts folded, because its list is history.
+  const [showActivity, setShowActivity] = useState(() => !closed(task));
   const [showCommands, setShowCommands] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [error, setError] = useState('');
