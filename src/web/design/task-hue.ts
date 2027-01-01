@@ -7,13 +7,15 @@
    signal - every hue travels with a name, a number or a check. */
 export type TaskHue = { name: string; rgb: string };
 
+/* violet #c8aeff (the default, and Mute itself), sky #6bc9ff, teal #00c0b0,
+   mint #6fd087, rose #ff99a4, amber #d79628 last in the walk. */
 const PALETTE: TaskHue[] = [
-  { name: 'violet', rgb: '200, 174, 255' }, // #c8aeff, the default and Mute itself
-  { name: 'sky', rgb: '107, 201, 255' }, // #6bc9ff
-  { name: 'teal', rgb: '0, 192, 176' }, // #00c0b0
-  { name: 'mint', rgb: '111, 208, 135' }, // #6fd087
-  { name: 'rose', rgb: '255, 153, 164' }, // #ff99a4
-  { name: 'amber', rgb: '215, 150, 40' }, // #d79628, last in the walk
+  { name: 'violet', rgb: '200, 174, 255' },
+  { name: 'sky', rgb: '107, 201, 255' },
+  { name: 'teal', rgb: '0, 192, 176' },
+  { name: 'mint', rgb: '111, 208, 135' },
+  { name: 'rose', rgb: '255, 153, 164' },
+  { name: 'amber', rgb: '215, 150, 40' },
 ];
 
 export const defaultHue = PALETTE[0];
