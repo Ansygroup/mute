@@ -81,9 +81,20 @@ export function gapSplitSentence(split) {
   if (!split?.measured) return '';
   const seconds = (ms) => (ms / 1000).toFixed(1);
   if (!split.reportedMs) return 'The watcher reported no gaps, so there is nothing to split.';
-  return (
-    `Of the ${seconds(split.reportedMs)}s the watcher reported, ${seconds(split.busyMs)}s had the loop ` +
-    `running and ${seconds(split.idleMs)}s did not: the loop was not given its timer, which is a ` +
-    `different fault from a blocked thread.`
-  );
+  const counted =
+    `Of the ${seconds(split.reportedMs)}s the watcher reported, ${seconds(split.busyMs)}s had the ` +
+    `loop running and ${seconds(split.idleMs)}s did not.`;
+  /*
+   * The clause follows the numbers, and it did not.
+   *
+   * This sentence ended with "the loop was not given its timer" whatever the split said, and on the
+   * first real data it was read against - 38.4 s reported, 38,353 ms busy, 77 ms idle - it named
+   * the opposite fault from the one its own figures describe. A sentence that asserts a conclusion
+   * it did not compute is the defect this whole night is made of, so it is chosen here.
+   */
+  if (split.busyMs > split.idleMs)
+    return `${counted} Most of it was the thread running, which is a block.`;
+  if (split.idleMs > split.busyMs)
+    return `${counted} Most of it was the timer not arriving, which is a different fault from a blocked thread.`;
+  return `${counted} It is even, so neither explanation covers it.`;
 }
