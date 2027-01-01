@@ -5,9 +5,9 @@ file and what makes it old. The number below is the count, and it only goes down
 written by the same scan that fails a pull request, so the number here and the number in CI
 cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 
-**Count: 79**
+**Count: 74**
 
-## Rules between rows (72)
+## Rules between rows (67)
 
 - `src/web/components/action-card.css:243` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
 - `src/web/components/action-card.css:388` `border-bottom: 1px solid var(--surface-subtle);` - a rule where the language puts space between rows
@@ -76,11 +76,6 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/pages/plan-controls.css:125` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
 - `src/web/pages/tasks.css:244` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
 - `src/web/pages/usage.css:205` `border-bottom: 1px solid var(--border);` - a rule where the language puts space between rows
-- `src/web/styles.css:926` `border-bottom: 1px solid var(--border);` - a rule where the language puts space between rows
-- `src/web/styles.css:960` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
-- `src/web/styles.css:1580` `border-bottom: 1px solid var(--border);` - a rule where the language puts space between rows
-- `src/web/styles.css:1922` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
-- `src/web/styles.css:2046` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
 
 ## Outlined pills (6)
 
@@ -298,17 +293,17 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/styles.css:420` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/styles.css:425` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/styles.css:812` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/styles.css:1077` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/styles.css:1107` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/styles.css:1133` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/styles.css:1164` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/styles.css:1179` `border-top: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/styles.css:1264` `border-left: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/styles.css:1288` `border-left: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/styles.css:1365` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/styles.css:1627` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/styles.css:2074` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/styles.css:2201` `border-right: 1px solid var(--hairline);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/styles.css:1076` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/styles.css:1106` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/styles.css:1132` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/styles.css:1163` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/styles.css:1178` `border-top: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/styles.css:1263` `border-left: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/styles.css:1287` `border-left: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/styles.css:1364` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/styles.css:1630` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/styles.css:2075` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/styles.css:2202` `border-right: 1px solid var(--hairline);` - a filled surface closed by a glass edge, which is the current language
 
 ## Amber: not in this list, and why
 

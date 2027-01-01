@@ -923,7 +923,6 @@ input[type='range']:disabled {
   align-items: center;
   gap: 8px;
   padding: 6px 10px 6px 14px;
-  border-bottom: 1px solid var(--border);
   font-size: 13px;
   font-weight: 550;
 }
@@ -957,7 +956,7 @@ input[type='range']:disabled {
   object-fit: contain;
 }
 .browser-handoff-expanded .browser-handoff-bar {
-  border-top: 1px solid var(--border);
+  margin-top: 10px;
 }
 @media (max-width: 640px) {
   .browser-handoff-bar {
@@ -1572,12 +1571,16 @@ input[type='range']:disabled {
 .empty-state .button {
   margin-top: 8px;
 }
+/* A row is a surface with space under it, not a line drawn under it. */
 .resource-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 24px 0;
-  border-bottom: 1px solid var(--border);
+  padding: 16px 14px;
+  border-radius: 12px;
+}
+.resource-row + .resource-row {
+  margin-top: 6px;
 }
 .dialog-close {
   position: absolute;
@@ -1917,9 +1920,8 @@ input[type='range']:disabled {
     color: var(--accent);
   }
   .mobile-sheet-actions {
-    margin-top: 8px;
+    margin-top: 12px;
     padding-top: 8px;
-    border-top: 1px solid var(--border);
   }
   .mobile-sheet-actions > button {
     display: flex;
@@ -2043,7 +2045,6 @@ input[type='range']:disabled {
 }
 .secondary-page .loading-ghost {
   display: block;
-  border-top: 1px solid var(--border);
 }
 .secondary-page .loading-label {
   position: absolute;

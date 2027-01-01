@@ -123,10 +123,6 @@
   "src/web/pages/usage.css": {
     "divider border-bottom: 1px solid var(--border);": 1
   },
-  "src/web/styles.css": {
-    "divider border-bottom: 1px solid var(--border);": 2,
-    "divider border-top: 1px solid var(--border);": 3
-  },
   "src/web/theme.css": {
     "warm-value --warning: #c2410c;": 1
   }
