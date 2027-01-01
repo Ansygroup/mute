@@ -46,9 +46,9 @@ test('a provider step with nothing connected offers a way past itself', () => {
   assert.doesNotMatch(skipProviderNote, /NOD_[A-Z_]+|API key/i);
 });
 
-test('the chat tells the same story as the step, once', () => {
-  assert.match(freeEndpointNote, /needs a key/);
-  assert.match(freeEndpointNote, /console\.groq\.com\/keys/);
-  assert.match(freeEndpointNote, /cannot carry a conversation/);
-  assert.equal(freeEndpointAction, 'Add a key');
+test('the chat tells the same story as the step, once, and names only Zero', () => {
+  assert.match(freeEndpointNote, /Zero is not ready yet/);
+  assert.match(freeEndpointNote, /Mute answers on Zero/);
+  assert.doesNotMatch(freeEndpointNote, /Groq|groq\.com|API key|provider/i);
+  assert.equal(freeEndpointAction, 'Set up Zero');
 });
