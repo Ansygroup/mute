@@ -105,3 +105,23 @@
     padding-left: 0;
   }
 }
+
+/* The chips carry no border: a chip is a filled surface, and the pressed state is a fill and a
+   tick rather than a second outline. */
+.ob-chip {
+  border: 0;
+  background: var(--ob-row);
+  border-radius: 14px;
+}
+.ob-chip:hover {
+  background: var(--ob-row-hover);
+}
+.ob-chip[aria-pressed='true'] {
+  border: 0;
+  background: var(--ob-row-hover);
+  box-shadow: inset 0 0 0 1px var(--ob-violet);
+}
+.ob-chip[aria-pressed='true'] .ob-chip-mark {
+  border-color: var(--ob-violet);
+  background: var(--ob-violet);
+}
