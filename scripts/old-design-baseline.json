@@ -38,9 +38,7 @@
     "divider border-top: 1px solid var(--border);": 2
   },
   "src/web/components/presentation-cards.css": {
-    "divider border-top: 1px solid var(--border);": 3,
-    "outlined-pill border-radius: 999px;": 1,
-    "divider border-bottom: 1px solid var(--border);": 1
+    "outlined-pill border-radius: 999px;": 1
   },
   "src/web/components/presentation-places.css": {
     "divider border-top: 1px solid var(--border);": 1

@@ -5,9 +5,9 @@ file and what makes it old. The number below is the count, and it only goes down
 written by the same scan that fails a pull request, so the number here and the number in CI
 cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 
-**Count: 67**
+**Count: 63**
 
-## Rules between rows (60)
+## Rules between rows (56)
 
 - `src/web/components/action-card.css:243` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
 - `src/web/components/action-card.css:388` `border-bottom: 1px solid var(--surface-subtle);` - a rule where the language puts space between rows
@@ -30,10 +30,6 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/components/mute-canvas.css:229` `border-bottom: 1px solid var(--border);` - a rule where the language puts space between rows
 - `src/web/components/presentation-booking.css:233` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
 - `src/web/components/presentation-booking.css:307` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
-- `src/web/components/presentation-cards.css:43` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
-- `src/web/components/presentation-cards.css:206` `border-bottom: 1px solid var(--border);` - a rule where the language puts space between rows
-- `src/web/components/presentation-cards.css:350` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
-- `src/web/components/presentation-cards.css:1034` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
 - `src/web/components/presentation-places.css:217` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
 - `src/web/components/request-panel.css:241` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
 - `src/web/components/request-panel.css:269` `border-top: 1px solid var(--border);` - a rule where the language puts space between rows
@@ -140,12 +136,12 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/components/presentation-booking.css:266` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/components/presentation-cards.css:74` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/components/presentation-cards.css:182` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/components/presentation-cards.css:215` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/components/presentation-cards.css:406` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/components/presentation-cards.css:499` `border: 1.5px solid var(--gray-50);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/components/presentation-cards.css:515` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/components/presentation-cards.css:817` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/components/presentation-cards.css:942` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/presentation-cards.css:214` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/presentation-cards.css:405` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/presentation-cards.css:498` `border: 1.5px solid var(--gray-50);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/presentation-cards.css:514` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/presentation-cards.css:816` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/presentation-cards.css:941` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/components/presentation-chart.css:91` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/components/presentation-places.css:41` `border-block: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/components/presentation-places.css:77` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
