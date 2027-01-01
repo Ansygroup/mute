@@ -520,22 +520,6 @@ html[data-surface='room'] {
    schedule and prepared screens carry .secondary-page or .settings-page, so
    .usage-page, .memory-page, .schedule-page and .prepared-page were names
    nothing wore, and they are gone rather than kept as a hope. */
-html[data-surface='room']
-  :is(
-    .secondary-page,
-    .settings-page,
-    .apps-page,
-    .channels-page,
-    .templates-page,
-    .tasks-page,
-    .vault-page,
-    .main-workspace,
-    .workspace-frame,
-    .workspace-body,
-    .conversation-frame
-  ) {
-  background: transparent;
-}
 
 /* A line of text on the ground is read against the wallpaper, not against a panel. The muted
    colour the empty statements use was the same weight as the doodles behind it, so the sentence
@@ -598,41 +582,6 @@ html[data-surface='room'] .statement-value[data-state='open'] {
    Settings is a full-screen panel with its own opaque canvas and a two-column
    layout. On the room it stops painting its own ground, the rail becomes the
    same glass rail as the shell's, and the content column sits on the room. */
-html[data-surface='room'] .settings-page {
-  background: transparent;
-  color: var(--ink);
-}
-
-html[data-surface='room'] .settings-sidebar {
-  background: rgba(8, 9, 11, 0.6);
-  backdrop-filter: blur(18px) saturate(120%);
-  border-right: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-html[data-surface='room'] .settings-sidebar :is(a, button) {
-  color: var(--ink-quiet);
-  border-radius: 10px;
-}
-
-html[data-surface='room'] .settings-sidebar :is(a, button):hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--ink);
-}
-
-html[data-surface='room'] .settings-sidebar [aria-current='page'],
-html[data-surface='room'] .settings-sidebar [aria-selected='true'] {
-  background: rgba(255, 176, 84, 0.12);
-  color: var(--ink);
-  box-shadow: inset 2px 0 0 0 var(--orbit-light);
-}
-
-html[data-surface='room'] .account-settings-body {
-  background: transparent;
-}
-
-html[data-surface='room'] .settings-category > h2 {
-  color: var(--ink);
-}
 
 /* ---- pages that render their own root ----------------------------------
    The ground is fixed and painted first, so a page that renders its own <main>
@@ -674,23 +623,6 @@ html[data-surface='room'] .credential-card {
    room it comes out as an amber pill with amber words. Models and Connections
    both use it. On the room the accent belongs to the primary action and the
    Orbit; a secondary control is a hairline, a light fill and ink type. */
-html[data-surface='room'] :is(.account-region, .settings-section) .button-secondary {
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--hairline);
-}
-html[data-surface='room']
-  :is(.account-region, .settings-section)
-  .button-secondary:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.11);
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
-}
-html[data-surface='room']
-  :is(.account-region, .settings-section)
-  .button-secondary:active:not(:disabled) {
-  background: rgba(255, 255, 255, 0.14);
-}
 
 /* ---- scrollbars belong to the room, not to the desktop ------------------
    The chat scroller drew the platform scrollbar: a light trough and a hard
@@ -906,15 +838,7 @@ html[data-surface='room'] body:has(.desktop-update-toast) .conversation-column {
 }
 /* Settings is a page of its own that spans the window, so it gives the card
    the same gutter rather than running controls underneath it. */
-html[data-surface='room'] body:has(.desktop-update-toast) .account-settings-body {
-  /* The card is 360 wide with a 24px margin: the page clears it by the card's
-     own width plus the gap it keeps from the edge, so nothing runs under it. */
-  padding-right: 408px;
-}
 @media (max-width: 1040px) {
-  html[data-surface='room'] body:has(.desktop-update-toast) .account-settings-body {
-    padding-right: min(408px, 40%);
-  }
 }
 
 /* ---- two states, not one control ---------------------------------------
@@ -1305,24 +1229,9 @@ html[data-surface='room'] .vault-hero-title {
 }
 
 /* ---- Settings: the rail is a panel, the sections are quieter --------------- */
-html[data-surface='room'] .settings-sidebar {
-  border-right: 1px solid rgba(255, 255, 255, 0.07);
-  background: linear-gradient(180deg, rgba(10, 11, 16, 0.72), rgba(6, 7, 12, 0.66));
-}
-html[data-surface='room'] .account-region > h3,
-html[data-surface='room'] .settings-category > h3 {
+html[data-surface='room'] .account-region > h3 {
   letter-spacing: -0.01em;
   color: var(--ink);
-}
-html[data-surface='room'] .account-theme-scene {
-  border-radius: 12px;
-}
-html[data-surface='room'] .settings-nav-item[aria-current='page'] {
-  border: 1px solid rgba(124, 92, 255, 0.5);
-  background: linear-gradient(180deg, rgba(124, 92, 255, 0.3), rgba(124, 92, 255, 0.14));
-  box-shadow:
-    0 0 0 1px rgba(124, 92, 255, 0.25),
-    0 10px 24px -16px rgba(124, 92, 255, 0.9);
 }
 
 /* ---- Chat: the head has room to sit, and the old mark is not in the card --- */
@@ -1348,12 +1257,6 @@ html[data-surface='room'] .desktop-toolbar {
 }
 
 /* The appearance previews still carried the old rose accent in their little mock cards. */
-html[data-surface='room'] .account-theme-scene b:first-child {
-  background: #d5c8ff;
-}
-html[data-surface='room'] .account-theme-scene.dark b:first-child {
-  background: #4a3a94;
-}
 
 /* Every step of the sequence keeps the creature. The header's old mark was the previous
    language, but hiding it left the step with a bare capsule: the header now carries the same
@@ -1451,63 +1354,6 @@ html[data-surface='room'] .ob-avatar > svg {
 }
 
 /* ---- The settings rail: an index, not a dump ----------------------------- */
-html[data-surface='room'] .settings-sidebar nav {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  overflow-y: auto;
-  padding-bottom: 8px;
-}
-html[data-surface='room'] .settings-group {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-html[data-surface='room'] .settings-group-label {
-  margin: 0 0 6px;
-  padding: 0 12px;
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: rgba(232, 236, 243, 0.4);
-}
-html[data-surface='room'] .settings-nav-item {
-  height: 34px;
-  padding: 0 12px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: transparent;
-  color: rgba(232, 236, 243, 0.78);
-  font-size: 13.5px;
-  gap: 10px;
-}
-html[data-surface='room'] .settings-nav-item svg {
-  width: 17px;
-  height: 17px;
-  color: rgba(232, 236, 243, 0.55);
-}
-html[data-surface='room'] .settings-nav-item:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: #ffffff;
-}
-html[data-surface='room'] .settings-nav-item[aria-current='location'] {
-  border-color: rgba(124, 92, 255, 0.45);
-  background: linear-gradient(180deg, rgba(124, 92, 255, 0.3), rgba(124, 92, 255, 0.14));
-  box-shadow:
-    0 0 0 1px rgba(124, 92, 255, 0.22),
-    0 10px 24px -18px rgba(124, 92, 255, 0.9),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  color: #ffffff;
-}
-html[data-surface='room'] .settings-nav-item[aria-current='location'] svg {
-  color: #cbbcff;
-}
-html[data-surface='room'] .settings-group-foot {
-  margin-top: auto;
-  padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
 
 /* ---- the chat screen he approved, at room specificity -------------------
    The bubble is drawn by .message-body, not by the row around it, and the

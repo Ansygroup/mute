@@ -18,8 +18,14 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-const ROOT = 'src/web';
-const BASELINE = 'scripts/old-design-baseline.json';
+/* The two paths are flags so the ratchet can be tested against a fixture: a check whose only
+   fixture is the repository cannot show what it refuses. */
+const flag = (name, fallback) => {
+  const at = process.argv.indexOf(`--${name}`);
+  return at === -1 ? fallback : (process.argv[at + 1] ?? fallback);
+};
+const ROOT = flag('root', 'src/web');
+const BASELINE = flag('baseline', 'scripts/old-design-baseline.json');
 
 /* A hairline: a 1px edge drawn by a border. Radius and colour do not matter; the rule does. */
 const HAIRLINE =
@@ -174,12 +180,73 @@ if (process.argv.includes('--inventory')) {
   process.exit(0);
 }
 
-if (process.argv.includes('--write')) {
+/** How many surfaces the baseline allows, or null when there is no baseline yet. */
+function baselineCount(baseline) {
+  let total = 0;
+  for (const rules of Object.values(baseline)) {
+    for (const count of Object.values(rules)) total += count;
+  }
+  return total;
+}
+
+/** The surfaces this scan found that the baseline does not allow, in file order. */
+function beyondBaseline(baseline) {
+  const added = [];
+  for (const item of found) {
+    const key = `${item.kind} ${item.text}`;
+    const allowed = baseline[item.file]?.[key] ?? 0;
+    const seenSoFar = found
+      .slice(0, found.indexOf(item) + 1)
+      .filter((other) => other.file === item.file && `${other.kind} ${other.text}` === key).length;
+    if (seenSoFar > allowed) added.push(item);
+  }
+  return added;
+}
+
+/*
+ * `--write` can only ever lower the ceiling.
+ *
+ * It used to write whatever it found, so adding a hairline and running the command that reports
+ * hairlines made the new hairline legal - the ratchet could be reset by the tool that exists to
+ * hold it. Now a run that would raise the count refuses, names the file, line and declaration that
+ * raised it, and writes nothing. Raising the ceiling is a separate, deliberately named action
+ * (`--raise-baseline`), so nobody can do it by typing the flag they type every day.
+ */
+if (process.argv.includes('--write') || process.argv.includes('--raise-baseline')) {
+  const raising = process.argv.includes('--raise-baseline');
+  const previous = existsSync(BASELINE) ? JSON.parse(readFileSync(BASELINE, 'utf8')) : null;
+  const ceiling = previous ? baselineCount(previous) : null;
+  const raised = previous ? found.length > ceiling : false;
+  if (raised && !raising) {
+    const added = beyondBaseline(previous);
+    console.error(
+      `Refusing to write ${BASELINE}: it would raise the ceiling from ${ceiling} to ${found.length}.`,
+    );
+    console.error('The previous design came back:\n');
+    for (const item of added.length ? added : found) {
+      console.error(`  ${relative('.', item.file)}:${item.line}  ${item.kind}  ${item.text}`);
+      console.error(`    in rule: ${item.rule}`);
+    }
+    console.error(
+      '\nDraw it with a filled surface, space, the accent or the affirmative green instead.' +
+        '\nA ceiling that only comes down is the whole point of this check; raising it is' +
+        '\n`--raise-baseline`, and it should be rare enough to explain in the pull request.',
+    );
+    process.exit(1);
+  }
   const ordered = Object.fromEntries(
     Object.entries(current).sort(([a], [b]) => a.localeCompare(b)),
   );
   writeFileSync(BASELINE, `${JSON.stringify(ordered, null, 2)}\n`);
-  console.log(`Wrote ${BASELINE}: ${found.length} old-design surfaces.`);
+  const movement =
+    ceiling === null
+      ? 'first baseline'
+      : found.length < ceiling
+        ? `down from ${ceiling}`
+        : found.length === ceiling
+          ? 'unchanged'
+          : `RAISED from ${ceiling}`;
+  console.log(`Wrote ${BASELINE}: ${found.length} old-design surfaces (${movement}).`);
   process.exit(0);
 }
 

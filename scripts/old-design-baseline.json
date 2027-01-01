@@ -79,9 +79,6 @@
     "divider border-bottom: 1px solid var(--mute-line);": 1,
     "divider border-top: 1px solid var(--mute-line);": 2
   },
-  "src/web/design/room.css": {
-    "divider border-top: 1px solid rgba(255, 255, 255, 0.08);": 1
-  },
   "src/web/design/settings-panel.css": {
     "divider border-top: 1px solid rgba(255, 255, 255, 0.08);": 1
   },
