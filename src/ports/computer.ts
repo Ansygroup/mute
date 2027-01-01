@@ -163,6 +163,9 @@ export interface BrowserTabSummary {
   tabId: string;
   url: string;
   active: boolean;
+  /* A small jpeg of the page, as a data URL, for the panel's grid. Absent when
+     the page could not be captured, which the panel draws as a plain box. */
+  preview?: string;
 }
 export interface Computer {
   act(threadId: string, input: BrowserAction, signal?: AbortSignal): Promise<BrowserObservation>;
