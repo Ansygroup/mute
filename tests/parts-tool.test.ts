@@ -25,9 +25,9 @@ function turnWith(seen: PartsPlan[], run?: (plan: PartsPlan) => Promise<PartsRun
     execution: {} as Turn['execution'],
     reply: async () => ({ delivered: true, presentation: 'none' as const }),
     pause: async () => true,
-    confirm: async (result) => result,
+    confirm: async (result: unknown) => result,
     visited: () => {},
-    parts: async (plan) => {
+    parts: async (plan: PartsPlan) => {
       seen.push(plan);
       if (run) return run(plan);
       return runParts({
