@@ -524,20 +524,20 @@ html[data-surface='room'] {
 /* ---- the ground belongs to the shell -----------------------------------
    Every route paints its own opaque page background over the ground, which is
    why only the chat showed a room. Under the room those containers are clear
-   and the one ground behind the shell shows through on every route. */
+   and the one ground behind the shell shows through on every route.
+   The list is the containers that actually reach the DOM: the usage, memory,
+   schedule and prepared screens carry .secondary-page or .settings-page, so
+   .usage-page, .memory-page, .schedule-page and .prepared-page were names
+   nothing wore, and they are gone rather than kept as a hope. */
 html[data-surface='room']
   :is(
     .secondary-page,
     .settings-page,
-    .usage-page,
     .apps-page,
     .channels-page,
     .templates-page,
     .tasks-page,
-    .memory-page,
     .vault-page,
-    .schedule-page,
-    .prepared-page,
     .main-workspace,
     .workspace-frame,
     .workspace-body,
