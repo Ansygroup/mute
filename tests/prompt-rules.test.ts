@@ -251,6 +251,11 @@ const rules: Array<{ rule: string; mode: Mode; matches: RegExp }> = [
     mode: 'guide',
     matches: /Only memory_learn writes notes from owner messages/i,
   },
+  {
+    rule: 'the prompt splits independent parts and keeps ordered steps in one agent',
+    mode: 'chat',
+    matches: /call parts once with those parts and one merge agent/i,
+  },
 ];
 
 for (const { rule, mode, matches } of rules)
@@ -258,11 +263,18 @@ for (const { rule, mode, matches } of rules)
     assert.match(mode === 'guide' ? guide : prompts[mode], matches);
   });
 
+test('the split rule says what must not be split', () => {
+  // A model that reads only the first half of the rule splits a checkout into three agents that
+  // each need the step before them, which is slower and produces three answers nobody can merge.
+  for (const prompt of [prompts.chat, prompts.task, prompts.background])
+    assert.match(prompt, /steps that must happen in order stay in one agent/i);
+});
+
 test('the prompt points at the guide for a rule that moved', () => {
   assert.match(prompts.chat, /Read work-detail before browser work/i);
 });
 
 test('the rule list covers every mode of the prompt', () => {
   assert.ok(prompts.chat.length > 0 && prompts.task.length > 0 && prompts.background.length > 0);
-  assert.equal(rules.length, 45);
+  assert.equal(rules.length, 46);
 });
