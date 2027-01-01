@@ -17,10 +17,7 @@
     "speedup_p50": 70.04,
     "activate": true
   },
-  "memory_bridge_top5": [
-    "d0",
-    "d1"
-  ],
+  "memory_bridge_top5": ["d0", "d1"],
   "tests_run": 8,
   "tests_passed": 8,
   "limits": [
