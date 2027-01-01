@@ -1,0 +1,25 @@
+{
+ "checks": {
+  "vad_silence_no_asr": true,
+  "ear_second_pass": true,
+  "ear_undirected_silence": true,
+  "eye_tree_masked": true,
+  "eye_blank_escalates": true,
+  "eye_ocr_fallback": true,
+  "tongue_pack_optional": true,
+  "tongue_first_sentence": true,
+  "tongue_interrupt": true,
+  "context_declared_drop": true,
+  "context_invalidate_radius": true,
+  "memory_guarded_merge": true,
+  "memory_merge_confirmed": true,
+  "memory_rollback": true,
+  "memory_forget": true,
+  "route_danger_confirm": true,
+  "route_out_of_scope_deny": true
+ },
+ "passed": 17,
+ "total": 17,
+ "eye_p50_ms": 0.003,
+ "limits": "contracts only; no ASR/TTS/OCR weights installed or copied; not iPhone 11/Windows/battery proof"
+}
