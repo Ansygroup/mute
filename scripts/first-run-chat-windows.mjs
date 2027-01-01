@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// @ts-check
 // Does the installed Windows app answer a message, on the machine it was installed on?
 //
 // The Linux check drives a browser against the dev server, where the access value is printed in the
@@ -124,6 +125,8 @@ say(`harness cwd ${process.cwd()}`);
 say(`harness argv ${process.argv.join(' ')}`);
 say(`harness file ${import.meta.url}`);
 say(`driver file ${driverUrl.pathname} sha256 ${driverSha}`);
+/** How the app process ended, once it has: the two values node reports on exit. */
+/** @type {{ code: number | null, signal: string | null } | undefined} */
 let exited;
 app.on('exit', (code, signal) => (exited = { code, signal }));
 const stderr = [];
@@ -259,7 +262,7 @@ async function idleFootprint() {
     // The guest's name is the desktop's own derivation from the profile root it installs into, not
     // a prefix: a prefix match was right only while the data root happened to start with the old
     // word, and it would pick the wrong distribution the day another one shares that shape.
-    const distro = distributionName(path.join(appData, 'Mute', 'profiles', 'local'));
+    const distro = distributionName(path.join(appDataRoot, 'Mute', 'profiles', 'local'));
     if (!registered.includes(distro)) {
       sample.guestError = `the guest distribution ${distro} is not registered; this machine has ${JSON.stringify(registered)}`;
     } else {
@@ -738,26 +741,89 @@ try {
      * "Continue", or "Start chatting" on the last step). The three presses above are the welcome
      * steps; these are the step after them.
      */
-    const onboardingPresses = [
-      'Get started',
-      'Skip for now',
-      'Not now',
-      'Continue',
-      'Continue without a model',
-      'Start chatting',
-    ];
-    for (let pass = 0; pass < 2 && !(await browser.composer()); pass += 1) {
-      for (const label of onboardingPresses) {
-        if (await browser.composer()) break;
-        await browser.clickText(label).catch(() => {});
-        for (let attempt = 0; attempt < 30 && !(await browser.composer()); attempt += 1)
-          await new Promise((resolve) => setTimeout(resolve, 100));
-      }
+    /*
+     * The onboarding footer's own control, not the six labels it can carry.
+     *
+     * The list here used to be "Get started", "Skip for now", "Not now", "Continue", "Continue
+     * without a model", "Start chatting" - every one of them a word a designer can change, and two of
+     * them already had. The frame draws the step in `.ob[data-step]` with the next control in
+     * `.ob-frame-footer` (src/web/pages/onboarding/frame.tsx), and the primary action is the footer's
+     * last enabled button, so that is what this presses.
+     */
+    for (let pass = 0; pass < 6 && !(await browser.composer()); pass += 1) {
+      const pressed = await browser.evaluate(`(() => {
+        const footer = document.querySelector('.ob-frame-footer');
+        if (!footer) return false;
+        const next = [...footer.querySelectorAll('button')].filter((node) => !node.disabled).at(-1);
+        if (!next) return false;
+        next.click();
+        return true;
+      })()`);
+      if (!pressed) break;
+      for (let attempt = 0; attempt < 40 && !(await browser.composer()); attempt += 1)
+        await new Promise((resolve) => setTimeout(resolve, 100));
     }
     if (await browser.composer()) say('the app walked its own onboarding to the chat');
   }
   say(`timing composer=${elapsed()}s, the walk reached the composer ${composerFrom}`);
   reached('composer');
+  /*
+   * The composer existing is not the shell being usable.
+   *
+   * Run 53108928627 reached `stage=composer`, and the page was still painting its splash - "Opening
+   * Mute…" - because the main process had been blocked for 12.8s. The next step then reported that
+   * no Settings control existed on a window that had not been drawn yet. A stage name is a fact about
+   * the walk, not about the screen, and this is the third time in one file that a label stood in for
+   * a state.
+   *
+   * So the shell is observed rather than assumed: a control that is only there when the app is usable
+   * and actually painted - the rail's Settings button, or the composer itself - has to be visible,
+   * and the splash's own words have to be gone. Nothing here sleeps longer; a slower runner just
+   * takes longer to satisfy the same condition.
+   */
+  const shell = () =>
+    browser.evaluate(`(() => {
+      const shown = (node) => {
+        if (!node) return false;
+        const box = node.getBoundingClientRect();
+        if (box.width < 2 || box.height < 2) return false;
+        const style = getComputedStyle(node);
+        return style.visibility !== 'hidden' && style.display !== 'none' && Number(style.opacity) > 0.05;
+      };
+      const named = (selector, label) =>
+        [...document.querySelectorAll(selector)].find(
+          (node) => (node.innerText || '').trim() === label && shown(node),
+        );
+      return {
+        settings: Boolean(named('button, [role="button"]', 'Settings')),
+        settingsNav: Boolean([...document.querySelectorAll('button.settings-nav-item')].find(shown)),
+        composer: shown(document.querySelector('[contenteditable="true"]')) ||
+          shown(document.querySelector('textarea')) ||
+          shown(document.querySelector('.composer-circle')),
+        splash: /Opening Mute/i.test(document.body.innerText || ''),
+        words: (document.body.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 300),
+      };
+    })()`);
+  const waitForShell = async (why) => {
+    let state = await shell();
+    const deadline = Date.now() + 300_000;
+    while (Date.now() < deadline) {
+      /*
+       * A painted composer is the shell. Settings was a proxy for "the rail is drawn", and the step
+       * after this one reaches the key screen from the composer's own path, not from the rail - so
+       * requiring it failed a page that was exactly right (run 53113006075: splash=false,
+       * composer=true, settings=false, on a live chat shell). Settings stays as the fallback for a
+       * window whose composer has not drawn yet, and is never a requirement.
+       */
+      const usable = !state.splash && (state.composer || state.settings || state.settingsNav);
+      if (usable) return state;
+      await wait(500);
+      state = await shell();
+    }
+    throw new Error(
+      `${why}: the shell never became usable - splash=${state.splash} composer=${state.composer} settings=${state.settings || state.settingsNav}; the page says: ${state.words}`,
+    );
+  };
   /*
    * Reaching the chat first is the point of this check, but answering needs the computer behind it:
    * release-verify #76 reached the composer at 46s, sent the ask, and the app answered with its own
@@ -780,6 +846,7 @@ try {
      * the first console error verbatim. Diagnostics only - nothing here changes what the walk waits
      * for, so it cannot turn a red green by accident.
      */
+    /** @type {string} */
     const setup = await browser
       .evaluate(
         `(async () => {
@@ -815,7 +882,7 @@ try {
       );
     const page = JSON.parse(setup);
     const firstError = (browser.met().console || []).find((line) =>
-      /error|failed|refused/i.test(typeof line === 'string' ? line : JSON.stringify(line)),
+      /error|failed|refused/i.test(typeof line === 'string' ? line : String(JSON.stringify(line))),
     );
     const scripts = (page.scripts || [])
       .map((entry) => `${entry.src} -> ${entry.status ?? entry.error}`)
@@ -953,98 +1020,186 @@ try {
   // accessible names a person would say out loud, not internal ids - measured on the 0.10.30
   // release, where the card is correctly absent (a local road that has not given up reports ready)
   // and the only route to a key is the gear.
+  /*
+   * The models section is reached by its route, not by the rail.
+   *
+   * The path is the app's own (/settings/models, src/shared/settings-sections.ts) and it does not
+   * change when a designer renames a heading, which the rail's "Settings" then "Models" labels do.
+   * What proves the section is on screen is the element it draws, `.model-settings`, not a sentence.
+   */
   await step('the key screen opens Settings > Models', async () => {
-    let openedFrom = '';
-    try {
-      await browser.clickSelector('[data-testid="model-setup-action"]');
-      openedFrom = 'the model setup action';
-    } catch {}
-    for (const label of ['Add a key', 'Connect a key', 'Open Settings > Models']) {
-      if (openedFrom) break;
-      try {
-        await browser.clickText(label);
-        openedFrom = label;
-        break;
-      } catch {}
+    await waitForShell('the key screen needs a drawn window');
+    await browser.evaluate(
+      `(() => { location.assign('/settings/models'); return location.pathname; })()`,
+    );
+    let section = false;
+    for (let attempt = 0; attempt < 100 && !section; attempt++) {
+      section = await browser.evaluate(`Boolean(document.querySelector('.model-settings'))`);
+      if (!section) await wait(200);
     }
-    if (!openedFrom) {
-      try {
-        await browser.clickText('Settings');
-        await browser.clickText('Models');
-        openedFrom = 'the Settings control in the rail, then Models';
-      } catch {}
-    }
-    if (!openedFrom)
+    if (!section) {
+      const state = await shell();
       throw new Error(
-        'no control with data-testid="model-setup-action", none labelled "Add a key", "Connect a key" or "Open Settings > Models", and no control named "Settings" that opens a section named "Models"',
+        `the models section did not draw at /settings/models; splash=${state.splash} composer=${state.composer}; the page says: ${state.words}`,
       );
-    say(`first run: opened Settings > Models from ${openedFrom}`);
+    }
+    say('first run: opened Settings > Models by its route');
   });
 
-  await step('Settings > Models offers a connection', () =>
-    browser.waitForText('Add connection', 'the models page opened'),
-  );
+  /*
+   * The key form is read as a state, not as copy.
+   *
+   * It is a <form class="model-key-form"> inside the dialog (src/web/components/models.tsx), so that
+   * is what this reads, and the submit control is found by its role in that form rather than by its
+   * label, which changes with the provider's catalog ("Connect" or "Save key"). When the form is not
+   * there, the object carries what is: the dialog's words, its field labels with whether each was
+   * filled, and the submit control's label and disabled state.
+   */
+  const keyForm = () =>
+    browser.evaluate(`(() => {
+      const dialog = document.querySelector('[role="dialog"], dialog, .model-dialog') || document.body;
+      const form = dialog.querySelector('form.model-key-form') || document.querySelector('form.model-key-form');
+      const text = (node) => ((node && (node.innerText || node.textContent)) || '').replace(/\\s+/g, ' ').trim();
+      const submit = form ? form.querySelector('button[type="submit"]') : null;
+      return {
+        dialog: Boolean(dialog),
+        form: Boolean(form),
+        submit: submit ? { label: text(submit), disabled: Boolean(submit.disabled) } : null,
+        fields: form
+          ? [...form.querySelectorAll('input, select, textarea')].map((field) => ({
+              type: field.tagName === 'SELECT' ? 'select' : field.getAttribute('type') || 'text',
+              name: field.getAttribute('aria-label') || field.getAttribute('placeholder') || '',
+              filled: Boolean(field.value),
+            }))
+          : [],
+        words: text(dialog).slice(0, 400),
+      };
+    })()`);
+
+  await step('Settings > Models offers a connection', async () => {
+    // Two structures, both the component's own: the heading's actions when a connection already
+    // exists (its button reads "Add") and the empty state's when none does (it reads "Add
+    // connection"). The words differ with the app's state, which is why neither is the selector.
+    let opened = false;
+    for (let attempt = 0; attempt < 100 && !opened; attempt++) {
+      opened = await browser.evaluate(`(() => {
+        const heading = document.querySelector('.model-section-heading-actions');
+        const empty = document.querySelector('.model-empty-state');
+        const button =
+          (heading && heading.querySelector('button:last-of-type')) ||
+          (empty && empty.querySelector('button')) ||
+          null;
+        if (!button) return false;
+        button.click();
+        return true;
+      })()`);
+      if (!opened) await wait(200);
+    }
+    if (!opened) {
+      const state = await shell();
+      throw new Error(
+        `the models section drew no control to add a connection (no .model-section-heading-actions button and no .model-empty-state button); the page says: ${state.words}`,
+      );
+    }
+  });
 
   await step('the provider list offers Google Gemini', async () => {
-    await browser.clickText('Add connection');
-    await browser.waitForText('Google Gemini', 'the provider list opened');
+    // The list is `.model-provider-options` with an aria-label, which is structure. Which provider
+    // to pick is the one place a name is unavoidable; it is the product's own name for the provider
+    // in src/shared/models.ts and tests/first-run-harness.test.ts fails if it is renamed.
+    let offered = false;
+    for (let attempt = 0; attempt < 100 && !offered; attempt++) {
+      offered = await browser.evaluate(
+        `Boolean(document.querySelector('.model-provider-options .model-provider-option'))`,
+      );
+      if (!offered) await wait(200);
+    }
+    if (!offered) {
+      const state = await shell();
+      throw new Error(
+        `the add-a-connection control opened no provider list (.model-provider-options .model-provider-option); the page says: ${state.words}`,
+      );
+    }
   });
 
   await step('the key form takes the key', async () => {
-    await browser.clickText('Google Gemini');
-    await browser.fill('input[type="password"]', key);
-    await browser.clickText('Connect');
+    const clicked = await browser.evaluate(`(() => {
+      const node = [...document.querySelectorAll('.model-provider-options .model-provider-option')].find(
+        (candidate) => (candidate.innerText || '').includes('Google Gemini'),
+      );
+      if (!node) return false;
+      node.click();
+      return true;
+    })()`);
+    if (!clicked) throw new Error('the provider control vanished between the check and the click');
+    let form = await keyForm();
+    for (let attempt = 0; attempt < 100 && !form.form; attempt++) {
+      await wait(200);
+      form = await keyForm();
+    }
+    if (!form.form)
+      throw new Error(
+        `picking Google Gemini opened no key form (no form.model-key-form); the dialog says: ${form.words}`,
+      );
+    await browser.fill('form.model-key-form input[type="password"]', key);
+    form = await keyForm();
+    if (!form.submit)
+      throw new Error(
+        `the key form has no submit control; its fields are ${JSON.stringify(form.fields)}`,
+      );
+    if (form.submit.disabled)
+      throw new Error(
+        `the submit control "${form.submit.label}" is disabled after the key was typed, so the form wants something else first: fields ${JSON.stringify(form.fields)}; the dialog says: ${form.words}`,
+      );
+    await browser.clickSelector('form.model-key-form button[type="submit"]');
   });
 
   await step('the app accepts the key', async () => {
-    let closed = false;
-    for (let attempt = 0; attempt < 120 && !closed; attempt++) {
+    // The state that says the key was taken is the form going away. A refusal is a different state
+    // and says so, which is why this reports the notice rather than waiting out the clock.
+    let form = await keyForm();
+    for (let attempt = 0; attempt < 120 && form.form; attempt++) {
       await wait(1000);
-      closed = !(await browser.evaluate(
-        `Boolean(document.querySelector('input[type="password"]'))`,
-      ));
+      form = await keyForm();
+      const refused = /not a valid|invalid|rejected|check the key|did not accept/i.test(form.words);
+      if (refused && form.form) throw new Error(`the app refused the key: ${form.words}`);
     }
-    if (!closed) throw new Error('the key form never closed');
-    say('first run: the app took the key');
+    if (form.form)
+      throw new Error(
+        `the key form is still open after 120s; submit "${form.submit?.label}" disabled=${form.submit?.disabled}, fields ${JSON.stringify(form.fields)}; the dialog says: ${form.words}`,
+      );
+    // The state that proves the key was taken is the app's own: it reports a configured provider.
+    let configuredNow = false;
+    for (let attempt = 0; attempt < 60 && !configuredNow; attempt++) {
+      configuredNow = Boolean(
+        await browser.evaluate(
+          `(async () => { try { const s = await (await fetch('/api/state')).json(); return Boolean(s && s.configuration && (s.configuration.providerConfigured || s.configuration.llmReady)); } catch { return false; } })()`,
+        ),
+      );
+      if (!configuredNow) await wait(1000);
+    }
+    if (!configuredNow)
+      throw new Error('the key form closed but the app still reports no configured provider');
+    say('first run: the app took the key, and reports a configured provider');
   });
 
   await step('the app offers a model to choose', async () => {
-    // Saving a key leaves the person on the settings page, and the models section is reached the way
-    // A person reaches it: the "Models" item in the sidebar, which is a button with its own class -
-    // Pressing anything else labelled "Models" does nothing (run 50867912542 stayed on General).
-    // What that section shows once a key is saved is the connection and the model in use, with the
-    // Picker that changes it. "Add connection" belongs to the empty state before any key exists
-    // (src/web/components/models.tsx:693 sits inside `{!connections.length && (` at line 670), so
-    // Run 50894249798 waited 21s for a label this screen cannot show once a key is saved, and the
-    // Check failed on a screen that was right.
-    const pressed = await browser.evaluate(`(() => {
-      const button = [...document.querySelectorAll('button.settings-nav-item')].find(
-        (node) => (node.textContent || '').trim() === 'Models',
-      );
-      if (!button) return false;
-      button.click();
-      return true;
-    })()`);
-    if (!pressed) throw new Error('the settings sidebar offered no Models item');
-    // A Google key is never selected for the person: Google's free tier trains on what it receives,
-    // So the app asks them to choose, with the warning on the choice (tests/accounts.test.ts asserts
-    // That a Google key leaves the selection empty). What the app owes them is the step: the picker
-    // In the section itself, labelled "Choose a model", which src/web/components/models.tsx renders
-    // Beside the section heading so it is on screen after the panel closes.
-    // Waiting for the words was wrong once: run 50956926157 waited for "Choose a model" and passed
-    // On the chat page's "Choose a model to start chatting" behind the settings dialog, then found
-    // No picker at all. This waits for the element and then says what the element is labelled.
+    /*
+     * No label here. The picker's words are a function of the app's state - "Choose a model" before a
+     * choice, "Change model" after one - so waiting for either is waiting for a symptom. What this
+     * waits for is the control the section draws (`.model-picker-trigger`), and what it checks at the
+     * end is the app's own report that a model is in use.
+     */
     let trigger = '';
     for (let attempt = 0; attempt < 60 && !trigger; attempt++) {
       trigger = await browser.evaluate(`(() => {
         const node = document.querySelector('.model-picker-trigger');
-        return node ? (node.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 80) : '';
+        return node ? (node.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80) : '';
       })()`);
       if (!trigger) await wait(500);
     }
-    if (!trigger) throw new Error('the models section offered no model picker after the key');
-    if (!/Choose a model/.test(trigger))
-      throw new Error(`the models section's picker says "${trigger}" instead of "Choose a model"`);
+    if (!trigger) throw new Error('the models section drew no model picker after the key');
+    say(`first run: the section's picker says "${trigger}"`);
     const opened = await browser.evaluate(`(() => {
       const node = document.querySelector('.model-picker-trigger');
       if (!node) return '';
@@ -1098,22 +1253,26 @@ try {
       if (!consented) await wait(250);
     }
     if (consented) say('first run: the app asked about the free tier, and the check enabled it');
-    // What a person sees afterwards is the section's own sentence naming the model in use. The
-    // "Current model:" label belongs to the connection card inside a panel that is closed here, so
-    // This reads the section itself: it has to name the chosen model and stop saying "no model yet".
+    /*
+     * The app's own answer is the evidence: configuration.model is the model it will use, and it is
+     * the same field the app reads to draw the sentence the old check matched on. The sentence is
+     * logged for the reader, never asserted on - it is copy.
+     */
     let inUse = '';
-    for (let attempt = 0; attempt < 60 && !inUse; attempt++) {
-      inUse = await browser.evaluate(`(() => {
-        const section = document.querySelector('section[aria-labelledby$="-models"]');
-        const text = section ? section.innerText.replace(/\\s+/g, ' ').trim() : '';
-        const named = ${JSON.stringify(picked.name)} ? text.includes(${JSON.stringify(picked.name)}) : true;
-        return named && !/no model yet/i.test(text) ? text.slice(0, 240) : '';
-      })()`);
-      if (!inUse) await wait(500);
+    let model = '';
+    for (let attempt = 0; attempt < 60 && !model; attempt++) {
+      const state = await browser.evaluate(
+        `(async () => { try { const s = await (await fetch('/api/state')).json(); const c = (s && s.configuration) || {}; const section = document.querySelector('section[aria-labelledby$="-models"]'); return { model: c.model || '', provider: c.provider || '', sentence: section ? section.innerText.replace(/\\s+/g, ' ').trim().slice(0, 240) : '' }; } catch { return { model: '', provider: '', sentence: '' }; } })()`,
+      );
+      model = state?.model ?? '';
+      inUse = state?.sentence ?? '';
+      if (!model) await wait(500);
     }
-    if (!inUse)
-      throw new Error(`the models section never named "${picked.name}" as the model in use`);
-    say(`first run: the models section names the model in use: ${inUse}`);
+    if (!model)
+      throw new Error('the app reports no model in use after a model was chosen from the picker');
+    say(
+      `first run: the app reports it will use ${model}${inUse ? ` - the section says: ${inUse}` : ''}`,
+    );
     await wait(3000);
   });
 

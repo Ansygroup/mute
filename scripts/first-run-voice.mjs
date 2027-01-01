@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// @ts-check
 // The installed-package voice check: a fresh profile, no key, the model setup skipped, a
 // Real Arabic clip played into the app's own push-to-talk control, and the words required
 // To appear in the draft. The cached phase runs the same thing again with the machine cut
@@ -37,6 +38,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { appRecord } from './lib/app-logs.mjs';
 import { openBrowser } from './lib/browser-driver.mjs';
+
+/** @typedef {import('./lib/browser-driver.mjs').WalkResult} WalkResult */
 import { keylessProblem, keylessSummary } from './lib/first-run-keyless.mjs';
 import {
   classifySafely,
@@ -45,6 +48,17 @@ import {
   withRetry,
 } from './lib/first-run-outcome.mjs';
 import { run } from '../desktop/scripts/release-tools.mjs';
+
+/**
+ * The error a classified stage throws: the message is the report, and the two fields are what the
+ * catch block needs to print the outcome and set the exit code. Declared here so the fields exist on
+ * the type instead of being invented at the throw and read back as unknown.
+ *
+ * @typedef {{ stage: string, sentence: string } & Record<string, unknown>} ClassifiedOutcome
+ */
+/**
+ * @typedef {Error & { firstRunExit?: number, outcome?: ClassifiedOutcome }} ClassifiedError
+ */
 
 const phase = process.argv[2];
 assert.ok(['fresh', 'cached', 'open'].includes(phase), 'Use fresh, cached or open.');
@@ -77,6 +91,7 @@ const files = ['base-encoder.int8.onnx', 'base-decoder.int8.onnx', 'base-tokens.
 // The one voice control, found by its class rather than its name: its accessible name follows
 // Its state now, so waiting for a fixed string would pass on the wrong state.
 const ptt = '.composer-right button.record-button';
+/** @type {Record<string, string | undefined>} */
 const testEnvironment = { ...process.env, MUTE_DEBUG_PORT: String(port) };
 for (const key of Object.keys(testEnvironment)) {
   if (
@@ -399,6 +414,7 @@ try {
     if (!lastWalk.reached) throw new Error(reachMessage(lastWalk));
     return lastWalk;
   });
+  /** @type {WalkResult} */
   const walk = reach.value ?? lastWalk;
   const chatMs = walk.reached ? Date.now() - launchedAt : undefined;
   // The presses matter as much as the steps when this fails. A run that stopped on a screen with
@@ -412,7 +428,15 @@ try {
    * were recorded on the result and dropped here, so a red read "it reached 'brain' and stopped" and
    * someone had to go looking for the walk's own log to find out which it was.
    */
-  if (reach.status !== 'passed') {
+  /*
+   * Only a failed walk throws. This read `!== 'passed'` until 2027-01-01, which also caught a
+   * `flaked` walk - one that failed its first attempt and passed its second - so the flake branch
+   * below could never run, `FIRST_RUN_EXIT.flaked` was never used, and a flake was reported as a
+   * red with the first attempt's exit code. The comparison was dead code the type checker found the
+   * moment this file was checked: `reach.status` is narrowed to 'passed' after a block that always
+   * throws. A flake is not a green, and it is not the same report as a failure either.
+   */
+  if (reach.status === 'failed') {
     const record = await readFile(startupRecord, 'utf8').catch(() => '');
     const outcome = classifySafely({ walk, record, message: reach.attempts.at(-1)?.message });
     await writeFile(
@@ -423,6 +447,7 @@ try {
         2,
       ),
     );
+    /** @type {ClassifiedError} */
     const error = new Error(
       `${outcome.sentence}\n` +
         `outcome=${outcome.stage} exit=${FIRST_RUN_EXIT[outcome.stage]} ` +
@@ -725,6 +750,7 @@ try {
    * Nothing here may leave the exit code at 0, and nothing may escape as a bare 1: a value thrown
    * that is not an Error, or a classifier that fails, still lands on a named outcome.
    */
+  /** @type {ClassifiedError} */
   const error = thrown instanceof Error ? thrown : new Error(String(thrown));
   const detail = `${error.message}\n${terminal}\n`;
   await writeFile(join(outDir, `${phase}-failure.txt`), detail);
