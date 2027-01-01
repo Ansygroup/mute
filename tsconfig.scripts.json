@@ -1,0 +1,17 @@
+// The scripts program: `checkJs` over `scripts/lib`, run by `pnpm run check:scripts`, which `check`
+// calls after `typecheck`. It exists because `tsconfig.json` includes only `src`, `tests`,
+// `desktop/ui` and `vite.config.ts`, so the walk scripts and their libs were read by no checker at
+// all - and `scripts/` is where the release gate lives.
+//
+// Run with `bun check --no-script -p tsconfig.scripts.json`: `typescript` is not a dependency of this
+// repository, so there is no `tsc` to call.
+//
+// The repository's own route for these files is the declaration beside the module
+// (`browser-driver.d.mts`, `first-run-keyless.d.mts`, `local-model-answer.d.mts`), which types the
+// surface the tests import and leaves the rest of the file unchecked. That is why those three files
+// are silent here and the ones without a declaration are not.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "allowJs": true, "checkJs": true, "noEmit": true },
+  "include": ["scripts/lib"]
+}

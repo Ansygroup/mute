@@ -7,15 +7,15 @@
 :root {
   /* the room itself. No lamp, no sun: the ground is a deep field with the
      floor falling away from the viewer and nothing else lit. */
-  --room-base: #08090b;
+  --room-base: #04050a;
   --room-mid: #0b0d10;
   --room-floor: #06070800;
   --room-floor-solid: #060708;
-  --room-image: none;
+  --room-image: url('/mute/ground.png');
   /* the ground scrim only has to keep the room readable, not to carry the
      type: at 0.22 the picture is still the picture. The contrast guarantee
      belongs to the surface, and the surface derives it per card. */
-  --room-image-scrim: 0.22;
+  --room-image-scrim: 0.06;
   --room-vignette: 0.5;
 
   /* the glass. The fill is a scrim, not a tint: it has to hold type over an
@@ -42,14 +42,14 @@
   --ink-dim: #9ba2aa;
 
   /* the only warm light in the room */
-  --orbit-light: #ffb055;
-  --orbit-ember: #ffc07c;
-  --orbit-glow: rgba(255, 176, 84, 0.55);
-  --orbit-glow-ember: rgba(255, 196, 126, 0.34);
+  --orbit-light: #8f74ff;
+  --orbit-ember: #b3a0ff;
+  --orbit-glow: rgba(124, 92, 255, 0.55);
+  --orbit-glow-ember: rgba(160, 140, 255, 0.34);
 
   /* the route: one blue, Mute's own accent */
-  --route: #0071e3;
-  --route-glow: rgba(0, 113, 227, 0.45);
+  --route: #7c5cff;
+  --route-glow: rgba(124, 92, 255, 0.45);
 }
 
 html[data-surface='room'] {
@@ -131,12 +131,14 @@ html[data-surface='room'] .server-entry:hover {
   right: 0;
   top: 70.5%;
   bottom: 0;
-  /* the floor recedes; it does not start at a line across the composition */
+  /* The approved ground is his own wallpaper, drawn edge to edge; the floor only
+     has to keep the bottom of the frame from competing with the glass, so it is a
+     quiet wash rather than a second scene. */
   background: linear-gradient(
     180deg,
     rgba(4, 5, 7, 0) 0%,
-    rgba(4, 5, 7, 0.35) 22%,
-    rgba(3, 4, 6, 0.6) 100%
+    rgba(4, 5, 7, 0.1) 40%,
+    rgba(3, 4, 6, 0.2) 100%
   );
 }
 
@@ -151,14 +153,9 @@ html[data-surface='room'] .server-entry:hover {
   right: 0;
   top: 0;
   height: 1px;
-  background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.09) 16%,
-    rgba(255, 255, 255, 0.14) 50%,
-    rgba(255, 255, 255, 0.09) 84%,
-    rgba(255, 255, 255, 0) 100%
-  );
+  /* No horizon on this ground: the wallpaper is the whole field, so the line
+     that marked the wall meeting the floor would cut across his drawings. */
+  background: none;
 }
 
 /* ---- the one glass surface ---------------------------------------------
@@ -491,27 +488,27 @@ html[data-surface='room'] .page {
    Amber is light, so anything filled with it takes dark type rather than
    white: the same rule the edge follows. */
 html[data-surface='room'] {
-  --accent: #ffb055;
-  --link: #ffc07c;
-  --link-hover: #ffd2a6;
-  --primary: #ffb055;
-  --primary-hover: #ffc07c;
-  --primary-pressed: #f0a24a;
-  --primary-foreground: #17110a;
-  --ring: #ffb055;
-  --focus-border: rgba(255, 176, 84, 0.6);
-  --focus-halo: 0 0 0 4px rgba(255, 176, 84, 0.18);
-  --chat-sent: #ffb055;
-  --chat-sent-foreground: #17110a;
-  --accent-soft: rgba(255, 176, 84, 0.14);
-  --accent-border: rgba(255, 176, 84, 0.4);
-  --pink-10: rgba(255, 176, 84, 0.12);
-  --pink-20: rgba(255, 176, 84, 0.2);
-  --pink-30: rgba(255, 176, 84, 0.3);
-  --brand-pink: #ffb055;
-  --pink-70: #ffb055;
-  --pink-80: #f0a24a;
-  --selection: rgba(255, 176, 84, 0.3);
+  --accent: #7c5cff;
+  --link: #a48cff;
+  --link-hover: #c0afff;
+  --primary: #7c5cff;
+  --primary-hover: #8f74ff;
+  --primary-pressed: #6a49f0;
+  --primary-foreground: #ffffff;
+  --ring: #8f74ff;
+  --focus-border: rgba(124, 92, 255, 0.65);
+  --focus-halo: 0 0 0 4px rgba(124, 92, 255, 0.2);
+  --chat-sent: #6a49f0;
+  --chat-sent-foreground: #ffffff;
+  --accent-soft: rgba(124, 92, 255, 0.16);
+  --accent-border: rgba(124, 92, 255, 0.42);
+  --pink-10: rgba(124, 92, 255, 0.12);
+  --pink-20: rgba(124, 92, 255, 0.2);
+  --pink-30: rgba(124, 92, 255, 0.3);
+  --brand-pink: #7c5cff;
+  --pink-70: #7c5cff;
+  --pink-80: #6a49f0;
+  --selection: rgba(124, 92, 255, 0.32);
   /* Status chips come from the old theme's light pills: near-white fills with dark coloured text.
      On the room a status is a quiet fill and the state in the text. */
   --error-soft: rgba(255, 96, 96, 0.14);
@@ -519,7 +516,7 @@ html[data-surface='room'] {
   --success-soft: rgba(122, 214, 160, 0.14);
   --info-soft: rgba(255, 255, 255, 0.08);
   --error: #ff9a9a;
-  --warning: var(--accent);
+  --warning: #ffb055;
   --success: #8fe3b0;
   --info: var(--ink-quiet);
 }
@@ -1153,4 +1150,361 @@ html[data-surface='room'] body:has(.desktop-update-toast) .content-page {
   html[data-surface='room'] body:has(.desktop-update-toast) .ob {
     padding-right: min(408px, 40%);
   }
+}
+
+/* ---- the approved ground -------------------------------------------------
+   The ground is the owner's own doodle wallpaper, coloured through the strokes,
+   at the size it was approved at. It fills the window and is cropped, never
+   stretched: the drawings keep their proportions at any window size. */
+.room-ground__image {
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+  opacity: 1;
+}
+
+/* ---- first run sits on the ground, not on a slab -------------------------
+   .ob painted the canvas over the ground, which is why the first screens came
+   out as a flat dark page. Under the room the frame is clear and the ground is
+   the only thing behind the glass. */
+html[data-surface='room'] .ob {
+  background: transparent;
+}
+
+html[data-surface='room'] .ob-footer {
+  background: linear-gradient(rgba(4, 5, 10, 0), rgba(4, 5, 10, 0.55) 40%, rgba(4, 5, 10, 0.8));
+}
+
+/* the bubbles and chips of the sequence are the same glass as everything else */
+html[data-surface='room'] .ob-bubble {
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.035));
+  backdrop-filter: blur(22px) saturate(140%);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.16);
+}
+
+html[data-surface='room'] .ob-chip {
+  position: relative;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 20px 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.03));
+  backdrop-filter: blur(22px) saturate(140%);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.16);
+  color: #dfe4ec;
+  font-size: 15px;
+  text-align: left;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease,
+    box-shadow 160ms ease;
+}
+
+/* The mark is drawn, not a native control: a ring that fills with the one violet and takes a
+   tick when the chip is chosen. Nothing here can fall back to a browser checkbox. */
+html[data-surface='room'] .ob-chip .ob-chip-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition:
+    background 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+html[data-surface='room'] .ob-chip[aria-pressed='true'] {
+  border-color: rgba(124, 92, 255, 0.65);
+  background: linear-gradient(180deg, rgba(124, 92, 255, 0.26), rgba(124, 92, 255, 0.12));
+  box-shadow:
+    0 0 0 1px rgba(124, 92, 255, 0.35),
+    0 10px 24px -14px rgba(124, 92, 255, 0.8),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.22);
+  color: #f4f6fa;
+}
+
+html[data-surface='room'] .ob-chip[aria-pressed='true'] .ob-chip-mark {
+  border-color: transparent;
+  background: linear-gradient(180deg, #8062ff, #5f3fe0);
+  box-shadow:
+    0 0 0 1px rgba(163, 145, 255, 0.55),
+    0 0 14px rgba(124, 92, 255, 0.5);
+}
+
+/* The frame's old mark and wordmark are the previous language; the creature is the mark now. */
+html[data-surface='room'] .ob-header .ob-brand {
+  visibility: hidden;
+}
+
+html[data-surface='room'] .ob-chip[aria-pressed='true'] {
+  border-color: rgba(124, 92, 255, 0.6);
+  background: linear-gradient(180deg, rgba(124, 92, 255, 0.3), rgba(124, 92, 255, 0.16));
+  box-shadow:
+    0 0 0 1px rgba(124, 92, 255, 0.35),
+    0 8px 20px -12px rgba(124, 92, 255, 0.7);
+}
+
+html[data-surface='room'] .ob-chip-input {
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.025));
+}
+
+/* The sequence's speech bubble: the task step draws it through .ob-grow, whose own rule ties on
+   specificity with the glass block above and wins on order. Stated here with the extra class. */
+html[data-surface='room'] .ob .ob-grow > div > .ob-bubble,
+html[data-surface='room'] .ob-task .ob-bubble {
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.035));
+  backdrop-filter: blur(24px) saturate(140%);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.16);
+}
+
+/* ---- Vault: the doors are glass, the icon sits in a glass disc ------------- */
+html[data-surface='room'] .vault-door {
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.028));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 20px 44px -36px rgba(0, 0, 0, 0.95);
+  transition:
+    border-color 160ms ease,
+    background 160ms ease,
+    transform 160ms ease;
+}
+html[data-surface='room'] .vault-door:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.05));
+}
+html[data-surface='room'] .vault-door-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.035));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  color: #cbbcff;
+}
+html[data-surface='room'] .vault-door-text strong {
+  color: var(--ink);
+}
+html[data-surface='room'] .vault-hero-title {
+  letter-spacing: -0.02em;
+}
+
+/* ---- Settings: the rail is a panel, the sections are quieter --------------- */
+html[data-surface='room'] .settings-sidebar {
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+  background: linear-gradient(180deg, rgba(10, 11, 16, 0.72), rgba(6, 7, 12, 0.66));
+}
+html[data-surface='room'] .account-region > h3,
+html[data-surface='room'] .settings-category > h3 {
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+html[data-surface='room'] .account-theme-scene {
+  border-radius: 12px;
+}
+html[data-surface='room'] .settings-nav-item[aria-current='page'] {
+  border: 1px solid rgba(124, 92, 255, 0.5);
+  background: linear-gradient(180deg, rgba(124, 92, 255, 0.3), rgba(124, 92, 255, 0.14));
+  box-shadow:
+    0 0 0 1px rgba(124, 92, 255, 0.25),
+    0 10px 24px -16px rgba(124, 92, 255, 0.9);
+}
+
+/* ---- Chat: the head has room to sit, and the old mark is not in the card --- */
+.chat-page .mute-head {
+  padding-top: 48px;
+}
+.chat-page .model-setup .brand-glyph,
+.chat-page .model-setup > svg {
+  display: none;
+}
+.chat-page .model-setup h2 {
+  max-width: 100%;
+  text-wrap: balance;
+}
+
+/* The desktop drag strip is the window's chrome, not a surface: on the room it is transparent so
+   the ground runs to the top edge and the mark is not cut by a band. */
+html[data-surface='room'] .desktop-toolbar {
+  border-bottom-color: transparent;
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+/* The appearance previews still carried the old rose accent in their little mock cards. */
+html[data-surface='room'] .account-theme-scene b:first-child {
+  background: #d5c8ff;
+}
+html[data-surface='room'] .account-theme-scene.dark b:first-child {
+  background: #4a3a94;
+}
+
+/* Every step of the sequence keeps the creature. The header's old mark was the previous
+   language, but hiding it left the step with a bare capsule: the header now carries the same
+   disc and the same name pill the welcome and the model step draw. */
+html[data-surface='room'] .ob-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  height: auto;
+  padding: 16px 24px 2px;
+}
+html[data-surface='room'] .ob-header .ob-brand {
+  visibility: visible;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  height: auto;
+  font-size: inherit;
+  letter-spacing: normal;
+}
+html[data-surface='room'] .ob-header .ob-brand > svg {
+  display: none;
+}
+html[data-surface='room'] .ob-header .ob-brand::before {
+  content: '';
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background:
+    url('/mute/plush.png') center / 78% no-repeat,
+    radial-gradient(circle at 50% 42%, #ffffff 0%, #f2f3f7 62%, #e2e4ec 100%);
+  box-shadow:
+    0 0 0 1.5px rgba(124, 92, 255, 0.85),
+    0 0 26px rgba(255, 255, 255, 0.2),
+    0 14px 30px -18px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+html[data-surface='room'] .ob-header .ob-brand > span {
+  padding: 3px 13px 4px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.045));
+  backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #f2f4f8;
+}
+html[data-surface='room'] .ob-header .ob-dots {
+  order: 2;
+}
+
+/* The chip's mark is drawn: a soft square that takes the violet and a tick when chosen. As a thin
+   empty circle it read as a native radio, which is exactly what it must not read as. */
+html[data-surface='room'] .ob-chip .ob-chip-mark {
+  width: 20px;
+  height: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 7px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.035));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 1px 2px rgba(0, 0, 0, 0.35);
+}
+html[data-surface='room'] .ob-chip:hover .ob-chip-mark {
+  border-color: rgba(163, 145, 255, 0.62);
+}
+html[data-surface='room'] .ob-chip[aria-pressed='true'] .ob-chip-mark {
+  border-color: transparent;
+  background: linear-gradient(180deg, #8f74ff, #5f3fe0);
+  box-shadow:
+    0 0 0 1px rgba(163, 145, 255, 0.55),
+    0 0 14px rgba(124, 92, 255, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+}
+
+/* The message row's avatar was the old waveform glyph. The creature is the mark now. */
+html[data-surface='room'] .ob-avatar {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background:
+    url('/mute/plush.png') center / 86% no-repeat,
+    radial-gradient(circle at 50% 42%, #ffffff 0%, #f2f3f7 62%, #e2e4ec 100%);
+  box-shadow:
+    0 0 0 1px rgba(124, 92, 255, 0.6),
+    0 0 12px rgba(255, 255, 255, 0.16);
+}
+html[data-surface='room'] .ob-avatar > svg {
+  display: none;
+}
+
+/* ---- The settings rail: an index, not a dump ----------------------------- */
+html[data-surface='room'] .settings-sidebar nav {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overflow-y: auto;
+  padding-bottom: 8px;
+}
+html[data-surface='room'] .settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+html[data-surface='room'] .settings-group-label {
+  margin: 0 0 6px;
+  padding: 0 12px;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: rgba(232, 236, 243, 0.4);
+}
+html[data-surface='room'] .settings-nav-item {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: rgba(232, 236, 243, 0.78);
+  font-size: 13.5px;
+  gap: 10px;
+}
+html[data-surface='room'] .settings-nav-item svg {
+  width: 17px;
+  height: 17px;
+  color: rgba(232, 236, 243, 0.55);
+}
+html[data-surface='room'] .settings-nav-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+}
+html[data-surface='room'] .settings-nav-item[aria-current='location'] {
+  border-color: rgba(124, 92, 255, 0.45);
+  background: linear-gradient(180deg, rgba(124, 92, 255, 0.3), rgba(124, 92, 255, 0.14));
+  box-shadow:
+    0 0 0 1px rgba(124, 92, 255, 0.22),
+    0 10px 24px -18px rgba(124, 92, 255, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+html[data-surface='room'] .settings-nav-item[aria-current='location'] svg {
+  color: #cbbcff;
+}
+html[data-surface='room'] .settings-group-foot {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }

@@ -12,20 +12,37 @@
 // the two clocks. It is never subtracted from a reading of this process's clock.
 export const harnessMark = (at = Date.now()) => ({ clock: 'harness', at });
 
-/** A mark read off a line the app wrote, from its clock and not from this one. */
+/**
+ * A mark read off a line the app wrote, from its clock and not from this one.
+ *
+ * @param {string} line
+ * @returns {{ clock: 'app', at: number } | null}
+ */
 export const appMark = (line) => {
   const stamp = /(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)/.exec(String(line ?? ''))?.[1];
   return stamp ? { clock: 'app', at: Date.parse(stamp) } : null;
 };
 
-/** The duration between two marks, or null when they are not from the same clock. */
+/**
+ * The duration between two marks, or null when they are not from the same clock.
+ *
+ * @param {{ clock: string, at: number } | null} from
+ * @param {{ clock: string, at: number } | null} to
+ * @returns {number | null}
+ */
 export function durationMs(from, to) {
   if (!from || !to || from.clock !== to.clock) return null;
   const value = to.at - from.at;
   return Number.isFinite(value) ? value : null;
 }
 
-/** How far the app's clock sat from this process's, on the same event. Reported, never applied. */
+/**
+ * How far the app's clock sat from this process's, on the same event. Reported, never applied.
+ *
+ * @param {{ clock: string, at: number } | null} mark
+ * @param {{ clock: string, at: number } | null} reference
+ * @returns {number | null}
+ */
 export function skewMs(mark, reference) {
   if (!mark || !reference) return null;
   if (mark.clock === reference.clock) return 0;
@@ -33,7 +50,12 @@ export function skewMs(mark, reference) {
   return Number.isFinite(value) ? value : null;
 }
 
-/** The app's own duration, from the `ms=` field it writes beside the event. */
+/**
+ * The app's own duration, from the `ms=` field it writes beside the event.
+ *
+ * @param {string} line
+ * @returns {number | null}
+ */
 export function appDurationMs(line) {
   const value = Number(/ms=(\d+)/.exec(String(line ?? ''))?.[1]);
   return Number.isFinite(value) ? value : null;

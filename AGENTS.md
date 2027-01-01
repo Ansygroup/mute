@@ -71,7 +71,7 @@ For application changes, start with focused tests and run broader checks only wh
 
 ## Pull request evidence
 
-`gates` refuses a pull request whose body has no evidence under it. Two lines are required, and each has to start the line: `Verification:` followed by the command you ran and the line it printed, in backticks, and `Adversarial:` followed by what you did to try to break the change and what happened. A heading or a bullet does not count — `scripts/pr-evidence.ts` reads the first word of the line, so `## Verification:` is refused. The shape is in `.github/pull_request_template.md`.
+`gates` refuses a pull request whose body has no evidence under it. Two lines are required, and each one starts with the key: `Verification:` followed by the command you ran and the line it printed, in backticks, and `Adversarial:` followed by what you did to try to break the change and what happened. A heading counts and a bullet does not: `Verification: ...`, `## Verification: ...` and `**Verification:** ...` are all read, and so is a heading with the command or the case on the lines directly under it, while `- Verification:` is refused. `scripts/pr-evidence.ts` reads the body outside fenced code blocks only, so an example inside a fence is not evidence. The shape is in `.github/pull_request_template.md`.
 
 ## Tests
 

@@ -1,0 +1,230 @@
+/* Settings in the browser screen's shell: the disc and the section list on the left,
+   one window in the green smoky frame, the controls along its foot. */
+.mute-settings {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 24px 22px;
+  background: var(--mute-ground);
+  color: #f5f7fa;
+  overflow: auto;
+}
+.mute-settings-body {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+}
+.mute-settings-rail {
+  display: grid;
+  justify-items: center;
+  padding-top: 4px;
+}
+.mute-settings-plate {
+  display: grid;
+  place-items: center;
+  width: 232px;
+  height: 232px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 44%, #f6f7fa 0%, #eef0f5 58%, #e4e7ee 100%);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.5),
+    0 24px 60px -30px rgba(0, 0, 0, 0.85),
+    inset 0 -8px 24px rgba(190, 197, 214, 0.35);
+}
+.mute-settings-plate img {
+  width: 176px;
+  height: 176px;
+  object-fit: contain;
+  display: block;
+}
+.mute-settings-list {
+  display: grid;
+  gap: 4px;
+  width: 232px;
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 16px;
+  background: rgba(246, 247, 250, 0.92);
+  box-shadow:
+    0 0 20px rgba(var(--hue-rgb, 139, 107, 240), 0.18),
+    0 12px 44px -14px rgba(var(--hue-rgb, 139, 107, 240), 0.22);
+}
+.mute-settings-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #4b5563;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.mute-settings-item:hover {
+  background: rgba(20, 26, 46, 0.05);
+}
+.mute-settings-item[data-current='true'] {
+  border-color: rgba(var(--hue-rgb, 139, 107, 240), 0.45);
+  background: rgba(var(--hue-rgb, 139, 107, 240), 0.12);
+  color: #141a2e;
+  font-weight: 600;
+}
+.mute-settings-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #c3c9d8;
+}
+.mute-settings-item[data-current='true'] .mute-settings-dot {
+  background: rgb(var(--hue-rgb, 139, 107, 240));
+  box-shadow: 0 0 8px rgba(var(--hue-rgb, 139, 107, 240), 0.7);
+}
+.mute-settings-window {
+  position: relative;
+  min-width: 0;
+}
+.mute-settings-window::before,
+.mute-settings-window::after {
+  content: '';
+  position: absolute;
+  inset: -10px -8px;
+  border-radius: 32px;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(
+    60% 58% at 50% 44%,
+    rgba(var(--hue-rgb, 139, 107, 240), 0.24),
+    transparent 74%
+  );
+  filter: blur(30px);
+  opacity: 0.32;
+  animation: mute-frame-breath 9s ease-in-out infinite alternate;
+}
+.mute-settings-window::after {
+  inset: -4px -2px;
+  background: radial-gradient(
+    70% 70% at 50% 50%,
+    rgba(var(--hue-rgb, 139, 107, 240), 0.15),
+    transparent 74%
+  );
+  filter: blur(16px);
+  animation-duration: 5.5s;
+}
+.mute-settings-frame {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  border: 1px solid rgba(var(--hue-rgb, 139, 107, 240), 0.5);
+  border-radius: 24px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(var(--hue-rgb, 139, 107, 240), 0.18), transparent 62%),
+    radial-gradient(
+      120% 90% at 50% 100%,
+      rgba(var(--hue-rgb, 139, 107, 240), 0.12),
+      transparent 66%
+    ),
+    linear-gradient(180deg, rgba(18, 22, 30, 0.55), rgba(8, 10, 14, 0.62));
+  backdrop-filter: blur(20px) saturate(135%);
+  box-shadow:
+    inset 0 0 64px rgba(var(--hue-rgb, 139, 107, 240), 0.2),
+    inset 0 0 0 2px rgba(var(--hue-rgb, 139, 107, 240), 0.45),
+    0 0 72px -10px rgba(var(--hue-rgb, 139, 107, 240), 0.16);
+}
+.mute-settings-saved {
+  flex: 0 0 auto;
+  padding: 3px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  font-size: 11.5px;
+  color: var(--mute-text-hint);
+}
+.mute-settings-page {
+  flex: 0 0 auto;
+  margin-bottom: 10px;
+  padding: 18px 22px 24px;
+  border-radius: 14px;
+  background: rgba(9, 12, 16, 0.94);
+  overflow: auto;
+}
+.mute-settings-title {
+  margin: 0 0 4px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--mute-text);
+}
+.mute-settings-note {
+  margin: 0 0 18px;
+  font-size: 12.5px;
+  color: var(--mute-text-hint);
+}
+.mute-settings-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+/* the two groups sit on one baseline grid: both start at the same line, each row
+   the same height, so the divider under a row lands in the same place in both */
+.mute-settings-columns > .account-region {
+  padding-top: 0;
+  border-bottom: 0;
+  /* the row group's own hairline fades out at both ends and lands on a different
+     line in each column; the window draws one rule above the foot line instead */
+  background-image: none;
+}
+.mute-settings-columns .account-preference-row {
+  min-height: 58px;
+  padding: 10px 0;
+  align-items: center;
+}
+.mute-settings-columns .account-preference-row > span,
+.mute-settings-columns .account-preference-row > label {
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.mute-settings-columns .account-region .field-hint {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.mute-settings-columns .settings-segmented {
+  height: 34px;
+}
+/* a toggle in the on position is the affirmative state: the same green as a done
+   step, with the same soft glow. Off stays the neutral it already is. */
+.mute-settings-page .switch[aria-checked='true'] {
+  background: var(--mute-done);
+  box-shadow: 0 0 10px rgba(76, 184, 106, 0.45);
+}
+/* two columns only when there is a second group to put in the second one */
+.mute-settings-columns:has(> *:nth-child(2)) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.mute-settings-governs {
+  margin: 22px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--mute-text-hint);
+}
+.mute-settings-empty {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--mute-text-hint);
+}

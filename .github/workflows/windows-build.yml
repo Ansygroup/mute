@@ -365,7 +365,9 @@ jobs:
           name: windows-first-run-open
           path: ${{ runner.temp }}/first-run-open
           retention-days: 5
-          if-no-files-found: warn
+          # `error`, not `warn`: the launch step above throws when the check failed or when the
+          # marker it writes is missing, so an empty folder here means the launch step did not run.
+          if-no-files-found: error
 
       - name: Keep the installed voice check evidence
         if: always() && github.event_name == 'workflow_dispatch' && inputs.check != 'open'
@@ -374,7 +376,7 @@ jobs:
           name: windows-first-run-voice
           path: ${{ runner.temp }}/first-run-voice
           retention-days: 5
-          if-no-files-found: warn
+          if-no-files-found: error
 
       # What the release publishes is decided by the build that produced the files, and written
       # down once. The release step reads this instead of keeping its own list: a hand-kept list

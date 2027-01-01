@@ -21,43 +21,128 @@ export const requirements: Requirement[] = [
   },
 ];
 
-// A line that names a requirement and carries something after the colon. A bare heading is not
-// Evidence: "Verification:" alone says a check happened without showing one.
-//
-// A fenced block is an example, not evidence. The pull request template shows the two lines inside
-// a fence, so reading them as evidence would make an untouched template pass the gate it describes.
-function withoutFencedBlocks(body: string): string {
-  const kept: string[] = [];
+/*
+ * The body is read as a sequence of two things: a fenced block, and a plain line. The fence is kept
+ * as a block instead of being deleted, so a requirement can read a block that sits directly under
+ * it. An example inside a fence still cannot pass for evidence on its own: a fence is only ever read
+ * as the value of the heading directly above it, and the pull request template puts its example
+ * under a sentence rather than under a heading.
+ *
+ * A fence that is never closed swallows the rest of the body, as it does in every renderer, so
+ * nothing below it is read.
+ */
+type Block = { kind: 'fence'; lines: string[] } | { kind: 'line'; text: string };
+
+function blocks(body: string): Block[] {
+  const kept: Block[] = [];
   let fence: string | null = null;
+  let inside: string[] = [];
   for (const line of body.split('\n')) {
     const marker = /^\s*(```+|~~~+)/.exec(line);
     if (marker) {
       const token = marker[1][0];
       if (fence === null) {
         fence = token;
+        inside = [];
         continue;
       }
       if (fence === token) {
+        kept.push({ kind: 'fence', lines: inside });
         fence = null;
+        inside = [];
         continue;
       }
     }
-    if (fence === null) kept.push(line);
+    if (fence === null) kept.push({ kind: 'line', text: line });
+    else inside.push(line);
   }
-  return kept.join('\n');
+  return kept;
 }
 
-function valueOf(body: string, key: string): string | null {
-  const match = new RegExp(`^\\s*${key}\\s*:\\s*(.+)$`, 'im').exec(body);
+const textOf = (block: Block): string | null => (block.kind === 'line' ? block.text : null);
+
+/*
+ * The requirement name may be dressed as markdown, because a heading is how a person writes a
+ * section and `## Verification:` is the same evidence as `Verification:`.
+ *
+ * It used to have to start at the beginning of the line, so a body whose evidence was under a
+ * heading was refused for its punctuation. The refusal read as missing evidence, which teaches the
+ * author that the gate is wrong - and a gate people route around is worse than no gate. What is
+ * being asked for is the evidence, not the typography.
+ *
+ * A bullet is still not a heading and is still refused: a list item is a claim about what was done,
+ * and the template does not put these lines in one.
+ *
+ * Every space is `[^\S\n]` and not `\s`, because `\s` matches a newline: with `\s` and the `m` flag,
+ * a bare `Verification:` followed by a blank line and an indented command captured the command as
+ * the value, so the body was judged on a line its author had not written there.
+ */
+const decoration = String.raw`[^\S\n]*(?:#{1,6}[^\S\n]+)?(?:\*\*|__)?`;
+const punctuation = String.raw`(?:\*\*|__)?[^\S\n]*:[^\S\n]*(?:\*\*)?[^\S\n]*`;
+
+// The value written on the heading line itself, `''` when the heading carries nothing, and `null`
+// when this line is not a heading for this requirement at all.
+function inlineValue(line: string, key: string): string | null {
+  const match = new RegExp(`^${decoration}${key}${punctuation}(.*)$`, 'i').exec(line);
   return match ? match[1].trim() : null;
 }
 
+// A line that starts a block of its own: a markdown heading, or another requirement. A block below
+// belongs to the heading directly above it, and to no earlier one.
+function isHeading(line: string): boolean {
+  if (/^[^\S\n]*#{1,6}[^\S\n]/.test(line)) return true;
+  return requirements.some(({ key }) => inlineValue(line, key) !== null);
+}
+
+// The block that belongs to a bare heading: the fence or the run of plain lines directly below it,
+// once the blank lines between them are skipped. A heading below belongs to itself, so the heading
+// above it gets nothing rather than someone else's block.
+function blockBelow(list: Block[], from: number): string {
+  let i = from;
+  while (i < list.length) {
+    const text = textOf(list[i]);
+    if (text === null || text.trim() !== '') break;
+    i += 1;
+  }
+  if (i >= list.length) return '';
+  const first = list[i];
+  if (first.kind === 'fence') return first.lines.join('\n').trim();
+  const run: string[] = [];
+  for (; i < list.length; i += 1) {
+    const text = textOf(list[i]);
+    if (text === null || text.trim() === '' || isHeading(text)) break;
+    run.push(text.trim());
+  }
+  return run.join('\n').trim();
+}
+
+/*
+ * Three line-shapes are read, and nothing else:
+ *
+ *   1. a heading line that carries the value after its colon;
+ *   2. a heading line with nothing after the colon and a block directly below it - a fence, or the
+ *      run of plain lines under it - which is the value;
+ *   3. a heading line with nothing after it and no block of its own under it, which is refused for
+ *      being empty rather than for being absent, because those are two different mistakes.
+ */
+function read(body: string, key: string): { found: boolean; value: string } {
+  const list = blocks(body);
+  for (let i = 0; i < list.length; i += 1) {
+    const text = textOf(list[i]);
+    if (text === null) continue;
+    const inline = inlineValue(text, key);
+    if (inline === null) continue;
+    return { found: true, value: inline || blockBelow(list, i + 1) };
+  }
+  return { found: false, value: '' };
+}
+
 export function missingEvidence(text: string): string[] {
-  const body = withoutFencedBlocks(text);
   const missing: string[] = [];
   for (const { key, rule } of requirements) {
-    const value = valueOf(body, key);
-    if (!value) missing.push(`${key}: ${rule}`);
+    const { found, value } = read(text, key);
+    if (!found) missing.push(`${key}: ${rule}`);
+    else if (!value) missing.push(`${key}: the line is there but empty, so it shows nothing`);
     else if (key === 'Verification' && !/`[^`]+`/.test(value))
       missing.push(`${key}: a claim without a command or an output line in backticks`);
     else if (value.length < 15) missing.push(`${key}: too short to show anything`);
@@ -73,7 +158,23 @@ function main(): number {
   }
   const missing = missingEvidence(body);
   if (missing.length) {
-    console.error('pr-evidence: this pull request is refused until the body carries:');
+    /*
+     * Say what it wants and where it looked. A refusal that reads as "you did not show evidence"
+     * sends the author looking for a check they already ran; this one sends them to the line.
+     */
+    console.error(
+      'pr-evidence: this pull request is refused until the body carries the lines below.',
+    );
+    console.error(
+      'A heading counts: `Verification: ...`, `## Verification: ...` and `**Verification:** ...` are all read,',
+    );
+    console.error(
+      'and so is a heading with the command or the case on the lines directly under it.',
+    );
+    console.error(
+      'They are read outside fenced code blocks only, so an example inside ``` is not evidence.',
+    );
+    console.error('Missing:');
     for (const line of missing) console.error(`  - ${line}`);
     return 1;
   }

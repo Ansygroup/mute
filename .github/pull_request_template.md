@@ -6,7 +6,7 @@
 
 <!-- Steps a reviewer can follow, with synthetic data. Say which checks you ran. -->
 
-Two lines in this section are required, and `gates` refuses the pull request without them. Each one has to **start the line** — not a heading, not a bullet, not a bold label. `scripts/pr-evidence.ts` looks for a line whose first word is the key, so `## Verification:` and `- Adversarial:` are both refused. Write them like this, with your own command and your own printed line:
+Two lines in this section are required, and `gates` refuses the pull request without them. Each one starts with the key, as a line or as a heading: `Verification: ...`, `## Verification: ...` and `**Verification:** ...` are all read, and so is a heading with the command or the case on the lines directly under it. A bullet is not: `- Adversarial:` is refused. Write them like this, with your own command and your own printed line:
 
 ```
 Verification: `pnpm exec tsx --test tests/thing.test.ts` printed `# tests 12` `# pass 12` `# fail 0`

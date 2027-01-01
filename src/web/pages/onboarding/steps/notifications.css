@@ -74,3 +74,24 @@
 .ob-notify-banner[data-platform='windows'] strong {
   font-weight: 600;
 }
+
+/* The notification preview is the creature, not the old logo tile. */
+html[data-surface='room'] .ob-notify-banner img {
+  width: 40px;
+  height: 40px;
+  padding: 4px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f1f2f6 64%, #e2e4ec 100%);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.45),
+    0 0 18px rgba(255, 255, 255, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  object-fit: contain;
+}
+html[data-surface='room'] .ob-notify-app img {
+  width: 18px;
+  height: 18px;
+  padding: 2px;
+  border-radius: 50%;
+  background: #ffffff;
+}

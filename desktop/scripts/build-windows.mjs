@@ -18,6 +18,7 @@ import {
   desktopBuildOptions,
   hardenElectron,
   run,
+  trimElectronLocales,
 } from './release-tools.mjs';
 import { signWindowsFiles, windowsCodeFiles } from './windows-signing.mjs';
 
@@ -113,6 +114,7 @@ const [application] = await packager({
   overwrite: true,
 });
 console.log('Windows application packaged.');
+await trimElectronLocales(application);
 await rename(engine, join(application, 'resources/engine'));
 await hardenElectron(join(application, 'mute.exe'));
 await copyAgentDesktop(application, 'win32', 'x64');
