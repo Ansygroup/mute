@@ -36,7 +36,7 @@ export class SenseUnavailableError extends Error {
     super(
       tried.length
         ? `nothing here can ${kind} from a ${sourceType}: ` +
-          tried.map((t) => `${t.provider} (${t.reason})`).join(', ')
+            tried.map((t) => `${t.provider} (${t.reason})`).join(', ')
         : `nothing registered can ${kind} from a ${sourceType}`,
     );
     this.name = 'SenseUnavailableError';
@@ -126,7 +126,11 @@ class SensesImpl implements Senses {
       .sort((a, b) => this.#rank(a) - this.#rank(b));
   }
 
-  async #choose(kind: string, sourceType: SenseSource['type'], source: SenseSource): Promise<Entry> {
+  async #choose(
+    kind: string,
+    sourceType: SenseSource['type'],
+    source: SenseSource,
+  ): Promise<Entry> {
     const candidates = this.#candidates(kind, sourceType, source);
     const tried: { provider: string; reason: string }[] = [];
     for (const candidate of candidates) {
@@ -191,7 +195,9 @@ class SensesImpl implements Senses {
     return this.#run<CaptureRequest, ImagePayload>('image', request, context);
   }
 
-  async available(): Promise<readonly { capability: SenseCapability; availability: Availability }[]> {
+  async available(): Promise<
+    readonly { capability: SenseCapability; availability: Availability }[]
+  > {
     const out: { capability: SenseCapability; availability: Availability }[] = [];
     for (const candidate of this.#entries) {
       out.push({ capability: candidate.capability, availability: await candidate.probe() });

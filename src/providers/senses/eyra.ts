@@ -45,7 +45,11 @@ export interface EyraOptions {
 export interface EyraSnapshot {
   readonly elements: readonly ScreenElement[];
   readonly text: string;
-  readonly window?: { readonly handle?: string; readonly title?: string; readonly process?: string };
+  readonly window?: {
+    readonly handle?: string;
+    readonly title?: string;
+    readonly process?: string;
+  };
   readonly mode: ScreenPayload['mode'];
 }
 
@@ -155,7 +159,10 @@ export class EyraEye implements SenseProvider<SeeRequest, ScreenPayload> {
 
   async probe(): Promise<Availability> {
     if (process.platform !== 'win32') {
-      return { ready: false, reason: 'EYRA reads the Windows accessibility tree; it does not run here' };
+      return {
+        ready: false,
+        reason: 'EYRA reads the Windows accessibility tree; it does not run here',
+      };
     }
     try {
       await access(this.#options.binary);
@@ -168,7 +175,10 @@ export class EyraEye implements SenseProvider<SeeRequest, ScreenPayload> {
   async run(request: SeeRequest, context: SenseContext): Promise<SenseResult<ScreenPayload>> {
     const target =
       request.source.type === 'window'
-        ? (request.source.window.handle ?? request.source.window.process ?? request.source.window.title ?? '')
+        ? (request.source.window.handle ??
+          request.source.window.process ??
+          request.source.window.title ??
+          '')
         : (request.source.display ?? 'screen');
     const began = performance.now();
     const snapshot = await withSession(this.#options, async (session) => {
@@ -186,7 +196,9 @@ export class EyraEye implements SenseProvider<SeeRequest, ScreenPayload> {
           },
         },
       });
-      const answer = (await session.next(this.#options.timeoutMs ?? context.timeoutMs ?? 15_000)) as {
+      const answer = (await session.next(
+        this.#options.timeoutMs ?? context.timeoutMs ?? 15_000,
+      )) as {
         result?: { content?: { type: string; text?: string }[] };
         error?: { message?: string };
       };

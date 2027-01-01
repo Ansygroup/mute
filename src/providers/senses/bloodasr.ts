@@ -36,7 +36,10 @@ const AUDIO_EXT = /\.(wav|mp3|m4a|ogg|flac|opus|aac)$/i;
 
 /** A recording, which is the only thing this provider takes. */
 function isAudio(source: SenseSource): boolean {
-  return source.type === 'file' && (Boolean(source.mime?.startsWith('audio/')) || AUDIO_EXT.test(source.path));
+  return (
+    source.type === 'file' &&
+    (Boolean(source.mime?.startsWith('audio/')) || AUDIO_EXT.test(source.path))
+  );
 }
 
 export interface BloodAsrOptions {
@@ -77,7 +80,10 @@ class BloodAsrBinary {
 
   async probe(): Promise<Availability> {
     if (!['win32', 'linux'].includes(process.platform)) {
-      return { ready: false, reason: `BloodASR ships for Windows and Linux, not ${process.platform}` };
+      return {
+        ready: false,
+        reason: `BloodASR ships for Windows and Linux, not ${process.platform}`,
+      };
     }
     try {
       await access(this.options.binary);
@@ -141,7 +147,8 @@ export class BloodAsrReader implements SenseProvider<ReadRequest, TextPayload> {
   }
 
   async run(request: ReadRequest, context: SenseContext): Promise<SenseResult<TextPayload>> {
-    if (request.source.type !== 'file') throw new Error('BloodASR reads recordings from files; this is not one');
+    if (request.source.type !== 'file')
+      throw new Error('BloodASR reads recordings from files; this is not one');
     const heard = await this.#engine.transcribe(request.source.path, context);
     const observation: Observation<TextPayload> = makeObservation({
       kind: 'text',
@@ -180,7 +187,8 @@ export class BloodAsrEar implements SenseProvider<HearRequest, AudioPayload> {
   }
 
   async run(request: HearRequest, context: SenseContext): Promise<SenseResult<AudioPayload>> {
-    if (request.source.type !== 'file') throw new Error('BloodASR hears files; live capture is a different provider');
+    if (request.source.type !== 'file')
+      throw new Error('BloodASR hears files; live capture is a different provider');
     const path = request.source.path;
     const heard = await this.#engine.transcribe(path, context);
     const bytes = await readFile(path);

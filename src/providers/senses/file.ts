@@ -79,7 +79,8 @@ export class LocalFiles implements SenseProvider<ReadRequest, TextPayload> {
       });
       return { observations: [observation], cost: observation.cost };
     }
-    if (request.source.type !== 'file') throw new Error('the file provider opens files; this is not one');
+    if (request.source.type !== 'file')
+      throw new Error('the file provider opens files; this is not one');
     const path = request.source.path;
     const began = performance.now();
     const info = await stat(path);
@@ -121,7 +122,13 @@ export class LocalImages implements SenseProvider<CaptureRequest, ImagePayload> 
   }
 
   accepts(source: SenseSource): boolean {
-    return source.type === 'file' && Boolean(source.mime?.startsWith('image/') ?? IMAGE_MIME[source.path.slice(source.path.lastIndexOf('.')).toLowerCase()]);
+    return (
+      source.type === 'file' &&
+      Boolean(
+        source.mime?.startsWith('image/') ??
+        IMAGE_MIME[source.path.slice(source.path.lastIndexOf('.')).toLowerCase()],
+      )
+    );
   }
 
   async run(request: CaptureRequest, _context: SenseContext): Promise<SenseResult<ImagePayload>> {

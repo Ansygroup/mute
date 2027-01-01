@@ -55,10 +55,16 @@ export class RedshotScreen implements SenseProvider<CaptureRequest, ImagePayload
 
   async probe(): Promise<Availability> {
     if (!['win32', 'linux'].includes(process.platform)) {
-      return { ready: false, reason: `redshot ships for Windows and Linux, not ${process.platform}` };
+      return {
+        ready: false,
+        reason: `redshot ships for Windows and Linux, not ${process.platform}`,
+      };
     }
     if (process.platform === 'linux' && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) {
-      return { ready: false, reason: 'no display: redshot captures a real screen, and there is none here' };
+      return {
+        ready: false,
+        reason: 'no display: redshot captures a real screen, and there is none here',
+      };
     }
     try {
       await access(this.#options.binary);
@@ -99,7 +105,11 @@ export class RedshotScreen implements SenseProvider<CaptureRequest, ImagePayload
         ...(this.#options.device ? { device: this.#options.device } : {}),
       },
       capturedAt: new Date(info.mtimeMs).toISOString(),
-      cost: { wallMs: result.wallMs, bytes: bytes.length, ...(result.peakRssMb ? { peakRssMb: result.peakRssMb } : {}) },
+      cost: {
+        wallMs: result.wallMs,
+        bytes: bytes.length,
+        ...(result.peakRssMb ? { peakRssMb: result.peakRssMb } : {}),
+      },
     });
     return { observations: [observation], cost: observation.cost };
   }

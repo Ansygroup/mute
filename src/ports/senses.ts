@@ -173,12 +173,7 @@ export interface VideoPayload {
   readonly frames?: readonly Observation<ImagePayload | ScreenPayload>[];
 }
 
-export type SensePayload =
-  | TextPayload
-  | ImagePayload
-  | ScreenPayload
-  | AudioPayload
-  | VideoPayload;
+export type SensePayload = TextPayload | ImagePayload | ScreenPayload | AudioPayload | VideoPayload;
 
 /** One thing perceived, in the one shape everything perceived takes. */
 export interface Observation<P extends SensePayload = SensePayload> {
@@ -204,8 +199,7 @@ export interface Observation<P extends SensePayload = SensePayload> {
 
 /** Whether a provider can run here, and why not when it cannot. */
 export type Availability =
-  | { readonly ready: true }
-  | { readonly ready: false; readonly reason: string };
+  { readonly ready: true } | { readonly ready: false; readonly reason: string };
 
 /** What a provider declares about itself. Enough for the registry to route without guessing. */
 export interface SenseCapability {

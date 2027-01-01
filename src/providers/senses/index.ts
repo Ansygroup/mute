@@ -89,6 +89,13 @@ export function createSensesFromEnvironment(environment: SensesEnvironment = {})
   return createSenses({
     providers,
     platform: environment.platform ?? platformOf(),
-    prefer: environment.prefer ?? ['eyra', 'redshot', 'bloodasr', 'bloodasr-audio', 'file', 'file-image'],
+    prefer: environment.prefer ?? [
+      'eyra',
+      'redshot',
+      'bloodasr',
+      'bloodasr-audio',
+      'file',
+      'file-image',
+    ],
   });
 }

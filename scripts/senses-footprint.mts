@@ -66,5 +66,7 @@ if (wav) {
 const text = arg('text');
 if (text) {
   const read = await senses.read({ source: { type: 'file', path: text }, maxBytes: 2000 });
-  console.log(`\nread ${text}: ${read.observations[0].cost.wallMs} ms, ${read.observations[0].cost.bytes} B`);
+  console.log(
+    `\nread ${text}: ${read.observations[0].cost.wallMs} ms, ${read.observations[0].cost.bytes} B`,
+  );
 }

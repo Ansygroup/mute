@@ -12,7 +12,13 @@ import type {
   TextPayload,
 } from '../src/ports/senses.ts';
 import { createSenses, SenseUnavailableError } from '../src/providers/senses/registry.ts';
-import { digestOf, fromWire, makeObservation, ObservationIntegrityError, toWire } from '../src/providers/senses/observation.ts';
+import {
+  digestOf,
+  fromWire,
+  makeObservation,
+  ObservationIntegrityError,
+  toWire,
+} from '../src/providers/senses/observation.ts';
 import { parseEyraSnapshot } from '../src/providers/senses/eyra.ts';
 import { LocalFiles, LocalImages } from '../src/providers/senses/file.ts';
 import { decideAction, decideSpeech } from '../src/providers/senses/policy.ts';
@@ -26,7 +32,14 @@ class Ready implements SenseProvider<{ source: { type: 'text'; origin?: string }
     this.id = id;
   }
   capability(): SenseCapability {
-    return { id: this.id, kinds: ['text'], sources: ['text'], platforms: ['any'], needs: [], transport: 'in-process' };
+    return {
+      id: this.id,
+      kinds: ['text'],
+      sources: ['text'],
+      platforms: ['any'],
+      needs: [],
+      transport: 'in-process',
+    };
   }
   async probe(): Promise<Availability> {
     return { ready: true };
@@ -57,7 +70,14 @@ describe('one shape for everything perceived', () => {
       payload: {
         kind: 'screen',
         mode: 'tree',
-        elements: [{ id: '51', role: 'inp', name: 'Repository name', rect: { x: 1, y: 2, width: 3, height: 4 } }],
+        elements: [
+          {
+            id: '51',
+            role: 'inp',
+            name: 'Repository name',
+            rect: { x: 1, y: 2, width: 3, height: 4 },
+          },
+        ],
         text: '#51 inp "Repository name" [1,2,3,4]',
       },
       source: { type: 'window', window: { handle: '0x3C051E', process: 'chrome.exe' } },
@@ -122,7 +142,10 @@ describe('one shape for everything perceived', () => {
 
     const tampered = {
       ...toWire(observation),
-      observation: { ...observation, payload: { kind: 'text' as const, text: 'as someone else wrote it' } },
+      observation: {
+        ...observation,
+        payload: { kind: 'text' as const, text: 'as someone else wrote it' },
+      },
     };
     assert.throws(() => fromWire(tampered), ObservationIntegrityError);
   });
@@ -190,13 +213,20 @@ describe('choosing a provider', () => {
     const directory = mkdtempSync(join(tmpdir(), 'senses-test-'));
     const textPath = join(directory, 'notes.txt');
     writeFileSync(textPath, 'the quick brown fox');
-    const senses = createSenses({ providers: [new LocalFiles(), new LocalImages()], platform: 'linux' });
+    const senses = createSenses({
+      providers: [new LocalFiles(), new LocalImages()],
+      platform: 'linux',
+    });
     const result = await senses.read({ source: { type: 'file', path: textPath } }, context);
     assert.equal(result.observations[0].payload.kind, 'text');
     assert.match((result.observations[0].payload as TextPayload).text, /quick brown fox/);
 
     await assert.rejects(
-      () => senses.read({ source: { type: 'file', path: join(directory, 'voice.wav'), mime: 'audio/wav' } }, context),
+      () =>
+        senses.read(
+          { source: { type: 'file', path: join(directory, 'voice.wav'), mime: 'audio/wav' } },
+          context,
+        ),
       SenseUnavailableError,
       'a recording is not text until something has heard it',
     );
@@ -208,9 +238,15 @@ describe('choosing a provider', () => {
     // A one-pixel PNG is enough: the provider hashes bytes, it does not decode them.
     writeFileSync(
       pngPath,
-      Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c6300010000050001', 'hex'),
+      Buffer.from(
+        '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c6300010000050001',
+        'hex',
+      ),
     );
-    const senses = createSenses({ providers: [new LocalFiles(), new LocalImages()], platform: 'linux' });
+    const senses = createSenses({
+      providers: [new LocalFiles(), new LocalImages()],
+      platform: 'linux',
+    });
     const result = await senses.capture({ source: { type: 'file', path: pngPath } }, context);
     assert.equal(result.observations[0].payload.kind, 'image');
     assert.equal(result.observations[0].payload.image.mime, 'image/png');

@@ -9,13 +9,13 @@ works.
 
 ## 1. The stack, and why each part
 
-| Stage          | Choice                                                         | Licence                                                 | Size on disk       | Windows, no GPU       | Arabic                          |
-| -------------- | -------------------------------------------------------------- | ------------------------------------------------------- | ------------------ | --------------------- | ------------------------------- |
-| Voice activity | Silero VAD v5 (`silero_vad.onnx`)                              | MIT                                                     | 629 KB             | yes, ONNX Runtime CPU | language-free                   |
-| Wake word      | phrase test on the transcript, no second model                 | MIT (Whisper)                                           | 0 MB extra         | yes                   | Egyptian, by near-miss match    |
+| Stage          | Choice                                                         | Licence                                                 | Size on disk                    | Windows, no GPU       | Arabic                          |
+| -------------- | -------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------- | --------------------- | ------------------------------- |
+| Voice activity | Silero VAD v5 (`silero_vad.onnx`)                              | MIT                                                     | 629 KB                          | yes, ONNX Runtime CPU | language-free                   |
+| Wake word      | phrase test on the transcript, no second model                 | MIT (Whisper)                                           | 0 MB extra                      | yes                   | Egyptian, by near-miss match    |
 | Speech to text | Whisper tiny int8 / base int8 via `sherpa-onnx-node`           | Apache-2.0 (sherpa-onnx), MIT (Whisper and its weights) | 99 MB tiny, measured (see note) | yes                   | multilingual, dialects included |
-| Reply          | Mute's existing free-provider rotation (unchanged)             | -                                                       | -                  | yes                   | yes                             |
-| Voice out      | Mute's existing local Arabic voice (`src/providers/local-tts`) | Apache-2.0 model, MIT diacritizer                       | 43 MB              | yes, ONNX Runtime CPU | MSA, Egyptian input accepted    |
+| Reply          | Mute's existing free-provider rotation (unchanged)             | -                                                       | -                               | yes                   | yes                             |
+| Voice out      | Mute's existing local Arabic voice (`src/providers/local-tts`) | Apache-2.0 model, MIT diacritizer                       | 43 MB                           | yes, ONNX Runtime CPU | MSA, Egyptian input accepted    |
 
 **The tiny int8 download is 99 MB, not 40 MB, and the name is wrong.** Measured on
 1 January 2027 from the files the loop actually loads: `tiny-encoder.int8.onnx` is

@@ -13,13 +13,13 @@ The contract is `src/ports/senses.ts`. The registry that routes through it is
 An observation is not just the content. It carries four things that make it usable later,
 and a fifth that makes it checkable:
 
-| | field | what it answers |
-| --- | --- | --- |
-| what it is | `kind`, `payload` | a screen reading, a transcript, a frame |
-| where it came from | `source` | window `0x3C051E`, the microphone, `/tmp/a.wav`, the camera |
-| when | `capturedAt`, `observedAt` | when the thing was there, and when it was read |
-| what produced it | `producer` | `eyra` over MCP, `bloodasr` over a CLI, the model and its digest |
-| whether it is the same thing | `id`, `digest` | a content-addressed handle an audit can recompute |
+|                              | field                      | what it answers                                                  |
+| ---------------------------- | -------------------------- | ---------------------------------------------------------------- |
+| what it is                   | `kind`, `payload`          | a screen reading, a transcript, a frame                          |
+| where it came from           | `source`                   | window `0x3C051E`, the microphone, `/tmp/a.wav`, the camera      |
+| when                         | `capturedAt`, `observedAt` | when the thing was there, and when it was read                   |
+| what produced it             | `producer`                 | `eyra` over MCP, `bloodasr` over a CLI, the model and its digest |
+| whether it is the same thing | `id`, `digest`             | a content-addressed handle an audit can recompute                |
 
 `id` is `obs_` plus the first 24 hex of the sha256 of the canonical payload, so two
 machines that observe the same content produce the same id, and an observation that
@@ -32,12 +32,12 @@ process handed out, in order, and `Senses.cite(id)` returns one by id.
 
 ## The four calls
 
-| call | kind | a caller asks | a provider may answer with |
-| --- | --- | --- | --- |
-| `see` | `screen` | read this window as controls | the accessibility tree, OCR, or both |
-| `capture` | `image` | give me the pixels | a screenshot, a file, a camera frame |
-| `hear` | `audio` | record this and give me the words | the sound with its transcript |
-| `read` | `text` | what does this say | a file read as UTF-8, a transcript of a recording |
+| call      | kind     | a caller asks                     | a provider may answer with                        |
+| --------- | -------- | --------------------------------- | ------------------------------------------------- |
+| `see`     | `screen` | read this window as controls      | the accessibility tree, OCR, or both              |
+| `capture` | `image`  | give me the pixels                | a screenshot, a file, a camera frame              |
+| `hear`    | `audio`  | record this and give me the words | the sound with its transcript                     |
+| `read`    | `text`   | what does this say                | a file read as UTF-8, a transcript of a recording |
 
 The source type is what the caller knows. `capture({ source: { type: 'file', path } })` and
 `capture({ source: { type: 'screen' } })` are the same request to the caller, and the
@@ -50,8 +50,8 @@ A provider declares what it can do, whether it can do it here, and does one thin
 
 ```ts
 export interface SenseProvider<Req, P extends SensePayload> {
-  capability(): SenseCapability;          // kinds, sources, platforms, needs, transport
-  probe(): Promise<Availability>;         // ready, or the reason it is not
+  capability(): SenseCapability; // kinds, sources, platforms, needs, transport
+  probe(): Promise<Availability>; // ready, or the reason it is not
   accepts?(source: SenseSource): boolean; // when the kind alone cannot tell two apart
   run(request: Req, context: SenseContext): Promise<SenseResult<P>>;
 }
@@ -80,14 +80,14 @@ Both came from Muse's senses trial, which reached them independently; the record
 
 ## What is behind it today
 
-| provider | sense | how it is reached | platforms | licence |
-| --- | --- | --- | --- | --- |
-| `eyra` | screen: window tree + OCR | MCP over stdio | Windows | Apache-2.0 |
-| `redshot` | image: screen or window frame | CLI | Windows, Linux | MIT |
-| `bloodasr` | text: a recording's words | CLI, one binary per language | Windows, Linux | Apache-2.0 |
-| `bloodasr-audio` | audio + its transcript | CLI | Windows, Linux | Apache-2.0 |
-| `file` | text from a file | in process | any | - |
-| `file-image` | a picture from a file | in process | any | - |
+| provider         | sense                         | how it is reached            | platforms      | licence    |
+| ---------------- | ----------------------------- | ---------------------------- | -------------- | ---------- |
+| `eyra`           | screen: window tree + OCR     | MCP over stdio               | Windows        | Apache-2.0 |
+| `redshot`        | image: screen or window frame | CLI                          | Windows, Linux | MIT        |
+| `bloodasr`       | text: a recording's words     | CLI, one binary per language | Windows, Linux | Apache-2.0 |
+| `bloodasr-audio` | audio + its transcript        | CLI                          | Windows, Linux | Apache-2.0 |
+| `file`           | text from a file              | in process                   | any            | -          |
+| `file-image`     | a picture from a file         | in process                   | any            | -          |
 
 None of them covers a phone's screen or camera. That is a gap, not an omission: Mute
 Phone needs its own eye, and the contract is the shape it should arrive in. `producer.device`
@@ -100,13 +100,13 @@ slow-hardware floor. Sizes are exact bytes from the published release assets. Ti
 memory are medians of three runs, one process per run, peak memory read from the
 process's own high-water mark.
 
-| provider | on disk | one ordinary task | time | peak memory |
-| --- | --- | --- | --- | --- |
-| `eyra` 0.4.0 | 2,190,848 B (2.09 MiB) | read one window | 22 ms (publisher's figure, **not measured here**) | not measured |
-| `redshot` 0.4.3 | 1,211,904 B exe / 2,071,000 B Linux | one screen capture | not measured (needs a display) | not measured |
-| `bloodasr` (Arabic) | 30,343,756 B packed, 37,256,790 B expanded | 12.03 s of Arabic speech | 1,130 ms warm, 1,765 ms cold | 132 MB warm, 208 MB cold |
-| `bloodasr` (English) | 30,389,548 B packed | 6.42 s of English speech | 727 ms warm | 132 MB |
-| `file` | - | a 2 KB text file | under 1 ms | - |
+| provider             | on disk                                    | one ordinary task        | time                                              | peak memory              |
+| -------------------- | ------------------------------------------ | ------------------------ | ------------------------------------------------- | ------------------------ |
+| `eyra` 0.4.0         | 2,190,848 B (2.09 MiB)                     | read one window          | 22 ms (publisher's figure, **not measured here**) | not measured             |
+| `redshot` 0.4.3      | 1,211,904 B exe / 2,071,000 B Linux        | one screen capture       | not measured (needs a display)                    | not measured             |
+| `bloodasr` (Arabic)  | 30,343,756 B packed, 37,256,790 B expanded | 12.03 s of Arabic speech | 1,130 ms warm, 1,765 ms cold                      | 132 MB warm, 208 MB cold |
+| `bloodasr` (English) | 30,389,548 B packed                        | 6.42 s of English speech | 727 ms warm                                       | 132 MB                   |
+| `file`               | -                                          | a 2 KB text file         | under 1 ms                                        | -                        |
 
 The eye and the screen frame are Windows programs and this container is Linux, so those
 two rows have no measured time. Saying so is the point: a number from a README is the
@@ -124,15 +124,15 @@ single-threaded: a floor, not the product's speed.
 Our speech path was Whisper tiny int8 through `sherpa-onnx-node`
 (`src/providers/local-voice/jarvis/stt.ts`). Measured on the same clips, same method:
 
-| | Whisper tiny int8 (ours) | BloodASR |
-| --- | --- | --- |
-| Arabic 12.03 s, decode | **630 ms** | 1,010 ms |
-| Arabic 12.03 s, process start to text | **1,025 ms** | 1,130 ms |
-| Arabic, words wrong | 17 of 21, including non-words | 0 |
-| English 6.42 s, decode | **245 ms** | 597 ms |
-| English, word error | 29.4% | **0%** |
-| peak memory | 326 MB | **132 MB** |
-| on disk | 99 MB | **30 MB** |
+|                                       | Whisper tiny int8 (ours)      | BloodASR   |
+| ------------------------------------- | ----------------------------- | ---------- |
+| Arabic 12.03 s, decode                | **630 ms**                    | 1,010 ms   |
+| Arabic 12.03 s, process start to text | **1,025 ms**                  | 1,130 ms   |
+| Arabic, words wrong                   | 17 of 21, including non-words | 0          |
+| English 6.42 s, decode                | **245 ms**                    | 597 ms     |
+| English, word error                   | 29.4%                         | **0%**     |
+| peak memory                           | 326 MB                        | **132 MB** |
+| on disk                               | 99 MB                         | **30 MB**  |
 
 The incumbent is faster and the replacement is right. On Arabic the incumbent's output is
 not readable text - التعالل, البرنامي, الصابعات are not words - so the speed is the speed

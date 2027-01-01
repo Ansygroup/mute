@@ -17,7 +17,11 @@ export interface WavInfo {
 
 /** Read the header of a RIFF/WAVE file. Throws when it is not one. */
 export function readWavHeader(buffer: Buffer): WavInfo {
-  if (buffer.length < 44 || buffer.toString('ascii', 0, 4) !== 'RIFF' || buffer.toString('ascii', 8, 12) !== 'WAVE') {
+  if (
+    buffer.length < 44 ||
+    buffer.toString('ascii', 0, 4) !== 'RIFF' ||
+    buffer.toString('ascii', 8, 12) !== 'WAVE'
+  ) {
     throw new Error('not a WAV file');
   }
   let offset = 12;

@@ -25,7 +25,15 @@ export type SenseDecision =
   | { readonly kind: 'deny'; readonly reason: string };
 
 /** Actions that are never the model's to approve, whatever the scope says. */
-const ALWAYS_CONFIRM = new Set(['pay', 'purchase', 'transfer', 'publish', 'delete', 'send', 'book']);
+const ALWAYS_CONFIRM = new Set([
+  'pay',
+  'purchase',
+  'transfer',
+  'publish',
+  'delete',
+  'send',
+  'book',
+]);
 
 export interface ActionToCheck {
   /** What it would do: `tap`, `type`, `pay`, `publish`, ... */
@@ -50,7 +58,11 @@ export function decideAction(action: ActionToCheck, policy: ActionPolicy): Sense
     return { kind: 'deny', reason: `${action.app} is not an app this assistant may act in` };
   }
   if (ALWAYS_CONFIRM.has(action.kind)) {
-    return { kind: 'confirm', reason: `${action.kind} is the owner's decision, not the model's`, who: 'owner' };
+    return {
+      kind: 'confirm',
+      reason: `${action.kind} is the owner's decision, not the model's`,
+      who: 'owner',
+    };
   }
   return { kind: 'act' };
 }
@@ -84,6 +96,9 @@ export function decideSpeech(
     return { kind: 'stay-silent', reason: 'the speech was not addressed to the assistant' };
   }
   return (policy.whenUnknown ?? 'silent') === 'silent'
-    ? { kind: 'stay-silent', reason: 'no address signal on the observation; silence is the safe default' }
+    ? {
+        kind: 'stay-silent',
+        reason: 'no address signal on the observation; silence is the safe default',
+      }
     : { kind: 'act' };
 }

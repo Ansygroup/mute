@@ -100,7 +100,11 @@ const engine =
     ? bloodasrEngine(workerData)
     : whisperEngine(workerData);
 
-parentPort.postMessage({ ready: true, loadMs: workerData.loadMs, engine: workerData.engine ?? 'whisper' });
+parentPort.postMessage({
+  ready: true,
+  loadMs: workerData.loadMs,
+  engine: workerData.engine ?? 'whisper',
+});
 
 parentPort.on('message', (request) => {
   const started = performance.now();
@@ -108,6 +112,10 @@ parentPort.on('message', (request) => {
     const text = engine(request.samples);
     parentPort.postMessage({ id: request.id, text, ms: performance.now() - started });
   } catch (error) {
-    parentPort.postMessage({ id: request.id, trouble: 'engine', detail: String(error?.message ?? error) });
+    parentPort.postMessage({
+      id: request.id,
+      trouble: 'engine',
+      detail: String(error?.message ?? error),
+    });
   }
 });
