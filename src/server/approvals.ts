@@ -12,6 +12,7 @@ import {
   type SubmitUserMessageResult,
   type TurnRef,
   type TurnSource,
+  cancelTurn,
 } from './thread.ts';
 import { appConfirmation } from '../ports/agent.ts';
 import { isResolutionOutcome, type ResolutionOutcome } from '../shared/approval-resolution.ts';
@@ -1061,10 +1062,18 @@ export async function createApprovals(
      * has exactly one caller, on the succeeded path (thread.ts:4431) - so a task whose turn parked
      * and was answered keeps its own state and carries on in the answer turn.
      */
+    /*
+     * The reason predicate is not decoration. The id is the card's own turn, but a turn can be
+     * waiting on something else by the time the card is answered - held for the model, parked on a
+     * batch gate - and cancelling on `waiting` alone ends a turn that was still going to run. I
+     * argued the predicate away for one commit and the approval tests named it 32 times.
+     */
     if (approval.turn_id)
-      await client.query(
-        "UPDATE turns SET status='cancelled',waiting_reason=NULL,finished_at=now() WHERE id=$1 AND owner_id=$2 AND status='waiting' AND waiting_reason='approval'",
-        [approval.turn_id, ownerId],
+      await cancelTurn(
+        client,
+        [approval.turn_id],
+        'Stopped: you answered the approval, and the turn waiting on it ended here.',
+        { statuses: ['waiting'], waitingReason: 'approval', clearWaitingReason: true },
       );
     afterCommit(client, () =>
       changed(approved ? 'approved' : 'declined', approval.action, approval.turn_source),
@@ -1311,10 +1320,9 @@ export async function createApprovals(
         [task.id, ownerId, messageId],
       );
     }
-    await client.query(
-      "UPDATE turns SET status='cancelled',finished_at=now() WHERE owner_id=$1 AND id=ANY($2::uuid[]) AND status IN ('running','waiting')",
-      [ownerId, turnIds],
-    );
+    await cancelTurn(client, turnIds, 'Stopped: the schedule changed under this turn.', {
+      statuses: ['running', 'waiting'],
+    });
     afterCommit(client, () => {
       abortTurns(turnIds);
       for (const row of pending) changed('expired', row.action, row.source);
@@ -1351,9 +1359,16 @@ export async function createApprovals(
        RETURNING a.action,u.source`,
       [ownerId, sessionId, turnId],
     );
-    await client.query(
-      "UPDATE turns SET status='cancelled',finished_at=now() WHERE owner_id=$1 AND session_id=$2 AND id<>$3 AND status='waiting'",
+    /* Candidates only: the `statuses` predicate in the UPDATE is the guard, as in the task takeover. */
+    const waiting = await client.query<{ id: string }>(
+      'SELECT id FROM turns WHERE owner_id=$1 AND session_id=$2 AND id<>$3',
       [ownerId, sessionId, turnId],
+    );
+    await cancelTurn(
+      client,
+      waiting.rows.map((row) => row.id),
+      'Stopped: a newer question in this conversation replaced this turn.',
+      { statuses: ['waiting'] },
     );
     afterCommit(client, () => {
       for (const row of expired.rows) changed('expired', row.action, row.source);
