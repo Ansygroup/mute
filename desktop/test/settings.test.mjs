@@ -88,9 +88,9 @@ import { connectFlatpakPortal, flatpakUpdatesEnabled } from '../main/flatpak-upd
 import { trustedUpdateSource } from '../main/updates.mjs';
 import { createEngineLog } from '../main/engine-log.mjs';
 import { startRuntimeWakeMonitor } from '../main/lifecycle.mjs';
-import { access } from "node:fs/promises";
-import { appendFileSync, mkdirSync } from "node:fs";
-import { spawn } from "node:child_process";
+import { access } from 'node:fs/promises';
+import { appendFileSync, mkdirSync } from 'node:fs';
+import { spawn } from 'node:child_process';
 import {
   startupStatusFacts,
   startupEventFacts,
