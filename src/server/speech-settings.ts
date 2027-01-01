@@ -133,10 +133,22 @@ export function registerSpeechSettings(
       },
     },
     async (request, reply) => {
-      const { inputOnly } = z
-        .object({ locale: z.string().max(35).optional(), inputOnly: z.boolean().optional() })
-        .strict()
-        .parse(request.body ?? {});
+      /*
+       * A body this route cannot read is the caller's mistake, and it used to be answered with a
+       * 500: the strict parse throws a `ZodError`, and Fastify only maps its own schema failures to
+       * a 400. A client mistake reported as a server fault is read as an outage by whoever is on
+       * the other end of it, so it is answered as what it is.
+       */
+      let body: { locale?: string; inputOnly?: boolean };
+      try {
+        body = z
+          .object({ locale: z.string().max(35).optional(), inputOnly: z.boolean().optional() })
+          .strict()
+          .parse(request.body ?? {});
+      } catch {
+        return reply.code(400).send({ error: 'The speech prepare request was not understood.' });
+      }
+      const { inputOnly } = body;
       const saved = await preferences.get();
       // Preparing the recogniser is part of listening. While voice input is off,
       // nothing downloads for it, whoever asks; the explicit free-voices download
