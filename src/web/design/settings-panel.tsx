@@ -18,7 +18,8 @@ type Section = {
   label: string;
   title: string;
   note: string;
-  rows?: () => JSX.Element;
+  governs: string;
+  rows: () => JSX.Element;
 };
 
 const SECTIONS: Section[] = [
@@ -27,19 +28,17 @@ const SECTIONS: Section[] = [
     label: 'General',
     title: 'General',
     note: 'How Mute behaves before it starts working, and what it waits for.',
+    governs:
+      'These decide how Mute talks and when it works. Everything here is saved the moment you change it.',
     rows: () => <LanguageSettings />,
-  },
-  {
-    id: 'model',
-    label: 'Model',
-    title: 'Model',
-    note: 'Which model answers, what it may spend, and what it learns.',
   },
   {
     id: 'voice',
     label: 'Voice',
     title: 'Voice',
     note: 'How it hears me, and how it talks back.',
+    governs:
+      'Voice runs on this computer. The microphone and the speaker it uses are the ones your system gives it.',
     rows: () => <VoiceSettings onBusyChange={() => {}} />,
   },
   {
@@ -47,19 +46,9 @@ const SECTIONS: Section[] = [
     label: 'Browser',
     title: 'Browser',
     note: 'What Mute may do in the browser, and when it asks first.',
+    governs:
+      'Mute opens the browser in its own private computer. Nothing here reaches your own browser or its tabs.',
     rows: () => <ComputerUseSettings />,
-  },
-  {
-    id: 'memory',
-    label: 'Memory',
-    title: 'Memory',
-    note: 'What Mute keeps, and what it forgets.',
-  },
-  {
-    id: 'updates',
-    label: 'Updates',
-    title: 'Updates',
-    note: 'When Mute updates itself.',
   },
 ];
 
@@ -111,13 +100,8 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             <div className="mute-settings-page">
               <h1 className="mute-settings-title">{section.title}</h1>
               <p className="mute-settings-note">{section.note}</p>
-              {section.rows ? (
-                <div className="mute-settings-columns">{section.rows()}</div>
-              ) : (
-                <p className="mute-settings-empty">
-                  This section's rows are not in this window yet.
-                </p>
-              )}
+              <div className="mute-settings-columns">{section.rows()}</div>
+              <p className="mute-settings-governs">{section.governs}</p>
             </div>
             <div className="mute-browser-controls">
               <span className="mute-browser-controls-dot" aria-hidden="true" />

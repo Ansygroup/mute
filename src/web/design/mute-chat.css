@@ -1,3 +1,19 @@
+/* The approved colour system. One meaning per colour, never reused: a task owns
+   its hue and nothing else, green means a step is done and nothing else, red means
+   it broke, and the surfaces stack in the order below. */
+:root {
+  --mute-ground: #0b0a10;
+  --mute-chrome: #0d0b14;
+  --mute-window: #100e18;
+  --mute-well: #16131f;
+  --mute-card: #f6f7fa;
+  --mute-violet: #8b6bf0;
+  --mute-done: #1f9d55;
+  --mute-failed: #f87171;
+  --mute-idle: #6b7280;
+  --mute-needs-you: #e9e7f0;
+}
+
 /* The Mute chat surface: the approved dark design, applied to the chat page only.
    Tokens are the sheet's (bg #05070D, card #171C26, raised #1E2530, text #F5F7FA,
    muted #8A94A6, presence #3B82F6, userBubble #1D4ED8). The window frame is the
@@ -658,7 +674,7 @@ body:has(.chat-page) .room-ground {
   flex-direction: column;
   gap: 14px;
   padding: 12px 24px 24px;
-  background: #05070d;
+  background: var(--mute-ground);
   color: #f5f7fa;
   overflow: auto;
 }
@@ -1027,13 +1043,13 @@ body:has(.chat-page)::after {
    the other open pages in two columns beside it.
    ========================================================================= */
 .mute-browser {
-  background: rgba(5, 7, 13, 0.3);
+  background: rgba(11, 10, 16, 0.3);
   backdrop-filter: blur(10px) saturate(130%);
   padding: 16px 24px 22px;
 }
 .mute-browser-body {
   display: grid;
-  grid-template-columns: 232px minmax(0, 1fr) 300px;
+  grid-template-columns: 232px minmax(0, 1fr) 316px;
   gap: 20px;
   align-items: start;
   max-width: 1440px;
@@ -1122,8 +1138,8 @@ body:has(.chat-page)::after {
 }
 .mute-browser-steps li[data-state='done'] .mute-browser-step-mark {
   border-color: transparent;
-  background: #3ddc84;
-  box-shadow: 0 0 10px rgba(61, 220, 132, 0.5);
+  background: var(--mute-done);
+  box-shadow: 0 0 10px rgba(31, 157, 85, 0.5);
 }
 .mute-browser-steps li[data-state='done'] {
   color: #4b5563;
@@ -1133,9 +1149,9 @@ body:has(.chat-page)::after {
   font-weight: 600;
 }
 .mute-browser-steps li[data-state='current'] .mute-browser-step-mark {
-  border-color: #2fc46e;
+  border-color: rgba(var(--hue-rgb), 0.9);
   box-shadow: 0 0 0 2px rgba(var(--hue-rgb), 0.22);
-  background: radial-gradient(circle at 50% 50%, #2fc46e 0 2.5px, transparent 3px);
+  background: radial-gradient(circle at 50% 50%, rgba(var(--hue-rgb), 1) 0 2.5px, transparent 3px);
 }
 
 /* the window: the page, wrapped in the green smoky frame. The glow is light on
@@ -1190,7 +1206,10 @@ body:has(.chat-page)::after {
   padding: 12px;
   border: 1px solid rgba(var(--hue-rgb), 0.5);
   border-radius: 24px;
-  background: linear-gradient(180deg, rgba(26, 52, 40, 0.5), rgba(9, 18, 15, 0.58));
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(var(--hue-rgb), 0.18), transparent 62%),
+    radial-gradient(120% 90% at 50% 100%, rgba(var(--hue-rgb), 0.12), transparent 66%),
+    linear-gradient(180deg, rgba(18, 22, 30, 0.55), rgba(8, 10, 14, 0.62));
   backdrop-filter: blur(20px) saturate(135%);
   box-shadow:
     inset 0 0 64px rgba(var(--hue-rgb), 0.2),
@@ -1265,38 +1284,64 @@ body:has(.chat-page)::after {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #3ddc84;
-  box-shadow: 0 0 10px rgba(61, 220, 132, 0.8);
+  background: #9aa3b8;
+  box-shadow: 0 0 8px rgba(154, 163, 184, 0.5);
 }
 .mute-browser-handback {
   margin-left: auto;
   padding: 7px 16px;
-  border: 1px solid rgba(61, 220, 132, 0.5);
+  border: 1px solid rgba(var(--hue-rgb, 139, 107, 240), 0.55);
   border-radius: 999px;
-  background: linear-gradient(180deg, #34c977, #1f9e59);
+  background: linear-gradient(
+    180deg,
+    rgba(var(--hue-rgb, 139, 107, 240), 0.95),
+    rgba(var(--hue-rgb, 139, 107, 240), 0.72)
+  );
   box-shadow:
-    0 0 0 1px rgba(61, 220, 132, 0.3),
-    0 10px 24px -14px rgba(52, 201, 119, 0.9),
-    inset 0 1px 0 rgba(255, 255, 255, 0.3);
-  color: #04140a;
+    0 0 0 1px rgba(var(--hue-rgb, 139, 107, 240), 0.3),
+    0 10px 24px -14px rgba(var(--hue-rgb, 139, 107, 240), 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  color: #0b0f14;
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
 }
 .mute-browser-handback:hover {
-  background: linear-gradient(180deg, #43d886, #23ac62);
+  filter: brightness(1.08);
 }
 
 /* the other open pages, two columns, numbered, the working one marked live */
+/* the previews sit in one panel of the window's own chrome, not floating on the
+   ground: a small header line with the count, then the two columns inside it */
 .mute-browser-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 20px;
+  background: rgba(22, 19, 31, 0.74);
+}
+.mute-browser-pages-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 3px 4px 0;
+  font-size: 12px;
+  color: rgba(232, 236, 243, 0.6);
+}
+.mute-browser-pages-count {
+  font-size: 11.5px;
+  color: rgba(232, 236, 243, 0.36);
+}
+.mute-browser-pages-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
   align-content: start;
-  padding-top: 4px;
 }
 .mute-browser-pages-empty {
-  grid-column: 1 / -1;
   margin: 0;
   padding: 14px;
   border: 1px dashed rgba(255, 255, 255, 0.14);
@@ -1318,8 +1363,8 @@ body:has(.chat-page)::after {
   overflow: hidden;
 }
 .mute-browser-page[data-live='true'] {
-  border-color: rgba(61, 220, 132, 0.6);
-  box-shadow: 0 0 18px -4px rgba(61, 220, 132, 0.5);
+  border-color: rgba(var(--hue-rgb), 0.6);
+  box-shadow: 0 0 18px -4px rgba(var(--hue-rgb), 0.5);
 }
 .mute-browser-page-shot {
   position: absolute;
@@ -1366,8 +1411,8 @@ body:has(.chat-page)::after {
   bottom: 8px;
   padding: 1px 7px;
   border-radius: 999px;
-  background: rgba(61, 220, 132, 0.18);
-  color: #8ff0bb;
+  background: rgba(var(--hue-rgb), 0.18);
+  color: rgb(var(--hue-rgb));
   font-size: 10px;
   letter-spacing: 0.02em;
 }

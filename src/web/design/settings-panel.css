@@ -56,8 +56,8 @@
   border-radius: 16px;
   background: rgba(246, 247, 250, 0.92);
   box-shadow:
-    0 0 20px rgba(var(--hue-rgb, 150, 120, 255), 0.18),
-    0 12px 44px -14px rgba(var(--hue-rgb, 150, 120, 255), 0.22);
+    0 0 20px rgba(var(--hue-rgb, 139, 107, 240), 0.18),
+    0 12px 44px -14px rgba(var(--hue-rgb, 139, 107, 240), 0.22);
 }
 .mute-settings-item {
   display: flex;
@@ -77,8 +77,8 @@
   background: rgba(20, 26, 46, 0.05);
 }
 .mute-settings-item[data-current='true'] {
-  border-color: rgba(var(--hue-rgb, 150, 120, 255), 0.45);
-  background: rgba(46, 220, 110, 0.12);
+  border-color: rgba(var(--hue-rgb, 139, 107, 240), 0.45);
+  background: rgba(var(--hue-rgb, 139, 107, 240), 0.12);
   color: #141a2e;
   font-weight: 600;
 }
@@ -89,8 +89,8 @@
   background: #c3c9d8;
 }
 .mute-settings-item[data-current='true'] .mute-settings-dot {
-  background: #2fc46e;
-  box-shadow: 0 0 8px rgba(46, 220, 110, 0.7);
+  background: rgb(var(--hue-rgb, 139, 107, 240));
+  box-shadow: 0 0 8px rgba(var(--hue-rgb, 139, 107, 240), 0.7);
 }
 .mute-settings-window {
   position: relative;
@@ -104,14 +104,14 @@
   border-radius: 32px;
   pointer-events: none;
   z-index: 0;
-  background: radial-gradient(60% 58% at 50% 44%, rgba(var(--hue-rgb, 150, 120, 255), 0.24), transparent 74%);
+  background: radial-gradient(60% 58% at 50% 44%, rgba(var(--hue-rgb, 139, 107, 240), 0.24), transparent 74%);
   filter: blur(30px);
   opacity: 0.32;
   animation: mute-frame-breath 9s ease-in-out infinite alternate;
 }
 .mute-settings-window::after {
   inset: -4px -2px;
-  background: radial-gradient(70% 70% at 50% 50%, rgba(var(--hue-rgb, 150, 120, 255), 0.15), transparent 74%);
+  background: radial-gradient(70% 70% at 50% 50%, rgba(var(--hue-rgb, 139, 107, 240), 0.15), transparent 74%);
   filter: blur(16px);
   animation-duration: 5.5s;
 }
@@ -120,16 +120,18 @@
   z-index: 1;
   display: flex;
   flex-direction: column;
-  min-height: 620px;
   padding: 12px;
-  border: 1px solid rgba(var(--hue-rgb, 150, 120, 255), 0.5);
+  border: 1px solid rgba(var(--hue-rgb, 139, 107, 240), 0.5);
   border-radius: 24px;
-  background: linear-gradient(180deg, rgba(26, 52, 40, 0.5), rgba(9, 18, 15, 0.58));
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(var(--hue-rgb, 139, 107, 240), 0.18), transparent 62%),
+    radial-gradient(120% 90% at 50% 100%, rgba(var(--hue-rgb, 139, 107, 240), 0.12), transparent 66%),
+    linear-gradient(180deg, rgba(18, 22, 30, 0.55), rgba(8, 10, 14, 0.62));
   backdrop-filter: blur(20px) saturate(135%);
   box-shadow:
-    inset 0 0 64px rgba(var(--hue-rgb, 150, 120, 255), 0.2),
-    inset 0 0 0 2px rgba(var(--hue-rgb, 150, 120, 255), 0.45),
-    0 0 72px -10px rgba(var(--hue-rgb, 150, 120, 255), 0.16);
+    inset 0 0 64px rgba(var(--hue-rgb, 139, 107, 240), 0.2),
+    inset 0 0 0 2px rgba(var(--hue-rgb, 139, 107, 240), 0.45),
+    0 0 72px -10px rgba(var(--hue-rgb, 139, 107, 240), 0.16);
 }
 .mute-settings-saved {
   flex: 0 0 auto;
@@ -145,7 +147,7 @@
   margin-bottom: 10px;
   padding: 18px 22px 24px;
   border-radius: 14px;
-  background: rgba(6, 11, 9, 0.55);
+  background: rgba(9, 12, 16, 0.94);
   overflow: auto;
 }
 .mute-settings-title {
@@ -162,9 +164,21 @@
 }
 .mute-settings-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 28px;
   align-items: start;
+}
+/* two columns only when there is a second group to put in the second one */
+.mute-settings-columns:has(> *:nth-child(2)) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.mute-settings-governs {
+  margin: 22px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: rgba(232, 240, 236, 0.5);
 }
 .mute-settings-empty {
   margin: 0;

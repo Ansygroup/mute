@@ -87,24 +87,30 @@ function Pages({ pages, working }: { pages: OpenPage[]; working?: OpenPage }) {
   const others = pages.filter((page) => page !== working);
   return (
     <aside className="mute-browser-pages" aria-label="Open pages">
+      <div className="mute-browser-pages-head">
+        <span>Pages Mute has open</span>
+        <span className="mute-browser-pages-count">{pages.length} open</span>
+      </div>
       {others.length === 0 ? (
         <p className="mute-browser-pages-empty">No pages open yet.</p>
       ) : (
-        others.map((page) => (
-          <div
-            className="mute-browser-page"
-            key={page.tabId}
-            data-live={page.active ? 'true' : 'false'}
-            data-preview={page.preview ? 'true' : 'false'}
-          >
-            {page.preview && (
-              <img className="mute-browser-page-shot" src={page.preview} alt="" draggable={false} />
-            )}
-            <span className="mute-browser-page-badge">{pages.indexOf(page) + 1}</span>
-            <span className="mute-browser-page-head">{shortAddress(page.url)}</span>
-            {page.active && <span className="mute-browser-page-live">live</span>}
-          </div>
-        ))
+        <div className="mute-browser-pages-grid">
+          {others.map((page) => (
+            <div
+              className="mute-browser-page"
+              key={page.tabId}
+              data-live={page.active ? 'true' : 'false'}
+              data-preview={page.preview ? 'true' : 'false'}
+            >
+              {page.preview && (
+                <img className="mute-browser-page-shot" src={page.preview} alt="" draggable={false} />
+              )}
+              <span className="mute-browser-page-badge">{pages.indexOf(page) + 1}</span>
+              <span className="mute-browser-page-head">{shortAddress(page.url)}</span>
+              {page.active && <span className="mute-browser-page-live">live</span>}
+            </div>
+          ))}
+        </div>
       )}
     </aside>
   );

@@ -6,13 +6,13 @@
 export type TaskHue = { name: string; rgb: string };
 
 const PALETTE: TaskHue[] = [
-  { name: 'violet', rgb: '150, 120, 255' },
-  { name: 'teal', rgb: '45, 212, 191' },
-  { name: 'sky', rgb: '96, 165, 250' },
-  { name: 'rose', rgb: '251, 113, 133' },
-  { name: 'lilac', rgb: '192, 132, 252' },
-  { name: 'mint', rgb: '74, 222, 128' },
-  { name: 'amber', rgb: '251, 191, 36' },
+  { name: 'violet', rgb: '139, 107, 240' }, // #8b6bf0, the default and Mute itself
+  { name: 'teal', rgb: '45, 212, 191' }, // #2dd4bf
+  { name: 'sky', rgb: '56, 189, 248' }, // #38bdf8
+  { name: 'rose', rgb: '251, 113, 133' }, // #fb7185
+  { name: 'lilac', rgb: '192, 132, 252' }, // #c084fc
+  { name: 'mint', rgb: '52, 211, 153' }, // #34d399
+  { name: 'amber', rgb: '251, 191, 36' }, // #fbbf24, last in the walk
 ];
 
 export const defaultHue = PALETTE[0];
