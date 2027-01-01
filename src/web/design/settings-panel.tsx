@@ -349,7 +349,7 @@ export function SettingsPanel({
       title: 'General',
       note: 'How Mute behaves before it starts working, and what it waits for.',
       governs:
-        'These decide how Mute talks and when it works. Nothing here changes until you save it.',
+        'These decide how Mute talks and when it works. Each one saves the moment you change it.',
       rows: () => (
         <>
           <GeneralPreferences account={account} native={native} desktop={desktop} />
