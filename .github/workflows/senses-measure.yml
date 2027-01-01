@@ -1,0 +1,239 @@
+name: senses-measure
+
+# A measuring instrument, not a product change. Never merge this to main.
+# It runs the three senses providers on a real Windows machine and saves what
+# they actually returned, plus size, time and memory.
+
+on:
+  push:
+    branches:
+      - senses/measure-providers
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      WORK: ${{ github.workspace }}\senses
+    steps:
+      - name: Where are we
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "$env:WORK\artifacts" | Out-Null
+          "session=$((Get-Process -Id $PID).SessionId)" | Tee-Object -FilePath "$env:WORK\artifacts\host.txt"
+          "user=$env:USERNAME" | Tee-Object -FilePath "$env:WORK\artifacts\host.txt" -Append
+          "os=$([System.Environment]::OSVersion.VersionString)" | Tee-Object -FilePath "$env:WORK\artifacts\host.txt" -Append
+          Add-Type -AssemblyName System.Windows.Forms
+          "screen=$([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)" | Tee-Object -FilePath "$env:WORK\artifacts\host.txt" -Append
+          Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion | Format-List | Out-String |
+            Tee-Object -FilePath "$env:WORK\artifacts\host.txt" -Append
+          Get-Content "$env:WORK\artifacts\host.txt"
+
+      - name: Download the three providers
+        shell: pwsh
+        run: |
+          $assets = @(
+            @{ name = "eyra.exe";       url = "https://github.com/layer8labs8/EYRA/releases/download/v0.4.0/eyra.exe" },
+            @{ name = "bloodasr.exe";   url = "https://github.com/SaddexRnx/BloodASR/releases/download/v0.3.0/BloodASR.exe" },
+            @{ name = "redshot.exe";    url = "https://github.com/reyjakai/redshot/releases/download/v0.4.3/redshot.exe" }
+          )
+          $rows = foreach ($a in $assets) {
+            $out = Join-Path "$env:WORK" $a.name
+            try {
+              Invoke-WebRequest -Uri $a.url -OutFile $out -UseBasicParsing -MaximumRedirection 5
+              $f = Get-Item $out
+              [pscustomobject]@{
+                file = $a.name
+                bytes = $f.Length
+                mib = [math]::Round($f.Length / 1MB, 2)
+                sha256 = (Get-FileHash $out -Algorithm SHA256).Hash.ToLower()
+                source = $a.url
+              }
+            } catch {
+              [pscustomobject]@{ file = $a.name; bytes = 0; mib = 0; sha256 = "DOWNLOAD FAILED: $($_.Exception.Message)"; source = $a.url }
+            }
+          }
+          $rows | Format-Table -AutoSize | Out-String | Tee-Object -FilePath "$env:WORK\artifacts\sizes.txt"
+          $rows | ConvertTo-Json -Depth 3 | Set-Content "$env:WORK\artifacts\sizes.json"
+
+      # ---------------------------------------------------------------- EYRA
+      - name: EYRA - help, and what windows it can see
+        shell: pwsh
+        run: |
+          $exe = "$env:WORK\eyra.exe"
+          if (-not (Test-Path $exe)) { "eyra.exe missing" | Set-Content "$env:WORK\artifacts\eyra-help.txt"; exit 0 }
+          & $exe --help *>&1 | Out-String | Set-Content "$env:WORK\artifacts\eyra-help.txt"
+          & $exe windows --json *>&1 | Out-String | Set-Content "$env:WORK\artifacts\eyra-windows.json"
+          Get-Content "$env:WORK\artifacts\eyra-help.txt" | Select-Object -First 40
+
+      - name: EYRA - open a window with known text, then read it
+        shell: pwsh
+        run: |
+          $exe = "$env:WORK\eyra.exe"
+          if (-not (Test-Path $exe)) { exit 0 }
+          $known = Join-Path $env:WORK "known.txt"
+          @(
+            "SENSES CONTRACT TEST WINDOW",
+            "line one: the quick brown fox jumps over the lazy dog",
+            "line two: 2027-01-01 05:30 Cairo",
+            "line three: invoice 4180, total 1250.00 EGP",
+            "line four: press any key to continue"
+          ) | Set-Content -Encoding UTF8 $known
+          $np = Start-Process notepad.exe -ArgumentList $known -PassThru
+          Start-Sleep -Seconds 4
+
+          function Measure-Run([string]$label, [string]$outFile, [string[]]$argv) {
+            $sw = [System.Diagnostics.Stopwatch]::StartNew()
+            $p = Start-Process -FilePath $exe -ArgumentList $argv -NoNewWindow -PassThru -RedirectStandardOutput $outFile -RedirectStandardError "$outFile.err"
+            $peak = 0
+            while (-not $p.HasExited) {
+              try { $ws = $p.WorkingSet64; if ($ws -gt $peak) { $peak = $ws } } catch {}
+              Start-Sleep -Milliseconds 20
+            }
+            $sw.Stop()
+            $line = "{0}: exit={1} wall_ms={2} peak_working_set_mb={3} stdout_bytes={4}" -f `
+              $label, $p.ExitCode, [math]::Round($sw.Elapsed.TotalMilliseconds), [math]::Round($peak / 1MB, 1), (Get-Item $outFile).Length
+            $line | Tee-Object -FilePath "$env:WORK\artifacts\eyra-numbers.txt" -Append
+            $line
+          }
+
+          Measure-Run "see-uia"  "$env:WORK\artifacts\eyra-see-uia.json"  @("see", "--window", "notepad", "--mode", "uia", "--json")
+          Measure-Run "see-auto" "$env:WORK\artifacts\eyra-see-auto.json" @("see", "--window", "notepad", "--mode", "auto", "--json")
+          Measure-Run "see-ocr"  "$env:WORK\artifacts\eyra-see-ocr.txt"   @("see", "--window", "notepad", "--mode", "ocr")
+          Measure-Run "screen"   "$env:WORK\artifacts\eyra-see-screen.txt" @("see", "--window", "screen", "--mode", "auto", "--max-elements", "60")
+          Measure-Run "shot"     "$env:WORK\artifacts\eyra-shot.txt"       @("screenshot", "--window", "notepad", "--out", "$env:WORK\artifacts\eyra-window.jpg")
+
+          "--- what it returned (first 60 lines of the UIA read) ---" | Write-Output
+          Get-Content "$env:WORK\artifacts\eyra-see-uia.json" -TotalCount 60
+          "--- ocr read ---"
+          Get-Content "$env:WORK\artifacts\eyra-see-ocr.txt" -TotalCount 40
+
+          Stop-Process -Id $np.Id -Force -ErrorAction SilentlyContinue
+
+      - name: EYRA - call it the way an agent does, over MCP
+        shell: pwsh
+        run: |
+          $exe = "$env:WORK\eyra.exe"
+          if (-not (Test-Path $exe)) { exit 0 }
+          $known = Join-Path $env:WORK "known.txt"
+          $np = Start-Process notepad.exe -ArgumentList $known -PassThru
+          Start-Sleep -Seconds 4
+          $rpc = @(
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"senses-measure","version":"1.0"}}}',
+            '{"jsonrpc":"2.0","method":"notifications/initialized"}',
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list"}',
+            '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_windows","arguments":{}}}',
+            '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"see","arguments":{"window":"notepad","mode":"uia","max_elements":60}}}'
+          ) -join "`n"
+          $sw = [System.Diagnostics.Stopwatch]::StartNew()
+          $rpc | & $exe mcp *>&1 | Out-String | Set-Content "$env:WORK\artifacts\eyra-mcp.jsonl"
+          $sw.Stop()
+          "mcp: wall_ms=$([math]::Round($sw.Elapsed.TotalMilliseconds)) lines=$((Get-Content "$env:WORK\artifacts\eyra-mcp.jsonl").Count)" |
+            Tee-Object -FilePath "$env:WORK\artifacts\eyra-numbers.txt" -Append
+          Get-Content "$env:WORK\artifacts\eyra-mcp.jsonl" -TotalCount 80
+          Stop-Process -Id $np.Id -Force -ErrorAction SilentlyContinue
+
+      # ------------------------------------------------------------ BloodASR
+      - name: BloodASR - make a known recording, then transcribe it
+        shell: pwsh
+        run: |
+          $exe = "$env:WORK\bloodasr.exe"
+          if (-not (Test-Path $exe)) { "bloodasr.exe missing" | Set-Content "$env:WORK\artifacts\bloodasr-help.txt"; exit 0 }
+          & $exe --help *>&1 | Out-String | Set-Content "$env:WORK\artifacts\bloodasr-help.txt"
+
+          $wav = Join-Path $env:WORK "known.wav"
+          $said = "Everything in the universe is made of matter. All matter is made of tiny particles called atoms."
+          try {
+            Add-Type -AssemblyName System.Speech
+            $synth = New-Object System.Speech.Synthesis.SpeechSynthesizer
+            $synth.SetOutputToWaveFile($wav)
+            $synth.Speak($said)
+            $synth.Dispose()
+            "spoken: $said" | Set-Content "$env:WORK\artifacts\bloodasr-input.txt"
+            "wav_bytes=$((Get-Item $wav).Length)" | Tee-Object -FilePath "$env:WORK\artifacts\bloodasr-numbers.txt" -Append
+          } catch {
+            "could not synthesise speech: $($_.Exception.Message)" | Set-Content "$env:WORK\artifacts\bloodasr-input.txt"
+            exit 0
+          }
+
+          $sw = [System.Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process -FilePath $exe -ArgumentList @($wav) -NoNewWindow -PassThru `
+                 -RedirectStandardOutput "$env:WORK\artifacts\bloodasr-out.txt" -RedirectStandardError "$env:WORK\artifacts\bloodasr-err.txt"
+          $peak = 0
+          $deadline = (Get-Date).AddSeconds(120)
+          while (-not $p.HasExited -and (Get-Date) -lt $deadline) {
+            try { $ws = $p.WorkingSet64; if ($ws -gt $peak) { $peak = $ws } } catch {}
+            Start-Sleep -Milliseconds 50
+          }
+          if (-not $p.HasExited) { "did not exit in 120 s (a window that waits for a click, most likely)" | Tee-Object -FilePath "$env:WORK\artifacts\bloodasr-numbers.txt" -Append; Stop-Process -Id $p.Id -Force }
+          $sw.Stop()
+          "file-mode: exit=$(if($p.HasExited){$p.ExitCode}else{'killed'}) wall_ms=$([math]::Round($sw.Elapsed.TotalMilliseconds)) peak_working_set_mb=$([math]::Round($peak/1MB,1))" |
+            Tee-Object -FilePath "$env:WORK\artifacts\bloodasr-numbers.txt" -Append
+          "--- stdout ---"; Get-Content "$env:WORK\artifacts\bloodasr-out.txt" -TotalCount 40
+          "--- stderr ---"; Get-Content "$env:WORK\artifacts\bloodasr-err.txt" -TotalCount 40
+
+      # ------------------------------------------------------------- redshot
+      - name: redshot - version, a real capture, and its OCR
+        shell: pwsh
+        run: |
+          $exe = "$env:WORK\redshot.exe"
+          if (-not (Test-Path $exe)) { "redshot.exe missing" | Set-Content "$env:WORK\artifacts\redshot-help.txt"; exit 0 }
+          & $exe --version *>&1 | Out-String | Set-Content "$env:WORK\artifacts\redshot-version.txt"
+          & $exe --help *>&1 | Out-String | Set-Content "$env:WORK\artifacts\redshot-help.txt"
+
+          $known = Join-Path $env:WORK "known.txt"
+          $np = Start-Process notepad.exe -ArgumentList $known -PassThru
+          Start-Sleep -Seconds 3
+
+          $shot = "$env:WORK\artifacts\redshot-capture.png"
+          $sw = [System.Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process -FilePath $exe -ArgumentList @("--smoke-screenshot", $shot) -NoNewWindow -PassThru `
+                 -RedirectStandardOutput "$env:WORK\artifacts\redshot-out.txt" -RedirectStandardError "$env:WORK\artifacts\redshot-err.txt"
+          $peak = 0
+          $deadline = (Get-Date).AddSeconds(60)
+          while (-not $p.HasExited -and (Get-Date) -lt $deadline) {
+            try { $ws = $p.WorkingSet64; if ($ws -gt $peak) { $peak = $ws } } catch {}
+            Start-Sleep -Milliseconds 50
+          }
+          if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+          $sw.Stop()
+          $png = if (Test-Path $shot) { (Get-Item $shot).Length } else { 0 }
+          "smoke-screenshot: exit=$(if($p.HasExited){$p.ExitCode}else{'killed'}) wall_ms=$([math]::Round($sw.Elapsed.TotalMilliseconds)) peak_working_set_mb=$([math]::Round($peak/1MB,1)) png_bytes=$png" |
+            Tee-Object -FilePath "$env:WORK\artifacts\redshot-numbers.txt" -Append
+          "--- stdout ---"; Get-Content "$env:WORK\artifacts\redshot-out.txt" -TotalCount 30
+          "--- stderr ---"; Get-Content "$env:WORK\artifacts\redshot-err.txt" -TotalCount 30
+
+          # --ocr opens a region selector, so it can only be shown to hang or fail here.
+          # Recorded as a failure on purpose: a runner has no hand to drag a rectangle.
+          $sw2 = [System.Diagnostics.Stopwatch]::StartNew()
+          $p2 = Start-Process -FilePath $exe -ArgumentList @("--ocr") -NoNewWindow -PassThru `
+                  -RedirectStandardOutput "$env:WORK\artifacts\redshot-ocr-out.txt" -RedirectStandardError "$env:WORK\artifacts\redshot-ocr-err.txt"
+          if (-not $p2.WaitForExit(20000)) { Stop-Process -Id $p2.Id -Force; "ocr: still running after 20 s and was killed (needs a person to drag a region)" | Tee-Object -FilePath "$env:WORK\artifacts\redshot-numbers.txt" -Append }
+          else { "ocr: exit=$($p2.ExitCode) wall_ms=$([math]::Round($sw2.Elapsed.TotalMilliseconds))" | Tee-Object -FilePath "$env:WORK\artifacts\redshot-numbers.txt" -Append }
+          Get-Content "$env:WORK\artifacts\redshot-ocr-err.txt" -TotalCount 20
+          Stop-Process -Id $np.Id -Force -ErrorAction SilentlyContinue
+
+      - name: The numbers, in the summary
+        if: always()
+        shell: pwsh
+        run: |
+          $sum = @("## Senses providers, measured on a Windows runner", "")
+          foreach ($f in @("sizes.txt","eyra-numbers.txt","bloodasr-numbers.txt","redshot-numbers.txt","host.txt")) {
+            $p = Join-Path "$env:WORK\artifacts" $f
+            if (Test-Path $p) { $sum += "### $f"; $sum += '```'; $sum += (Get-Content $p); $sum += '```'; $sum += "" }
+          }
+          $sum | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          $sum | Write-Output
+
+      - name: Save everything it actually returned
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: senses-measure
+          path: ${{ github.workspace }}\senses\artifacts\**
+          if-no-files-found: warn
+          retention-days: 14
