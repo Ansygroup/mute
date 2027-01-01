@@ -16,6 +16,17 @@
  * platform other than the one the job ran on.
  */
 
+/**
+ * The shapes, declared once. `check:scripts` reads this file with `checkJs` on, so these are what
+ * make the walk's record and the classifier's answer the same object in the checker as at runtime.
+ *
+ * @typedef {{ seconds: number, phase: string, stage: string, runtime: string }} BlockedGap
+ * @typedef {{ reached?: boolean, steps?: string[], presses?: { label?: string, step?: string }[], timedOutWaitingForModelMs?: number, preparationTimedOutMs?: number, note?: string }} WalkResult
+ * @typedef {{ walk?: WalkResult, record?: string, message?: string }} Evidence
+ * @typedef {{ attempt: number, result: 'passed' | 'failed', message?: string }} AttemptRecord
+ * @typedef {{ stage: string, status: 'passed' | 'flaked' | 'failed', attempts: AttemptRecord[], value?: unknown }} RetryResult
+ */
+
 /** Exit codes are the contract with the workflow, so they are named rather than written inline. */
 export const FIRST_RUN_EXIT = {
   reached: 0,
@@ -52,6 +63,10 @@ const IMAGE_FAILURES = [
   /Local runtime failed\.[^\n]*/,
 ];
 
+/**
+ * @param {string} [record]
+ * @returns {BlockedGap[]}
+ */
 export function blockedGaps(record = '') {
   return [...String(record).matchAll(BLOCKED)].map((match) => ({
     seconds: Number(match[1]),
@@ -70,6 +85,10 @@ export function blockedGaps(record = '') {
  * than dropped - a run that shows both a connect timeout and a block is reported as the connect
  * with the block beside it, because guessing which caused the other is how one bug becomes three
  * investigations.
+ */
+/**
+ * @param {{ walk?: WalkResult, record?: string, message?: string }} [evidence]
+ * @returns {{ stage: string, facts: Record<string, unknown>, sentence: string }}
  */
 export function classify({ walk, record = '', message = '' } = {}) {
   const blocks = blockedGaps(record);
@@ -136,6 +155,10 @@ export function classify({ walk, record = '', message = '' } = {}) {
  * that is null. Anything it cannot place is `unclassified` with exit 24, which is a named outcome
  * rather than an uncaught error.
  */
+/**
+ * @param {Evidence} [evidence]
+ * @returns {{ stage: string, facts: Record<string, unknown>, sentence: string }}
+ */
 export function classifySafely(evidence) {
   try {
     return classify(evidence);
@@ -158,7 +181,14 @@ export function classifySafely(evidence) {
  * stage that fails twice is a fault; a stage that fails once and passes once is a flake, which is a
  * different report and must not be a green.
  */
+/**
+ * @param {string} stage
+ * @param {(index: number, records: AttemptRecord[]) => Promise<unknown>} attempt
+ * @param {{ attempts?: number }} [options]
+ * @returns {Promise<RetryResult>}
+ */
 export async function withRetry(stage, attempt, { attempts = 2 } = {}) {
+  /** @type {AttemptRecord[]} */
   const records = [];
   for (let index = 1; index <= attempts; index += 1) {
     try {
@@ -166,14 +196,23 @@ export async function withRetry(stage, attempt, { attempts = 2 } = {}) {
       records.push({ attempt: index, result: 'passed' });
       return { stage, status: records.length > 1 ? 'flaked' : 'passed', attempts: records, value };
     } catch (error) {
-      records.push({ attempt: index, result: 'failed', message: error.message });
+      records.push({
+        attempt: index,
+        result: 'failed',
+        message: error instanceof Error ? error.message : String(error),
+      });
     }
   }
   return { stage, status: 'failed', attempts: records };
 }
 
 /** One sentence for the job log and for the artifact, whichever stage it came from. */
-export function flakeSentence({ stage, attempts }) {
+/**
+ * @param {RetryResult} result
+ * @returns {string}
+ */
+export function flakeSentence(result) {
+  const { stage, attempts } = result;
   const first = attempts.find((record) => record.result === 'failed');
   return (
     `Flaked, not green: ${stage} failed on attempt 1 and passed on attempt ${attempts.length}` +
