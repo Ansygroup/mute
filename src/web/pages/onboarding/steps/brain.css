@@ -526,3 +526,30 @@ html[data-surface='room'] .ob[data-step='brain'] .ob-header {
 .ob[data-step='brain'] .ob-model-panel {
   width: 100%;
 }
+
+/* The note belongs to the list above it: same column, no wider than it, and no side margin
+   that pushes it out of alignment with the rows. */
+.ob-brain-keyless {
+  max-width: 100%;
+  margin: 8px 0 12px;
+  overflow-wrap: anywhere;
+}
+
+/* No hairlines between rows. Each row is a surface and the gap is the separation. */
+.ob-brain-providers {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+}
+.ob-brain-providers > li + li::before {
+  content: none;
+  border: 0;
+}
+.ob-brain-provider {
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--ob-row);
+}
+.ob-brain-provider:hover:not(:disabled) {
+  background: var(--ob-row-hover);
+}

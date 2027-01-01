@@ -123,8 +123,11 @@ test('a prepare whose client went away is written down as aborted', async (t) =>
 });
 
 /*
- * The handler can throw before it answers - a body that does not match the schema is the cheapest
- * one - and a line that only fires on the paths someone remembered is not a record.
+ * A body the route cannot read is the caller's mistake and is answered as one.
+ *
+ * It used to be a 500: the strict parse throws a `ZodError`, and Fastify only maps its own schema
+ * failures to 400. A client mistake reported as a server fault is read as an outage by whoever is
+ * on the other end of it. The line still fires, which is the other half of this case.
  */
 test('a request the handler rejected is written down with the status Fastify sent', async (t) => {
   const app = fixture(true);
@@ -135,10 +138,8 @@ test('a request the handler rejected is written down with the status Fastify sen
     url: '/api/speech/prepare',
     payload: { bogus: 1 },
   });
-  // The strict parse throws a ZodError, which Fastify answers as a 500 rather than a 400: it only
-  // maps its own schema failures to 400. The line is what this case is about.
-  assert.equal(answer.statusCode, 500);
+  assert.equal(answer.statusCode, 400);
   const voice = lines();
   assert.equal(voice.length, 1, `a rejected request wrote ${voice.length} lines`);
-  assert.match(voice[0], /^\[voice\] prepare reply status=500 ms=\d+$/);
+  assert.match(voice[0], /^\[voice\] prepare reply status=400 ms=\d+$/);
 });
