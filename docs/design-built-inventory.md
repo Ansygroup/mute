@@ -64,13 +64,23 @@ a hope".
 Both are worn: `pages/vault.tsx:246` carries `content-page secondary-page vault-page` on the page's
 root, and `pages/vault.tsx:184` carries `vault-item` on each item's button.
 
+### The vault's two
+
+Both are worn: `pages/vault.tsx:246` carries `content-page secondary-page vault-page` on the page's
+root, and `pages/vault.tsx:184` carries `vault-item` on each item's button.
+
 ## Left behind rather than unbuilt
 
-`room.css` still carries the old Settings page: `settings-page`, `settings-sidebar`,
-`settings-nav-item`, `settings-category`, `settings-section`, `settings-group`,
-`settings-group-label`, `settings-group-foot`, `account-settings-body`, `account-theme-scene`.
-The page those rules dressed was deleted on 2 January, so these are dead rules, not a missing
-surface. They go in the next sweep rather than in this list.
+Nothing is left behind in `room.css` any more. This section listed ten rules the old Settings page
+had left in the design layer - `settings-page`, `settings-sidebar`, `settings-nav-item`,
+`settings-category`, `settings-section`, `settings-group`, `settings-group-label`,
+`settings-group-foot`, `account-settings-body`, `account-theme-scene` - and nine of them are gone
+from the stylesheet. The tenth, `settings-page`, survives only inside the comment at `room.css:511`
+that explains why the page containers are named what they are; the live class is
+`mute-settings-page`, worn by `design/settings-panel.tsx:608`.
+
+`settings-group` and `settings-group-label` are live, but not here: they belong to the panel and its
+own stylesheet, which is where a section's rows are grouped now.
 
 ## What this list does not cover
 
