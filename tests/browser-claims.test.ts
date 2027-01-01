@@ -1,13 +1,144 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { claimPins, pinBox } from '../src/shared/browser-claims.ts';
+import { blocksUsedBy, pinBox, type ClaimSnapshot } from '../src/shared/browser-claims.ts';
+import { createBrowserClaims } from '../src/server/browser-claims.ts';
 
 const block = (text: string, x: number, y: number, w = 120, h = 18) => ({ text, x, y, w, h });
 
-/* A pin that points at the wrong row is worse than no pin: the record holds a rectangle per block,
-   and a claim gets a pin only when the record holds that claim word for word. */
-test('a claim gets a pin only where the page record holds it', () => {
+/* A pool that answers the three statements the store issues, so the test crosses the whole path -
+   record a reading, read it back by tab, and pin against what comes back - instead of testing the
+   arithmetic in isolation and staying green over a feature that cannot work. */
+function fakePool() {
+  const snapshots: Record<string, unknown>[] = [];
+  const blocks: Record<string, unknown>[] = [];
+  let next = 0;
+  const pool = {
+    async query(sql: string, params: unknown[] = []) {
+      const text = sql.replace(/\s+/g, ' ').trim();
+      if (text.startsWith('INSERT INTO browser_claim_snapshots')) {
+        const id = `snap-${++next}`;
+        snapshots.push({
+          id,
+          owner_id: params[0],
+          browser_id: params[1],
+          tab_id: params[2],
+          url: params[3],
+          page_width: params[4],
+          page_height: params[5],
+          scroll_x: params[6],
+          scroll_y: params[7],
+          taken_at: params[8],
+        });
+        return { rows: [{ id }] };
+      }
+      if (text.startsWith('INSERT INTO browser_claim_blocks')) {
+        const [, snapshotId, texts, xs, ys, ws, hs] = params as [
+          string,
+          string,
+          string[],
+          number[],
+          number[],
+          number[],
+          number[],
+        ];
+        texts.forEach((value, index) =>
+          blocks.push({
+            owner_id: params[0],
+            snapshot_id: snapshotId,
+            text: value,
+            x: xs[index],
+            y: ys[index],
+            w: ws[index],
+            h: hs[index],
+          }),
+        );
+        return { rows: [] };
+      }
+      if (text.startsWith('DELETE FROM browser_claim_snapshots')) {
+        return { rows: [] };
+      }
+      if (text.startsWith('SELECT id,url,page_width')) {
+        const [owner, tabId] = params as [string, string];
+        const found = snapshots
+          .filter((row) => row.owner_id === owner && row.tab_id === tabId)
+          .sort((a, b) => String(b.taken_at).localeCompare(String(a.taken_at)));
+        return { rows: found.slice(0, 1) };
+      }
+      if (text.startsWith('SELECT text,x,y,w,h')) {
+        const [owner, snapshotId] = params as [string, string];
+        return {
+          rows: blocks
+            .filter((row) => row.owner_id === owner && row.snapshot_id === snapshotId)
+            .sort((a, b) => Number(a.y) - Number(b.y)),
+        };
+      }
+      throw new Error(`unexpected statement: ${text.slice(0, 40)}`);
+    },
+  };
+  return pool as unknown as Parameters<typeof createBrowserClaims>[0];
+}
+
+const reading = (over: Partial<ClaimSnapshot> = {}): ClaimSnapshot => ({
+  browserId: 'browser-1',
+  tabId: 'tab-a',
+  url: 'https://www.airbnb.com/rooms/maadi-garden-flat',
+  pageWidth: 1000,
+  pageHeight: 1400,
+  scrollX: 0,
+  scrollY: 0,
+  takenAt: '2027-01-01T03:00:00.000Z',
+  blocks: [
+    block('Maadi garden flat', 120, 210),
+    block('EGP 18,400 a month', 120, 260),
+    block('Available from 1 February', 120, 340),
+  ],
+  ...over,
+});
+
+/* The whole path, with the tab id it is asked for. A reading stored under no tab is a reading the
+   window can never ask for, so this fails if the tab is dropped anywhere between the page and the
+   store - which is exactly how the feature was broken while its arithmetic was green. */
+test('a reading is kept under its tab, read back by that tab, and pinned', async () => {
+  const claims = createBrowserClaims(fakePool(), 'owner-1');
+  assert.equal(await claims.record(reading()), 3);
+
+  const back = await claims.latest('tab-a');
+  assert.ok(back, 'the reading could not be read back by its own tab');
+  assert.equal(back.tabId, 'tab-a');
+  assert.equal(back.pageWidth, 1000);
+  assert.equal(back.blocks.length, 3);
+
+  const used = blocksUsedBy(back, 'The cheapest is the Maadi garden flat at EGP 18,400 a month.');
+  assert.deepEqual(
+    used.map((one) => one.text),
+    ['Maadi garden flat', 'EGP 18,400 a month'],
+  );
+  assert.deepEqual(
+    pinBox(
+      used[1]!,
+      { width: back.pageWidth, height: back.pageHeight },
+      {
+        width: 500,
+        height: 700,
+      },
+    ),
+    { left: 60, top: 130, width: 60, height: 9 },
+  );
+
+  assert.equal(await claims.latest('tab-b'), undefined);
+  assert.equal(await claims.latest(''), undefined);
+});
+
+test('a reading with no tab is not kept at all', async () => {
+  const claims = createBrowserClaims(fakePool(), 'owner-1');
+  assert.equal(await claims.record(reading({ tabId: '' })), 0);
+  assert.equal(await claims.latest(''), undefined);
+});
+
+/* A block belongs to the answer when the answer carries its words as they were written; a block the
+   answer does not use gets no pin, and a block too short to mean anything is left out. */
+test('only the blocks the answer used are pinned', () => {
   const record = {
     blocks: [
       block('Turkish Airlines · TK 691', 40, 410),
@@ -15,35 +146,20 @@ test('a claim gets a pin only where the page record holds it', () => {
       block('Prices include taxes and fees', 40, 640),
     ],
   };
-  const pins = claimPins(record, [
-    '$779',
-    'Turkish Airlines · TK 691',
-    'A fact the page never said',
-  ]);
-  assert.equal(pins.length, 2);
+  const used = blocksUsedBy(record, 'The cheapest is Turkish Airlines · TK 691 at $779.');
   assert.deepEqual(
-    pins.map((pin) => pin.claim),
-    ['$779', 'Turkish Airlines · TK 691'],
+    used.map((one) => one.text),
+    ['Turkish Airlines · TK 691', '$779'],
   );
-  assert.equal(pins[0]!.y, 410);
+  assert.deepEqual(blocksUsedBy(record, 'A sentence the page never said.'), []);
 });
 
-test('a claim with no recorded block gets no pin at all', () => {
-  const pins = claimPins({ blocks: [block('Find your flight', 10, 20)] }, ['Cairo to Chicago']);
-  assert.deepEqual(pins, []);
-});
-
-/* Whitespace is the page's business, not the claim's: the same sentence with a line break in it is
-   still the same sentence. */
 test('a claim matches its block when only the spacing differs', () => {
-  const pins = claimPins({ blocks: [block('1 stop · 13h 20m', 10, 20)] }, ['1  stop ·  13h 20m']);
-  assert.equal(pins.length, 1);
-});
-
-/* Two claims naming one block are one pin, not two drawn on top of each other. */
-test('one block carries one pin however many claims name it', () => {
-  const pins = claimPins({ blocks: [block('$779', 10, 20)] }, ['$779', ' $779 ']);
-  assert.equal(pins.length, 1);
+  const used = blocksUsedBy(
+    { blocks: [block('1 stop · 13h 20m', 10, 20)] },
+    'It is 1  stop ·  13h 20m',
+  );
+  assert.equal(used.length, 1);
 });
 
 /* The pin is the block scaled into the picture, and a block outside the page is dropped rather
@@ -51,8 +167,12 @@ test('one block carries one pin however many claims name it', () => {
 test("a pin is placed by the picture's scale and never clamped", () => {
   const page = { width: 1000, height: 2000 };
   const box = { width: 500, height: 500 };
-  const placed = pinBox(block('$779', 100, 400, 80, 20), page, box);
-  assert.deepEqual(placed, { left: 25, top: 100, width: 20, height: 5 });
+  assert.deepEqual(pinBox(block('$779', 100, 400, 80, 20), page, box), {
+    left: 25,
+    top: 100,
+    width: 20,
+    height: 5,
+  });
   assert.equal(pinBox(block('$779', -10, 0), page, box), undefined);
   assert.equal(pinBox(block('$779', 0, 0), { width: 0, height: 0 }, box), undefined);
 });

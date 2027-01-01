@@ -1728,9 +1728,18 @@ export function muteTools(
           String((read as { text?: string }).text ?? '').replace(/^URL: [^\n]*\n/, ''),
         );
         if (!parsed || !Array.isArray(parsed.blocks) || parsed.blocks.length === 0) return;
+        /* The page cannot name its own tab, so the tab comes from the browser: the one on screen, or
+           failing that the one whose address is the page we just read. A record with no tab is a
+           record nothing can ask for, so it is not written at all. */
+        const tabs = await computer.tabs(browserId).catch(() => []);
+        const tabId =
+          tabs.find((tab) => tab.active)?.tabId ??
+          tabs.find((tab) => tab.url === page.url)?.tabId ??
+          '';
+        if (!tabId) return;
         await browserClaims.record({
           browserId,
-          tabId: String(parsed.tabId ?? ''),
+          tabId,
           url: page.url,
           pageWidth: Number(parsed.pageWidth ?? 0),
           pageHeight: Number(parsed.pageHeight ?? 0),

@@ -27,36 +27,7 @@ export interface ClaimSnapshot {
   takenAt: string;
 }
 
-export interface ClaimPin extends ClaimBlock {
-  /** The claim the pin belongs to, as it was written. */
-  claim: string;
-}
-
 const flat = (value: string) => value.replace(/\s+/g, ' ').trim();
-
-/**
- * The pins a page's record supports.
- *
- * A pin exists only where the claim names a block the record holds, word for word. A claim that is
- * a sentence built out of several blocks has no single block and therefore no pin: pointing at one
- * of them would be a guess dressed as a fact.
- */
-export function claimPins(snapshot: Pick<ClaimSnapshot, 'blocks'>, claims: readonly string[]) {
-  const byText = new Map<string, ClaimBlock>();
-  for (const block of snapshot.blocks) {
-    const key = flat(block.text);
-    if (key && !byText.has(key)) byText.set(key, block);
-  }
-  const pins: ClaimPin[] = [];
-  for (const claim of claims) {
-    const key = flat(claim);
-    const block = key ? byText.get(key) : undefined;
-    if (!block) continue;
-    if (pins.some((pin) => flat(pin.claim) === key)) continue;
-    pins.push({ ...block, claim });
-  }
-  return pins;
-}
 
 /**
  * A pin's place inside the picture of the page.
