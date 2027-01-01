@@ -51,3 +51,26 @@ test('a describe that throws does not take the watcher down', async () => {
   stop();
   assert.ok(true, 'the watcher survived a describe that threw');
 });
+
+test('a gap carries the window it covers, so a profile can say whether the thread was busy', async () => {
+  const gaps = [];
+  const stop = watchEventLoop({
+    tickMs: 20,
+    gapMs: 200,
+    onGap: (gap) => gaps.push(gap),
+    describe: () => ({ phase: 'ready' }),
+  });
+  const blockedUntil = Date.now() + 300;
+  while (Date.now() < blockedUntil) {
+    // Busy-wait: the loop cannot run its timer, which is what a gap is.
+  }
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  stop();
+  assert.equal(gaps.length, 1, 'one gap was reported');
+  const [gap] = gaps;
+  assert.ok(typeof gap.from === 'string' && typeof gap.to === 'string', 'the window is on the gap');
+  const from = Date.parse(gap.from);
+  const to = Date.parse(gap.to);
+  assert.ok(Number.isFinite(from) && Number.isFinite(to), 'both ends parse');
+  assert.ok(Math.abs(to - from - gap.lateMs) < 50, 'the window is as long as the gap it describes');
+});

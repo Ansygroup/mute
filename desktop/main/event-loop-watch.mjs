@@ -20,7 +20,20 @@ export function watchEventLoop({
     last = now;
     if (lateMs < gapMs) return;
     try {
-      onGap({ lateMs, ...describe() });
+      /*
+       * The window, not only its length.
+       *
+       * A gap this watcher reports is not always a blocked thread: on 2027-01-01 a 6.8 s line covered
+       * a window in which the profile showed the main thread 100% idle, so the loop simply did not get
+       * its timer. Only a profiler can say which of the two a gap was, and it needs the interval to
+       * look at - a duration cannot be matched against samples. `from` and `to` are that interval.
+       */
+      onGap({
+        lateMs,
+        from: new Date(now - lateMs).toISOString(),
+        to: new Date(now).toISOString(),
+        ...describe(),
+      });
     } catch {
       // A watcher that throws is worse than one that misses: the loop is already in trouble.
     }
