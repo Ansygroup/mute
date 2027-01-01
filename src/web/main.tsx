@@ -53,7 +53,6 @@ import './pages/browser.css';
 import './pages/privacy.css';
 import './pages/onboarding/onboarding.css';
 import './pages/onboarding/steps/welcome.css';
-import './pages/onboarding/steps/brain.css';
 import './pages/onboarding/steps/task.css';
 import './pages/onboarding/steps/notifications.css';
 import './components/app-account-manager.css';
