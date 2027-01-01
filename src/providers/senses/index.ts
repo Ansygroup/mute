@@ -20,7 +20,7 @@ export { BloodAsrEar, BloodAsrReader } from './bloodasr.ts';
 export { EyraEye, parseEyraSnapshot } from './eyra.ts';
 export { LocalFiles, LocalImages } from './file.ts';
 export { RedshotScreen } from './redshot.ts';
-export { decideAction, decideSpeech } from './policy.ts';
+export { decideAction, decideActionFor, decideSpeech, mayShare } from './policy.ts';
 export type { ActionPolicy, ActionToCheck, SenseDecision, SpeechPolicy } from './policy.ts';
 export {
   digestOf,

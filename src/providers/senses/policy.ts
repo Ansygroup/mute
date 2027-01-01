@@ -16,7 +16,7 @@
  * because no single provider can enforce them: the ear does not know what the app is
  * allowed to do, and the hand does not know who was speaking.
  */
-import type { AudioPayload, Observation, TextPayload } from '../../ports/senses.ts';
+import type { AudioPayload, Observation, SensePurpose, TextPayload } from '../../ports/senses.ts';
 
 export type SenseDecision =
   | { readonly kind: 'act' }
@@ -65,6 +65,40 @@ export function decideAction(action: ActionToCheck, policy: ActionPolicy): Sense
     };
   }
   return { kind: 'act' };
+}
+
+/**
+ * Whether an action may be taken on the strength of this observation.
+ *
+ * The scope on the observation is checked before the action policy: an observation that
+ * never said it may be acted on cannot authorize an action, and one taken from an app
+ * cannot authorize acting in another. This is the only reader `scope` has today.
+ */
+export function decideActionFor(
+  observation: Observation,
+  action: ActionToCheck,
+  policy: ActionPolicy,
+): SenseDecision {
+  const purposes: readonly SensePurpose[] = observation.scope?.purposes ?? ['answer', 'record'];
+  if (!purposes.includes('act')) {
+    return { kind: 'deny', reason: 'this observation was not observed for acting on' };
+  }
+  const apps = observation.scope?.apps ?? [];
+  if (action.app !== undefined && apps.length > 0 && !apps.includes(action.app)) {
+    return { kind: 'deny', reason: `this observation does not cover ${action.app}` };
+  }
+  return decideAction(action, policy);
+}
+
+/**
+ * Whether this observation may leave the device - into a prompt, a provider, a report.
+ *
+ * `secret` never may. Nothing in the registry enforces this yet: it is a helper the
+ * callers that hand observations to a model are expected to use, and its absence from
+ * that path is a gap rather than a guarantee.
+ */
+export function mayShare(observation: Observation): boolean {
+  return observation.privacyClass !== 'secret';
 }
 
 export interface SpeechPolicy {

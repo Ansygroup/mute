@@ -155,8 +155,15 @@ class SensesImpl implements Senses {
       throw new SenseProviderError(chosen.capability.id, cause);
     }
     const wallMs = Math.max(0, performance.now() - began);
+    // The registry's clock, not the provider's. Every provider keeps its own time and a
+    // provider on another device can be skewed; the senses layer is the one place where
+    // two observations from two providers can be ordered against each other, so this is
+    // the time the record carries. `capturedAt` stays the provider's: when the thing was
+    // there is not the registry's to say.
+    const receivedAt = this.#now().toISOString();
     const stamped = result.observations.map((observation): Observation => ({
       ...observation,
+      observedAt: receivedAt,
       cost: { ...observation.cost, wallMs: observation.cost.wallMs || Math.round(wallMs) },
     }));
     for (const observation of stamped) {

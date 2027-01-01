@@ -13,13 +13,16 @@ The contract is `src/ports/senses.ts`. The registry that routes through it is
 An observation is not just the content. It carries four things that make it usable later,
 and a fifth that makes it checkable:
 
-|                              | field                      | what it answers                                                  |
-| ---------------------------- | -------------------------- | ---------------------------------------------------------------- |
-| what it is                   | `kind`, `payload`          | a screen reading, a transcript, a frame                          |
-| where it came from           | `source`                   | window `0x3C051E`, the microphone, `/tmp/a.wav`, the camera      |
-| when                         | `capturedAt`, `observedAt` | when the thing was there, and when it was read                   |
-| what produced it             | `producer`                 | `eyra` over MCP, `bloodasr` over a CLI, the model and its digest |
-| whether it is the same thing | `id`, `digest`             | a content-addressed handle an audit can recompute                |
+|                              | field                      | what it answers                                                                |
+| ---------------------------- | -------------------------- | ------------------------------------------------------------------------------ |
+| what it is                   | `kind`, `payload`          | a screen reading, a transcript, a frame                                        |
+| where it came from           | `source`                   | window `0x3C051E`, the microphone, `/tmp/a.wav`, the camera                    |
+| when                         | `capturedAt`, `observedAt` | when the thing was there, and when it was read                                 |
+| what produced it             | `producer`                 | `eyra` over MCP, `bloodasr` over a CLI, the model and its digest               |
+| whether it is the same thing | `id`, `digest`             | a content-addressed handle an audit can recompute                              |
+| what it may be used for      | `scope`                    | `answer`, `act`, `record`, and which apps; absent means answer and record only |
+| how private it is            | `privacyClass`             | `public`, `personal`, `secret`                                                 |
+| why it was escalated         | `escalationReason`         | the reason, when it was not acted on                                           |
 
 `id` is `obs_` plus the first 24 hex of the sha256 of the canonical payload, so two
 machines that observe the same content produce the same id, and an observation that
@@ -77,6 +80,18 @@ Two rules are code, in `src/providers/senses/policy.ts`, and no provider may mak
 
 Both came from Muse's senses trial, which reached them independently; the record is in
 `docs/research/senses-trial-muse.md`, copied unaltered from PR #1783 and credited there.
+
+`scope`, `privacyClass` and `escalationReason` also came from Muse's frame, and Ansy
+decided on 1 January 2027 that they go into this contract rather than a second shape
+beside it. What reads them today, said plainly:
+
+- `scope` is read by `decideActionFor`: an observation that never declared `act` cannot
+  authorize an action, and one taken in an app cannot authorize acting in another.
+- `privacyClass` is read by `mayShare`, which refuses `secret`. Nothing in the registry
+  enforces it yet - it is a helper for the callers that hand observations to a model, and
+  its absence from that path is a gap rather than a guarantee.
+- `escalationReason` has no reader yet. It is recorded so that an observation that was
+  escalated says why, and a report that shows it is the first reader when one exists.
 
 ## What is behind it today
 

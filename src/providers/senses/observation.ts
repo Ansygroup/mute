@@ -63,6 +63,9 @@ export interface ObservationInput<P extends SensePayload> {
   readonly lineage?: Observation['lineage'];
   readonly redactions?: Observation['redactions'];
   readonly confidence?: number;
+  readonly scope?: Observation['scope'];
+  readonly privacyClass?: Observation['privacyClass'];
+  readonly escalationReason?: string;
 }
 
 /** Build one observation, filling the id, digest, times and cost. */
@@ -92,6 +95,9 @@ export function makeObservation<P extends SensePayload>(
     ...(input.lineage ? { lineage: input.lineage } : {}),
     ...(input.redactions ? { redactions: input.redactions } : {}),
     ...(input.confidence !== undefined ? { confidence: input.confidence } : {}),
+    ...(input.scope ? { scope: input.scope } : {}),
+    ...(input.privacyClass ? { privacyClass: input.privacyClass } : {}),
+    ...(input.escalationReason ? { escalationReason: input.escalationReason } : {}),
   };
 }
 

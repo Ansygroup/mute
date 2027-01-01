@@ -175,6 +175,28 @@ export interface VideoPayload {
 
 export type SensePayload = TextPayload | ImagePayload | ScreenPayload | AudioPayload | VideoPayload;
 
+/** What an observation may be used for. */
+export type SensePurpose = 'answer' | 'act' | 'record';
+
+/**
+ * What an observation is allowed to be used for, and where.
+ *
+ * Absent scope means: it may be used to answer and to be recorded, never to act. That is
+ * the same fail-closed default the policy layer uses, so a provider that says nothing
+ * about scope cannot become the reason an action was allowed.
+ */
+export interface SenseScope {
+  readonly purposes?: readonly SensePurpose[];
+  /** Apps this observation may be acted in. Absent means none. */
+  readonly apps?: readonly string[];
+}
+
+/**
+ * How private the content is. `secret` is for what must not leave the device: a password
+ * field, a card, an identity document.
+ */
+export type PrivacyClass = 'public' | 'personal' | 'secret';
+
 /** One thing perceived, in the one shape everything perceived takes. */
 export interface Observation<P extends SensePayload = SensePayload> {
   /** `obs_` plus the first 24 hex of the digest. Content-addressed and stable. */
@@ -195,6 +217,12 @@ export interface Observation<P extends SensePayload = SensePayload> {
   readonly redactions?: readonly Redaction[];
   /** 0..1 when the provider has one; absent when it would be invented. */
   readonly confidence?: number;
+  /** What this may be used for, and where. Absent means answer and record only. */
+  readonly scope?: SenseScope;
+  /** How private the content is. Absent means nobody classified it. */
+  readonly privacyClass?: PrivacyClass;
+  /** Why this observation was escalated instead of acted on, when it was. */
+  readonly escalationReason?: string;
 }
 
 /** Whether a provider can run here, and why not when it cannot. */

@@ -21,7 +21,12 @@ import {
 } from '../src/providers/senses/observation.ts';
 import { parseEyraSnapshot } from '../src/providers/senses/eyra.ts';
 import { LocalFiles, LocalImages } from '../src/providers/senses/file.ts';
-import { decideAction, decideSpeech } from '../src/providers/senses/policy.ts';
+import {
+  decideAction,
+  decideActionFor,
+  decideSpeech,
+  mayShare,
+} from '../src/providers/senses/policy.ts';
 
 const context: SenseContext = { timeoutMs: 5_000 };
 
@@ -200,6 +205,18 @@ describe('choosing a provider', () => {
     );
   });
 
+  it('stamps the time the senses layer received it, from its own clock', async () => {
+    const fixed = new Date('2027-01-01T05:00:00.000Z');
+    const senses = createSenses({
+      providers: [new Ready('file')],
+      platform: 'linux',
+      now: () => fixed,
+    });
+    const result = await senses.read({ source: { type: 'text', origin: 'timed' } }, context);
+    assert.equal(result.observations[0].observedAt, fixed.toISOString());
+    assert.equal(senses.trace()[0].observedAt, fixed.toISOString());
+  });
+
   it('keeps a trace a later action can cite', async () => {
     const senses = createSenses({ providers: [new Ready('file')], platform: 'linux' });
     const result = await senses.read({ source: { type: 'text', origin: 'cited' } }, context);
@@ -292,5 +309,53 @@ describe('policy above the providers', () => {
   it('refuses out of scope before it offers to confirm', () => {
     const decision = decideAction({ kind: 'pay', app: 'Bank' }, { allowedApps: ['Mute'] });
     assert.equal(decision.kind, 'deny');
+  });
+});
+
+describe('scope, privacy and escalation on the observation', () => {
+  const observed = (extra: Record<string, unknown>) =>
+    makeObservation({
+      kind: 'screen',
+      payload: { kind: 'screen', mode: 'tree', elements: [{ id: '7', role: 'btn', name: 'Pay' }] },
+      source: { type: 'window', window: { handle: '0x1', process: 'Bank' } },
+      producer: { provider: 'eyra', transport: 'mcp' },
+      ...extra,
+    });
+
+  it('refuses to act on an observation that never said it may be acted on', () => {
+    const decision = decideActionFor(
+      observed({}),
+      { kind: 'tap', app: 'Mute' },
+      { allowedApps: ['Mute'] },
+    );
+    assert.equal(decision.kind, 'deny');
+    assert.match(decision.kind === 'deny' ? decision.reason : '', /not observed for acting/);
+  });
+
+  it('acts only inside the apps the observation covers', () => {
+    const scoped = observed({ scope: { purposes: ['act'], apps: ['Mute'] } });
+    assert.equal(
+      decideActionFor(scoped, { kind: 'tap', app: 'Mute' }, { allowedApps: ['Mute'] }).kind,
+      'act',
+    );
+    assert.equal(
+      decideActionFor(scoped, { kind: 'tap', app: 'Bank' }, { allowedApps: ['Mute', 'Bank'] }).kind,
+      'deny',
+    );
+  });
+
+  it('still confirms money even when the scope allows acting', () => {
+    const scoped = observed({ scope: { purposes: ['act'], apps: ['Mute'] } });
+    assert.equal(
+      decideActionFor(scoped, { kind: 'pay', app: 'Mute' }, { allowedApps: ['Mute'] }).kind,
+      'confirm',
+    );
+  });
+
+  it('keeps secret observations off the wire, and carries the escalation reason', () => {
+    const secret = observed({ privacyClass: 'secret', escalationReason: 'password field in view' });
+    assert.equal(mayShare(secret), false);
+    assert.equal(mayShare(observed({ privacyClass: 'personal' })), true);
+    assert.equal(secret.escalationReason, 'password field in view');
   });
 });
