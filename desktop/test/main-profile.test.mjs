@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import {
   createMainProfile,
+  idleLines,
+  idleStretches,
   profileFileName,
   profileLines,
   summariseProfile,
@@ -218,4 +220,27 @@ test('two launches write two profiles, and the name carries the launch time', ()
     assert.ok(!/[:]/.test(name), 'a Windows file name cannot carry a colon');
     assert.ok(name.endsWith('.cpuprofile'), 'the collector copies *.cpuprofile and nothing else');
   }
+});
+
+test('a stretch with no JS is written down, because the ranked frames cannot name it', () => {
+  const quiet = {
+    nodes: [
+      { id: 1, callFrame: { functionName: '(root)', url: '' } },
+      { id: 2, callFrame: { functionName: '(idle)', url: '' } },
+      { id: 3, callFrame: { functionName: 'work', url: 'file:///app/work.mjs', lineNumber: 0 } },
+    ],
+    samples: [3, 2, 2, 2, 2, 2, 3],
+    timeDeltas: [1000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000],
+  };
+  const stretches = idleStretches(quiet, { minMs: 1000 });
+  assert.equal(stretches.length, 1, 'one stretch of five idle seconds');
+  assert.equal(stretches[0].ms, 5000);
+  const lines = idleLines(stretches);
+  assert.match(lines[0], /no JS ran/, 'the absence is a statement');
+  assert.match(lines[0], /cannot name them/, 'and it says the frames cannot name it');
+  assert.match(lines[1], /5\.0 s with no JS/);
+});
+
+test('a profile with no idle stretch says nothing extra', () => {
+  assert.deepEqual(idleLines(idleStretches({ nodes: [], samples: [], timeDeltas: [] })), []);
 });
