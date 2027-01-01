@@ -14,7 +14,9 @@ import { createFarmStore } from '../src/server/farm/store.ts';
  * database would only prove the fake agrees with itself.
  */
 describe('the farm record', { skip: !process.env.TEST_DATABASE_URL }, () => {
-  const owner = `farm-${randomUUID()}`;
+  /* One owner per test. The ceiling is the owner's across runs now, so an owner shared between
+   * tests would let one test's spend decide another's claim. */
+  let owner = `farm-${randomUUID()}`;
   const schema = `test_farm_${randomUUID().replaceAll('-', '')}`;
   const root = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
   const pool = new pg.Pool({
@@ -31,6 +33,7 @@ describe('the farm record', { skip: !process.env.TEST_DATABASE_URL }, () => {
   });
 
   async function setup() {
+    owner = `farm-${randomUUID()}`;
     await root.query(`CREATE SCHEMA IF NOT EXISTS ${schema}`);
     await pool.query(`
       CREATE TABLE IF NOT EXISTS turns (
@@ -122,6 +125,50 @@ describe('the farm record', { skip: !process.env.TEST_DATABASE_URL }, () => {
     ]);
     assert.equal((await store.spend(run.id)).spentUsd, 0.06);
     assert.equal(await store.claim(run.id), undefined);
+  });
+
+  /*
+   * The hole the owner's ceiling closes: a run that spent its budget, stopped, and left its spend
+   * behind. The second run declares the same budget and has spent nothing of its own, so a
+   * run-scoped ceiling would let the same money be spent again. The test is across both, because
+   * that is the only place the difference shows.
+   */
+  test('a second run cannot spend past the ceiling the first one reached', async () => {
+    const store = await setup();
+    const first = await store.create({
+      threadId: randomUUID(),
+      items: [{ id: 'a', title: 'A' }],
+      bounds: bounds({ budgetUsd: 0.05 }),
+    });
+    const turnId = randomUUID();
+    await pool.query(
+      "INSERT INTO turns(id,owner_id,farm_run_id,status) VALUES($1,$2,$3,'succeeded')",
+      [turnId, owner, first.id],
+    );
+    await pool.query('INSERT INTO model_usage(id,owner_id,turn_id,cost_usd) VALUES($1,$2,$3,$4)', [
+      randomUUID(),
+      owner,
+      turnId,
+      0.06,
+    ]);
+    await store.requestStop(first.id, 'spent');
+    await store.finish(first.id, 'stopped');
+
+    const second = await store.create({
+      threadId: randomUUID(),
+      items: [{ id: 'b', title: 'B' }],
+      bounds: bounds({ budgetUsd: 0.05 }),
+    });
+    assert.equal(
+      (await store.spend(second.id)).spentUsd,
+      0.06,
+      'the second run sees the money the first one spent',
+    );
+    assert.equal(
+      await store.claim(second.id),
+      undefined,
+      'the ceiling is the owner’s, so the second run cannot start past it',
+    );
   });
 
   test('a call with no price refuses the next item instead of counting as free', async () => {
