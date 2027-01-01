@@ -19,6 +19,7 @@ function fakePool() {
       if (text.startsWith('INSERT INTO browser_claim_snapshots')) {
         const id = `snap-${++next}`;
         snapshots.push({
+          created_at: new Date(Date.UTC(2027, 0, 1, 0, 0, next)).toISOString(),
           id,
           owner_id: params[0],
           browser_id: params[1],
@@ -56,13 +57,24 @@ function fakePool() {
         return { rows: [] };
       }
       if (text.startsWith('DELETE FROM browser_claim_snapshots')) {
+        const [owner, tabId, keep] = params as [string, string, number];
+        /* The fake honours the column the statement orders by, so a prune that sorts on the caller's
+           clock instead of the row's own insertion fails the case below rather than passing it. */
+        const column = text.includes('ORDER BY taken_at') ? 'taken_at' : 'created_at';
+        const mine = snapshots
+          .filter((row) => row.owner_id === owner && row.tab_id === tabId)
+          .sort((a, b) => String(b[column]).localeCompare(String(a[column])));
+        const doomed = new Set(mine.slice(keep).map((row) => row.id));
+        for (let index = snapshots.length - 1; index >= 0; index -= 1)
+          if (doomed.has(snapshots[index]!.id)) snapshots.splice(index, 1);
         return { rows: [] };
       }
       if (text.startsWith('SELECT id,url,page_width')) {
         const [owner, tabId] = params as [string, string];
+        const column = text.includes('ORDER BY taken_at') ? 'taken_at' : 'created_at';
         const found = snapshots
           .filter((row) => row.owner_id === owner && row.tab_id === tabId)
-          .sort((a, b) => String(b.taken_at).localeCompare(String(a.taken_at)));
+          .sort((a, b) => String(b[column]).localeCompare(String(a[column])));
         return { rows: found.slice(0, 1) };
       }
       if (text.startsWith('SELECT text,x,y,w,h')) {
@@ -76,7 +88,7 @@ function fakePool() {
       throw new Error(`unexpected statement: ${text.slice(0, 40)}`);
     },
   };
-  return pool as unknown as Parameters<typeof createBrowserClaims>[0];
+  return { pool: pool as unknown as Parameters<typeof createBrowserClaims>[0], snapshots, blocks };
 }
 
 const reading = (over: Partial<ClaimSnapshot> = {}): ClaimSnapshot => ({
@@ -100,7 +112,7 @@ const reading = (over: Partial<ClaimSnapshot> = {}): ClaimSnapshot => ({
    window can never ask for, so this fails if the tab is dropped anywhere between the page and the
    store - which is exactly how the feature was broken while its arithmetic was green. */
 test('a reading is kept under its tab, read back by that tab, and pinned', async () => {
-  const claims = createBrowserClaims(fakePool(), 'owner-1');
+  const claims = createBrowserClaims(fakePool().pool, 'owner-1');
   assert.equal(await claims.record(reading()), 3);
 
   const back = await claims.latest('tab-a');
@@ -131,7 +143,7 @@ test('a reading is kept under its tab, read back by that tab, and pinned', async
 });
 
 test('a reading with no tab is not kept at all', async () => {
-  const claims = createBrowserClaims(fakePool(), 'owner-1');
+  const claims = createBrowserClaims(fakePool().pool, 'owner-1');
   assert.equal(await claims.record(reading({ tabId: '' })), 0);
   assert.equal(await claims.latest(''), undefined);
 });
@@ -175,4 +187,36 @@ test("a pin is placed by the picture's scale and never clamped", () => {
   });
   assert.equal(pinBox(block('$779', -10, 0), page, box), undefined);
   assert.equal(pinBox(block('$779', 0, 0), { width: 0, height: 0 }, box), undefined);
+});
+
+/* Twenty readings are kept and the twenty-first pushes the oldest out. The order is the row's own
+   insertion, so a reading whose caller clock stepped backwards is still the newest one written and
+   is not the one pruned. */
+test('the newest twenty readings of a tab are kept, the rest are pruned', async () => {
+  const fake = fakePool();
+  const claims = createBrowserClaims(fake.pool, 'owner-1');
+  for (let index = 0; index < 21; index += 1) {
+    await claims.record(
+      reading({
+        /* The last reading is stamped an hour before the rest: the clock went backwards. */
+        takenAt:
+          index === 20
+            ? '2027-01-01T02:00:00.000Z'
+            : new Date(Date.UTC(2027, 0, 1, 3, index)).toISOString(),
+        url: `https://www.airbnb.com/rooms/maadi-${index}`,
+      }),
+    );
+  }
+  const kept = fake.snapshots.filter((row) => row.tab_id === 'tab-a');
+  assert.equal(kept.length, 20, 'the store did not keep exactly twenty readings');
+  assert.ok(
+    !kept.some((row) => row.url === 'https://www.airbnb.com/rooms/maadi-0'),
+    'the oldest reading was not pruned',
+  );
+  const newest = await claims.latest('tab-a');
+  assert.equal(
+    newest?.url,
+    'https://www.airbnb.com/rooms/maadi-20',
+    'the reading written last was not the one kept as newest',
+  );
 });
