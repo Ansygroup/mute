@@ -21,6 +21,14 @@ const BrowserScreen = lazy(async () => {
 
 type OpenPage = { tabId: string; url: string; active: boolean; preview?: string };
 
+/* The end of an address says which page it is, so a long one loses its middle,
+   never its tail: skyline.com/fl…/page-2, not skyline.com/flights/p… */
+function shortAddress(url: string) {
+  const full = addressOf(url);
+  if (full.length <= 20) return full;
+  return `${full.slice(0, 10)}…${full.slice(-9)}`;
+}
+
 function addressOf(url: string) {
   try {
     const parsed = new URL(url);
@@ -91,8 +99,8 @@ function Pages({ pages, working }: { pages: OpenPage[]; working?: OpenPage }) {
             {page.preview && (
               <img className="mute-browser-page-shot" src={page.preview} alt="" draggable={false} />
             )}
-            <span className="mute-browser-page-head">{addressOf(page.url)}</span>
             <span className="mute-browser-page-badge">{pages.indexOf(page) + 1}</span>
+            <span className="mute-browser-page-head">{shortAddress(page.url)}</span>
             {page.active && <span className="mute-browser-page-live">live</span>}
           </div>
         ))
