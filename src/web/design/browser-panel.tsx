@@ -81,33 +81,35 @@ function TaskCard({ task }: { task?: Task }) {
 }
 
 function Pages({ pages, working }: { pages: OpenPage[]; working?: OpenPage }) {
-  /* The badge is the page's place in the browser's own order, not its place in
-     this column: the page in the window keeps its number, so the grid reads
-     1, 2, 4, 5 ... with 3 missing because it is the one being worked on. */
-  const others = pages.filter((page) => page !== working);
+  /* Every open page keeps a tile, the one in the window included: the header counts
+     the pages Mute has open, so the box has to hold that many. The working page's
+     tile says where it is instead of sitting outside the count. */
   return (
     <aside className="mute-browser-pages" aria-label="Open pages">
       <div className="mute-browser-pages-head">
         <span>Pages Mute has open</span>
         <span className="mute-browser-pages-count">{pages.length} open</span>
       </div>
-      {others.length === 0 ? (
+      {pages.length === 0 ? (
         <p className="mute-browser-pages-empty">No pages open yet.</p>
       ) : (
         <div className="mute-browser-pages-grid">
-          {others.map((page) => (
+          {pages.map((page, index) => (
             <div
               className="mute-browser-page"
               key={page.tabId}
               data-live={page.active ? 'true' : 'false'}
               data-preview={page.preview ? 'true' : 'false'}
+              data-working={page === working ? 'true' : 'false'}
             >
               {page.preview && (
                 <img className="mute-browser-page-shot" src={page.preview} alt="" draggable={false} />
               )}
-              <span className="mute-browser-page-badge">{pages.indexOf(page) + 1}</span>
+              <span className="mute-browser-page-badge">{index + 1}</span>
               <span className="mute-browser-page-head">{shortAddress(page.url)}</span>
-              {page.active && <span className="mute-browser-page-live">live</span>}
+              {page === working && (
+                <span className="mute-browser-page-live">in the window</span>
+              )}
             </div>
           ))}
         </div>

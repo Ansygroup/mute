@@ -8,9 +8,12 @@
   --mute-well: #16131f;
   --mute-card: #f6f7fa;
   --mute-violet: #8b6bf0;
-  --mute-done: #1f9d55;
-  --mute-failed: #f87171;
-  --mute-idle: #6b7280;
+  --mute-text: #e9e7f0;
+  --mute-text-secondary: #c9c3dc;
+  --mute-text-hint: #a3b1c6;
+  --mute-done: #4cb86a;
+  --mute-failed: #e8605b;
+  --mute-idle: #757a87;
   --mute-needs-you: #e9e7f0;
 }
 
@@ -689,7 +692,7 @@ body:has(.chat-page) .room-ground {
 }
 .mute-browser-note {
   margin: 0 0 8px;
-  color: #8a94a6;
+  color: var(--mute-text-hint);
   font-size: 13px;
 }
 .mute-menu-row-browser {
@@ -1043,8 +1046,7 @@ body:has(.chat-page)::after {
    the other open pages in two columns beside it.
    ========================================================================= */
 .mute-browser {
-  background: rgba(11, 10, 16, 0.3);
-  backdrop-filter: blur(10px) saturate(130%);
+  background: var(--mute-ground);
   padding: 16px 24px 22px;
 }
 .mute-browser-body {
@@ -1139,7 +1141,7 @@ body:has(.chat-page)::after {
 .mute-browser-steps li[data-state='done'] .mute-browser-step-mark {
   border-color: transparent;
   background: var(--mute-done);
-  box-shadow: 0 0 10px rgba(31, 157, 85, 0.5);
+  box-shadow: 0 0 10px rgba(76, 184, 106, 0.5);
 }
 .mute-browser-steps li[data-state='done'] {
   color: #4b5563;
@@ -1278,7 +1280,7 @@ body:has(.chat-page)::after {
   border-radius: 999px;
   background: rgba(8, 14, 12, 0.6);
   font-size: 12.5px;
-  color: rgba(232, 240, 236, 0.72);
+  color: var(--mute-text-secondary);
 }
 .mute-browser-controls-dot {
   width: 7px;
@@ -1329,17 +1331,21 @@ body:has(.chat-page)::after {
   gap: 10px;
   padding: 3px 4px 0;
   font-size: 12px;
-  color: rgba(232, 236, 243, 0.6);
+  color: var(--mute-text-secondary);
 }
 .mute-browser-pages-count {
   font-size: 11.5px;
-  color: rgba(232, 236, 243, 0.36);
+  color: var(--mute-text-hint);
 }
 .mute-browser-pages-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
   align-content: start;
+}
+/* an odd last tile takes the width of the box instead of leaving an orphan */
+.mute-browser-pages-grid > .mute-browser-page:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 .mute-browser-pages-empty {
   margin: 0;
@@ -1361,6 +1367,10 @@ body:has(.chat-page)::after {
   border-radius: 10px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025));
   overflow: hidden;
+}
+.mute-browser-page[data-working='true'] {
+  border-color: rgba(var(--hue-rgb), 0.5);
+  box-shadow: 0 0 18px -4px rgba(var(--hue-rgb), 0.45);
 }
 .mute-browser-page[data-live='true'] {
   border-color: rgba(var(--hue-rgb), 0.6);
@@ -1390,7 +1400,7 @@ body:has(.chat-page)::after {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 10.5px;
-  color: rgba(232, 236, 243, 0.55);
+  color: var(--mute-text-hint);
 }
 .mute-browser-page-badge {
   align-self: flex-start;
@@ -1413,6 +1423,7 @@ body:has(.chat-page)::after {
   border-radius: 999px;
   background: rgba(var(--hue-rgb), 0.18);
   color: rgb(var(--hue-rgb));
+  white-space: nowrap;
   font-size: 10px;
   letter-spacing: 0.02em;
 }

@@ -8,8 +8,7 @@
   flex-direction: column;
   gap: 14px;
   padding: 16px 24px 22px;
-  background: rgba(5, 7, 13, 0.3);
-  backdrop-filter: blur(10px) saturate(130%);
+  background: var(--mute-ground);
   color: #f5f7fa;
   overflow: auto;
 }
@@ -139,11 +138,10 @@
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 999px;
   font-size: 11.5px;
-  color: rgba(232, 240, 236, 0.6);
+  color: var(--mute-text-hint);
 }
 .mute-settings-page {
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 0 0 auto;
   margin-bottom: 10px;
   padding: 18px 22px 24px;
   border-radius: 14px;
@@ -155,18 +153,45 @@
   font-size: 22px;
   font-weight: 600;
   letter-spacing: -0.01em;
-  color: #f2f6f3;
+  color: var(--mute-text);
 }
 .mute-settings-note {
   margin: 0 0 18px;
   font-size: 12.5px;
-  color: rgba(232, 240, 236, 0.55);
+  color: var(--mute-text-hint);
 }
 .mute-settings-columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 28px;
   align-items: start;
+}
+/* the two groups sit on one baseline grid: both start at the same line, each row
+   the same height, so the divider under a row lands in the same place in both */
+.mute-settings-columns > .account-region {
+  padding-top: 0;
+  border-bottom: 0;
+  /* the row group's own hairline fades out at both ends and lands on a different
+     line in each column; the window draws one rule above the foot line instead */
+  background-image: none;
+}
+.mute-settings-columns .account-preference-row {
+  min-height: 58px;
+  padding: 10px 0;
+  align-items: center;
+}
+.mute-settings-columns .account-preference-row > span,
+.mute-settings-columns .account-preference-row > label {
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.mute-settings-columns .account-region .field-hint {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.mute-settings-columns .settings-segmented {
+  height: 34px;
 }
 /* two columns only when there is a second group to put in the second one */
 .mute-settings-columns:has(> *:nth-child(2)) {
@@ -178,10 +203,10 @@
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   font-size: 12.5px;
   line-height: 1.5;
-  color: rgba(232, 240, 236, 0.5);
+  color: var(--mute-text-hint);
 }
 .mute-settings-empty {
   margin: 0;
   font-size: 12.5px;
-  color: rgba(232, 240, 236, 0.45);
+  color: var(--mute-text-hint);
 }

@@ -2,17 +2,18 @@
    live page badge, so two tasks open at once never look like one. The hue is a
    stable hash of the task id over a fixed palette; when two open tasks would land
    on the same hue, the later one walks to the next so they stay distinguishable.
-   Amber is last in the walk: it is the weakest of the palette on this ground. */
+   The six hues are the whole set, all at equal perceived lightness, so no task
+   looks louder than another; amber is last in the walk. Colour is never the only
+   signal - every hue travels with a name, a number or a check. */
 export type TaskHue = { name: string; rgb: string };
 
 const PALETTE: TaskHue[] = [
-  { name: 'violet', rgb: '139, 107, 240' }, // #8b6bf0, the default and Mute itself
-  { name: 'teal', rgb: '45, 212, 191' }, // #2dd4bf
-  { name: 'sky', rgb: '56, 189, 248' }, // #38bdf8
-  { name: 'rose', rgb: '251, 113, 133' }, // #fb7185
-  { name: 'lilac', rgb: '192, 132, 252' }, // #c084fc
-  { name: 'mint', rgb: '52, 211, 153' }, // #34d399
-  { name: 'amber', rgb: '251, 191, 36' }, // #fbbf24, last in the walk
+  { name: 'violet', rgb: '200, 174, 255' }, // #c8aeff, the default and Mute itself
+  { name: 'sky', rgb: '107, 201, 255' }, // #6bc9ff
+  { name: 'teal', rgb: '0, 192, 176' }, // #00c0b0
+  { name: 'mint', rgb: '111, 208, 135' }, // #6fd087
+  { name: 'rose', rgb: '255, 153, 164' }, // #ff99a4
+  { name: 'amber', rgb: '215, 150, 40' }, // #d79628, last in the walk
 ];
 
 export const defaultHue = PALETTE[0];
