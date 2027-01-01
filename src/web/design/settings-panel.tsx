@@ -208,6 +208,30 @@ export function SettingsPanel({
     [runExit],
   );
   const leave = () => requestExit(onClose);
+  /* Opening the message a memory or a skill came from leaves the panel, so it takes the same guard:
+     an unsaved change is reviewed before the panel closes under it. */
+  const openSource = (messageId: string) => requestExit(() => onOpenSource?.(messageId));
+
+  /*
+   * A setting can change without this panel changing it: Mute sets one from the chat, or the owner
+   * changes it in another window. Each section reads its data once when it mounts, so without this
+   * a spoken change would leave the panel showing a value it never went back to look at. It never
+   * re-reads over unsaved work, because a remount would throw away the draft the guard protects.
+   */
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    const refresh = () => {
+      if (current.current.busy || current.current.drafts.some((draft) => draft.changes.length))
+        return;
+      setReload((value) => value + 1);
+    };
+    window.addEventListener('mute:settings-refresh', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.removeEventListener('mute:settings-refresh', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
 
   useEffect(() => {
     active.current = true;
@@ -405,7 +429,7 @@ export function SettingsPanel({
       rows: () => (
         <SkillsSettings
           onDone={onClose}
-          onOpenSource={onOpenSource}
+          onOpenSource={openSource}
           onViewChange={(view) => setSkillsView({ ownerId, view })}
           initialView={skillsHere}
         />
@@ -431,7 +455,7 @@ export function SettingsPanel({
       rows: () => (
         <Memory
           onDone={onClose}
-          onOpenSource={onOpenSource}
+          onOpenSource={openSource}
           onViewChange={(view) => setMemoryView({ ownerId, view })}
           stages={['tentative', 'observed', 'stated', 'archive']}
           initialView={memoryHere}
@@ -546,6 +570,7 @@ export function SettingsPanel({
               <p className="mute-settings-note">{section.note}</p>
               <SettingsDraftContext.Provider value={register}>
                 <div
+                  key={reload}
                   className="mute-settings-columns"
                   inert={
                     driving && ['rules', 'computer', 'privacy'].includes(section.id)
