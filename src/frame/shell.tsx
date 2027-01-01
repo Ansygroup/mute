@@ -19,6 +19,7 @@ import {
   voiceHint,
   voiceHold,
   voicePrepareFailedLine,
+  voicePrepareRetryDelay,
   voiceSends,
   voiceUnsentLine,
 } from './voice';
@@ -303,11 +304,18 @@ export function Voice({
     hear.current = client;
     let live = true;
     let timer: number | undefined;
+    let retry: number | undefined;
+    let polling = false;
 
     /* The recogniser is fetched the moment the build says it can hear, not when the first
        person holds the circle: a first-use download discovered mid-sentence is the whole
        feature failing at the one moment it was needed. */
-    const prepare = async () => {
+    const stopPoll = () => {
+      polling = false;
+      if (timer) window.clearInterval(timer);
+      timer = undefined;
+    };
+    const prepare = async (attempt = 0) => {
       const state = await client.input();
       if (!live || state.state === 'ready') return;
       setPreparing({ progress: state.progress });
@@ -315,9 +323,31 @@ export function Voice({
          says so at once, and a bar that kept saying "getting ready" would be claiming a wait
          nobody started. A download that did start answers this only when it is over, by which
          time the poll has already said what happened. */
-      void client.prepare().then((started) => {
-        if (live && !started) setPreparing(null);
+      void client.prepare().then((answer) => {
+        if (!live) return;
+        if (answer.state === 'idle') {
+          stopPoll();
+          setPreparing(null);
+          return;
+        }
+        if (answer.state !== 'failed') return;
+        /* A prepare that did not reach the engine is not a download in progress.
+           It used to be reported as one - `prepare()` answered true for a refusal and for a
+           rejection - so the bar said "Getting the voice ready" with nothing behind it, forever,
+           and nothing anywhere said why. Now the bar stops claiming the wait, says the voice could
+           not be got ready, and asks again on a growing delay a few times: once is not enough for
+           an engine that was still coming up, and every render would be a loop. */
+        stopPoll();
+        setPreparing(null);
+        setError(voicePrepareFailedLine);
+        const delay = voicePrepareRetryDelay(attempt);
+        if (delay === null) return;
+        retry = window.setTimeout(() => {
+          if (live) void prepare(attempt + 1);
+        }, delay);
       });
+      if (polling) return;
+      polling = true;
       /* One clock that runs until the download ends, not a chain that each answer re-arms: a
          read that fails or hangs must not be able to stop the bar from noticing that nothing is
          moving. */
@@ -331,13 +361,13 @@ export function Voice({
         if (!live || !next) return;
         if (next.state === 'ready') {
           setPreparing(null);
-          if (timer) window.clearInterval(timer);
+          stopPoll();
           return;
         }
         if (next.state === 'failed') {
           setPreparing(null);
           setError(voicePrepareFailedLine);
-          if (timer) window.clearInterval(timer);
+          stopPoll();
           return;
         }
         /* A change of state is a change of what the bar can say: the poll may move from one
@@ -401,6 +431,7 @@ export function Voice({
     return () => {
       live = false;
       if (timer) window.clearInterval(timer);
+      if (retry) window.clearTimeout(retry);
       document.removeEventListener('visibilitychange', recheck);
       window.removeEventListener('focus', recheck);
       window.removeEventListener('mute:voice-input-changed', changed);
