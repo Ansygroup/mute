@@ -9,7 +9,7 @@ import { useDesktopSettings } from '../components/desktop-settings';
 import { FreeLlmSettings } from '../components/free-llm-settings';
 import { LanguageSettings } from '../components/language-settings';
 import { LocalFilesSettings } from '../components/local-files-settings';
-import { ModelSettings } from '../components/models';
+import { ZeroModelSettings } from '../components/zero-model';
 import { RulesSettings } from '../components/rules-settings';
 import { GeneralPreferences, QuietHours } from '../components/settings-preferences';
 import { SkillsSettings } from '../components/skills-settings';
@@ -389,17 +389,18 @@ export function SettingsPanel({
       id: 'models',
       label: 'Models',
       group: 'How Mute answers',
-      title: 'Models',
-      note: 'Which mind answers, and what happens when one of them fails.',
-      governs: 'A model that is not reachable is named here rather than failing mid-sentence.',
-      rows: () => <ModelSettings />,
+      title: 'Zero',
+      note: 'The model behind Mute: which one is running, and whether it is answering.',
+      governs:
+        'There is nothing to install and nothing to choose. If Zero is not answering, this says what it is waiting for.',
+      rows: () => <ZeroModelSettings />,
     },
     {
       id: 'free-llm',
       label: 'Free LLM API',
       group: 'How Mute answers',
       title: 'Free LLM API',
-      note: 'The free keys Mute can fall back on when a paid one is not set.',
+      note: 'The free models Zero learns from when the one on this computer cannot answer.',
       governs:
         'Keys are checked before they are saved, so a dead one cannot sit here looking alive.',
       rows: () => <FreeLlmSettings />,
