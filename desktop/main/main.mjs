@@ -1456,6 +1456,9 @@ function protectWindow(window, origin) {
   window.webContents.on('will-attach-webview', (event) => event.preventDefault());
 }
 
+/* When the setup page last asked the main process for a file. Evidence that the page is alive. */
+let lastSetupServedAt;
+
 function waitForRenderer(window, present, failed) {
   // The deadline follows the app's own startup record rather than the clock on the wall: see
   // render-deadline.mjs for the run that made a flat 30 seconds take the first screen away from a
@@ -1487,6 +1490,9 @@ function waitForRenderer(window, present, failed) {
       listeningAt,
       openedAt,
       now,
+      // The last time the page asked the app for anything. Undefined means it never has, which is a
+      // different fault from one that stopped being served, and the failure sentence says which.
+      servedAt: lastSetupServedAt,
     });
     if (verdict.verdict !== 'fail') return;
     clearInterval(timer);
@@ -4230,6 +4236,14 @@ else {
       setupSession.setPermissionCheckHandler(() => false);
       setupSession.setPermissionRequestHandler((_sender, _permission, callback) => callback(false));
       const serveSetup = async (request) => {
+        /*
+         * The page asking for a file is the page being alive, and it is the only evidence the window
+         * deadline has that the app is still working. `mute-setup://` is answered here, on the main
+         * thread, so a thread inside a native call serves nothing - which on 2027-01-01 was reported
+         * as a window that failed to load, 30 s after the service answered, while the runtime it was
+         * preparing finished 42 s later.
+         */
+        lastSetupServedAt = Date.now();
         const file = setupResource(request.url);
         if (!file || !['GET', 'HEAD'].includes(request.method))
           return new Response('Not found', { status: 404 });
