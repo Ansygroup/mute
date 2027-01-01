@@ -1657,6 +1657,48 @@ async function withdraw(client: PoolClient, turnIds: string[], wholeRequest: boo
   );
 }
 
+/**
+ * End turns as cancelled, and write the line that says why, in the same transaction.
+ *
+ * Every cancellation in the engine is the same two facts - the row moved and the owner is owed a
+ * sentence - and the ones written apart are how a turn ends up cancelled with nothing on its record
+ * to explain it. The status guard belongs to the caller, because a cancel that matches nothing must
+ * not write a sentence about a turn that never moved.
+ */
+export async function cancelTurn(
+  client: PoolClient,
+  turnIds: readonly string[],
+  reason: string,
+  options: {
+    statuses?: readonly string[];
+    waitingReason?: string;
+    /* Only the card-answer site cleared the reason; the others left it, and a parent turn's
+       'question' is what a repeated reply is matched on after the parent is cancelled. */
+    clearWaitingReason?: boolean;
+    /* A stopped worker's lease is cleared and its fence moved, so nothing writes after the stop. */
+    lease?: boolean;
+  } = {},
+): Promise<{ id: string; session_id: string | null }[]> {
+  if (!turnIds.length) return [];
+  const cancelled = await client.query<{ id: string; session_id: string | null }>(
+    `UPDATE turns SET status='cancelled'${options.clearWaitingReason ? ',waiting_reason=NULL' : ''},finished_at=now()
+       ${options.lease ? ',lease_expires_at=NULL,fence_token=fence_token+1' : ''}
+     WHERE owner_id=$1 AND id=ANY($2::uuid[]) AND status=ANY($3::text[])
+       ${options.waitingReason ? 'AND waiting_reason=$4' : ''}
+     RETURNING id,session_id`,
+    options.waitingReason
+      ? [
+          ownerId,
+          [...turnIds],
+          [...(options.statuses ?? ['queued', 'running', 'waiting'])],
+          options.waitingReason,
+        ]
+      : [ownerId, [...turnIds], [...(options.statuses ?? ['queued', 'running', 'waiting'])]],
+  );
+  for (const row of cancelled.rows) await insertEvent(client, row.id, 'cancelled', reason);
+  return cancelled.rows;
+}
+
 export async function cancelTurns(
   client: PoolClient,
   threadId: string,
@@ -1682,6 +1724,11 @@ export async function cancelTurns(
     scope.background ?? false,
     scope.sourcePrefix ?? null,
   ];
+  /*
+   * A pre-filter, not the guard: this list also decides which approvals are settled and which
+   * sessions are aborted below, so it is narrowed here. What actually cancels a row is the
+   * `statuses` predicate inside `cancelTurn`'s UPDATE, which is the statement that can enforce it.
+   */
   const candidates = await client.query<{ id: string; live: boolean }>(
     `SELECT u.id,u.status<>'waiting' OR NOT ${laterSupersedingTurnSql} AS live FROM turns u
      WHERE u.thread_id=$1 AND u.owner_id=$2 AND ($3::uuid IS NULL OR u.session_id=$3) AND (NOT $4 OR u.session_id<>$1)
@@ -1691,11 +1738,15 @@ export async function cancelTurns(
   const cancelledIds = candidates.rows.map(({ id }) => id);
   abortTurns(cancelledIds);
   afterCommit(client, () => abortTurns(cancelledIds));
-  const current = await client.query(
-    `UPDATE turns SET status='cancelled',finished_at=now() WHERE thread_id=$1 AND owner_id=$2 AND ($3::uuid IS NULL OR session_id=$3) AND (NOT $4 OR session_id<>$1)
-       AND ($5::text IS NULL OR source_id LIKE $5 || '%') AND status IN ('queued','running','waiting') RETURNING id,session_id`,
-    values,
-  );
+  const current = {
+    rows: await cancelTurn(
+      client,
+      cancelledIds,
+      actor === 'agent'
+        ? 'Stopped: the work was replaced before it finished.'
+        : 'Stopped: you stopped this work before it finished.',
+    ),
+  };
   /*
    * An approval the owner confirmed whose execution turn is cancelled here will never run. Left
    * alone the row keeps saying 'confirmed' for ever: not done, not refused, not uncertain, and a
@@ -2208,10 +2259,16 @@ async function finishTurn(
     contextExhausted?: boolean;
     unverifiedClaim?: string;
     stopCause?: string;
+    /*
+     * The reason a turn stopped is written with the status, not after it. Written afterwards it is
+     * a second statement that can fail on its own, which leaves a failed row whose reason exists
+     * nowhere - the exact shape the sweep then has to guess at.
+     */
+    stopReason?: string;
   } = {},
 ) {
   const updated = await client.query<{ id: string; task_id: string | null }>(
-    "UPDATE turns SET status=$2,waiting_reason=$3,error=$4,handoff_browser_id=$5,context_exhausted=$6,unverified_claim=COALESCE($7,unverified_claim),stop_cause=COALESCE($8,stop_cause),lease_expires_at=NULL,fence_token=fence_token+1,finished_at=now(),complete_at=COALESCE(complete_at,now()) WHERE id=$1 AND status='running' RETURNING id,to_jsonb(turns)->>'task_id' AS task_id",
+    "UPDATE turns SET status=$2,waiting_reason=$3,error=$4,handoff_browser_id=$5,context_exhausted=$6,unverified_claim=COALESCE($7,unverified_claim),stop_cause=COALESCE($8,stop_cause),stop_reason=COALESCE($9,stop_reason),lease_expires_at=NULL,fence_token=fence_token+1,finished_at=now(),complete_at=COALESCE(complete_at,now()) WHERE id=$1 AND status='running' RETURNING id,to_jsonb(turns)->>'task_id' AS task_id",
     [
       turnId,
       status,
@@ -2221,6 +2278,7 @@ async function finishTurn(
       fields.contextExhausted ?? false,
       fields.unverifiedClaim ?? null,
       fields.stopCause ?? null,
+      fields.stopReason ?? null,
     ],
   );
   if (updated.rowCount) {
@@ -2546,7 +2604,7 @@ async function failTurn(
       )
     ).rows[0];
     if (!turn) return;
-    await finishTurn(client, turnId, 'failed', { error, contextExhausted, stopCause });
+    await finishTurn(client, turnId, 'failed', { error, contextExhausted, stopCause, stopReason });
     if (modelFailure) await withdraw(client, [turnId], false);
     const task = turn.task_id
       ? (
@@ -2560,22 +2618,14 @@ async function failTurn(
   }, pool);
   if (!turn) return false;
   /*
-   * The reason is written last, after the row is settled and the person has been told, so that
-   * seeing stop_reason means seeing a settled row and its one notice. A process that dies before
-   * this leaves the reason unwritten, and the lease sweep then says it was interrupted - which is
-   * what is true from where the sweep stands.
+   * The reason now travels with the status in the one UPDATE that settles the row (finishTurn
+   * above), so a failed turn cannot exist with its reason lost to a second write. That reverses the
+   * old order on purpose: the reason used to be written last so that seeing it meant the notice had
+   * been written too, and it could instead be lost for ever when the second statement failed. A
+   * reason without its notice is recoverable - reconcileFailedNotices finds exactly that row and
+   * records it as notice_lost - and a reason lost is not.
    */
-  const withReason = async (settled: boolean) => {
-    if (stopReason)
-      await pool
-        .query(`UPDATE turns SET stop_reason=$2 WHERE id=$1 AND owner_id=$3 AND status='failed'`, [
-          turnId,
-          stopReason,
-          ownerId,
-        ])
-        .catch((error) => logFailure('turn_stop_reason_failed', error));
-    return settled;
-  };
+  const withReason = async (settled: boolean) => settled;
   if (!turn.owner_started && !turn.work) return withReason(true);
   if (error === interrupted && turn.handed_off) return withReason(true);
   const work = turn.owner_started && !turn.task_id ? undefined : (turn.work ?? undefined);
@@ -2695,24 +2745,32 @@ function failAtLimit(turnId: string, monthlyUsd?: number) {
  * the run never got to record that it completed.
  */
 async function settleAnsweredTurn(turnId: string) {
-  const settled = await pool.query(
-    `UPDATE turns SET status='succeeded',finished_at=now(),lease_expires_at=NULL,fence_token=fence_token+1
-      WHERE id=$1 AND owner_id=$2 AND status='running' AND answered_at IS NOT NULL RETURNING id`,
-    [turnId, ownerId],
-  );
-  if (!settled.rowCount) return false;
-  await transaction(
-    (client) =>
-      insertEvent(
-        client,
-        turnId,
-        'finished',
-        'Finished: its answer was already sent, and the end of the turn was not recorded.',
-      ),
-    pool,
-  ).catch((error) => logFailure('turn_settle_event', error, { turnId }));
-  refresh();
-  return true;
+  /*
+   * The status and the line that explains it are one write. They were two, and the second one
+   * could fail on its own: the row then read 'succeeded' with no event, and the only place that
+   * said why was a log line on another host. One transaction means either the owner gets both or
+   * the turn stays running for the next sweep to try again.
+   */
+  const settled = await transaction(async (client) => {
+    const updated = await client.query(
+      `UPDATE turns SET status='succeeded',finished_at=now(),lease_expires_at=NULL,fence_token=fence_token+1
+        WHERE id=$1 AND owner_id=$2 AND status='running' AND answered_at IS NOT NULL RETURNING id`,
+      [turnId, ownerId],
+    );
+    if (!updated.rowCount) return false;
+    await insertEvent(
+      client,
+      turnId,
+      'finished',
+      'Finished: its answer was already sent, and the end of the turn was not recorded.',
+    );
+    return true;
+  }, pool).catch((error) => {
+    logFailure('turn_settle_event', error, { turnId });
+    return false;
+  });
+  if (settled) refresh();
+  return settled;
 }
 
 async function failStrandedTurns(dependencies: ThreadDependencies) {
@@ -4995,12 +5053,15 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         logFailure('turn_artifact_settle_failed', error, { threadId, turnId });
       }
     if (signal.aborted && !stopping && !timedOut && !leaseLost)
-      await cancellationTransaction((client) =>
-        client.query(
-          "UPDATE turns SET status='cancelled',lease_expires_at=NULL,fence_token=fence_token+1,finished_at=now() WHERE id=$1 AND owner_id=$2 AND status='running'",
-          [turnId, ownerId],
-        ),
-      )
+      await cancellationTransaction(async (client) => {
+        const stopped = await cancelTurn(
+          client,
+          [turnId],
+          'Stopped: the owner stopped the turn before it finished.',
+          { statuses: ['running'], lease: true },
+        );
+        return { rowCount: stopped.length };
+      })
         .then(({ rowCount }) => {
           if (rowCount) refresh();
         })
