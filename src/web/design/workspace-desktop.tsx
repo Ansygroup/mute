@@ -1,0 +1,673 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Task, TaskDetail } from '../../shared/contracts';
+import { usePageData } from '../hooks/use-page-data';
+import { useBrowserState } from '../hooks/use-browser-state';
+import { LiveMessageReader, liveEventKind } from '../../shared/browser-live';
+import { MuteBack } from './mute-icons';
+import {
+  addressOf,
+  ageOf,
+  openTasks,
+  pageName,
+  partsOf,
+  pointerFromEvent,
+  pointerVisible,
+  sizeFor,
+  stepLabel,
+  stepShare,
+  type Point,
+} from './workspace-desktop-model';
+
+/* The workspace as a desktop: every task is a window on the ground, sized to the
+   work inside it, and the user arranges them. The chat stays behind this surface
+   and keeps its state; the Chat chip goes back to it, and the composer is the
+   chat's own, left uncovered at the foot of the screen.
+
+   The window carries its state in the title bar (dot, name, age, pill), its work
+   in the body, and its own pointer: while Mute drives a window its pointer works
+   inside that window and nowhere else, and the first move the user makes in that
+   window takes the controls for that window only. */
+
+type OpenPage = { tabId: string; url: string; active: boolean; preview?: string };
+type Place = {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  z: number;
+  max?: boolean;
+  shut?: boolean;
+};
+type Layout = Record<string, Place>;
+type Dir = 'move' | 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
+
+const STORE = 'mute.workspace.desktop.v2';
+const COL_X = [24, 744];
+const SIDE = 24;
+const GAP = 18;
+
+const PILL: Record<string, { label: string; tone: string }> = {
+  needs_you: { label: 'NEEDS YOU', tone: 'amber' },
+  working: { label: 'RUNNING', tone: 'green' },
+  queued: { label: 'QUEUED', tone: 'quiet' },
+  waiting: { label: 'WAITING', tone: 'quiet' },
+  scheduled: { label: 'SCHEDULED', tone: 'violet' },
+  failed: { label: 'FAILED', tone: 'red' },
+  done: { label: 'DONE', tone: 'green' },
+  cancelled: { label: 'CLOSED', tone: 'quiet' },
+};
+
+function readLayout(): Layout {
+  try {
+    const raw = window.localStorage.getItem(STORE);
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === 'object' ? (parsed as Layout) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLayout(layout: Layout) {
+  try {
+    window.localStorage.setItem(STORE, JSON.stringify(layout));
+  } catch {
+    /* A browser with storage off still gets the arrangement for this visit. */
+  }
+}
+
+function freeSpot(layout: Layout, w: number, h: number, columns: number[]) {
+  const bottoms = columns.map(() => 20);
+  for (const place of Object.values(layout)) {
+    if (place.shut || place.max) continue;
+    columns.forEach((x, index) => {
+      if (Math.abs(place.x - x) < 60)
+        bottoms[index] = Math.max(bottoms[index], place.y + place.h + GAP);
+    });
+  }
+  let column = 0;
+  bottoms.forEach((bottom, index) => {
+    if (bottom < bottoms[column]) column = index;
+  });
+  return { x: columns[column], y: bottoms[column], w, h, z: topZ(layout) + 1 };
+}
+
+function topZ(layout: Layout) {
+  return Object.values(layout).reduce((high, place) => Math.max(high, place.z), 0);
+}
+
+/* The live page, as the app already draws it: the browser's own screen, fetched
+   from the same endpoint the browser panel uses. A card carries the real page,
+   not a grey panel. */
+function usePageShot(active: boolean) {
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    if (!active) {
+      setSrc('');
+      return;
+    }
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    let previous = '';
+    const tick = async () => {
+      try {
+        const response = await fetch('/api/browser/screen', {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        });
+        if (stopped) return;
+        if (response.ok) {
+          const blob = await response.blob();
+          if (stopped) return;
+          const next = URL.createObjectURL(blob);
+          setSrc(next);
+          if (previous) URL.revokeObjectURL(previous);
+          previous = next;
+        }
+      } catch {
+        /* No browser on this machine: the card keeps the page it knows. */
+      }
+      if (!stopped) timer = setTimeout(() => void tick(), 2500);
+    };
+    void tick();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      if (previous) URL.revokeObjectURL(previous);
+    };
+  }, [active]);
+  return src;
+}
+
+function Work({ task }: { task: Task }) {
+  const steps = task.steps ?? [];
+  const at = typeof task.stepIndex === 'number' ? task.stepIndex : 0;
+  if (task.status === 'working') {
+    const share = stepShare(task);
+    return (
+      <>
+        <p className="mute-desk-line">{task.now || 'Working'}</p>
+        <div
+          className="mute-desk-progress"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={steps.length}
+          aria-valuenow={at + 1}
+        >
+          <span style={{ width: `${Math.round(share * 100)}%` }} />
+        </div>
+        <p className="mute-desk-step">{stepLabel(task)}</p>
+        {steps.length > 0 && (
+          <ol className="mute-desk-steps">
+            {steps.map((step, index) => (
+              <li
+                key={`${index}-${step}`}
+                data-state={index < at ? 'done' : index === at ? 'current' : 'next'}
+              >
+                <span className="mute-desk-mark" aria-hidden="true" />
+                {step}
+              </li>
+            ))}
+          </ol>
+        )}
+      </>
+    );
+  }
+  if (task.status === 'needs_you')
+    return (
+      <>
+        <p className="mute-desk-question">{task.question || task.now || 'Mute needs you.'}</p>
+        {task.doneWhen && <p className="mute-desk-done-when">Done when {task.doneWhen}</p>}
+        {steps.length > 0 && (
+          <ol className="mute-desk-steps">
+            {steps.map((step, index) => (
+              <li
+                key={`${index}-${step}`}
+                data-state={index < at ? 'done' : index === at ? 'current' : 'next'}
+              >
+                <span className="mute-desk-mark" aria-hidden="true" />
+                {step}
+              </li>
+            ))}
+          </ol>
+        )}
+      </>
+    );
+  if (task.status === 'scheduled') {
+    const when = task.nextCheck ? new Date(task.nextCheck) : null;
+    return (
+      <p className="mute-desk-line">
+        Next run{' '}
+        {when && !Number.isNaN(when.getTime())
+          ? when.toLocaleString(undefined, {
+              month: 'short',
+              day: 'numeric',
+              hour: 'numeric',
+              minute: '2-digit',
+            })
+          : 'as scheduled'}
+      </p>
+    );
+  }
+  if (task.status === 'queued' || task.status === 'waiting') {
+    const wait = task.waitingFor?.[0];
+    return (
+      <p className="mute-desk-line">
+        {wait ? `Waiting for ${wait.who} ${wait.via}` : task.now || 'Waiting to start'}
+      </p>
+    );
+  }
+  return <p className="mute-desk-line">{task.result || task.now || 'Finished'}</p>;
+}
+
+/* Mute's pointer on a window comes from that window's own session: the live
+   browser stream carries the points the session acted on, and nothing here
+   animates a cursor. With no event the cursor is not drawn. */
+function useSessionPointer(browserId: string | undefined) {
+  const [point, setPoint] = useState<Point | null>(null);
+  const [fresh, setFresh] = useState(false);
+  const last = useRef<number | null>(null);
+  useEffect(() => {
+    setPoint(null);
+    setFresh(false);
+    last.current = null;
+    if (!browserId) return;
+    const controller = new AbortController();
+    const watch = window.setInterval(() => setFresh(pointerVisible(last.current)), 500);
+    void (async () => {
+      try {
+        const response = await fetch('/api/browser/live', {
+          cache: 'no-store',
+          credentials: 'same-origin',
+          signal: controller.signal,
+        });
+        if (!response.ok || !response.body) return;
+        const reader = response.body.getReader();
+        const messages = new LiveMessageReader();
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done || controller.signal.aborted) break;
+          for (const message of messages.push(value)) {
+            if (message.kind !== liveEventKind) continue;
+            const next = pointerFromEvent(
+              JSON.parse(new TextDecoder().decode(message.payload)) as {
+                type?: string;
+                points?: Point[];
+                point?: Point;
+              },
+            );
+            if (!next) continue;
+            last.current = Date.now();
+            setPoint(next);
+          }
+        }
+      } catch {
+        /* No session, no pointer. */
+      }
+    })();
+    return () => {
+      controller.abort();
+      window.clearInterval(watch);
+    };
+  }, [browserId]);
+  return fresh ? point : null;
+}
+
+/* A task that splits across helpers shows its parts, each with the line it last
+   said; the task itself merges them and delivers one result. */
+function Parts({ id }: { id: string }) {
+  const { data } = usePageData<TaskDetail>(`/api/tasks/${id}`);
+  const parts = partsOf(data?.events ?? []);
+  if (parts.length === 0) return null;
+  return (
+    <div className="mute-desk-parts">
+      <p className="mute-desk-parts-head">
+        {parts.length} {parts.length === 1 ? 'part' : 'parts'}, one result
+      </p>
+      {parts.map((part, index) => (
+        <div className="mute-desk-part" key={part.id}>
+          <span
+            className="mute-desk-dot"
+            data-tone={part.state === 'failed' ? 'red' : 'green'}
+            aria-hidden="true"
+          />
+          <span className="mute-desk-part-name">Helper {index + 1}</span>
+          <span className="mute-desk-part-line">{part.line}</span>
+        </div>
+      ))}
+      <p className="mute-desk-merge">Mute merges the parts and delivers one result.</p>
+    </div>
+  );
+}
+
+function Pages({ pages, shot, cursor }: { pages: OpenPage[]; shot: string; cursor: Point | null }) {
+  return (
+    <div className="mute-desk-pages">
+      {pages.map((page, index) => {
+        const { host } = addressOf(page.url);
+        return (
+          <article
+            className="mute-desk-page"
+            key={page.tabId}
+            data-live={page.active ? 'true' : 'false'}
+          >
+            <div className="mute-desk-shot">
+              {page.active && shot ? (
+                <img src={shot} alt="" draggable={false} />
+              ) : (
+                <div className="mute-desk-sheet" aria-hidden="true">
+                  <span className="mute-desk-sheet-url">
+                    {host}
+                    {addressOf(page.url).path}
+                  </span>
+                  <span className="mute-desk-sheet-title">{pageName(page.url)}</span>
+                  <span className="mute-desk-sheet-line" />
+                  <span className="mute-desk-sheet-line mute-desk-sheet-line-short" />
+                </div>
+              )}
+              {page.active && cursor && (
+                <span
+                  className="mute-desk-cursor"
+                  aria-hidden="true"
+                  style={{ left: `${cursor.x * 100}%`, top: `${cursor.y * 100}%` }}
+                />
+              )}
+              <span className="mute-desk-page-badge">{index + 1}</span>
+            </div>
+            <p className="mute-desk-page-name">{pageName(page.url)}</p>
+            <p className="mute-desk-page-host">{host}</p>
+            {page.active && <span className="mute-desk-page-live">live now</span>}
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+export function WorkspaceDesktop({
+  open,
+  onClose,
+  tasks,
+}: {
+  open: boolean;
+  onClose: () => void;
+  tasks: Task[];
+}) {
+  const { data } = usePageData<{ pages: OpenPage[] }>('/api/browser/pages');
+  const { data: browser } = useBrowserState();
+  const pages = data?.pages ?? [];
+  const browserId = browser?.currentBrowser?.browserId;
+  const cursor = useSessionPointer(open ? browserId : undefined);
+  const ordered = useMemo(() => openTasks(tasks), [tasks]);
+  const owner = ordered.find((task) => task.status === 'working') ?? ordered[0];
+  const shot = usePageShot(open && Boolean(owner) && pages.some((page) => page.active));
+  const [layout, setLayout] = useState<Layout>(() => readLayout());
+  /* The surface ends where the composer begins, measured rather than guessed, so
+     the chat's own composer stays whole under the desktop. */
+  const [foot, setFoot] = useState(108);
+  const [driving, setDriving] = useState<Record<string, boolean>>({});
+  const canvas = useRef<HTMLDivElement>(null);
+  const drag = useRef<null | { id: string; dir: Dir; x: number; y: number; start: Place }>(null);
+
+  const apply = useCallback((change: (current: Layout) => Layout) => {
+    setLayout((current) => {
+      const next = change(current);
+      writeLayout(next);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const measure = () => {
+      const composer = document.querySelector('.composer-resting, .composer');
+      const rect = composer?.getBoundingClientRect();
+      setFoot(
+        rect && rect.height > 0 ? Math.max(0, Math.round(window.innerHeight - rect.top + 6)) : 108,
+      );
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    const timer = window.setInterval(measure, 1000);
+    return () => {
+      window.removeEventListener('resize', measure);
+      window.clearInterval(timer);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    apply((current) => {
+      const width = canvas.current?.clientWidth ?? 1200;
+      /* Two columns where the surface is narrow, three where there is room: the
+         windows are the size of their work and the surface decides how many fit
+         side by side, never the other way round. */
+      const count = width >= 1280 ? 3 : 2;
+      const column = Math.max(340, Math.floor((width - SIDE * 2 - GAP * (count - 1)) / count));
+      const columns = Array.from({ length: count }, (_, index) => SIDE + index * (column + GAP));
+      let next = current;
+      for (const task of ordered) {
+        if (next[task.id]) continue;
+        const size = sizeFor(task.status);
+        next = { ...next, [task.id]: freeSpot(next, Math.min(size.w, column), size.h, columns) };
+      }
+      return next === current ? current : next;
+    });
+  }, [open, ordered, apply]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
+  const front = useCallback(
+    (id: string) =>
+      apply((current) => {
+        const place = current[id];
+        if (!place || place.z === topZ(current)) return current;
+        return { ...current, [id]: { ...place, z: topZ(current) + 1 } };
+      }),
+    [apply],
+  );
+
+  const begin = (id: string, dir: Dir) => (event: React.PointerEvent) => {
+    const place = layout[id];
+    if (!place) return;
+    event.preventDefault();
+    event.stopPropagation();
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    drag.current = { id, dir, x: event.clientX, y: event.clientY, start: { ...place } };
+    front(id);
+  };
+
+  const move = (event: React.PointerEvent) => {
+    const held = drag.current;
+    if (!held) return;
+    const dx = event.clientX - held.x;
+    const dy = event.clientY - held.y;
+    const start = held.start;
+    apply((current) => {
+      const place = current[held.id];
+      if (!place) return current;
+      const next = { ...place };
+      if (held.dir === 'move') {
+        next.x = Math.max(8, start.x + dx);
+        next.y = Math.max(8, start.y + dy);
+      } else {
+        if (held.dir.includes('e')) next.w = Math.max(340, start.w + dx);
+        if (held.dir.includes('s')) next.h = Math.max(150, start.h + dy);
+        if (held.dir.includes('w')) {
+          next.w = Math.max(340, start.w - dx);
+          next.x = start.x + (start.w - next.w);
+        }
+        if (held.dir.includes('n')) {
+          next.h = Math.max(150, start.h - dy);
+          next.y = start.y + (start.h - next.h);
+        }
+      }
+      return { ...current, [held.id]: next };
+    });
+  };
+
+  const end = () => {
+    drag.current = null;
+  };
+
+  const toggleMax = (id: string) =>
+    apply((current) => {
+      const place = current[id];
+      if (!place) return current;
+      return { ...current, [id]: { ...place, max: !place.max, z: topZ(current) + 1 } };
+    });
+
+  if (!open) return null;
+
+  const shut = ordered.filter((task) => layout[task.id]?.shut);
+  const height = Object.values(layout).reduce(
+    (low, place) => (place.shut ? low : Math.max(low, place.y + place.h + 24)),
+    520,
+  );
+
+  return (
+    <div
+      className="mute-desk"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Workspace"
+      style={{ bottom: foot }}
+    >
+      <div className="mute-desk-ground" aria-hidden="true" />
+      <div className="mute-desk-head">
+        <button type="button" className="mute-desk-chat" onClick={onClose}>
+          <MuteBack size={14} />
+          Chat
+        </button>
+        <span className="mute-desk-title">Workspace</span>
+        <span className="mute-desk-count">
+          {ordered.length} {ordered.length === 1 ? 'task' : 'tasks'}
+        </span>
+      </div>
+      <div
+        className="mute-desk-canvas"
+        ref={canvas}
+        style={{ minHeight: height }}
+        onPointerMove={move}
+        onPointerUp={end}
+        onPointerCancel={end}
+      >
+        {ordered.length === 0 && (
+          <p className="mute-desk-empty">
+            Nothing is running right now. Ask Mute for something and it opens here.
+          </p>
+        )}
+        {ordered.map((task) => {
+          const place = layout[task.id];
+          if (!place || place.shut) return null;
+          const pill = PILL[task.status] ?? PILL.queued;
+          const mine = driving[task.id] !== false;
+          const isOwner = task === owner && pages.length > 0;
+          return (
+            <section
+              key={task.id}
+              className="mute-desk-window"
+              data-max={place.max ? 'true' : 'false'}
+              data-state={task.status}
+              style={
+                place.max
+                  ? { zIndex: place.z }
+                  : {
+                      left: place.x,
+                      top: place.y,
+                      width: place.w,
+                      height: place.h,
+                      zIndex: place.z,
+                    }
+              }
+              onPointerDown={() => front(task.id)}
+              onPointerMove={() => {
+                if (driving[task.id] !== false)
+                  setDriving((current) => ({ ...current, [task.id]: false }));
+              }}
+              aria-label={task.title}
+            >
+              <header
+                className="mute-desk-bar"
+                onPointerDown={begin(task.id, 'move')}
+                onDoubleClick={() => toggleMax(task.id)}
+              >
+                <span className="mute-desk-dot" data-tone={pill.tone} aria-hidden="true" />
+                <span className="mute-desk-name">{task.title}</span>
+                <span className="mute-desk-age">{ageOf(task.updatedAt)}</span>
+                <span className="mute-desk-pill" data-tone={pill.tone}>
+                  {pill.label}
+                </span>
+                <span className="mute-desk-controls">
+                  <button
+                    type="button"
+                    className="mute-desk-control"
+                    aria-label="Collapse window"
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={() =>
+                      apply((current) => ({
+                        ...current,
+                        [task.id]: { ...current[task.id], h: Math.min(current[task.id].h, 60) },
+                      }))
+                    }
+                  />
+                  <button
+                    type="button"
+                    className="mute-desk-control"
+                    aria-label={place.max ? 'Restore window' : 'Maximise window'}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={() => toggleMax(task.id)}
+                  />
+                  <button
+                    type="button"
+                    className="mute-desk-control mute-desk-control-close"
+                    aria-label="Close window"
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={() =>
+                      apply((current) => ({
+                        ...current,
+                        [task.id]: { ...current[task.id], shut: true },
+                      }))
+                    }
+                  />
+                </span>
+              </header>
+              <div className="mute-desk-body">
+                <Work task={task} />
+                {task.status === 'needs_you' && (
+                  <button
+                    type="button"
+                    className="mute-desk-answer"
+                    onClick={() => {
+                      onClose();
+                      window.setTimeout(() => {
+                        document.querySelector<HTMLElement>('.composer-resting-field')?.click();
+                      }, 60);
+                    }}
+                  >
+                    Answer in chat
+                  </button>
+                )}
+                <Parts id={task.id} />
+                {isOwner && <Pages pages={pages} shot={shot} cursor={cursor} />}
+              </div>
+              <footer className="mute-desk-foot">
+                <span
+                  className="mute-desk-dot"
+                  data-tone={mine ? 'green' : 'quiet'}
+                  aria-hidden="true"
+                />
+                <span className="mute-desk-driver">
+                  {mine ? 'Mute has the controls' : 'You have the controls'}
+                </span>
+                {!mine && (
+                  <button
+                    type="button"
+                    className="mute-desk-handback"
+                    onClick={() => setDriving((current) => ({ ...current, [task.id]: true }))}
+                  >
+                    Hand back to Mute
+                  </button>
+                )}
+              </footer>
+              {(['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'] as Dir[]).map((dir) => (
+                <span
+                  key={dir}
+                  className="mute-desk-grip"
+                  data-dir={dir}
+                  onPointerDown={begin(task.id, dir)}
+                  aria-hidden="true"
+                />
+              ))}
+            </section>
+          );
+        })}
+      </div>
+      {shut.length > 0 && (
+        <div className="mute-desk-closed">
+          {shut.map((task) => (
+            <button
+              key={task.id}
+              type="button"
+              className="mute-desk-restore"
+              onClick={() =>
+                apply((current) => ({
+                  ...current,
+                  [task.id]: { ...current[task.id], shut: false },
+                }))
+              }
+            >
+              {task.title}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

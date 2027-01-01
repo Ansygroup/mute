@@ -28,6 +28,7 @@ import { MuteBack, MuteCamera, MuteMenu, MuteMic, MutePlus } from '../design/mut
 import { MenuPage } from '../design/menu-page';
 import { BrowserPanel } from '../design/browser-panel';
 import { SettingsPanel } from '../design/settings-panel';
+import { WorkspaceDesktop } from '../design/workspace-desktop';
 import { TraceDrawer } from '../components/trace-drawer';
 import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
 import type {
@@ -2483,6 +2484,14 @@ export function Chat({
   const [menuOpen, setMenuOpen] = useState(false);
   const [browserOpen, setBrowserOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [desktopOpen, setDesktopOpen] = useState(false);
+  /* The workspace opens by asking for it: Mute says the work is spread over
+     windows and the screen answers the same way a link would. */
+  useEffect(() => {
+    const openDesktop = () => setDesktopOpen(true);
+    window.addEventListener('mute:open-workspace', openDesktop);
+    return () => window.removeEventListener('mute:open-workspace', openDesktop);
+  }, []);
 
   return (
     <PrivateEntryWorkspace key={`${ownerId}.${threadId}`} active={visible}>
@@ -2536,9 +2545,15 @@ export function Chat({
           onClose={() => setMenuOpen(false)}
           onOpenBrowser={() => setBrowserOpen(true)}
           onOpenSettings={() => setSettingsOpen(true)}
+          onOpenWorkspace={() => setDesktopOpen(true)}
         />
         <BrowserPanel open={browserOpen} onClose={() => setBrowserOpen(false)} />
         <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+        <WorkspaceDesktop
+          open={desktopOpen}
+          onClose={() => setDesktopOpen(false)}
+          tasks={state.tasks ?? []}
+        />
         <button
           type="button"
           className="work-toggle"

@@ -603,7 +603,8 @@ body:has(.chat-page) .room-ground {
 }
 .chat-page:has(.mute-menu) .mute-head,
 .chat-page:has(.mute-browser) .mute-head,
-.chat-page:has(.mute-settings) .mute-head {
+.chat-page:has(.mute-settings) .mute-head,
+.chat-page:has(.mute-desk) .mute-head {
   visibility: hidden;
 }
 .mute-menu-rows {
