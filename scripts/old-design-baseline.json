@@ -146,10 +146,13 @@
     "hairline border-top: 1px solid var(--border);": 1
   },
   "src/web/components/settings-rows.css": {
-    "hairline border: 1px solid var(--border);": 3,
+    "hairline border-bottom: 1px solid var(--border);": 1,
+    "hairline border: 1px solid var(--border);": 1
+  },
+  "src/web/components/settings-theme.css": {
+    "hairline border: 1px solid var(--border);": 1,
     "hairline border: 1px solid var(--gray-25);": 1,
-    "hairline border: 1px solid #ddd;": 1,
-    "hairline border-bottom: 1px solid var(--border);": 2
+    "hairline border: 1px solid #ddd;": 1
   },
   "src/web/components/survey-card.css": {
     "hairline border: 1px solid var(--border);": 1
@@ -173,11 +176,17 @@
     "hairline border-top: 1px solid var(--border);": 1,
     "hairline border-left: 1px solid var(--border);": 1
   },
+  "src/web/components/voice-panel.css": {
+    "hairline border-bottom: 1px solid var(--border);": 1
+  },
   "src/web/components/voice-settings.css": {
     "hairline border-top: 1px solid var(--border);": 2
   },
   "src/web/components/whatsapp-setup.css": {
     "hairline border-top: 1px solid var(--border);": 1,
+    "hairline border: 1px solid var(--border);": 1
+  },
+  "src/web/components/widen-request.css": {
     "hairline border: 1px solid var(--border);": 1
   },
   "src/web/components/work-panel.css": {

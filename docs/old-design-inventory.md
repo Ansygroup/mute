@@ -131,13 +131,11 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/components/schedule-run.css:126` `border-top: 1px solid var(--surface-subtle);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/search-picker.css:79` `border: 1px solid var(--input);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/search-picker.css:102` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/settings-rows.css:17` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/settings-rows.css:246` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/settings-rows.css:286` `border: 1px solid var(--gray-25);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/settings-rows.css:345` `border: 1px solid #ddd;` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/settings-rows.css:404` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/settings-rows.css:723` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
-- `src/web/components/settings-rows.css:907` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
+- `src/web/components/settings-rows.css:193` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
+- `src/web/components/settings-rows.css:407` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
+- `src/web/components/settings-theme.css:52` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
+- `src/web/components/settings-theme.css:92` `border: 1px solid var(--gray-25);` - a 1px rule where the language uses a filled surface or space
+- `src/web/components/settings-theme.css:151` `border: 1px solid #ddd;` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/survey-card.css:9` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/tabs.css:61` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/telegram-setup.css:98` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
@@ -150,10 +148,12 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/components/vault-details.css:73` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/vault-details.css:198` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/vault-details.css:337` `border-left: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
+- `src/web/components/voice-panel.css:208` `border-bottom: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/voice-settings.css:67` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/voice-settings.css:186` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/whatsapp-setup.css:265` `border-top: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/whatsapp-setup.css:286` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
+- `src/web/components/widen-request.css:5` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/work-panel.css:17` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
 - `src/web/components/work-panel.css:52` `border: 1px solid var(--border);` - a 1px rule where the language uses a filled surface or space
 - `src/web/design/mute-chat.css:258` `border: 1px solid rgba(255, 255, 255, 0.1);` - a 1px rule where the language uses a filled surface or space
