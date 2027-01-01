@@ -3,7 +3,7 @@
 
 # The four wishes, priced
 
-Written 31 Dec 2026 for Ahmed's "Zero model" question (several models inside, sub-microsecond answers, big context, image generation). Numbers from measured hardware. The 6us router figure is his own from the 30 Dec run and is **unverified from here**: it needs a stated harness before anyone quotes it as a product property. The 57us in `docs/zero-architecture.md` is the Python reference port measuring a different thing: it is neither evidence for nor against 6us, and the two figures are not a contradiction.
+Written 31 Dec 2026 for Ahmed's "Zero model" question (several models inside, sub-microsecond answers, big context, image generation). Numbers from measured hardware. The 6us router figure is his own from the 30 Dec run. Timed on the compiled Kotlin rather than on a port - `ZeroRoutingLatencyTest` in `mute-phone` calls `ZeroShadow.decide` and reads the latency the shipped code stamps itself, 8,000 decisions after a 3,000-decision warm-up, desktop JVM, OpenJDK 11, 2 vCPU - the routing decision costs 39us at p50, 261us at p99 and 5us at its floor, and `Safety.isRiskyText` is 33 of those 39, so the four heads are the remaining 6: his figure is right about the classifier and too small for the decision as it ships. A number for the phone still needs the phone. The 57us in `docs/zero-architecture.md` is the Python reference port measuring a different thing: it is neither evidence for nor against 6us, and the two figures are not a contradiction.
 
 ## 1. "Several models inside"
 
