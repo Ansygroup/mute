@@ -4105,13 +4105,22 @@ else {
        */
       if (process.env.MUTE_MAIN_PROFILE === '1') {
         const { Session } = await import('node:inspector');
+        /*
+         * One file per launch. Two launches in one run used to write the same
+         * `startup-profile.cpuprofile`, so the second destroyed the first, and the one destroyed
+         * was the fresh launch's - the only profile that could say whether a block sat inside a
+         * native call or beside it. The name carries the launch's own start, and the started line
+         * carries the name, so a log says which file belongs to which launch.
+         */
+        const profileFile = join(
+          profileRoot,
+          'logs',
+          `startup-profile-${new Date().toISOString().replace(/[:.]/g, '-')}.cpuprofile`,
+        );
         const profiler = createMainProfile({
           session: new Session(),
           writeProfile: (value) =>
-            void writeFile(
-              join(profileRoot, 'logs', 'startup-profile.cpuprofile'),
-              JSON.stringify(value),
-            ).catch(() => {}),
+            void writeFile(profileFile, JSON.stringify(value)).catch(() => {}),
           writeSummary: (lines) => {
             for (const line of lines) writeDiagnosticSync(line);
           },
@@ -4120,7 +4129,7 @@ else {
         const started = await profiler.start();
         writeDiagnosticSync(
           started
-            ? 'Main thread profile started.'
+            ? `Main thread profile started: ${profileFile}.`
             : 'Main thread profile did not start; this run has no profile.',
         );
         const windowMs = Number(process.env.MUTE_MAIN_PROFILE_MS ?? 180_000);
