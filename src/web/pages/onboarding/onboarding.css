@@ -131,7 +131,9 @@
   padding: 24px 24px 0;
 }
 .ob-step:has(> .ob-footer) {
-  padding-bottom: calc(var(--ob-navigation-height) + 24px);
+  /* The footer is fixed and carries 24px of its own padding top and bottom, so the
+     clearance has to include both or the last line of the step runs under it. */
+  padding-bottom: calc(var(--ob-navigation-height) + 48px);
 }
 .ob-choices {
   display: flex;
@@ -379,4 +381,38 @@
   .ob .ob-grow > div > .ob-bubble {
     transform: none;
   }
+}
+
+/* The onboarding surfaces in the current language: one violet for the primary action, and rows
+   that are surfaces with a gap between them rather than a list with lines through it. */
+.ob {
+  --ob-violet: #7c5cff;
+  --ob-violet-hover: #6b4cf5;
+  --ob-row: rgba(0, 0, 0, 0.045);
+  --ob-row-hover: rgba(0, 0, 0, 0.08);
+}
+:root[data-theme='dark'] .ob {
+  --ob-row: rgba(255, 255, 255, 0.05);
+  --ob-row-hover: rgba(255, 255, 255, 0.09);
+}
+.ob .ob-next,
+.ob .ob-next:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--ob-violet);
+  color: #fff;
+}
+.ob .ob-next:hover:not(:disabled) {
+  background: var(--ob-violet-hover);
+}
+.ob .ob-next:disabled {
+  background: var(--ob-row);
+  color: var(--muted-foreground);
+}
+
+/* The resting label is white on the violet, not only on hover: the resting state is the one
+   people read. This out-specifies whatever the frame's button inherits its label colour from. */
+.ob button.ob-next:not(:disabled),
+.ob button.ob-next:not(:disabled):hover {
+  color: #fff;
+  border-color: transparent;
 }
