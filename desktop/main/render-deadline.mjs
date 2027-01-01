@@ -19,10 +19,23 @@
 // only shown when it presents, and the setup window renders the service's own phase sentence - at
 // twenty seconds without an answer it reads "Starting Mute. This can take a few minutes.".
 
-export const RENDER_GRACE_MS = 30_000;
 export const RENDER_CAP_MS = 10 * 60_000;
-/** The most the grace may scale to. Past this the machine is not slow, it is not going to work. */
-export const RENDER_GRACE_CEILING_MS = 120_000;
+/**
+ * How long the window may go with nothing asked of the app before it is called failed.
+ *
+ * This replaced a grace period measured from the moment the background service answered, and the run
+ * that made the change is the argument for it: on 2027-01-01 the window was created at 15:04:02.297,
+ * the service had answered at 15:04:00.799, so the grace had already started and expired 30 seconds
+ * later - while the main thread was inside a 10.8 s native call, and 42 seconds before the runtime it
+ * was preparing finished. The page had not failed. The thread that serves the page (`mute-setup://`
+ * is answered by `serveSetup` in the main process) was simply not running.
+ *
+ * So the wait is measured as silence: every request the page makes is evidence it is alive, and the
+ * verdict only comes after two minutes in which nothing asked the app for anything. Two minutes is
+ * longer than the 23 s native stall that produced the false verdict, and finite, because a wait that
+ * never gives up is the same defect pointing the other way.
+ */
+export const RENDER_SILENCE_MS = 120_000;
 /** How often the deadline is looked at, and so how late a tick has to be before it is not a tick. */
 export const RENDER_TICK_MS = 1_000;
 /**
@@ -59,27 +72,6 @@ export function rearmAfterBlock({ openedAt, listeningAt, blockedMs }) {
 }
 
 /**
- * How long the renderer gets after the service answers.
- *
- * A flat grace fails the machine that is slower everywhere, not just at the one step it was measured
- * on: the red run above took 26.3 seconds to listen against 7.0 on a green one, so a renderer on
- * that machine is late by the same factor. So the grace follows the machine's own time to listen -
- * twice it, which gives a 7-second start the 30-second floor and a 26-second start 52 - and it is
- * capped at two minutes, because past that the wait is no longer a setup experience. An unbounded
- * rule would turn "be patient on slow hardware" into "wait for ever on broken hardware", and the
- * second is the failure a first screen must not have.
- */
-export function renderGraceMs({
-  listeningAt,
-  openedAt,
-  graceMs = RENDER_GRACE_MS,
-  ceilingMs = RENDER_GRACE_CEILING_MS,
-}) {
-  const listenedForMs = Math.max(0, (listeningAt ?? openedAt) - openedAt);
-  return Math.min(Math.max(graceMs, 2 * listenedForMs), ceilingMs);
-}
-
-/**
  * Whether to keep waiting for the renderer to present, or to call it failed.
  *
  * `listened` is the app's own record that the background service answered; `listeningAt` is when it
@@ -90,9 +82,9 @@ export function renderVerdict({
   listeningAt,
   openedAt,
   now,
-  graceMs = RENDER_GRACE_MS,
+  servedAt,
+  silenceMs = RENDER_SILENCE_MS,
   capMs = RENDER_CAP_MS,
-  ceilingMs = RENDER_GRACE_CEILING_MS,
 }) {
   const waitedMs = now - openedAt;
   /*
@@ -106,10 +98,18 @@ export function renderVerdict({
     return waitedMs >= capMs
       ? { verdict: 'fail', listened, waitedMs }
       : { verdict: 'wait', listened, waitedMs };
-  const sinceListeningMs = now - (listeningAt ?? openedAt);
-  const grace = renderGraceMs({ listeningAt, openedAt, graceMs, ceilingMs });
-  if (sinceListeningMs >= grace) return { verdict: 'fail', listened, waitedMs, sinceListeningMs };
-  return { verdict: 'wait', listened, waitedMs, sinceListeningMs };
+  /*
+   * The wait is silence, not elapsed time. `servedAt` is the last time the page asked the app for
+   * anything - the app answers `mute-setup://` from this thread - and the clock starts again every
+   * time it moves. A thread that is blocked cannot serve the page, and that is not the page's fault.
+   */
+  const evidenceAt = Math.max(listeningAt ?? openedAt, servedAt ?? 0);
+  const silentMs = now - evidenceAt;
+  const served = typeof servedAt === 'number';
+  const servedAgoMs = served ? now - servedAt : undefined;
+  if (silentMs >= silenceMs)
+    return { verdict: 'fail', listened, waitedMs, silentMs, served, servedAgoMs };
+  return { verdict: 'wait', listened, waitedMs, silentMs, served, servedAgoMs };
 }
 
 /**
@@ -119,10 +119,21 @@ export function renderVerdict({
  * the service has not answered, and the wait since it answered once it has. Reporting one interval
  * with the other's name is how a 31-second wait gets printed as 630 seconds.
  */
-export function renderFailureMessage({ listened, waitedMs, sinceListeningMs }) {
+export function renderFailureMessage({ listened, waitedMs, silentMs, served, servedAgoMs }) {
   if (listened) {
-    const since = Math.round((sinceListeningMs ?? waitedMs) / 1000);
-    return `Mute's window did not finish loading, ${since} seconds after the background service answered. Quit Mute and open it again; Try again reloads the same window.`;
+    /*
+     * Two different faults, two different sentences. "The app stopped answering the page" is what a
+     * blocked main thread looks like from the page's side and is worth quitting over; "nothing was
+     * ever asked" is a page that never started. Printing one interval under the other's name is how
+     * this run came to say "30 seconds after the background service answered" about a thread that had
+     * been inside a native call.
+     */
+    const silent = Math.round((silentMs ?? waitedMs) / 1000);
+    if (served) {
+      const ago = Math.round((servedAgoMs ?? silentMs ?? waitedMs) / 1000);
+      return `Mute's window stopped being served: the app last answered it ${ago} seconds ago, and nothing has asked since. Quit Mute and open it again; Try again reloads the same window.`;
+    }
+    return `Mute's window did not finish loading: the page never asked the app for anything in ${silent} seconds, so nothing was served and nothing could be drawn. Quit Mute and open it again; Try again reloads the same window.`;
   }
   const seconds = Math.round(waitedMs / 1000);
   return `Mute's background service has not answered yet, ${seconds} seconds after the window opened. It is still starting: the window opens when it does. If this message stays, quit Mute and open it again.`;
