@@ -1,0 +1,515 @@
+# Old design inventory
+
+Every surface in the app that still belongs to the previous design, one line each, with
+the file and what makes it old. The number below is the count, and it only goes down.
+
+**Count: 332**  (290 hairline rules, 0 amber values,
+40 outlined pills, 2 old Settings files)
+
+Kept apart from the count: 143 rules whose class appears nowhere in the app any more.
+Those are candidates, not proof: a class can be built at runtime, so each one is deleted only
+after its selector is read and the component that used to carry it is gone.
+
+## Hairline rules (290)
+
+- `src/web/components/account-settings.css:20` `border-right: 1px solid color-mix(in srgb, var(--border) 65%, transparent);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/account-settings.css:102` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/account-settings.css:223` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/account-settings.css:230` `border-bottom: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/account-settings.css:400` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/account-settings.css:440` `border: 1px solid var(--gray-25);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/account-settings.css:499` `border: 1px solid #ddd;` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/account-settings.css:531` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/account-settings.css:571` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/account-settings.css:626` `border-bottom: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/account-settings.css:946` `border-bottom: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/account-settings.css:1140` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/action-card.css:8` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/action-card.css:151` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/action-card.css:195` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/action-card.css:243` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/action-card.css:322` `border: 1px dashed var(--input);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/action-card.css:388` `border-bottom: 1px solid var(--surface-subtle);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/action-card.css:404` `border-top: 1px solid var(--surface-subtle);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/action-card.css:451` `border-top: 1px solid var(--surface-subtle);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/app-account-manager.css:39` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/app-connection-dialog.css:21` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/artifact-drawer.css:808` `border: 1px solid color-mix(in srgb, var(--black) 15%, transparent);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/attachment-card.css:178` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/attachment-card.css:231` `border-right: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/attachment-card.css:339` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/attachment-card.css:349` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/attachment-card.css:430` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/attachment-images.css:26` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/attachment-images.css:90` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/browser-live.css:4` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/command-palette.css:14` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/command-palette.css:26` `border-bottom: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/command-palette.css:57` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/composer.css:15` `border: 1px solid transparent;` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/connect-row.css:11` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/desktop-update-toast.css:27` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/desktop-update-toast.css:40` `border: 1.5px solid currentColor;` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/editor-formatting.css:26` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/editor-formatting.css:64` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/editor-formatting.css:109` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/emoji-picker.css:7` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/emoji-picker.css:122` `border-bottom: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/feedback-attachments.css:20` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/feedback-attachments.css:40` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/feedback-attachments.css:59` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/feedback-attachments.css:73` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/feedback-attachments.css:134` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/feedback-attachments.css:188` `border-block: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/feedback-attachments.css:247` `border: 1px dashed var(--foreground);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/feedback-attachments.css:266` `border: 1px solid var(--foreground);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/feedback-attachments.css:286` `border: 1px solid transparent;` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/feedback-attachments.css:307` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/feedback-attachments.css:324` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/feedback-diagnostics.css:42` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/feedback-diagnostics.css:91` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/feedback-diagnostics.css:180` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/feedback-diagnostics.css:289` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/feedback.css:56` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/feedback.css:75` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/feedback.css:102` `border: 1px solid var(--input);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/feedback.css:167` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/feedback.css:264` `border: 1px solid var(--hint-border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/feedback.css:281` `border-left: 1px solid var(--hint-border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/feedback.css:282` `border-top: 1px solid var(--hint-border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/integration-card.css:9` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/message-actions.css:153` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/message-presentation.css:9` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/message-presentation.css:60` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/message-presentation.css:112` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/message-presentation.css:204` `border-bottom: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/message-presentation.css:241` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/model-failure.css:11` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/model-failure.css:23` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/models.css:75` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/models.css:151` `border-block: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/models.css:203` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/models.css:343` `border-block: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/mute-canvas.css:185` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/mute-canvas.css:197` `border-bottom: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/mute-canvas.css:229` `border-bottom: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/parts-board.css:29` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-booking.css:10` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-booking.css:233` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-booking.css:266` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-booking.css:307` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-cards.css:43` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-cards.css:74` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-cards.css:182` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-cards.css:206` `border-bottom: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-cards.css:215` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-cards.css:350` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-cards.css:406` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-cards.css:499` `border: 1.5px solid var(--gray-50);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-cards.css:515` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-cards.css:817` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-cards.css:942` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-cards.css:1034` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-chart.css:91` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-places.css:41` `border-block: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-places.css:77` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-places.css:92` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-places.css:128` `border-inline-start: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-places.css:217` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-travel.css:9` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-travel.css:81` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-travel.css:250` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-travel.css:284` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-travel.css:377` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-travel.css:426` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-travel.css:446` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-travel.css:462` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-travel.css:526` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-travel.css:603` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/presentation-travel.css:657` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/private-entry.css:24` `border-left: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/receptionist-demo.css:12` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/receptionist-demo.css:92` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/receptionist-demo.css:116` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/request-panel.css:9` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/request-panel.css:94` `border: 1.5px solid var(--border-strong);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/request-panel.css:151` `border: 1.5px solid var(--hair);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/request-panel.css:233` `border-left: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/request-panel.css:241` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/request-panel.css:269` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/request-panel.css:283` `border: 1px solid var(--border-strong);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/schedule-run.css:34` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/schedule-run.css:126` `border-top: 1px solid var(--surface-subtle);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/search-picker.css:79` `border: 1px solid var(--input);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/search-picker.css:102` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/survey-card.css:9` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/tabs.css:61` `border-bottom: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/telegram-setup.css:98` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/telegram-setup.css:149` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/time-picker.css:31` `border: 1px solid var(--input);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/trace-drawer.css:68` `border-bottom: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/trace-drawer.css:215` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/trace-drawer.css:269` `border-left: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/trace-drawer.css:304` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/vault-details.css:73` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/vault-details.css:198` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/vault-details.css:337` `border-left: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/voice-settings.css:67` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/voice-settings.css:186` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/whatsapp-setup.css:265` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/whatsapp-setup.css:286` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/work-panel.css:17` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/components/work-panel.css:52` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:258` `border: 1px solid rgba(255, 255, 255, 0.1);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:277` `border-bottom: 1px solid rgba(255, 255, 255, 0.12);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:463` `border: 1px solid rgba(245, 247, 250, 0.16);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:551` `border: 1px solid rgba(59, 130, 246, 0.35);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:579` `border: 1px solid rgba(245, 247, 250, 0.14);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:657` `border: 1px solid rgba(59, 130, 246, 0.45);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:692` `border: 1px solid transparent;` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:846` `border: 1px solid rgba(255, 255, 255, 0.14);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:870` `border: 1px solid rgba(255, 255, 255, 0.12);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:905` `border: 1px solid rgba(255, 255, 255, 0.13);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:955` `border: 1px solid rgba(255, 255, 255, 0.16);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:973` `border: 1px solid rgba(255, 255, 255, 0.12);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:983` `border: 1px solid rgba(255, 255, 255, 0.1);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:1030` `border: 1px solid rgba(255, 255, 255, 0.12);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:1039` `border: 1px solid rgba(255, 255, 255, 0.14);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:1056` `border: 1px solid rgba(255, 255, 255, 0.11);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:1080` `border: 1px solid rgba(255, 255, 255, 0.12);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:1159` `border: 1px solid rgba(255, 255, 255, 0.6);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:1202` `border: 1px solid #c3c9d8;` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:1275` `border: 1px solid rgba(var(--hue-rgb), 0.5);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:1303` `border: 1px solid rgba(255, 255, 255, 0.14);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:1346` `border: 1px solid rgba(255, 255, 255, 0.1);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:1364` `border: 1px solid rgba(76, 184, 106, 0.55);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:1388` `border: 1px solid rgba(255, 255, 255, 0.07);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:1419` `border: 1px dashed rgba(255, 255, 255, 0.14);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:1432` `border: 1px solid rgba(255, 255, 255, 0.12);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:1527` `border: 1px solid rgba(255, 255, 255, 0.13);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:1583` `border: 1px solid rgba(120, 200, 150, 0.2);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:1590` `border: 1px solid rgba(120, 170, 255, 0.16);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:1630` `border: 1px solid rgba(190, 160, 255, 0.32);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:1645` `border: 1px solid rgba(255, 255, 255, 0.08);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/mute-chat.css:1687` `border: 1px solid currentColor;` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/onboarding.css:20` `border: 1px solid rgba(255, 255, 255, 0.1);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/onboarding.css:37` `border-bottom: 1px solid var(--mute-line);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/onboarding.css:134` `border-top: 1px solid var(--mute-line);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/onboarding.css:168` `border-top: 1px solid var(--mute-line);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/room.css:559` `border-right: 1px solid rgba(255, 255, 255, 0.06);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/room.css:609` `border-right: 1px solid rgba(255, 255, 255, 0.06);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/room.css:1180` `border: 1px solid rgba(255, 255, 255, 0.11);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/room.css:1193` `border: 1px solid rgba(255, 255, 255, 0.11);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/room.css:1215` `border: 1.5px solid rgba(255, 255, 255, 0.28);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/room.css:1257` `border: 1px solid rgba(255, 255, 255, 0.11);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/room.css:1265` `border: 1px solid rgba(255, 255, 255, 0.11);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/room.css:1274` `border: 1px solid rgba(255, 255, 255, 0.11);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/room.css:1294` `border: 1px solid rgba(255, 255, 255, 0.12);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/room.css:1309` `border-right: 1px solid rgba(255, 255, 255, 0.07);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/room.css:1321` `border: 1px solid rgba(124, 92, 255, 0.5);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/room.css:1397` `border: 1px solid rgba(255, 255, 255, 0.14);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/room.css:1415` `border: 1px solid rgba(255, 255, 255, 0.26);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/room.css:1478` `border: 1px solid transparent;` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/room.css:1509` `border-top: 1px solid rgba(255, 255, 255, 0.08);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/room.css:1529` `border: 1px solid rgba(120, 200, 150, 0.2);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/room.css:1535` `border: 1px solid rgba(120, 170, 255, 0.16);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/settings-panel.css:59` `border: 1px solid rgba(255, 255, 255, 0.55);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/settings-panel.css:87` `border: 1px solid transparent;` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/settings-panel.css:151` `border: 1px solid rgba(var(--hue-rgb, 139, 107, 240), 0.5);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/settings-panel.css:170` `border: 1px solid rgba(255, 255, 255, 0.12);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/settings-panel.css:241` `border-top: 1px solid rgba(255, 255, 255, 0.08);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/vault-page.css:13` `border: 1px solid rgba(255, 255, 255, 0.1);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/vault-page.css:29` `border-bottom: 1px solid var(--mute-line);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/vault-page.css:58` `border: 1px solid rgba(255, 255, 255, 0.1);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/vault-page.css:78` `border: 1px solid rgba(255, 255, 255, 0.1);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/vault-page.css:102` `border: 1px solid rgba(255, 255, 255, 0.1);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/vault-page.css:109` `border: 1px solid rgba(255, 255, 255, 0.1);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/vault-page.css:114` `border-top: 1px solid var(--mute-line);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/vault-page.css:118` `border: 1px solid rgba(255, 255, 255, 0.1);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/vault-page.css:137` `border: 1px solid rgba(255, 255, 255, 0.16);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/vault-page.css:207` `border: 1px solid rgba(255, 255, 255, 0.14);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/vault-page.css:235` `border-bottom: 1px solid var(--mute-line);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/workspace-desktop.css:78` `border: 1px solid rgba(255, 255, 255, 0.14);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/workspace-desktop.css:119` `border: 1px solid rgba(255, 255, 255, 0.12);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/workspace-desktop.css:206` `border: 1px solid rgba(255, 255, 255, 0.14);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/workspace-desktop.css:349` `border: 1px solid rgba(76, 184, 106, 0.5);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/workspace-desktop.css:375` `border: 1px solid rgba(255, 255, 255, 0.09);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/workspace-desktop.css:457` `border-top: 1px solid var(--mute-line);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/workspace-desktop.css:469` `border: 1px solid rgba(76, 184, 106, 0.5);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/workspace-desktop.css:499` `border: 1px solid rgba(255, 255, 255, 0.08);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/workspace-desktop.css:606` `border: 1px dashed rgba(255, 255, 255, 0.18);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/workspace-desktop.css:637` `border: 1px solid rgba(255, 255, 255, 0.09);` - a 1px rule; the language uses a filled surface or space
+- `src/web/design/workspace-desktop.css:668` `border: 1px solid rgba(255, 255, 255, 0.07);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/browser.css:16` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/channels.css:31` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/channels.css:56` `border: 1px solid var(--input-hover);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/chat.css:414` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/chat.css:915` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/chat.css:1155` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/chat.css:1296` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/chat.css:1361` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/chat.css:1440` `border: 1.5px solid var(--hair);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/chat.css:1462` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/chat.css:1527` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/chat.css:1565` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/chat.css:1583` `border-left: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/memory.css:166` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/memory.css:353` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/memory.css:421` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/onboarding/steps/brain.css:120` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/onboarding/steps/brain.css:169` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/onboarding/steps/brain.css:256` `border-bottom: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/onboarding/steps/brain.css:305` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/onboarding/steps/brain.css:343` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/onboarding/steps/brain.css:388` `border: 1px solid rgba(255, 255, 255, 0.13);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/onboarding/steps/notifications.css:10` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/onboarding/steps/task.css:18` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/onboarding/steps/task.css:48` `border: 1.5px solid var(--input-hover);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/onboarding/steps/task.css:63` `border: 1px solid var(--accent-border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/onboarding/steps/welcome.css:69` `border: 1px solid rgba(255, 255, 255, 0.13);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/onboarding/steps/welcome.css:192` `border: 1px solid rgba(255, 255, 255, 0.11);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/plan-controls.css:56` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/plan-controls.css:87` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/plan-controls.css:125` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/secondary-pages.css:66` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/secondary-pages.css:223` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/secondary-pages.css:272` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/secondary-pages.css:326` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/tasks.css:62` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/tasks.css:244` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/tasks.css:557` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/tasks.css:594` `border-block-start: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/templates.css:31` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/usage.css:198` `border-left: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/pages/usage.css:205` `border-bottom: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/styles.css:305` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/styles.css:420` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/styles.css:425` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/styles.css:812` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/styles.css:926` `border-bottom: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/styles.css:960` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/styles.css:1077` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/styles.css:1107` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/styles.css:1133` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/styles.css:1164` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/styles.css:1179` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/styles.css:1264` `border-left: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/styles.css:1288` `border-left: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/styles.css:1365` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/styles.css:1580` `border-bottom: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/styles.css:1627` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/styles.css:1922` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/styles.css:2046` `border-top: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/styles.css:2074` `border: 1px solid var(--border);` - a 1px rule; the language uses a filled surface or space
+- `src/web/styles.css:2201` `border-right: 1px solid var(--hairline);` - a 1px rule; the language uses a filled surface or space
+
+## Amber (0)
+
+
+## Outlined pills (40)
+
+- `src/web/components/account-settings.css:1086` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/components/action-card.css:196` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/components/action-card.css:218` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/components/browser-live.css:41` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/components/controls.css:10` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/components/presentation-cards.css:75` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/components/receptionist-demo.css:79` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/components/receptionist-demo.css:93` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/components/request-panel.css:207` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/components/request-panel.css:284` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/components/work-panel.css:18` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/components/work-panel.css:35` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/mute-chat.css:354` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/mute-chat.css:847` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/mute-chat.css:956` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/mute-chat.css:974` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/mute-chat.css:1040` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/mute-chat.css:1304` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/mute-chat.css:1347` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/mute-chat.css:1365` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/mute-chat.css:1493` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/mute-chat.css:1528` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/mute-chat.css:1575` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/onboarding.css:179` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/room.css:711` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/room.css:880` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/room.css:1048` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/room.css:1398` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/settings-panel.css:171` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/vault-page.css:136` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/vault-page.css:206` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/workspace-desktop.css:79` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/workspace-desktop.css:205` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/workspace-desktop.css:295` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/workspace-desktop.css:302` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/workspace-desktop.css:350` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/workspace-desktop.css:470` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/design/workspace-desktop.css:607` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/pages/chat.css:1566` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+- `src/web/pages/onboarding/steps/welcome.css:52` `border-radius: 999px;` - a pill drawn by its outline rather than filled
+
+## Amber: counted as zero, and why
+
+The amber is not the old design. It is the current one. `room.css:1041` says "on the room the
+primary action is the amber, everywhere", and `workspace-desktop.css:3` says "the state colours
+are the sheet's (amber wants you, green is...)". Sweeping it would delete the needs-you state.
+
+Two older warm values do predate the design layer and are listed here rather than counted, because
+whether they paint anything today is a separate check: `theme.css:79` `--warning: #c2410c` (light)
+and `theme.css:190` `--warning: #ffb340` (dark), both overridden for the room by `room.css:510`
+`--warning: #ffb055`. If nothing outside the design layer reads `--warning`, the two theme values
+go with the rest; if something does, they are the last warm values in the app and they should
+become the sheet's amber rather than a fourth orange.
+
+## The old Settings page (2)
+
+- `src/web/components/account-settings.tsx` - the old Settings page; the page being replaced
+- `src/web/components/account-settings.css` - its stylesheet; the Nod-era settings chrome
+
+## Dead-rule candidates (not counted above)
+
+- `src/web/components/account-settings.css:267` `.account-preference-label` - no component in the app carries this class
+- `src/web/components/account-settings.css:810` `.voice-automatic-choice` - no component in the app carries this class
+- `src/web/components/account-settings.css:839` `.voice-picker-panel` - no component in the app carries this class
+- `src/web/components/account-settings.css:848` `.voice-picker-heading` - no component in the app carries this class
+- `src/web/components/account-settings.css:854` `.voice-picker-heading h2` - no component in the app carries this class
+- `src/web/components/account-settings.css:863` `.voice-picker-options` - no component in the app carries this class
+- `src/web/components/account-settings.css:872` `.voice-picker-group` - no component in the app carries this class
+- `src/web/components/account-settings.css:893` `.voice-automatic-icon` - no component in the app carries this class
+- `src/web/components/account-settings.css:1008` `.voice-provider-connection` - no component in the app carries this class
+- `src/web/components/account-settings.css:1015` `.voice-provider-connection` - no component in the app carries this class
+- `src/web/components/account-settings.css:1045` `.voice-provider-trigger` - no component in the app carries this class
+- `src/web/components/account-settings.css:1052` `.voice-provider-name` - no component in the app carries this class
+- `src/web/components/account-settings.css:1056` `.voice-picker-saving` - no component in the app carries this class
+- `src/web/components/account-settings.css:1090` `.rules-effect-allow` - no component in the app carries this class
+- `src/web/components/account-settings.css:1094` `.rules-effect-ask` - no component in the app carries this class
+- `src/web/components/action-menu.css:10` `.action-menu-surface` - no component in the app carries this class
+- `src/web/components/attachment-images.css:5` `.attachment-image-gallery` - no component in the app carries this class
+- `src/web/components/attachment-images.css:14` `.attachment-image-gallery.is-single` - no component in the app carries this class
+- `src/web/components/attachment-images.css:23` `.attachment-inline-video` - no component in the app carries this class
+- `src/web/components/browser-live.css:30` `.live-ripple` - no component in the app carries this class
+- `src/web/components/browser-live.css:39` `.live-key` - no component in the app carries this class
+- `src/web/components/browser-live.css:49` `.live-key` - no component in the app carries this class
+- `src/web/components/browser-live.css:74` `.live-key` - no component in the app carries this class
+- `src/web/components/composer.css:6` `.composer-file` - no component in the app carries this class
+- `src/web/components/composer.css:119` `.composer-file-progress` - no component in the app carries this class
+- `src/web/components/emoji-picker.css:1` `.chat-emoji-popover` - no component in the app carries this class
+- `src/web/components/emoji-picker.css:14` `.chat-emoji-popover.is-compact` - no component in the app carries this class
+- `src/web/components/emoji-picker.css:62` `.chat-emoji-popover .EmojiPickerReact` - no component in the app carries this class
+- `src/web/components/emoji-picker.css:104` `.chat-emoji-popover .EmojiPickerReact input` - no component in the app carries this class
+- `src/web/components/emoji-picker.css:109` `.chat-emoji-popover .EmojiPickerReact .epr-emoji-category-label` - no component in the app carries this class
+- `src/web/components/emoji-picker.css:115` `.chat-emoji-popover .EmojiPickerReact .epr-body` - no component in the app carries this class
+- `src/web/components/emoji-picker.css:120` `.chat-emoji-popover .EmojiPickerReact .epr-category-nav` - no component in the app carries this class
+- `src/web/components/emoji-picker.css:125` `.chat-emoji-popover .EmojiPickerReact .epr-cat-btn` - no component in the app carries this class
+- `src/web/components/message-presentation.css:67` `.presentation-booking` - no component in the app carries this class
+- `src/web/components/message-presentation.css:159` `.flight-option summary` - no component in the app carries this class
+- `src/web/components/mute-canvas.css:43` `.n8n-edge` - no component in the app carries this class
+- `src/web/components/mute-canvas.css:49` `.n8n-edge.is-ai` - no component in the app carries this class
+- `src/web/components/presentation-booking.css:1` `.booking-venues` - no component in the app carries this class
+- `src/web/components/presentation-booking.css:314` `.booking-venues.is-comparison` - no component in the app carries this class
+- `src/web/components/presentation-cards.css:15` `.card-count` - no component in the app carries this class
+- `src/web/components/presentation-chart.css:6` `.chart-line` - no component in the app carries this class
+- `src/web/components/presentation-chart.css:83` `.chart-reading` - no component in the app carries this class
+- `src/web/components/presentation-chart.css:98` `.chart-reading.is-left` - no component in the app carries this class
+- `src/web/components/presentation-chart.css:107` `.chart-reading dl` - no component in the app carries this class
+- `src/web/components/presentation-chart.css:118` `.chart-reading dt` - no component in the app carries this class
+- `src/web/components/presentation-chart.css:124` `.chart-reading dt i` - no component in the app carries this class
+- `src/web/components/presentation-chart.css:129` `.chart-reading dd` - no component in the app carries this class
+- `src/web/components/presentation-chart.css:215` `.chart-radial-plot path` - no component in the app carries this class
+- `src/web/components/presentation-travel.css:6` `.flight-option` - no component in the app carries this class
+- `src/web/components/presentation-travel.css:13` `.flight-option.is-recommended` - no component in the app carries this class
+- `src/web/components/presentation-travel.css:341` `.flight-connection` - no component in the app carries this class
+- `src/web/components/presentation-travel.css:361` `.flight-connection p` - no component in the app carries this class
+- `src/web/components/presentation-travel.css:365` `.flight-connection.has-risk` - no component in the app carries this class
+- `src/web/components/presentation-travel.css:688` `.flight-connection` - no component in the app carries this class
+- `src/web/components/private-entry.css:1` `.private-entry-workspace` - no component in the app carries this class
+- `src/web/components/tabs.css:58` `.tabs-underline` - no component in the app carries this class
+- `src/web/components/telegram-setup.css:127` `.telegram-setup-manual` - no component in the app carries this class
+- `src/web/components/telegram-setup.css:143` `.telegram-setup-identity` - no component in the app carries this class
+- `src/web/components/telegram-setup.css:156` `.telegram-setup-identity strong` - no component in the app carries this class
+- `src/web/components/telegram-setup.css:160` `.telegram-setup-identity span` - no component in the app carries this class
+- `src/web/components/trace-drawer.css:1` `.trace-drawer.is-expanded` - no component in the app carries this class
+- `src/web/components/trace-drawer.css:118` `.trace-call.is-nested` - no component in the app carries this class
+- `src/web/components/trace-drawer.css:161` `.trace-bar` - no component in the app carries this class
+- `src/web/components/transitions.css:77` `.t-stagger-line` - no component in the app carries this class
+- `src/web/components/transitions.css:88` `.t-stagger-line--2` - no component in the app carries this class
+- `src/web/components/transitions.css:91` `.t-stagger.is-shown .t-stagger-line` - no component in the app carries this class
+- `src/web/components/transitions.css:96` `.t-stagger.is-hiding .t-stagger-line` - no component in the app carries this class
+- `src/web/components/transitions.css:107` `.t-stagger-line` - no component in the app carries this class
+- `src/web/components/transitions.css:121` `.t-skel` - no component in the app carries this class
+- `src/web/components/transitions.css:125` `.t-skel-content` - no component in the app carries this class
+- `src/web/components/transitions.css:129` `.t-skel-skeleton` - no component in the app carries this class
+- `src/web/components/transitions.css:137` `.t-skel-content` - no component in the app carries this class
+- `src/web/components/transitions.css:145` `.t-skel.is-revealed .t-skel-skeleton` - no component in the app carries this class
+- `src/web/components/transitions.css:149` `.t-skel.is-revealed .t-skel-content` - no component in the app carries this class
+- `src/web/components/transitions.css:154` `.t-skel.is-resetting .t-skel-content` - no component in the app carries this class
+- `src/web/components/transitions.css:171` `.t-skel-content` - no component in the app carries this class
+- `src/web/components/transitions.css:196` `.t-success-check` - no component in the app carries this class
+- `src/web/components/transitions.css:202` `.t-success-check svg` - no component in the app carries this class
+- `src/web/components/transitions.css:206` `.t-success-check svg path` - no component in the app carries this class
+- `src/web/components/transitions.css:259` `.t-success-check` - no component in the app carries this class
+- `src/web/components/transitions.css:263` `.t-success-check svg path` - no component in the app carries this class
+- `src/web/components/transitions.css:279` `.t-input` - no component in the app carries this class
+- `src/web/components/transitions.css:286` `.t-error-msg` - no component in the app carries this class
+- `src/web/components/transitions.css:300` `.t-input.is-shaking` - no component in the app carries this class
+- `src/web/components/transitions.css:325` `.t-input` - no component in the app carries this class
+- `src/web/components/transitions.css:340` `.t-toast` - no component in the app carries this class
+- `src/web/components/transitions.css:350` `.t-toast.is-open` - no component in the app carries this class
+- `src/web/components/transitions.css:360` `.t-toast` - no component in the app carries this class
+- `src/web/components/vault-details.css:376` `.vault-seg` - no component in the app carries this class
+- `src/web/design/mute-chat.css:575` `.consent-mode` - no component in the app carries this class
+- `src/web/design/mute-chat.css:585` `.consent-mode.is-on` - no component in the app carries this class
+- `src/web/design/mute-chat.css:701` `.mute-menu-row-current` - no component in the app carries this class
+- `src/web/design/mute-chat.css:1096` `.mute-menu-row-current` - no component in the app carries this class
+- `src/web/design/room.css:286` `.route` - no component in the app carries this class
+- `src/web/design/settings-panel.css:246` `.mute-settings-empty` - no component in the app carries this class
+- `src/web/design/workspace-desktop.css:73` `.mute-desk-chat` - no component in the app carries this class
+- `src/web/design/workspace-desktop.css:88` `.mute-desk-title` - no component in the app carries this class
+- `src/web/design/workspace-desktop.css:93` `.mute-desk-count` - no component in the app carries this class
+- `src/web/pages/channels.css:10` `.channel-modes` - no component in the app carries this class
+- `src/web/pages/channels.css:20` `.channel-modes legend` - no component in the app carries this class
+- `src/web/pages/channels.css:25` `.channel-modes label` - no component in the app carries this class
+- `src/web/pages/channels.css:50` `.channel-modes input` - no component in the app carries this class
+- `src/web/pages/chat.css:13` `.message-link-tooltip` - no component in the app carries this class
+- `src/web/pages/chat.css:39` `.message-link-tooltip span` - no component in the app carries this class
+- `src/web/pages/chat.css:45` `.message-link-tooltip svg` - no component in the app carries this class
+- `src/web/pages/chat.css:137` `.composer-editor` - no component in the app carries this class
+- `src/web/pages/chat.css:149` `.composer-editor p` - no component in the app carries this class
+- `src/web/pages/chat.css:176` `.composer-editor .selectedCell` - no component in the app carries this class
+- `src/web/pages/chat.css:193` `.record-button` - no component in the app carries this class
+- `src/web/pages/chat.css:216` `.record-button` - no component in the app carries this class
+- `src/web/pages/chat.css:220` `.record-button.is-recording` - no component in the app carries this class
+- `src/web/pages/chat.css:223` `.record-button.has-error` - no component in the app carries this class
+- `src/web/pages/chat.css:240` `.action-menu-surface.microphone-picker` - no component in the app carries this class
+- `src/web/pages/chat.css:279` `.voice-recorder-header` - no component in the app carries this class
+- `src/web/pages/chat.css:355` `.voice-recorder-preview` - no component in the app carries this class
+- `src/web/pages/chat.css:553` `.chat-report-action` - no component in the app carries this class
+- `src/web/pages/chat.css:635` `.chat-report-action` - no component in the app carries this class
+- `src/web/pages/chat.css:1241` `.task-line-summary` - no component in the app carries this class
+- `src/web/pages/chat.css:1261` `.task-line-summary.task-line-linked` - no component in the app carries this class
+- `src/web/pages/onboarding/onboarding.css:86` `.ob-header-end` - no component in the app carries this class
+- `src/web/pages/onboarding/onboarding.css:112` `.ob-runtime` - no component in the app carries this class
+- `src/web/pages/onboarding/onboarding.css:338` `.ob-header-label` - no component in the app carries this class
+- `src/web/pages/onboarding/steps/welcome.css:222` `.ob-welcome-note` - no component in the app carries this class
+- `src/web/pages/secondary-pages.css:61` `.saved-plan` - no component in the app carries this class
+- `src/web/pages/secondary-pages.css:70` `.saved-plan-title` - no component in the app carries this class
+- `src/web/pages/secondary-pages.css:75` `.saved-plan-title h2` - no component in the app carries this class
+- `src/web/pages/secondary-pages.css:83` `.saved-plan-status` - no component in the app carries this class
+- `src/web/pages/secondary-pages.css:92` `.saved-plan-meta` - no component in the app carries this class
+- `src/web/pages/secondary-pages.css:176` `.saved-plan` - no component in the app carries this class
+- `src/web/pages/tasks.css:452` `.tasks-ideas` - no component in the app carries this class
+- `src/web/styles.css:255` `svg.lucide` - no component in the app carries this class
+- `src/web/styles.css:417` `.notice-error` - no component in the app carries this class
+- `src/web/styles.css:422` `.notice-info` - no component in the app carries this class
+- `src/web/styles.css:427` `.notice-success` - no component in the app carries this class
+- `src/web/styles.css:908` `.browser-handoff-expanded` - no component in the app carries this class
+- `src/web/styles.css:973` `.browser-handoff-expanded` - no component in the app carries this class
+- `src/web/styles.css:987` `.assistant-mark` - no component in the app carries this class
+- `src/web/styles.css:1329` `.thinking-dots` - no component in the app carries this class
+- `src/web/styles.css:1333` `.thinking-dots i` - no component in the app carries this class
+- `src/web/styles.css:1400` `.send-button` - no component in the app carries this class
+- `src/web/styles.css:1422` `.send-button` - no component in the app carries this class
+- `src/web/styles.css:2137` `.ghost-send` - no component in the app carries this class
+- `src/web/styles.css:2217` `.send-button` - no component in the app carries this class
+
