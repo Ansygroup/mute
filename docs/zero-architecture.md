@@ -1095,3 +1095,5 @@ library, an image-difference routine - gets a row in the licence table in the co
 ships, read from its licence file the way the ear's and the eye's were read. A dependency that is fine
 for a hobby build and not for a paid product is exactly the kind of thing that gets missed when it
 arrives as a transitive dependency of something else.
+
+<!-- probe: this line exists to make a docs-only pull request, so the old-name gates can be watched running where they now live. It is removed before merge. -->
