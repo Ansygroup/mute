@@ -35,6 +35,8 @@ export const wordingDescriptions: Record<string, string> = {
     'Write, keep or resolve a private update about one matter: a plain-text draft with its sources, the deadline and what it costs me.',
   delegate:
     'Hand one part of the work to a faster helper with its own browser and the same files, and get its answer back.',
+  parts:
+    'Do the separate parts of one job at the same time, each helper with its own browser, then one helper puts them together into one answer.',
   ask_user:
     'Ask me the one question you need answered before you can go on. End it with a question mark and wait.',
   react_to_message:
