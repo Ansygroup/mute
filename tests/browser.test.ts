@@ -123,6 +123,7 @@ test(
       configuration: () => configuration(),
       computer: {
         screenStatus: () => ({ state: 'live', capturedAt }),
+        tabs: async () => [],
         screenshot: async (id) => {
           captures.push(id!);
           if (locked)
@@ -9473,7 +9474,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const events = event => sent.filter(item => item.event === event);
       const settings = () => events('settings_viewed').map(item => item.properties.tab);
       const tabs = () => events('tab_viewed').map(item => [item.properties.page, item.properties.tab]);
-      const sectionLabels = ['General', 'Agents', 'Skills', 'Notifications', 'Models', 'Free LLM API', 'Voice & audio', 'Memory', 'Rules', 'Computer use', 'Connections', 'Privacy & data', 'About'];
+      const sectionLabels = ['General', 'Notifications', 'Voice & audio', 'Models', 'Rules', 'Memory', 'Connections', 'About'];
       try {
         await act(async () => root.render(createElement(AccountSettings, {
           account, open: true, initialTab: 'General', openRequest: 0, onOpenChange() {},
@@ -9493,9 +9494,9 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         };
         assert.deepEqual(navigation.map(item => item.textContent), sectionLabels);
         for (const item of navigation.slice(1)) await act(async () => item.click());
-        assert.deepEqual(settings(), ['general', 'agents', 'skills', 'notifications', 'models', 'free-llm', 'voice', 'memory', 'rules', 'computer', 'connections', 'privacy', 'about']);
+        assert.deepEqual(settings(), ['general', 'notifications', 'voice', 'models', 'rules', 'memory', 'connections', 'about']);
         await act(async () => navigation.at(-1).click());
-        assert.equal(settings().length, 13);
+        assert.equal(settings().length, 8);
         const scroller = document.querySelector('.settings-scroll');
         Object.defineProperties(scroller, { scrollHeight: { value: 2000 }, clientHeight: { value: 400 } });
         document.querySelectorAll('.settings-category > h2').forEach((heading, index) => {
@@ -9508,7 +9509,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.equal(settings().at(-1), 'agents');
         const beforeDisabled = sent.length;
         consent(false);
-        await act(async () => byLabel('Skills').click());
+        await act(async () => byLabel('Rules').click());
         assert.equal(sent.length, beforeDisabled);
         consent(true);
         await act(async () => byLabel('Voice & audio').click());

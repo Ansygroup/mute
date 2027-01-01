@@ -77,6 +77,8 @@ async function dispatch(
     }
     case 'currentPage':
       return computer.currentPage(request.threadId, request.input);
+    case 'tabs':
+      return computer.tabs(request.threadId, signal);
     case 'typedLogin':
       return (await computer.typedLogin?.(request.threadId, request.since)) ?? null;
     case 'injectCredentials':

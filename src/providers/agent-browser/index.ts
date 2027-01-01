@@ -28,6 +28,7 @@ import type {
   CredentialSubmission,
   BrowserControl,
   BrowserPage,
+  BrowserTabSummary,
   BrowserViewFrame,
   TypedLogin,
 } from '../../ports/computer.ts';
@@ -2673,6 +2674,85 @@ export function createAgentBrowserComputer(options: {
     }
   }
 
+  /* A small jpeg of one page, taken on its own debugging socket so a capture can
+     never disturb the tab the agent is working in. Cached briefly: the panel asks
+     every couple of seconds and a picture of a page does not change that fast. */
+  const tabPreviews = new Map<string, { at: number; data?: string }>();
+  function capturePage(url: string): Promise<string | undefined> {
+    return new Promise((resolve) => {
+      const socket = new WebSocket(url);
+      const finish = (value?: string) => {
+        try {
+          socket.close();
+        } catch {}
+        resolve(value);
+      };
+      const timer = setTimeout(() => finish(undefined), 4000);
+      socket.addEventListener('error', () => {
+        clearTimeout(timer);
+        finish(undefined);
+      });
+      socket.addEventListener('open', () => {
+        socket.send(
+          JSON.stringify({
+            id: 1,
+            method: 'Page.captureScreenshot',
+            params: { format: 'jpeg', quality: 45, captureBeyondViewport: false },
+          }),
+        );
+      });
+      socket.addEventListener('message', (event) => {
+        let message: { id?: number; result?: { data?: string } };
+        try {
+          message = JSON.parse(String(event.data));
+        } catch {
+          return;
+        }
+        if (message.id !== 1) return;
+        clearTimeout(timer);
+        finish(message.result?.data ? `data:image/jpeg;base64,${message.result.data}` : undefined);
+      });
+    });
+  }
+  async function tabPreview(targetId: string): Promise<string | undefined> {
+    const cdpUrl = owner.cdpUrl;
+    if (!cdpUrl) return undefined;
+    const cached = tabPreviews.get(targetId);
+    if (cached && Date.now() - cached.at < 30_000) return cached.data;
+    let data: string | undefined;
+    try {
+      const address = new URL(cdpUrl);
+      const listing = (await fetch(`http://${address.host}/json/list`).then((response) =>
+        response.json(),
+      )) as { id?: string; webSocketDebuggerUrl?: string }[];
+      const entry = listing.find((item) => item.id === targetId);
+      if (entry?.webSocketDebuggerUrl?.startsWith('ws://127.0.0.1:'))
+        data = await capturePage(entry.webSocketDebuggerUrl);
+    } catch {
+      data = undefined;
+    }
+    tabPreviews.set(targetId, { at: Date.now(), data });
+    return data;
+  }
+
+  /* The pages this task has open, for the panel's grid. A session that never
+     started has no pages and says so with an empty list rather than an error:
+     "nothing open yet" is a state the panel draws, not a failure. */
+  async function tabList(id: string): Promise<BrowserTabSummary[]> {
+    const state = await liveBrowser(id);
+    if (!state?.started) return [];
+    /* Read the tab list under the browser lock, then capture outside it: a
+       screenshot of a page must never hold up the agent's own action. */
+    const tabs = await serialize(state, () => browserTabs(state));
+    const previews = await Promise.all(tabs.map((tab) => tabPreview(tab.targetId)));
+    return tabs.map((tab, index) => ({
+      tabId: tab.tabId,
+      url: redactBrowserUrl(tab.url, state.secrets),
+      active: tab.active,
+      ...(previews[index] ? { preview: previews[index] } : {}),
+    }));
+  }
+
   async function currentPage(id: string, step?: BrowserAction): Promise<BrowserPage> {
     const state = await liveBrowser(id);
     if (state?.saved.navigationFailed || (!state && (await screens.load(id))?.navigationFailed))
@@ -3013,6 +3093,7 @@ export function createAgentBrowserComputer(options: {
         (state) => !state.busy && !state.closing && !state.injecting && !holding(state),
       ),
     act: tracked(browserAction),
+    tabs: tracked(tabList),
     upload: tracked(upload),
     download: tracked(download),
     screenshot: tracked(getScreenshot),

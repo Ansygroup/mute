@@ -27,6 +27,7 @@ import { ConsentSheet } from '../components/consent-sheet';
 import { MuteBack, MuteCamera, MuteMenu, MuteMic, MutePlus } from '../design/mute-icons';
 import { MenuPage } from '../design/menu-page';
 import { BrowserPanel } from '../design/browser-panel';
+import { SettingsPanel } from '../design/settings-panel';
 import { TraceDrawer } from '../components/trace-drawer';
 import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
 import type {
@@ -2481,6 +2482,7 @@ export function Chat({
   const muteStep = live[0]?.step ?? live[0]?.title ?? '';
   const [menuOpen, setMenuOpen] = useState(false);
   const [browserOpen, setBrowserOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   return (
     <PrivateEntryWorkspace key={`${ownerId}.${threadId}`} active={visible}>
@@ -2502,7 +2504,7 @@ export function Chat({
           </button>
           <div className="mute-head-id">
             <span className="mute-face">
-              <img src="/mute/face.png" alt="" />
+              <img src="/mute/plush.png" alt="" />
               <span className="mute-presence" aria-hidden="true" />
             </span>
             <span className="mute-head-name">Mute</span>
@@ -2515,15 +2517,28 @@ export function Chat({
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen(true)}
           >
-            <MuteMenu size={20} />
+            <svg
+              width={18}
+              height={18}
+              viewBox="0 0 18 18"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.7}
+              strokeLinecap="round"
+            >
+              <path d="M2.5 6.25h13M2.5 11.75h8.5" />
+            </svg>
           </button>
         </header>
         <MenuPage
           open={menuOpen}
           onClose={() => setMenuOpen(false)}
           onOpenBrowser={() => setBrowserOpen(true)}
+          onOpenSettings={() => setSettingsOpen(true)}
         />
         <BrowserPanel open={browserOpen} onClose={() => setBrowserOpen(false)} />
+        <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} />
         <button
           type="button"
           className="work-toggle"

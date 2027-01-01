@@ -23,6 +23,7 @@ import './components/request-panel.css';
 import './components/work-panel.css';
 import './theme.css';
 import './design/mute-chat.css';
+import './design/settings-panel.css';
 import './design/room.css';
 import './pages/secondary-pages.css';
 
