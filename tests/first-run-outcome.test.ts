@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-// @ts-expect-error plain .mjs with no declarations
 import * as outcome from '../scripts/lib/first-run-outcome.mjs';
 
 /*
@@ -192,7 +191,7 @@ test('a stage that fails twice is a fault, after exactly two attempts', async ()
   assert.equal(runs, 2, 'a bounded retry is two attempts and never three');
   assert.equal(result.status, 'failed');
   assert.deepEqual(
-    result.attempts.map((record: { message: string }) => record.message),
+    result.attempts.map((record) => record.message ?? ''),
     ['attempt 1 failed', 'attempt 2 failed'],
     'both failures are kept, so a fault and a flake are told apart by the record',
   );
