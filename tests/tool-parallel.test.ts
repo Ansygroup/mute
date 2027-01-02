@@ -5,6 +5,11 @@ import { parallelTools, toolClassifications } from '../src/shared/tool-classific
 
 // The set is pinned, not derived: a tool becomes parallel by being named here, so a tool that
 // Gains an action later cannot inherit parallelism from a flag somebody set for a read.
+//
+// `site_read` joins it because the runtime's own set (src/runtime/parallel-tools.ts) has always
+// carried it and this list was the only place that said otherwise. Its surface is a read: the tool
+// refuses any operation that writes, carries no session, and the read set it is built from declares
+// 314 GET and 9 POST operations, every one of them a read.
 const readOnlyParallel = [
   'apps',
   'create_audio',
@@ -17,6 +22,7 @@ const readOnlyParallel = [
   'react_to_message',
   'read_source',
   'share_file',
+  'site_read',
   'skills',
   'workspace_read',
 ];
