@@ -123,5 +123,7 @@ export function createFreeTierTranslationEngines(
   // Arabic into another language reads well on the chat model and badly on the local one, so
   // `engineFor` sends it here. The reverse direction uses the same chain for now.
   // Temporary until a local translation model is in the app, and it does not hold the mode back.
-  return { local: run, chat: run };
+  // Both slots are the chain, which translates any pair it is asked for, so the support answer is
+  // stated here rather than left to the caller's default.
+  return { local: run, chat: run, supportsLocal: () => true };
 }
