@@ -853,7 +853,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       if (
         !active ||
         !ready ||
-        !recorder.supported ||
+        (voiceMode === 'record' && !recorder.supported) ||
         event.defaultPrevented ||
         event.isComposing ||
         event.keyCode === 229 ||
@@ -887,13 +887,34 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         return;
       event.preventDefault();
       if (event.repeat || audioSend.current || sendingAudio) return;
-      if (voiceMode !== 'record') return;
+      /*
+       * The shortcut is a keyboard action, so it starts dictation whether or not the microphone is
+       * drawn. It used to stop at `voiceMode !== 'record'`, which meant a build whose voice control
+       * was dictation had a shortcut that prevented the key and did nothing - and a composer that
+       * hides the microphone while a draft has text took the action away with the button.
+       */
+      if (voiceMode === 'dictate') {
+        if (dictation.recording) dictation.stop();
+        else void dictation.start();
+        return;
+      }
       if (recorder.phase === 'recording') recorder.stop();
       else if (recorder.phase === 'idle') void startRecording();
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [active, ready, recorder.supported, recorder.phase, sendingAudio, canRecord, editor, mac]);
+  }, [
+    active,
+    ready,
+    recorder.supported,
+    recorder.phase,
+    sendingAudio,
+    canRecord,
+    editor,
+    mac,
+    voiceMode,
+    dictation,
+  ]);
   const recordingPending = recorder.phase === 'requesting' || recorder.phase === 'finishing';
   const microphoneDisabled =
     !active ||
