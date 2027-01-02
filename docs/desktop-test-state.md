@@ -5,7 +5,7 @@ What `desktop/test/*.test.mjs` reports today, and the rule for quoting it.
 **Snapshot, not a property.** Taken 2027-01-02 between 14:01 and 14:02 EET with
 `node --test --test-reporter=tap desktop/test/*.test.mjs` (exit 1 both runs), on the same box and the same
 tree, with only the harness's two globals different. The "before" row is `origin/main` without them; the
-"after" row is the branch that added them, `d3fe1685f`, which is now merged.
+"after" row is the branch that added them, `72763c9b9` ("test(desktop): the harness supplies the two globals main.mjs reads"), which is now merged.
 
 |        | tests | pass | fail | cancelled | skipped | `reading 'then'` | `performance is not defined` | `setInterval is not defined` |
 | ------ | ----- | ---- | ---- | --------- | ------- | ---------------- | ---------------------------- | ---------------------------- |
