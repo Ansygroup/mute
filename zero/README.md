@@ -24,6 +24,9 @@ outside projects were ideas, no code or skills copied.
 - `harness_guard.rs` — Rust guard contract for harness activation.
 - `HARNESS.md`, `test_harness.py`, `measure_harness.py`,
   `harness_results.json` — design, held-out tests, local measurement.
+- `senses.py` — six-sense frame (ear/eye/tongue/touch/context/memory,
+  no nose), Blood decision, eye layers, ear/tongue/touch gates.
+- `SENSES.md` and `test_senses.py` — design and held-out tests.
 
 ## Honest limits
 
