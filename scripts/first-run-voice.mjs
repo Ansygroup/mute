@@ -129,6 +129,63 @@ for (const key of Object.keys(testEnvironment)) {
   )
     delete testEnvironment[key];
 }
+/*
+ * The stalling proxy, and why this phase no longer takes the network away.
+ *
+ * A firewall rule does not terminate a connection that is already up, so a download that had started
+ * kept flowing through the block: run 53343604826 landed the rule at 19% and the engine finished the
+ * download behind it (`prepare input status=200 ms=3475 localInput=ready`), after which the bar
+ * correctly returned to `Hold to talk` and the phase called that a bar that failed. A stall has to be
+ * staged where the bytes stop.
+ *
+ * So the app is pointed at a local server for this phase only, through MUTE_MODEL_ORIGIN, whose
+ * default is the published URL and whose absence is the current behaviour. The server answers each
+ * pinned file with four megabytes and then goes silent: the socket stays open and nothing more
+ * arrives. A closed socket is a failed fetch; a silent one is a stall, and the stall is the state the
+ * bar has a sentence for. The bytes are zeros - the app aborts mid-file, so nothing has to verify -
+ * which is also why the proxy needs no network of its own.
+ *
+ * This phase is the last one a dispatch runs, so the half-fetched model it leaves behind is a model
+ * nothing after it needs. The workflow puts `cached` before it for that reason.
+ */
+let stallProxy = null;
+if (phase === 'stall') {
+  const { createServer } = await import('node:http');
+  const bytes = 4 * 1024 * 1024;
+  const served = [];
+  const silence = createServer((request, response) => {
+    const path = new URL(request.url ?? '/', 'http://127.0.0.1').pathname;
+    const name = decodeURIComponent(path.slice(1));
+    if (!files.includes(name)) {
+      response.writeHead(404).end();
+      return;
+    }
+    response.writeHead(200, { 'Content-Type': 'application/octet-stream' });
+    const chunk = Buffer.alloc(64 * 1024);
+    let sent = 0;
+    const pump = () => {
+      while (sent < bytes) {
+        const size = Math.min(chunk.length, bytes - sent);
+        sent += size;
+        if (!response.write(chunk.subarray(0, size))) {
+          response.once('drain', pump);
+          return;
+        }
+      }
+      served.push({ name, bytes: sent, at: new Date().toISOString() });
+      // And then nothing: the socket stays open, the client waits, and the bar has to say so.
+    };
+    pump();
+  });
+  await new Promise((resolve) => silence.listen(0, '127.0.0.1', resolve));
+  stallProxy = {
+    server: silence,
+    bytes,
+    served,
+    url: `http://127.0.0.1:${silence.address().port}`,
+  };
+  testEnvironment.MUTE_MODEL_ORIGIN = stallProxy.url;
+}
 await access(application);
 await mkdir(outDir, { recursive: true });
 if (phase === 'fresh') {
@@ -1087,13 +1144,13 @@ try {
       JSON.stringify({ polled, lastSeen }, null, 2),
     );
     await writeFile(join(outDir, 'stall-started.json'), JSON.stringify({ started }, null, 2));
-    const rule = `MuteVoiceStall-${process.env.GITHUB_RUN_ID ?? process.pid}-${Date.now()}`;
-    const firewall = (command) =>
-      run('powershell', ['-NoProfile', '-NonInteractive', '-Command', command]);
+    /*
+     * No firewall: the download is already being starved by the proxy this phase launched, so there
+     * is no connection to take away and nothing to restore. What is left here is the wait and the
+     * reading, which are the phase's whole claim: the bar says the download stopped, and here is
+     * what it said.
+     */
     try {
-      await firewall(
-        `New-NetFirewallRule -Name '${rule}' -DisplayName '${rule}' -Direction Outbound -Action Block -Program '${application}' -Profile Any | Out-Null`,
-      );
       // Ten seconds is the bar's own threshold; give it the threshold plus a poll before asking.
       await delay(12_000);
       const stopped = await browser.evaluate(hint);
@@ -1150,20 +1207,24 @@ try {
         console.log(`stall: ${JSON.stringify(stopped)}`);
       }
     } finally {
-      await firewall(`Remove-NetFirewallRule -Name '${rule}' -ErrorAction SilentlyContinue`).catch(
-        () => {},
-      );
-      // The next phase in the same run needs the model, so the download is given the network back
-      // and the time to finish before this app is quit. A run that leaves it half here would
-      // redden the phase after it for a reason that is this one's fault.
-      if (reachable)
-        await waitFor('the recogniser to finish downloading', 240_000, async () => {
-          for (const file of files) {
-            const info = await stat(join(cache, file)).catch(() => null);
-            if (!info || info.size === 0) return false;
-          }
-          return true;
-        });
+      /*
+       * Nothing to restore and nothing to wait for. This phase is the last one a dispatch runs, and
+       * the model it deliberately left half-fetched is a model nothing after it needs: waiting for a
+       * download that the proxy is starving could only burn four minutes and then throw. What the
+       * proxy did is written down instead, so the artifact says which files it served and how much.
+       */
+      await writeFile(
+        join(outDir, 'stall-proxy.json'),
+        JSON.stringify(
+          {
+            url: stallProxy?.url ?? null,
+            bytes: stallProxy?.bytes ?? 0,
+            served: stallProxy?.served ?? [],
+          },
+          null,
+          2,
+        ),
+      ).catch(() => {});
     }
   }
 
@@ -1382,6 +1443,7 @@ try {
   outcome = { status: 'failed', exit: code, named };
 } finally {
   browser?.close();
+  stallProxy?.server.close();
   try {
     await quit();
   } catch (error) {

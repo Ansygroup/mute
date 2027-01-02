@@ -266,23 +266,15 @@ jobs:
               $named = Name-Outcome 'fresh'
               throw "The fresh no-key voice check failed: $named"
             }
-            # The bar's stalled state, in the built app, before the offline phase: the model the
-            # fresh run downloaded is removed, the download is started again, and the network is
-            # taken away mid-flight so the bar has to say the download stopped. Dispatch only, so a
-            # diagnostic can never redden a release build.
-            $cache = Join-Path $env:APPDATA 'Mute/profiles/local/models/whisper-base-int8'
-            if (Test-Path $cache) { Remove-Item $cache -Recurse -Force -ErrorAction Stop }
-            # A removal that did not happen leaves the recogniser on disk, and the stall phase then
-            # has nothing to download: it waits out its whole budget for a bar that is right not to
-            # appear, and reports it as a broken bar. The deletion is checked, not assumed.
-            if (Test-Path $cache) {
-              throw "The recogniser cache is still at $cache, so the stall phase would have nothing to download."
-            }
-            node scripts/first-run-voice.mjs stall
-            if ($LASTEXITCODE -ne 0) {
-              $named = Name-Outcome 'stall'
-              throw "The stall phase failed: $named"
-            }
+            # The offline dictation check runs here, before anything removes the model. `fresh` has
+            # just asserted that all three files are on disk (first-run-voice.mjs, its own closing
+            # `for (const file of files) await access(...)`), and `cached` opens with the same
+            # assertion, so it needs nothing from the stall phase.
+            #
+            # It also runs before the stall phase now, because the stall phase deliberately never
+            # finishes a download: it starves the bytes through a local server and the model stays
+            # half-fetched. A phase that leaves the machine in that state has to be the last one, or
+            # every phase after it inherits the cleanup.
             $fw = Get-NetFirewallProfile -PolicyStore ActiveStore
             if ($fw | Where-Object { $_.Enabled -ne 'True' }) {
               throw 'Windows Firewall is not enabled for all profiles; the offline check would not prove anything.'
@@ -317,6 +309,23 @@ jobs:
               foreach ($profile in $restore) {
                 Set-NetFirewallProfile -Name $profile.Name -DefaultOutboundAction $profile.DefaultOutboundAction
               }
+            }
+            # Last, because it is the most artificial phase and it leaves the cache half-fetched:
+            # the model is removed, the app is pointed at a local server that serves a few megabytes
+            # and then goes silent, and the bar has to say the download stopped. Dispatch only, so a
+            # diagnostic can never redden a release build.
+            $cache = Join-Path $env:APPDATA 'Mute/profiles/local/models/whisper-base-int8'
+            if (Test-Path $cache) { Remove-Item $cache -Recurse -Force -ErrorAction Stop }
+            # A removal that did not happen leaves the recogniser on disk, and the stall phase then
+            # has nothing to download: it waits out its whole budget for a bar that is right not to
+            # appear, and reports it as a broken bar. The deletion is checked, not assumed.
+            if (Test-Path $cache) {
+              throw "The recogniser cache is still at $cache, so the stall phase would have nothing to download."
+            }
+            node scripts/first-run-voice.mjs stall
+            if ($LASTEXITCODE -ne 0) {
+              $named = Name-Outcome 'stall'
+              throw "The stall phase failed: $named"
             }
           } else {
             # A window handle is the setup window, which exists before chat does, so this step
