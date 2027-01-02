@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/web/components/fields.tsx",
+    "src/web/components/mascot-panel.tsx",
+    "src/web/components/models.tsx",
+    "src/web/components/rules-settings.tsx",
+    "src/web/components/trace-drawer.tsx",
+    "src/web/components/artifact-drawer.tsx",
+    "src/web/components/manual-mcp-dialog.tsx",
+    "src/web/components/plan-controls.tsx",
+    "src/web/pages/memory.tsx",
+    "src/web/pages/chat.tsx"
+  ]
+}

@@ -92,6 +92,7 @@ import type { ImagePreview } from '../components/attachment-images';
 import { reuseFile } from '../components/file-actions';
 import { ownedArtifactUrl } from '../lib/attachment-url';
 import { MascotPanel, mascotStateFrom } from '../components/mascot-panel';
+import { isSpeaking, onSpeakingChange } from '../lib/audio-playing';
 import {
   hasUnreadHistory,
   loadUnreadChatBoundary,
@@ -2475,6 +2476,12 @@ export function Chat({
      idle. Listening and speaking need the recorder and the voice player, which live inside the
      composer and the message list, so those two are not wired yet. */
   const needsYou = Boolean(state.tasks?.some((task) => task.status === 'needs_you'));
+  /* The two states the panel could not reach: the recorder knows when it is listening, and the
+     clip that is playing knows when Mute is speaking. Both are the things that already know, so
+     neither is invented here. */
+  const [listening, setListening] = useState(false);
+  const [speaking, setSpeaking] = useState(() => isSpeaking());
+  useEffect(() => onSpeakingChange(setSpeaking), []);
   const muteState = needsYou
     ? { sprite: 'waiting', word: 'Waiting for you' }
     : !runningTurn
@@ -2638,7 +2645,14 @@ export function Chat({
           )}
           {/* The product's face, in the column above the transcript: it takes its own height and
               pushes the messages down rather than floating over them. */}
-          <MascotPanel state={mascotStateFrom({ working: runningTurn, waiting: needsYou })} />
+          <MascotPanel
+            state={mascotStateFrom({
+              listening,
+              speaking,
+              working: runningTurn,
+              waiting: needsYou,
+            })}
+          />
           <div
             className="conversation-scroll"
             ref={scroll}
@@ -3343,6 +3357,7 @@ export function Chat({
                       }) !== 'refuse'
                     }
                     answerable={answerable}
+                    onListening={setListening}
                     busy={connected && working}
                     onBlockedSend={() =>
                       setBlockedSend(blockedSendNotice({ ready: false, hasText: true }))

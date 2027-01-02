@@ -93,6 +93,8 @@ interface ComposerProps {
   answerable: boolean;
   /** Called when a send is refused because Mute has no model to answer with. */
   onBlockedSend?(): void;
+  /** Told when the recorder starts and stops, so the face can show that it is listening. */
+  onListening?(listening: boolean): void;
   busy?: boolean;
   text: string;
   setText(value: string): void;
@@ -116,6 +118,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     ready,
     answerable,
     onBlockedSend,
+    onListening,
     busy = false,
     text,
     setText,
@@ -157,6 +160,10 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     };
   }>('/api/speech');
   const recorder = useVoiceRecorder(draftKey, speech?.transcriptionFormat, active);
+  const listening = recorder.phase === 'recording';
+  useEffect(() => {
+    onListening?.(listening);
+  }, [listening, onListening]);
   const [showAudioSetup, setShowAudioSetup] = useState(false);
   const [preparingAudio, setPreparingAudio] = useState(false);
   const [audioSetupError, setAudioSetupError] = useState('');
