@@ -1,0 +1,244 @@
+#!/usr/bin/env node
+/*
+ * A release becomes `latest` only when every platform's assets are on it, and this is the only thing
+ * that says so.
+ *
+ * The defect it exists for: both build workflows publish with `softprops/action-gh-release` and
+ * neither passes `prerelease`, so whichever platform finishes first publishes a non-prerelease
+ * release. On 0.10.33 that was Linux at 19:50:50Z; the Windows installer arrived at 19:59:07Z. For
+ * eight minutes `latest` was a release with no Windows installer on it, and the person who downloaded
+ * in that window got a file that could not install.
+ *
+ * So: both workflows publish `prerelease: true`, and this runs after both have finished. It reads
+ * every platform's manifest from the release itself, checks that each file the manifest names is
+ * present with the size and digest the manifest states, and only then flips the release to
+ * `prerelease: false` and `make_latest: true`.
+ *
+ * It refuses on two things, and they are different defects:
+ *   incomplete - a file a manifest names is missing, or its size or digest does not match;
+ *   stale      - the manifests on the release were built from a different commit than the tag.
+ * A stale release is the 0.10.31 defect: everything internally consistent, nothing current.
+ *
+ * What it does not cover, said here rather than discovered later: if one platform's job fails after
+ * the other has published the prerelease, this never runs, so the release stays a prerelease with a
+ * partial asset set. That is the correct state - it is not `latest`, nothing downloads it by default -
+ * and the fix is to re-run the failed job, not to promote by hand. A prerelease that is incomplete
+ * should be deleted rather than promoted.
+ *
+ * Usage:
+ *   node scripts/check-release-promotion.mjs <tag> [--apply]
+ *   node scripts/check-release-promotion.mjs <tag> --release <json> --assets <dir> --commit <sha>   (offline)
+ *   --endpoint <url>   the API base, for the stub server the gate table runs against
+ *   --apply            actually PATCH the release; without it the decision is printed and nothing moves
+ * Exit 0 when the release may be promoted (and, with --apply, was), 1 when it must not be, 2 when the
+ * inputs could not be read - which is a refusal, not a pass.
+ */
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const repository = process.env.MUTE_RELEASE_REPOSITORY || 'Ansygroup/mute';
+const token = process.env.MUTE_RELEASE_TOKEN;
+const args = process.argv.slice(2);
+const tag = args.find((value) => !value.startsWith('--'));
+const flag = (name, fallback) => {
+  const index = args.indexOf(`--${name}`);
+  return index === -1 ? fallback : (args[index + 1] ?? true);
+};
+const has = (name) => args.includes(`--${name}`);
+
+const endpoint = String(flag('endpoint', 'https://api.github.com')).replace(/\/$/, '');
+const apply = has('apply');
+const offlineRelease = flag('release', undefined);
+const assetsDir = flag('assets', undefined);
+const commit = flag('commit', undefined);
+
+const refuse = (message, code = 1) => {
+  console.error(`REFUSED: ${message}`);
+  process.exit(code);
+};
+const headers = { accept: 'application/vnd.github+json', 'user-agent': 'mute-promote-release' };
+if (token) headers.authorization = `Bearer ${token}`;
+
+if (!tag) refuse('no tag was given', 2);
+
+async function api(url, options = {}) {
+  let response;
+  try {
+    response = await fetch(url, {
+      ...options,
+      headers: { ...headers, ...(options.headers ?? {}) },
+    });
+  } catch (cause) {
+    refuse(`${url} could not be reached (${cause.message})`, 2);
+  }
+  if (!response.ok) refuse(`${url} answered HTTP ${response.status}`, 2);
+  return response.json();
+}
+
+/* The release, and the commit the tag points at. Offline both come from the caller, which is how the
+ * gate table drives the refusals without a network. */
+let release;
+let tagCommit = commit;
+if (offlineRelease) {
+  try {
+    release = JSON.parse(readFileSync(String(offlineRelease), 'utf8'));
+  } catch (cause) {
+    refuse(`the release file could not be read (${cause.message})`, 2);
+  }
+} else {
+  release = await api(`${endpoint}/repos/${repository}/releases/tags/${encodeURIComponent(tag)}`);
+}
+if (!tagCommit) {
+  const ref = await api(`${endpoint}/repos/${repository}/git/ref/tags/${encodeURIComponent(tag)}`);
+  /* A tag is one of two shapes and they answer differently: a lightweight tag's ref points straight at
+   * the commit, and an annotated tag's ref points at a tag object whose own `object.sha` is the commit.
+   * Both arms of this used to be `ref.object.sha`, so the branch decided nothing - and every mute tag
+   * since 0.10.29 is annotated, so the gate compared the manifests against a tag object's sha and would
+   * have refused a correct release as stale. The two shapes are told apart by one more read, and the
+   * test for each asserts which read was made. */
+  tagCommit =
+    ref.object.type === 'tag'
+      ? (await api(`${endpoint}/repos/${repository}/git/tags/${ref.object.sha}`)).object.sha
+      : ref.object.sha;
+}
+if (!release || !Array.isArray(release.assets)) refuse('the release carries no asset list', 2);
+
+const assets = new Map(release.assets.map((asset) => [asset.name, asset]));
+
+/* A manifest, from the release itself unless a directory was named. */
+async function manifest(name) {
+  if (assetsDir) {
+    try {
+      return JSON.parse(readFileSync(join(String(assetsDir), name), 'utf8'));
+    } catch (cause) {
+      refuse(`the manifest ${name} could not be read from ${assetsDir} (${cause.message})`, 2);
+    }
+  }
+  const asset = assets.get(name);
+  if (!asset)
+    refuse(`the release has no ${name}, so there is nothing to check that platform against`);
+  const response = await fetch(asset.browser_download_url, {
+    headers: {
+      'user-agent': 'mute-promote-release',
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+  });
+  if (!response.ok) refuse(`${name} answered HTTP ${response.status}`, 2);
+  return response.json();
+}
+
+const problems = [];
+const lines = [];
+const check = (ok, sentence) => {
+  lines.push(`${ok ? 'ok  ' : 'NO  '} ${sentence}`);
+  if (!ok) problems.push(sentence);
+};
+
+const windows = await manifest('release-win32-x64.json');
+const runtime = await manifest('runtime-release.json');
+const linux = await manifest('release-linux-x64.json');
+
+/* Stale: the manifests say which commit built them. A release whose assets came from an earlier tag
+ * is internally consistent and current in nothing, which is exactly how 0.10.31 shipped. */
+check(
+  windows.source === tagCommit,
+  `the windows manifest was built from the tag commit (${tagCommit})`,
+);
+check(
+  linux.source === tagCommit,
+  `the linux manifest was built from the tag commit (${tagCommit})`,
+);
+
+/* Incomplete: every file a manifest names, with the size and digest it names.
+ *
+ * The pack the manifest names is the *joined* file, and a release that carries it split never uploads
+ * that name at all - the parts below are its bytes. Asking for it as an asset refused a complete
+ * release on the first run of this script, which is the same trap the preflight hit: the manifest is
+ * a description of the installed file, not a list of asset names. */
+const installer = assets.get(windows.installer.file);
+if (!installer) check(false, `the installer ${windows.installer.file} is not on the release`);
+else {
+  check(
+    installer.size === windows.installer.bytes,
+    `the installer ${windows.installer.file} is ${installer.size} bytes, the manifest says ${windows.installer.bytes}`,
+  );
+  if (installer.digest)
+    check(
+      installer.digest === `sha256:${windows.installer.sha256}`,
+      `the installer ${windows.installer.file} digest matches the manifest`,
+    );
+}
+
+/* The runtime travels split, so the parts are what a person downloads. A release that carries the
+ * pack whole instead must have it as an asset under the name the manifest gives. */
+const parts = runtime.parts ?? [];
+const windowsParts = parts.reduce((sum, part) => sum + part.bytes, 0);
+check(parts.length > 0, `the windows runtime ships in ${parts.length} part(s)`);
+check(
+  windowsParts === runtime.archive.bytes,
+  `the windows parts are ${windowsParts} bytes and the pack is ${runtime.archive.bytes}`,
+);
+if (!parts.length) {
+  const pack = assets.get(windows.runtime.file);
+  check(Boolean(pack), `the windows pack ${windows.runtime.file} is on the release`);
+  if (pack) {
+    check(
+      pack.size === windows.runtime.bytes,
+      `the windows pack is ${pack.size} bytes, the manifest says ${windows.runtime.bytes}`,
+    );
+    if (pack.digest)
+      check(
+        pack.digest === `sha256:${windows.runtime.sha256}`,
+        'the windows pack digest matches the manifest',
+      );
+  }
+}
+for (const part of parts) {
+  const asset = assets.get(part.path);
+  if (!asset) {
+    check(false, `the windows part ${part.path} is not on the release`);
+    continue;
+  }
+  check(
+    asset.size === part.bytes,
+    `the windows part ${part.path} is ${asset.size} bytes, the manifest says ${part.bytes}`,
+  );
+}
+
+/* Linux has no parts in its manifest: the build cuts the archive and the workflow names the files. */
+const linuxParts = [...assets.values()].filter((asset) =>
+  /^mute-linux-x64\.tar\.gz\.part\d+$/.test(asset.name),
+);
+const linuxBytes = linuxParts.reduce((sum, asset) => sum + asset.size, 0);
+check(linuxParts.length > 0, `the linux archive ships in ${linuxParts.length} part(s)`);
+check(
+  linuxBytes === linux.archive.bytes,
+  `the linux parts are ${linuxBytes} bytes and the archive is ${linux.archive.bytes}`,
+);
+check(assets.has('SHA256SUMS-win32-x64'), 'the windows checksum file is on the release');
+check(assets.has('SHA256SUMS-linux-x64'), 'the linux checksum file is on the release');
+
+for (const line of lines) console.log(line);
+if (problems.length) {
+  console.error(
+    `\nREFUSED: ${release.tag_name ?? tag} must not be promoted. ${problems.length} thing(s) wrong: ${problems.join('; ')}.`,
+  );
+  process.exit(1);
+}
+
+const request = { prerelease: false, make_latest: true };
+if (!apply) {
+  console.log(
+    `\nPROMOTE: ${release.tag_name ?? tag} may be latest. Would PATCH release ${release.id} with ${JSON.stringify(request)}.`,
+  );
+  process.exit(0);
+}
+await api(`${endpoint}/repos/${repository}/releases/${release.id}`, {
+  method: 'PATCH',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify(request),
+});
+console.log(
+  `\nPROMOTED: release ${release.id} (${release.tag_name ?? tag}) is now latest, after checking ${lines.length} facts.`,
+);
