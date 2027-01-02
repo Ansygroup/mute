@@ -15,6 +15,7 @@ function subscribe(channel, listener) {
 
 contextBridge.exposeInMainWorld('muteDesktop', {
   ready: () => invoke('mute:renderer-ready'),
+  reportError: (detail) => invoke('mute:renderer-error', detail),
   status: () => invoke('mute:status'),
   getSettings: () => invoke('mute:settings:get'),
   getConnection: () => invoke('mute:connection:get'),

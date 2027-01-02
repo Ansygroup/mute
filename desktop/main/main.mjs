@@ -4693,6 +4693,27 @@ else {
         pendingRenderers.delete(window);
         present?.();
       });
+      /*
+       * A page that throws is otherwise invisible. React's concurrent root can swallow a render
+       * error without a console entry, a `window.onerror`, or an unhandled rejection, and the page's
+       * own recorder (`recordFeedbackError`) drops everything until an owner id exists - which is
+       * exactly the state a first run with no backend is in. The startup log is the one record a
+       * packaged run can be read from afterwards, so the page's account of what threw goes there,
+       * bounded, string-only, and never able to change what the app does.
+       */
+      ipcMain.handle('mute:renderer-error', (event, detail) => {
+        if (!isSetup(event) && !isEngine(event)) return;
+        const text = (value, limit) =>
+          typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, limit) : '';
+        const message = text(detail?.message, 500);
+        if (!message) return;
+        const component = text(detail?.component, 120);
+        const stack = typeof detail?.stack === 'string' ? detail.stack.slice(0, 2000) : '';
+        void writeDiagnostic(
+          `Page error${component ? ` in ${component}` : ''}: ${message}${stack ? `\n${stack}` : ''}`,
+          { event: 'renderer_error', ...(component ? { component } : {}) },
+        ).catch(() => {});
+      });
       ipcMain.handle('mute:status', (event) => {
         if (!isSetup(event) && !isEngine(event)) throw new Error('This action is unavailable.');
         // The page polls this, so it is the clock the deadline reads: a thread that cannot answer it
