@@ -559,11 +559,6 @@
     "reason": "stored action name: a stored approval or the standing grant is filed under it"
   },
   {
-    "path": "docs/src/content/docs/trust/security-model.md",
-    "count": 2,
-    "reason": "upstream reference: where to report a problem, which is upstream's process and not ours"
-  },
-  {
     "path": "docs/src/content/docs/trust/unrestricted-mode.md",
     "count": 1,
     "reason": "stored action name: a stored approval or the standing grant is filed under it"
@@ -572,11 +567,6 @@
     "path": "docs/src/pages/connect/community-apps/[app].astro",
     "count": 1,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "docs/src/pages/connect/community-apps/[app]/[asset].ts",
-    "count": 1,
-    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
   },
   {
     "path": "docs/src/pages/next.astro",
