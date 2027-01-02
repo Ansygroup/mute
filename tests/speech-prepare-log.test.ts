@@ -56,7 +56,7 @@ test('a refused prepare is written down with the status it was refused with', as
   assert.equal(answer.statusCode, 403);
   const voice = lines();
   assert.equal(voice.length, 1, `one request wrote ${voice.length} lines`);
-  assert.match(voice[0], /^\[voice\] prepare input status=403 ms=\d+$/);
+  assert.match(voice[0], /^\[voice\] prepare input status=403 ms=\d+ localInput=not_downloaded$/);
   assert.match(answer.json().error, /Voice input is off/);
 });
 
@@ -78,8 +78,8 @@ test('a prepare that started is written down as a 200 and says which voices it w
   assert.equal(reply.statusCode, 200);
   const voice = lines();
   assert.equal(voice.length, 2, `two requests wrote ${voice.length} lines`);
-  assert.match(voice[0], /^\[voice\] prepare input status=200 ms=\d+$/);
-  assert.match(voice[1], /^\[voice\] prepare reply status=200 ms=\d+$/);
+  assert.match(voice[0], /^\[voice\] prepare input status=200 ms=\d+ localInput=not_downloaded$/);
+  assert.match(voice[1], /^\[voice\] prepare reply status=200 ms=\d+ localInput=not_downloaded$/);
 });
 
 /*
@@ -141,5 +141,43 @@ test('a request the handler rejected is written down with the status Fastify sen
   assert.equal(answer.statusCode, 400);
   const voice = lines();
   assert.equal(voice.length, 1, `a rejected request wrote ${voice.length} lines`);
-  assert.match(voice[0], /^\[voice\] prepare reply status=400 ms=\d+$/);
+  assert.match(voice[0], /^\[voice\] prepare reply status=400 ms=\d+ localInput=not_downloaded$/);
+});
+
+test('the prepare line says what the recogniser was afterwards, not only the status', async () => {
+  /*
+   * Run 567's first prepare answered 200 after 17,722 ms and nothing recorded whether the model
+   * landed, so "did it download" was unanswerable from the log. The state the response body already
+   * carries is now on the line as well.
+   */
+  const app = Fastify();
+  const lines: string[] = [];
+  const original = console.info;
+  console.info = (...args: unknown[]) => void lines.push(args.join(' '));
+  try {
+    registerSpeechSettings(app, {
+      speech: { transcriptionConfigured: false } as unknown as SpeechService,
+      preferences: {
+        get: async () => ({ ...defaultPreferences, voiceInputEnabled: true }),
+      } as unknown as Parameters<typeof registerSpeechSettings>[1]['preferences'],
+      local: {
+        prepare: async () => {},
+        prepareTranscription: async () => {},
+        status: () => ({ state: 'ready' }),
+        transcriptionStatus: () => ({ state: 'ready' }),
+      } as unknown as LocalSpeechControls,
+    });
+    await app.ready();
+    const answer = await app.inject({
+      method: 'POST',
+      url: '/api/speech/prepare',
+      payload: { inputOnly: true },
+    });
+    assert.equal(answer.statusCode, 200);
+    const line = lines.find((entry) => entry.startsWith('[voice] prepare input status=200'));
+    assert.match(String(line), /localInput=ready$/);
+  } finally {
+    console.info = original;
+    await app.close();
+  }
 });
