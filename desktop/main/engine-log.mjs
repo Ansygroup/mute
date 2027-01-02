@@ -33,10 +33,33 @@ export function redactLine(line) {
     .replace(/[A-Za-z0-9+/_=-]{24,}/g, '<redacted>');
 }
 
+/**
+ * The file with everything but its newest half replaced by a marker that says what was dropped.
+ *
+ * Trimming to the newest half used to leave no trace, so `[voice] prepare` absent from engine.log
+ * meant either "this build never prepared a recogniser" or "it did, and the line was rotated away" -
+ * the same picture for two opposite facts, on the one line a walk reads to decide whether an
+ * installed app has a recogniser. The startup log has written a byte-count marker on rotation since
+ * its own version of this bug; this is the same shape, and the cut lands on a line break so a reader
+ * never sees half a line.
+ */
+export function trimmedEngineLog(text, limit = limitBytes) {
+  const value = String(text ?? '');
+  if (Buffer.byteLength(value) <= limit) return value;
+  const bytes = Buffer.from(value);
+  let start = bytes.length - Math.floor(limit / 2);
+  const nextBreak = bytes.indexOf(10, start);
+  start = nextBreak === -1 ? start : nextBreak + 1;
+  const kept = bytes.subarray(start);
+  return (
+    `engine.log kept its newest ${kept.length} bytes; ${start} bytes before them were dropped.\n` +
+    kept.toString('utf8')
+  );
+}
+
 function trim(path, limit) {
   if (statSync(path).size <= limit) return;
-  const text = readFileSync(path, 'utf8');
-  writeFileSync(path, text.slice(-Math.floor(limit / 2)), { mode: 0o600 });
+  writeFileSync(path, trimmedEngineLog(readFileSync(path, 'utf8'), limit), { mode: 0o600 });
 }
 
 /**

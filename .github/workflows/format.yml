@@ -19,6 +19,10 @@ name: format
 # nothing installed either.
 
 on:
+  # A merge queue entry is a commit that is about to land on main, and the checks a ruleset requires
+  # have to report on it or the queue waits for a verdict that never comes. Without this line the
+  # queue cannot be turned on at all: the batch is a `merge_group` event, not a pull request one.
+  merge_group:
   pull_request:
   push:
     branches: [main]

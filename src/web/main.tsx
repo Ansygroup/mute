@@ -1,5 +1,6 @@
 import { App } from './app';
 import { AppRoot } from './components/app-boundary';
+import { createPageErrorReporter, describeThrown } from './lib/page-error-reporting';
 import { OwnChromeContext } from './components/screen-chrome';
 import { initializeTheme } from './lib/theme';
 import { initializeFocusVisibility } from './lib/focus';
@@ -78,12 +79,22 @@ import './components/tooltip.css';
 
 initializeTheme();
 initializeFocusVisibility();
-window.addEventListener('error', (event) =>
-  recordFeedbackError('error', event.error ?? event.message),
-);
-window.addEventListener('unhandledrejection', (event) =>
-  recordFeedbackError('rejection', event.reason),
-);
+/*
+ * The app's own recorder, and the shell's log. `recordFeedbackError` keeps the entry for the feedback
+ * dialog and returns early until an owner id exists, so on a first run with no session it keeps
+ * nothing - these two routes were silent in every build for that reason. The reporter is the same
+ * one the error boundary uses, deduplicated and capped, so a rejection loop cannot fill the log.
+ */
+const reportPageError = createPageErrorReporter();
+window.addEventListener('error', (event) => {
+  const thrown = event.error ?? event.message;
+  recordFeedbackError('error', thrown);
+  reportPageError(describeThrown(thrown));
+});
+window.addEventListener('unhandledrejection', (event) => {
+  recordFeedbackError('rejection', event.reason);
+  reportPageError(describeThrown(event.reason));
+});
 let analyticsClient: Promise<typeof import('./lib/analytics-client')> | undefined;
 sessionStore.subscribe(() => {
   const { session } = sessionStore.getSnapshot();
