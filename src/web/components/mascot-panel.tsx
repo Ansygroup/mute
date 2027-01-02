@@ -34,6 +34,25 @@ export function mascotFace(
   return `/mute/mascot/${state}${light ? '-light' : ''}${still ? '-still' : ''}.svg`;
 }
 
+/*
+ * The state, from what the turn is doing. One place decides the order, so the page does not have to:
+ * a person talking beats the model speaking, which beats working, which beats waiting, and nothing
+ * at all is idle. Written as a function rather than left to each caller so two screens cannot
+ * disagree about which state wins.
+ */
+export function mascotStateFrom(turn: {
+  listening?: boolean;
+  speaking?: boolean;
+  working?: boolean;
+  waiting?: boolean;
+}): MascotState {
+  if (turn.listening) return 'listening';
+  if (turn.speaking) return 'speaking';
+  if (turn.working) return 'working';
+  if (turn.waiting) return 'waiting';
+  return 'idle';
+}
+
 export function MascotPanel({
   state = 'idle',
   light = false,

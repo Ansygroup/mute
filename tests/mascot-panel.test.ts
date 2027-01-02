@@ -39,7 +39,7 @@ Object.assign(globalThis, {
 
 const { createElement, act } = await import('react');
 const { createRoot } = await import('react-dom/client');
-const { MascotPanel } = await import('../src/web/components/mascot-panel');
+const { MascotPanel, mascotStateFrom } = await import('../src/web/components/mascot-panel');
 
 async function render(props: Record<string, unknown> = {}) {
   const host = document.createElement('div');
@@ -107,4 +107,12 @@ test('a panel is not a control and cannot float over the composer', async () => 
   const read = await render({ state: 'working' });
   assert.equal(read.buttons, 0, 'a button appeared on a panel that has no action');
   assert.equal(read.fixed, 0, 'the panel positioned itself out of its column');
+});
+
+test('one place decides which state wins', () => {
+  assert.equal(mascotStateFrom({}), 'idle');
+  assert.equal(mascotStateFrom({ waiting: true }), 'waiting');
+  assert.equal(mascotStateFrom({ waiting: true, working: true }), 'working');
+  assert.equal(mascotStateFrom({ working: true, speaking: true }), 'speaking');
+  assert.equal(mascotStateFrom({ speaking: true, listening: true }), 'listening');
 });

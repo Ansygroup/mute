@@ -9,9 +9,10 @@ moving.
 - `src/web/components/mascot-panel.tsx` - the component, its own file.
 - `src/web/design/mascot-panel.css` - its stylesheet, **imported from the component** so the shared
   import list in `main.tsx` is not touched.
-- `tests/mascot-panel.test.ts` - five cases: every state has its own picture and its own word, the
+- `tests/mascot-panel.test.ts` - seven cases: every state has its own picture and its own word, the
   light face is a variant, an unknown state settles on idle, the word is written rather than drawn,
-  and no button or fixed position appears on a panel that is neither.
+  no button or fixed position appears on a panel that is neither, and `mascotStateFrom` picks the
+  winning state in one place.
 
 ## The states
 
@@ -53,6 +54,8 @@ One line, above the conversation, in the page that owns it:
 <MascotPanel state={mascotState} />
 ```
 
-Where `mascotState` is `idle` unless the turn is listening, speaking, working or waiting. The panel
+where `mascotState` comes from `mascotStateFrom(turn)` - exported from the same file, so one place
+decides which state wins rather than each screen deciding for itself. The order is listening, then
+speaking, then working, then waiting, then idle. The panel
 is always present - it is the product's face, not a thing that appears during a turn - and the
 working state is a change inside it.
