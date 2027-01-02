@@ -283,12 +283,13 @@
   color: #ffd9d7;
   font-size: 12.5px;
 }
-/* The review: what changed, before and after, in the panel's own surface rather than the page's. */
+/* The review: what changed, before and after, on the layer's glass like every other dialog body. */
 .mute-settings-review {
   max-width: 520px;
   border-radius: 18px;
-  background: var(--mute-well);
-  color: #f5f7fa;
+  background: var(--glass-fill);
+  color: var(--foreground);
+  backdrop-filter: blur(30px) saturate(1.5);
 }
 .mute-settings-change-list {
   display: grid;

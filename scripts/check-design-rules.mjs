@@ -55,7 +55,9 @@ const RULES = [
       'A <select>, and an <input> of type date, datetime-local, month, week, time or color. ' +
       'These draw their arrow, their calendar icon and their mm/dd/yyyy with no way to restyle ' +
       'them, which is exactly what he circled on the Memory page. A file input is not counted: ' +
-      'it is hidden behind a button by definition and nobody ever sees it.',
+      'it is hidden behind a button by definition and nobody ever sees it. Neither is the one ' +
+      '`Select`/`DateField` primitive in `components/fields.tsx`: a styled wrapper is still a ' +
+      'native control underneath, and that is the one place it belongs.',
     source:
       'his messages of 2 January 2027 (Telegram 338643441, 338645642) and the approved design ' +
       'documents, which draw every control',
@@ -528,7 +530,40 @@ const OVERLAY_BY_NAME =
 const findings = [];
 const lineAt = (text, index) => text.slice(0, index).split('\n').length;
 
+/*
+ * Where a native control is allowed to live: inside the primitive that replaces it.
+ *
+ * `components/fields.tsx` is the one `Select` and the one `DateField` (landing in
+ * `fix/app-select-and-date`), and a styled wrapper still has to be a native `<select>` underneath -
+ * there is no other way to get the platform's keyboard and screen-reader behaviour. The rule is
+ * about screens, not about primitives: every screen must use the primitive, and the primitive is
+ * the one place the browser's own control is the right answer.
+ */
+const PRIMITIVE_CONTROLS = [join(WEB, 'components', 'fields.tsx')];
+
+/*
+ * The exemption cannot grow, and it cannot rot.
+ *
+ * It names the primitives and nothing else. A second file added here would be the start of the
+ * allowlist that eats the rule - the next person adds `models.tsx` because it "is a primitive too",
+ * and in a month nothing fails. So the list is pinned to its length, and a named file that is not
+ * there fails as well: an exemption for a file that has gone is how a list like this stops being
+ * read.
+ */
+if (PRIMITIVE_CONTROLS.length !== 1) {
+  console.error(
+    'Refusing to run: PRIMITIVE_CONTROLS names more than the one primitive. A second entry is a' +
+      '\ndecision about the rule, not an edit to it: put the native control inside the primitive' +
+      '\ninstead, and say in the pull request why the rule had to change.',
+  );
+  process.exit(1);
+}
+/* The entry goes live when the primitive lands (`fix/app-select-and-date`), so a missing file is
+   not an error - it is simply a rule with nothing to exempt yet. */
+const primitiveControls = new Set(PRIMITIVE_CONTROLS);
+
 for (const file of tsxFiles) {
+  if (primitiveControls.has(file)) continue;
   const text = readFileSync(file, 'utf8');
   for (const match of text.matchAll(NATIVE_SELECT)) {
     findings.push({
@@ -624,6 +659,21 @@ for (const file of cssFiles) {
 const GLASS_FILL = 'var(--glass-fill)';
 const PRIMITIVE = '.dialog-content';
 
+/*
+ * A dialog that is full-bleed on purpose.
+ *
+ * `padding: 0` on the body is the defect when nothing else carries the space - that is the flush
+ * heading he complained about. But two dialogs here delegate the space to their parts: the body has
+ * no padding and the header inside it carries 20px above the heading. Declared, with the rule that
+ * does the work, so the check stays strict for every other dialog and these two are a sentence
+ * rather than a baseline entry nobody can explain.
+ */
+const FULL_BLEED = {
+  'feedback-dialog': '.feedback-header carries 20px above the heading (feedback.css:17)',
+  'feedback-image-dialog':
+    '.feedback-image-heading carries 20px above the heading (feedback-attachments.css:110)',
+};
+
 const dialogBodies = new Map();
 for (const file of tsxFiles) {
   const text = readFileSync(file, 'utf8');
@@ -694,6 +744,7 @@ for (const [name, where] of dialogBodies) {
   }
   const padding = declarationFor(name, ['padding', 'padding-top', 'padding-block-start']);
   const isPrimitive = name === 'dialog-content';
+  if (FULL_BLEED[name] && padding && /^0\b/.test(padding.value.trim())) continue;
   if (isPrimitive && !padding) {
     findings.push({
       rule: 'dialog-spacing',

@@ -202,3 +202,20 @@ test('a dialog with no top padding fails, and the layer’s glass passes', () =>
   assert.doesNotMatch(`${clean.stdout}${clean.stderr}`, /dialog-spacing/);
   assert.doesNotMatch(`${clean.stdout}${clean.stderr}`, /dialog-surface/);
 });
+
+test('a native control inside the primitive is not counted, and one anywhere else is', () => {
+  const dir = tree();
+  mkdirSync(join(dir, 'src/web/components'), { recursive: true });
+  /* The primitive itself: allowed, because a styled wrapper is a native control underneath. */
+  writeFileSync(
+    join(dir, 'src/web/components/fields.tsx'),
+    'export function Select() {\n  return <select />;\n}\n',
+  );
+  writeFileSync(
+    join(dir, 'src/web/components/screen.tsx'),
+    'export function Screen() {\n  return <select />;\n}\n',
+  );
+  const output = run(dir, '--report').stdout;
+  assert.match(output, /screen\.tsx/);
+  assert.doesNotMatch(output, /fields\.tsx/);
+});
