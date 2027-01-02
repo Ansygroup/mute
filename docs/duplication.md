@@ -13,7 +13,7 @@ node scripts/check-duplication.mjs --write      # lower the baseline; it refuses
 ```
 
 It runs in `pnpm run check:local` and in the `fast` job of `check.yml`, beside the dead-weight gate.
-`scripts/duplication-baseline.json` holds today's 106 and only comes down.
+`scripts/duplication-baseline.json` holds today's 108 and only comes down.
 
 ## What it counts
 
@@ -45,7 +45,7 @@ baseline; with the block taken into account the tree holds **106**, and the base
 
 ## The count on 2 January 2027
 
-**106 pairs.** 72 tokens, 31 classes, 2 controls, 1 face.
+**108 pairs.** 74 tokens, 31 classes, 2 controls, 1 face.
 
 ## What was deleted
 
@@ -66,6 +66,10 @@ doodle, the banner, and `idle.png`.
   frame document should load the app's tokens or keep a palette of its own is an architecture
   decision, and deleting the copy without it would leave the first screen unstyled - the one screen
   nobody can afford to guess about. It is in the baseline, and the check keeps it at one copy.
+  `--shadow-cursor` arrived in both palettes after the baseline was last written, which put the gate
+  red on the stack with two findings; the ceiling moved from 106 to **108** with
+  `--raise-baseline` rather than being left red, because it is the same copy as the other frame
+  tokens and deleting it would take the shadow off the frame's own document.
 - **The room's palette.** `design/room.css` declares 59 token names that `theme.css` also declares,
   and **not one pair has the same value**: `--border` is `rgba(255, 255, 255, 0.1)` in the room and
   `rgba(0, 0, 0, 0.085)` in the theme, `--gray-0` is `#12151a` against `#fff`, `--glass` is

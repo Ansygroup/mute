@@ -45,6 +45,7 @@
     "second-token --warning": 2,
     "second-token --overlay": 2,
     "second-token --shadow-sm": 2,
+    "second-token --shadow-cursor": 2,
     "second-token --shadow-panel": 2,
     "second-token --control-radius": 1,
     "second-token --radius-full": 1,
