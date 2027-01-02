@@ -1268,7 +1268,7 @@ globalThis.fetch = async (url, options = {}) => {
     if (!release || !state.contents[release.tag_name + '/' + name]) return new Response(null, { status: 404 });
     return new Response(null, { status: 302, headers: { location: 'https://github.com/synthetic/mute/releases/download/' + release.tag_name + '/' + name } });
   }
-  const match = String(url).match(/^https:\/\/github\.com\/synthetic\/nod\/releases\/download\/([^/]+)\/([^/]+)$/);
+  const match = String(url).match(/^https:\/\/github\.com\/synthetic\/mute\/releases\/download\/([^/]+)\/([^/]+)$/);
   if (!match) throw new Error('Unexpected network access');
   const [, tag, name] = match;
   const bytes = state.contents[tag + '/' + name];
