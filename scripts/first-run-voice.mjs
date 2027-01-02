@@ -499,39 +499,6 @@ async function waitForProfileFile(limitMs) {
     if (found.length)
       return { found: true, name: found.at(-1), seconds: (Date.now() - started) / 1000 };
     if (Date.now() - started >= limitMs)
-  /*
-   * Whose fault it was. The app's profile says how much of the window had no JS running; this
-   * harness's own late timers say whether it was losing the same seconds, and only the wall-clock
-   * overlap of the two can tell a starved machine from a stalled app.
-   */
-  const starved = harnessStarvation(heartbeat.gaps);
-  const idleWindows = split?.gaps
-    ?.filter((gap) => (gap.idleMs ?? 0) > (gap.busyMs ?? 0))
-    .map((gap) => ({ from: Date.parse(gap.from), to: Date.parse(gap.to) }))
-    .filter((window) => Number.isFinite(window.from) && Number.isFinite(window.to));
-  const sharedMs = idleWindows ? overlapMs(idleWindows, starved.gaps) : 0;
-  const scheduling = schedulingVerdict({
-    busyMs: split?.busyMs ?? 0,
-    idleMs: split?.idleMs ?? 0,
-    harnessLostMs: starved.totalMs,
-    sharedMs,
-  });
-  await writeFile(
-    join(outDir, `${phase}-scheduling.json`),
-    JSON.stringify(
-      { ...scheduling, starved, sharedMs, busyMs: split?.busyMs ?? 0, idleMs: split?.idleMs ?? 0 },
-      null,
-      2,
-    ),
-  ).catch(() => {});
-  /*
-   * In every OUTCOME line, not only a failing one: a run that lost seconds and still passed is how a
-   * chronically starved runner becomes visible before it starts turning greens red.
-   */
-  const schedulingNote = starved.count
-    ? ` [this harness's own 1 s poll lost ${(starved.totalMs / 1000).toFixed(1)}s in ${starved.count} late timer(s)]`
-    : '';
-  const causeNote = scheduling.sentence ? ` ${scheduling.sentence}.` : '';
       return { found: false, seconds: (Date.now() - started) / 1000 };
     await new Promise((resolve) => setTimeout(resolve, 1_000));
   }
@@ -588,6 +555,39 @@ async function reportOutcome(result) {
     ).catch(() => {});
   const split = splits[0];
   const splitNote = split ? ` ${gapSplitSentence(split)}` : '';
+  /*
+   * Whose fault it was. The app's profile says how much of the window had no JS running; this
+   * harness's own late timers say whether it was losing the same seconds, and only the wall-clock
+   * overlap of the two can tell a starved machine from a stalled app.
+   */
+  const starved = harnessStarvation(heartbeat.gaps);
+  const idleWindows = split?.gaps
+    ?.filter((gap) => (gap.idleMs ?? 0) > (gap.busyMs ?? 0))
+    .map((gap) => ({ from: Date.parse(gap.from), to: Date.parse(gap.to) }))
+    .filter((window) => Number.isFinite(window.from) && Number.isFinite(window.to));
+  const sharedMs = idleWindows ? overlapMs(idleWindows, starved.gaps) : 0;
+  const scheduling = schedulingVerdict({
+    busyMs: split?.busyMs ?? 0,
+    idleMs: split?.idleMs ?? 0,
+    harnessLostMs: starved.totalMs,
+    sharedMs,
+  });
+  await writeFile(
+    join(outDir, `${phase}-scheduling.json`),
+    JSON.stringify(
+      { ...scheduling, starved, sharedMs, busyMs: split?.busyMs ?? 0, idleMs: split?.idleMs ?? 0 },
+      null,
+      2,
+    ),
+  ).catch(() => {});
+  /*
+   * In every OUTCOME line, not only a failing one: a run that lost seconds and still passed is how a
+   * chronically starved runner becomes visible before it starts turning greens red.
+   */
+  const schedulingNote = starved.count
+    ? ` [this harness's own 1 s poll lost ${(starved.totalMs / 1000).toFixed(1)}s in ${starved.count} late timer(s)]`
+    : '';
+  const causeNote = scheduling.sentence ? ` ${scheduling.sentence}.` : '';
   if (!waited.found)
     await writeFile(
       join(outDir, `${phase}-profile-missing.txt`),
