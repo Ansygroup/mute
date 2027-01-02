@@ -188,6 +188,12 @@ export async function attachedSocketPath(port) {
  * `urlPrefix` picks a page by its address instead of by being first. A first run has two windows -
  * the setup document and the chat - and the chat is the one at the engine's own origin, so a check
  * that wants the chat before the setup window closes has to ask for it by address.
+ *
+ * The address is the engine's, read from the file the app writes (`desktop/main/engine-origin.mjs`),
+ * and not a guess from a page's shape. It used to be a guess: any loopback address counted as the
+ * engine. That was survivable only while the setup document had a scheme of its own, and it stops
+ * being survivable the moment both windows are loopback - a check would then drive the setup
+ * document and report the app broken.
  */
 export function drivablePage(targetInfos = [], urlPrefix = undefined) {
   return targetInfos.find(
@@ -195,6 +201,26 @@ export function drivablePage(targetInfos = [], urlPrefix = undefined) {
       target.type === 'page' &&
       !String(target.url).startsWith('devtools://') &&
       (!urlPrefix || String(target.url).startsWith(urlPrefix)),
+  );
+}
+
+/** Every page the browser reports, in the words a failure can quote back. */
+export function pageAddresses(targetInfos = []) {
+  return targetInfos.filter((target) => target.type === 'page').map((target) => String(target.url));
+}
+
+/**
+ * Why a check cannot tell its target from the other window, in the terms a person can act on.
+ *
+ * A driver that cannot identify its target refuses to drive rather than driving the first page it
+ * finds: the first page is the setup document on a first run, so a fallback is a check that reports
+ * the app broken while looking at the wrong window. The sentence names what was looked for and every
+ * address that was there, because "not found" alone costs the next person an hour.
+ */
+export function unidentifiedPage({ wanted, engineOrigin, seen }) {
+  const addresses = seen.length ? seen.join(', ') : 'no pages at all';
+  return new Error(
+    `this check cannot tell the ${wanted} window from the other one: it looked for the engine's address ${engineOrigin ?? '(none: the app wrote no engine-origin file)'} and the pages open were ${addresses}`,
   );
 }
 
@@ -228,6 +254,9 @@ export async function openBrowser({
   // Chat open together, so a caller that wants the chat names its address rather than taking the
   // First page it finds.
   pageUrlPrefix = undefined,
+  // Where the engine answers, read from the file the app writes. Without it the driver falls back to
+  // "any loopback address", which cannot tell the two windows apart once the document is loopback.
+  engineOrigin = undefined,
 }) {
   // One launch attempt. It reports why it failed in the same sentence that the caller throws, with
   // The browser's own exit code or signal, because an empty stderr on its own says nothing: a
@@ -331,10 +360,20 @@ export async function openBrowser({
        * appeared" (release-verify #58, 18:00:13Z: "the onboarding root is gone" eight seconds after
        * the runtime was ready). Prefer the engine page whenever one is open.
        */
-      const engine = targetInfos.find(
-        (target) =>
-          target.type === 'page' && /^https?:\/\/127\.0\.0\.1[:/]/.test(String(target.url)),
-      );
+      /*
+       * The engine page is the one at the address the app wrote down, not any loopback address: the
+       * setup document is served from loopback too now, so "starts with 127.0.0.1" names both windows
+       * and picks whichever came first.
+       */
+      const engine = engineOrigin
+        ? targetInfos.find(
+            (target) =>
+              target.type === 'page' && String(target.url).startsWith(String(engineOrigin)),
+          )
+        : targetInfos.find(
+            (target) =>
+              target.type === 'page' && /^https?:\/\/127\.0\.0\.1[:/]/.test(String(target.url)),
+          );
       // A caller that names the page it wants by address gets that page; everything else keeps the
       // engine-first preference above, so the setup window is never the first page to win.
       const page = pageUrlPrefix
@@ -343,6 +382,16 @@ export async function openBrowser({
       if (page) return page.targetId;
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
+    /*
+     * A caller that named a page gets a refusal, not the first page it finds: on a first run the
+     * first page is the setup document, and a check that drives it reports the app broken.
+     */
+    if (pageUrlPrefix)
+      throw unidentifiedPage({
+        wanted: 'chat',
+        engineOrigin: pageUrlPrefix,
+        seen: pageAddresses(targetInfos),
+      });
     throw new Error(`the app opened no page to drive: ${seen.join(', ') || 'no targets'}`);
   };
   let targetId;
