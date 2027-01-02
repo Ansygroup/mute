@@ -1880,6 +1880,21 @@ async function showEngine({ focus = true } = {}) {
     })}`,
     { event: 'chat_window_created' },
   ).catch(() => {});
+  /*
+   * A load that fails leaves no record, so a window that never presents is indistinguishable from one
+   * whose page simply never asked. Run 53258707546 is that shape: the chat window was created at
+   * 51.6 s with the engine ready, no "Chat window opened." line was ever written, and the only thing
+   * the record said 135 seconds later was that the window had stopped being served - which is what
+   * the deadline says when nothing is known. The code and the address are what turn that silence
+   * into a fact, and they are written before the deadline can speak.
+   */
+  window.webContents.on('did-fail-load', (_event, code, description, url, isMainFrame) => {
+    if (!isMainFrame || quitting) return;
+    void writeDiagnostic(`Chat window load failed (${code} ${description}) for ${url}.`, {
+      event: 'chat_window_load_failed',
+      code,
+    }).catch(() => {});
+  });
   window.webContents.on('render-process-gone', (_event, details) => {
     if (quitting || window.isDestroyed() || details.reason === 'clean-exit') return;
     void writeDiagnostic(
