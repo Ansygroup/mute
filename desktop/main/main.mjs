@@ -22,6 +22,7 @@ import {
   utilityProcess,
 } from 'electron';
 import { createEngineLog } from './engine-log.mjs';
+import { windowLoadPromise } from './settings-window.mjs';
 import { isSetupDocumentUrl, setupFiles, setupPrefix } from './setup-server.mjs';
 import { setupDocumentUrl, startSetupServer } from './setup-server-main.mjs';
 import { writeEngineOrigin } from './engine-origin.mjs';
@@ -1609,7 +1610,12 @@ function showSettings(section = 'general', loading = false) {
       window.show();
       window.focus();
     }
-    return setupWindowLoaded.then(() => {
+    /*
+     * A window exists before its first load is assigned. A second call in that gap used to reach
+     * `.then` on `undefined` and throw inside the app; a window with no load yet has nothing to wait
+     * for.
+     */
+    return windowLoadPromise(setupWindowLoaded).then(() => {
       if (window.isDestroyed()) return;
       window.webContents.send('mute:status', status);
     });
@@ -1678,6 +1684,13 @@ function showSettings(section = 'general', loading = false) {
     presented();
     if (setupWindow === window) {
       setupWindow = undefined;
+      /*
+       * The load belonged to the window that just closed. Left in place, a later call that finds a
+       * window already open waits on a promise from a window nobody is going to finish loading -
+       * which is a settings screen that never answers on the next open, and in the test harness it
+       * is a suite that stops dead. A closed window has no load to wait for.
+       */
+      setupWindowLoaded = Promise.resolve();
       connectionSettingsOpen = false;
       onboardingSetupOpen = false;
       startupFeedbackOpen = false;
@@ -4146,6 +4159,7 @@ async function prepare(options = {}) {
        */
       afterPresent: afterFirstScreen(),
     });
+
     return status;
   })()
     .catch((error) => {

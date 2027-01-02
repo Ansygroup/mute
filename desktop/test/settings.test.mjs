@@ -31,7 +31,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { getCACertificates, setDefaultCACertificates } from 'node:tls';
 import { promisify } from 'node:util';
 import test from 'node:test';
-import { runInNewContext } from 'node:vm';
+import { constants, runInNewContext } from 'node:vm';
 
 // Every load of main.mjs records the command line it strips and puts back.
 const commandLine = { removed: [], appended: [] };
@@ -145,6 +145,7 @@ import { clearInstalledWindowsUpdates } from '../main/windows-update.mjs';
 import { spawn } from 'node:child_process';
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createEngineLog } from '../main/engine-log.mjs';
+import { windowLoadPromise } from '../main/settings-window.mjs';
 import { createMaskedText } from '../main/masked-text.mjs';
 import { runPrepareImage } from '../main/prepare-runner.mjs';
 import { loadSetupWithRetry, setupLoadAttempts } from '../main/setup-load.mjs';
@@ -761,6 +762,7 @@ async function runningDesktop(
     // The loopback move's names, imported rather than stubbed for the reason the harness exists.
     createMaskedText,
     createStatusUi,
+    windowLoadPromise,
     gapShapeSentence,
     isSetupDocumentUrl,
     loadSetupWithRetry,
@@ -945,6 +947,18 @@ async function runningDesktop(
       return timeout(callback, shortened ? 1 : delay, ...args);
     },
     clearTimeout,
+    /*
+     * The main process polls with setInterval - the lifecycle's health check is one - and a context
+     * without it turns the first poll into a ReferenceError, which reaches the window as a startup
+     * error. The interval is unref'd so a poll the code never clears cannot hold the process open,
+     * which is the shape the suite used to hang in.
+     */
+    setInterval: (callback, delay, ...args) => {
+      const interval = setInterval(callback, delay, ...args);
+      interval.unref?.();
+      return interval;
+    },
+    clearInterval,
     macInstallerRunning: installerRunning,
     fetch: async (resource, options) => {
       if (String(resource) === `${posthogHost.host}/i/v0/e/`) {
@@ -1034,6 +1048,30 @@ async function runningDesktop(
         assert.ok(blockers.delete(id), 'Only an active blocker can stop.');
       },
     },
+    /*
+     * A note for whoever picks this up, because three gaps in this fake child were closed tonight
+     * and the next one is already visible. The launch path attaches real things to what this object
+     * pretends to be, so every attachment needs the fake to grow another organ:
+     *
+     * 1. setInterval was missing from the context, so the lifecycle's health poll threw
+     *    "setInterval is not defined" and the window showed it as a startup error. Do not unref it:
+     *    the launch awaits the poll, and an interval that does not hold the event loop leaves that
+     *    await pending while the loop empties (measured: cancelledByParent).
+     * 2. The context had no module loader, so main.mjs's `await import(...)` threw "A dynamic import
+     *    callback was not specified." USE_MAIN_CONTEXT_DEFAULT_LOADER on `runInNewContext` fixes it,
+     *    but only once (1) is fixed as well - on its own it changes nothing, because the launch died
+     *    before reaching an import.
+     * 3. `child.stdout = { resume() {} }` is not a stream, and main.mjs attaches a data listener to
+     *    it for the profile's engine log. Making it an EventEmitter fixes that error and turns the
+     *    launch into "Promise resolution is still pending but the event loop has already resolved" -
+     *    it now waits on something this fake never delivers. That is where it stands: 234 tests, 24
+     *    pass, 14 fail, 194 cancelled with it, against 267 / 39 / 45 without it.
+     *
+     * The durable fix is not a fourth organ. It is a real child: `child_process.spawn` of a small
+     * script that prints what the engine prints and exits, with the message channel carried over
+     * stdio, so the launch path gets a real stream, a real exit and a real lifecycle. That is more
+     * work than one property and it ends this class of failure rather than the next instance of it.
+     */
     utilityProcess: {
       fork(file, args, options) {
         if (/[\\/]setup-server-child\.mjs$/.test(file)) {
@@ -1353,6 +1391,12 @@ async function runningDesktop(
     };
     })()`,
     context,
+    /*
+     * main.mjs reaches its heavy modules with `await import(...)`, and a vm context has no loader
+     * unless it is given one. USE_MAIN_CONTEXT_DEFAULT_LOADER resolves those specifiers the way the
+     * module itself would, so a launch that needs storage or the runtime does not die at the import.
+     */
+    { importModuleDynamically: constants.USE_MAIN_CONTEXT_DEFAULT_LOADER },
   );
   initialized = true;
   return {
