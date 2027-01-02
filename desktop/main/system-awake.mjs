@@ -25,15 +25,32 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
 }
 `;
 
+/**
+ * What a start that failed says about the binary and the environment it came from.
+ *
+ * The failure used to be the raw spawn message, which says what the operating system said and
+ * nothing about what the app tried: "spawn powershell ENOENT" on a packaged install leaves the next
+ * reader unable to tell a wrong path from an environment that never carried SYSTEMROOT. The path is
+ * built from SYSTEMROOT and nothing printed what it held, so this says both, on the line the startup
+ * log already keeps for this failure.
+ */
+export function awakeStartFailure(error, command, environment = process.env) {
+  const root = environment.SYSTEMROOT ?? environment.SystemRoot;
+  const code = typeof error?.code === 'string' ? ` (${error.code})` : '';
+  const message = error instanceof Error ? error.message : String(error ?? 'unknown error');
+  return `${message}${code} - tried ${command}, SYSTEMROOT is ${root ?? 'not set'}`;
+}
+
 export function createSystemAwake({ onFailure, environment = process.env }) {
   let child;
   let held = false;
   function start() {
+    const command = join(
+      environment.SYSTEMROOT || 'C:\\Windows',
+      'System32/WindowsPowerShell/v1.0/powershell.exe',
+    );
     const current = spawn(
-      join(
-        environment.SYSTEMROOT || 'C:\\Windows',
-        'System32/WindowsPowerShell/v1.0/powershell.exe',
-      ),
+      command,
       [
         '-NoProfile',
         '-NonInteractive',
@@ -52,7 +69,7 @@ export function createSystemAwake({ onFailure, environment = process.env }) {
     current.on('error', (error) => {
       if (child !== current) return;
       child = undefined;
-      onFailure(error.message);
+      onFailure(awakeStartFailure(error, command, environment));
     });
     current.on('exit', (code) => {
       if (child !== current) return;
