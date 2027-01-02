@@ -639,13 +639,33 @@ const lifecycle = createDesktopLifecycle({
           runPrepareImage({
             job,
             fork: (args) => {
+              /*
+               * The child's own words are kept. `stdio` is inherited by default, and a packaged app
+               * on Windows has no console to inherit: every run since the image work began could
+               * say only "the image process stopped without answering (exit 1)", which is the one
+               * sentence nobody can act on. A pipe costs nothing and turns that into the reason.
+               */
               const child = utilityProcess.fork(
                 join(desktopRoot, 'main', 'prepare-image.mjs'),
                 [],
                 {
                   serviceName: 'Mute image preparation',
+                  stdio: 'pipe',
                 },
               );
+              let said = '';
+              child.stderr?.on('data', (chunk) => {
+                said = `${said}${String(chunk)}`.slice(-4000);
+              });
+              child.once('exit', (code) => {
+                if (!said.trim()) return;
+                void writeDiagnostic(
+                  `The image process said, before exit ${code}: ${said.trim()}`,
+                  {
+                    event: 'image_child_stderr',
+                  },
+                ).catch(() => {});
+              });
               child.postMessage(args);
               return child;
             },
