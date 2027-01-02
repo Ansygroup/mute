@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -97,6 +97,37 @@ test('a copy that was never made refuses and names what is missing', async () =>
     (error: { code: number; stderr: string }) => {
       assert.equal(error.code, 1);
       assert.match(error.stderr, /resources\/engine\/desktop\/runtime\/index\.mjs is missing/);
+      return true;
+    },
+  );
+});
+
+/*
+ * A directory that cannot be listed used to come back as an empty list, so a renamed `desktop/main`
+ * removed every module from the comparison and the check still said every file matched. The count in
+ * the pass line is the only place that showed it, and nobody reads a number they expect.
+ */
+test('a checkout with no desktop/main refuses rather than comparing the rest', async () => {
+  const { root, application } = tree();
+  rmSync(join(root, 'desktop/main'), { recursive: true, force: true });
+  await assert.rejects(
+    () => check(root, application),
+    (error: { code: number; stderr: string }) => {
+      assert.equal(error.code, 2);
+      assert.match(error.stderr, /the checkout has no desktop\/main to compare/);
+      return true;
+    },
+  );
+});
+
+test('a checkout with an empty desktop/preload refuses rather than comparing the rest', async () => {
+  const { root, application } = tree();
+  rmSync(join(root, 'desktop/preload/preload.mjs'), { force: true });
+  await assert.rejects(
+    () => check(root, application),
+    (error: { code: number; stderr: string }) => {
+      assert.equal(error.code, 2);
+      assert.match(error.stderr, /desktop\/preload carries no \.mjs file/);
       return true;
     },
   );

@@ -67,14 +67,27 @@ const engineFiles = [...enginePaths].filter((path) => /\.[a-z0-9]+$/i.test(path)
 if (!engineFiles.length)
   refuse('the engine list names no files, so this check would pass on nothing', 2);
 
+/* A directory that cannot be read is a refusal, not an empty list. This used to swallow the error and
+ * return nothing, so a renamed or missing `desktop/main` quietly dropped every module from the
+ * comparison and the check still printed "all N files match" - on a package it had not looked at. A
+ * check that passes because it saw nothing is the defect this file exists to catch. */
 const modules = (directory) => {
+  let names;
   try {
-    return readdirSync(join(root, directory))
-      .filter((name) => name.endsWith('.mjs'))
-      .map((name) => `${directory}/${name}`);
-  } catch {
-    return [];
+    names = readdirSync(join(root, directory));
+  } catch (cause) {
+    refuse(
+      `the checkout has no ${directory} to compare (${cause.message}), so this check would pass on a package it never looked at`,
+      2,
+    );
   }
+  const found = names.filter((name) => name.endsWith('.mjs'));
+  if (!found.length)
+    refuse(
+      `${directory} carries no .mjs file, so there is nothing there to compare and this check would pass on nothing`,
+      2,
+    );
+  return found.map((name) => `${directory}/${name}`);
 };
 
 /* What the packager copies wholesale into the app, and where the engine list's own files land. */
