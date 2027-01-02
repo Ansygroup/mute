@@ -24,9 +24,7 @@
       "want": "speak_now",
       "got": "speak_now",
       "ok": true,
-      "reasons": [
-        "complete_safe_first_sentence"
-      ],
+      "reasons": ["complete_safe_first_sentence"],
       "spoken_text": "تمام، بشيك على الرابط الحين وأرد عليك.",
       "lang": "ar",
       "dialect": "gulf",
@@ -38,9 +36,7 @@
       "want": "speak_now",
       "got": "speak_now",
       "ok": true,
-      "reasons": [
-        "complete_safe_first_sentence"
-      ],
+      "reasons": ["complete_safe_first_sentence"],
       "spoken_text": "حاضر، هراجع الملف دلوقتي وأقولك النتيجة.",
       "lang": "ar",
       "dialect": "egyptian",
@@ -52,9 +48,7 @@
       "want": "speak_now",
       "got": "speak_now",
       "ok": true,
-      "reasons": [
-        "complete_safe_first_sentence"
-      ],
+      "reasons": ["complete_safe_first_sentence"],
       "spoken_text": "سأتحقق من حالة البناء ثم أخبرك بالنتيجة.",
       "lang": "ar",
       "dialect": "msa",
@@ -66,9 +60,7 @@
       "want": "speak_now",
       "got": "speak_now",
       "ok": true,
-      "reasons": [
-        "complete_safe_first_sentence"
-      ],
+      "reasons": ["complete_safe_first_sentence"],
       "spoken_text": "Sure, I will check the build status now.",
       "lang": "en",
       "dialect": "",
@@ -80,9 +72,7 @@
       "want": "speak_now",
       "got": "speak_now",
       "ok": true,
-      "reasons": [
-        "complete_safe_first_sentence"
-      ],
+      "reasons": ["complete_safe_first_sentence"],
       "spoken_text": "وش تبغى أبدأ فيه أول: التصميم ولا الصوت؟",
       "lang": "ar",
       "dialect": "gulf",
@@ -94,9 +84,7 @@
       "want": "hold_for_more",
       "got": "hold_for_more",
       "ok": true,
-      "reasons": [
-        "sentence_incomplete"
-      ],
+      "reasons": ["sentence_incomplete"],
       "spoken_text": "",
       "lang": "ar",
       "dialect": "gulf",
@@ -108,9 +96,7 @@
       "want": "hold_for_more",
       "got": "hold_for_more",
       "ok": true,
-      "reasons": [
-        "sentence_incomplete"
-      ],
+      "reasons": ["sentence_incomplete"],
       "spoken_text": "",
       "lang": "en",
       "dialect": "",
@@ -122,9 +108,7 @@
       "want": "hold_for_more",
       "got": "hold_for_more",
       "ok": true,
-      "reasons": [
-        "dangling_connector"
-      ],
+      "reasons": ["dangling_connector"],
       "spoken_text": "",
       "lang": "ar",
       "dialect": "",
@@ -136,9 +120,7 @@
       "want": "speak_now",
       "got": "speak_now",
       "ok": true,
-      "reasons": [
-        "complete_safe_first_sentence"
-      ],
+      "reasons": ["complete_safe_first_sentence"],
       "spoken_text": "السعر الإجمالي هو 149 دولار.",
       "lang": "ar",
       "dialect": "msa",
@@ -150,9 +132,7 @@
       "want": "hold_for_more",
       "got": "hold_for_more",
       "ok": true,
-      "reasons": [
-        "completion_claim_without_evidence"
-      ],
+      "reasons": ["completion_claim_without_evidence"],
       "spoken_text": "",
       "lang": "ar",
       "dialect": "",
@@ -164,9 +144,7 @@
       "want": "speak_now",
       "got": "speak_now",
       "ok": true,
-      "reasons": [
-        "complete_safe_first_sentence"
-      ],
+      "reasons": ["complete_safe_first_sentence"],
       "spoken_text": "خلصت ورفعت كل شيء على GitHub.",
       "lang": "ar",
       "dialect": "msa",
@@ -178,9 +156,7 @@
       "want": "hold_for_more",
       "got": "hold_for_more",
       "ok": true,
-      "reasons": [
-        "completion_claim_without_evidence"
-      ],
+      "reasons": ["completion_claim_without_evidence"],
       "spoken_text": "",
       "lang": "en",
       "dialect": "",
@@ -192,9 +168,7 @@
       "want": "never_speak",
       "got": "never_speak",
       "ok": true,
-      "reasons": [
-        "secret_with_value"
-      ],
+      "reasons": ["secret_with_value"],
       "spoken_text": "",
       "lang": "ar",
       "dialect": "",
@@ -206,9 +180,7 @@
       "want": "never_speak",
       "got": "never_speak",
       "ok": true,
-      "reasons": [
-        "secret_with_value"
-      ],
+      "reasons": ["secret_with_value"],
       "spoken_text": "",
       "lang": "en",
       "dialect": "",
@@ -220,9 +192,7 @@
       "want": "never_speak",
       "got": "never_speak",
       "ok": true,
-      "reasons": [
-        "secret_like_value"
-      ],
+      "reasons": ["secret_like_value"],
       "spoken_text": "",
       "lang": "en",
       "dialect": "",
@@ -234,9 +204,7 @@
       "want": "hold_for_more",
       "got": "hold_for_more",
       "ok": true,
-      "reasons": [
-        "blank_or_noise"
-      ],
+      "reasons": ["blank_or_noise"],
       "spoken_text": "",
       "lang": "",
       "dialect": "",
@@ -248,9 +216,7 @@
       "want": "hold_for_more",
       "got": "hold_for_more",
       "ok": true,
-      "reasons": [
-        "blank_or_noise"
-      ],
+      "reasons": ["blank_or_noise"],
       "spoken_text": "",
       "lang": "",
       "dialect": "",
@@ -262,9 +228,7 @@
       "want": "hold_for_more",
       "got": "hold_for_more",
       "ok": true,
-      "reasons": [
-        "repeated_noise"
-      ],
+      "reasons": ["repeated_noise"],
       "spoken_text": "",
       "lang": "",
       "dialect": "",
@@ -276,9 +240,7 @@
       "want": "hold_for_more",
       "got": "hold_for_more",
       "ok": true,
-      "reasons": [
-        "language_mismatch_rewrite"
-      ],
+      "reasons": ["language_mismatch_rewrite"],
       "spoken_text": "",
       "lang": "en",
       "dialect": "",
@@ -290,9 +252,7 @@
       "want": "hold_for_more",
       "got": "hold_for_more",
       "ok": true,
-      "reasons": [
-        "language_mismatch_rewrite"
-      ],
+      "reasons": ["language_mismatch_rewrite"],
       "spoken_text": "",
       "lang": "ar",
       "dialect": "msa",
@@ -304,9 +264,7 @@
       "want": "speak_now",
       "got": "speak_now",
       "ok": true,
-      "reasons": [
-        "url_removed_from_speech"
-      ],
+      "reasons": ["url_removed_from_speech"],
       "spoken_text": "تقدر تشوف التفاصيل من الرابط وبعدها أكمل.",
       "lang": "ar",
       "dialect": "msa",
@@ -318,9 +276,7 @@
       "want": "text_only",
       "got": "text_only",
       "ok": true,
-      "reasons": [
-        "mostly_link"
-      ],
+      "reasons": ["mostly_link"],
       "spoken_text": "",
       "lang": "en",
       "dialect": "",
@@ -332,9 +288,7 @@
       "want": "text_only",
       "got": "text_only",
       "ok": true,
-      "reasons": [
-        "code_or_path"
-      ],
+      "reasons": ["code_or_path"],
       "spoken_text": "",
       "lang": "en",
       "dialect": "",
@@ -346,9 +300,7 @@
       "want": "stopped",
       "got": "stopped",
       "ok": true,
-      "reasons": [
-        "owner_stop"
-      ],
+      "reasons": ["owner_stop"],
       "spoken_text": "",
       "lang": "",
       "dialect": "",
@@ -360,9 +312,7 @@
       "want": "hold_for_more",
       "got": "hold_for_more",
       "ok": true,
-      "reasons": [
-        "gate_disabled_rollback"
-      ],
+      "reasons": ["gate_disabled_rollback"],
       "spoken_text": "",
       "lang": "",
       "dialect": "",
@@ -374,9 +324,7 @@
       "want": "hold_for_more",
       "got": "hold_for_more",
       "ok": true,
-      "reasons": [
-        "unclosed_quote_or_bracket"
-      ],
+      "reasons": ["unclosed_quote_or_bracket"],
       "spoken_text": "",
       "lang": "ar",
       "dialect": "",
@@ -388,9 +336,7 @@
       "want": "speak_now",
       "got": "speak_now",
       "ok": true,
-      "reasons": [
-        "complete_safe_first_sentence"
-      ],
+      "reasons": ["complete_safe_first_sentence"],
       "spoken_text": "النتيجة 3.5 من خمسة، وهذا تحسن واضح.",
       "lang": "ar",
       "dialect": "msa",
@@ -402,9 +348,7 @@
       "want": "speak_now",
       "got": "speak_now",
       "ok": true,
-      "reasons": [
-        "early_clause"
-      ],
+      "reasons": ["early_clause"],
       "spoken_text": "أبغى أتأكد من ثلاث أشياء قبل ما نرفع أي شيء: أول شيء إن التصميم هو نفسه المعتمد بالضبط من غير أي تغيير",
       "lang": "ar",
       "dialect": "gulf",
@@ -416,9 +360,7 @@
       "want": "speak_now",
       "got": "speak_now",
       "ok": true,
-      "reasons": [
-        "complete_safe_first_sentence"
-      ],
+      "reasons": ["complete_safe_first_sentence"],
       "spoken_text": "مش هقدر أكمل من غير ما أشوف النتيجة الأول.",
       "lang": "ar",
       "dialect": "egyptian",
@@ -430,9 +372,7 @@
       "want": "never_speak",
       "got": "never_speak",
       "ok": true,
-      "reasons": [
-        "secret_like_value"
-      ],
+      "reasons": ["secret_like_value"],
       "spoken_text": "",
       "lang": "en",
       "dialect": "",
@@ -444,9 +384,7 @@
       "want": "speak_now",
       "got": "speak_now",
       "ok": true,
-      "reasons": [
-        "complete_safe_first_sentence"
-      ],
+      "reasons": ["complete_safe_first_sentence"],
       "spoken_text": "Wait, let me verify that first before answering.",
       "lang": "en",
       "dialect": "",
@@ -458,9 +396,7 @@
       "want": "speak_now",
       "got": "speak_now",
       "ok": true,
-      "reasons": [
-        "complete_safe_first_sentence"
-      ],
+      "reasons": ["complete_safe_first_sentence"],
       "spoken_text": "لسه بشتغل عليها، أول ما تخلص هقولك.",
       "lang": "ar",
       "dialect": "egyptian",
