@@ -47,7 +47,7 @@
       "test": "browser, browser-live, browser-sign-in, browser-neko, browser-idle.sh",
       "measurement": "5 test files green",
       "spec": null,
-      "testCount": 165,
+      "testCount": 166,
       "tools": ["browser", "browser_run"]
     },
     {
@@ -150,7 +150,7 @@
       "test": "sandbox, sandbox-run",
       "measurement": "cold start ~3.5ms, RSS ~1.9MB, image 0MB",
       "spec": null,
-      "testCount": 49
+      "testCount": 52
     },
     {
       "name": "Free-tier router",
@@ -159,7 +159,7 @@
       "test": "free-tier-gateway",
       "measurement": "3 modules; failover measured per probe, 1 test file",
       "spec": null,
-      "testCount": 60
+      "testCount": 61
     },
     {
       "name": "Soak harness",

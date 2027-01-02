@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { createReadStream, createWriteStream } from 'node:fs';
+import { createReadStream } from 'node:fs';
 import {
   access,
   lstat,
@@ -16,9 +16,9 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { basename, isAbsolute, join, resolve } from 'node:path';
-import { pipeline } from 'node:stream/promises';
-import { createGunzip } from 'node:zlib';
 import { assetHash, downloadVerified } from './assets.mjs';
+import { expandImage } from './prepare-image-core.mjs';
+import { createPrepareLock } from './prepare-lock.mjs';
 import { computerNames, execute, finishRuntime } from './index.mjs';
 import { startupWslCode } from '../../src/shared/startup-feedback-facts.mjs';
 import { WINDOWS_INSTALLER_FILE, WINDOWS_RUNTIME_FILE } from '../../src/shared/windows-release.mjs';
@@ -516,16 +516,43 @@ async function prepareWindows(options, onComputerStart, progress) {
         status({ phase: 'installing', message: 'Installing your private computer…' });
       }
       progress.step = 'extract';
-      let expanded = 0;
-      const gunzip = createGunzip();
-      gunzip.on('data', (bytes) => {
-        expanded += bytes.length;
-        if (expanded > manifest.guest.expandedBytes)
-          gunzip.destroy(new Error('The Windows computer image is too large.'));
-      });
-      await pipeline(createReadStream(archive), gunzip, createWriteStream(image), { signal });
-      if (expanded !== manifest.guest.expandedBytes)
-        throw new Error('The Windows computer image has an unexpected size.');
+      /*
+       * The 3 GB gunzip is the work that held the main thread for 22,752 ms on 2027-01-01, inside a
+       * 23.0 s gap where the window could not repaint. It runs through `prepareImageFile`, which the
+       * desktop passes in as a child process; the default below is the same work in-process, for a
+       * host with no `utilityProcess` - a plain Node test, or the Windows check script.
+       *
+       * And it runs under a lock: two windows preparing the same computer at once doubles the disk,
+       * the time, and the chance that one finishes into a half-written image.
+       */
+      const prepareImageFile =
+        options.prepareImageFile ??
+        ((job) => expandImage({ ...job, signal: job.signal ?? signal }));
+      const lock = createPrepareLock({ path: join(controlRoot, 'prepare.lock') });
+      const waiting = 'Mute is already preparing its private computer in another window…';
+      let held = await lock.acquire();
+      if (!held.acquired) {
+        status({ phase: 'installing', message: waiting });
+        const deadline = Date.now() + 30 * 60_000;
+        while (!held.acquired) {
+          if (Date.now() > deadline)
+            throw new Error(
+              'Mute is still preparing its private computer in another window. Quit that window and try again.',
+            );
+          await new Promise((accept) => setTimeout(accept, 2_000));
+          held = await lock.acquire();
+        }
+      }
+      try {
+        await prepareImageFile({
+          archive,
+          image,
+          expandedBytes: manifest.guest.expandedBytes,
+          signal,
+        });
+      } finally {
+        await lock.release();
+      }
       if (!existing) {
         progress.step = 'import';
         await mkdir(computerPath, { recursive: true });
@@ -539,7 +566,23 @@ async function prepareWindows(options, onComputerStart, progress) {
         saved.initializing = false;
       } else {
         progress.step = 'update';
-        if ((await guest(['/bin/cat', '/var/lib/mute/identity'])) !== distribution.slice(4))
+        /*
+         * The identity is written by `windows-guest.py` at the top of every `start`, and the script that
+         * writes it is the one the tar below installs - so on the first launch after a guest image
+         * change the file can legitimately not exist yet. It is absent on a computer whose setup stopped
+         * between the import and the first `start` as well, and reading it as "changed" made that
+         * computer fail on every launch from then on, with a retry button that could only fail again.
+         *
+         * An absent file is therefore not a changed computer. `windows-guest.py` refuses a genuinely
+         * different identity itself, on the next `start`, from the same constant - so the check stays
+         * where the file is written instead of being duplicated here.
+         */
+        const identity = await guest([
+          '/bin/sh',
+          '-c',
+          'if [ -f /var/lib/mute/identity ]; then /bin/cat /var/lib/mute/identity; fi',
+        ]);
+        if (identity.trim() && identity.trim() !== distribution.slice(4))
           throw new Error('The Mute computer identity changed.');
         await guest(
           [

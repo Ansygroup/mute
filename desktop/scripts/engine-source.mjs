@@ -19,6 +19,8 @@ export const engineSourcePaths = [
   'desktop/runtime/assets.mjs',
   'desktop/runtime/database.mjs',
   'desktop/runtime/guest-config.mjs',
+  'desktop/runtime/prepare-image-core.mjs',
+  'desktop/runtime/prepare-lock.mjs',
 ];
 
 // A build writes these, so a fresh checkout does not have them.

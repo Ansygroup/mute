@@ -14,11 +14,27 @@
 name: Anchore Syft SBOM scan
 
 on:
-  push:
-    branches: ['main']
+  schedule:
+    - cron: '23 4 * * *'
+  pull_request:
+    paths:
+      - 'package.json'
+      - '**/package.json'
+      - 'pnpm-lock.yaml'
+      - '**/pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'requirements*.txt'
+      - '**/requirements*.txt'
+      - 'Dockerfile*'
+      - '**/Dockerfile*'
+      - '.github/workflows/**'
 
 permissions:
   contents: write
+
+concurrency:
+  group: anchore-syft-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   Anchore-Build-Scan:

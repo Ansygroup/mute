@@ -20,6 +20,7 @@ import {
   voiceHold,
   voicePrepareFailedLine,
   voicePrepareRetryDelay,
+  voicePrepareShowsRefusal,
   voiceSends,
   voiceUnsentLine,
 } from './voice';
@@ -31,7 +32,10 @@ import {
   hearPrepareEveryMs,
   hearStatusAttempts,
   hearStatusDelayMs,
+  shouldAskForModel,
+  stallClock,
   type Hear,
+  type HearInput,
 } from './hear';
 
 type LiveSlot = ReactNode | null;
@@ -317,7 +321,10 @@ export function Voice({
     };
     const prepare = async (attempt = 0) => {
       const state = await client.input();
-      if (!live || state.state === 'ready') return;
+      /* Only "the recogniser is here" stops the ask. A read that did not come back used to be
+         reported as that answer, so the one request that starts the download was skipped and
+         nothing said why - see `shouldAskForModel`. */
+      if (!live || !shouldAskForModel(state)) return;
       setPreparing({ progress: state.progress });
       /* The engine's own answer, not just the poll: when it decides nothing needs preparing it
          says so at once, and a bar that kept saying "getting ready" would be claiming a wait
@@ -336,13 +343,33 @@ export function Voice({
            rejection - so the bar said "Getting the voice ready" with nothing behind it, forever,
            and nothing anywhere said why. Now the bar stops claiming the wait, says the voice could
            not be got ready, and asks again on a growing delay a few times: once is not enough for
-           an engine that was still coming up, and every render would be a loop. */
-        stopPoll();
-        setPreparing(null);
-        // The engine's sentence when it gave one - a consent refusal tells the person what to change.
-        setError(answer.said ?? voicePrepareFailedLine);
+           an engine that was still coming up, and every render would be a loop.
+
+           A refusal that is going to be asked again is not shown at all. The route refuses with a
+           403 while voice input is off, and the first ask after the page turns it on is refused
+           against a preference that has not been written yet - so the bar used to tell a person to
+           turn on the thing they had just turned on, with the retry already pending. Nothing is
+           said and the bar keeps getting the voice ready, which is true: the ask is outstanding. */
+        const refusal = voicePrepareShowsRefusal({ attempt, answer });
         const delay = voicePrepareRetryDelay(attempt);
-        if (delay === null) return;
+        if (refusal !== null) {
+          stopPoll();
+          setPreparing(null);
+          setError(refusal);
+        }
+        if (delay === null) {
+          /*
+           * Giving up is a fact, and it was the only one this path kept to itself: the retries
+           * stopped and the bar went on saying nothing, so an app that had stopped asking for the
+           * model looked like an app that did not have voice.
+           */
+          stopPoll();
+          setPreparing(null);
+          setError(
+            'Mute stopped asking for the voice model. Turn voice input off and on in Settings, Voice and audio, to ask again.',
+          );
+          return;
+        }
         retry = window.setTimeout(() => {
           if (live) void prepare(attempt + 1);
         }, delay);
@@ -352,14 +379,24 @@ export function Voice({
       /* One clock that runs until the download ends, not a chain that each answer re-arms: a
          read that fails or hangs must not be able to stop the bar from noticing that nothing is
          moving. */
-      let last = state.progress;
-      let lastState = state.state;
-      let since = Date.now();
+      let clock: { since: number; progress?: number; state: HearInput['state'] } = {
+        since: Date.now(),
+        progress: state.progress,
+        state: state.state,
+      };
       const beganAt = Date.now();
       const tick = async () => {
         if (!live) return;
         const next = await client.input().catch(() => null);
         if (!live || !next) return;
+        /* A read that did not come back is not evidence that the download stopped, and it is not
+           evidence that it kept going either. The bar says nothing new, and the stall clock is
+           restarted: the window the bar was blind for is not a window the download was stopped
+           for, and reporting it as one is a stall that never happened. */
+        if (next.state === 'unknown') {
+          clock = stallClock(clock, next, Date.now());
+          return;
+        }
         if (next.state === 'ready') {
           setPreparing(null);
           stopPoll();
@@ -376,14 +413,10 @@ export function Voice({
            when the thing being measured changes. Without this the clock only ever started at the
            first poll for an engine that reports no percentage, so the line for that case became
            unreachable after ten seconds. */
-        if (next.progress !== last || next.state !== lastState) {
-          last = next.progress;
-          lastState = next.state;
-          since = Date.now();
-        }
+        clock = stallClock(clock, next, Date.now());
         setPreparing({
           progress: next.progress,
-          stalledMs: Date.now() - since,
+          stalledMs: Date.now() - clock.since,
           /* The ceiling is a separate clock from the stall clock on purpose: one asks "has this
              stopped", the other "has this taken unreasonably long", and they deserve different
              sentences. The bar keeps running at the ceiling rather than going quiet, because a
@@ -427,6 +460,16 @@ export function Voice({
     const changed = () => {
       settle('unknown');
       void readStatus();
+      /*
+       * And ask again, not only read again.
+       *
+       * The retries above stop after a few attempts, and until now nothing restarted them: turning
+       * voice input on re-read the status and drew the bar, but never posted the prepare, so the one
+       * moment a person can make the download possible was the one moment nothing asked for it. A
+       * first run turns voice on after the app has already given up, which is why a fresh profile
+       * could sit in `not_downloaded` with an empty engine log.
+       */
+      void prepare();
     };
     window.addEventListener('mute:voice-input-changed', changed);
     return () => {

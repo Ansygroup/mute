@@ -128,6 +128,7 @@ type DesktopWindow = Window & {
     onNavigate?(listener: (path: string) => void): () => void;
     openExternal(url: string): Promise<void>;
     getPreferences(): Promise<DesktopPreferences>;
+    reportError?(detail: RendererErrorDetail): Promise<void>;
     takeAppOpening?(
       consented: boolean,
       distinctId: string | null,
@@ -144,6 +145,21 @@ type DesktopWindow = Window & {
     setChatReadCursor?(ownerId: string, threadId: string, cursor: ChatReadCursor): Promise<void>;
   };
 };
+
+/** What a page sends when its own render throws: the message, the component, and the stack. */
+export type RendererErrorDetail = { message: string; component?: string | null; stack?: string };
+
+/**
+ * Tell the desktop shell that this page threw.
+ *
+ * A browser tab has a console; a packaged window does not, and React's concurrent root can swallow a
+ * render error without a console entry, a `window.onerror`, or an unhandled rejection. The shell
+ * writes it to the startup log, which is the record a packaged run can be read from afterwards.
+ */
+export function desktopReportError(detail: RendererErrorDetail) {
+  const sent = (window as DesktopWindow).muteDesktop?.reportError?.(detail);
+  void sent?.catch(() => {});
+}
 
 export function desktopRendererReady() {
   void (window as DesktopWindow).muteDesktop?.ready?.();

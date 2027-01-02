@@ -103,6 +103,34 @@ const ROWS: Row[] = [
     accepts: () => run('scripts/check-skill-citations.mjs', { args: ['.'] }),
   },
   {
+    script: 'scripts/check-engine-source.mjs',
+    red: 'a copied module importing one the package does not carry',
+    message: /which the package does not carry/,
+    refuses: () =>
+      run('scripts/check-engine-source.mjs', {
+        args: [
+          '--root',
+          tree({
+            'desktop/scripts/engine-source.mjs':
+              "export const engineSourcePaths = ['desktop/main/a.mjs'];\nexport function engineSourcePathsFor() {\n  return engineSourcePaths;\n}\n",
+            'desktop/main/a.mjs': "import { b } from './b.mjs';\nexport const a = b;\n",
+          }),
+        ],
+      }),
+    accepts: () =>
+      run('scripts/check-engine-source.mjs', {
+        args: [
+          '--root',
+          tree({
+            'desktop/scripts/engine-source.mjs':
+              "export const engineSourcePaths = ['desktop/main/a.mjs', 'desktop/main/b.mjs'];\nexport function engineSourcePathsFor() {\n  return engineSourcePaths;\n}\n",
+            'desktop/main/a.mjs': "import { b } from './b.mjs';\nexport const a = b;\n",
+            'desktop/main/b.mjs': 'export const b = 1;\n',
+          }),
+        ],
+      }),
+  },
+  {
     script: 'scripts/check-format.mjs',
     red: 'no base commit to diff against, the case it was written to fail instead of checking nothing',
     message: /needs a base commit/,
@@ -136,6 +164,10 @@ const ROWS: Row[] = [
   {
     script: 'scripts/check-module-declarations.mjs',
     provenBy: 'tests/check-module-declarations.test.ts',
+  },
+  {
+    script: 'scripts/check-packaged-paths.mjs',
+    provenBy: 'tests/package-paths.test.ts',
   },
   {
     script: 'scripts/check-shard-coverage.mjs',
@@ -173,6 +205,10 @@ const ROWS: Row[] = [
     script: 'scripts/check-task-workspace.mjs',
     exempt:
       'it builds a folder with the real writer and compares it to a page in this tree, so the input it takes is the tree. The writer’s red cases are in tests/task-workspace.test.ts.',
+  },
+  {
+    script: 'scripts/check-old-design.mjs',
+    provenBy: 'tests/old-design-ratchet.test.ts',
   },
 ];
 
@@ -217,9 +253,22 @@ test('every check in scripts/ has a row, and no row names a check that is gone',
     'scripts/ci-code-scope.mjs',
     'scripts/pr-evidence.ts',
   ].sort();
+  /*
+   * The message names what to do, because this red is how a person finds out the table exists: it
+   * fired twice in one night on PRs that added a check and not a row, and both times the reader had
+   * to open the test to learn which line was missing.
+   */
+  const named = ROWS.map((row) => row.script).sort();
+  const missing = onDisk.filter((script) => !named.includes(script));
+  const gone = named.filter((script) => !onDisk.includes(script));
   assert.deepEqual(
-    ROWS.map((row) => row.script).sort(),
+    named,
     onDisk,
-    'a check with no row, or a row with no check',
+    [
+      missing.length ? `add a row for ${missing.join(', ')} in ROWS` : '',
+      gone.length ? `remove the row for ${gone.join(', ')}, which is no longer in scripts/` : '',
+    ]
+      .filter(Boolean)
+      .join('; ') || 'a check with no row, or a row with no check',
   );
 });

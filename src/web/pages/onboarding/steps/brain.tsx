@@ -379,7 +379,8 @@ function KeyForm({
           checking={c.checking}
           saved={modelProviderInfo[provider].catalog === 'bundled'}
           disabled={
-            !!formatError || (c.models.workspaces.length > 0 && !settings.workspaceId.trim())
+            !!formatError ||
+            (c.models.workspaces.length > 0 && !(settings.workspaceId ?? '').trim())
           }
         />
       </div>

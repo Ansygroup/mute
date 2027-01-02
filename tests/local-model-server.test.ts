@@ -45,6 +45,14 @@ if (mode === 'hang') {
       );
       return;
     }
+    // A server that takes the request and answers with nothing in it: 200, and an empty content.
+    if (request.url?.endsWith('/chat/completions') && mode === 'empty') {
+      response.setHeader('content-type', 'application/json');
+      response.end(
+        JSON.stringify({ choices: [{ message: { role: 'assistant', content: '' } }] }),
+      );
+      return;
+    }
     response.statusCode = 404;
     response.end();
   }).listen(port, '127.0.0.1');
@@ -157,6 +165,25 @@ test('a server that lists its model and cannot answer is not ready, and the prob
 
   const muted = await start('muted');
   const listed = await muted.started;
+  const models = await fetch(`${listed.baseUrl}/models`).then((response) => response.json());
+  assert.equal(models.data[0].id, localModelId, 'it does list the model it was started with');
+  await assert.rejects(listed.probe(5_000), (error: Error) => {
+    assert.ok(error instanceof LocalServerError);
+    assert.match(error.message, /did not answer/);
+    assert.match(error.message, /Add a key in Models/);
+    return true;
+  });
+  await listed.stop();
+  delete process.env.FAKE_MODE;
+});
+
+test('a server that answers 200 with nothing in it is not ready, and the probe says so', async () => {
+  // The readiness lie one level below the status code: the request succeeded, so the probe called it
+  // ready and drained the body without reading it. A model that spends its one token thinking
+  // returns 200 with content "", which is an answer in the HTTP sense and in no other, and the app
+  // then said the model was ready and hid the one control that adds a key.
+  const silent = await start('empty');
+  const listed = await silent.started;
   const models = await fetch(`${listed.baseUrl}/models`).then((response) => response.json());
   assert.equal(models.data[0].id, localModelId, 'it does list the model it was started with');
   await assert.rejects(listed.probe(5_000), (error: Error) => {

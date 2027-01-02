@@ -1866,3 +1866,54 @@ test('the keyless pollinations road carries no tools and every other road keeps 
     'nothing to drop is left alone',
   );
 });
+
+/*
+ * The ending the shipped chain actually reaches, and the sentence that stood there.
+ *
+ * The guard above drives a chain of one, so every road refuses and the early branch answers with the
+ * size. The shipped chain is thirteen roads, only one of which publishes a ceiling: the keyed roads
+ * never count as refusing the size, so that branch cannot fire, the fitting chain is the keyed roads,
+ * none of them has a key, and the walk ends with nothing tried. On main that ending said "no provider
+ * that may see this conversation is available ... or mark this conversation as not sensitive", which
+ * names a privacy gate this handler never consulted and offers a setting that cannot shorten a
+ * request. Measured 2026-12-25: the cause was the length of the only keyless road.
+ */
+test('a size refusal that leaves no road to try names the length, not the conversation', async () => {
+  const keyless: FreeProvider = {
+    name: 'tiny-keyless',
+    baseUrl: 'http://t',
+    model: 't-1',
+    trainingPolicy: 'no',
+    requestChars: 30,
+    carriesTurn: false,
+  };
+  // A keyed road with no key: it fits the size, so not every road refused, and it is not configured,
+  // so nothing is tried. That is the shipped chain's shape in two entries.
+  const keyed: FreeProvider = {
+    name: 'keyed',
+    baseUrl: 'http://k',
+    model: 'm',
+    keyEnv: 'NOBODY_SET_THIS_KEY',
+    trainingPolicy: 'no',
+  };
+  delete process.env.NOBODY_SET_THIS_KEY;
+  const sent: string[] = [];
+  const fetchFn = (async (_url: string, init?: { body?: unknown }) => {
+    sent.push(String(init?.body ?? ''));
+    return okResponse('x');
+  }) as unknown as typeof fetch;
+  const alone = gateway([keyless, keyed], fetchFn);
+  const reply = await alone.app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: { model: 'openai', messages: [{ role: 'user', content: 'a'.repeat(39) }] },
+  });
+  alone.handle.close();
+  const message = String(reply.json().error.message);
+  assert.equal(sent.length, 0, 'no road was asked to take a request that does not fit');
+  assert.equal(reply.statusCode, 503, message);
+  assert.match(message, /30 characters/, message);
+  assert.doesNotMatch(message, /may see this conversation/i, message);
+  assert.doesNotMatch(message, /not sensitive/i, message);
+  assert.doesNotMatch(message, /busy/i, message);
+});

@@ -145,7 +145,15 @@ import { clearInstalledWindowsUpdates } from '../main/windows-update.mjs';
 import { spawn } from 'node:child_process';
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createEngineLog } from '../main/engine-log.mjs';
-import { watchEventLoop } from '../main/event-loop-watch.mjs';
+import { createMaskedText } from '../main/masked-text.mjs';
+import { runPrepareImage } from '../main/prepare-runner.mjs';
+import { loadSetupWithRetry, setupLoadAttempts } from '../main/setup-load.mjs';
+import { createStatusUi } from '../main/status-ui.mjs';
+import { isSetupDocumentUrl } from '../main/setup-server.mjs';
+import { writeEngineOrigin } from '../main/engine-origin.mjs';
+import { setupFiles, setupPrefix } from '../main/setup-server.mjs';
+import { setupDocumentUrl, startSetupServer } from '../main/setup-server-main.mjs';
+import { gapShapeSentence, watchEventLoop } from '../main/event-loop-watch.mjs';
 import { createMainProfile, profileFileName } from '../main/main-profile.mjs';
 import {
   RENDER_TICK_MS,
@@ -668,6 +676,14 @@ async function runningDesktop(
   if (packaged && (existingProfileRoot || storedProfile || initialState !== 'fresh'))
     await mkdir(join(dirname(storage.path), 'nod', 'profiles', 'local'), { recursive: true });
   const windows = [];
+  /*
+   * The setup document's server, as the app forks it. The harness has to know the address the app
+   * actually serves, because the app's own IPC gate is what decides whether the window can talk to
+   * it - a fixture that classified the load with `setupResource` alone took the engine branch and
+   * asserted against a frame URL the app rejects.
+   */
+  let setupServerAddress;
+  const setupServers = [];
   const children = [];
   const nativeAnalytics = [];
   const helpers = [];
@@ -742,6 +758,19 @@ async function runningDesktop(
     // The names main.mjs imports: real modules where they exist, stubs only for Electron and the OS.
     RENDER_TICK_MS,
     STARTUP_LOG_CAP_BYTES,
+    // The loopback move's names, imported rather than stubbed for the reason the harness exists.
+    createMaskedText,
+    createStatusUi,
+    gapShapeSentence,
+    isSetupDocumentUrl,
+    loadSetupWithRetry,
+    runPrepareImage,
+    setupLoadAttempts,
+    setupDocumentUrl,
+    setupFiles,
+    setupPrefix,
+    startSetupServer,
+    writeEngineOrigin,
     assistantNotificationPreview,
     connectFlatpakPortal,
     createEngineLog,
@@ -1016,6 +1045,24 @@ async function runningDesktop(
     },
     utilityProcess: {
       fork(file, args, options) {
+        if (/[\\/]setup-server-child\.mjs$/.test(file)) {
+          const server = Object.assign(new EventEmitter(), { file, args, options, killed: false });
+          server.kill = () => {
+            server.killed = true;
+            server.emit('exit', 0);
+          };
+          setupServers.push(server);
+          setupServerAddress = {
+            origin: 'http://127.0.0.1:4311',
+            nonce: String(options.env.MUTE_SETUP_NONCE ?? ''),
+          };
+          setImmediate(() =>
+            server.emit('message', {
+              data: { type: 'listening', port: 4311 },
+            }),
+          );
+          return server;
+        }
         if (/[\\/]feedback\.mjs$/.test(file)) {
           const helper = Object.assign(new EventEmitter(), { file, args, options, sent: [] });
           helper.postMessage = (message) => {
@@ -1112,7 +1159,9 @@ async function runningDesktop(
         this.visible = true;
       }
       loadURL(url) {
-        const setup = setupResource(url) === 'index.html';
+        // The app's own test, not a copy of half of it: the scheme or the address it is serving.
+        const setup =
+          setupResource(url) === 'index.html' || isSetupDocumentUrl(url, setupServerAddress);
         if (setup) {
           this.path = new URL(url).pathname;
           this.query = Object.fromEntries(new URL(url).searchParams);
@@ -1321,6 +1370,8 @@ async function runningDesktop(
     secondInstance: (argv) => appEvents.emit('second-instance', {}, argv),
     windows,
     children,
+    setupServers,
+    setupServerAddress: () => setupServerAddress,
     nativeAnalytics,
     helpers,
     storage,

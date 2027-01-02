@@ -131,6 +131,16 @@ export function renderFailureMessage({ listened, waitedMs, silentMs, served, ser
     const silent = Math.round((silentMs ?? waitedMs) / 1000);
     if (served) {
       const ago = Math.round((servedAgoMs ?? silentMs ?? waitedMs) / 1000);
+      /*
+       * `servedAt` is app-wide - the last time any page asked the app for anything - and it can
+       * predate this window. Run 53258707546 is the case: the chat window opened at 06:35:59 and
+       * failed 135 seconds later, but the last answer had gone to the setup window at 06:35:25, so
+       * the sentence said "the app last answered it 169 seconds ago" about a window that was 135
+       * seconds old. The interval a verdict is about is the silence it measured; the other one is
+       * named only when it is the same interval, which is what "since" is doing here.
+       */
+      if (ago > silent)
+        return `Mute's window did not finish loading: nothing asked the app for anything in ${silent} seconds after this window opened. Quit Mute and open it again; Try again reloads the same window.`;
       return `Mute's window stopped being served: the app last answered it ${ago} seconds ago, and nothing has asked since. Quit Mute and open it again; Try again reloads the same window.`;
     }
     return `Mute's window did not finish loading: the page never asked the app for anything in ${silent} seconds, so nothing was served and nothing could be drawn. Quit Mute and open it again; Try again reloads the same window.`;

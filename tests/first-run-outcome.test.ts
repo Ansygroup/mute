@@ -13,20 +13,59 @@ import * as outcome from '../scripts/lib/first-run-outcome.mjs';
  */
 
 const READY_BLOCK =
-  'The main process was blocked for 8.9s, so the window could not repaint or take a click. ' +
-  'phase=ready stage=ready runtime=ready.';
+  "The main process's timer arrived 8.9s late. phase=ready stage=ready runtime=ready. " +
+  'from=2027-01-01T16:51:43.147Z to=2027-01-01T16:51:52.683Z. wall=8900ms mono=8890ms ' +
+  'shape=clocks-agree. The wall clock advanced 8.9s and the monotonic clock 8.9s, so no clock ' +
+  'stepped and the process was either blocked or not scheduled: only the profile can say which.';
 const PREPARING_BLOCK =
-  'The main process was blocked for 5.4s, so the window could not repaint or take a click. ' +
-  'phase=preparing stage=computer runtime=preparing.';
+  "The main process's timer arrived 5.4s late. phase=preparing stage=computer runtime=preparing. " +
+  'from=2027-01-01T16:51:43.147Z to=2027-01-01T16:51:48.547Z. wall=5400ms mono=5395ms ' +
+  'shape=clocks-agree. The wall clock advanced 5.4s and the monotonic clock 5.4s, so no clock ' +
+  'stepped and the process was either blocked or not scheduled: only the profile can say which.';
+/* The same length, and the wall moved alone: a clock step, which is not a block. */
+const CLOCK_STEP_BLOCK =
+  "The main process's timer arrived 9.5s late. phase=ready stage=ready runtime=ready. " +
+  'from=2027-01-01T16:51:43.147Z to=2027-01-01T16:51:52.683Z. wall=9537ms mono=120ms ' +
+  'shape=clock-step. The wall clock advanced 9.5s and the monotonic clock 0.1s, so the clock ' +
+  'stepped: the app was not blocked, its timer was handed the wrong time.';
 
 test('a block is read from the app’s own line, with its phase and its length', () => {
   const gaps = outcome.blockedGaps(
     `Preparing local runtime.\n${PREPARING_BLOCK}\n${READY_BLOCK}\n`,
   );
   assert.deepEqual(gaps, [
-    { seconds: 5.4, phase: 'preparing', stage: 'computer', runtime: 'preparing' },
-    { seconds: 8.9, phase: 'ready', stage: 'ready', runtime: 'ready' },
+    {
+      seconds: 5.4,
+      phase: 'preparing',
+      stage: 'computer',
+      runtime: 'preparing',
+      shape: 'clocks-agree',
+    },
+    { seconds: 8.9, phase: 'ready', stage: 'ready', runtime: 'ready', shape: 'clocks-agree' },
   ]);
+});
+
+/*
+ * The same line after the watcher started carrying the window and both clocks. The fields after the
+ * runtime are additions to a line three readers parse, so the shape they rely on - the seconds, the
+ * three `key=value` pairs, and `from`/`to` immediately after them - has to survive one being appended.
+ */
+const STAMPED_BLOCK =
+  "The main process's timer arrived 9.5s late. phase=ready stage=ready runtime=ready. " +
+  'from=2027-01-01T16:51:43.147Z to=2027-01-01T16:51:52.683Z. wall=9537ms mono=9531ms ' +
+  'shape=clocks-agree. The wall clock advanced 9.5s and the monotonic clock 9.5s, so no clock ' +
+  'stepped and the process was either blocked or not scheduled: only the profile can say which.';
+
+test('the block line still parses once the clocks are on it', () => {
+  const gaps = outcome.blockedGaps(`${STAMPED_BLOCK}\n`);
+  assert.deepEqual(gaps, [
+    { seconds: 9.5, phase: 'ready', stage: 'ready', runtime: 'ready', shape: 'clocks-agree' },
+  ]);
+  // The window a profile is joined against, read from the same sentence.
+  const window = /runtime=\S+\. from=(\S+) to=(\S+)\./.exec(STAMPED_BLOCK);
+  assert.ok(window, 'the from/to window no longer follows the runtime field');
+  assert.equal(window[1], '2027-01-01T16:51:43.147Z');
+  assert.equal(window[2], '2027-01-01T16:51:52.683Z');
 });
 
 /*
@@ -209,7 +248,14 @@ const walkSource = readFileSync(
 
 test('the walk attempts the stage twice inside one budget', () => {
   assert.match(walkSource, /withRetry\('reach chat'/, 'the walk goes through the bounded retry');
-  assert.match(walkSource, /walkDeadline = launchedAt \+ 420_000/, 'the retry shares the budget');
+  /* The number moved once (420 s to 600 s, because a clean Windows first run spends 221 s before the
+   * walk begins), so the assertion is a floor rather than the literal: the budget may grow with a
+   * reason, and it may not shrink below the value that was measured against the app's own start. */
+  const budget = Number(walkSource.match(/walkDeadline = launchedAt \+ (\d+)_000/)?.[1]);
+  assert.ok(
+    Number.isFinite(budget) && budget * 1000 >= 420_000,
+    'the retry shares a budget no smaller than the one the walk was measured with',
+  );
   assert.match(
     walkSource,
     /attemptNumber === 1 \? Math\.round\(remaining \/ 2\) : remaining/,
@@ -239,11 +285,26 @@ test('the outcome is reported after the app has quit, because the profile is flu
 });
 
 test('a profile that failed is not reported as a profile that was taken', () => {
+  /*
+   * The presence test is read out of the walker and applied to the line the app writes, rather than
+   * asserted as source text. The literal assertion this replaces is what froze the bug in place: it
+   * pinned `over \d+s\.` - the shape `main-profile.mjs` writes only when it does not know when the
+   * profile started - while the shape it writes whenever it does is `over 141s from <timestamp>.`
+   */
+  const pattern = /const written = \/(.+?)\/\.test\(record\)/.exec(walkSource);
+  assert.ok(pattern, 'the profile presence test is a literal pattern this can read');
+  const written = new RegExp(pattern[1]);
   assert.match(
-    walkSource,
-    /\/Main thread profile over \\d\+s\\\.\//,
-    'only the ranked profile line counts as a profile',
+    'Main thread profile over 141s from 2027-01-02T08:22:14.639Z.',
+    written,
+    'the ranked profile line carries the window it covers, and the presence test has to match it',
   );
+  assert.match(
+    'Main thread profile over 141s.',
+    written,
+    'the shape without a window still counts',
+  );
+
   assert.match(
     walkSource,
     /Main thread profile: the profiler could not be stopped/,
@@ -298,4 +359,38 @@ test('the stall phase turns voice input on before it waits for a download the en
     /stall-gate\.json/,
     'and which of the two it found is written to the artifact',
   );
+});
+
+/*
+ * The defect the stamp exists to end, reproduced inside the parser that reads it.
+ *
+ * `blockedGaps` returned `{seconds, phase, stage, runtime}` for every line and `classify` counted
+ * every one as a block, so a line whose own `shape=clock-step` says the wall clock moved alone
+ * still became a 9.5 s block and could still set `blockAfterReady`. The gate fed this function a
+ * clock-step line and got `[{"seconds":9.5,"phase":"ready","stage":"ready","runtime":"ready"}]`.
+ * It is recorded now, and it is not counted.
+ */
+test('a clock step is recorded and is not counted as a block', () => {
+  const gaps = outcome.blockedGaps(`${CLOCK_STEP_BLOCK}\n`);
+  assert.deepEqual(gaps, [
+    { seconds: 9.5, phase: 'ready', stage: 'ready', runtime: 'ready', shape: 'clock-step' },
+  ]);
+  const named = outcome.classify({ record: CLOCK_STEP_BLOCK, walk: PRESS_STILL_OUTSTANDING });
+  assert.deepEqual(named.facts.blocks, [], 'a clock step was counted as a block');
+  assert.equal(named.facts.clockSteps.length, 1, 'the clock step was dropped instead of recorded');
+  assert.equal(named.facts.blockAfterReady, false, 'a clock step set the after-ready flag');
+  assert.equal(named.stage, 'unclassified');
+  assert.doesNotMatch(named.sentence, /blocked for 9\.5s/);
+});
+
+test('a line from a build without the stamp is kept and is not counted either', () => {
+  const legacy =
+    'The main process was blocked for 6.8s, so the window could not repaint or take a click. phase=ready stage=ready runtime=ready.\n';
+  assert.deepEqual(outcome.blockedGaps(legacy), [
+    { seconds: 6.8, phase: 'ready', stage: 'ready', runtime: 'ready', shape: 'unmeasured' },
+  ]);
+  const named = outcome.classify({ record: legacy, walk: PRESS_STILL_OUTSTANDING });
+  assert.deepEqual(named.facts.blocks, []);
+  assert.equal(named.facts.unmeasured.length, 1);
+  assert.equal(named.facts.blockAfterReady, false);
 });
