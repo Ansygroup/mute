@@ -163,6 +163,9 @@ export function createLocalVoiceProvider(options: {
     get transcriptionConfigured() {
       return speechInputReady();
     },
+    /* The on-device recogniser is exactly what "remote" is not: it needs the model on disk, so a
+     * prepare is always the right answer for it. */
+    remoteTranscriptionConfigured: false,
     get voices() {
       return availableVoices();
     },

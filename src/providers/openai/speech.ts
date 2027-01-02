@@ -74,6 +74,7 @@ export function createOpenAISpeechProvider(options: {
   }
   return {
     id: 'openai',
+    remoteTranscriptionConfigured: true,
     voices,
     defaultVoice,
     get configured() {
