@@ -51,6 +51,13 @@ jobs:
       # the module graph instead of the list, on every pull request, in a required job.
       - name: Every module the packaged engine imports is in the package
         run: node scripts/check-engine-source.mjs
+      # The same defect one step earlier: a file can be carried correctly and still reach a person
+      # unbuilt. #1866 changed `desktop/main/*`, which the packager copies wholesale into the
+      # installer, and `windows-build.yml`'s path filter did not list it - so nothing built it and the
+      # first build of that code would have been a tag. This derives the trigger set from the graph
+      # above and refuses when the filter does not cover one of its files.
+      - name: Every file the package carries can start a packaged build
+        run: node scripts/check-build-trigger.mjs
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
