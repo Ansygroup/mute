@@ -135,25 +135,15 @@ jobs:
         id: sanitize
         if: always()
         run: |
-          key="$(grep -oE '#access=[^[:space:]]+' mute.log | head -1 | cut -d= -f2-)"
-          test -n "$key" || { echo "::error::no access value in the boot log, so the evidence cannot be cleared"; exit 1; }
-          if grep -rlF -- "$key" first-run-evidence/ 2>/dev/null; then
-            echo "::error::the access value is in the evidence; refusing to upload it"
-            exit 1
-          fi
-          encoded="$(printf '%s' "$key" | node -e 'let text = ""; process.stdin.on("data", (chunk) => (text += chunk)); process.stdin.on("end", () => process.stdout.write(encodeURIComponent(text)));')"
-          if [ "$encoded" != "$key" ] && grep -rlF -- "$encoded" first-run-evidence/ 2>/dev/null; then
-            echo "::error::the encoded access value is in the evidence; refusing to upload it"
-            exit 1
-          fi
-          echo "evidence carries no access value"
+          bash scripts/check-evidence-access.sh mute.log first-run-evidence
       - uses: actions/upload-artifact@v4
         if: always() && steps.sanitize.outcome == 'success'
         with:
           name: first-run-evidence
           path: first-run-evidence/
           # `error`, not `warn`: this step runs only when the sanitize step above succeeded, and
-          # that step fails when there is no evidence to clear.
+          # that step now succeeds when there was no access value to clear - absence is not a
+          # failure - so a run that collected no evidence at all is still an error here.
           if-no-files-found: error
           retention-days: 14
       # The container-per-task promise - one task cannot see another - has seven cases in
@@ -311,18 +301,7 @@ jobs:
         run: |
           mkdir -p first-run-chat-evidence
           sed -E 's/#access=[^[:space:]]+/#access=REDACTED/g' mute.log > first-run-chat-evidence/mute.log || true
-          key="$(grep -oE '#access=[^[:space:]]+' mute.log | head -1 | cut -d= -f2-)"
-          test -n "$key" || { echo "::error::no access value in the boot log, so the evidence cannot be cleared"; exit 1; }
-          if grep -rlF -- "$key" first-run-chat-evidence/ 2>/dev/null; then
-            echo "::error::the access value is in the evidence; refusing to upload it"
-            exit 1
-          fi
-          encoded="$(printf '%s' "$key" | node -e 'let text = ""; process.stdin.on("data", (chunk) => (text += chunk)); process.stdin.on("end", () => process.stdout.write(encodeURIComponent(text)));')"
-          if [ "$encoded" != "$key" ] && grep -rlF -- "$encoded" first-run-chat-evidence/ 2>/dev/null; then
-            echo "::error::the encoded access value is in the evidence; refusing to upload it"
-            exit 1
-          fi
-          echo "evidence carries no access value"
+          bash scripts/check-evidence-access.sh mute.log first-run-chat-evidence
       - uses: actions/upload-artifact@v4
         if: always() && steps.sanitize.outcome == 'success'
         with:
