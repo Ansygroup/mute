@@ -89,6 +89,48 @@ export function voiceButtonMode(input: { canAnswer: boolean }): 'record' | 'dict
 }
 
 /**
+ * What pressing the voice control does, given the engine's own state.
+ *
+ * This is the rule three packaged walks paid for. The control is disabled when pressing it could do
+ * nothing at all, and it is enabled - and presses ask the engine to prepare - in the two states that
+ * mean "not here yet": `not_downloaded` and `downloading`. A walk failed on each of them in turn:
+ * first `controlDisabled: true` with the model absent, then the same sentence with the model
+ * downloading, because only one of the two had been exempted. Then, once the control was enabled,
+ * the press had nothing to reach because the engine's status carried no `localInput` at all.
+ *
+ * So the decision is one function, tested here rather than on a Windows runner: `prepare` when the
+ * engine is not ready but could be, `start` when it is, `none` when pressing could do nothing.
+ */
+export function voicePressAction(input: {
+  /** The engine says it can dictate now. */
+  available: boolean;
+  /** The engine's own state, when it reports one. */
+  state?: 'not_downloaded' | 'downloading' | 'ready' | 'failed' | undefined;
+  /** Something else already holds the control (a recording, a send). */
+  busy?: boolean;
+  /** The composer is not on screen. */
+  inactive?: boolean;
+}): 'prepare' | 'start' | 'none' {
+  if (input.inactive) return 'none';
+  if (input.busy) return 'none';
+  if (input.available) return 'start';
+  if (input.state === 'not_downloaded' || input.state === 'downloading') return 'prepare';
+  // `failed` and a missing state are the cases where a press really would do nothing: the engine is
+  // not there and nothing is fetching it.
+  return 'none';
+}
+
+/** True when the control must be disabled: pressing it would do nothing at all. */
+export function voicePressDisabled(input: {
+  available: boolean;
+  state?: 'not_downloaded' | 'downloading' | 'ready' | 'failed' | undefined;
+  busy?: boolean;
+  inactive?: boolean;
+}): boolean {
+  return voicePressAction(input) === 'none';
+}
+
+/**
  * Whether a build has no way to hear at all, which is the one case where the composer opens by
  * itself.
  *

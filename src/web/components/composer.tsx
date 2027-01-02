@@ -52,7 +52,13 @@ import { MicrophonePicker, VoiceRecorder, VoiceSetup } from './voice-recorder';
 import { MuteMic, MuteSend } from '../design/mute-icons';
 import { usePushToTalk } from '../hooks/use-push-to-talk';
 import { clearVoiceSource, setVoiceSource } from '../lib/voice-activity';
-import { appendTranscript, dictationUnavailable, voiceButtonMode } from '../lib/push-to-talk';
+import {
+  appendTranscript,
+  dictationUnavailable,
+  voiceButtonMode,
+  voicePressAction,
+  voicePressDisabled,
+} from '../lib/push-to-talk';
 import { MessageQuote } from './message';
 
 interface DraftAttachment {
@@ -1228,17 +1234,22 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                  * recogniser-missing case is excluded from the refusal and the press reaches
                  * `prepareAudio`, which is the call that asks the engine to fetch it.
                  */
-                disabled={
-                  !active ||
-                  (!dictation.available && !recogniserMissing) ||
-                  hasRecording ||
-                  sendingAudio
-                }
+                disabled={voicePressDisabled({
+                  available: dictation.available,
+                  state: speech?.localInput?.state,
+                  busy: hasRecording || sendingAudio || dictation.recording,
+                  inactive: !active,
+                })}
                 onPointerDown={(event) => {
                   event.preventDefault();
-                  if (dictation.recording) return;
-                  if (!dictation.available) void prepareAudio().catch(() => {});
-                  else void dictation.start();
+                  const action = voicePressAction({
+                    available: dictation.available,
+                    state: speech?.localInput?.state,
+                    busy: hasRecording || sendingAudio || dictation.recording,
+                    inactive: !active,
+                  });
+                  if (action === 'prepare') void prepareAudio().catch(() => {});
+                  else if (action === 'start') void dictation.start();
                 }}
                 onPointerUp={() => {
                   if (dictation.recording) void dictation.stop();
@@ -1249,9 +1260,14 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                 onKeyDown={(event) => {
                   if (event.key !== ' ' && event.key !== 'Enter') return;
                   event.preventDefault();
-                  if (dictation.recording) return;
-                  if (!dictation.available) void prepareAudio().catch(() => {});
-                  else void dictation.start();
+                  const action = voicePressAction({
+                    available: dictation.available,
+                    state: speech?.localInput?.state,
+                    busy: hasRecording || sendingAudio || dictation.recording,
+                    inactive: !active,
+                  });
+                  if (action === 'prepare') void prepareAudio().catch(() => {});
+                  else if (action === 'start') void dictation.start();
                 }}
                 onKeyUp={(event) => {
                   if (event.key !== ' ' && event.key !== 'Enter') return;

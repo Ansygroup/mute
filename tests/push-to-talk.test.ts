@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import {
   appendTranscript,
   answerableFrom,
+  voicePressAction,
+  voicePressDisabled,
   dictationUnavailable,
   pushToTalkBlocked,
   pushToTalkBusy,
@@ -226,4 +228,37 @@ test('the chat page asks whether Mute can answer, and never whether llmReady is 
     'llmReady is not the answer to whether Mute can answer',
   );
   assert.doesNotMatch(page, /modelReady=/, 'the old name is back, so it can be fed llmReady again');
+});
+
+test('the voice control prepares while the model is not here yet, in both of its states', () => {
+  /*
+   * Two walks, one state apart. Walk 6 found `controlDisabled: true` with the model absent; walk 7
+   * found the same sentence with the model downloading, because only `not_downloaded` had been
+   * exempted. `downloading` is exactly when a press is most useful - it is the press that asks the
+   * engine to prepare - so both states are `prepare`, and neither is disabled.
+   */
+  for (const state of ['not_downloaded', 'downloading'] as const) {
+    assert.equal(
+      voicePressAction({ available: false, state }),
+      'prepare',
+      `${state} must ask the engine to prepare`,
+    );
+    assert.equal(
+      voicePressDisabled({ available: false, state }),
+      false,
+      `${state} must not disable the control`,
+    );
+  }
+  assert.equal(voicePressAction({ available: true, state: 'ready' }), 'start');
+  assert.equal(voicePressDisabled({ available: true, state: 'ready' }), false);
+});
+
+test('a control that could do nothing at all is the only one that is disabled', () => {
+  // The engine said it failed, or said nothing: pressing would do nothing, so the control is off.
+  assert.equal(voicePressAction({ available: false, state: 'failed' }), 'none');
+  assert.equal(voicePressDisabled({ available: false, state: 'failed' }), true);
+  assert.equal(voicePressAction({ available: false }), 'none');
+  // And the ordinary reasons: not on screen, or already recording.
+  assert.equal(voicePressDisabled({ available: true, state: 'ready', inactive: true }), true);
+  assert.equal(voicePressDisabled({ available: true, state: 'ready', busy: true }), true);
 });
