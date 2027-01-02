@@ -137,6 +137,19 @@ jobs:
           GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           GITHUB_EVENT_BEFORE: ${{ github.event.before }}
       - run: pnpm run check:apps
+      # The design rules, over every route. A rule in a document is a rule only while someone
+      # remembers it, and nobody did: the Add a note dialog shipped with a native select, a native
+      # date field and a grey card. Every violation that exists today is in
+      # scripts/design-rules-baseline.json, so this can only ratchet down; the inventory it
+      # ratchets down is docs/design-rules.md and `--report`.
+      - run: pnpm run check:design-rules
+      # And nothing dead: a component nothing imports, a class nothing wears, a token nothing reads,
+      # an image nothing shows. He asked for the old design to be deleted rather than carried, so
+      # this is the half of the gate that keeps the list from growing back.
+      - run: pnpm run check:dead-design
+      # And one of everything: a token, a class, a control or a face defined twice is a coin flip on
+      # which definition paints, and the losing half is dead code that still fights the cascade.
+      - run: pnpm run check:duplication
       # The bridge's address check needs npx and the craft-anything CLI. A runner without the CLI
       # Says so in the log, so the check is never silently absent from CI.
       - name: craft bridge address

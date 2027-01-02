@@ -385,7 +385,7 @@
   position: relative;
   width: min(700px, 100%);
   padding: clamp(18px, 2.4vh, 26px) clamp(22px, 3vw, 38px) clamp(18px, 2.4vh, 26px);
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  border: 1px solid var(--border);
   border-radius: 26px;
   background: linear-gradient(
     180deg,
@@ -410,12 +410,12 @@
   border: 0;
   border-radius: 8px;
   background: none;
-  color: #aeb5c0;
+  color: var(--ink-dim);
 }
 
 .ob-model-back-button:hover {
-  background: rgba(255, 255, 255, 0.07);
-  color: #f2f4f8;
+  background: var(--hover);
+  color: var(--ink);
 }
 
 .ob-model-state {
@@ -423,7 +423,7 @@
   align-items: center;
   gap: 9px;
   margin: 0;
-  color: #a7aeba;
+  color: var(--ink-dim);
   font-size: 13px;
 }
 
@@ -431,8 +431,8 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: rgba(214, 221, 232, 0.8);
-  box-shadow: 0 0 0 3px rgba(214, 221, 232, 0.1);
+  background: var(--ink-quiet);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .ob-model-heading {
@@ -449,7 +449,7 @@
 .ob-model-promise {
   max-width: 52ch;
   margin: 14px 0 0;
-  color: #b9c0cb;
+  color: var(--ink-quiet);
   font-size: clamp(14px, 1.8vh, 17px);
   line-height: 1.55;
 }
@@ -470,7 +470,7 @@
   padding: 0 22px;
   border: 0;
   border-radius: 12px;
-  background: linear-gradient(180deg, #8062ff 0%, #5f3fe0 100%);
+  background: linear-gradient(180deg, var(--primary) 0%, var(--primary-pressed) 100%);
   color: #fff;
   font-size: 15px;
   font-weight: 550;
@@ -481,14 +481,14 @@
 }
 
 .ob-model-primary:hover {
-  background: linear-gradient(180deg, #8f74ff 0%, #6b4aec 100%);
+  background: linear-gradient(180deg, var(--primary-hover) 0%, var(--primary) 100%);
 }
 
 .ob-model-secondary {
   padding: 6px 0;
   border: 0;
   background: none;
-  color: #cbd2dc;
+  color: var(--ink-quiet);
   font-size: 15px;
 }
 
@@ -498,7 +498,7 @@
 
 .ob-model-note {
   margin: clamp(14px, 2vh, 20px) 0 0;
-  color: #8f97a3;
+  color: var(--ink-dim);
   font-size: 13px;
   line-height: 1.5;
 }

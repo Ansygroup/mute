@@ -1,7 +1,6 @@
 .content-page.secondary-page {
   --secondary-tab-height: 45px;
   --secondary-section-gap: 24px;
-  --secondary-empty-inset: 32px;
   width: 100%;
   max-width: var(--page-width);
   margin: 0 auto;
@@ -66,41 +65,6 @@
   border: 1px solid var(--border);
   border-radius: var(--dialog-radius);
   background: var(--surface);
-}
-.saved-plan-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.saved-plan-title h2 {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--text-control);
-  font-weight: 500;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-.saved-plan-status {
-  flex-shrink: 0;
-  padding: 4px 12px;
-  border-radius: var(--radius-full);
-  background: var(--control);
-  color: var(--text-secondary);
-  font-size: var(--text-control);
-  font-weight: 500;
-}
-.saved-plan-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  color: var(--muted-foreground);
-  font-size: var(--text-control);
-  line-height: 1.5;
-}
-.saved-plan-meta > :not(svg) ~ *::before {
-  content: '·';
-  margin-right: 8px;
 }
 .saved-plan-details {
   display: grid;
@@ -300,7 +264,7 @@
 }
 
 .free-llm-row[data-state='working'] .free-llm-state {
-  color: var(--success, #3ecf8e);
+  color: var(--success);
 }
 
 .free-llm-row[data-state='rejected'] .free-llm-state {
@@ -337,7 +301,7 @@
 
 .free-llm-result {
   font-size: 12px;
-  color: var(--success, #3ecf8e);
+  color: var(--success);
 }
 
 .free-llm-result.failed {

@@ -15,7 +15,11 @@
   width: min(490px, calc(100vw - 32px));
   max-height: min(90dvh, calc(var(--dialog-viewport-height) - 24px));
   overflow: auto;
-  background: var(--surface-overlay);
+  /* The room's glass, not a surface of its own: one glass surface, and a dialog body is one.
+     `scripts/check-design-rules.mjs` holds this line - a dialog whose background is any other
+     value, token or literal, fails the build. */
+  background: var(--glass-fill);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   /* A dialog is a surface with a shadow, not a box with an outline. */
   border: 0;
   box-shadow: var(--shadow-dialog);
