@@ -392,6 +392,15 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --dir desktop install --frozen-lockfile
+      # desktop/runtime/windows-guest.py hashes the image tars with hashlib.file_digest, which
+      # arrived in Python 3.11. On a runner whose python3 is older the guest dies with an
+      # AttributeError and the three Windows outcomes in runtime-assets fail with an empty image
+      # list, which reads as a product bug in the log. Pinned here so the harness either runs or
+      # the job fails on the pin, instead of the test quietly needing a python the runner did not
+      # promise.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       # TAP, not the spec reporter, because the counts it prints at the end are what tells a green
       # tick from a gate: a run that executed three cases and a run that executed a hundred look the
       # same in a green tick and different here.
