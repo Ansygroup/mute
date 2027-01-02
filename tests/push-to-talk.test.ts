@@ -254,10 +254,18 @@ test('the voice control prepares while the model is not here yet, in both of its
 });
 
 test('a control that could do nothing at all is the only one that is disabled', () => {
-  // The engine said it failed, or said nothing: pressing would do nothing, so the control is off.
+  // The engine said it failed: pressing would do nothing, so the control is off.
   assert.equal(voicePressAction({ available: false, state: 'failed' }), 'none');
   assert.equal(voicePressDisabled({ available: false, state: 'failed' }), true);
-  assert.equal(voicePressAction({ available: false }), 'none');
+  /*
+   * And a status that carries no `localInput` is not that case. The build the walk runs against
+   * does not send the field, so `undefined` is the ordinary answer there; refusing the press on it
+   * disabled the only control that asks the engine to fetch the recogniser, which is what run
+   * 53247649132 reported as `The record control is disabled on a fresh profile with no model
+   * ("Hold to dictate")`.
+   */
+  assert.equal(voicePressAction({ available: false }), 'prepare');
+  assert.equal(voicePressDisabled({ available: false }), false);
   // And the ordinary reasons: not on screen, or already recording.
   assert.equal(voicePressDisabled({ available: true, state: 'ready', inactive: true }), true);
   assert.equal(voicePressDisabled({ available: true, state: 'ready', busy: true }), true);

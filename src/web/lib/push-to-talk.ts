@@ -115,9 +115,21 @@ export function voicePressAction(input: {
   if (input.busy) return 'none';
   if (input.available) return 'start';
   if (input.state === 'not_downloaded' || input.state === 'downloading') return 'prepare';
-  // `failed` and a missing state are the cases where a press really would do nothing: the engine is
-  // not there and nothing is fetching it.
-  return 'none';
+  /*
+   * A missing state is `prepare` too, and that is the fourth walk this rule has cost.
+   *
+   * Run 53247649132 on 2 January reached a fresh composer, found the control, and reported it
+   * disabled with "Hold to dictate": `available` was false and the status carried no `localInput`
+   * at all, so `state` was undefined and the control refused the one press that would have asked
+   * the engine for the recogniser. The status endpoint in that build does not send `localInput`,
+   * which means "no state" is the ordinary answer there, not the broken one - and reading it as
+   * "the engine is not there" is the same absence-as-evidence mistake as the null-vs-null check
+   * this walk was rewritten to stop making. `failed` is the state that says the engine refused;
+   * everything else asks the engine to prepare, and a press that reaches nothing is caught by the
+   * assertion on the page, not by a disabled button.
+   */
+  if (input.state === 'failed') return 'none';
+  return 'prepare';
 }
 
 /** True when the control must be disabled: pressing it would do nothing at all. */
