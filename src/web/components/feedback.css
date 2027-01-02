@@ -375,3 +375,7 @@ body:has(.artifact-drawer.is-overlay) .feedback-discovery-hint {
     animation: none;
   }
 }
+
+.deliberate-violation-proof {
+  color: #123456;
+}
