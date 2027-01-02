@@ -293,6 +293,10 @@ export function Voice({
     stalledMs?: number;
     overdue?: boolean;
   } | null>(null);
+  /* The last percentage a download reported, kept after the download itself is gone: a stopped
+     download can only be described if the bar remembers where it got to. */
+  const lastProgress = useRef<number | undefined>(undefined);
+  const [stopped, setStopped] = useState<{ progress?: number } | null>(null);
   const [recording, setRecording] = useState(false);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -320,11 +324,13 @@ export function Voice({
       timer = undefined;
     };
     const prepare = async (attempt = 0) => {
+      if (attempt === 0) setStopped(null);
       const state = await client.input();
       /* Only "the recogniser is here" stops the ask. A read that did not come back used to be
          reported as that answer, so the one request that starts the download was skipped and
          nothing said why - see `shouldAskForModel`. */
       if (!live || !shouldAskForModel(state)) return;
+      if (typeof state.progress === 'number') lastProgress.current = state.progress;
       setPreparing({ progress: state.progress });
       /* The engine's own answer, not just the poll: when it decides nothing needs preparing it
          says so at once, and a bar that kept saying "getting ready" would be claiming a wait
@@ -335,6 +341,10 @@ export function Voice({
         if (answer.state === 'idle') {
           stopPoll();
           setPreparing(null);
+          /* A download that had a number and then answered "nothing to prepare" stopped where it
+             was. Saying so is the difference between a bar that reports a stopped download and one
+             that quietly goes back to inviting a hold. */
+          if (lastProgress.current !== undefined) setStopped({ progress: lastProgress.current });
           return;
         }
         if (answer.state !== 'failed') return;
@@ -355,7 +365,11 @@ export function Voice({
         if (refusal !== null) {
           stopPoll();
           setPreparing(null);
-          setError(refusal);
+          /* A refusal with a percentage already on the bar is a download that stopped, and that is
+             the more useful sentence: the engine's own refusal says what went wrong, not how far
+             the download came before it did. */
+          if (lastProgress.current !== undefined) setStopped({ progress: lastProgress.current });
+          else setError(refusal);
         }
         if (delay === null) {
           /*
@@ -398,13 +412,16 @@ export function Voice({
           return;
         }
         if (next.state === 'ready') {
+          lastProgress.current = undefined;
+          setStopped(null);
           setPreparing(null);
           stopPoll();
           return;
         }
         if (next.state === 'failed') {
           setPreparing(null);
-          setError(voicePrepareFailedLine);
+          if (lastProgress.current !== undefined) setStopped({ progress: lastProgress.current });
+          else setError(voicePrepareFailedLine);
           stopPoll();
           return;
         }
@@ -413,6 +430,8 @@ export function Voice({
            when the thing being measured changes. Without this the clock only ever started at the
            first poll for an engine that reports no percentage, so the line for that case became
            unreachable after ten seconds. */
+        if (next.state === 'downloading' && typeof next.progress === 'number')
+          lastProgress.current = next.progress;
         clock = stallClock(clock, next, Date.now());
         setPreparing({
           progress: next.progress,
@@ -501,6 +520,7 @@ export function Voice({
     available,
     statusFailed,
     preparing: preparing ?? undefined,
+    stopped: stopped ?? undefined,
     sending,
     working,
     unknown,
@@ -511,6 +531,7 @@ export function Voice({
     available,
     statusFailed,
     preparing: preparing ?? undefined,
+    stopped: stopped ?? undefined,
     recording,
     sending,
     working,
@@ -588,9 +609,11 @@ export function Voice({
                 ? 'Mute did not answer, so this build cannot be asked whether it can hear'
                 : preparing
                   ? 'Getting the voice ready'
-                  : thread
-                    ? 'This build cannot hear'
-                    : 'Nothing to talk to at this address'
+                  : stopped
+                    ? 'The voice download stopped, so this build cannot hear yet'
+                    : thread
+                      ? 'This build cannot hear'
+                      : 'Nothing to talk to at this address'
         }
         aria-disabled={action === 'none'}
         onPointerDown={hold}

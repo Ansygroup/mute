@@ -47,8 +47,13 @@ export function createTranslator(engines: TranslationEngines): Translator {
   return {
     async translate(request, signal) {
       const wanted = engineFor(request.from, request.to);
+      // Nothing that says the local engine was trained for this pair takes the chain. The chain
+      // translates any pair; a specialist asked for one it never learned answers fluently and
+      // wrongly, and the listener cannot tell. The default used to be the other way round, so a
+      // caller that wired a specialist engine and no support check got that wrong answer with
+      // nothing on screen to show it.
       const engine: TranslationEngine =
-        wanted === 'local' && (engines.supportsLocal?.(request) ?? true) ? 'local' : 'model';
+        wanted === 'local' && (engines.supportsLocal?.(request) ?? false) ? 'local' : 'model';
       const started = performance.now();
       // A number said as words is written as digits first, so "two thousand and nineteen" is not
       // Left for the engine to read as two numbers.

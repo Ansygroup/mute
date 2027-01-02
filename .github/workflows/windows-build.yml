@@ -254,7 +254,23 @@ jobs:
               throw "The recogniser cache is still at $cache, so the stall phase would have nothing to download."
             }
             node scripts/first-run-voice.mjs stall
-            if ($LASTEXITCODE -ne 0) { throw 'The bar did not say the voice download stopped.' }
+            if ($LASTEXITCODE -ne 0) {
+              # The check names its own outcome, and this step used to overwrite that with a sentence
+              # of its own: on run 53331799380 the bar had said `The voice download stopped at 1% and
+              # did not finish` and this throw still read `The bar did not say the voice download
+              # stopped`, because the phase went red on the composer it opens after the assertion
+              # rather than on the bar. Name what the check wrote, the way the open branch does, so a
+              # red here costs a reader one line and not an hour.
+              $outcomeFile = Join-Path $env:VOICE_SMOKE_OUT 'stall-outcome.json'
+              $named = 'an outcome the check did not write'
+              if (Test-Path $outcomeFile) {
+                $record = Get-Content -Path $outcomeFile -Raw | ConvertFrom-Json
+                $named = "$($record.stage) - $($record.sentence)"
+                Write-Host "OUTCOME: $named"
+                Write-Host "::error title=Stall: $($record.stage)::$($record.sentence)"
+              }
+              throw "The stall phase failed: $named"
+            }
             $fw = Get-NetFirewallProfile -PolicyStore ActiveStore
             if ($fw | Where-Object { $_.Enabled -ne 'True' }) {
               throw 'Windows Firewall is not enabled for all profiles; the offline check would not prove anything.'
@@ -413,6 +429,26 @@ jobs:
           # `error`, not `warn`: the launch step above throws when the check failed or when the
           # marker it writes is missing, so an empty folder here means the launch step did not run.
           if-no-files-found: error
+
+      # The app's own logs are copied into the voice folder on every event, and the only step that
+      # uploads that folder runs on a dispatch that asked for the voice check. So on a push or a
+      # pull request - the runs a merge to main produces - "Local runtime prepared", the exit line
+      # with computer= and engine=, and the cpuprofile that names a frozen function were printed to
+      # the job log and kept nowhere else, and the job log expires. The open folder was published
+      # for exactly that reason; the app's own record of the same launch was not.
+      - name: Keep the app's own logs beside the open check
+        if: always() && (github.event_name != 'workflow_dispatch' || inputs.check == 'open')
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-first-run-app-logs
+          path: |
+            ${{ runner.temp }}/first-run-voice/app
+            ${{ runner.temp }}/first-run-voice/app-logs.txt
+          retention-days: 5
+          # `ignore`, not `error`: this is the app's record of itself, and a launch that died before
+          # writing one has no folder to keep. The upload above already fails the run when the check
+          # produced no evidence at all, so an empty folder here is not a second alarm.
+          if-no-files-found: ignore
 
       - name: Keep the installed voice check evidence
         if: always() && github.event_name == 'workflow_dispatch' && inputs.check != 'open'

@@ -119,6 +119,29 @@ export function unreadableSizeBody(reason: string) {
   };
 }
 
+/**
+ * Row 0c: no road refused the length, and every road refused the fit.
+ *
+ * A token budget is not a length and not a missing key: the request is bigger than what the road
+ * processes in its window, which the size filter never records because that filter reads
+ * `requestChars` alone. Measured on main 2027-01-02: a chain whose only road publishes
+ * `tokensPerMinute` and no character ceiling left nothing to try, and the owner read that no
+ * provider that may see the conversation was available and to add a key. Neither was the cause.
+ * The reason `requestFit` produced is quoted as it stands, so the sentence cannot drift from the
+ * check that fired.
+ */
+export function noFitBody(reasons: readonly string[]) {
+  return {
+    error: {
+      message: `Nothing was sent: no free road can take this request as it stands (${reasons.join(
+        '; ',
+      )}). Shorten the message, or add a key in Settings for a road with more room.`,
+      type: 'request_too_large',
+      code: 'no_fit',
+    },
+  };
+}
+
 export function sizeRefusalBody(chars: number, largest?: { name: string; requestChars: number }) {
   return {
     error: {

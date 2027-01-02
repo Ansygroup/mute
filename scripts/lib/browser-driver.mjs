@@ -719,9 +719,17 @@ export async function openBrowser({
   // window. The walk used to read that state 1633 times over seven and a half minutes and then
   // give up without saying what it was looking at (run 07:37 on 2026-12-24). This says what is
   // there, so an empty name becomes a fact about the page instead of a silence.
+  /*
+   * The app's own failure page, named rather than left as "nothing recognisable". The chat route
+   * draws `.initial-loading` with a Notice and a Try again button when /api/state could not be read,
+   * and a reader that calls that page unrecognisable is reporting the wrong thing about the one
+   * screen that is saying exactly what went wrong. `hasRoot` below is the onboarding root, so
+   * `false` on a chat page is normal and is not evidence that the page failed to mount.
+   */
   async function describePage() {
     return evaluate(`(() => {
       const root = document.querySelector('.ob');
+      const errorButton = document.querySelector('.initial-loading button');
       const text = (document.body?.innerText ?? '').replace(/\\s+/g, ' ').trim().slice(0, 160);
       return {
         url: location.href,
@@ -731,6 +739,7 @@ export async function openBrowser({
           document.querySelector('[contenteditable="true"]') ? 'composer' :
           document.querySelector('textarea') ? 'textarea' :
           document.querySelector('.composer-circle') ? 'composer-circle' :
+          errorButton ? 'error' :
           root ? 'onboarding' : 'nothing recognisable',
         text,
       };
@@ -782,9 +791,25 @@ export async function openBrowser({
   // Pressed: `Back` is a ghost on every step, and pressing it walks the journey backwards, which is
   // How the walk looped welcome -> email -> welcome. A step that offers none of the four is
   // Reported as stuck with its controls rather than pressed at random.
+  /*
+   * The app's own retry, before anything onboarding-shaped.
+   *
+   * Every selector in here was scoped to the onboarding root, and a chat page has no onboarding
+   * root at all. So on the page that says "The chat update did not finish within 15 seconds." with
+   * a Try again button beside it, this returned `pressed: false` without ever considering that
+   * button, and the walk spent its whole unnamed budget reporting that no onward control existed.
+   * The control existed; it was not an onboarding control. Pressed as a press and flagged, so the
+   * caller can tell a page that recovered from a step that moved on.
+   */
   async function pressOnward() {
     return evaluate(`(() => {
       const pick = (selector) => document.querySelector(selector);
+      const failure = pick('.initial-loading');
+      const retry = failure
+        ? [...failure.querySelectorAll('button')].find((node) =>
+            /try again/i.test((node.textContent || '').trim()),
+          )
+        : undefined;
       const primary = pick('.ob-footer-end .ob-next');
       const control =
         pick('.ob-footer-end .ob-next:not([disabled])') ??
@@ -807,6 +832,15 @@ export async function openBrowser({
             }
           : undefined;
       const seen = { primary: shape(primary) };
+      if (retry && retry.disabled !== true) {
+        retry.click();
+        return JSON.stringify({
+          pressed: true,
+          retry: true,
+          label: 'Try again',
+          seen: { primary: shape(retry) },
+        });
+      }
       if (!control) return JSON.stringify({ pressed: false, seen });
       const label = (control.textContent || '').trim();
       // A keyless install draws "Continue without a model" as the primary control until the free
@@ -855,6 +889,9 @@ export async function openBrowser({
     // answers empty for ever, and waiting the whole timeout for that is what made a two second
     // finding take seven and a half minutes.
     let unnamedSince = 0;
+    // How many times this walk has pressed the app's own retry. One is enough: the read behind it
+    // has a 15 s timeout, so a page that is going to recover does it inside the wait below.
+    let retryPresses = 0;
     // The runtime import is the slow part of a first run and it is expected to take minutes on a
     // cold runner. Eight is generous on purpose; the number to tune is this one, and a failure
     // that expires here says so by name.
@@ -948,6 +985,33 @@ export async function openBrowser({
       note('pressing onward');
       const attempt = await pressOnward();
       attempts.push({ step, ...attempt });
+      if (attempt.retry) {
+        presses.push({ step, label: attempt.label ?? 'Try again', retry: true });
+        retryPresses++;
+        note(`pressed the app's own retry (${retryPresses}) on a page that could not name a step`);
+        /*
+         * The read behind that button is `/api/state` under a 15 s timeout, so a page that is going
+         * to recover does it inside that window. A page that does not is returned here, naming the
+         * sentence it showed, rather than pressing on: run 564 spent its whole 60 s unnamed budget
+         * reporting "no onward control" on a page that had a control, and a person reading that red
+         * could not tell a stuck app from a walk looking in the wrong place. It was the second.
+         */
+        const clearing = Date.now() + 20_000;
+        let cleared = false;
+        while (Date.now() < clearing) {
+          await new Promise((resolve) => setTimeout(resolve, 1_000));
+          if ((await describePage()).marker !== 'error') {
+            cleared = true;
+            break;
+          }
+        }
+        if (cleared) continue;
+        const page = await describePage();
+        note(
+          `the app could not load within 20 s of its own retry being pressed; the page says: ${JSON.stringify(page)}`,
+        );
+        return { reached: false, steps, presses, attempts, frames, page, retryPresses };
+      }
       if (!attempt.pressed && !attempt.waitForModel) {
         note(
           `no onward control on step ${JSON.stringify(step)}; what the footer drew: ${JSON.stringify(attempt.seen ?? attempt)}`,

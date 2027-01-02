@@ -858,7 +858,14 @@ try {
           /continue without a model/i.test(label) ||
           (step === 'brain' && /^continue$/i.test(label.trim())),
       ),
-      'Did not exercise the first-run model skip.',
+      // The presses are the evidence this assertion judges, and it used to say only that it was
+      // unhappy: run 53234362802 reported "Did not exercise the first-run model skip" with no record
+      // of what the walk actually pressed, so the reader had to open the job log to learn whether the
+      // app drew no control or the walk pressed the wrong one. Name both. The acceptance itself is
+      // unchanged: "Continue" cannot be pressed until the free tier is connected
+      // (src/shared/onboarding-model.ts modelStepContinue), so a run that reached `brain` and pressed
+      // nothing is a walk that arrived and stopped, which is what this exists to catch.
+      `Did not exercise the first-run model skip. steps=${JSON.stringify(walk.steps)} presses=${JSON.stringify(walk.presses)}`,
     );
   }
   // The open phase exists for the launch step, which used to time a window handle and call that
@@ -871,6 +878,8 @@ try {
      a stall without a slow network is to let the download start and then take the network away
      mid-flight, which is what the app's own outbound block does. The rule is always removed in
      the finally, and a run that cannot add it fails here rather than passing quietly. */
+  // The line the bar drew when the download was stopped, kept for the outcome sentence below.
+  let stallStopped = null;
   if (phase === 'stall') {
     assert.equal(process.platform, 'win32', 'The stall frame is a Windows check.');
     assert.ok(application, 'MUTE_APPLICATION is not set, so there is no app to block.');
@@ -1059,6 +1068,7 @@ try {
       // Ten seconds is the bar's own threshold; give it the threshold plus a poll before asking.
       await delay(12_000);
       const stopped = await browser.evaluate(hint);
+      stallStopped = stopped;
       await browser.shot('stall.png');
       await writeFile(
         join(outDir, 'stall.json'),
@@ -1148,7 +1158,20 @@ try {
     console.log(
       `open: chat reached with no key; window ${(windowMs / 1000).toFixed(1)} s, chat ${(chatMs / 1000).toFixed(1)} s after launch.`,
     );
-  } else {
+  } else if (phase !== 'stall') {
+    /*
+     * The stall phase ends where its assertion ends. It removes the recogniser and takes the network
+     * away mid-download, so the dictation below cannot run: there is no model to hear with and, on a
+     * runner with no outbound route, nothing left to finish the download. Run 53331799380 is what
+     * that cost - the bar said `The voice download stopped at 1% and did not finish` with the error
+     * tone, every assertion of the phase passed, and then this tail called `openComposer` on /talk,
+     * where no composer is drawn, and the phase was recorded `no composer on screen`.
+     *
+     * The tail would also have written over the phase's own evidence: `${phase}.json` and
+     * `${phase}-gate.json` are `stall.json` and `stall-gate.json`, the two files the stall block
+     * writes with the started line, the stopped line and the gate it switched on. A phase whose
+     * proof is replaced by the next phase's dictation numbers is a phase that cannot be read.
+     */
     const editor = await browser.openComposer(15_000, {
       settling: appIsPreparing,
       runtimeMs: await runtimePreparedMs(),
@@ -1288,14 +1311,23 @@ try {
           exit: FIRST_RUN_EXIT.flaked,
           named: { stage: 'flaked', sentence: flakeSentence(reach) },
         }
-      : {
-          status: 'reached',
-          exit: 0,
-          named: {
-            stage: 'reached',
-            sentence: 'The walk reached the composer with no key on attempt 1.',
-          },
-        };
+      : phase === 'stall' && stallStopped
+        ? {
+            status: 'reached',
+            exit: 0,
+            named: {
+              stage: 'the bar',
+              sentence: `The bar said the download stopped: ${JSON.stringify(stallStopped.text)} in the ${JSON.stringify(stallStopped.tone)} tone.`,
+            },
+          }
+        : {
+            status: 'reached',
+            exit: 0,
+            named: {
+              stage: 'reached',
+              sentence: 'The walk reached the composer with no key on attempt 1.',
+            },
+          };
 } catch (thrown) {
   /*
    * Nothing here may leave the exit code at 0, and nothing may escape as a bare 1: a value thrown

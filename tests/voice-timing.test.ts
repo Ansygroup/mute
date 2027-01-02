@@ -45,6 +45,10 @@ describe('the translator picks the engine by direction', () => {
         calls.push(`chat:${request.from}->${request.to}`);
         return { text: 'chat', model: 'chat-model' };
       },
+      // The engine in the local slot is the en->ar model, so the check names that pair. The
+      // direction is what this test is about, and an unanswered check now takes the chain, so the
+      // answer is stated rather than defaulted.
+      supportsLocal: (request) => request.from.startsWith('en') && request.to.startsWith('ar'),
     });
 
     const toEnglish = await translator.translate({ text: 'الجلسة اتأجلت', from: 'ar', to: 'en' });
@@ -73,6 +77,8 @@ describe('the translator picks the engine by direction', () => {
         await new Promise((done) => setTimeout(done, 60));
         return { text: 'chat', model: 'chat-model' };
       },
+      // Both stubs answer any pair, so the local one is stated as supporting this one.
+      supportsLocal: () => true,
     });
 
     const fast = await translator.translate({ text: 'a', from: 'en', to: 'ar' });
@@ -90,6 +96,7 @@ describe('the timing line', () => {
       createTranslator({
         local: line('محلي'),
         chat: line('chat', 'chat-model'),
+        supportsLocal: () => true,
       }),
       (entry) => lines.push(entry),
     );
@@ -123,6 +130,7 @@ describe('the timing line', () => {
         chat: async () => {
           throw failure;
         },
+        supportsLocal: () => true,
       }),
       (entry) => lines.push(entry),
     );
@@ -237,7 +245,11 @@ describe('the file sink', () => {
     try {
       const log = createVoiceLogFile(join(directory, 'logs'));
       const translator = withTranslateTiming(
-        createTranslator({ local: line('محلي'), chat: line('chat', 'chat-model') }),
+        createTranslator({
+          local: line('محلي'),
+          chat: line('chat', 'chat-model'),
+          supportsLocal: () => true,
+        }),
         log,
       );
 
@@ -283,7 +295,11 @@ describe('the file sink', () => {
       await writeFile(blocked, 'x');
       const log = createVoiceLogFile(blocked);
       const translator = withTranslateTiming(
-        createTranslator({ local: line('محلي'), chat: line('chat') }),
+        createTranslator({
+          local: line('محلي'),
+          chat: line('chat'),
+          supportsLocal: () => true,
+        }),
         log,
       );
       const result = await translator.translate({ text: 'x', from: 'en', to: 'ar' });

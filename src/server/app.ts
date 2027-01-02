@@ -581,9 +581,11 @@ export async function createApp(dependencies: AppDependencies = {}) {
           translator: createTranslator({
             local: onDevice ? onDevice.translate : chainEngines.local,
             chat: chainEngines.chat,
+            // Without the on-device model the local slot holds the chain's own engine, which
+            // translates any pair, so its support is stated here instead of being defaulted.
             supportsLocal: onDevice
               ? (request) => onDevice.supports(request.from, request.to)
-              : undefined,
+              : () => true,
           }),
           mode: dependencies.translatorMode,
           warm: onDevice ? () => onDevice.warm() : undefined,
