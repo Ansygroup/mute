@@ -111,11 +111,8 @@ body {
   --space-4: 16px;
   --space-5: 20px;
   --space-6: 24px;
-  --space-7: 32px;
   --space-8: 40px;
-  --space-9: 48px;
   --space-10: 64px;
-  --space-11: 80px;
   --space-12: 96px;
 
   /* type: eight steps, one family, two weights (400 and 500). 600 is not in the frame. */
@@ -126,7 +123,6 @@ body {
   --type-17: 17px;
   --type-22: 22px;
   --type-30: 30px;
-  --type-44: 44px;
 
   --leading-tight: 1.15;
   --leading-snug: 1.35;
@@ -134,14 +130,8 @@ body {
 
   /* time: three durations and one reveal. nothing in the frame animates longer. */
   --time-1: 120ms;
-  --time-2: 180ms;
-  --time-3: 260ms;
-  --time-reveal: 420ms;
 
   /* layers: five, and a page may not invent a sixth */
-  --layer-page: 0;
-  --layer-live: 10;
-  --layer-voice: 20;
   --layer-index: 30;
   --layer-ask: 40;
 
