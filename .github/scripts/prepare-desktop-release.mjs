@@ -347,7 +347,9 @@ export function automaticRelease(root, releases, sourceRepository, highlights, v
     .filter((release) =>
       /^mute-v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(release.tag_name),
     )
-    .sort((a, b) => compareVersions(b.tag_name.slice(5), a.tag_name.slice(5)));
+    .sort((a, b) =>
+      compareVersions(b.tag_name.slice('mute-v'.length), a.tag_name.slice('mute-v'.length)),
+    );
   const previous = desktop.find((release) => release.draft === false);
   if (!previous) throw new Error('Automatic releases require a published desktop baseline.');
   const previousTag = previous.tag_name;
@@ -364,12 +366,15 @@ export function automaticRelease(root, releases, sourceRepository, highlights, v
   if (pending) {
     if (
       !pending.body?.includes(marker) ||
-      compareVersions(pending.tag_name.slice(5), previousTag.slice(5)) <= 0
+      compareVersions(
+        pending.tag_name.slice('mute-v'.length),
+        previousTag.slice('mute-v'.length),
+      ) <= 0
     )
       throw new Error('The pending desktop release does not match this source and version.');
-    version = pending.tag_name.slice(5);
+    version = pending.tag_name.slice('mute-v'.length);
   } else {
-    const [major, minor, patch] = previousTag.slice(5).split('.');
+    const [major, minor, patch] = previousTag.slice('mute-v'.length).split('.');
     const reserved = new Set([
       ...desktop.map((release) => release.tag_name),
       ...git(root, ['tag', '--list', 'mute-v*']).trim().split('\n'),
@@ -414,7 +419,7 @@ export async function checkReleasePlan(root, input, path, digest) {
     !Number.isFinite(Date.parse(plan.date)) ||
     new Date(plan.date).toISOString().slice(0, 10) !== plan.date ||
     !/^mute-v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(plan.previousTag) ||
-    compareVersions(plan.version, plan.previousTag.slice(5)) <= 0 ||
+    compareVersions(plan.version, plan.previousTag.slice('mute-v'.length)) <= 0 ||
     !tagExists(root, plan.previousTag) ||
     git(root, ['status', '--porcelain', '--untracked-files=no']).trim()
   )
@@ -441,7 +446,7 @@ export async function prepareRelease(root, input, highlights) {
   const source = repository(root);
   const previousTag = highestTag(root);
   const [major, minor, patch] = (
-    previousTag?.slice(5) || (await readJson(root, releaseFiles[0])).version
+    previousTag?.slice('mute-v'.length) || (await readJson(root, releaseFiles[0])).version
   ).split('.');
   const version = releaseVersion(input || `${major}.${minor}.${BigInt(patch) + 1n}`);
   if (
@@ -455,7 +460,7 @@ export async function prepareRelease(root, input, highlights) {
     readJson(root, releaseFiles[0]),
     readFile(resolve(root, releaseFiles[2]), 'utf8'),
   ]);
-  const published = previousTag?.slice(5);
+  const published = previousTag?.slice('mute-v'.length);
   if (
     published
       ? compareVersions(version, published) <= 0
@@ -549,7 +554,10 @@ export async function checkRelease(root, input) {
     throw new Error('Source changes landed after release preparation; regenerate the release PR.');
   if (manifest.previousTag !== previousRelease(root, version))
     throw new Error('The manifest previous tag does not match the release source history.');
-  if (manifest.previousTag && compareVersions(version, manifest.previousTag.slice(5)) <= 0)
+  if (
+    manifest.previousTag &&
+    compareVersions(version, manifest.previousTag.slice('mute-v'.length)) <= 0
+  )
     throw new Error('The release version must exceed the previous desktop tag.');
   if (
     tagExists(root, `mute-v${version}`) &&
