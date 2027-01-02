@@ -705,7 +705,14 @@ try {
    * itself - the thing that makes a flake a flake is that it passes the second time, and until now
    * nothing captured that, so one failure was a red and the retry never happened.
    */
-  const walkDeadline = launchedAt + 420_000;
+  /*
+   * 600 s, because a first run on a clean Windows machine needs 221 s just to say "your private
+   * computer is ready" before the walk does anything with it (measured on 4679f2ca9, 2027-01-02,
+   * run 561: `Installing your private computer…` at 1.9 s, `Your private computer is ready.` at
+   * 221.1 s). The attempt gets half of what is left, so attempt one now has 300 s - a budget short
+   * of the app's own first-run time on a perfect window is not measuring the product.
+   */
+  const walkDeadline = launchedAt + 600_000;
   let lastWalk;
   const reach = await withRetry('reach chat', async (attemptNumber) => {
     const remaining = Math.max(60_000, walkDeadline - Date.now());
