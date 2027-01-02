@@ -70,9 +70,6 @@
   z-index: 1;
 }
 
-.mute-desk-chat:hover {
-  background: rgba(255, 255, 255, 0.11);
-}
 
 .mute-desk-canvas {
   flex: 1 1 auto;
