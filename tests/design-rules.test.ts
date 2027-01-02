@@ -197,7 +197,7 @@ function dialogTree({ surface, padding }: { surface: string; padding: string }) 
  * it: an hsl in a page and the same colour as a token have to be one colour to the gate.
  */
 test('the colour parser reads a percentage, and the coercion that would not', () => {
-  assert.equal(Number.parseFloat('50%'), 50);
+  assert.equal(Number('50%'.replace('%', '')), 50);
   assert.ok(Number.isNaN(Number('50%')), 'Number("50%") is NaN, which is why the sign is stripped');
 
   const dir = tree();
