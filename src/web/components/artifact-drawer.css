@@ -8,7 +8,8 @@
   min-width: 0;
   height: 100%;
   overflow: hidden;
-  border-left: 1px solid var(--border);
+  /* The drawer is separated from the page by its own surface, not by a line. */
+  border-left: 0;
   background: var(--surface);
   outline: none;
   animation: artifact-drawer-open 260ms var(--ease-reveal);
@@ -120,7 +121,7 @@
   min-height: 56px;
   flex-wrap: wrap;
   padding: 8px 8px 8px 16px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 0;
 }
 
 :root[data-desktop='true'] .artifact-drawer-header {
@@ -559,14 +560,14 @@
 .artifact-prose hr {
   margin: 32px 0;
   border: 0;
-  border-top: 1px solid var(--border);
+  border-top: 0;
 }
 
 .artifact-prose .artifact-code {
   flex: none;
   margin: 16px 0;
   padding: 12px 0;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--control-radius);
   background: var(--surface-subtle);
 }
@@ -578,7 +579,7 @@
 .artifact-prose-table {
   margin: 16px 0;
   overflow-x: auto;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--control-radius);
 }
 
@@ -591,7 +592,7 @@
 
 .artifact-prose :is(th, td) {
   padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 0;
   text-align: left;
   vertical-align: top;
 }
@@ -632,8 +633,8 @@
   height: 32px;
   overflow: hidden;
   padding: 0 12px;
-  border-right: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
+  border-right: 0;
+  border-bottom: 0;
   background: var(--surface);
   text-align: left;
   text-overflow: ellipsis;
@@ -684,7 +685,7 @@
   flex: none;
   padding: 8px 12px;
   overflow-x: auto;
-  border-top: 1px solid var(--border);
+  border-top: 0;
 }
 
 .artifact-archive {
@@ -847,7 +848,7 @@
   align-items: center;
   gap: 2px;
   padding: 4px;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-full);
   background: var(--surface-overlay);
   box-shadow: var(--shadow-menu);

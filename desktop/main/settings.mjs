@@ -3,6 +3,9 @@ import { constants } from 'node:fs';
 import { access, mkdir, open, readFile, realpath, rename, rm } from 'node:fs/promises';
 import { dirname, isAbsolute, resolve } from 'node:path';
 
+import { setupFiles } from './setup-server.mjs';
+import { bounded, operationTimeoutMs, writeOrder } from './operation-budget.mjs';
+
 const preferenceFields = ['launchAtLogin', 'notifications'];
 const onboardingPreferenceSteps = ['notifications', 'launchAtLogin', 'complete'];
 const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -20,17 +23,9 @@ export function setupResource(value) {
       !url.username &&
       !url.password &&
       !url.port &&
-      [
-        '/index.html',
-        '/setup.js',
-        '/setup.css',
-        '/styles.css',
-        '/Geist-Variable.woff2',
-        // The approved first screen's own artwork: the doodle ground and the creature.
-        '/mute/ground.png',
-        '/mute/plush.png',
-        '/mute/idle.png',
-      ].includes(url.pathname)
+      /* One allowlist, in setup-server.mjs, because the server and this scheme must not disagree
+         about what the document is made of. */
+      setupFiles.includes(url.pathname.slice(1))
     )
       return url.pathname.slice(1);
   } catch {}
@@ -69,6 +64,8 @@ export function createSettingsStore(path, encryption, platform = process.platfor
   let current;
   let unsynced = false;
   let writing = Promise.resolve();
+  const order = writeOrder();
+  let inFlight = 0;
   async function durable() {
     if (!unsynced) return;
     if (process.platform !== 'win32') {
@@ -94,10 +91,28 @@ export function createSettingsStore(path, encryption, platform = process.platfor
     unsynced = false;
   }
   function exclusive(action) {
-    const operation = writing.then(async () => {
-      await durable();
-      return action();
-    });
+    /*
+     * Bounded, for the reason operation-budget.mjs gives: a keychain that never replies or a disk
+     * that stops answering must not freeze every later read of the settings, and `connection()` is
+     * one of them - a launch waits on it.
+     */
+    const ticket = order.ticket();
+    const operation = writing.then(() =>
+      bounded(
+        (async () => {
+          await durable();
+          const previous = inFlight;
+          inFlight = ticket;
+          try {
+            return await action();
+          } finally {
+            inFlight = previous;
+          }
+        })(),
+        operationTimeoutMs,
+        'Mute waited too long for its saved settings. Nothing was changed.',
+      ),
+    );
     writing = operation.catch(() => {});
     return operation;
   }
@@ -113,7 +128,9 @@ export function createSettingsStore(path, encryption, platform = process.platfor
       } finally {
         await file.close();
       }
+      order.claim(inFlight);
       await rename(temporary, path);
+      order.settle(inFlight);
       delete value.onboardingCompleted;
       value.version = 2;
       current = value;

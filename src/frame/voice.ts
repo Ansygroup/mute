@@ -70,6 +70,67 @@ export function voicePreparingLine(progress: number): string {
 export const voicePreparingUnreportedLine =
   'Getting the voice ready. This happens once, and the words you say before it is ready cannot be heard. The download has not said how far along it is.';
 
+/**
+ * How many times the bar re-asks for the voice, and how long it waits between asks.
+ *
+ * A prepare that failed used to be reported as a started download and never retried, so a single
+ * failed request at the moment the engine was still coming up left the model unfetched for the life
+ * of the window. Growing delays, not every poll: a prepare that fails and is re-sent on every render
+ * is a different bug from the one this fixes.
+ */
+export const voicePrepareAttempts = 3;
+export const voicePrepareRetryMs = [2_000, 10_000, 30_000] as const;
+
+/** The wait before the next ask, or null when the bar has asked as many times as it will. */
+export function voicePrepareRetryDelay(attempt: number): number | null {
+  if (!Number.isInteger(attempt) || attempt < 0) return voicePrepareRetryMs[0];
+  return voicePrepareRetryMs[attempt] ?? null;
+}
+
+/**
+ * What the bar needs from a prepare answer to decide whether a refusal is the answer yet.
+ *
+ * Deliberately not `HearPrepare`: this file has no import from the client, and the bar only reads
+ * these fields.
+ */
+export type PrepareRefusal =
+  | { state: 'started' }
+  | { state: 'idle' }
+  | {
+      state: 'failed';
+      status?: number;
+      /** The reason, for a log or a test. `HearPrepare` carries it on every refusal. */
+      message: string;
+      /** What the engine said, when it said something a person can act on. */
+      said?: string;
+    };
+
+/**
+ * The sentence to show for a refused prepare, or null when the refusal is not the answer yet.
+ *
+ * The route refuses with a 403 when voice input is off - `saved.voiceInputEnabled` is false, which
+ * is its default and which only the page may set. The frame asks for the recogniser at the instant
+ * the setup page is turning voice input on, so the first ask is refused in 3 ms against a
+ * preference that had not been written yet, and the retry a second later is answered 200. The bar
+ * used to show the refusal's own sentence - "Voice input is off. Turn it on in Settings, Voice and
+ * audio, then try again." - to a person who had just turned it on, while the retry was already
+ * pending. A refusal that will be asked again is not the answer.
+ *
+ * A 500 is shown at once: it is not a preference that might still land.
+ */
+export function voicePrepareShowsRefusal({
+  attempt,
+  answer,
+}: {
+  attempt: number;
+  answer: PrepareRefusal;
+}): string | null {
+  if (answer.state !== 'failed') return null;
+  const text = answer.said ?? voicePrepareFailedLine;
+  if (answer.status === 403 && voicePrepareRetryDelay(attempt) !== null) return null;
+  return text;
+}
+
 /** How long one percentage may stand still before the bar says the download stopped. */
 export const voicePrepareStalledMs = 10_000;
 

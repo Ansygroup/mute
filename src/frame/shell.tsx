@@ -19,6 +19,8 @@ import {
   voiceHint,
   voiceHold,
   voicePrepareFailedLine,
+  voicePrepareRetryDelay,
+  voicePrepareShowsRefusal,
   voiceSends,
   voiceUnsentLine,
 } from './voice';
@@ -30,7 +32,10 @@ import {
   hearPrepareEveryMs,
   hearStatusAttempts,
   hearStatusDelayMs,
+  shouldAskForModel,
+  stallClock,
   type Hear,
+  type HearInput,
 } from './hear';
 
 type LiveSlot = ReactNode | null;
@@ -303,41 +308,92 @@ export function Voice({
     hear.current = client;
     let live = true;
     let timer: number | undefined;
+    let retry: number | undefined;
+    let polling = false;
 
     /* The recogniser is fetched the moment the build says it can hear, not when the first
        person holds the circle: a first-use download discovered mid-sentence is the whole
        feature failing at the one moment it was needed. */
-    const prepare = async () => {
+    const stopPoll = () => {
+      polling = false;
+      if (timer) window.clearInterval(timer);
+      timer = undefined;
+    };
+    const prepare = async (attempt = 0) => {
       const state = await client.input();
-      if (!live || state.state === 'ready') return;
+      /* Only "the recogniser is here" stops the ask. A read that did not come back used to be
+         reported as that answer, so the one request that starts the download was skipped and
+         nothing said why - see `shouldAskForModel`. */
+      if (!live || !shouldAskForModel(state)) return;
       setPreparing({ progress: state.progress });
       /* The engine's own answer, not just the poll: when it decides nothing needs preparing it
          says so at once, and a bar that kept saying "getting ready" would be claiming a wait
          nobody started. A download that did start answers this only when it is over, by which
          time the poll has already said what happened. */
-      void client.prepare().then((started) => {
-        if (live && !started) setPreparing(null);
+      void client.prepare().then((answer) => {
+        if (!live) return;
+        if (answer.state === 'idle') {
+          stopPoll();
+          setPreparing(null);
+          return;
+        }
+        if (answer.state !== 'failed') return;
+        /* A prepare that did not reach the engine is not a download in progress.
+           It used to be reported as one - `prepare()` answered true for a refusal and for a
+           rejection - so the bar said "Getting the voice ready" with nothing behind it, forever,
+           and nothing anywhere said why. Now the bar stops claiming the wait, says the voice could
+           not be got ready, and asks again on a growing delay a few times: once is not enough for
+           an engine that was still coming up, and every render would be a loop.
+
+           A refusal that is going to be asked again is not shown at all. The route refuses with a
+           403 while voice input is off, and the first ask after the page turns it on is refused
+           against a preference that has not been written yet - so the bar used to tell a person to
+           turn on the thing they had just turned on, with the retry already pending. Nothing is
+           said and the bar keeps getting the voice ready, which is true: the ask is outstanding. */
+        const refusal = voicePrepareShowsRefusal({ attempt, answer });
+        const delay = voicePrepareRetryDelay(attempt);
+        if (refusal !== null) {
+          stopPoll();
+          setPreparing(null);
+          setError(refusal);
+        }
+        if (delay === null) return;
+        retry = window.setTimeout(() => {
+          if (live) void prepare(attempt + 1);
+        }, delay);
       });
+      if (polling) return;
+      polling = true;
       /* One clock that runs until the download ends, not a chain that each answer re-arms: a
          read that fails or hangs must not be able to stop the bar from noticing that nothing is
          moving. */
-      let last = state.progress;
-      let lastState = state.state;
-      let since = Date.now();
+      let clock: { since: number; progress?: number; state: HearInput['state'] } = {
+        since: Date.now(),
+        progress: state.progress,
+        state: state.state,
+      };
       const beganAt = Date.now();
       const tick = async () => {
         if (!live) return;
         const next = await client.input().catch(() => null);
         if (!live || !next) return;
+        /* A read that did not come back is not evidence that the download stopped, and it is not
+           evidence that it kept going either. The bar says nothing new, and the stall clock is
+           restarted: the window the bar was blind for is not a window the download was stopped
+           for, and reporting it as one is a stall that never happened. */
+        if (next.state === 'unknown') {
+          clock = stallClock(clock, next, Date.now());
+          return;
+        }
         if (next.state === 'ready') {
           setPreparing(null);
-          if (timer) window.clearInterval(timer);
+          stopPoll();
           return;
         }
         if (next.state === 'failed') {
           setPreparing(null);
           setError(voicePrepareFailedLine);
-          if (timer) window.clearInterval(timer);
+          stopPoll();
           return;
         }
         /* A change of state is a change of what the bar can say: the poll may move from one
@@ -345,14 +401,10 @@ export function Voice({
            when the thing being measured changes. Without this the clock only ever started at the
            first poll for an engine that reports no percentage, so the line for that case became
            unreachable after ten seconds. */
-        if (next.progress !== last || next.state !== lastState) {
-          last = next.progress;
-          lastState = next.state;
-          since = Date.now();
-        }
+        clock = stallClock(clock, next, Date.now());
         setPreparing({
           progress: next.progress,
-          stalledMs: Date.now() - since,
+          stalledMs: Date.now() - clock.since,
           /* The ceiling is a separate clock from the stall clock on purpose: one asks "has this
              stopped", the other "has this taken unreasonably long", and they deserve different
              sentences. The bar keeps running at the ceiling rather than going quiet, because a
@@ -401,6 +453,7 @@ export function Voice({
     return () => {
       live = false;
       if (timer) window.clearInterval(timer);
+      if (retry) window.clearTimeout(retry);
       document.removeEventListener('visibilitychange', recheck);
       window.removeEventListener('focus', recheck);
       window.removeEventListener('mute:voice-input-changed', changed);

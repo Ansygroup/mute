@@ -235,13 +235,26 @@ test(
       scheduledTurn,
     ]);
     await thread.sweepExpiredTurns({});
-    const notice = await db.pool.query<{ presentation: { reason?: string } | null }>(
-      `SELECT presentation FROM messages
-       WHERE turn_id=$1 AND presentation IS NOT NULL ORDER BY created_at DESC LIMIT 1`,
-      [scheduledTurn],
+    /*
+     * The sweep starts the notice; it does not finish it. Reading once here read the table before
+     * the row landed and failed with `undefined` against the expected sentence, which says the
+     * notice told the person the wrong reason when in fact it had not been written yet. Waiting for
+     * the row keeps the assertion about the sentence and takes the race out of it.
+     */
+    const noticeFor = async () =>
+      (
+        await db.pool.query<{ presentation: { reason?: string } | null }>(
+          `SELECT presentation FROM messages
+           WHERE turn_id=$1 AND presentation IS NOT NULL ORDER BY created_at DESC LIMIT 1`,
+          [scheduledTurn],
+        )
+      ).rows[0]?.presentation?.reason;
+    await waitFor(
+      async () => (await noticeFor()) !== undefined,
+      'the clock stopped the scheduled turn and no notice was written for it.',
     );
     assert.equal(
-      notice.rows[0]?.presentation?.reason,
+      await noticeFor(),
       runtimeLimitNotice(wallClockLimitMs),
       'the notice told the person the wrong reason for a run the clock stopped.',
     );

@@ -58,7 +58,7 @@ export function createBrowserClaims(pool: Pool, ownerId: string) {
              WHERE owner_id=$1 AND tab_id=$2
              /* The row's own insertion, never the caller's clock: a clock that steps back would make
                 the newest reading look oldest and the prune would delete what it just wrote. */
-             ORDER BY created_at DESC, id DESC LIMIT $3)`,
+             ORDER BY taken_at DESC, id DESC LIMIT $3)`,
         [ownerId, snapshot.tabId, KEEP_READINGS],
       );
       return blocks.length;
@@ -73,7 +73,7 @@ export function createBrowserClaims(pool: Pool, ownerId: string) {
         `SELECT id,url,page_width,page_height,scroll_x,scroll_y,taken_at,browser_id
            FROM browser_claim_snapshots
           WHERE owner_id=$1 AND tab_id=$2
-          ORDER BY created_at DESC, id DESC LIMIT 1`,
+          ORDER BY taken_at DESC, id DESC LIMIT 1`,
         [ownerId, tabId],
       );
       const head = rows[0];

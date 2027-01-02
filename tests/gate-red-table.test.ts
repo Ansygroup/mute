@@ -103,6 +103,34 @@ const ROWS: Row[] = [
     accepts: () => run('scripts/check-skill-citations.mjs', { args: ['.'] }),
   },
   {
+    script: 'scripts/check-engine-source.mjs',
+    red: 'a copied module importing one the package does not carry',
+    message: /which the package does not carry/,
+    refuses: () =>
+      run('scripts/check-engine-source.mjs', {
+        args: [
+          '--root',
+          tree({
+            'desktop/scripts/engine-source.mjs':
+              "export const engineSourcePaths = ['desktop/main/a.mjs'];\nexport function engineSourcePathsFor() {\n  return engineSourcePaths;\n}\n",
+            'desktop/main/a.mjs': "import { b } from './b.mjs';\nexport const a = b;\n",
+          }),
+        ],
+      }),
+    accepts: () =>
+      run('scripts/check-engine-source.mjs', {
+        args: [
+          '--root',
+          tree({
+            'desktop/scripts/engine-source.mjs':
+              "export const engineSourcePaths = ['desktop/main/a.mjs', 'desktop/main/b.mjs'];\nexport function engineSourcePathsFor() {\n  return engineSourcePaths;\n}\n",
+            'desktop/main/a.mjs': "import { b } from './b.mjs';\nexport const a = b;\n",
+            'desktop/main/b.mjs': 'export const b = 1;\n',
+          }),
+        ],
+      }),
+  },
+  {
     script: 'scripts/check-format.mjs',
     red: 'no base commit to diff against, the case it was written to fail instead of checking nothing',
     message: /needs a base commit/,

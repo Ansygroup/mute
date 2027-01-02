@@ -1145,3 +1145,59 @@
   font-size: 12px;
   text-align: center;
 }
+
+/* Settings in the current language. The previous generation separated things with lines and
+   painted the selected item in the old blue; this one separates with space and fills, and the one
+   accent is the violet sampled from the running welcome screen. */
+.settings-page {
+  --set-violet: #7c5cff;
+  --set-violet-soft: color-mix(in srgb, #7c5cff 16%, transparent);
+  --set-row: rgba(0, 0, 0, 0.04);
+  --set-row-hover: rgba(0, 0, 0, 0.07);
+}
+:root[data-theme='dark'] .settings-page {
+  --set-row: rgba(255, 255, 255, 0.05);
+  --set-row-hover: rgba(255, 255, 255, 0.09);
+}
+
+/* No rule between the rail and the page: the gap is the separation. */
+.settings-sidebar {
+  border-right: 0;
+}
+
+/* A row is a surface with space around it, not a line under the row above. */
+.account-region {
+  padding: 18px;
+  border-bottom: 0;
+  border-radius: 16px;
+  background: var(--set-row);
+}
+.account-region + .account-region {
+  margin-top: 10px;
+}
+.account-region:first-of-type {
+  padding-top: 18px;
+}
+.account-region:last-child {
+  padding-bottom: 18px;
+}
+.account-region:hover {
+  background: var(--set-row-hover);
+}
+
+/* Sections are separated by space, not by a line. */
+.settings-category + .settings-category {
+  margin-top: 40px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* The selected section is violet, not the old blue. */
+.settings-nav-item[aria-current='location'] {
+  color: var(--set-violet);
+  background: var(--set-violet-soft);
+}
+.settings-data-sharing,
+.settings-data-sharing:hover {
+  color: var(--set-violet);
+}

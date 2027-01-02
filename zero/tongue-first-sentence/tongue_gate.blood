@@ -1,0 +1,30 @@
+# Zero tongue first-sentence gate — Blood routing concept (original).
+# STATUS: concept/spec only. Blood has no shipped interpreter wired here yet;
+# this table is the deterministic routing Blood will own, mirrored 1:1 by
+# tongue_gate.py (measured) and guarded by tongue_guard.rs. Not executed,
+# never presented as a running Blood engine.
+
+sense tongue.first_sentence
+  in  buffer, is_final, expected_lang, expected_dialect,
+      has_evidence, stop, enabled
+  out decision, spoken_text, reasons, lang, dialect_hint, est_speak_ms
+
+route stop                 -> stopped        # owner stop/takeover/barge-in wins
+route not enabled          -> hold           # rollback: wait for full reply
+route blank|noise|repeat   -> hold
+route secret_like|secret_with_value -> never_speak   # text masked, never TTS
+route code|path            -> text_only
+route incomplete|dangling|unclosed|number_may_continue -> hold
+route lang != expected     -> hold           # rewrite in the ear's language
+route completion_claim and not has_evidence -> hold  # honesty gate
+route mostly_link          -> text_only
+route link_in_sentence     -> speak_now sans url
+route too_long with safe clause -> speak_now clause
+route too_long             -> hold
+else                       -> speak_now first_sentence
+
+invariant never_speak.spoken_text == ""
+invariant stopped overrides every route, including mid-sentence
+invariant dialect mismatch is a soft hint, never a block (MSA always allowed)
+budget decision < 1 ms on device class; zero network; zero cost
+rollback enabled=false restores wait-for-full-reply behaviour instantly
