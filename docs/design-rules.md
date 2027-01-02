@@ -88,44 +88,34 @@ the answer to "how much old design is left", and it is the number to quote inste
 
 ## The count on 2 January 2027
 
-Against `design/consolidated@df1ab6f74`, sixteen routes: **71**, from
+Against `design/consolidated@d1a0aed4e`, sixteen routes: **57**, from
 `node scripts/check-design-rules.mjs --json`. Its `total` and its `findings` agree on that number.
 The per-route text report prints a finding once for each route it appears on, so its sections add up
 to more; that is the same fact counted a second way, and the heading carries the distinct count.
 
-| rule             | count  | what it is                                                                                                                                                         |
-| ---------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `native-control` | 0      | the select and the date field are gone on this branch, which is the complaint this lane began from                                                                 |
-| `spacing`        | 35     | padding and margins off the layer's scale; `28px` on its own accounts for 26 findings                                                                              |
-| `colour`         | 27     | fourteen are the onboarding sheets' own palette, which this branch carries no conversion for; the rest are the old settings page, `chat.css` and scattered singles |
-| `glass`          | 7      | surfaces drawing their own backdrop-filter instead of wearing `.glass`                                                                                             |
-| `fixed`          | 1      | the onboarding footer pins itself to the viewport                                                                                                                  |
-| `dialog-surface` | 1      | the vault confirm dialog paints `background: none`                                                                                                                 |
-| **total**        | **71** |                                                                                                                                                                    |
+| rule             | count | what it is                                                                                     |
+| ---------------- | ----- | ---------------------------------------------------------------------------------------------- |
+| `native-control` | 0     | the select and the date field are gone, which is the complaint this lane began from             |
+| `spacing`        | 35    | padding and margins off the layer's scale; `28px` on its own accounts for 26 findings           |
+| `colour`         | 13    | three in `chat.css`, and ten across `feedback-attachments.css`, `whatsapp-setup.css`, `secondary-pages.css` and singles |
+| `glass`          | 7     | surfaces drawing their own backdrop-filter instead of wearing `.glass`                         |
+| `fixed`          | 1     | the onboarding footer pins itself to the viewport                                              |
+| `dialog-surface` | 1     | the vault confirm dialog paints `background: none`                                             |
+| **total**        | **57** |                                                                                               |
 
 The heading, the table and the baseline are one fact and come from one run of `--json` on this
 branch. Regenerate rather than edit: a table measured on one branch and pasted onto another is how
 this doc came to say 104, 64 and 19 about the same thing.
 
-**The onboarding palette is not on this branch.** Fourteen of the colour findings are the first-run
-sheets. `onboarding.css:368-373` still declares `--ob-row` and `--ob-row-hover` as raw
-`rgba(0, 0, 0, 0.045)` and `rgba(255, 255, 255, 0.09)`, and `welcome.css:120` still paints
-`linear-gradient(180deg, #8062ff 0%, #5f3fe0 100%)`, which is the violet the owner made a decision
-against on a screen he sees on first install. The design lane owns those files and is rewriting
-them, so it holds the values and not a patch from here: the gradient to `var(--primary)`, the two
-row tints to `var(--hover)` and `var(--control)`. **None of it has been rendered**: this box cannot
-serve the app, so the first-run screens need a frame from a fresh profile before any of it is called
-done.
+The onboarding palette landed on this branch, which took the colour count from 27 to 13: the violet
+gradient in `welcome.css` is `var(--primary)` now, and the row tints in `onboarding.css` are
+`var(--hover)` and `var(--control)`. **It has not been rendered.** This box cannot serve the app, so
+the first-run screens need a frame from a fresh profile before that screen is called done, and that
+is the highest-stakes surface in the product: it is what he sees on first install.
 
-- **The settings theme preview is declared, not converted.** `DECLARED_PALETTE` names
-  `.account-theme-scene` in `account-settings.css` with the reason - it is a picture of a light
-  theme and a dark one, so its greys are the subject rather than the paint. An entry that stops
-  matching anything fails the run, so the declaration cannot rot.
-- **The pointer's shadow is a token.** `.live-cursor` and `.frame-cursor` used to paint
-  `drop-shadow(0 1px 2px rgb(0 0 0 / 0.45))` as a literal. It is `var(--shadow-cursor)` now,
-  declared with the same value in both themes in `theme.css` and in `src/frame/tokens.css`: the one
-  shadow that does not change with the ground, because it has to read on white and on black. Same
-  pixels, two fewer findings, and the ceiling came down with `--write` rather than being argued down.
+The baseline was 71 with 57 left, so the ceiling sat 14 above the floor and fourteen new violations
+could have landed without failing anything. It is 57 now, written by `--write`, which only ever
+lowers.
 
 ## When the reading changes, the sweep waits
 
