@@ -123,6 +123,13 @@ import {
 import { clearInstalledWindowsUpdates, startWindowsInstall } from './windows-update.mjs';
 import { appOpenPath } from './app-links.mjs';
 import {
+  consoleCapLine,
+  consoleDetails,
+  consoleLine,
+  navigationDetails,
+  navigationLine,
+} from './chat-window-events.mjs';
+import {
   chatFailureRecord,
   RENDER_TICK_MS,
   rearmAfterBlock,
@@ -1888,6 +1895,49 @@ async function showEngine({ focus = true } = {}) {
    * the deadline says when nothing is known. The code and the address are what turn that silence
    * into a fact, and they are written before the deadline can speak.
    */
+  /*
+   * What the page did, while it is doing it.
+   *
+   * Run 572 (2027-01-02): the window was created, the document was served, a renderer existed, and
+   * 121 seconds later the deadline failed the window for silence - with nothing in any log saying
+   * whether the document was ever parsed or what the page said. The three navigation stamps below
+   * separate "handed over and never parsed" from "parsed", and the console handler is the only place
+   * a CSP refusal or a parse error is ever written down: the engine runs Fastify with `logger: false`,
+   * so no request is recorded, and `page-errors.log` can only speak once the page's own script runs.
+   * Bounded in `chat-window-events.mjs`, and only the error and warning levels are written.
+   */
+  let consoleWritten = 0;
+  let consoleCapped = false;
+  window.webContents.on('did-start-navigation', (...args) => {
+    const line = navigationLine('started', navigationDetails(args));
+    if (line) void writeDiagnostic(line, { event: 'chat_window_navigation', kind: 'started' });
+  });
+  window.webContents.on('dom-ready', () => {
+    void writeDiagnostic(navigationLine('parsed', { isMainFrame: true }), {
+      event: 'chat_window_navigation',
+      kind: 'parsed',
+    });
+  });
+  window.webContents.on('did-finish-load', () => {
+    void writeDiagnostic(navigationLine('finished', { isMainFrame: true }), {
+      event: 'chat_window_navigation',
+      kind: 'finished',
+    });
+  });
+  window.webContents.on('console-message', (...args) => {
+    const details = consoleDetails(args);
+    const line = consoleLine(details, consoleWritten);
+    if (line) {
+      consoleWritten += 1;
+      void writeDiagnostic(line, { event: 'chat_window_console', level: details.level });
+      return;
+    }
+    if (details.level === 'error' || details.level === 'warning') {
+      if (consoleCapped) return;
+      consoleCapped = true;
+      void writeDiagnostic(consoleCapLine(), { event: 'chat_window_console_capped' });
+    }
+  });
   window.webContents.on('did-fail-load', (_event, code, description, url, isMainFrame) => {
     if (!isMainFrame || quitting) return;
     void writeDiagnostic(`Chat window load failed (${code} ${description}) for ${url}.`, {
