@@ -1,0 +1,143 @@
+name: release-promote
+
+# The only thing that makes a release latest, and the only thing that writes its page.
+#
+# Both build workflows publish with `prerelease: true`, so a tag produces a release nobody downloads
+# by default. This runs when either of them finishes, waits until both have finished for that commit,
+# and then promotes - but only after `scripts/check-release-promotion.mjs` has found every platform's
+# assets on the release, with the size and digest each manifest states, built from the tag's commit.
+#
+# The defect it exists for: on 0.10.33 the Linux job published `latest` at 19:50:50Z and the Windows
+# installer arrived at 19:59:07Z, so for eight minutes the thing the update path and the download page
+# point at could not install. Nothing in the tree would have stopped it.
+#
+# It writes the page for the same reason it promotes: two jobs used to each write `release-body.md`
+# for one tag, so the page said whatever the last one to finish said - and a page that lists the
+# Windows files and says nothing about the Linux pack is wrong about a release that is complete. The
+# page is composed once here, from both platforms' manifests and the entry `scripts/release-notes.mjs`
+# generates from the tag's own history, and `scripts/compose-release-body.mjs` refuses rather than
+# publish a page that leaves a platform out or disagrees with the entry.
+#
+# What it does not cover: if one platform's job fails, this never promotes, so the release stays a
+# prerelease with a partial asset set. That is the correct state - it is not `latest`, nothing
+# downloads it by default - and the fix is to re-run the failed job, not to promote by hand. An
+# incomplete prerelease that will never complete should be deleted rather than promoted.
+
+on:
+  workflow_run:
+    workflows: [windows-build, linux-build]
+    types: [completed]
+
+permissions:
+  # Reading the release and flipping it to latest.
+  contents: write
+  # Reading the sibling run to see whether the other platform has finished.
+  actions: read
+
+jobs:
+  promote:
+    # A tag push is what publishes. A pull request run has no release to promote.
+    if: startsWith(github.event.workflow_run.head_branch, 'mute-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      # The entry is generated from the commits between the previous tag and this one, so this needs
+      # the history and the tags. A shallow clone answers every question about that range with a
+      # smaller number and no error, which is how a 54-commit range became a one-item entry.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_branch }}
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      # Whichever platform finished first gets here first, so this waits for the other rather than
+      # assuming it. A run that is missing entirely is not a pass: it is a build that never started,
+      # and promoting on it would be promoting an incomplete release.
+      - name: Wait until both platform builds have finished
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 300); do
+            list=$(gh run list --commit "$SHA" --limit 100 --json name,status,conclusion)
+            win=$(jq -c '[.[] | select(.name == "windows-build")] | last // {}' <<<"$list")
+            lin=$(jq -c '[.[] | select(.name == "linux-build")] | last // {}' <<<"$list")
+            ws=$(jq -r '.status // "missing"' <<<"$win"); wc=$(jq -r '.conclusion // ""' <<<"$win")
+            ls=$(jq -r '.status // "missing"' <<<"$lin"); lc=$(jq -r '.conclusion // ""' <<<"$lin")
+            echo "attempt $attempt: windows-build $ws $wc, linux-build $ls $lc"
+            if [ "$ws" = "completed" ] && [ "$ls" = "completed" ]; then
+              if [ "$wc" != "success" ] || [ "$lc" != "success" ]; then
+                echo "::error::A platform build did not succeed (windows=$wc linux=$lc). The release stays a prerelease and is not latest; re-run the failed job."
+                exit 1
+              fi
+              echo "both platform builds succeeded"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::Both platform builds did not finish within 150 minutes, so nothing was promoted."
+          exit 1
+      # The same generator the build workflows used to call, run here so the page and the entry cannot
+      # disagree: the composer refuses an entry whose heading or source is not this tag and this commit.
+      - name: Generate the entry from the tag's own history
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          TAG: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          # The previous release is asked of the releases, not of the tags. The generator's own header
+          # records why: "the highest released version below this one" stops meaning "what the reader
+          # has" the moment a release is published as a prerelease and never promoted - 0.10.29 was,
+          # and its entry described a tree nobody was running. Every release now starts as a
+          # prerelease, so a tag that was never promoted must not become the next entry's baseline.
+          # The list is sorted with the current version in it and the entry immediately before it is
+          # taken, so the current version cannot be its own predecessor and no version comparison is
+          # done by hand.
+          previous=$( { gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' \
+              | sed 's/^mute-v//'; echo "${TAG#mute-v}"; } \
+            | sort -V \
+            | awk -v v="${TAG#mute-v}" '$0 == v { found = 1; next } { if (!found) last = $0 } END { print last }')
+          if [ -z "$previous" ]; then
+            echo "::error::No promoted release below ${TAG#mute-v}, so the entry would cover the whole history. Promote a release first, or pass --previous with the reason written down."
+            exit 1
+          fi
+          echo "previous release: mute-v$previous (the highest release that is not a prerelease)"
+          node scripts/release-notes.mjs --version "${TAG#mute-v}" --previous "mute-v$previous" \
+            --source "$SHA" --date "$(date -u +%F)" > release-notes.md
+          head -5 release-notes.md
+      # Both platforms' manifests, off the release itself, plus the release for the asset list: the
+      # Linux parts are not in its manifest, the build cuts the archive and the workflow names them.
+      - name: Download the manifests the page is written from
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          mkdir -p .release-assets
+          gh release download "$TAG" --dir .release-assets --pattern '*.json'
+          gh api "repos/${{ github.repository }}/releases/tags/$TAG" > release.json
+          ls -l .release-assets
+      - name: Compose the release body from both platforms
+        env:
+          TAG: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          node scripts/compose-release-body.mjs --tag "$TAG" --source "$SHA" \
+            --release release.json --assets .release-assets --notes release-notes.md --out release-body.md
+          cat release-body.md
+      - name: Set the page on the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.workflow_run.head_branch }}
+        run: gh release edit "$TAG" --notes-file release-body.md
+      - name: Promote only when every platform's assets are on the release
+        env:
+          MUTE_RELEASE_TOKEN: ${{ github.token }}
+        run: node scripts/check-release-promotion.mjs "${{ github.event.workflow_run.head_branch }}" --apply
