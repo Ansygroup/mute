@@ -115,7 +115,7 @@ test('the bridge is reported and never counted, so it cannot hold the ceiling up
   assert.equal(run(dir, '--write').status, 0);
   const baseline = JSON.parse(
     readFileSync(join(dir, 'scripts', 'dead-design-baseline.json'), 'utf8'),
-  );
+  ) as Record<string, Record<string, number>>;
   const keys = Object.values(baseline).flatMap((rules) => Object.keys(rules));
   assert.ok(keys.some((key) => key.startsWith('dead-class')));
   assert.ok(!keys.some((key) => key.startsWith('bridge-token')));
