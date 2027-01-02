@@ -781,6 +781,15 @@ async function runningDesktop(
     // so a harness that supplies the watcher but not setInterval turns every load into a ReferenceError.
     appendFileSync,
     writeFileSync,
+    /*
+     * Two globals the main process has and a bare vm context does not. `showSettings` reaches
+     * `waitForRenderer`, which is a timer, and `showEngine` reads `performance.now()`: without these
+     * the load dies on a ReferenceError before it returns the promise its caller awaits, so the
+     * failure that surfaces is `Cannot read properties of undefined (reading 'then')` one frame later
+     * rather than the missing global itself.
+     */
+    performance,
+    setInterval,
     chromiumFetch: () =>
       Promise.reject(new Error('chromiumFetch is not available in this harness')),
     startRuntimeWakeMonitor,
