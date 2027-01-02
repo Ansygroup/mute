@@ -6,6 +6,14 @@ name: windows-build
 # Proves the installed package dictated on this runner with the network off, and nothing about
 # A signed installer or about another platform. The dispatch's `check` input asks for the open check
 # instead, which drives the same installed app to its composer and keeps that screenshot.
+#
+# The stall phase inside the voice check needs a runner that can reach the model host: it stages a
+# stall by letting the first download start and then blocking the app's own outbound traffic, so a
+# box with no outbound route has nothing to stall. On such a runner the phase writes
+# `stall-not-staged.json` and says it measured nothing rather than going red - run 53313133963 on
+# 2027-01-02 is that case, with the bar reporting "On-device transcription could not start. fetch
+# failed". A mid-stream stall needs outbound access, which is why this is a note here and not a
+# product finding.
 
 # Builds the Windows installer for a person who wants to click once and run it, without a terminal
 # or a toolchain. Two machines are needed and only one of them is Windows: the runtime guest is a
