@@ -202,3 +202,16 @@ test('the stall clock restarts when what is being measured changes, and only the
     { since: 5_000, progress: undefined, state: 'downloading' },
   );
 });
+
+/*
+ * The two answers the status route gained when `voice` became a claim about a result. Both are
+ * mapped deliberately here rather than collapsed: `needs-model` is a build that hears once its
+ * recogniser arrives - the state that asks for the download - and `unknown` is a state nobody read.
+ */
+test('a build whose model has not arrived can still hear, and a disk nobody read is not a no', () => {
+  assert.equal(hearStatusFrom({ enabled: true, voice: 'needs-model' }), 'yes');
+  assert.equal(hearStatusFrom({ enabled: true, voice: 'unknown' }), 'unreachable');
+  // And the two the route already had still read the way they did.
+  assert.equal(hearStatusFrom({ enabled: true, voice: 'ready' }), 'yes');
+  assert.equal(hearStatusFrom({ enabled: false, voice: 'unavailable' }), 'no');
+});

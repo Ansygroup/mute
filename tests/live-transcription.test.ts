@@ -310,3 +310,42 @@ describe('live transcription route', () => {
     }
   });
 });
+
+/*
+ * `voice` is a claim about a result, and the answers reach the client as themselves.
+ *
+ * A build whose recogniser has not arrived is not a build that cannot hear - the control is what
+ * asks for the download - and a state nobody could read is its own word rather than a no. The
+ * setting `transcriptionConfigured` says "there is a transcriber"; it cannot say "it is here".
+ */
+test('the status says which of the three it is, and never collapses them', async () => {
+  for (const answer of ['needs-model', 'unknown', 'unavailable'] as const) {
+    const app = Fastify();
+    mountLiveTranscription(
+      app,
+      {
+        pushToTalk: false,
+        speech: {
+          transcriptionConfigured: true,
+          async transcriptionReadiness() {
+            return answer;
+          },
+          async transcribe() {
+            return '';
+          },
+        },
+      },
+      {},
+    );
+    try {
+      const status = await app.inject('/api/transcription/status');
+      assert.equal(status.statusCode, 200);
+      assert.deepEqual(status.json(), {
+        enabled: answer !== 'unavailable',
+        voice: answer,
+      });
+    } finally {
+      await app.close();
+    }
+  }
+});

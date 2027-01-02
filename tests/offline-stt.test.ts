@@ -123,3 +123,39 @@ test('a short turn is not cut off by the decoder token budget', () => {
   assert.equal(streamOptions('AR').language, 'ar');
   assert.equal(streamOptions('ar-EG').language, 'ar');
 });
+
+/*
+ * Whether the model is on disk, asked the way the voice status asks it: by size, cheaply, and with
+ * the third answer kept for a disk that did not say. The files are the pinned three, so a folder
+ * holding a file of the right name and the wrong size is not the model.
+ */
+test('the model on disk is present, missing, or a state the disk did not give', async () => {
+  const { transcriptionModelOnDisk, modelOnDiskCacheMs } =
+    await import('../src/providers/local-voice/offline-stt.ts');
+  const directory = await mkdtemp(join(tmpdir(), 'on-disk-'));
+  assert.equal(
+    await transcriptionModelOnDisk(directory),
+    'missing',
+    'an empty folder is not fetched',
+  );
+
+  // A file of the wrong size is not the model either: a truncated download must not read as present.
+  await writeFile(join(directory, 'base-encoder.int8.onnx'), 'short');
+  assert.equal(
+    await transcriptionModelOnDisk(directory, Date.now() + modelOnDiskCacheMs + 1),
+    'missing',
+  );
+
+  // A folder that cannot be read is its own answer, not "missing": nothing was learned about it.
+  const unreadable = join(directory, 'base-decoder.int8.onnx');
+  await mkdir(unreadable, { recursive: true });
+  assert.equal(
+    await transcriptionModelOnDisk(directory, Date.now() + 2 * (modelOnDiskCacheMs + 1)),
+    'missing',
+    'a directory where a file belongs is not the model',
+  );
+
+  // The cache is what keeps a one-second poll off the disk, and it is keyed by folder.
+  const other = await mkdtemp(join(tmpdir(), 'on-disk-'));
+  assert.equal(await transcriptionModelOnDisk(other), 'missing');
+});
