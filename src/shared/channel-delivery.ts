@@ -72,13 +72,23 @@ export function undeliveredLine(reply: UndeliveredReply): string {
 }
 
 /**
+ * How long a pending row waits before it is worth mentioning. A row that has just been queued is a
+ * Reply in the normal send queue, not a failure: the channels page has always held one back for a
+ * Minute before listing it, and this is the same rule, in the one place both readers can share it.
+ * Without it the chat said "Not sent yet. Mute will try again" under a reply that was about to be
+ * Sent, and described a retry nobody needed.
+ */
+export const QUEUED_GRACE_MS = 60_000;
+
+/**
  * The line the chat shows under a reply. A message that reached its channel has nothing to say,
  * And a message that was replaced or whose thread moved is not a delivery failure.
  */
 export function deliveryView(
-  row: { state: string; reason: string | null } | null | undefined,
+  row: { state: string; reason: string | null; queuedMs?: number | null } | null | undefined,
 ): { state: UndeliveredState; note: string } | undefined {
   if (!row) return undefined;
+  if (row.state === 'pending' && (row.queuedMs ?? 0) < QUEUED_GRACE_MS) return undefined;
   const state = undeliveredState(row.state, row.reason);
   return state === null ? undefined : { state, note: deliveryNote(state, row.reason) };
 }

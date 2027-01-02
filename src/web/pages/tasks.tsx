@@ -25,6 +25,7 @@ import { NewPlan, PlanToast, ScheduleTask } from '../components/plan-controls';
 import { Button, Loading, Notice } from '../components/ui';
 import { MessageText } from '../components/message';
 import { TaskCard as TaskCardView } from '../components/task-card';
+import { PartsBoard } from '../components/parts-board';
 import { usePageData } from '../hooks/use-page-data';
 import { captureAnalytics } from '../lib/analytics';
 import { formatDateTime, useDateFormat } from '../lib/date-format';
@@ -44,6 +45,8 @@ function TaskActivity({ id }: { id: string }) {
   if (data.error) return <Notice>Could not load activity.</Notice>;
   const rows: Array<TaskDetail['events'][number] & { count: number }> = [];
   for (const event of data.data?.events ?? []) {
+    // A part's own line is the board above; repeating it in the list would say the same thing twice.
+    if (event.type === 'parts_plan' || event.type === 'part_status') continue;
     const last = rows.at(-1);
     if (
       last &&
@@ -58,31 +61,34 @@ function TaskActivity({ id }: { id: string }) {
     else rows.push({ ...event, count: 1 });
   }
   return (
-    <ol className="task-activity" role="list">
-      {rows.map((event) => (
-        <li
-          key={event.id}
-          data-kind={event.type === 'message' || event.type === 'step' ? event.type : 'tool'}
-          data-helper={Boolean(event.parentRunId)}
-        >
-          {event.type === 'message' || event.type === 'step' ? (
-            <Markdown allowedElements={[]} unwrapDisallowed>
-              {event.summary}
-            </Markdown>
-          ) : (
-            <span>
-              {event.type === 'tool_failed' && (
-                <CircleAlert size={14} aria-label="Failed" className="task-activity-failed" />
-              )}
-              {event.parentRunId ? 'Helper · ' : ''}
-              {event.summary}
-              {event.app ? ` · ${event.app}` : ''}
-              {event.count > 1 ? ` ×${event.count}` : ''}
-            </span>
-          )}
-        </li>
-      ))}
-    </ol>
+    <>
+      <PartsBoard events={data.data?.events ?? []} />
+      <ol className="task-activity" role="list">
+        {rows.map((event) => (
+          <li
+            key={event.id}
+            data-kind={event.type === 'message' || event.type === 'step' ? event.type : 'tool'}
+            data-helper={Boolean(event.parentRunId)}
+          >
+            {event.type === 'message' || event.type === 'step' ? (
+              <Markdown allowedElements={[]} unwrapDisallowed>
+                {event.summary}
+              </Markdown>
+            ) : (
+              <span>
+                {event.type === 'tool_failed' && (
+                  <CircleAlert size={14} aria-label="Failed" className="task-activity-failed" />
+                )}
+                {event.parentRunId ? 'Helper · ' : ''}
+                {event.summary}
+                {event.app ? ` · ${event.app}` : ''}
+                {event.count > 1 ? ` ×${event.count}` : ''}
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </>
   );
 }
 
@@ -125,7 +131,10 @@ function TaskCommands({ id }: { id: string }) {
 }
 
 export function TaskCard({ task, live, number }: { task: Task; live?: Activity; number: number }) {
-  const [showActivity, setShowActivity] = useState(false);
+  // An open task shows its own activity without being asked: the split into parts and which agent is
+  // on each one is the thing the owner is watching, and a click to see it is a click between him and
+  // the work. A closed task starts folded, because its list is history.
+  const [showActivity, setShowActivity] = useState(() => !closed(task));
   const [showCommands, setShowCommands] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [error, setError] = useState('');

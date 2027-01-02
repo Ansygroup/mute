@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto';
+
+import { keyId, providerKey } from './keys.ts';
 import { freePlanBlocked } from './providers.ts';
+import { countCharacters, priorRates, tokensFor } from '../../shared/token-estimate.ts';
 
 // Routing core for the free-tier gateway.
 // Ordered provider chain with per-key quota counters, per-key cooldowns and
@@ -94,7 +97,9 @@ export type FailureReason =
   /** A 200 whose whole reply was an error: the provider failed and said so as the answer. */
   | 'error-reply'
   /** Our own request shape was refused: not the provider being busy, so not a cooldown. */
-  | 'request-shape';
+  | 'request-shape'
+  /** It reasoned and never wrote an answer. Not a dead provider, so not the same label. */
+  | 'reasoning-only';
 
 /** Counters and cooldown for one (provider, model, key) triple. */
 export interface KeyState {
@@ -227,22 +232,19 @@ function noteBlockedModel(provider: FreeProvider): void {
 export function providerConfigured(provider: FreeProvider): boolean {
   // A development-only provider is off unless the process says it is a development one.
   if (provider.devOnly && process.env.MUTE_DEV_PROVIDERS !== '1') return false;
-  if (provider.keyEnv && !process.env[provider.keyEnv]?.trim()) return false;
+  if (provider.keyEnv && !providerKey(provider.name, provider.keyEnv)) return false;
   return (provider.needs ?? []).every((name) => Boolean(process.env[name]));
 }
 
 /** The keys a provider can use, one per entry in its key variable. */
 export function providerKeys(provider: FreeProvider): ProviderKey[] {
   if (!provider.keyEnv) return [{ id: 'keyless' }];
-  const raw = process.env[provider.keyEnv] ?? '';
+  const raw = providerKey(provider.name, provider.keyEnv) ?? '';
   return raw
     .split(',')
     .map((value) => value.trim())
     .filter(Boolean)
-    .map((secret) => ({
-      id: createHash('sha256').update(secret).digest('hex').slice(0, 8),
-      secret,
-    }));
+    .map((secret) => ({ id: keyId(secret), secret }));
 }
 
 export function keyState(
@@ -332,8 +334,14 @@ export interface PickOptions {
  */
 export function requestFit(
   provider: FreeProvider,
-  size: { tokens: number; chars: number },
+  size: { tokens: number; chars: number; unreadable?: string },
 ): string | undefined {
+  /*
+   * A size the counter could not read is not a size of zero: zero fits every road, which would send
+   * a request nobody measured to the road that can take the least. It is reported as not fitting,
+   * and the reason says the reading failed rather than that the request is too big.
+   */
+  if (size.unreadable) return `the request's size could not be read (${size.unreadable})`;
   if (provider.requestChars && size.chars > provider.requestChars)
     return `request is ${size.chars} characters, ${provider.name} takes ${provider.requestChars}`;
   if (provider.tokensPerMinute && size.tokens > provider.tokensPerMinute)
@@ -357,9 +365,80 @@ export function sizeRefused(
   return chain.filter((provider) => provider.requestChars && size.chars > provider.requestChars);
 }
 
-/** The request size the fit is measured against: characters as sent, tokens at four characters each. */
-export function requestSize(raw: string) {
-  return { chars: raw.length, tokens: Math.ceil(raw.length / 4) };
+/**
+ * What a request asks a road to carry, in the two quantities the two kinds of ceiling describe.
+ *
+ * `chars` is the message text, because that is what every `requestChars` was measured on: the
+ * smallest body this endpoint can accept is 62 characters with the message "hi" while the keyless
+ * road's ceiling is 27, and comparing the envelope to that number refused every request for a size
+ * no road had refused.
+ *
+ * `tokens` is everything the road is handed, tools included, because a token budget is about what
+ * the road processes and the tools are part of what it processes. A tools array invisible to the
+ * estimate is a request that fits a day ceiling it cannot actually fit.
+ *
+ * `unreadable` is set when the shape cannot be read at all. A size nobody could read is not a size
+ * of zero: zero fits every road, and a gate that cannot see must not report that it saw nothing.
+ */
+export type RequestSize = {
+  chars: number;
+  tokens: number;
+  unreadable?: string;
+};
+
+export function requestSize(body: unknown): RequestSize {
+  const text = carriedText(body);
+  if (typeof text !== 'string') return { chars: 0, tokens: 0, unreadable: text.reason };
+  const tools = toolChars(body);
+  /* The ratio used to be characters divided by four, which is the Latin rate. Arabic reads at about
+     3.4 characters per token and Arabic with tashkeel at 1.5, so an Arabic request was measured
+     cheaper than it is, admitted to a road, and refused by the provider instead - on the 8,000
+     token-per-minute roads, which are the tightest in the product. The estimator the pre-flight
+     checks already use carries a per-script prior and needs no model name, so the router reads it
+     here rather than keeping a second ratio of its own. Tools are JSON, which is the Latin class,
+     and they are counted with the text because a token budget is about what the road processes. */
+  const counts = countCharacters(text);
+  counts.latin += tools;
+  return { chars: text.length, tokens: tokensFor(counts, priorRates) };
+}
+
+/** The message text a road is handed, or why this shape could not be read. */
+function carriedText(body: unknown): string | { reason: string } {
+  if (typeof body !== 'object' || body === null) return { reason: 'the request is not an object' };
+  const messages = (body as { messages?: unknown }).messages;
+  if (!Array.isArray(messages)) return { reason: 'the request carries no messages to read' };
+  let text = '';
+  for (const message of messages) {
+    const content = (message as { content?: unknown } | null)?.content;
+    // An assistant turn that only calls tools has no content, and that is readable: it carries none.
+    if (content === undefined || content === null) continue;
+    if (typeof content === 'string') {
+      text += content;
+      continue;
+    }
+    if (!Array.isArray(content)) return { reason: 'a message carries something that is not text' };
+    for (const part of content) {
+      const piece = part as { type?: unknown; text?: unknown } | null;
+      if (piece && piece.type === 'text' && typeof piece.text === 'string') {
+        text += piece.text;
+        continue;
+      }
+      // An image or a file is not characters, and guessing a size for it is the defect this is for.
+      return { reason: 'a message carries a part that is not text' };
+    }
+  }
+  return text;
+}
+
+/** The characters a tools array is sent as, since the road is handed the whole array. */
+function toolChars(body: unknown): number {
+  const tools = (body as { tools?: unknown }).tools;
+  if (tools === undefined || tools === null) return 0;
+  try {
+    return JSON.stringify(tools)?.length ?? 0;
+  } catch {
+    return 0;
+  }
 }
 
 export function pickRoute(
@@ -411,6 +490,8 @@ export interface Outcome {
   timedOut?: boolean;
   /** True when the stream carried reasoning and no answer at all. */
   emptyStream?: boolean;
+  /** True when that reasoning was the reason: the model thought and never wrote, rather than a dead road. */
+  reasoningOnly?: boolean;
   /** True when the provider was called with a key, so its quota resets on its own clock. */
   keyed?: boolean;
   /** When the attempt ended, so a daily cap can be turned into a wait. */
@@ -558,7 +639,8 @@ export function recordOutcome(
   if (outcome.emptyStream) {
     // Reasoning tokens and no answer: the owner waited and read nothing, so it is a failure
     // With the same cooling window as one, and the chain moves instead of spending its one call.
-    entry.lastReason = 'empty';
+    // The label says which it was: a road that thought is not a road that is down.
+    entry.lastReason = outcome.reasoningOnly ? 'reasoning-only' : 'empty';
     entry.cooldownUntil = now + FAILURE_COOLDOWN_MS;
     return;
   }

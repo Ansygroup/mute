@@ -188,6 +188,12 @@ export async function attachedSocketPath(port) {
  * `urlPrefix` picks a page by its address instead of by being first. A first run has two windows -
  * the setup document and the chat - and the chat is the one at the engine's own origin, so a check
  * that wants the chat before the setup window closes has to ask for it by address.
+ *
+ * The address is the engine's, read from the file the app writes (`desktop/main/engine-origin.mjs`),
+ * and not a guess from a page's shape. It used to be a guess: any loopback address counted as the
+ * engine. That was survivable only while the setup document had a scheme of its own, and it stops
+ * being survivable the moment both windows are loopback - a check would then drive the setup
+ * document and report the app broken.
  */
 export function drivablePage(targetInfos = [], urlPrefix = undefined) {
   return targetInfos.find(
@@ -195,6 +201,26 @@ export function drivablePage(targetInfos = [], urlPrefix = undefined) {
       target.type === 'page' &&
       !String(target.url).startsWith('devtools://') &&
       (!urlPrefix || String(target.url).startsWith(urlPrefix)),
+  );
+}
+
+/** Every page the browser reports, in the words a failure can quote back. */
+export function pageAddresses(targetInfos = []) {
+  return targetInfos.filter((target) => target.type === 'page').map((target) => String(target.url));
+}
+
+/**
+ * Why a check cannot tell its target from the other window, in the terms a person can act on.
+ *
+ * A driver that cannot identify its target refuses to drive rather than driving the first page it
+ * finds: the first page is the setup document on a first run, so a fallback is a check that reports
+ * the app broken while looking at the wrong window. The sentence names what was looked for and every
+ * address that was there, because "not found" alone costs the next person an hour.
+ */
+export function unidentifiedPage({ wanted, engineOrigin, seen }) {
+  const addresses = seen.length ? seen.join(', ') : 'no pages at all';
+  return new Error(
+    `this check cannot tell the ${wanted} window from the other one: it looked for the engine's address ${engineOrigin ?? '(none: the app wrote no engine-origin file)'} and the pages open were ${addresses}`,
   );
 }
 
@@ -228,6 +254,9 @@ export async function openBrowser({
   // Chat open together, so a caller that wants the chat names its address rather than taking the
   // First page it finds.
   pageUrlPrefix = undefined,
+  // Where the engine answers, read from the file the app writes. Without it the driver falls back to
+  // "any loopback address", which cannot tell the two windows apart once the document is loopback.
+  engineOrigin = undefined,
 }) {
   // One launch attempt. It reports why it failed in the same sentence that the caller throws, with
   // The browser's own exit code or signal, because an empty stderr on its own says nothing: a
@@ -331,10 +360,20 @@ export async function openBrowser({
        * appeared" (release-verify #58, 18:00:13Z: "the onboarding root is gone" eight seconds after
        * the runtime was ready). Prefer the engine page whenever one is open.
        */
-      const engine = targetInfos.find(
-        (target) =>
-          target.type === 'page' && /^https?:\/\/127\.0\.0\.1[:/]/.test(String(target.url)),
-      );
+      /*
+       * The engine page is the one at the address the app wrote down, not any loopback address: the
+       * setup document is served from loopback too now, so "starts with 127.0.0.1" names both windows
+       * and picks whichever came first.
+       */
+      const engine = engineOrigin
+        ? targetInfos.find(
+            (target) =>
+              target.type === 'page' && String(target.url).startsWith(String(engineOrigin)),
+          )
+        : targetInfos.find(
+            (target) =>
+              target.type === 'page' && /^https?:\/\/127\.0\.0\.1[:/]/.test(String(target.url)),
+          );
       // A caller that names the page it wants by address gets that page; everything else keeps the
       // engine-first preference above, so the setup window is never the first page to win.
       const page = pageUrlPrefix
@@ -343,6 +382,16 @@ export async function openBrowser({
       if (page) return page.targetId;
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
+    /*
+     * A caller that named a page gets a refusal, not the first page it finds: on a first run the
+     * first page is the setup document, and a check that drives it reports the app broken.
+     */
+    if (pageUrlPrefix)
+      throw unidentifiedPage({
+        wanted: 'chat',
+        engineOrigin: pageUrlPrefix,
+        seen: pageAddresses(targetInfos),
+      });
     throw new Error(`the app opened no page to drive: ${seen.join(', ') || 'no targets'}`);
   };
   let targetId;
@@ -569,7 +618,28 @@ export async function openBrowser({
       const text = (document.body?.innerText ?? '').replace(/\\s+/g, ' ');
       const busy = shell?.getAttribute('aria-busy') === 'true';
       const preparing = /Preparing your workspace and browser|will prepare in the background|Starting Mute/i.test(text);
-      return { preparing: Boolean(busy || preparing), marker: busy ? 'setup shell busy' : preparing ? 'preparation copy' : '' };
+      /*
+       * The web app's own waiting screen, and the one 31 December sat on. After the last onboarding
+       * step the page posts its completion, and that call runs the local setup in the main process:
+       * it is the runtime import again, so it can take a minute or more. While it runs the page draws
+       * SetupProgress - a main element carrying .setup-progress whose status reads "Getting ready…" -
+       * and that is neither the setup shell nor any of the copy above, so the walk called it
+       * "nothing recognisable" after five seconds and reported that the onboarding root was gone. It
+       * is a preparation screen and has to be read as one: the preparation budget bounds it, not the
+       * unnamed budget. The status role and not the alert role, because the same component draws the
+       * failure, and a failure is not a screen to wait on.
+       */
+      const ready = document.querySelector('.setup-progress-status[role="status"]');
+      return {
+        preparing: Boolean(busy || preparing || ready),
+        marker: busy
+          ? 'setup shell busy'
+          : preparing
+            ? 'preparation copy'
+            : ready
+              ? 'getting ready screen'
+              : '',
+      };
     })()`).catch(() => ({ preparing: false, marker: '' }));
   }
 
@@ -584,22 +654,46 @@ export async function openBrowser({
   async function pressOnward() {
     return evaluate(`(() => {
       const pick = (selector) => document.querySelector(selector);
+      const primary = pick('.ob-footer-end .ob-next');
       const control =
         pick('.ob-footer-end .ob-next:not([disabled])') ??
         pick('.ob-footer-end button:not(.ob-next):not([disabled])') ??
         pick('.ob .ob-step button.button-secondary:not([disabled])') ??
         pick('.ob button.button-primary:not([disabled])');
-      if (!control) return '';
+      /*
+       * What was on the screen, pressed or not. A red that says "reached brain and stopped" cannot
+       * tell a step whose only control was disabled from a step whose control was never drawn, and
+       * those are different defects: the first is the product refusing to move, the second is the
+       * walk looking at the wrong element. Every attempt carries this, so the job log answers it
+       * without a second run.
+       */
+      const shape = (node) =>
+        node
+          ? {
+              label: (node.textContent || '').trim().slice(0, 80),
+              disabled: node.disabled === true || node.getAttribute('aria-disabled') === 'true',
+              tag: node.tagName.toLowerCase(),
+            }
+          : undefined;
+      const seen = { primary: shape(primary) };
+      if (!control) return JSON.stringify({ pressed: false, seen });
       const label = (control.textContent || '').trim();
       // A keyless install draws "Continue without a model" as the primary control until the free
       // tier connects, and pressing it records a choice that cannot be taken back: release-verify
       // #77 pressed it at 21s, the runtime was ready at 150s, and the app still answered "Connect a
       // service and choose a model". So the walk waits for the connected label instead of taking
       // the skip; the wait is the free tier arriving, which is what a person would wait for too.
-      if (/without a model/i.test(label)) return 'wait-for-model';
+      if (/without a model/i.test(label))
+        return JSON.stringify({ pressed: false, waitForModel: true, seen, skip: shape(control) });
       control.click();
-      return label;
-    })()`);
+      return JSON.stringify({ pressed: true, label, seen, control: shape(control) });
+    })()`).then((raw) => {
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return { pressed: false, seen: {}, unreadable: String(raw).slice(0, 200) };
+      }
+    });
   }
 
   // Walk onboarding until the page satisfies the condition, keeping the steps it passed through.
@@ -615,6 +709,12 @@ export async function openBrowser({
     let deadline = Date.now() + timeoutMs;
     const steps = [];
     const presses = [];
+    /*
+     * Every attempt, including the ones that pressed nothing. This is what makes a red readable:
+     * `presses` only ever holds the presses that happened, so a walk that stopped because the only
+     * control on the step was the model skip looks exactly like a walk that found nothing at all.
+     */
+    const attempts = [];
     // The frames this walk took, in the order it took them. A run that fails still keeps the
     // screens it passed through, which is the evidence a red is read from.
     const frames = [];
@@ -628,6 +728,12 @@ export async function openBrowser({
     // cold runner. Eight is generous on purpose; the number to tune is this one, and a failure
     // that expires here says so by name.
     const preparationBudgetMs = 8 * 60_000;
+    // How long a page may show no step, no preparation screen and no composer before the walk
+    // calls it. Five seconds was the whole budget, so on 31 December a run whose app had moved off
+    // onboarding onto a "Getting ready" screen - no root to name, no composer yet - was reported as
+    // "could not reach chat" while the app was still preparing. A minute, and the failure names the
+    // state and the wait rather than only the fact.
+    const unnamedBudgetMs = 60_000;
     let preparationDeadline = 0;
     // How long the model step may offer only the skip before the walk takes it. Two minutes: the
     // free tier connects within the same window the runtime does, and a tier that has not appeared
@@ -635,6 +741,11 @@ export async function openBrowser({
     // into a 1040-second composer number.
     const modelWaitBudgetMs = 2 * 60_000;
     let modelDeadline = 0;
+    // The free tier comes from the local runtime, so a runtime that is still importing is not a
+    // model that failed to appear. While the startup record says it is preparing, the model budget
+    // restarts; this is the outer bound, so a runtime that never settles still fails, and fails
+    // saying that rather than saying the walk could not reach chat.
+    let modelSettlingDeadline = 0;
     while (Date.now() < deadline) {
       note('reading the step');
       const step = await onboardingStep();
@@ -668,6 +779,7 @@ export async function openBrowser({
               reached: false,
               steps,
               presses,
+              attempts,
               frames,
               page: await describePage(),
               preparationTimedOutMs: preparationBudgetMs,
@@ -685,53 +797,92 @@ export async function openBrowser({
           continue;
         }
         unnamedSince ||= Date.now();
-        if (Date.now() - unnamedSince > 5_000) {
+        const unnamedForMs = Date.now() - unnamedSince;
+        if (unnamedForMs > unnamedBudgetMs) {
           const page = await describePage();
-          note(`the onboarding root is gone; what is on the page: ${JSON.stringify(page)}`);
-          return { reached: false, steps, presses, frames, page };
+          note(
+            `no step, no preparation screen and no composer for ${(unnamedForMs / 1000).toFixed(0)} s; what is on the page: ${JSON.stringify(page)}`,
+          );
+          return { reached: false, steps, presses, attempts, frames, page, unnamedForMs };
         }
+        // The page is between two screens, not out of time, so this does not spend the walk's
+        // clock while it waits, and the loop still asks `until` on every pass: on the open phase
+        // the composer can appear on a page with no onboarding root at all, and a branch that
+        // waited without asking would miss it for a minute.
+        deadline += 250;
       }
       note('asking whether the page is where we want it');
-      if (await until(step)) return { reached: true, steps, presses, frames };
+      if (await until(step)) return { reached: true, steps, presses, attempts, frames };
       if (presses.length >= maxPresses) break;
       note('pressing onward');
-      const label = await pressOnward();
-      if (!label) {
-        note(`no onward control on step ${JSON.stringify(step)}`);
+      const attempt = await pressOnward();
+      attempts.push({ step, ...attempt });
+      if (!attempt.pressed && !attempt.waitForModel) {
+        note(
+          `no onward control on step ${JSON.stringify(step)}; what the footer drew: ${JSON.stringify(attempt.seen ?? attempt)}`,
+        );
         await new Promise((resolve) => setTimeout(resolve, 250));
         continue;
       }
-      if (label === 'wait-for-model') {
+      if (attempt.waitForModel) {
         /*
          * The step offers only the skip, so the free tier has not connected yet. Wait for it rather
          * than recording a choice the person cannot undo. The wait is bounded like the runtime's,
          * and it extends the walk's deadline the way the preparation wait does, so a slow free tier
          * is not reported as a walk that ran out of time.
+         *
+         * The free tier comes from the local runtime, so it cannot arrive while that runtime is
+         * still importing. A flat budget measured the wrong thing there: on a cold Windows runner
+         * the import is allowed eight minutes (`preparationBudgetMs`) but this wait allowed two, so
+         * the walk gave up on the model two minutes into an import it would have waited eight for
+         * and reported "could not reach chat" (run 52807842039 on 2026-12-30 sat here from 18:26
+         * onward, reading "the model step offers only the skip" every two seconds). While the app's
+         * own startup record says it is preparing, the model budget restarts. The preparation budget
+         * is the outer bound, so a runtime that never settles still fails, and names that instead.
          */
         modelDeadline ||= Date.now() + modelWaitBudgetMs;
+        const stillSettling = settling ? await settling().catch(() => false) : false;
+        if (stillSettling) {
+          modelSettlingDeadline ||= Date.now() + preparationBudgetMs;
+          if (Date.now() > modelSettlingDeadline)
+            return {
+              reached: false,
+              steps,
+              presses,
+              frames,
+              timedOutWaitingForModelMs: preparationBudgetMs,
+              note: 'the runtime was still preparing when the model wait ran out',
+            };
+          modelDeadline = Date.now() + modelWaitBudgetMs;
+        }
         if (Date.now() > modelDeadline)
           return {
             reached: false,
             steps,
             presses,
+            attempts,
             frames,
             timedOutWaitingForModelMs: modelWaitBudgetMs,
             note: 'the free tier did not appear in time, so the walk fell back to the old order',
           };
         note(
-          `the model step offers only the skip, so the walk waits up to ${Math.round(modelWaitBudgetMs / 1000)}s for the free tier to connect`,
+          `the model step offers only the skip (${JSON.stringify(attempt.skip ?? {})}; the primary was ${JSON.stringify(attempt.seen?.primary ?? {})}), so the walk waits up to ${Math.round(modelWaitBudgetMs / 1000)}s for the free tier to connect${
+            stillSettling
+              ? ' (the runtime is still preparing, so that budget restarts while it does)'
+              : ''
+          }`,
         );
         const waited = 2_000;
         await new Promise((resolve) => setTimeout(resolve, waited));
         deadline += waited;
         continue;
       }
-      presses.push({ step, label });
-      note(`pressed ${JSON.stringify(label)} on step ${JSON.stringify(step)}`);
+      presses.push({ step, label: attempt.label });
+      note(`pressed ${JSON.stringify(attempt.label)} on step ${JSON.stringify(step)}`);
       await new Promise((resolve) => setTimeout(resolve, 600));
     }
     note(`gave up after ${presses.length} presses on steps ${JSON.stringify(steps)}`);
-    return { reached: false, steps, presses, frames };
+    return { reached: false, steps, presses, attempts, frames };
   }
 
   // The composer, measured on the real app on 2026-12-10: the chat page draws a contenteditable

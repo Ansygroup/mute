@@ -26,9 +26,11 @@ import {
   soonestReported,
 } from './router.ts';
 import { chainForDifficulty, freeTierChain } from './providers.ts';
-import { roadBudget } from './budget.ts';
+import { firstContentMsFor, roadBudget } from './budget.ts';
 import type { LocalModelStatus } from '../../ports/local-model.ts';
 import { newestAsk } from './ask-text.ts';
+import type { CredentialKeyStore } from '../../ports/key-store.ts';
+import { hydrateProviderKeys, openProviderKey, sealProviderKey } from './keys.ts';
 import { reviewAnswerBody } from '../reply-review.ts';
 import { journalRequest, journalRouting } from '../request-journal.ts';
 import { requestDifficulty } from '../../shared/request-difficulty.ts';
@@ -37,6 +39,7 @@ import { noteProviderLimit } from '../../shared/provider-limit.ts';
 import { REQUEST_OVER_BUDGET, fitRequestBody } from '../../shared/request-budget.ts';
 import {
   noKeyForSizeBody,
+  unreadableSizeBody,
   sizeRefusalBody,
   sizeRefusalPhrase,
   sizeRefusalWhileBusyBody,
@@ -105,20 +108,23 @@ export const triedBody = (
   tried: readonly string[],
   coolingFor: number,
   size?: { chars: number; largest?: { name: string; requestChars: number }; roads: number },
+  reasoningOnly: readonly string[] = [],
 ) => ({
   error: {
     message: tried.length
-      ? `Every provider was tried once and none answered: ${tried.join(', then ')}.${
-          size
-            ? ` This request was ${sizeRefusalPhrase(size.chars, size.largest)}, so ${size.roads} free road${size.roads === 1 ? '' : 's'} could not take it and ${size.roads === 1 ? 'was' : 'were'} never asked.`
-            : ''
-        }${
-          coolingFor > 0
-            ? ` Every provider that can answer is busy right now. Try again in about ${Math.ceil(coolingFor / 60_000)} minute${Math.ceil(coolingFor / 60_000) === 1 ? '' : 's'}.`
-            : size
-              ? ' Shorten the message to give the next turn another road, or add a key in Settings.'
-              : ' Add a key in Settings to give the next turn another road.'
-        }`
+      ? reasoningOnly.length >= tried.length
+        ? `Every provider thought about this and none wrote an answer: ${tried.join(', then ')}. Try again, or add a key in Settings to give the next turn another road.`
+        : `Every provider was tried once and none answered: ${tried.join(', then ')}.${
+            size
+              ? ` This request was ${sizeRefusalPhrase(size.chars, size.largest)}, so ${size.roads} free road${size.roads === 1 ? '' : 's'} could not take it and ${size.roads === 1 ? 'was' : 'were'} never asked.`
+              : ''
+          }${
+            coolingFor > 0
+              ? ` Every provider that can answer is busy right now. Try again in about ${Math.ceil(coolingFor / 60_000)} minute${Math.ceil(coolingFor / 60_000) === 1 ? '' : 's'}.`
+              : size
+                ? ' Shorten the message to give the next turn another road, or add a key in Settings.'
+                : ' Add a key in Settings to give the next turn another road.'
+          }`
       : 'Nothing could answer this message: no provider that may see this conversation is available.',
     type: 'service_unavailable',
     code: 'exhausted',
@@ -182,8 +188,52 @@ export const COLD_PROBE_MS = 6 * 60 * 60_000;
 
 /** Owner-side only: the app's access check guards everything under /api. */
 export const STATUS_PATH = '/api/free-tier/status';
+/** Where the page saves and removes a provider key. */
+export const KEYS_PATH = '/api/free-tier/keys';
+/** A key is tested by asking the provider for content; this is how long it may take. */
+const KEY_TEST_TIMEOUT_MS = 20_000;
+/**
+ * What a sealed key is bound to. One owner per install, which is the assumption the vault itself
+ * makes; if that changes, this is the one place that has to learn the owner's id.
+ */
+const KEY_OWNER = 'owner';
 
 const PROBE_HISTORY_MS = 24 * 60 * 60_000;
+
+/**
+ * A probe's reason code as a sentence the owner can read.
+ *
+ * The router records short codes ("auth", "quota") because they are compared and counted; a page
+ * that shows the code is showing the router's vocabulary, which is the one thing the person
+ * looking at it does not need. The code stays in the payload beside the sentence, so nothing that
+ * filters on it loses its footing.
+ */
+function probeSentence(reason: string | undefined): string | undefined {
+  switch (reason) {
+    case 'auth':
+      return 'The provider refused the key.';
+    case 'quota':
+      return 'The provider says the quota is used up.';
+    case 'billing':
+      return 'The provider says billing is not set up.';
+    case 'server':
+      return 'The provider failed on its side.';
+    case 'network':
+      return 'The provider could not be reached.';
+    case 'retired':
+      return 'The provider no longer serves this model.';
+    case 'empty':
+      return 'The provider answered, but with no content.';
+    case 'error-reply':
+      return 'The provider answered with its own error.';
+    case 'request-shape':
+      return 'The provider refused the shape of our request.';
+    case 'not-running':
+      return 'The model is not running on this computer.';
+    default:
+      return undefined;
+  }
+}
 
 function tokensFrom(text: string): number {
   try {
@@ -255,6 +305,49 @@ const STREAM_HOLDBACK = 64;
 export const FIRST_CONTENT_MS = ATTEMPT_TIMEOUT_MS;
 
 /**
+ * How many idle windows a stream that is still reasoning may have.
+ *
+ * Reasoning is progress: a model that is thinking has not gone quiet, and the absolute deadline
+ * called it a dead provider at eight seconds. So each reasoning chunk resets the idle window. The
+ * ceiling is what keeps that from becoming a stream that never ends - four windows, 32 s, and then
+ * the chain moves. Raising the window alone would only make a dead provider slower to report.
+ */
+export const REASONING_CEILING_FACTOR = 4;
+
+/*
+ * Measured 2026-12-31 on the model Mute ships, Qwen3.5-0.8B through llama.cpp, default settings: a
+ * 200 whose content is empty and whose reasoning_content is 3,383 characters, at temperature 0 (a
+ * repetition loop) and 3,404 at 0.7 (sensible thinking, no answer inside the budget). With
+ * chat_template_kwargs enable_thinking false the content arrives immediately. So an empty content
+ * field is that model's default, not a broken road: the local road has to stop asking it to think
+ * or read what it thought, and this deadline is only what keeps Mute from calling either a dead
+ * provider in the meantime.
+ */
+
+/** True when an SSE chunk carries reasoning, which is work rather than silence. */
+export function carriesReasoning(text: string): boolean {
+  for (const line of text.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('data:')) continue;
+    const payload = trimmed.slice(5).trim();
+    if (!payload || payload === '[DONE]') continue;
+    try {
+      const parsed = JSON.parse(payload) as {
+        choices?: Array<{
+          delta?: { reasoning_content?: unknown; reasoning?: unknown; thinking?: unknown };
+        }>;
+      };
+      const delta = parsed.choices?.[0]?.delta;
+      for (const value of [delta?.reasoning_content, delta?.reasoning, delta?.thinking])
+        if (typeof value === 'string' && value.length > 0) return true;
+    } catch {
+      continue;
+    }
+  }
+  return false;
+}
+
+/**
  * The first content string in a chunk, which is what a reply that is only an error consists of.
  * Returns an empty string when the chunk carries reasoning or nothing at all.
  */
@@ -278,6 +371,36 @@ export function firstContent(text: string): string {
   return '';
 }
 
+/**
+ * The assistant's answer inside a whole JSON body.
+ *
+ * A road that answers one object instead of a stream puts the answer at
+ * `choices[0].message.content`. Reading the body as text handed the whole envelope - ids, usage,
+ * finish_reason - to the caller as if the model had said it, and the agent layer then read the
+ * envelope as an unconfirmed claim and printed it twice. A body that is not a chat completion is
+ * returned unchanged, so a plain text answer still passes through.
+ */
+export function answerTextOf(body: string): string {
+  const trimmed = body.trim();
+  if (!trimmed.startsWith('{')) return body;
+  try {
+    const parsed = JSON.parse(trimmed) as {
+      choices?: Array<{ message?: { content?: unknown }; delta?: { content?: unknown } }>;
+    };
+    const choice = parsed.choices?.[0];
+    // A chat completion whose content is null or missing is an empty answer, not a body to pass
+    // through: that is the "200 with reasoning and no content" case, and handing the envelope on
+    // would make an empty call look like an answer.
+    if (Array.isArray(parsed.choices))
+      return typeof (choice?.message?.content ?? choice?.delta?.content) === 'string'
+        ? ((choice?.message?.content ?? choice?.delta?.content) as string)
+        : '';
+  } catch {
+    // Not JSON: the body is the answer.
+  }
+  return body;
+}
+
 /** True when an SSE chunk carries at least one character of the assistant's answer. */
 export function carriesContent(text: string): boolean {
   for (const line of text.split('\n')) {
@@ -287,11 +410,21 @@ export function carriesContent(text: string): boolean {
     if (!payload || payload === '[DONE]') continue;
     try {
       const parsed = JSON.parse(payload) as {
-        choices?: Array<{ delta?: { content?: unknown }; message?: { content?: unknown } }>;
+        choices?: Array<{
+          delta?: { content?: unknown; tool_calls?: unknown };
+          message?: { content?: unknown; tool_calls?: unknown };
+        }>;
       };
       const choice = parsed.choices?.[0];
       const content = choice?.delta?.content ?? choice?.message?.content;
       if (typeof content === 'string' && content.length > 0) return true;
+      // A tool call is the answer for a tool-first assistant. Mute sends its compact declarations
+      // with the local turn, so a model that answers by calling one streams `tool_calls` and no
+      // text at all; counting only text made that reply indistinguishable from a silent provider,
+      // and the turn failed over with the call thrown away. Measured 2027-01-01 on a clean Windows
+      // install of 0.10.30: every call of the first turn to the bundled model read "no content".
+      const calls = choice?.delta?.tool_calls ?? choice?.message?.tool_calls;
+      if (Array.isArray(calls) && calls.length > 0) return true;
     } catch {
       continue;
     }
@@ -311,14 +444,27 @@ export function carriesContent(text: string): boolean {
 export async function untilContent(
   body: ReadableStream<Uint8Array>,
   deadlineMs = FIRST_CONTENT_MS,
-): Promise<{ content: boolean; errorReply: string | null; stream: ReadableStream<Uint8Array> }> {
+  /**
+   * The longest the whole wait may run, reasoning or not. The caller passes what is left of the
+   * request budget, so a stream that reasons cannot outlive the turn it is answering.
+   */
+  ceilingMs = deadlineMs * REASONING_CEILING_FACTOR,
+): Promise<{
+  content: boolean;
+  errorReply: string | null;
+  /** The stream reasoned and never wrote an answer. Not the same as a provider that said nothing. */
+  reasoningOnly: boolean;
+  stream: ReadableStream<Uint8Array>;
+}> {
   const reader = body.getReader();
   const buffered: Uint8Array[] = [];
   const decoder = new TextDecoder();
   let seen = '';
   let content = false;
   let errorReply: string | null = null;
-  const deadline = Date.now() + deadlineMs;
+  let reasoningOnly = false;
+  const ceiling = Date.now() + Math.max(deadlineMs, ceilingMs);
+  let deadline = Math.min(Date.now() + deadlineMs, ceiling);
   const expired = Symbol('deadline');
   for (;;) {
     const left = deadline - Date.now();
@@ -335,11 +481,18 @@ export async function untilContent(
     if (read.done) break;
     if (!read.value) continue;
     buffered.push(read.value);
-    seen += decoder.decode(read.value, { stream: true });
+    const chunk = decoder.decode(read.value, { stream: true });
+    seen += chunk;
     if (carriesContent(seen)) {
       content = true;
       errorReply = providerErrorInReply(firstContent(seen));
       break;
+    }
+    // Thinking is progress, so it buys another window, up to the ceiling. A stream that is silent
+    // still expires on the window it was given.
+    if (carriesReasoning(chunk)) {
+      reasoningOnly = true;
+      deadline = Math.min(Date.now() + deadlineMs, ceiling);
     }
     // Reasoning arrives in small chunks; the cap keeps a long one from growing the buffer.
     if (seen.length > 8_192) seen = seen.slice(-8_192);
@@ -361,7 +514,7 @@ export async function untilContent(
       return reader.cancel(reason);
     },
   });
-  return { content, errorReply, stream };
+  return { content, errorReply, reasoningOnly: reasoningOnly && !content, stream };
 }
 
 /** Replaces every leak term in a piece of assistant text with the caller's alias. */
@@ -484,7 +637,10 @@ export function sanitizeAnswer(text: string, alias: unknown): string {
   try {
     parsed = JSON.parse(text) as Record<string, unknown>;
   } catch {
-    return text;
+    // A plain-text answer is wrapped, not passed through: the caller is an OpenAI-compatible
+    // client and reads a chat completion. Handing it bare text made `request.json()` throw
+    // "Unexpected identifier" on a reply the gateway had already decided was good.
+    parsed = { choices: [{ message: { role: 'assistant', content: text } }] };
   }
   const usage = parsed.usage as Record<string, unknown> | undefined;
   const choices = Array.isArray(parsed.choices)
@@ -759,6 +915,11 @@ export function registerFreeTierGateway(
      * gateway and the install drift apart, and the compiler cannot see the drift until they do.
      */
     localModel?: () => LocalModelStatus;
+    /**
+     * The secure store the owner's provider keys are sealed with. Absent means keys can only come
+     * from the environment, and the page says so instead of writing them somewhere else.
+     */
+    keyStore?: CredentialKeyStore;
   } = {},
 ): FreeTierGateway {
   const chain = options.chain ?? freeTierChain;
@@ -769,6 +930,77 @@ export function registerFreeTierGateway(
   const state = createRouterState();
   const cache = new Map<string, CacheEntry>();
   const cacheOn = options.cache !== false;
+
+  const keyStore = options.keyStore;
+  /** Re-read the sealed keys into the map the router consults. Never logs a key or its ciphertext. */
+  const refreshKeys = async () => {
+    if (!keyStore?.configured) return;
+    try {
+      const key = await keyStore.getKey();
+      const rows = await store.keys();
+      const opened: Array<readonly [string, string]> = [];
+      for (const row of rows) {
+        try {
+          opened.push([
+            row.provider,
+            openProviderKey(key, KEY_OWNER, row.provider, row.ciphertext),
+          ]);
+        } catch {
+          // A row that will not open belongs to another owner or was written by another store.
+          // Skipping it leaves the provider reading as "no key", which is the truth the page shows.
+          console.warn(`[free-tier] a stored key for ${row.provider} did not open; ignoring it`);
+        }
+      }
+      hydrateProviderKeys(opened);
+    } catch (error) {
+      console.warn(`[free-tier] could not read stored keys: ${(error as Error).message}`);
+    }
+  };
+
+  /**
+   * Test a key the owner just entered, by asking the provider for an answer.
+   *
+   * A 200 is not the test: tonight's keyless road answered 200 with reasoning and no content, and
+   * a key saved on that evidence would show as working while never answering a question. The test
+   * is the same one the turn needs - did content come back.
+   */
+  const testKey = async (provider: FreeProvider, secret: string) => {
+    const started = performance.now();
+    let status = 0;
+    let text = '';
+    try {
+      const response = await fetchFn(`${provider.baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: authHeaders(secret, provider),
+        body: JSON.stringify(
+          outboundBody(
+            {
+              model: provider.model,
+              messages: [{ role: 'user', content: 'Reply with the word OK.' }],
+              max_tokens: 8,
+            },
+            provider,
+            secret,
+          ),
+        ),
+        signal: AbortSignal.timeout(KEY_TEST_TIMEOUT_MS),
+      });
+      status = response.status;
+      text = await response.text();
+    } catch {
+      return { ok: false as const, reason: 'The provider did not answer.' };
+    }
+    const answer = answerTextOf(text).trim();
+    if (status >= 200 && status < 300 && answer)
+      return { ok: true as const, latencyMs: Math.round(performance.now() - started) };
+    return {
+      ok: false as const,
+      reason:
+        status >= 200 && status < 300
+          ? 'The provider answered, but with no content.'
+          : `The provider refused the key (status ${status}).`,
+    };
+  };
 
   const authHeaders = (secret?: string, provider?: FreeProvider) => {
     const headers: Record<string, string> = { 'content-type': 'application/json' };
@@ -891,6 +1123,8 @@ export function registerFreeTierGateway(
     }
   };
 
+  void refreshKeys();
+
   const scheduled =
     options.probe !== false ? setInterval(() => void probeChain(), PROBE_INTERVAL_MS) : undefined;
   scheduled?.unref?.();
@@ -997,7 +1231,14 @@ export function registerFreeTierGateway(
     // A request bigger than a provider's own ceiling is never sent to it: the
     // Provider answers 413 and the turn loses its answer. The fit is checked
     // Here, before the call, against the size of the body as it will be sent.
-    const size = requestSize(raw);
+    const size = requestSize(body);
+    /*
+     * A shape the counter cannot read is answered here, before a road is picked: the size of zero it
+     * would otherwise report fits every road, and the one road that can take the least would be sent
+     * a request nobody measured.
+     */
+    if (size.unreadable)
+      return reply.code(503).type('application/json').send(unreadableSizeBody(size.unreadable));
     const tooBig = chain
       .map((provider) => [provider.name, requestFit(provider, size)] as const)
       .filter(([, reason]) => reason);
@@ -1005,6 +1246,24 @@ export function registerFreeTierGateway(
       console.warn(
         `[free-tier] skipped for size: ${tooBig.map(([name, reason]) => `${name} (${reason})`).join('; ')}`,
       );
+    /*
+     * The sentence for a request the roads refused on its length, and the status that goes with it.
+     * Two endings reach it, and they must not say different things: every road refusing before the
+     * walk starts, and the walk ending with no road left to try. With no key at all, the missing key
+     * is the constraint and the size is only why the free road could not stand in for it: a person
+     * who cannot shorten a request into the free road's ceiling is being sent to do something that
+     * cannot work. Measured 2026-12-25 on a keyless install.
+     */
+    const sizeRefusal = (ceiling: { name: string; requestChars: number } | undefined) =>
+      !chain.some((provider) => provider.keyEnv && providerConfigured(provider))
+        ? {
+            code: 503,
+            body: noKeyForSizeBody(
+              ceiling,
+              chain.some((provider) => provider.local),
+            ),
+          }
+        : { code: 413, body: sizeRefusalBody(size.chars, ceiling) };
     // Every road refused the request on its size. That is not a provider being busy and the answer
     // must not say it is: no wait makes a request smaller. The sentence names the size and the
     // largest road, which are the two numbers that make the next step obvious.
@@ -1015,22 +1274,8 @@ export function registerFreeTierGateway(
       const ceiling = largest
         ? { name: largest.name, requestChars: largest.requestChars! }
         : undefined;
-      /*
-       * With no key at all, the missing key is the constraint and the size is only why the free
-       * road could not stand in for it: a person who cannot shorten a request into 27 characters is
-       * being sent to do something that cannot work. Measured 2026-12-25 on a keyless install.
-       */
-      if (!chain.some((provider) => provider.keyEnv && providerConfigured(provider)))
-        return reply
-          .code(503)
-          .type('application/json')
-          .send(
-            noKeyForSizeBody(
-              ceiling,
-              chain.some((provider) => provider.local),
-            ),
-          );
-      return reply.code(413).type('application/json').send(sizeRefusalBody(size.chars, ceiling));
+      const refusal = sizeRefusal(ceiling);
+      return reply.code(refusal.code).type('application/json').send(refusal.body);
     }
     /*
      * The roads that refused this request on its size, and the largest of their ceilings. They are
@@ -1086,9 +1331,25 @@ export function registerFreeTierGateway(
           .code(503)
           .type('application/json')
           .send(coolingBody(Math.ceil(coolingFor / 60_000)));
+      /*
+       * Nothing was tried and a road refused the size: the length is the cause, and the sentence has
+       * to name it. "No provider that may see this conversation" names a privacy gate this handler
+       * never consulted, and "mark this conversation as not sensitive" sends the person to change a
+       * setting that cannot make a request shorter. This is the ending the shipped chain actually
+       * reaches: the early branch above cannot fire there, because the keyed roads publish no
+       * ceiling and so never count as refusing the size, while the one keyless road does.
+       */
+      if (largestRefused) {
+        const refusal = sizeRefusal(largestRefused);
+        return reply.code(refusal.code).type('application/json').send(refusal.body);
+      }
       return reply.code(503).type('application/json').send(noRouteBody());
     };
     const attempted: string[] = [];
+    // Roads that reasoned and wrote nothing. Kept apart from the ones that said nothing at all:
+    // the first is a model that thought, the second is a provider that failed, and the sentence the
+    // owner reads has to tell them apart or it tells them to wait for something that never clears.
+    const reasoningOnlyRoads = new Set<string>();
     const requestStartedAt = Date.now();
     // One keyed retry at most per reply, taken only at the moment the reply would land on
     // The keyless tier, and only inside the budget: a provider still cooling down is not
@@ -1152,6 +1413,7 @@ export function registerFreeTierGateway(
               largestRefused
                 ? { chars: size.chars, largest: largestRefused, roads: sizeRefusals.length }
                 : undefined,
+              [...reasoningOnlyRoads],
             ),
           );
       }
@@ -1257,21 +1519,48 @@ export function registerFreeTierGateway(
       // A stream is answered as soon as the upstream headers arrive: the caller reads each
       // Token as the provider writes it instead of waiting for the whole answer. Nothing is
       // Cached, because a stream is not a body that can be replayed.
-      if (wantsStream && status >= 200 && status < 300 && upstream?.body) {
+      // A road whose normalizer dropped `stream` answers one JSON body, not an SSE stream. Reading
+      // that body as SSE found no `data:` lines and reported "no content" for a reply that carried
+      // 249 characters - the keyless road does exactly this. The decision follows what was sent,
+      // not what the caller asked for.
+      const streamingSent = wantsStream && sentBody.stream === true;
+      if (streamingSent && status >= 200 && status < 300 && upstream?.body) {
         // The first character of content decides whether this stream is an answer at all.
         // Nothing has been sent to the caller yet, so an empty one can still fail over.
-        const peeked = await untilContent(upstream.body);
+        // What is left of the request budget is the ceiling: a stream that reasons must not
+        // outlive the turn it is answering, or the owner waits past the budget for a busy sentence.
+        // The window is the road's own. Eight seconds is the network number, and a model on this
+        // computer is allowed 180 s for the whole turn, so it cannot be called dead at eight.
+        const firstContentMs = firstContentMsFor(route.provider, FIRST_CONTENT_MS);
+        const peeked = await untilContent(
+          upstream.body,
+          firstContentMs,
+          Math.min(
+            firstContentMs * REASONING_CEILING_FACTOR,
+            budgetMs - (Date.now() - requestStartedAt),
+          ),
+        );
+        if (peeked.reasoningOnly) reasoningOnlyRoads.add(route.provider.name);
         if (!peeked.content || peeked.errorReply) {
           const emptyAt = Date.now();
           hopStats.failures++;
-          recordOutcome(state, route, { ok: false, status: 0, emptyStream: true }, emptyAt);
+          recordOutcome(
+            state,
+            route,
+            { ok: false, status: 0, emptyStream: true, reasoningOnly: peeked.reasoningOnly },
+            emptyAt,
+          );
           store.attempt({
             provider: route.provider.name,
             model: route.provider.model,
             keyId: route.key.id,
             ok: false,
             status,
-            reason: peeked.errorReply ? 'error-reply' : 'empty',
+            reason: peeked.errorReply
+              ? 'error-reply'
+              : peeked.reasoningOnly
+                ? 'reasoning-only'
+                : 'empty',
             tokens: 0,
             cooldownUntil: route.state.cooldownUntil || undefined,
             at: emptyAt,
@@ -1279,7 +1568,9 @@ export function registerFreeTierGateway(
           console.warn(
             peeked.errorReply
               ? `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${emptyAt - callStartedAt}ms answered an error as the whole reply: ${peeked.errorReply.slice(0, 200)}; failing over`
-              : `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${emptyAt - callStartedAt}ms stream with no content: reasoning only, failing over`,
+              : peeked.reasoningOnly
+                ? `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${emptyAt - callStartedAt}ms reasoned and wrote nothing within the ceiling; failing over`
+                : `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${emptyAt - callStartedAt}ms stream with no content and no reasoning; failing over`,
           );
           void journalRouting({
             difficulty: askDifficulty,
@@ -1343,7 +1634,7 @@ export function registerFreeTierGateway(
             ),
           );
       }
-      if (upstream) text = await upstream.text();
+      if (upstream) text = answerTextOf(await upstream.text());
       const ok = status >= 200 && status < 300;
       const tokens = ok ? tokensFrom(text) : 0;
       const at = Date.now();
@@ -1406,7 +1697,9 @@ export function registerFreeTierGateway(
           console.warn(
             `[free-tier] reply review ${route.provider.name}: ${reviewed.findings.map((finding) => finding.name).join(',')} repaired=${reviewed.repaired} chars=${reviewed.text.length}`,
           );
-        if (reviewed.unusable) {
+        // Nothing at all is the emptiest answer there is: a body whose only text was reasoning
+        // arrives here as an empty string, and it must fail over like any other empty call.
+        if (reviewed.unusable || !reviewed.text.trim()) {
           // A 200 with nothing usable in it is a failed attempt, not the end of the request. It used
           // To answer 502 here, which spent the turn on the first road while the others were untried:
           // The same defect as an empty stream, with the opposite mistake.
@@ -1441,9 +1734,17 @@ export function registerFreeTierGateway(
         // Event carrying the answer and the end marker, so a streaming client reads the shape it
         // Always reads instead of a JSON body it never asked for.
         if (wantsStream) {
-          const whole = typeof answer === 'string' ? answer : JSON.stringify(answer);
+          // The stream carries the answer itself, not the envelope around it: a client reading
+          // SSE expects the model's words in the delta.
+          const whole = reviewed.text;
+          // The end marker alone is not an end: a streaming reader waits for a chunk that carries
+          // `finish_reason`, and without it the turn failed with "Stream ended without
+          // finish_reason (HTTP 200)" after the answer had already arrived. The last chunk says the
+          // answer is finished, then the terminator.
           const frame = `data: ${JSON.stringify({
             choices: [{ index: 0, delta: { content: whole }, finish_reason: null }],
+          })}\n\ndata: ${JSON.stringify({
+            choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
           })}\n\ndata: [DONE]\n\n`;
           return reply
             .code(status)
@@ -1490,6 +1791,108 @@ export function registerFreeTierGateway(
   // Owner-side only. Everything under /api is behind the access key the app
   // Installs, so a customer or an anonymous request never reaches this payload,
   // Which does name providers and models.
+  /*
+   * Save a provider key, after proving it answers.
+   *
+   * The key is tested by the same measure a turn uses - did content come back - and only a key that
+   * passed is sealed and stored. A refusal is reported as a refusal, never saved as a key that might
+   * work later: the page shows what works, not what has been configured.
+   */
+  app.post(KEYS_PATH, async (request, reply) => {
+    const body = (request.body ?? {}) as { provider?: unknown; key?: unknown };
+    const name = typeof body.provider === 'string' ? body.provider.trim() : '';
+    const secret = typeof body.key === 'string' ? body.key.trim() : '';
+    const provider = chain.find((entry) => entry.name === name);
+    if (!provider) return reply.code(404).send({ error: { message: 'Unknown provider.' } });
+    if (!secret) return reply.code(400).send({ error: { message: 'A key is required.' } });
+    if (!keyStore?.configured)
+      return reply
+        .code(503)
+        .send({ error: { message: 'The secure key store is not configured on this install.' } });
+    const outcome = await testKey(provider, secret);
+    // The test is a health check like any other, so it is recorded as one: the page's row then
+    // says what this provider did the last time it was asked, whichever way it went.
+    store.probe({
+      provider: provider.name,
+      model: provider.model,
+      ok: outcome.ok,
+      status: outcome.ok ? 200 : 0,
+      reason: outcome.ok ? undefined : outcome.reason,
+      latencyMs: outcome.ok ? outcome.latencyMs : undefined,
+      at: Date.now(),
+    });
+    if (!outcome.ok) return reply.code(200).send({ state: 'rejected', reason: outcome.reason });
+    await store.saveKey(
+      provider.name,
+      sealProviderKey(await keyStore.getKey(), KEY_OWNER, provider.name, secret),
+    );
+    await refreshKeys();
+    return reply
+      .code(200)
+      .send({ state: 'working', model: provider.model, latencyMs: outcome.latencyMs });
+  });
+
+  /*
+   * Retest a key that is already stored.
+   *
+   * A key can stop working without the owner touching it - a provider rotates it, changes the
+   * model behind it, or starts refusing it. Without this the only way to learn that is to paste the
+   * key again, which is asking someone to redo the work to find out about ours. The stored key is
+   * used, the answer decides the state, and a failure leaves the key exactly where it was: a key
+   * that worked yesterday is still the owner's, and the page's job is to say what happened, not to
+   * delete his account because a provider had a bad minute.
+   */
+  app.post(`${KEYS_PATH}/test`, async (request, reply) => {
+    const body = (request.body ?? {}) as { provider?: unknown };
+    const name = typeof body.provider === 'string' ? body.provider.trim() : '';
+    const provider = chain.find((entry) => entry.name === name);
+    if (!provider) return reply.code(404).send({ error: { message: 'Unknown provider.' } });
+    if (!keyStore?.configured)
+      return reply
+        .code(503)
+        .send({ error: { message: 'The secure key store is not configured on this install.' } });
+    const stored = (await store.keys()).find((row) => row.provider === name);
+    if (!stored)
+      return reply
+        .code(404)
+        .send({ error: { message: 'There is no key stored for this provider.' } });
+    let secret: string;
+    try {
+      secret = openProviderKey(await keyStore.getKey(), KEY_OWNER, name, stored.ciphertext);
+    } catch {
+      return reply
+        .code(409)
+        .send({ error: { message: 'The stored key could not be opened on this install.' } });
+    }
+    const outcome = await testKey(provider, secret);
+    store.probe({
+      provider: provider.name,
+      model: provider.model,
+      ok: outcome.ok,
+      status: outcome.ok ? 200 : 0,
+      reason: outcome.ok ? undefined : outcome.reason,
+      latencyMs: outcome.ok ? outcome.latencyMs : undefined,
+      at: Date.now(),
+    });
+    return reply
+      .code(200)
+      .send(
+        outcome.ok
+          ? { state: 'working', model: provider.model, latencyMs: outcome.latencyMs }
+          : { state: 'rejected', reason: outcome.reason },
+      );
+  });
+
+  app.delete(KEYS_PATH, async (request, reply) => {
+    const body = (request.body ?? {}) as { provider?: unknown };
+    const name = typeof body.provider === 'string' ? body.provider.trim() : '';
+    if (!chain.some((entry) => entry.name === name))
+      return reply.code(404).send({ error: { message: 'Unknown provider.' } });
+    await store.removeKey(name);
+    await refreshKeys();
+    return reply.code(200).send({ state: 'no key' });
+  });
+
   app.get(STATUS_PATH, async () => {
     const history = await store.probes(Date.now() - PROBE_HISTORY_MS, 100);
     const now = Date.now();
@@ -1497,6 +1900,15 @@ export function registerFreeTierGateway(
     for (const probe of history)
       if (!lastByProvider.has(probe.provider)) lastByProvider.set(probe.provider, probe);
     const rows = describeChain(chain, state, now).map((provider) => {
+      // Whether a provider has a key is read now, not when the chain was built: a key entered on
+      // the page has to change this row without a restart.
+      // A row is not a provider: ProviderReport carries name and model, and none of the fields
+      // providerConfigured reads (devOnly, keyEnv, needs), so falling back to the row would have
+      // answered 'configured' for a provider nobody checked. describeChain maps over the chain, so
+      // every row's provider is in it; if that ever stops being true this fails instead of guessing.
+      const source = chain.find((entry) => entry.name === provider.name);
+      if (!source)
+        throw new Error(`describeChain reported ${provider.name}, which is not in the chain`);
       const last = lastByProvider.get(provider.name);
       // Every row says what it can do right now, so a provider that cannot
       // Answer never reads as if it were in the chain.
@@ -1512,10 +1924,26 @@ export function registerFreeTierGateway(
       return {
         ...provider,
         health,
+        /*
+         * Four states, because three of them would lie. "No key" means there is nothing to try.
+         * "Untested" means a key is there and nobody has asked it anything - which is the truth for
+         * a key that came from the environment, and it tells the reader the one thing they can do:
+         * press test. "Rejected" is a claim about a key that was tried and failed, and it is only
+         * said when that happened.
+         */
+        state: !providerConfigured(source)
+          ? 'no key'
+          : !last
+            ? 'untested'
+            : last.ok
+              ? 'working'
+              : 'rejected',
         lastCheckedAt: last ? new Date(last.at).toISOString() : undefined,
         lastLatencyMs: last?.latencyMs ?? undefined,
         lastProbeStatus: last?.status ?? undefined,
         lastProbeReason: last?.reason ?? undefined,
+        // The same fact in words. The page shows this; the code above is for anything that filters.
+        lastProbeSentence: probeSentence(last?.reason),
       };
     });
     return {

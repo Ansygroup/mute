@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { createReadStream, createWriteStream } from 'node:fs';
+import { createReadStream } from 'node:fs';
 import {
   access,
   lstat,
   mkdtemp,
   mkdir,
+  open,
   readdir,
   readFile,
   rename,
@@ -15,9 +16,9 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { basename, isAbsolute, join, resolve } from 'node:path';
-import { pipeline } from 'node:stream/promises';
-import { createGunzip } from 'node:zlib';
 import { assetHash, downloadVerified } from './assets.mjs';
+import { expandImage } from './prepare-image-core.mjs';
+import { createPrepareLock } from './prepare-lock.mjs';
 import { computerNames, execute, finishRuntime } from './index.mjs';
 import { startupWslCode } from '../../src/shared/startup-feedback-facts.mjs';
 import { WINDOWS_INSTALLER_FILE, WINDOWS_RUNTIME_FILE } from '../../src/shared/windows-release.mjs';
@@ -185,6 +186,48 @@ export async function unsignedWindowsFiles(files, { release = false, signal } = 
   return unsigned;
 }
 
+/**
+ * The runtime as parts, joined and verified.
+ *
+ * A release can carry the runtime as one file or split into parts, and an updater that only knew the
+ * one file asked for an address that answers 404 on every split release - measured on mute-v0.10.31,
+ * where `mute-Runtime-win32-x64.tar.gz` 404s and `.part1` answers 200. Each part is checked against
+ * its own hash and size from the release, and the joined file is then checked against the manifest's
+ * bytes and sha256, so the contract the manifest states is still the one that decides. The parts are
+ * removed once the joined file is verified; nothing keeps two copies of a 2 GB runtime.
+ */
+async function downloadParts(file, target, { signal, fetch, stallTimeout, onProgress }) {
+  const pieces = [];
+  try {
+    for (const [index, part] of file.parts.entries()) {
+      const path = join(target, `${file.file}.part${index + 1}`);
+      await downloadVerified(part, path, { signal, fetch, stallTimeout });
+      pieces.push(path);
+    }
+    const joined = join(target, file.file);
+    await rm(joined, { force: true });
+    // The parts are appended in order rather than piped as one stream chain: a chain of three
+    // streams is not what pipeline takes, and the order is the whole point of a split file.
+    const out = await open(joined, 'w');
+    try {
+      for (const path of pieces)
+        for await (const chunk of createReadStream(path)) await out.write(chunk);
+    } finally {
+      await out.close();
+    }
+    const { size } = await stat(joined);
+    if (size !== file.bytes) throw new Error('The Mute runtime parts do not add up to the file.');
+    if ((await assetHash(joined, signal)) !== file.sha256)
+      throw new Error('The Mute runtime download does not match its manifest.');
+    onProgress(1);
+  } catch (error) {
+    await rm(join(target, file.file), { force: true });
+    throw error;
+  } finally {
+    for (const path of pieces) await rm(path, { force: true });
+  }
+}
+
 export async function stageWindowsUpdate(
   candidate,
   {
@@ -230,12 +273,21 @@ export async function stageWindowsUpdate(
   const total = files.reduce((sum, file) => sum + file.bytes, 0);
   let done = 0;
   for (const file of files) {
-    await downloadVerified(file, join(target, file.file), {
-      signal,
-      fetch,
-      stallTimeout,
-      onProgress: (progress) => onProgress((done + progress * file.bytes) / total),
-    });
+    if (file.parts?.length) {
+      await downloadParts(file, target, {
+        signal,
+        fetch,
+        stallTimeout,
+        onProgress: (progress) => onProgress((done + progress * file.bytes) / total),
+      });
+    } else {
+      await downloadVerified(file, join(target, file.file), {
+        signal,
+        fetch,
+        stallTimeout,
+        onProgress: (progress) => onProgress((done + progress * file.bytes) / total),
+      });
+    }
     done += file.bytes;
     onProgress(done / total);
   }
@@ -258,12 +310,34 @@ export async function stageWindowsUpdate(
   return target;
 }
 
+// Two strings for two readers. The owner needs the step and a short reason; the log needs everything,
+// because a line like "ip6tables: No chain/target/match by that name" is perfect evidence and useless
+// advice. The step's own words go to both, trimmed for the screen and whole in the diagnostic that
+// main.mjs writes.
+export function failureMessage(step, error) {
+  const reason = String(error?.details ?? error?.message ?? '')
+    .split('\n')[0]
+    .trim();
+  const trimmed = reason.length > 160 ? `${reason.slice(0, 157)}…` : reason;
+  return `Mute could not finish preparing its computer (step: ${step}).${trimmed ? ` ${trimmed}` : ''}`;
+}
+
 export async function prepareWindowsRuntime(options, onComputerStart) {
   const progress = { step: 'wsl' };
   try {
     return await prepareWindows(options, onComputerStart, progress);
   } catch (error) {
-    throw Object.assign(error, { step: error.step ?? progress.step });
+    const step = error.step ?? progress.step;
+    // The screen was only ever told about progress, so a failure left the last line standing for the
+    // whole budget: "Preparing secure storage and tools…" forever, with the reason in a log nobody
+    // reads. The failure goes through the same channel now, naming the step that failed.
+    options?.onStatus?.({
+      phase: 'error',
+      stage: step,
+      message: failureMessage(step, error),
+      failure: { message: String(error?.message ?? ''), details: error?.details },
+    });
+    throw Object.assign(error, { step });
   }
 }
 
@@ -442,16 +516,43 @@ async function prepareWindows(options, onComputerStart, progress) {
         status({ phase: 'installing', message: 'Installing your private computer…' });
       }
       progress.step = 'extract';
-      let expanded = 0;
-      const gunzip = createGunzip();
-      gunzip.on('data', (bytes) => {
-        expanded += bytes.length;
-        if (expanded > manifest.guest.expandedBytes)
-          gunzip.destroy(new Error('The Windows computer image is too large.'));
-      });
-      await pipeline(createReadStream(archive), gunzip, createWriteStream(image), { signal });
-      if (expanded !== manifest.guest.expandedBytes)
-        throw new Error('The Windows computer image has an unexpected size.');
+      /*
+       * The 3 GB gunzip is the work that held the main thread for 22,752 ms on 2027-01-01, inside a
+       * 23.0 s gap where the window could not repaint. It runs through `prepareImageFile`, which the
+       * desktop passes in as a child process; the default below is the same work in-process, for a
+       * host with no `utilityProcess` - a plain Node test, or the Windows check script.
+       *
+       * And it runs under a lock: two windows preparing the same computer at once doubles the disk,
+       * the time, and the chance that one finishes into a half-written image.
+       */
+      const prepareImageFile =
+        options.prepareImageFile ??
+        ((job) => expandImage({ ...job, signal: job.signal ?? signal }));
+      const lock = createPrepareLock({ path: join(controlRoot, 'prepare.lock') });
+      const waiting = 'Mute is already preparing its private computer in another window…';
+      let held = await lock.acquire();
+      if (!held.acquired) {
+        status({ phase: 'installing', message: waiting });
+        const deadline = Date.now() + 30 * 60_000;
+        while (!held.acquired) {
+          if (Date.now() > deadline)
+            throw new Error(
+              'Mute is still preparing its private computer in another window. Quit that window and try again.',
+            );
+          await new Promise((accept) => setTimeout(accept, 2_000));
+          held = await lock.acquire();
+        }
+      }
+      try {
+        await prepareImageFile({
+          archive,
+          image,
+          expandedBytes: manifest.guest.expandedBytes,
+          signal,
+        });
+      } finally {
+        await lock.release();
+      }
       if (!existing) {
         progress.step = 'import';
         await mkdir(computerPath, { recursive: true });
@@ -465,7 +566,23 @@ async function prepareWindows(options, onComputerStart, progress) {
         saved.initializing = false;
       } else {
         progress.step = 'update';
-        if ((await guest(['/bin/cat', '/var/lib/mute/identity'])) !== distribution.slice(4))
+        /*
+         * The identity is written by `windows-guest.py` at the top of every `start`, and the script that
+         * writes it is the one the tar below installs - so on the first launch after a guest image
+         * change the file can legitimately not exist yet. It is absent on a computer whose setup stopped
+         * between the import and the first `start` as well, and reading it as "changed" made that
+         * computer fail on every launch from then on, with a retry button that could only fail again.
+         *
+         * An absent file is therefore not a changed computer. `windows-guest.py` refuses a genuinely
+         * different identity itself, on the next `start`, from the same constant - so the check stays
+         * where the file is written instead of being duplicated here.
+         */
+        const identity = await guest([
+          '/bin/sh',
+          '-c',
+          'if [ -f /var/lib/mute/identity ]; then /bin/cat /var/lib/mute/identity; fi',
+        ]);
+        if (identity.trim() && identity.trim() !== distribution.slice(4))
           throw new Error('The Mute computer identity changed.');
         await guest(
           [

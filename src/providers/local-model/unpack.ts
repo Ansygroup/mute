@@ -8,7 +8,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { chmod, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, join, resolve, sep, win32 } from 'node:path';
 import { createGunzip } from 'node:zlib';
 import type { ServerBuild } from './registry.ts';
 
@@ -137,12 +137,58 @@ async function unpackTar(archivePath: string, destination: string, root: string)
   }
 }
 
-function run(command: string, args: string[]): Promise<void> {
+/**
+ * A Windows command Mute can start without trusting PATH.
+ *
+ * These two spawns used bare names, so they were resolved through the child's PATH. On a packaged
+ * install that PATH did not carry System32, both failed with ENOENT, and the page printed the errno.
+ * The path is built from SYSTEMROOT when it is set and the file is there. When it is not - a system
+ * with no SYSTEMROOT, or a build that moved the binary - the bare name is used, which is the old
+ * behaviour rather than a new failure, and the sentence below says which one was tried.
+ */
+export function windowsCommand(
+  relative: string,
+  environment: NodeJS.ProcessEnv = process.env,
+  exists: (path: string) => boolean = existsSync,
+): string {
+  const root = environment.SYSTEMROOT ?? environment.SystemRoot;
+  if (!root) return relative.split('/').pop() ?? relative;
+  const path = win32.join(root, ...relative.split('/'));
+  return exists(path) ? path : (relative.split('/').pop() ?? relative);
+}
+
+/** What Mute tried to run, said the way a person reads it rather than the way a shell takes it. */
+function describe(command: string) {
+  const name =
+    command
+      .split(/[\\/]/)
+      .pop()
+      ?.replace(/\.exe$/i, '') ?? command;
+  return name === 'powershell' ? 'PowerShell' : name;
+}
+
+export function run(
+  command: string,
+  args: string[],
+  environment: NodeJS.ProcessEnv = process.env,
+): Promise<void> {
   return new Promise((resolveRun, reject) => {
-    const child = spawn(command, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    const child = spawn(command, args, { stdio: ['ignore', 'ignore', 'pipe'], env: environment });
     const errors: Buffer[] = [];
     child.stderr?.on('data', (chunk: Buffer) => errors.push(chunk));
-    child.once('error', reject);
+    /*
+     * The error path used to reject with the raw spawn error, which is how "spawn powershell ENOENT"
+     * reached the setup card verbatim. A person cannot act on an errno, so this is the same kind of
+     * sentence the close path already produces - and the code is kept on the error, because the tar
+     * fallback below reads it to decide whether the archive can be opened another way.
+     */
+    child.once('error', (error: Error & { code?: string }) => {
+      const sentence =
+        error.code === 'ENOENT'
+          ? `Mute could not start ${describe(command)} on this computer, so the model server was not installed. Nothing else was changed.`
+          : `${describe(command)} could not be started on this computer, so the model server was not installed. Nothing else was changed.`;
+      reject(Object.assign(new UnpackError(sentence), { code: error.code, cause: error }));
+    });
     child.once('close', (code) => {
       if (code === 0) return resolveRun();
       const detail = Buffer.concat(errors).toString('utf8').trim().split('\n').pop();
@@ -171,7 +217,8 @@ async function unpackZip(archivePath: string, destination: string) {
       'A Windows model server build cannot be opened on this computer. Install Mute on Windows to use it.',
     );
   await mkdir(destination, { recursive: true });
-  const opened = await run('tar', ['-x', '-f', archivePath, '-C', destination]).then(
+  const tar = windowsCommand('System32/tar.exe');
+  const opened = await run(tar, ['-x', '-f', archivePath, '-C', destination]).then(
     () => true,
     (error: Error & { code?: string }) => {
       if (error.code === 'ENOENT') return false;
@@ -180,7 +227,12 @@ async function unpackZip(archivePath: string, destination: string) {
   );
   if (!opened) {
     const script = `Expand-Archive -LiteralPath '${archivePath.replace(/'/g, "''")}' -DestinationPath '${destination.replace(/'/g, "''")}' -Force`;
-    await run('powershell', ['-NoProfile', '-NonInteractive', '-Command', script]);
+    await run(windowsCommand('System32/WindowsPowerShell/v1.0/powershell.exe'), [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      script,
+    ]);
   }
   if (!(await readdir(destination)).length)
     throw new UnpackError(

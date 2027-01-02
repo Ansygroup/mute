@@ -1,0 +1,22 @@
+{
+  "probe_cases": 48,
+  "baseline_accept_all": 48,
+  "gated_first_probe_adopted": 1,
+  "review_cases": 24,
+  "review_keep": 6,
+  "review_revert": 6,
+  "review_extend": 12,
+  "routing_cases": 12,
+  "routing_correct": 12,
+  "controls": 4,
+  "controls_escalated": 4,
+  "compose_latency": {
+    "p50_ms": 0.0638,
+    "p95_ms": 0.0804
+  },
+  "route_latency": {
+    "p50_ms": 0.0696,
+    "p95_ms": 0.0797
+  },
+  "limits": "synthetic/local gate logic only; no generation, speech, Windows, iPhone 11, RAM, or battery proof"
+}

@@ -136,11 +136,53 @@ test('an interactive turn may call an owner tool with no approval', () => {
   );
 });
 
-test('an owner-scheduled turn may call an owner tool with no approval', () => {
-  assert.deepEqual(
-    decideToolCall({ tool: 'send_message', turnKind: 'owner-scheduled', target: 'telegram:owner' }),
-    { allow: true },
+test('an owner-scheduled turn may call a reversible owner tool with no approval', () => {
+  /*
+   * Both flavours, because the rule says the same thing about each: a call the risk floor declares
+   * reversible runs on the schedule's word, whether the turn can ask the owner or cannot. Removing
+   * the reversible branch leaves both refused, and restoring the old wholesale allow leaves both
+   * allowed - this test pins the branch, and the two below pin what it must not cover.
+   */
+  for (const asks of [true, false]) {
+    assert.deepEqual(
+      decideToolCall({
+        tool: 'send_message',
+        turnKind: 'owner-scheduled',
+        target: 'telegram:owner',
+        irreversible: false,
+        asks,
+      }),
+      { allow: true },
+    );
+  }
+});
+
+test('a schedule turn refuses a call it cannot take back, and says nobody is in the turn', () => {
+  const decision = decideToolCall({
+    tool: 'send_message',
+    turnKind: 'owner-scheduled',
+    target: 'telegram:owner',
+    irreversible: true,
+    asks: false,
+  });
+  assert.equal(decision.allow, false);
+  assert.match(
+    decision.allow === false ? decision.reason : '',
+    /cannot be undone and nobody is in this turn/,
   );
+});
+
+test('a task turn that can ask never says nobody is in the turn', () => {
+  const decision = decideToolCall({
+    tool: 'send_message',
+    turnKind: 'owner-scheduled',
+    target: 'telegram:owner',
+    irreversible: true,
+    asks: true,
+  });
+  assert.equal(decision.allow, false);
+  assert.doesNotMatch(decision.allow === false ? decision.reason : '', /nobody is in this turn/);
+  assert.match(decision.allow === false ? decision.reason : '', /asked the owner/);
 });
 
 test('an initiative turn may not call pay or sign_in at all', () => {
@@ -173,4 +215,24 @@ test('an initiative turn needs an approval for every other owner tool', () => {
     }),
     { allow: true },
   );
+});
+
+test('a call nobody could judge is refused, not put to the owner', () => {
+  /*
+   * The floor's two answers are different facts and lead to different behaviour in a turn that can
+   * ask: an irreversible call raises the card, an unjudgeable one does not - the card would name a
+   * call that says nothing about what it does, and a yes would tell the owner no more than the call
+   * did. This is the coordinate click: no label, so nobody can judge it.
+   */
+  const decision = decideToolCall({
+    tool: 'browser',
+    turnKind: 'owner-scheduled',
+    target: 'https://bank.example.test/transfer',
+    irreversible: true,
+    unjudgeable: true,
+    asks: true,
+  });
+  assert.equal(decision.allow, false);
+  assert.match(decision.allow === false ? decision.reason : '', /could not be judged/);
+  assert.doesNotMatch(decision.allow === false ? decision.reason : '', /asked the owner/);
 });

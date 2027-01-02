@@ -12,6 +12,7 @@ const readOnlyParallel = [
   'flights',
   'memory',
   'mute',
+  'parts',
   'projects',
   'react_to_message',
   'read_source',

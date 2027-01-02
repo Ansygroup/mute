@@ -88,13 +88,14 @@ import { registerAnalyticsRoutes, snapshotAnalytics, type CaptureAnalytics } fro
 import { messagePreview } from './message-preview.ts';
 import { validateRequestText } from './request-text.ts';
 import { createCardInteractions } from './card-interactions.ts';
+import { createBrowserClaims } from './browser-claims.ts';
 import { deliveryView } from '../shared/channel-delivery.ts';
 import { unverifiedClaimView } from '../shared/unverified-claim.ts';
 
 const messageFields = `m.id,m.role,m.text,CASE WHEN m.role='user' THEN m.display_text END AS "displayText",m.audio_caption AS "audioCaption",m.turn_id AS "turnId",m.created_at AS "createdAt",m.attachments,m.stream_id AS "streamId",m.reaction,m.assistant_reaction AS "assistantReaction",m.reply_to_message_id AS "replyToMessageId",m.suggestions,m.presentation,m.answer_choices AS "answerChoices",(${pendingAnswerChoicesSql}) AS "answerChoicesPending",
  (m.role='user' AND (m.approval_answer IS NOT NULL OR (m.question_answer IS NOT NULL AND m.text<>'' AND jsonb_array_length(m.attachments)=0))) AS "cardAnswer",
  (m.role='user' AND m.card_choice) AS "cardChoice",
- (SELECT json_build_object('state',o.state,'reason',o.reason) FROM channel_outbox o WHERE o.message_id=m.id) AS "delivery",
+ (SELECT json_build_object('state',o.state,'reason',o.reason,'queuedMs',GREATEST(0,(extract(epoch FROM (now()-o.updated_at))*1000)::bigint)) FROM channel_outbox o WHERE o.message_id=m.id) AS "delivery",
  (SELECT u.unverified_claim FROM turns u WHERE u.id=m.turn_id AND u.owner_id=m.owner_id) AS "unverifiedClaim",
  CASE WHEN m.role='assistant' AND m.answer_choices IS NOT NULL THEN (SELECT json_build_object('answer',a.question_answer,'text',a.text) FROM messages a
    WHERE a.reply_to_message_id=m.id AND a.owner_id=m.owner_id AND a.role='user' AND a.question_answer IS NOT NULL AND a.text<>'' AND jsonb_array_length(a.attachments)=0 ORDER BY a.created_at,a.id LIMIT 1) END AS "choiceAnswer",
@@ -202,7 +203,7 @@ type MessageRow = Omit<
   cardAnswer?: boolean | null;
   cardChoice?: boolean | null;
   retryable?: boolean | null;
-  delivery?: { state: string; reason: string | null } | null;
+  delivery?: { state: string; reason: string | null; queuedMs?: number | null } | null;
   unverifiedClaim?: string | null;
 };
 
@@ -322,6 +323,7 @@ export interface AppDependencies {
     | 'screenStatus'
     | 'clear'
     | 'discard'
+    | 'tabs'
   >;
   saveLogin?: (login: {
     origin: string;
@@ -1317,7 +1319,13 @@ export async function createApp(dependencies: AppDependencies = {}) {
     const { rowCount } = await pool.query(
       `SELECT 1 FROM turns u JOIN threads th ON th.id=u.thread_id AND th.owner_id=u.owner_id AND th.archived_at IS NULL
        LEFT JOIN LATERAL (SELECT created_at FROM turn_events WHERE turn_id=u.id AND type IN ('tool_start','tool_complete') AND (summary='browser' OR summary='browser run' OR summary LIKE 'browser %') ORDER BY created_at DESC LIMIT 1) e ON true
-       WHERE u.owner_id=$1 AND u.session_id=$2 AND e.created_at IS NOT NULL LIMIT 1`,
+       WHERE u.owner_id=$1 AND u.session_id=$2 AND e.created_at IS NOT NULL
+       /* A part of a split task runs under its own run id, which is its own browser: it is this
+          thread's work even though it is not a session id, and the owner watches it the same way. */
+       UNION ALL
+       SELECT 1 FROM turns u JOIN threads th ON th.id=u.thread_id AND th.owner_id=u.owner_id AND th.archived_at IS NULL
+       JOIN turn_events r ON r.turn_id=u.id AND r.run_id::text=$2
+       WHERE u.owner_id=$1 LIMIT 1`,
       [ownerId, browserId],
     );
     return (rowCount ?? 0) > 0;
@@ -1339,6 +1347,29 @@ export async function createApp(dependencies: AppDependencies = {}) {
     machine: machineIdentity(),
     handoff: await openBrowserHandoff(),
   }));
+  /* The pages the current task's browser has open, for the panel's grid: the tab,
+     its address with secrets redacted, and which one the browser is on. Read-only,
+     and scoped to the owner's open thread by readCurrentBrowser. A machine that is
+     not running has no pages, which the panel draws as "nothing open yet". */
+  app.get('/api/browser/pages', async () => {
+    const current = await readCurrentBrowser();
+    if (!current || !dependencies.computer)
+      return { browserId: current?.browserId ?? null, pages: [] };
+    const pages = await dependencies.computer
+      .tabs(current.browserId)
+      .catch(() => [] as { tabId: string; url: string; active: boolean }[]);
+    return { browserId: current.browserId, pages };
+  });
+  /* What the page said and where it said it, as it was recorded when the page was read. The
+     window pins a claim to the row the record holds; a claim with no row gets no pin. */
+  app.get('/api/browser/claims', async (request) => {
+    const tabId = String((request.query as { tabId?: string } | undefined)?.tabId ?? '');
+    if (!tabId) return { reading: null };
+    const reading = await createBrowserClaims(pool, ownerId)
+      .latest(tabId)
+      .catch(() => undefined);
+    return { reading: reading ?? null };
+  });
   app.get('/api/browser/sessions', async () => ({
     sessions: await readBrowserSessions(),
     live: liveBrowserEnabled(),

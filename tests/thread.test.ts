@@ -1043,8 +1043,17 @@ test(
     const turnStatus = async (turnId: string) =>
       (await db.pool.query('SELECT status FROM turns WHERE id=$1', [turnId])).rows[0]?.status as
         string | undefined;
+    /*
+     * A give-up is a settled turn: it finished, it wrote its status, and nothing is running. It was
+     * missing from this list, so every case that waits for a give-up turn to settle waited the full
+     * timeout and failed with "the fixture did not reach the expected state" - which reads like a
+     * broken fixture rather than a status the list had not been told about. The same omission as the
+     * readers that enumerate statuses explicitly, one layer inside the tests.
+     */
     const settled = (turnId: string) => async () =>
-      ['succeeded', 'waiting', 'failed', 'cancelled'].includes((await turnStatus(turnId)) ?? '');
+      ['succeeded', 'waiting', 'failed', 'cancelled', 'gave_up'].includes(
+        (await turnStatus(turnId)) ?? '',
+      );
     const ran = (turnId: string) => runs.find((context) => context.turnId === turnId);
     const settledThread = async () =>
       !(
@@ -1279,6 +1288,9 @@ test(
             analytics.setUsageData(ownerId, true);
             await db.pool.query('UPDATE turns SET task_id=NULL WHERE id=ANY($1::uuid[])', [turns]);
             await db.pool.query('DELETE FROM tasks WHERE id=ANY($1::uuid[])', [ids]);
+            // A close that is refused now writes a line on the turn, so the turn has rows of its
+            // own to clear before it can go: turn_events references turns and does not cascade.
+            await db.pool.query('DELETE FROM turn_events WHERE turn_id=ANY($1::uuid[])', [turns]);
             await db.pool.query('DELETE FROM turns WHERE id=ANY($1::uuid[])', [turns]);
           });
           const before = analyticsEvents.length;
@@ -2419,10 +2431,10 @@ test(
           }
           assert.equal(ran(firstUserTurnId)?.firstConversationTurn, true);
           const outside = presented.map(
-            (input) => (input as { outsideAction?: boolean }).outsideAction,
+            (input) => (input as { outsideAction?: 'none' | 'ran' | 'unknown' }).outsideAction,
           );
-          assert.equal(outside.filter((value) => value === true).length, 1);
-          assert.ok(outside.filter((value) => value === false).length >= 2);
+          assert.equal(outside.filter((value) => value === 'unknown').length, 1);
+          assert.ok(outside.filter((value) => value === 'none').length >= 2);
           const interruptedReplies = async (id: string) =>
             (
               await db.pool.query(
@@ -4567,6 +4579,253 @@ test(
             ?.status,
           'expired',
         );
+      });
+
+      /*
+       * A turn that says it did not do the thing is not a turn that did it. The status stays
+       * succeeded, because the turn itself ended cleanly, so the record has to carry the ending
+       * under its own name and the task the run opened has to stay open. Without both, a run that
+       * admitted it could not send the invoice and a run that sent it read the same on the page.
+       */
+      await t.test(
+        'a turn that gives up is recorded as one and opens no task as done',
+        async (t) => {
+          const prompt = 'Synthetic gave-up reply';
+          const previous = inspectObserver;
+          t.after(() => {
+            inspectObserver = previous;
+          });
+          inspectObserver = async (context) => {
+            if (context.prompt !== prompt) return previous?.(context);
+            await context.task!({
+              action: 'start',
+              title: 'Synthetic gave-up task',
+              message: 'Working on the synthetic request.',
+              doneWhen: 'Synthetic result is ready',
+              now: 'Collecting synthetic data',
+            });
+            // The admission is a reply the owner actually received: without it the turn is failed
+            // for a reply nothing carried, which is a different case from a clean ending.
+            await context.reply('I could not send the invoice: the mailbox refused it.');
+            return {
+              status: 'succeeded',
+              spokenReply: 'I could not send the invoice: the mailbox refused it.',
+              unverifiedClaim: {
+                kind: 'gave-up',
+                claims: ['the invoice was sent'],
+                toolCalls: 0,
+              },
+            };
+          };
+          const turnId = await thread.enqueueTurn(prompt, {
+            source: 'schedule',
+            sourceId: `schedule:${randomUUID()}`,
+            channel: 'web',
+            background: true,
+          });
+          await waitFor(settled(turnId));
+          /*
+           * This used to assert 'succeeded', with the note that the smaller shape keeps it. That
+           * assertion was the defect written down: the owner opens the turns table to answer "did
+           * that work", and the row said yes for a turn whose reply said it could not. The decision
+           * is that the status carries the ending, so this asserts the value that is now written -
+           * the same word the event row above uses, rather than a second vocabulary for it.
+           */
+          assert.equal(
+            await turnStatus(turnId),
+            'gave_up',
+            'a turn that admitted it could not do the thing was recorded as a success',
+          );
+          const rows = (
+            await db.pool.query(
+              "SELECT summary FROM turn_events WHERE turn_id=$1 AND type='gave_up'",
+              [turnId],
+            )
+          ).rows.map((row) => row.summary as string);
+          assert.equal(
+            rows.length,
+            1,
+            `the record has ${rows.length} gave_up rows, so a turn that admitted it did nothing reads as a clean success`,
+          );
+          assert.match(rows[0] ?? '', /without doing what it was asked to do/);
+          const silent = (
+            await db.pool.query(
+              "SELECT count(*)::int AS n FROM turn_events WHERE turn_id=$1 AND type='silent'",
+              [turnId],
+            )
+          ).rows[0].n as number;
+          assert.equal(silent, 0, 'the same ending is on the record twice');
+          const task = (
+            await db.pool.query('SELECT id,state FROM tasks WHERE session_id=$1', [turnId])
+          ).rows[0] as { id: string; state: string } | undefined;
+          assert.ok(task, 'the run opened no task, so the case proves nothing about settling');
+          assert.equal(
+            task.state,
+            'open',
+            'the run that admitted it could not do the work closed its task as done',
+          );
+          const { createLedger } = await import('../src/server/ledger.ts');
+          // The page reads tables the ledger owns (model_usage among them) and nothing in this
+          // fixture creates them, so the case has to initialise it before it can read a page.
+          const ledger = createLedger({ pool: db.pool, ownerId });
+          await ledger.initialize();
+          const page = await ledger.read();
+          const entry = page.entries.find((row) => row.id === turnId);
+          assert.ok(entry, 'the turn is not on the page, so the ending cannot be read there');
+          assert.match(
+            entry.note ?? '',
+            /without doing what it was asked to do/,
+            'the page says nothing about the turn that gave up',
+          );
+        },
+      );
+
+      /*
+       * The same ending, with the one field that makes it dangerous: a turn can report a task
+       * result and admit failure in the same reply, and the close is decided by the first while the
+       * record is decided by the second. Before the guard, that turn closed its task as done and
+       * then wrote gave_up on itself - the original defect with the new status painted on it. The
+       * case above passes with no completed field at all, so it proves the easy half only.
+       */
+      await t.test(
+        'a give-up that also reports a task result still closes nothing as done',
+        async (t) => {
+          const prompt = 'Synthetic gave-up reply with a task result';
+          const previous = inspectObserver;
+          t.after(() => {
+            inspectObserver = previous;
+          });
+          inspectObserver = async (context) => {
+            if (context.prompt !== prompt) return previous?.(context);
+            await context.task!({
+              action: 'start',
+              title: 'Synthetic gave-up task with a result',
+              message: 'Working on the synthetic request.',
+              doneWhen: 'Synthetic result is ready',
+              now: 'Collecting synthetic data',
+            });
+            await context.reply('I could not send the invoice: the mailbox refused it.');
+            return {
+              status: 'succeeded',
+              spokenReply: 'I could not send the invoice: the mailbox refused it.',
+              completed: 'Synthetic result is ready',
+              unverifiedClaim: {
+                kind: 'gave-up',
+                claims: ['the invoice was sent'],
+                toolCalls: 0,
+              },
+            };
+          };
+          const turnId = await thread.enqueueTurn(prompt, {
+            source: 'schedule',
+            sourceId: `schedule:${randomUUID()}`,
+            channel: 'web',
+            background: true,
+          });
+          await waitFor(settled(turnId));
+          assert.equal(await turnStatus(turnId), 'gave_up', 'the ending was not recorded');
+          const task = (
+            await db.pool.query('SELECT id,state FROM tasks WHERE session_id=$1', [turnId])
+          ).rows[0] as { id: string; state: string } | undefined;
+          assert.ok(task, 'the run opened no task, so the case proves nothing about settling');
+          assert.equal(
+            task.state,
+            'open',
+            'a turn that reported a result and admitted it failed closed its task as done',
+          );
+        },
+      );
+
+      /*
+       * The debt a failure writes to the database it just failed is not a record. This is the sweep
+       * that finds it afterwards, when the database answers again: a failed turn with no failure
+       * line and no row of its own, marked once, never twice.
+       */
+      await t.test('a failed turn nobody told the owner about is found later', async (t) => {
+        const turnId = randomUUID();
+        await db.pool.query(
+          `INSERT INTO turns(id,owner_id,thread_id,session_id,source,prompt,status,error,started_at,finished_at)
+           VALUES($1,$2,$3,$3,'user','Synthetic failed turn with no line','failed','Synthetic failure',now(),now())`,
+          [turnId, ownerId, threadId],
+        );
+        t.after(async () => {
+          await db.pool.query('DELETE FROM turn_events WHERE turn_id=$1', [turnId]);
+          await db.pool.query('DELETE FROM turns WHERE id=$1', [turnId]);
+        });
+        const marked = await thread.reconcileFailedNotices();
+        assert.ok(
+          marked >= 1,
+          'the sweep found nothing, so a failed turn with no line stays invisible forever',
+        );
+        const rows = (
+          await db.pool.query(
+            "SELECT summary FROM turn_events WHERE turn_id=$1 AND type='notice_lost'",
+            [turnId],
+          )
+        ).rows.map((row) => row.summary as string);
+        assert.equal(rows.length, 1, `the sweep wrote ${rows.length} rows for one failed turn`);
+        assert.match(rows[0] ?? '', /never told/);
+        await thread.reconcileFailedNotices();
+        const again = (
+          await db.pool.query(
+            "SELECT count(*)::int AS n FROM turn_events WHERE turn_id=$1 AND type='notice_lost'",
+            [turnId],
+          )
+        ).rows[0].n as number;
+        assert.equal(again, 1, 'a second sweep rewrote a turn it had already recorded');
+        const { createLedger } = await import('../src/server/ledger.ts');
+        const page = await createLedger({ pool: db.pool, ownerId }).read();
+        const entry = page.entries.find((row) => row.id === turnId);
+        assert.ok(entry, 'the failed turn is not on the page, so the debt cannot be seen');
+        assert.match(
+          entry.note ?? '',
+          /never told/,
+          'the page says nothing about the owner never being told',
+        );
+      });
+
+      /*
+       * A held turn released as failed used to set the status on the pool and post the line in a
+       * separate transaction, so the turn could end failed with no event row of its own. The record
+       * and the line are now written with the status, and this asserts the row rather than the
+       * absence of an exception.
+       */
+      await t.test('a held turn released as failed carries its own record', async (t) => {
+        const turnId = randomUUID();
+        await db.pool.query(
+          `INSERT INTO turns(id,owner_id,thread_id,session_id,source,prompt,status,waiting_reason,background,started_at)
+           VALUES($1,$2,$3,$3,'event','Synthetic held turn','waiting','model',true,now())`,
+          [turnId, ownerId, threadId],
+        );
+        t.after(async () => {
+          await db.pool.query('DELETE FROM turn_events WHERE turn_id=$1', [turnId]);
+          await db.pool.query('DELETE FROM messages WHERE turn_id=$1', [turnId]);
+          await db.pool.query('DELETE FROM turns WHERE id=$1', [turnId]);
+        });
+        const settled = await thread.releaseHeldTurns({
+          message: 'The model could not be reached.',
+        });
+        assert.ok(settled >= 1, 'no held turn was settled, so the case proves nothing');
+        assert.equal(await turnStatus(turnId), 'failed');
+        const rows = (
+          await db.pool.query(
+            "SELECT summary FROM turn_events WHERE turn_id=$1 AND type='failed'",
+            [turnId],
+          )
+        ).rows.map((row) => row.summary as string);
+        assert.equal(
+          rows.length,
+          1,
+          `the released turn has ${rows.length} 'failed' rows; its record does not say it failed`,
+        );
+        assert.match(rows[0] ?? '', /could not be reached/);
+        const line = (
+          await db.pool.query(
+            "SELECT count(*)::int AS n FROM messages WHERE turn_id=$1 AND role='assistant'",
+            [turnId],
+          )
+        ).rows[0].n as number;
+        assert.equal(line, 1, 'the owner was not told the hold ended');
       });
 
       await t.test('a reached spending limit pauses all but owner messages', async (t) => {
@@ -12317,6 +12576,14 @@ test(
                 const runtime = createAgentRuntime({
                   workspace: fakeWorkspace(),
                   computer: fakeComputer(),
+                  /*
+                   * This case is about Stop and reset releasing a publication that is blocked
+                   * mid-read, not about the gate: the publication is declared reversible so the send
+                   * runs and the read blocks, which is the state the case needs to exist. What the
+                   * gate does with an undeclared call is pinned in tests/agent-loop.test.ts, where a
+                   * task turn parks on the card instead of dying on the call.
+                   */
+                  irreversible: () => false,
                   agent: {
                     open: async (input) => ({
                       resumed: false,

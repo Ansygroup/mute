@@ -3224,6 +3224,41 @@ test('an offline retry uses the installed cache if another caller already consum
   }
 });
 
+test('an interrupted runtime download keeps its partial, so the next attempt can resume from it', async (t) => {
+  const interrupted = await fixture(t);
+  interrupted.release.url = 'https://runtime.example.invalid/fixture.tar.gz';
+  await writeFile(
+    join(interrupted.resourcesPath, 'runtime-release.json'),
+    JSON.stringify(interrupted.release),
+  );
+  const bytes = await readFile(interrupted.archivePath);
+  const half = Math.floor(bytes.length / 2);
+  let sent = 0;
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async () =>
+      new Response(
+        new ReadableStream({
+          pull(inner) {
+            // The first half reaches the consumer, then the connection drops: a resume has something
+            // to resume from, which is the whole difference between this case and a rejected one.
+            if (!sent) {
+              sent = 1;
+              inner.enqueue(bytes.subarray(0, half));
+              return;
+            }
+            inner.error(new Error('The connection dropped.'));
+          },
+        }),
+      ),
+  );
+  await assert.rejects(ensureRuntimeAssets(interrupted));
+  const kept = (await readdir(interrupted.cacheRoot)).filter((name) => name.endsWith('.download'));
+  assert.equal(kept.length, 1, 'the partial is kept, because a resume can use it');
+  assert.ok((await stat(join(interrupted.cacheRoot, kept[0]))).size > 0);
+});
+
 test('runtime download rejects corrupt bytes, cleans its download and allows a verified retry', async (t) => {
   const options = await fixture(t);
   options.release.url = 'https://runtime.example.invalid/fixture.tar.gz';
@@ -4848,8 +4883,23 @@ if (args[0] === '--import-in-place') {
   }
 }
 if (args[0] === '--distribution') {
-  process.stderr.write('synthetic guest stop');
-  code = 7;
+  const command = args.slice(5).join(' ');
+  /*
+   * A guest that answers, for the one path this harness could not reach before: the update path reads
+   * the computer's identity from the guest, and every guest command used to exit 7 here, so no test
+   * could drive that read at all. Off unless a case asks for it, so every other expectation in this
+   * file sees exactly the guest it saw before.
+   */
+  if (command.includes('/var/lib/mute/identity')) {
+    // The app reads the file through a shell test, so an absent file prints nothing and still exits 0.
+    if (typeof state.identity === 'string') process.stdout.write(state.identity);
+    code = 0;
+  } else if (state.answers === true && command.includes('/bin/tar')) {
+    code = 0;
+  } else {
+    process.stderr.write('synthetic guest stop');
+    code = 7;
+  }
 }
 writeFileSync(path, JSON.stringify(state));
 process.exit(code);
@@ -5122,6 +5172,52 @@ process.exit(code);
       if (failedPath) await assert.rejects(stat(failedPath), { code: 'ENOENT' });
       failedPath = (await saved()).computerPath;
     }
+
+    /*
+     * The update path: an existing computer whose guest image changed, which is the state every person
+     * is in on the first launch after a release. It reads the identity out of the guest before it
+     * installs the guest script that writes it, so the file can legitimately not exist yet.
+     *
+     * Three cases. A missing identity is not a changed one and the update goes ahead; a matching one
+     * goes ahead; a different one still fails, because that is the reason the check exists and the
+     * reason it moves to `windows-guest.py` rather than being deleted here.
+     */
+    const updateRun = async (identity) => {
+      await writeFile(
+        configPath,
+        JSON.stringify({
+          ...JSON.parse(original),
+          guest: sha256('an older guest image'),
+          initializing: false,
+        }),
+      );
+      await wsl({
+        ready: [distribution],
+        registered: [distribution],
+        broken: false,
+        answers: true,
+        identity,
+      });
+      return prepare().then(
+        () => assert.fail('the update completed against a guest that stops'),
+        (error) => error,
+      );
+    };
+    for (const [name, identity] of [
+      ['a matching identity', distribution.slice(4)],
+      ['no identity yet', null],
+    ]) {
+      const error = await updateRun(identity);
+      assert.equal(error.step, 'start', name);
+      assert.equal(error.exitCode, 7, name);
+      assert.match(error.message, /synthetic guest stop/, name);
+      // The identity read and the guest-script tar both ran: the update was not stopped by the read.
+      const calls = (await wsl()).filter((call) => call === `--distribution ${distribution}`);
+      assert.ok(calls.length >= 3, `${name}: the update path stopped before the guest script ran`);
+    }
+    const changed = await updateRun('0123456789ab');
+    assert.equal(changed.step, 'update', 'a changed identity still stops the update');
+    assert.match(changed.message, /identity changed/);
   },
 );
 

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import {
   settingsSections as sections,
+  settingsRailGroups,
+  settingsRailFoot,
   type SettingsSectionId,
 } from '../../shared/settings-sections';
 import {
@@ -16,6 +18,7 @@ import {
   ListChecks,
   Mic,
   Monitor,
+  Server,
   Settings,
   ShieldCheck,
   Sparkles,
@@ -34,6 +37,7 @@ import { DataSharing } from './data-sharing';
 import { LocalFilesSettings } from './local-files-settings';
 import { ComputerUseSettings } from './computer-use-settings';
 import { ModelSettings } from './models';
+import { FreeLlmSettings } from './free-llm-settings';
 import { VoiceSettings } from './voice-settings';
 import { Memory, type MemoryNavigationState } from '../pages/memory';
 import { GeneralPreferences, QuietHours } from './settings-preferences';
@@ -141,6 +145,7 @@ const sectionIcons: Record<SettingsSectionId, typeof Settings> = {
   general: Settings,
   notifications: Bell,
   models: KeyRound,
+  'free-llm': Server,
   voice: Mic,
   memory: Brain,
   rules: ListChecks,
@@ -519,6 +524,44 @@ export function AccountSettings({
       if (onOpenSource) onOpenSource(messageId);
       else window.dispatchEvent(new CustomEvent('mute:focus-message', { detail: { messageId } }));
     });
+  const railById = new Map(settingsSections.map((item) => [item.id, item]));
+  const railRow = (sectionId: SettingsSectionId) => {
+    const item = railById.get(sectionId);
+    if (!item) return null;
+    const { id: key, label, icon: Icon } = item;
+    return (
+      <button
+        key={key}
+        type="button"
+        className="settings-nav-item"
+        aria-current={section === key ? 'location' : undefined}
+        onClick={() => {
+          jump(key, true);
+          onTabChange?.(label);
+        }}
+      >
+        <Icon size={20} aria-hidden="true" />
+        <span>{label}</span>
+        {changed.some((draft) => draft.id.toLowerCase().startsWith(key)) && (
+          <span className="settings-dirty-dot" aria-label="Unsaved changes" />
+        )}
+        {asked.has(key) && (
+          <span
+            className="settings-ask-dot"
+            role="img"
+            aria-label="Mute asked to change this"
+            title="Mute asked to change this"
+          />
+        )}
+      </button>
+    );
+  };
+  const railGroups = settingsRailGroups.map((group) => ({
+    label: group.label,
+    items: group.items as readonly SettingsSectionId[],
+  }));
+  const railFoot = settingsRailFoot;
+
   return (
     <SettingsDraftContext.Provider value={register}>
       <section
@@ -557,32 +600,15 @@ export function AccountSettings({
                 )}
               </header>
               <nav aria-label="Settings categories">
-                {settingsSections.map(({ id: key, label, icon: Icon }) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className="settings-nav-item"
-                    aria-current={section === key ? 'location' : undefined}
-                    onClick={() => {
-                      jump(key, true);
-                      onTabChange?.(label);
-                    }}
-                  >
-                    <Icon size={20} aria-hidden="true" />
-                    <span>{label}</span>
-                    {changed.some((draft) => draft.id.toLowerCase().startsWith(key)) && (
-                      <span className="settings-dirty-dot" aria-label="Unsaved changes" />
-                    )}
-                    {asked.has(key) && (
-                      <span
-                        className="settings-ask-dot"
-                        role="img"
-                        aria-label="Mute asked to change this"
-                        title="Mute asked to change this"
-                      />
-                    )}
-                  </button>
+                {railGroups.map((group) => (
+                  <div className="settings-group" key={group.label}>
+                    <p className="settings-group-label">{group.label}</p>
+                    {group.items.map((item) => railRow(item))}
+                  </div>
                 ))}
+                <div className="settings-group settings-group-foot">
+                  {railFoot.map((item) => railRow(item))}
+                </div>
               </nav>
               <Button
                 className="settings-back"
@@ -682,6 +708,12 @@ export function AccountSettings({
                       Models
                     </h2>
                     <ModelSettings />
+                  </section>
+                  <section className="settings-category" aria-labelledby={`${id}-free-llm`}>
+                    <h2 id={`${id}-free-llm`} tabIndex={-1}>
+                      Free LLM API
+                    </h2>
+                    <FreeLlmSettings />
                   </section>
                   <section className="settings-category" aria-labelledby={`${id}-voice`}>
                     <h2 id={`${id}-voice`} tabIndex={-1}>

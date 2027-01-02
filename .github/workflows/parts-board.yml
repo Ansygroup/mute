@@ -1,0 +1,194 @@
+name: parts-board
+# One task, split across several agents, photographed on the running app.
+#
+# Every other Windows job asks whether the app answers. This one asks a different question: when one
+# task has parts that do not need each other, does the app run them at the same time, does each part
+# get its own agent, and can a person see which agent is on which part. The answer is a picture of
+# the task's own activity view with the board in it, taken on a runner with a real interactive
+# desktop (windows-latest, session 2, 1024x768), plus the page's own words beside the frame so the
+# picture and the evidence cannot drift apart.
+#
+# It drives the installed build through the same harness `windows-drive-turn` uses, with one change
+# that matters: the prompt asks for three independent things at once, so the model has a task it can
+# split, and the page captured afterwards is the task list, where an open task shows its own parts.
+#
+# The artifact is uploaded before the verdict, so a run that hangs after the drive still leaves its
+# frames behind. A run that captured nothing fails with the reason rather than reporting a green.
+#
+# What the first run on a clean Windows runner measured, 2027-01-01, v0.10.30 (run 53087433713): the
+# window appeared 1062 ms after start and the composer could not be typed into for 201.8 s, with the
+# local runtime prepared at 141.8 s. That gap - a second to a window, three minutes to a window you
+# can use - is the experience this work is for, and this is the first measurement of it on a machine
+# nobody had touched. Warm start was 567 ms; the idle footprint fell from 763 MB across 28 processes
+# at the first window to 328 MB across 20 after fifteen quiet minutes. That run could not answer:
+# the app's only answerer was its bundled local model, which streamed reasoning and no content.
+on:
+  # A dispatch trigger only appears once this file is on the default branch, so until it merges the
+  # branch runs it on a push of its own. Removed with the merge if it is not wanted there.
+  push:
+    branches:
+      - feat/parallel-parts-cut5
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to install, for example mute-v0.10.26'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  parts-board:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve the release tag
+        shell: pwsh
+        run: |
+          # A push carries no inputs, so it installs the newest published release. A dispatch
+          # names its tag as before.
+          $tag = '${{ inputs.tag }}'
+          if (-not $tag) {
+            $tag = gh release view --repo '${{ github.repository }}' --json tagName --jq .tagName
+          }
+          if (-not $tag) { throw 'No tag to install.' }
+          Write-Host "installing release $tag"
+          "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Download the published installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          gh release download $env:TAG --repo '${{ github.repository }}' --pattern 'mute-Setup-x64.exe' --dir $env:RUNNER_TEMP
+          $installer = Join-Path $env:RUNNER_TEMP 'mute-Setup-x64.exe'
+          $hash = (Get-FileHash -Algorithm SHA256 -Path $installer).Hash.ToLower()
+          Write-Host "installer bytes=$((Get-Item $installer).Length) sha256=$hash"
+      - name: Install it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = Join-Path $env:RUNNER_TEMP 'mute-Setup-x64.exe'
+          $install = Join-Path $env:LOCALAPPDATA 'Programs/Mute'
+          if (Test-Path $install) { throw "Mute is already installed at $install on this runner." }
+          $appData = Join-Path $env:APPDATA 'Mute'
+          if (Test-Path $appData) { Remove-Item -Path $appData -Recurse -Force }
+          $setup = Start-Process -FilePath $installer -ArgumentList '/S' -PassThru -Wait
+          Write-Host "installer exited with $($setup.ExitCode)"
+          $application = Join-Path $install 'mute.exe'
+          if (-not (Test-Path $application)) { throw "The installer wrote no $application." }
+          "MUTE_APPLICATION=$application" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      # The capture reads the app's own turns table and imports `pg` to do it, and this job installs
+      # the release rather than the repository: there is no node_modules here. Run 53087433713 printed
+      # "turn rows: could not read them (Cannot find package 'pg')", so the record the verdict is
+      # checked against was partly unreadable. Installed into a folder of its own, so a job that only
+      # wants a client cannot drift the repository's lockfile, and the script is told where it is.
+      - name: Install the client the record reader imports
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'pg-client'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          Push-Location $dir
+          try {
+            npm init -y | Out-Null
+            npm install pg@8 --omit=dev --no-audit --no-fund
+          } finally {
+            Pop-Location
+          }
+          $entry = Join-Path $dir 'node_modules/pg/lib/index.js'
+          if (-not (Test-Path $entry)) { throw "pg was not installed at $entry, so the record reader would fail the way it did in run 53087433713." }
+          "FIRST_RUN_PG_ENTRY=$entry" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "record reader client: $entry"
+      - name: Drive one task that has three independent parts, and photograph the task list
+        shell: pwsh
+        env:
+          FIRST_RUN_OUT: ${{ runner.temp }}/parts-board
+          MUTE_DEBUG_PORT: '9222'
+          # A turn needs a provider: the installed app has no keyless road that carries one.
+          MUTE_VERIFY_KEY: ${{ secrets.GOOGLE_AI_STUDIO_API_KEY }}
+          FIRST_RUN_CAPTURE: '1'
+          # This job's question needs a model to have run: the board is only evidence if a task was
+          # actually worked. A saturated provider used to leave the drive green and the verdict to
+          # report the board as unsplit, which reads as the feature failing. A missing reply fails
+          # the walk by default; saturation is neutral by default, because it is a statement about
+          # someone else's service, so this job - whose question needs a model to have run - asks
+          # for it to fail too.
+          FIRST_RUN_FAIL_ON_BUSY: '1'
+          # And the key it was given has to be the road it takes. Run 53087433713 passed a real key,
+          # the app reported llmReady from its own local model, every key screen was skipped, and the
+          # turn went to a local model that streamed reasoning and no content. The provider road is
+          # the walk's default now, so this job asks for nothing to get it: a job that means to test
+          # the local road sets FIRST_RUN_ALLOW_LOCAL_ROAD=1 instead.
+          # Three separate sites, so the work has parts that do not need each other. A prompt with one
+          # target gives the model nothing to split, and the frame this job exists to take would show
+          # a single agent doing a single thing.
+          #
+          # The output is three files, not a sentence, because a sentence is what the free road
+          # answered last time: run 53101370249 sent "tell me the three headlines" and got back
+          # "Done." - five characters, no attempt, nothing to measure. Three files that have to exist
+          # and hold something make a one-word answer visibly wrong rather than technically complete,
+          # and each file is its own part, so a split is visible in the artifacts as well as in the
+          # board.
+          FIRST_RUN_PROMPT: 'Write three files at the same time: bbc.txt holding the current front-page headline from bbc.com, cnn.txt holding the one from cnn.com, and reuters.txt holding the one from reuters.com. Then list the three file names and the headline each one holds.'
+          # The task list, where an open task shows its own activity: the parts, the agent on each one
+          # and that agent's line. This is the surface the split has to be legible in.
+          FIRST_RUN_PAGES: '/tasks'
+        run: |
+          node scripts/first-run-chat-windows.mjs
+          Write-Host "drive exited with $LASTEXITCODE"
+      # Before the verdict, because the verdict reads files and a step that hangs must not take the
+      # frames with it. This is the whole point of the job, so it is saved before anything else runs.
+      - name: Save the frames before anything else can hang
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parts-board-frames
+          path: ${{ runner.temp }}/parts-board
+          if-no-files-found: warn
+      - name: Say what the frames show, or fail with the reason there are none
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = Join-Path $env:RUNNER_TEMP 'parts-board'
+          if (-not (Test-Path $out)) { throw "The run wrote nothing to $out, so there is no frame and no verdict to read." }
+          $frames = @(Get-ChildItem -Path $out -Filter '*.png' -ErrorAction SilentlyContinue)
+          Write-Host "frames: $($frames.Count)"
+          foreach ($frame in $frames) { Write-Host ("  {0,10} {1}" -f $frame.Length, $frame.Name) }
+          $tasksFrame = @($frames | Where-Object { $_.Name -like 'page-tasks*' })
+          # The drive writes its own reason before it exits. Repeat that reason rather than adding a
+          # second and wronger one: a turn that never ran is not a task that failed to split, and run
+          # 53087433713 ended up saying the second thing when the first was the truth.
+          $failure = Join-Path $out 'failure.txt'
+          if (Test-Path $failure) {
+            $reason = (Get-Content -Path $failure -Raw).Trim()
+            throw "the drive stopped before a task ran, so this run says nothing about the board. It said: $reason"
+          }
+          if (-not $tasksFrame.Count) {
+            $log = @(Get-ChildItem -Path $out -Filter '*.jsonl' -ErrorAction SilentlyContinue)
+            Write-Host "no frame of the task list. Files in the output directory:"
+            Get-ChildItem -Path $out -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  $($_.Name)" }
+            throw 'The task list was never photographed, so this run says nothing about whether the board renders. It is not a green.'
+          }
+          $record = Join-Path $out 'turn.jsonl'
+          if (Test-Path $record) {
+            Write-Host 'the page said, in its own words:'
+            Get-Content -Path $record | ForEach-Object {
+              $line = $_ | ConvertFrom-Json
+              if ($line.stage -like 'page*') { Write-Host ("  {0}: {1}" -f $line.stage, $line.reply) }
+            }
+          }
+          # The board is three parts with an agent each. The frame is the evidence; this line is what a
+          # reader checks it against, and it says plainly when the model did not split.
+          $partsLines = @(Select-String -Path $record -Pattern 'Split into|parts, one merge' -ErrorAction SilentlyContinue)
+          if (-not $partsLines.Count) {
+            # Two different failures look alike here, and the message separates them: the capture
+            # worked (the frame exists) but the product did not split the task. A green run in which
+            # the model never reached for `parts` would say the feature works when it did not.
+            throw 'The task list was photographed, but the task ran without a split: no parts line appears in the record, so the frame shows one agent doing the work. The capture worked and the product did not split.'
+          }
+          Write-Host "parts lines: $($partsLines.Count)" 

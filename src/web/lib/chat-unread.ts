@@ -62,17 +62,34 @@ export function hasUnreadHistory(
   return hasEarlier && !!messages.length && messages[0].createdAt >= cursor.createdAt;
 }
 
+export interface UnreadRail {
+  /** Unread replies to show, counted no further than the cap. */
+  count: number;
+  /** Whether counting stopped at the cap, so the count is a floor and reads as "or more". */
+  more: boolean;
+}
+
+/**
+ * Where the rail stops counting unread replies. A long absence is not a reason to walk a whole
+ * history for a badge, so past this the number is a floor: 100 means "100 or more", never 100.
+ */
+export const unreadRailCap = 100;
+
+export function railUnread(ids: number): UnreadRail {
+  return { count: Math.min(ids, unreadRailCap), more: ids >= unreadRailCap };
+}
+
 export async function reconcileUnreadChat(
   messages: MessageMarker[],
   hasEarlier: boolean,
   cursor: ChatReadCursor,
   load: (before: MessageMarker, signal: AbortSignal) => Promise<MessageHistoryPage>,
   signal: AbortSignal,
-  progress: (count: number) => void,
+  progress: (rail: UnreadRail) => void,
 ) {
   const unread = unreadChatMessageIds(messages, cursor);
   let page = { messages, hasMore: hasEarlier };
-  while (unread.size < 100 && hasUnreadHistory(page.messages, page.hasMore, cursor)) {
+  while (unread.size < unreadRailCap && hasUnreadHistory(page.messages, page.hasMore, cursor)) {
     signal.throwIfAborted();
     const before = page.messages[0];
     const next = await load(before, signal);
@@ -87,9 +104,9 @@ export async function reconcileUnreadChat(
       throw new Error('Message history did not advance.');
     for (const id of unreadChatMessageIds(next.messages, cursor)) unread.add(id);
     page = next;
-    progress(Math.min(unread.size, 100));
+    progress(railUnread(unread.size));
   }
-  return Math.min(unread.size, 100);
+  return railUnread(unread.size);
 }
 
 export async function loadUnreadChatBoundary(

@@ -8,6 +8,18 @@ import pg from 'pg';
  * three sequences that matter: the success closes the task in the same breath as the row; a write
  * that fails takes the close back with it; and a turn already recorded as cancelled cannot be
  * closed afterwards by a late caller.
+ *
+ * Why the order is the whole point: cancelTurns writes the row to cancelled and aborts the run; the
+ * settle transaction writes the row from result.status; whichever commits last decides the row, and
+ * the task close at src/server/thread.ts:4156 has already happened by then. The close must follow
+ * the row, not the runtime's claim.
+ *
+ * What this file does not pin, and why, so nobody reads it as missing coverage: the close is
+ * deliberately attempted inside that transaction for a turn that is no longer active, and the
+ * rollback is what keeps the task open. A case that spies on settleTask and asserts it was never
+ * called asserts the attempt rather than the outcome, and the attempt is not the invariant - the
+ * task's state is. That reading closed the stop-between patch as covered rather than cutting it a
+ * third time; the state assertions below are the ones that carry it.
  */
 
 test(
@@ -96,23 +108,23 @@ test(
       'a close inside a transaction that did not commit must leave the task open',
     );
 
-    // A late caller cannot close a task for a turn already recorded as cancelled.
+    // A late caller cannot close a task for a turn already recorded as cancelled. The refusal is
+    // the close's own answer rather than a throw, so the caller can write it on the turn: nothing is
+    // written to the task, and the reason names the turn rather than the condition.
     const cancelled = await runningTask();
     await pool.query("UPDATE turns SET status='cancelled' WHERE id=$1", [cancelled.turnId]);
-    await assert.rejects(
-      () =>
-        transaction(
-          (client) =>
-            tasks.settle(
-              { threadId: cancelled.threadId, turnId: cancelled.turnId },
-              'Finished.',
-              client,
-            ),
-          pool,
+    const declined = await transaction(
+      (client) =>
+        tasks.settle(
+          { threadId: cancelled.threadId, turnId: cancelled.turnId },
+          'Finished.',
+          client,
         ),
-      /no longer active/,
-      'a cancelled turn cannot be settled: the guard refuses before anything is written',
+      pool,
     );
+    assert.equal(declined.closed, false, 'a cancelled turn cannot be settled');
+    assert.equal(declined.reason, 'turn_no_longer_running');
+    assert.equal(await stateOf(cancelled.taskId), 'open', 'and the task it named stays open');
     assert.equal(
       await stateOf(cancelled.taskId),
       'open',

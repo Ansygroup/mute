@@ -185,6 +185,11 @@ export function createFarmStore(db: Queryable, ownerId: string) {
    * one statement means two schedulers take two different items, never the same one. Every bound
    * is in the same statement, so a run cannot pass its ceiling, its deadline or its cap by starting
    * two workers at the same instant.
+   *
+   * The ceiling is the owner's, not the run's: the sum covers every farm turn this owner has, which
+   * is every turn whose `farm_run_id` is set. A run that stopped still spent, and a ceiling a new
+   * run starts fresh is a ceiling the same money can pass twice without it ever seeing it. Ordinary
+   * turns are not farm turns and are not counted here.
    */
   async function claim(runId: string): Promise<FarmItem | undefined> {
     const { rows } = await db.query<{ item_id: string; title: string }>(
@@ -198,7 +203,11 @@ export function createFarmStore(db: Queryable, ownerId: string) {
                       AND u.status IN ('queued','running')) < r.workers
                AND (SELECT COALESCE(sum(COALESCE(m.cost_usd,(m.details->>'estimateUsd')::float8)),0)
                       FROM model_usage m JOIN turns u ON u.id=m.turn_id AND u.owner_id=m.owner_id
-                     WHERE u.owner_id=r.owner_id AND u.farm_run_id=r.id) < r.budget_usd)
+                     WHERE u.owner_id=r.owner_id AND u.farm_run_id IS NOT NULL) < r.budget_usd
+               AND (SELECT count(*)
+                      FROM model_usage m JOIN turns u ON u.id=m.turn_id AND u.owner_id=m.owner_id
+                     WHERE u.owner_id=r.owner_id AND u.farm_run_id=r.id
+                       AND m.cost_usd IS NULL AND (m.details->>'estimateUsd')::float8 IS NULL) = 0)
          ORDER BY i.position LIMIT 1 FOR UPDATE SKIP LOCKED
        )
        UPDATE farm_items i SET claimed_at=now()
@@ -218,15 +227,32 @@ export function createFarmStore(db: Queryable, ownerId: string) {
     );
   }
 
-  /** What the run has spent, from the only cost ledger there is. */
-  async function spentUsd(runId: string): Promise<number> {
-    const { rows } = await db.query<{ spent: number }>(
-      `SELECT COALESCE(sum(COALESCE(m.cost_usd,(m.details->>'estimateUsd')::float8)),0)::float8 AS spent
+  /**
+   * What the farm has spent for this owner, and how many of this run's calls could not be priced.
+   *
+   * The money is the owner's across every farm run, for the same reason the claim's ceiling is:
+   * `farm_run_id` attributes a call to a run for reporting, and stops being the unit the budget is
+   * counted in. The unpriced count stays the run's own, because it is the run that stops when its
+   * measurement has a hole.
+   *
+   * The money adds up only the calls that recorded a price or an estimate, so it is a floor while
+   * `unpricedCalls` is above zero. A call is counted here only when it has neither, because an
+   * estimate is money to this budget: `dispatch-cost.ts` counts recorded cost alone, so the same
+   * call is unpriced there. One word, two figures that count different money, and a reader who
+   * needs the other rule should read that file's comment.
+   */
+  async function spend(runId: string): Promise<{ spentUsd: number; unpricedCalls: number }> {
+    const { rows } = await db.query<{ spent: number; unpriced: string }>(
+      `SELECT COALESCE(sum(COALESCE(m.cost_usd,(m.details->>'estimateUsd')::float8)),0)::float8 AS spent,
+         count(*) FILTER (
+           WHERE u.farm_run_id=$2
+             AND m.cost_usd IS NULL AND (m.details->>'estimateUsd')::float8 IS NULL
+         ) AS unpriced
        FROM model_usage m JOIN turns u ON u.id=m.turn_id AND u.owner_id=m.owner_id
-       WHERE m.owner_id=$1 AND u.farm_run_id=$2`,
+       WHERE m.owner_id=$1 AND u.farm_run_id IS NOT NULL`,
       [ownerId, runId],
     );
-    return Number(rows[0]?.spent ?? 0);
+    return { spentUsd: Number(rows[0]?.spent ?? 0), unpricedCalls: Number(rows[0]?.unpriced ?? 0) };
   }
 
   /** The sessions a stop has to reach, which are the workers' own sessions. */
@@ -349,7 +375,7 @@ export function createFarmStore(db: Queryable, ownerId: string) {
     lockRun,
     renewLock,
     unlockRun,
-    spentUsd,
+    spend,
     sessions,
     requestStop,
     finish,

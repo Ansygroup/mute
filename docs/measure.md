@@ -185,7 +185,7 @@ Windows works: the WSL install path is still unproven, for the reason in the nex
 
 ## What this check cannot answer
 
-The job proves the installed build on a clean Windows runner: the window opens, the engine and its database come up, the 3 GB runtime is fetched and joined, the app takes a key, offers a model, and answers a first message. It does not prove the surfaces that need WSL.
+The job proves the installed build on a clean Windows runner: the window opens, the engine and its database come up, the 2.04 GB runtime is fetched and joined, the app takes a key, offers a model, and answers a first message. It does not prove the surfaces that need WSL.
 
 This job never installs WSL. `desktop/runtime/windows.mjs` runs `wsl.exe --install` through `Start-Process -Verb RunAs`, which raises an elevation prompt, and Windows needs a restart before WSL can start (`desktop/main/main.mjs` tells the person to restart their PC). A job has nobody to answer the prompt and it dies with the runner, so the install path cannot be exercised here at all. The GitHub Windows image ships WSL already enabled, which is why the app never asked for it in run 50977195737; the "Record the WSL state of this runner" step writes what the runner really has into the artifact, so a later run cannot be read as proof of the install path. The 2026-12-23 artifact records what that state is: `wsl --list --verbose` says no installed distributions, both features read Enabled, and the runtime still prepared. The case that stays untested is a machine where the WSL feature itself is off, which is the one that needs `wsl.exe --install` through an elevation prompt and a restart.
 

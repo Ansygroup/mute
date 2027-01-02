@@ -123,6 +123,7 @@ test(
       configuration: () => configuration(),
       computer: {
         screenStatus: () => ({ state: 'live', capturedAt }),
+        tabs: async () => [],
         screenshot: async (id) => {
           captures.push(id!);
           if (locked)
@@ -6989,7 +6990,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         result = { sent: false, restoreText: true },
         currentText,
         changeActive,
-        changeModel,
+        changeAnswer,
         changeReady,
         replaceText,
         workStops = 0;
@@ -6999,10 +7000,10 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       function Fixture({ draftKey } = {}) {
         const [text, setText] = useState(draftKey ? '' : 'Synthetic review request');
         const [active, setActive] = useState(true);
-        const [modelReady, setModelReady] = useState(true);
+        const [answerable, setAnswerable] = useState(true);
         const [ready, setReady] = useState(true);
         changeActive = setActive;
-        changeModel = setModelReady;
+        changeAnswer = setAnswerable;
         changeReady = setReady;
         currentText = text;
         replaceText = setText;
@@ -7013,7 +7014,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
             draftKey,
             active,
             ready,
-            modelReady,
+            answerable,
             text,
             setText,
             replyTo: null,
@@ -8078,17 +8079,39 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         // Ready; the recorder is the other half of the same button.
         await act(async () => {
           changeReady(false);
-          changeModel(false);
+          changeAnswer(false);
         });
         await settle(() => document.querySelector('[aria-label="Hold to dictate"]'));
         assert.ok(document.querySelector('[aria-label="Hold to dictate"]'), 'a fresh install with no model offers no dictation');
         assert.equal(document.querySelector('[aria-label="Record an audio message"]'), null, 'a fresh install with no model still offers the recorder');
         await act(async () => {
           changeReady(true);
-          changeModel(true);
+          changeAnswer(true);
         });
         await settle(() => document.querySelector('[aria-label="Record an audio message"]'));
         assert.equal(document.querySelector('[aria-label="Hold to dictate"]'), null, 'a composer with a model still offers dictation beside the recorder');
+        /*
+         * The Windows state, and the one this render never covered: the app reports ready - which
+         * it does on a keyless install, because turnCanStart counts not-installed as carrying - and
+         * nothing can answer. The control must still dictate, because that is the only way to speak
+         * at all. The installed run found no voice control at all here.
+         */
+        await act(async () => {
+          changeReady(true);
+          changeAnswer(false);
+        });
+        await settle(() => document.querySelector('[aria-label="Hold to dictate"]'));
+        assert.ok(
+          document.querySelector('[aria-label="Hold to dictate"]'),
+          'a keyless install that reports ready offers no dictation',
+        );
+        assert.equal(
+          document.querySelector('[aria-label="Record an audio message"]'),
+          null,
+          'a keyless install that reports ready still offers the recorder',
+        );
+        await act(async () => changeAnswer(true));
+        await settle(() => document.querySelector('[aria-label="Record an audio message"]'));
         await act(async () => replaceText('Synthetic review request'));
         const { pageDataCache } = await import('./src/web/lib/page-data-cache.ts');
         const refreshAudio = () => act(async () => pageDataCache.refresh('/api/speech', true));
@@ -9451,7 +9474,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const events = event => sent.filter(item => item.event === event);
       const settings = () => events('settings_viewed').map(item => item.properties.tab);
       const tabs = () => events('tab_viewed').map(item => [item.properties.page, item.properties.tab]);
-      const sectionLabels = ['General', 'Agents', 'Skills', 'Notifications', 'Models', 'Voice & audio', 'Memory', 'Rules', 'Computer use', 'Connections', 'Privacy & data', 'About'];
+      const sectionLabels = ['General', 'Notifications', 'Voice & audio', 'Models', 'Rules', 'Memory', 'Connections', 'About'];
       try {
         await act(async () => root.render(createElement(AccountSettings, {
           account, open: true, initialTab: 'General', openRequest: 0, onOpenChange() {},
@@ -9459,11 +9482,21 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await settle(() => document.querySelector('.memory-panel'));
         assert.deepEqual(settings(), ['general']);
         const navigation = [...document.querySelectorAll('.settings-nav-item')];
+        // By label, not by index. This test failed three times in a row while a new section
+        // was added - once on the label list, once on the analytics contract, once here on a
+        // positional click that landed on the wrong section - and only the third was a test
+        // bug rather than a real gap. An index into a list that grows is the defect; the
+        // number was just the symptom.
+        const byLabel = label => {
+          const found = navigation.find(item => item.textContent === label);
+          assert.ok(found, 'Expected a settings section labelled ' + label);
+          return found;
+        };
         assert.deepEqual(navigation.map(item => item.textContent), sectionLabels);
         for (const item of navigation.slice(1)) await act(async () => item.click());
-        assert.deepEqual(settings(), ['general', 'agents', 'skills', 'notifications', 'models', 'voice', 'memory', 'rules', 'computer', 'connections', 'privacy', 'about']);
+        assert.deepEqual(settings(), ['general', 'notifications', 'voice', 'models', 'rules', 'memory', 'connections', 'about']);
         await act(async () => navigation.at(-1).click());
-        assert.equal(settings().length, 12);
+        assert.equal(settings().length, 8);
         const scroller = document.querySelector('.settings-scroll');
         Object.defineProperties(scroller, { scrollHeight: { value: 2000 }, clientHeight: { value: 400 } });
         document.querySelectorAll('.settings-category > h2').forEach((heading, index) => {
@@ -9476,10 +9509,10 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.equal(settings().at(-1), 'agents');
         const beforeDisabled = sent.length;
         consent(false);
-        await act(async () => navigation[2].click());
+        await act(async () => byLabel('Rules').click());
         assert.equal(sent.length, beforeDisabled);
         consent(true);
-        await act(async () => navigation[5].click());
+        await act(async () => byLabel('Voice & audio').click());
         assert.equal(settings().at(-1), 'voice');
         for (const path of ['/settings', '/settings/notifications', '/settings/models', '/settings/voice', '/settings/memory', '/settings/computer-use', '/settings/privacy']) {
           window.history.replaceState(null, '', path);

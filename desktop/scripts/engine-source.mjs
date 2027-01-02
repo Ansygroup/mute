@@ -19,6 +19,8 @@ export const engineSourcePaths = [
   'desktop/runtime/assets.mjs',
   'desktop/runtime/database.mjs',
   'desktop/runtime/guest-config.mjs',
+  'desktop/runtime/prepare-image-core.mjs',
+  'desktop/runtime/prepare-lock.mjs',
 ];
 
 // A build writes these, so a fresh checkout does not have them.
@@ -64,6 +66,7 @@ export async function verifyApplicationRuntime(
       .map((name) => [name, process.env[name]]),
   );
   const script = `import assert from 'node:assert/strict';
+import { existsSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 // Each step says its name before it runs, so a binary that dies inside one of them leaves the step
@@ -72,6 +75,28 @@ const step = (name) => console.log('verifying ' + name);
 step('electron ' + process.versions.electron + ' arch ' + process.arch);
 assert.equal(process.versions.electron, ${JSON.stringify(electronVersion)});
 assert.equal(process.arch, ${JSON.stringify(process.arch)});
+// What the build prunes has to stay pruned. Each of these was measured on 2026-12-31 and each has a
+// reason in the script that drops it: @napi-rs/canvas (34 MB of Skia) is never loaded because the
+// engine only reads text out of a PDF, and vosk-koffi plus its koffi dependency (52 MB) have no
+// importer anywhere in the tree. A copy that quietly brings one back fails here, in the build, the
+// way the sharp assertion does.
+step('pruned packages absent');
+for (const name of ['@napi-rs/canvas', 'vosk-koffi', 'koffi'])
+  assert.equal(
+    existsSync(resolve('node_modules', name)),
+    false,
+    'the packaged engine must not carry node_modules/' + name,
+  );
+// One wasm build, the one dist/ort.node.min.mjs fetches. The package ships four; the other three
+// are the WebGPU, JSPI and asyncify builds, and the engine asks for none of them.
+step('one onnx wasm');
+assert.deepEqual(
+  readdirSync(resolve('node_modules/onnxruntime-web/dist')).filter((file) =>
+    /^ort-wasm-.*\.wasm$/.test(file),
+  ),
+  ['ort-wasm-simd-threaded.wasm'],
+  'the packaged engine carries a wasm build the Node path cannot load',
+);
 step('pi-coding-agent');
 await import('@earendil-works/pi-coding-agent');
 step('pi-web-access');

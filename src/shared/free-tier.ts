@@ -102,6 +102,23 @@ export function sizeRefusalPhrase(
     : `${size} characters, and no free road takes one that large`;
 }
 
+/**
+ * What the owner reads when the size could not be read at all.
+ *
+ * Not a size refusal and not a busy road: the request was never measured, so nothing here may name
+ * a ceiling it did not exceed. The alternative - treating the unreadable shape as zero - is a gate
+ * that cannot see reporting that it saw nothing, which is the defect this whole path exists to fix.
+ */
+export function unreadableSizeBody(reason: string) {
+  return {
+    error: {
+      message: `That request could not be measured (${reason}), so it was not sent. A request this endpoint cannot read is not a request of no size, and sending it blind would spend a road that cannot take it.`,
+      type: 'request_too_large',
+      code: 'unreadable_size',
+    },
+  };
+}
+
 export function sizeRefusalBody(chars: number, largest?: { name: string; requestChars: number }) {
   return {
     error: {

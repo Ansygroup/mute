@@ -1,3 +1,4 @@
+import type { ResolutionOutcome } from '../../shared/approval-resolution.ts';
 import type { ModelWorkspace } from '../../shared/models';
 import { feedbackActivity } from './feedback-activity';
 import { feedbackClient } from './feedback-client';
@@ -269,7 +270,7 @@ export async function apiBytes(path: string, limit: number, options: RequestInit
  * What the owner found on an action Mute could not confirm. Two outcomes and no free text: it
  * records a fact, and it never approves anything - the next attempt still asks him first.
  */
-export function resolveApproval(id: string, outcome: 'ran' | 'did_not_run') {
+export function resolveApproval(id: string, outcome: ResolutionOutcome) {
   return post<{ resolved: boolean }>(`/api/approvals/${encodeURIComponent(id)}/resolve`, {
     outcome,
   });

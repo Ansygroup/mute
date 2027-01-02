@@ -142,10 +142,90 @@ test('the first screen names which of the four things happened', async () => {
   ask();
   assert.equal(await askFirst, 'asked', 'the ask answers on its own, without the window');
 
-  const timedOut = await waitForFirstScreen({
+  /*
+   * The timeout is fired here rather than waited for. The gate unrefs that timer, so a case that
+   * awaits a real one passes or fails on how fast the machine and the runner are; this asserts the
+   * answer and that nothing answered before the timer fired.
+   */
+  let fireTimeout;
+  let armedWith;
+  let answered = false;
+  const timedOut = waitForFirstScreen({
     chatWindowPresented: new Promise(() => {}),
     askedForApp: new Promise(() => {}),
     timeoutMs: 5,
+    armTimeout: (fire, ms) => {
+      armedWith = ms;
+      fireTimeout = fire;
+      return { unref() {} };
+    },
   });
-  assert.equal(timedOut, 'timeout', 'a machine that can show nothing still gets a computer');
+  void timedOut.then(() => {
+    answered = true;
+  });
+  await Promise.resolve();
+  assert.equal(armedWith, 5, 'the last resort is armed with the bound it was given');
+  assert.equal(
+    answered,
+    false,
+    'nothing answers while neither the window nor the ask has happened',
+  );
+  fireTimeout();
+  assert.equal(await timedOut, 'timeout', 'a machine that can show nothing still gets a computer');
+});
+
+/*
+ * The two calls on the ready path are marked on either side, so startup.log says which of them was
+ * running when the main process stopped answering. The order matters as much as the content: a
+ * begin mark that is written after its call cannot name a call that never returned.
+ */
+test('the ready path marks the report and the handover, in order', async () => {
+  const steps = [];
+  const lifecycle = createDesktopLifecycle({
+    openDatabase: async () => ({}),
+    prepareRuntime: async () => ({ environment: {}, computerReady: new Promise(() => {}) }),
+    stopRuntime: async () => {},
+    validateStart: async () => {},
+    startEngine: async () => {},
+    stopEngine: async () => {},
+    onRuntimeStatus: () => {},
+    onRuntime: () => {},
+    onStep: (message) => steps.push(message),
+  });
+  await lifecycle.start();
+  await settle();
+  assert.deepEqual(
+    steps.map((step) => step.replace(/ ms=\d+$/, '')),
+    [
+      'step=report edge=begin',
+      'step=report edge=end',
+      'step=onRuntime edge=begin',
+      'step=onRuntime edge=end',
+    ],
+    'each of the two calls is marked before and after, in the order they run',
+  );
+});
+
+test('a handover that does not return leaves its begin mark and no end mark', async () => {
+  const steps = [];
+  const lifecycle = createDesktopLifecycle({
+    openDatabase: async () => ({}),
+    prepareRuntime: async () => ({ environment: {}, computerReady: new Promise(() => {}) }),
+    stopRuntime: async () => {},
+    validateStart: async () => {},
+    startEngine: async () => {},
+    stopEngine: async () => {},
+    onRuntimeStatus: () => {},
+    onRuntime: () => {
+      throw new Error('handover failed');
+    },
+    onStep: (message) => steps.push(message),
+  });
+  await lifecycle.start().catch(() => {});
+  await settle();
+  assert.deepEqual(
+    steps.filter((step) => step.startsWith('step=onRuntime')).map((s) => s.replace(/ ms=\d+$/, '')),
+    ['step=onRuntime edge=begin'],
+    'the call that failed is named by its begin mark, and no end mark claims it finished',
+  );
 });

@@ -106,6 +106,10 @@ export async function initializeDatabase() {
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS lease_expires_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS fence_token integer NOT NULL DEFAULT 0;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS retry_count integer NOT NULL DEFAULT 0;
+    -- The set of calls a scheduled turn had refused when it asked its question, so the next
+    -- question with the same set behind it ends the turn instead of asking the person again.
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS question_grant_key text;
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS question_grant_history text;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS restart_resumes integer NOT NULL DEFAULT 0;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS received_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS first_token_at timestamptz;
@@ -288,6 +292,23 @@ export async function initializeDatabase() {
     -- EXISTS cannot change the default of a column that already exists, so the change is its own
     -- statement and an upgraded database ends up with the same default as a fresh one.
     ALTER TABLE preferences ALTER COLUMN proactive_paused SET DEFAULT true;
+    /* What each page said and where it said it, one row per block, written when the
+       page is read. The browser window pins a claim to the row it came from, and a
+       claim with no row here gets no pin. */
+    CREATE TABLE IF NOT EXISTS browser_claim_snapshots (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id text NOT NULL,
+      browser_id text NOT NULL, tab_id text NOT NULL, url text NOT NULL,
+      page_width integer NOT NULL, page_height integer NOT NULL,
+      scroll_x integer NOT NULL, scroll_y integer NOT NULL,
+      taken_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS browser_claim_snapshots_tab ON browser_claim_snapshots(owner_id,tab_id,taken_at DESC);
+    CREATE TABLE IF NOT EXISTS browser_claim_blocks (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id text NOT NULL,
+      snapshot_id uuid NOT NULL REFERENCES browser_claim_snapshots(id) ON DELETE CASCADE,
+      text text NOT NULL, x real NOT NULL, y real NOT NULL, w real NOT NULL, h real NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS browser_claim_blocks_snapshot ON browser_claim_blocks(owner_id,snapshot_id);
     CREATE TABLE IF NOT EXISTS permission_rules (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id text NOT NULL,
       effect text NOT NULL CHECK (effect IN ('allow','ask')),

@@ -24,7 +24,7 @@
     "desktop:windows:build": "node desktop/scripts/build-windows.mjs",
     "desktop:test": "pnpm --dir desktop test",
     "build": "pnpm run typecheck && vite build && node desktop/scripts/build-ui.mjs",
-    "check": "pnpm run check:apps && pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run check:declarations && pnpm run check:skills",
+    "check": "pnpm run check:apps && pnpm run typecheck && pnpm run check:scripts && pnpm run lint && pnpm run format:check && pnpm run check:declarations && pnpm run check:skills",
     "check:local": "node scripts/check-local.mjs",
     "check:declarations": "node scripts/check-module-declarations.mjs",
     "check:skills": "node scripts/check-skill-citations.mjs",
@@ -33,6 +33,7 @@
     "create:app": "tsx scripts/create-app.ts",
     "check:apps": "tsx scripts/check-apps.ts",
     "check:capabilities": "node scripts/check-capabilities.mjs",
+    "check:engine-source": "node scripts/check-engine-source.mjs",
     "test": "tsx --test tests/*.test.ts",
     "start": "node scripts/start.mjs --production",
     "test:integration": "node scripts/test-integration.mjs",
@@ -44,11 +45,13 @@
     "gate:local-model": "tsx scripts/local-model-gate.mts",
     "experiment:local-model": "tsx scripts/local-model-experiment.mts",
     "typecheck": "bun check --no-script",
+    "check:scripts": "bun check --no-script -p tsconfig.scripts.json",
     "generate:app-schemas": "tsx scripts/app-schemas.ts",
     "smoke:install": "node scripts/install-smoke.mjs",
     "perf": "node scripts/perf-report.mjs",
     "measure:attachment": "tsx scripts/attachment-read-measure.ts",
     "measure:first-reply": "tsx scripts/first-reply-probe.mts --runs 3",
+    "measure:parts": "tsx scripts/parts-bench.ts",
     "test:shell": "bash scripts/test-parallel.sh"
   },
   "dependencies": {
@@ -79,7 +82,6 @@
     "fastify": "^5.12.10",
     "jose": "6.2.18",
     "libphonenumber-js": "1.13.18",
-    "lottie-web": "5.13.0",
     "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0",
     "opentype.js": "^2.0.2",
     "parse5": "8.1.1",
@@ -94,14 +96,13 @@
     "remark-parse": "^11.0.0",
     "remark-stringify": "11.0.0",
     "sherpa-onnx-node": "2.0.4",
-    "tar": "8.0.2",
+    "tar": "8.2.2",
     "tldts": "7.5.5",
     "tsx": "^4.23.16",
     "typebox": "1.4.4",
     "typescript": "^6.0.3",
     "undici": "^8.14.1",
     "unified": "^11.0.5",
-    "vosk-koffi": "1.1.1",
     "wawoff2": "^2.0.1",
     "zod": "^4.6.7"
   },
@@ -140,6 +141,7 @@
     "jsdom": "31.0.1",
     "lefthook": "2.2.2",
     "linkify-it": "6.1.0",
+    "lottie-web": "5.13.0",
     "lucide-react": "^1.96.0",
     "mammoth": "1.13.0",
     "oxlint": "1.96.0",
@@ -166,10 +168,10 @@
     "overrides": {
       "@huggingface/transformers>onnxruntime-node": "file:./stubs/empty-onnx-runtime",
       "domutils": "4.1.0",
-      "tar": "8.0.2",
+      "tar": "8.2.2",
       "css-select@5>css-what": "8.1.0",
       "semver@7.8.5": "7.8.6",
-      "minimatch@11.0.9": "11.0.23"
+      "minimatch@11.0.9": "11.0.25"
     }
   }
 }

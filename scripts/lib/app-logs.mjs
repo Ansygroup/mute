@@ -12,9 +12,49 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-/** Every `.log` under the app's data folder, whatever path the app picked for itself. */
+/*
+ * A reader with no root is not a quiet reader, it is a blind one: readdirSync(undefined) throws, the
+ * throw is swallowed by the walk below, and the caller is told the app wrote nothing. That is how a
+ * capture run came to report "the app never logged Local runtime prepared." against an app whose own
+ * record said ready - the check was reading a path that did not exist and blaming the app for it.
+ * A missing root is a fault in the caller, so it is raised where it is made rather than reported as
+ * evidence about the app.
+ */
+/**
+ * @param {string} root
+ * @returns {string}
+ */
+function requireRoot(root) {
+  if (typeof root !== 'string' || !root.trim())
+    throw new Error(
+      'appLogFiles/appLogText need the app data directory: a reader with no root reports silence for every app.',
+    );
+  return root;
+}
+
+/*
+ * LevelDB keeps its journal as `000003.log` beside the app's own records, and a walk that counts it
+ * as one is reporting a number that reads as evidence and is not: the app's log count and its
+ * database's journal count are different facts. The app's own files are named, and a bare number is
+ * a database journal, so those are skipped rather than counted.
+ */
+const databaseJournal = /^\d+\.log$/i;
+
+/**
+ * Every `.log` the app wrote under its data folder, whatever path it picked for itself.
+ *
+ * @param {string} root
+ * @param {number} [depth]
+ * @returns {string[]}
+ */
 export function appLogFiles(root, depth = 4) {
+  requireRoot(root);
+  /** @type {string[]} */
   const files = [];
+  /**
+   * @param {string} dir
+   * @param {number} level
+   */
   const walk = (dir, level) => {
     if (level > depth) return;
     let entries = [];
@@ -26,15 +66,22 @@ export function appLogFiles(root, depth = 4) {
     for (const entry of entries) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) walk(full, level + 1);
-      else if (entry.name.endsWith('.log')) files.push(full);
+      else if (entry.name.endsWith('.log') && !databaseJournal.test(entry.name)) files.push(full);
     }
   };
   walk(root, 0);
   return files;
 }
 
-/** Every line the app logged, joined, newest last. */
+/**
+ * Every line the app logged, joined, newest last.
+ *
+ * @param {string} root
+ * @param {{ limitBytes?: number }} [options]
+ * @returns {string}
+ */
 export function appLogText(root, { limitBytes = 4_000_000 } = {}) {
+  requireRoot(root);
   let text = '';
   for (const file of appLogFiles(root)) {
     try {

@@ -47,7 +47,7 @@
       "test": "browser, browser-live, browser-sign-in, browser-neko, browser-idle.sh",
       "measurement": "5 test files green",
       "spec": null,
-      "testCount": 156,
+      "testCount": 166,
       "tools": ["browser", "browser_run"]
     },
     {
@@ -76,7 +76,7 @@
       "test": "integrations, github-app",
       "measurement": "Gmail, Calendar, Drive, Slack, Sentry, Linear, Notion, n8n and GitHub; each app carries a read contract that check-apps exercises",
       "spec": null,
-      "testCount": 113,
+      "testCount": 114,
       "tools": ["apps", "manage_apps"]
     },
     {
@@ -159,7 +159,7 @@
       "test": "free-tier-gateway",
       "measurement": "3 modules; failover measured per probe, 1 test file",
       "spec": null,
-      "testCount": 56
+      "testCount": 61
     },
     {
       "name": "Soak harness",
@@ -305,9 +305,9 @@
       "status": "working",
       "path": "src/server/trust.ts, trust-facts.ts, permission-rules.ts, approvals.ts",
       "test": "approvals, accounts",
-      "measurement": "87 trust references in approvals.test.ts (33 tests) and 65 tests in accounts.test.ts",
+      "measurement": "87 trust references in approvals.test.ts (33 tests) and 66 tests in accounts.test.ts",
       "spec": null,
-      "testCount": 154
+      "testCount": 155
     },
     {
       "name": "Learned skills",
@@ -488,6 +488,16 @@
       "spec": "site-reads.md",
       "testCount": 11,
       "tools": ["read_source", "site_read"]
+    },
+    {
+      "name": "One task across several agents",
+      "status": "working",
+      "path": "shared/parts-plan.ts, runtime/parts.ts, shared/parts-events.ts, runtime/index.ts, runtime/tools.ts, web/components/parts-board.tsx",
+      "test": "parts-plan, parts-run, parts-tool, parts-events",
+      "measurement": "23 tests green; 4,301 ms one after another against 2,201 ms with three parts at once, 700 ms of coordination, 1.95x",
+      "spec": "parts.md",
+      "testCount": 23,
+      "tools": ["parts"]
     }
   ]
 }

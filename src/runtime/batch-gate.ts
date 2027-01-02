@@ -26,8 +26,18 @@ export interface BatchGateOptions {
   unanswerable(call: BatchCall): boolean;
   /** Whether an answer is already waiting for this call, asked without spending it. */
   outstanding(call: BatchCall): Promise<boolean>;
-  /** Raise the one question this batch needs, for the call that stopped it. */
-  ask(call: BatchCall): Promise<void>;
+  /**
+   * Raise the one question this batch needs, for the call that stopped it, and say whether a card
+   * was actually placed. A turn that could not place one must not be told it asked: a card that does
+   * not exist is a question nobody will answer, and a turn parked on it waits for ever.
+   */
+  ask(call: BatchCall): Promise<boolean>;
+  /**
+   * Whether this turn can ask at all. A scheduled turn cannot: nobody is in front of it, so the
+   * call is refused with the gate's own sentence rather than reported as a question it raised.
+   * Omitted means the old rule, one card for every kind of turn that has an owner behind it.
+   */
+  asks?: boolean;
 }
 
 /**
@@ -48,7 +58,8 @@ export async function batchGate(
     const call = calls[at]!;
     if (options.unanswerable(call)) return options.refusal(call);
     if (!(await options.outstanding(call))) {
-      await options.ask(call);
+      if (options.asks === false) return options.refusal(call);
+      if (!(await options.ask(call))) return options.refusal(call);
       return `Not run: this step asks the owner about "${call.action}" before any of it runs, so nothing in this step ran, including this call. Call it again after they answer.`;
     }
     // An answer is already waiting for this call. The ones after it in the same step are still open.
@@ -65,14 +76,39 @@ export async function stepApproval(request: {
   turnKind: TurnKind;
   approvals?: ApprovalPort | undefined;
   turnId?: string | undefined;
+  /** Whether this turn can ask the owner; see `BatchGateOptions.asks`. */
+  asks?: boolean | undefined;
+  /**
+   * The risk floor's answer for one call: true when it cannot be undone. Omitted means nobody
+   * declared it reversible, which is how the gate already treats a call nobody classified.
+   */
+  irreversible?: ((call: BatchCall) => boolean) | undefined;
+  /**
+   * The risk floor's other answer for one call: nobody could judge it, which is refused rather than
+   * put to the owner. Omitted means the call was judgeable.
+   */
+  unjudgeable?: ((call: BatchCall) => boolean) | undefined;
+  /*
+   * Told when the step raised a card, which is the one thing the caller cannot read off the
+   * sentence: a turn that can ask pauses on it, and a turn that cannot keeps the refusal. It is a
+   * hook rather than a wider return type because every other caller wants the sentence and nothing
+   * else, and nine of them read this result as a string.
+   */
+  onAsk?: ((call: BatchCall) => void) | undefined;
 }): Promise<string | undefined> {
-  const { calls, turnKind, approvals, turnId } = request;
+  const { calls, turnKind, approvals, turnId, irreversible } = request;
+  const asks = request.asks ?? turnKind !== 'owner-scheduled';
+  const cannotUndo = (call: BatchCall) => irreversible?.(call) !== false;
+  const cannotJudge = (call: BatchCall) => request.unjudgeable?.(call) === true;
   const answer = (call: BatchCall) =>
     decideToolCall({
       tool: call.action,
       turnKind,
       target: targetOf(call.args),
       read: readsOnly(call.action, call.args),
+      irreversible: cannotUndo(call),
+      unjudgeable: cannotJudge(call),
+      asks,
     });
   /*
    * Whether an answer could let this call run at all, asked of the gate by offering it one: a tool
@@ -85,6 +121,9 @@ export async function stepApproval(request: {
       turnKind,
       target: targetOf(call.args),
       read: readsOnly(call.action, call.args),
+      irreversible: cannotUndo(call),
+      unjudgeable: cannotJudge(call),
+      asks,
       approval: {
         action: call.action,
         target: targetOf(call.args),
@@ -95,6 +134,7 @@ export async function stepApproval(request: {
   const outstanding = approvals?.outstanding.bind(approvals);
   return batchGate(calls, {
     reads: (call) => answer(call).allow,
+    asks,
     unanswerable,
     refusal: (call) => {
       const decision = answer(call);
@@ -109,13 +149,19 @@ export async function stepApproval(request: {
       });
     },
     ask: async (call: BatchCall) => {
-      await approvals?.raise({
-        action: call.action,
-        target: targetOf(call.args),
-        args: call.args ?? {},
-        reason: `"${call.action}" reaches outside the turn and nothing of the owner's started it.`,
-        ...(turnId ? { turnId } : {}),
-      });
+      const placed =
+        (await approvals?.raise({
+          action: call.action,
+          target: targetOf(call.args),
+          args: call.args ?? {},
+          reason:
+            turnKind === 'owner-scheduled'
+              ? `"${call.action}" cannot be undone, and the task the owner started is waiting on his yes.`
+              : `"${call.action}" reaches outside the turn and nothing of the owner's started it.`,
+          ...(turnId ? { turnId } : {}),
+        })) === true;
+      if (placed) request.onAsk?.(call);
+      return placed;
     },
   });
 }

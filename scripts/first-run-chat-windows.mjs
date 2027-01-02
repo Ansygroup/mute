@@ -12,15 +12,17 @@
 
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
+import { pathToFileURL } from 'node:url';
 
 import { distributionName } from '../desktop/runtime/windows.mjs';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { appLogText, appRecord } from './lib/app-logs.mjs';
+import { appLogFiles, appLogText, appRecord } from './lib/app-logs.mjs';
 import { appDurationMs, appMark, durationMs, harnessMark, skewMs } from './lib/one-clock.mjs';
 import { openBrowser } from './lib/browser-driver.mjs';
+import { engineOriginFile, readEngineOrigin } from '../desktop/main/engine-origin.mjs';
 
 const application = process.env.MUTE_APPLICATION;
 const port = Number(process.env.MUTE_DEBUG_PORT ?? 9222);
@@ -41,7 +43,9 @@ const prepareDeadlineMs = Number(process.env.FIRST_RUN_PREPARE_DEADLINE_MS ?? 60
 // is how long the chat gets on its own before the check falls back to waiting for the runtime first.
 // Set it to 0 to measure the old order.
 const chatBeforeRuntimeMs = Number(process.env.FIRST_RUN_CHAT_BEFORE_RUNTIME_MS ?? 120_000);
-// The chat window is the page at the engine's own origin; the setup document is mute-setup://.
+// The chat window is the page at the engine's own origin, and the setup document is served from
+// loopback too, so the origin has to be the one the app wrote down rather than a prefix that matches
+// both windows. See engineOriginFile for why the log cannot carry it.
 const chatPagePrefix = 'http://127.0.0.1:';
 // A capture run also sits five minutes on an idle app and then starts it a second time, so its
 // budget is the drive's plus those. Everything else keeps the twenty minutes it always had.
@@ -144,7 +148,7 @@ function fail(reason) {
   // The app's own log, in the artifact rather than only in a job log: the first question about a
   // slow start is which part was slow, and only the app records that.
   try {
-    writeFileSync(path.join(outDir, 'app-log.txt'), appLogText());
+    writeFileSync(path.join(outDir, 'app-log.txt'), appLogText(appDataRoot));
   } catch {
     // Same as above.
   }
@@ -184,8 +188,8 @@ async function debuggingPortAnswers() {
 }
 
 function appLogTail(lines = 5) {
-  const text = appLogText();
-  if (!text.trim()) return 'no log file';
+  const text = appLogText(appDataRoot);
+  if (!text.trim()) return `no log file under ${appDataRoot}`;
   return text.trim().split('\n').slice(-lines).join(' | ');
 }
 
@@ -213,7 +217,7 @@ async function powershell(script) {
 // is this process's clock, so neither is turned into a duration here (scripts/lib/one-clock.mjs).
 function runtimePreparedLine() {
   return (
-    appLogText()
+    appLogText(appDataRoot)
       .split(/\r?\n/)
       .find((entry) => entry.includes('Local runtime prepared.')) ?? ''
   );
@@ -297,11 +301,20 @@ async function idleFootprint() {
 }
 
 /*
- * Steps per task and requests per turn, from the app's own rows rather than from anything this
- * script counts. `turns` carries one row per user message, `model_call_traces` one row per model
- * call, and `turn_events` a `step` row per tool step. Read over the same connection the app uses -
- * Postgres runs beside it on this machine, and the port and the password are the app's own - so the
- * number is the app's account of itself, not an outside guess at what it did.
+ * Steps per task, requests per turn, turns per task and seconds per turn, from the app's own rows
+ * rather than from anything this script counts. `turns` carries one row per user message,
+ * `model_call_traces` one row per model call, and `turn_events` a `step` row per tool step. Read
+ * over the same connection the app uses - Postgres runs beside it on this machine, and the port and
+ * the password are the app's own - so the number is the app's account of itself, not an outside
+ * guess at what it did.
+ *
+ * The last two are the pair the speed work is named for, and the names are the thing that has been
+ * ambiguous for days, so they are defined where they are computed: turns per task is the turns the
+ * app recorded divided by the tasks that finished, and seconds per turn is the summed per-turn
+ * duration divided by the number of turns that have one. A turn's duration is its finish minus its
+ * start, or minus its creation when it never started, so a turn the provider killed still counts.
+ * The durations were always in `turns.finished_at` and `turns.started_at`; this query counted rows
+ * and never subtracted them.
  *
  * A failure returns the reason and never a zero: a zero here would read as "one request per turn"
  * and be exactly the kind of number this work exists to stop quoting.
@@ -315,7 +328,16 @@ async function turnCounts() {
     const state = JSON.parse(readFileSync(statePath, 'utf8'));
     const port = Number(readFileSync(lockPath, 'utf8').split(/\r?\n/)[3]);
     if (!Number.isSafeInteger(port) || port < 1) throw new Error(`no port in ${lockPath}`);
-    const { default: pg } = await import('pg');
+    /*
+     * `pg` is the app's dependency, not this folder's. A job that installs the release and runs this
+     * file from the repository has no node_modules, so the import failed with "Cannot find package
+     * 'pg'" (run 53087433713) and the record the verdict is checked against was unreadable - the
+     * third number missing for a missing package, not for a measurement. FIRST_RUN_PG_ENTRY names
+     * the file when the caller installed pg somewhere of its own, which keeps the repository's
+     * lockfile out of a job that only wants a client.
+     */
+    const pgEntry = (process.env.FIRST_RUN_PG_ENTRY ?? '').trim();
+    const { default: pg } = await import(pgEntry ? pathToFileURL(pgEntry).href : 'pg');
     client = new pg.Client({
       host: '127.0.0.1',
       port,
@@ -328,7 +350,9 @@ async function turnCounts() {
     const result = await client.query(
       `SELECT t.id, t.status, t.created_at,
          (SELECT count(*) FROM model_call_traces m WHERE m.turn_id = t.id) AS requests,
-         (SELECT count(*) FROM turn_events e WHERE e.turn_id = t.id AND e.type = 'step') AS steps
+         (SELECT count(*) FROM turn_events e WHERE e.turn_id = t.id AND e.type = 'step') AS steps,
+         CASE WHEN t.finished_at IS NULL THEN NULL
+              ELSE EXTRACT(EPOCH FROM (t.finished_at - COALESCE(t.started_at, t.created_at))) END AS seconds
        FROM turns t ORDER BY t.created_at DESC LIMIT 5`,
     );
     /*
@@ -341,7 +365,10 @@ async function turnCounts() {
       `SELECT (SELECT count(*) FROM model_call_traces) AS traces,
          (SELECT count(*) FROM turn_events) AS events,
          (SELECT count(*) FROM turn_events WHERE type = 'step') AS steps,
-         (SELECT count(*) FROM turns) AS turns`,
+         (SELECT count(*) FROM turns) AS turns,
+         (SELECT count(*) FROM turns WHERE finished_at IS NOT NULL) AS timed,
+         (SELECT coalesce(sum(EXTRACT(EPOCH FROM (finished_at - COALESCE(started_at, created_at)))), 0)
+            FROM turns WHERE finished_at IS NOT NULL) AS seconds`,
     );
     const rows = result.rows.map((row) => ({
       id: row.id,
@@ -349,12 +376,15 @@ async function turnCounts() {
       at: row.created_at,
       requests: Number(row.requests),
       steps: Number(row.steps),
+      seconds: row.seconds === null ? null : Number(row.seconds),
     }));
     const counts = {
       modelCalls: Number(totals.rows[0].traces),
       turnEvents: Number(totals.rows[0].events),
       steps: Number(totals.rows[0].steps),
       turns: Number(totals.rows[0].turns),
+      timed: Number(totals.rows[0].timed),
+      seconds: Number(totals.rows[0].seconds),
     };
     if (rows.length === 0) return { error: 'the app has recorded no turns', totals: counts };
     return { newest: rows[0], rows, totals: counts };
@@ -438,18 +468,28 @@ async function waitForRuntimePrepared() {
   let reported = 0;
   for (;;) {
     if (exited) return { ready: false, why: `the app exited with code ${exited.code}` };
-    const log = appLogText();
+    const log = appLogText(appDataRoot);
     // The harness's own reading of the event, on the harness's clock: the only mark a duration may
     // be measured from. Its resolution is this poll interval.
     if (runtimePrepared.test(log))
       return { ready: true, seenAt: Date.now(), line: runtimePreparedLine() };
     const failure = runtimeFailed.exec(log);
     if (failure) return { ready: false, why: failure[0] };
-    if (Date.now() - started >= prepareDeadlineMs)
+    if (Date.now() - started >= prepareDeadlineMs) {
+      /*
+       * Two different failures wear this one sentence today, and they need different fixes: the app
+       * really did not prepare a runtime, or the check cannot see the app's log at all. A capture run
+       * reported the first while the app's own record said phase=ready, so the second has its own
+       * words and names the directory that was walked.
+       */
+      const files = appLogFiles(appDataRoot);
       return {
         ready: false,
-        why: `the app never logged "Local runtime prepared." within ${prepareDeadlineMs}ms`,
+        why: files.length
+          ? `the app never logged "Local runtime prepared." within ${prepareDeadlineMs}ms; it did write ${files.length} log file${files.length === 1 ? '' : 's'} under ${appDataRoot}`
+          : `the check could not read the app's log: no .log anywhere under ${appDataRoot}, so it cannot see whether the runtime was prepared`,
       };
+    }
     if (Date.now() - reported > 15_000) {
       reported = Date.now();
       say(
@@ -479,12 +519,26 @@ async function reachComposer(timeoutMs) {
   let walked;
   for (;;) {
     try {
+      /*
+       * The address the app wrote down, not a prefix that matches every loopback page. A check that
+       * cannot read it refuses here rather than driving whichever window came first: on a first run
+       * that window is the setup document, and reporting the app broken while looking at it is the
+       * failure this whole change exists to stop repeating.
+       */
+      const engineOrigin = readEngineOrigin(appDataRoot);
+      if (!engineOrigin) {
+        say(
+          `no engine address: ${path.join(appDataRoot, engineOriginFile)} is missing or does not hold a loopback origin, so this check cannot tell the chat window from the setup document`,
+        );
+        return false;
+      }
       browser = await openBrowser({
         attachTo: port,
         outDir,
         redact,
         carries,
-        pageUrlPrefix: chatPagePrefix,
+        pageUrlPrefix: engineOrigin,
+        engineOrigin,
       });
     } catch (error) {
       if (Date.now() >= deadline) {
@@ -561,6 +615,14 @@ let browser;
 // Whether this run already waited for the app's own "Local runtime prepared." line, so the number is
 // reported once and the check never waits twice for the same thing.
 let runtimeWaited = false;
+/*
+ * The wait's result, held outside the branch that performs it. It used to be declared inside the
+ * fallback, and the receipt below read it unconditionally: a run that reached the chat without the
+ * runtime - which is the fast path this check exists to measure - died at stage=replied with
+ * "runtime is not defined", after the reply and before a single number was written. Release-verify
+ * 52761189752 is that run.
+ */
+let runtime = null;
 try {
   browser = await openBrowser({ attachTo: port, outDir, redact, carries });
 } catch (error) {
@@ -650,7 +712,7 @@ try {
   let composerFrom = 'before the runtime';
   const earlyComposer = chatBeforeRuntimeMs > 0 && (await reachComposer(chatBeforeRuntimeMs));
   if (!earlyComposer) {
-    const runtime = await waitForRuntimePrepared();
+    runtime = await waitForRuntimePrepared();
     if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
     runtimeWaited = true;
     say(`timing runtime-prepared=${elapsed()}s, the app says its runtime is ready`);
@@ -834,6 +896,31 @@ try {
       .catch(() => false);
   let configured = Boolean(await ready());
   /*
+   * `llmReady` is the app saying it can answer, and on a packaged install the app's own local model
+   * says it first: run 53087433713 took that as "a provider is set up", skipped all seven key
+   * screens, and ran a turn on a local model that streamed reasoning and no content. The workflow
+   * had passed a real key and none of it was used.
+   *
+   * The provider road is therefore the default and the local road is the opt-in. It used to be the
+   * other way round - `FIRST_RUN_REQUIRE_PROVIDER=1` had to be set for a job to walk the key screens
+   * - and the two workflows that decide whether a release is good, `release-verify` and
+   * `windows-drive-turn`, never set it. So the release gate could skip every key screen on the
+   * strength of a field that `src/shared/contracts.ts:288` documents as answering yes for a local
+   * road that has not given up, and still report a pass. A job that means to test the local road
+   * asks for it by name.
+   *
+   * **`llmReady` itself is the deeper wrong-yes and is not changed here:** it is true for
+   * `not-installed`, `waiting`, `downloading` and `starting` (`turnCanStart()` in
+   * `src/shared/model-hold.ts:87-96`), so it cannot tell "a model answered" from "a model might".
+   * Anything that reads it as the first is wrong, this harness included.
+   */
+  const roads = walkRoads({
+    configured,
+    allowLocalRoad: process.env.FIRST_RUN_ALLOW_LOCAL_ROAD === '1',
+  });
+  if (roads.line) say(roads.line);
+  if (!roads.skip) configured = false;
+  /*
    * #62 found the app on the local-model road - "Mute is setting up a model on this computer" - with
    * no card to press and no provider to answer, because a packaged install prepares its own model
    * before anything else. That road is a download and a build inside a job with its own ceiling, so
@@ -866,7 +953,11 @@ try {
       }
     }
   }
-  if (configured) say('first run: the app reports llmReady, so the key screens are skipped');
+  /*
+   * Skipping the key screens is the check not running, so it is never a note: it happens only when
+   * the job asked for the local road by name, and `walkRoads` has already said so.
+   */
+  const skipKeyScreens = roads.skip;
   const keyScreens = new Set([
     'the key screen opens Settings > Models',
     'Settings > Models offers a connection',
@@ -876,7 +967,7 @@ try {
     'the app offers a model to choose',
   ]);
   const step = async (name, run) => {
-    if (configured && keyScreens.has(name)) return say(`first run: skipped "${name}"`);
+    if (skipKeyScreens && keyScreens.has(name)) return say(`first run: skipped "${name}"`);
     try {
       return await run();
     } catch (error) {
@@ -1154,10 +1245,21 @@ try {
   const sent = await pageState();
   say(`the page holds ${sent.user ?? '?'} of its own messages after the send`);
 
+  // The rail is the state this job exists to photograph, and a turn can answer inside the four
+  // second cadence below, leaving every timed frame empty and the verdict reading as if the live
+  // region never spoke. So the rail is shot the moment it has something to say, not on the timer.
+  const liveNow = async () =>
+    browser
+      .evaluate(
+        "(() => { const node = document.querySelector('.live'); return node ? node.innerText.trim() : ''; })()",
+      )
+      .catch(() => '');
+
   const started = Date.now();
   let reply = '';
   let lastCapture = Date.now();
   let runningShots = 0;
+  let railShot = false;
   const readReply = async () => {
     const startedAt = Date.now();
     while (Date.now() - startedAt < replyDeadlineMs && !reply) {
@@ -1172,6 +1274,12 @@ try {
         latest ?? '',
       );
       reply = latest && latest !== baselineReply && !stillStarting ? latest : '';
+      // The rail is on screen while the turn is working, which can be less than the four second
+      // cadence below, so its first frame is taken the moment the element has something to say.
+      if (capture && !railShot && (await liveNow())) {
+        railShot = true;
+        await snapshot('rail');
+      }
       // A turn is a few seconds to a few minutes; one frame every four seconds while it works is
       // enough to show the rail filling and a step appearing, and it stays inside the run's budget.
       if (capture && !reply && runningShots < 30 && Date.now() - lastCapture >= 4000) {
@@ -1181,6 +1289,10 @@ try {
       }
     }
   };
+  if (capture && (await liveNow())) {
+    railShot = true;
+    await snapshot('rail');
+  }
   await readReply();
   /*
    * The shared free tier on a runner is rate-limited, and the app says so plainly rather than
@@ -1232,9 +1344,42 @@ try {
     return 'answered';
   })();
   say(`reply outcome: ${replyOutcome}`);
-  if (replyOutcome === 'provider busy') {
+  /*
+   * Three outcomes and three verdicts, and they are not the same three.
+   *
+   * A reply that never arrived, or that is the app's own failure copy while a provider was
+   * available, is a statement about the build and fails. A saturated provider is a statement about
+   * someone else's service: a build check must not redden on it, so it is neutral unless a job's own
+   * question needs a model to have run - run 53087433713 saved its frames, printed "provider busy",
+   * exited 0, and left the verdict step downstream to report a feature that never ran as a feature
+   * that failed - and then that job asks for the stricter reading by name.
+   *
+   * The verdict used to be the other way round: a job had to set `FIRST_RUN_REQUIRE_ANSWER=1` for an
+   * empty reply to fail, and the two workflows that decide whether a release is good never set it.
+   * `replyVerdict` holds the rule where a test can drive it.
+   */
+  const verdict = replyVerdict({
+    outcome: replyOutcome,
+    failOnBusyProvider: process.env.FIRST_RUN_FAIL_ON_BUSY === '1',
+    allowNoAnswer: process.env.FIRST_RUN_ALLOW_NO_ANSWER === '1',
+  });
+  if (verdict === 'neutral' && replyOutcome !== 'answered')
     say(
-      'the provider was saturated, so this run says nothing about whether the build can answer; it neither passes nor fails on the reply',
+      `first run: ${replyOutcome}, and this run does not fail on it${
+        replyOutcome === 'provider busy' && process.env.FIRST_RUN_FAIL_ON_BUSY !== '1'
+          ? ' because a saturated provider says nothing about the build'
+          : ' because FIRST_RUN_ALLOW_NO_ANSWER=1 was asked for'
+      }`,
+    );
+  if (verdict === 'fail') {
+    fail(
+      `could not reach a model: ${
+        replyOutcome === 'provider busy'
+          ? "the app answered with its own 'Every provider Mute can use is busy this minute' copy, so no model ran and nothing after this point measures the build"
+          : replyOutcome === 'no reply'
+            ? 'no reply appeared in the window'
+            : "the reply is the app's own failure copy rather than a model's answer"
+      } (reply outcome ${replyOutcome})`,
     );
   }
   if (!reply && replyOutcome !== 'provider busy') {
@@ -1306,7 +1451,7 @@ try {
    * runtime has already waited for it above and does not wait twice.
    */
   if (!runtimeWaited) {
-    const runtime = await waitForRuntimePrepared();
+    runtime = await waitForRuntimePrepared();
     if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
     say(`timing runtime-prepared=${elapsed()}s, the app says its runtime is ready`);
   }
@@ -1322,7 +1467,7 @@ try {
     // measured on this process's clock at both ends; the app's `ms=` is quoted as the app's own
     // window; and the difference between the two clocks is reported rather than applied, because a
     // duration that spans them is the skew plus whatever happened (scripts/lib/one-clock.mjs).
-    const preparedLine = runtime.line ?? runtimePreparedLine();
+    const preparedLine = runtime?.line ?? runtimePreparedLine();
     const launchMark = harnessMark(launchedAt);
     const receipt = {
       tag: process.env.TAG ?? '',
@@ -1332,13 +1477,13 @@ try {
         spawnToDebugPortMs: portAnsweredAt ? portAnsweredAt - launchedAt : null,
         runtimePreparedMs: durationMs(
           launchMark,
-          runtime.seenAt ? harnessMark(runtime.seenAt) : null,
+          runtime?.seenAt ? harnessMark(runtime.seenAt) : null,
         ),
         runtimePreparedMsResolutionMs: preparePollMs,
         runtimePreparedAppMs: appDurationMs(preparedLine),
         clockSkewMs: skewMs(
           appMark(preparedLine),
-          runtime.seenAt ? harnessMark(runtime.seenAt) : null,
+          runtime?.seenAt ? harnessMark(runtime.seenAt) : null,
         ),
         chatReadyMs: chatReadyAt ? chatReadyAt - launchedAt : null,
         // Which order produced the two numbers above: the chat first, or only after the runtime.
@@ -1387,11 +1532,44 @@ try {
       say(
         `turn totals: ${receipt.turns.totals.turns} turns, ${receipt.turns.totals.modelCalls} model calls, ${receipt.turns.totals.turnEvents} turn events, ${receipt.turns.totals.steps} of them steps`,
       );
+    /*
+     * The pair the speed work is named for, each with the arithmetic that produced it so the number
+     * can be checked against the receipt rather than believed. Neither is printed when its
+     * denominator is zero: an absence is not a zero, and "0 turns per task" would be read as a
+     * measurement of no work.
+     */
+    if (receipt.turns.totals) {
+      const completedTasks = replyOutcome === 'answered' ? 1 : 0;
+      const totals = receipt.turns.totals;
+      const turnsPerTask = completedTasks ? totals.turns / completedTasks : null;
+      const secondsPerTurn = totals.timed ? totals.seconds / totals.timed : null;
+      receipt.speed = {
+        tasksCompleted: completedTasks,
+        turns: totals.turns,
+        turnsPerTask,
+        turnsTimed: totals.timed,
+        secondsSummed: totals.seconds,
+        secondsPerTurn,
+        replyOutcome,
+      };
+      const turnsWord = totals.turns === 1 ? 'turn' : 'turns';
+      const timedWord = totals.timed === 1 ? 'turn' : 'turns';
+      say(
+        turnsPerTask === null
+          ? `turns per task: no number - ${totals.turns} ${turnsWord} recorded and no task completed (reply outcome ${replyOutcome})`
+          : `turns per task: ${turnsPerTask.toFixed(2)} - ${totals.turns} ${turnsWord} divided by ${completedTasks} completed task`,
+      );
+      say(
+        secondsPerTurn === null
+          ? 'seconds per turn: no number - no turn recorded both a start and a finish'
+          : `seconds per turn: ${secondsPerTurn.toFixed(1)}s - ${totals.seconds.toFixed(1)}s summed across ${totals.timed} ${timedWord} that finished`,
+      );
+    }
     receipt.warm = await warmStart();
     say(`warm start: ${receipt.warm.spawnToDebugPortMs ?? '?'}ms to a window`);
     writeFileSync(path.join(outDir, 'receipt.json'), `${JSON.stringify(receipt, null, 2)}\n`);
     try {
-      writeFileSync(path.join(outDir, 'app-log.txt'), appLogText());
+      writeFileSync(path.join(outDir, 'app-log.txt'), appLogText(appDataRoot));
     } catch {
       // The receipt is the deliverable; the log is the explanation.
     }

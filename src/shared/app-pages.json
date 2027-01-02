@@ -11,6 +11,7 @@
   "/settings/skills": "Settings > Skills",
   "/settings/notifications": "Settings > Notifications",
   "/settings/models": "Settings > Models",
+  "/settings/free-llm": "Settings > Free LLM API",
   "/settings/voice": "Settings > Voice & audio",
   "/settings/memory": "Settings > Memory",
   "/settings/rules": "Settings > Rules",

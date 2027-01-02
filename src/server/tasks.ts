@@ -22,14 +22,17 @@ import {
   resumeTurn,
   clearChatContext,
   chatClearedMessage,
+  isTurnStopped,
   wakeThreadAt,
   withTurnLock,
   type TurnRef,
+  cancelTurn,
 } from './thread.ts';
 import { afterCommit, transaction } from './transaction.ts';
 import { dataRoot } from './config.ts';
 import { createTaskFolders } from './task-workspace.ts';
 import { taskVerdictFor, type TaskVerdict } from '../shared/task-workspace.ts';
+import { closeDeclinedReason } from '../shared/task-close.ts';
 import { cancellationTransaction } from './db.ts';
 import { snapshotAnalytics, type CaptureAnalytics } from './analytics.ts';
 import { createPreferencesStore, deliveryTime, isQuietTime } from './preferences.ts';
@@ -48,6 +51,16 @@ import {
 import { resemblesTaskAcknowledgement } from '../shared/task-ack.ts';
 import { bareConfirmationAnswer } from './owner-instructions.ts';
 import { projectOfKey, taskHandoff } from './task-handoff.ts';
+
+/**
+ * What a task close did.
+ *
+ * The close is attempted inside the turn's own transaction, so its answer has to come back rather
+ * than throw: a refusal that exists only as an error is a decision nobody can find afterwards. The
+ * caller writes the refusal down, which is the difference between a task that was left open and a
+ * task that quietly was not.
+ */
+export type SettleOutcome = { closed: boolean; reason?: string };
 
 const now = z.string().trim().min(1);
 const waits = z.array(
@@ -449,9 +462,25 @@ export function createTasks(options: {
       "UPDATE card_interactions SET status='superseded',updated_at=now() WHERE owner_id=$1 AND session_id=$2 AND status='open' AND turn_id IS DISTINCT FROM $3",
       [ownerId, task.session_id, turnId],
     );
-    await client.query(
-      "UPDATE turns SET status='cancelled',finished_at=now() WHERE session_id=$1 AND owner_id=$2 AND status='waiting' AND id<>$3",
+    /*
+     * Every turn still waiting in this conversation except the one taking over ends here, and each
+     * one is owed the sentence that says so: a turn that is cancelled with no event is a turn the
+     * owner cannot tell from one that broke.
+     *
+     * The candidate list names no status. The guard is the `statuses` predicate inside the UPDATE,
+     * which is the statement that can enforce it: a turn can move between a SELECT and an UPDATE -
+     * stopped, requeued, answered - and a SELECT that decides would then cancel whatever the row
+     * had become.
+     */
+    const superseded = await client.query<{ id: string }>(
+      'SELECT id FROM turns WHERE session_id=$1 AND owner_id=$2 AND id<>$3',
       [task.session_id, ownerId, turnId],
+    );
+    await cancelTurn(
+      client,
+      superseded.rows.map((row) => row.id),
+      'Stopped: a new turn took over this conversation before this one finished.',
+      { statuses: ['waiting'] },
     );
   }
 
@@ -841,7 +870,7 @@ export function createTasks(options: {
               ],
             )
           : await client.query(
-              `UPDATE tasks SET state=$3,result=$4,verified_note=COALESCE($5,verified_note),handoff_brief=COALESCE($6::jsonb,handoff_brief),wake_check=NULL,closed_at=now(),updated_at=now()
+              `UPDATE tasks SET state=$3,result=$4,verified_note=COALESCE($5,verified_note),handoff_brief=COALESCE($6::jsonb,handoff_brief),wake_check=NULL,closed_at=now(),updated_at=now(),closed_by_turn=$7
            WHERE id=$1 AND owner_id=$2 AND state='open' AND applied_revision=revision`,
               [
                 id,
@@ -850,6 +879,7 @@ export function createTasks(options: {
                 request.result,
                 request.verified ?? null,
                 request.handoff ? JSON.stringify(request.handoff) : null,
+                turn.turnId,
               ],
             );
       if (!updated.rowCount)
@@ -1028,7 +1058,33 @@ export function createTasks(options: {
     refresh();
   }
 
-  async function settle(turn: TurnRef, result: string, joined?: PoolClient) {
+  /*
+   * Why a close declined. Read only after the close already matched nothing, inside the same
+   * transaction, so the answer describes the row the close just saw and not a later state.
+   */
+  async function declinedReason(client: PoolClient, turnId: string): Promise<string> {
+    const row = (
+      await client.query<{
+        state: string | null;
+        applied_revision: number | null;
+        revision: number | null;
+        waiting_for: unknown;
+        next_check: Date | null;
+      }>(
+        `SELECT t.state,t.applied_revision,t.revision,t.waiting_for,t.next_check
+         FROM turns u LEFT JOIN tasks t ON t.id=u.task_id AND t.owner_id=u.owner_id
+         WHERE u.id=$1 AND u.owner_id=$2`,
+        [turnId, ownerId],
+      )
+    ).rows[0];
+    return closeDeclinedReason(row);
+  }
+
+  async function settle(
+    turn: TurnRef,
+    result: string,
+    joined?: PoolClient,
+  ): Promise<SettleOutcome> {
     const capture = snapshotAnalytics(options.analytics);
     /*
      * The close runs in the same transaction that writes the turn's success, so the two cannot come
@@ -1036,42 +1092,56 @@ export function createTasks(options: {
      * failed write takes the closed task with it. That is why this takes a client - the caller owns
      * the transaction that decides the turn's fate, and the task's fate is decided with it.
      */
-    const close = async (client: PoolClient) => {
+    const close = async (client: PoolClient): Promise<SettleOutcome> => {
       await lockThread(client);
-      await withTurnLock(
-        turn.turnId,
-        async () => {
-          const settled = await client.query<{ id: string }>(
-            `UPDATE tasks t SET state='done',result=$3,closed_at=now(),updated_at=now()
-             FROM turns u WHERE u.id=$1 AND u.owner_id=$2 AND t.id=u.task_id AND t.owner_id=u.owner_id
-               AND t.state='open' AND t.applied_revision=t.revision AND (t.waiting_for='[]'::jsonb OR t.session_id IS DISTINCT FROM t.id)
-               AND (t.next_check IS NULL OR t.next_check<=now())
-               AND NOT EXISTS (
-                 SELECT 1 FROM turns w WHERE w.owner_id=t.owner_id AND t.farm_run_id IS NOT NULL
-                   AND w.source_id LIKE 'orchestrator:' || t.farm_run_id || ':%'
-                   AND w.status IN ('failed','cancelled')
-               )
-             RETURNING t.id`,
-            [turn.turnId, ownerId, result],
-          );
-          if (settled.rowCount) {
-            const doneId = settled.rows[0]!.id;
-            await folders.record(client, doneId);
-            afterCommit(client, () => {
-              capture?.({ event: 'task_finished', properties: { status: 'done', actor: 'agent' } });
-              options.onTaskDone?.(doneId);
-            });
-          }
-        },
-        client,
-      );
+      try {
+        return await withTurnLock(
+          turn.turnId,
+          async (): Promise<SettleOutcome> => {
+            const settled = await client.query<{ id: string }>(
+              `UPDATE tasks t SET state='done',result=$3,closed_at=now(),updated_at=now(),closed_by_turn=u.id
+               FROM turns u WHERE u.id=$1 AND u.owner_id=$2 AND t.id=u.task_id AND t.owner_id=u.owner_id
+                 AND t.state='open' AND t.applied_revision=t.revision AND (t.waiting_for='[]'::jsonb OR t.session_id IS DISTINCT FROM t.id)
+                 AND (t.next_check IS NULL OR t.next_check<=now())
+                 AND NOT EXISTS (
+                   SELECT 1 FROM turns w WHERE w.owner_id=t.owner_id AND t.farm_run_id IS NOT NULL
+                     AND w.source_id LIKE 'orchestrator:' || t.farm_run_id || ':%'
+                     AND w.status IN ('failed','cancelled')
+                 )
+               RETURNING t.id`,
+              [turn.turnId, ownerId, result],
+            );
+            if (settled.rowCount) {
+              const doneId = settled.rows[0]!.id;
+              await folders.record(client, doneId);
+              afterCommit(client, () => {
+                capture?.({
+                  event: 'task_finished',
+                  properties: { status: 'done', actor: 'agent' },
+                });
+                options.onTaskDone?.(doneId);
+              });
+              return { closed: true };
+            }
+            return { closed: false, reason: await declinedReason(client, turn.turnId) };
+          },
+          client,
+        );
+      } catch (error) {
+        /*
+         * A close attempted from a turn that is no longer running is a refusal, not a fault: the
+         * turn was stopped while this ran, and the task has to stay open. Returning it keeps the
+         * caller's transaction alive so the refusal can be written down; anything else is rethrown
+         * because it is a real failure and must still take the transaction with it.
+         */
+        if (!isTurnStopped(error)) throw error;
+        return { closed: false, reason: 'turn_no_longer_running' };
+      }
     };
-    if (joined) {
-      await close(joined);
-      return;
-    }
-    await transaction(close, pool);
+    if (joined) return close(joined);
+    const outcome = await transaction(close, pool);
     refresh();
+    return outcome;
   }
 
   async function context(turn: TurnRef) {
@@ -1173,6 +1243,8 @@ export function createTasks(options: {
       ALTER TABLE turns ADD COLUMN IF NOT EXISTS task_id uuid REFERENCES tasks(id);
       CREATE INDEX IF NOT EXISTS turns_task ON turns(task_id) WHERE task_id IS NOT NULL;
       CREATE INDEX IF NOT EXISTS turns_task_message ON turns(message_id) WHERE task_id IS NOT NULL;
+      ALTER TABLE tasks ADD COLUMN IF NOT EXISTS closed_by_turn uuid;
+      CREATE INDEX IF NOT EXISTS tasks_closed_by_turn ON tasks(owner_id,closed_by_turn) WHERE closed_by_turn IS NOT NULL;
       CREATE INDEX IF NOT EXISTS tasks_message ON tasks(owner_id,message_id);
     `);
   }
@@ -1244,19 +1316,20 @@ export function createTasks(options: {
       if (!task) throw failure('Task not found.', 404);
       const events = (
         await pool.query<TaskDetail['events'][number]>(
-          `SELECT e.id,e.type,e.summary,e.app,e.run_id AS "runId",e.parent_run_id AS "parentRunId",e.created_at AS "createdAt"
+          `SELECT e.id,e.type,e.summary,e.app,e.run_id AS "runId",e.parent_run_id AS "parentRunId",e.detail,e.outcome,e.created_at AS "createdAt"
          FROM turn_events e JOIN turns u ON u.id=e.turn_id
-         WHERE u.task_id=$1 AND u.owner_id=$2 AND e.type IN ('step','tool_complete','tool_failed')
+         WHERE u.task_id=$1 AND u.owner_id=$2
+           AND e.type IN ('step','tool_complete','tool_failed','parts_plan','part_status')
            AND NOT (e.type='tool_complete' AND e.summary='apps')
          UNION ALL
-         SELECT a.id,'action',a.action,a.target,NULL,NULL,a.created_at
+         SELECT a.id,'action',a.action,a.target,NULL,NULL,NULL,NULL,a.created_at
          FROM app_actions a JOIN turns u ON u.id=a.turn_id
          WHERE u.task_id=$1 AND u.owner_id=$2 AND a.owner_id=$2
          UNION ALL
-         SELECT m.id,'message',m.text,NULL,NULL,NULL,m.created_at
+         SELECT m.id,'message',m.text,NULL,NULL,NULL,NULL,NULL,m.created_at
          FROM messages m JOIN turns u ON u.id=m.turn_id
          WHERE u.task_id=$1 AND u.owner_id=$2 AND m.owner_id=$2 AND m.role='assistant' AND m.text<>'' AND m.hidden_at IS NULL
-         ORDER BY 7,1`,
+         ORDER BY 9,1`,
           [id, ownerId],
         )
       ).rows.map((event) => {
@@ -1264,7 +1337,12 @@ export function createTasks(options: {
           const { label, target } = recordedAction(event.summary, event.app);
           return { ...event, type: 'tool_complete', summary: label, app: target ?? null };
         }
-        return event.type === 'message' || event.type === 'step'
+        // A part's own summary is its title, already written for the owner; only tool events are
+        // rewritten into the tool's title here.
+        return event.type === 'message' ||
+          event.type === 'step' ||
+          event.type === 'parts_plan' ||
+          event.type === 'part_status'
           ? event
           : { ...event, summary: toolTitle(event.summary) };
       });

@@ -1,7 +1,11 @@
 import { isEnterKey } from '../shared/browser-keys.ts';
+import { commitsBrowserStep } from '../shared/browser-commits.ts';
+import { mcpNamespaceNames, mcpPart } from '../shared/mcp-names.ts';
 import type { ApprovalPort } from '../shared/autonomy.ts';
+import type { ClaimBlock, ClaimSnapshot } from '../shared/browser-claims.ts';
 import { askBeforeDesktopAct, type DesktopAsk } from './desktop-gate.ts';
 import { toolClassifications, type ToolClassification } from '../shared/tool-classification.ts';
+import { maxPlanParts } from '../shared/parts-plan.ts';
 import {
   Kind,
   Type,
@@ -510,6 +514,8 @@ const toolDetails: Record<string, string> = {
     'Read current observations from one registered read-only source. Put the request in input. Use exactly one input shape: {sourceId}, {sourceId,ids}, {sourceId,query}, or {sourceId,tool,args?}. For a source with tools, pass query to find its read tools, then tool and args from that result. For other sources, pass record ids, or omit them for a bounded recent page; the server saves page progress and nextCursor shows that more records remain. This tool cannot change connected data.',
   delegate:
     "Run one part of the request as a faster subagent with its own browser tab, Mute's tools and the shared workspace, and get its final answer back. For 2+ independent sites, venues or options, call delegate in parallel in one step instead of browsing sequentially. The instruction must stand alone (the subagent does not see this conversation). Each subagent writes new files in its own workspace directory and cannot delegate, message the owner, connect apps, sign in or pay; handle questions and blockers yourself.",
+  parts:
+    "Run one task as independent parts at the same time, each in its own session with its own browser, then one merge agent that delivers the single result. Split only where the parts do not need each other: two or three sites, options or checks done side by side. Every part is given the whole task and its facts, so no part starts blind. A part that must wait for another names it in needs, and reads its result. Every part's own answer goes to the merge agent, including a part that failed, so the one answer can say what is missing. Splitting steps that must happen in order is slower, not faster.",
   ask_user:
     'Ask one necessary question, ending with a question mark, and pause. Supply choices whenever likely answers exist, normally two to four (up to six when the user is choosing across several options or combinations), even for open details such as dates, budgets or counts: offer the likely values, for example "This weekend" or "Under €150 a night". When options can be combined (for example multiple targets, channels, or filters), set multiple: true and include a combined option like "Both" or "All of them" when helpful. Each label is one short line that names the option with the detail that tells it apart; add one such as "Decide for me" when you can pick a sensible default. The owner can write another answer. Put assumptions and any answer to earlier messages first, as their own paragraph, and end with the question alone. Never use choices for action approvals or secrets.',
   react_to_message:
@@ -671,6 +677,28 @@ export const toolDefinitions = {
     Type.Object({
       title: Type.String({ minLength: 1 }),
       instruction: Type.String({ minLength: 1 }),
+    }),
+    true,
+  ),
+  parts: defineTool(
+    toolClassifications.parts,
+    'parts',
+    'Run one task as independent parts at the same time, each in its own session and browser, then one merge agent that delivers the single result. Use it for two or three sites, options or checks that do not need each other; a part that must wait for another names it in needs. Every part is given the whole task.',
+    Type.Object({
+      request: Type.String({ minLength: 1 }),
+      parts: Type.Array(
+        Type.Object({
+          id: Type.String({ minLength: 1, maxLength: 24 }),
+          title: Type.String({ minLength: 1 }),
+          instruction: Type.String({ minLength: 1 }),
+          needs: Type.Optional(Type.Array(Type.String({ minLength: 1 }), { maxItems: 3 })),
+        }),
+        { minItems: 2, maxItems: maxPlanParts },
+      ),
+      merge: Type.Object({
+        title: Type.String({ minLength: 1 }),
+        instruction: Type.String({ minLength: 1 }),
+      }),
     }),
     true,
   ),
@@ -983,7 +1011,7 @@ export const toolDefinitions = {
   task: defineTool(
     toolClassifications.task,
     'task',
-    'Start or control saved background work: research, comparisons, recommendations, multi-source web/browser/app work, deliverables, outside waits, tracked work. Start it on your first step instead of preliminary searches; keep only direct answers and status in chat. Actions: start, update, finish, list, reply, stop, cost (what each worker spent: turns, time, tokens by kind, cost).',
+    'Start or control saved background work: research, comparisons, recommendations, web/browser/app work, deliverables, outside waits, tracked work. Start it on your first step, not preliminary searches; keep only answers and status in chat. Actions: start, update, finish, list, reply, stop, cost (what each worker spent: turns, time, tokens by kind, cost, calls with no price).',
     Type.Union([
       Type.Object({ action: Type.Literal('list') }, { additionalProperties: false }),
       Type.Object(
@@ -1455,30 +1483,49 @@ const inputRoles = new Set([
   'option',
 ]);
 
-const commits = (step: BrowserAction) =>
-  ['click', 'press', 'drag', 'accept_dialog', 'evaluate', 'select', 'check', 'uncheck'].includes(
-    step.action,
-  ) ||
-  (step.action === 'type' && /[\r\n]/.test(step.text ?? ''));
-
-const mcpPart = (value: string) =>
-  value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '') || 'app';
+/* The one list of committing steps, shared with the risk floor so both layers agree. */
+/* Every block of text the page drew, with the rectangle the page drew it in. Runs inside the page,
+   so the coordinates are the page's own, and the same reading is what a pin is placed from. */
+const claimBlocksScript = `(() => {
+  const out = [];
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walk.nextNode())) {
+    const text = (node.textContent || '').replace(/\\s+/g, ' ').trim();
+    if (text.length < 2) continue;
+    const parent = node.parentElement;
+    if (!parent) continue;
+    const style = getComputedStyle(parent);
+    if (style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const box = range.getBoundingClientRect();
+    if (!box.width || !box.height) continue;
+    out.push({
+      text: text.slice(0, 400),
+      x: Math.round(box.left + window.scrollX),
+      y: Math.round(box.top + window.scrollY),
+      w: Math.round(box.width),
+      h: Math.round(box.height),
+    });
+    if (out.length >= 4000) break;
+  }
+  return JSON.stringify({
+    blocks: out,
+    pageWidth: Math.round(Math.max(document.documentElement.scrollWidth, window.innerWidth)),
+    pageHeight: Math.round(Math.max(document.documentElement.scrollHeight, window.innerHeight)),
+    scrollX: Math.round(window.scrollX),
+    scrollY: Math.round(window.scrollY),
+  });
+})()`;
+const commits = (step: BrowserAction) => commitsBrowserStep(step);
 
 const mcpGuide = (namespace: string, instructions?: string) =>
   untrustedBlock(`${namespace} MCP server guide`, instructions || 'This server supplied no guide.');
 
 export function mcpNamespaces(servers: NonNullable<RuntimeContext['mcpServers']>) {
-  const taken = new Set<string>();
-  return servers.map((server) => {
-    const base = mcpPart(server.service).slice(0, 20);
-    let namespace = base;
-    for (let count = 2; taken.has(namespace); count++) namespace = `${base}_${count}`;
-    taken.add(namespace);
-    return { server, namespace };
-  });
+  const names = mcpNamespaceNames(servers.map((server) => server.service));
+  return servers.map((server, index) => ({ server, namespace: names[index]! }));
 }
 
 export const alwaysTaskTools = ['ask_user', 'send_message', 'share_file', 'task'];
@@ -1557,6 +1604,7 @@ export function muteTools(
   flights?: FlightSearch,
   siteReads?: SiteReads,
   approvals?: ApprovalPort,
+  browserClaims?: { record(snapshot: ClaimSnapshot): Promise<number> },
 ): MuteTool[] {
   const { context, computer, pause, confirm } = turn;
   const found = new Map<
@@ -1689,11 +1737,61 @@ export function muteTools(
   let typed: string[] = [];
   let pressing = false;
   const differ = createPageDiffer();
+  /* What the page said and where it said it, taken in the page's own coordinates while the page is
+     in front of us. The record is written from this and nothing else: a claim with no block here
+     gets no pin, because a pin at the wrong row is worse than no pin. */
+  const recordPageBlocks = (page: BrowserObservation) => {
+    if (!browserClaims) return;
+    void (async () => {
+      try {
+        const read = await computer.act(
+          browserId,
+          { action: 'evaluate', script: claimBlocksScript } as BrowserAction,
+          AbortSignal.timeout(5000),
+        );
+        const parsed = JSON.parse(
+          String((read as { text?: string }).text ?? '').replace(/^URL: [^\n]*\n/, ''),
+        );
+        if (!parsed || !Array.isArray(parsed.blocks) || parsed.blocks.length === 0) return;
+        /* The page cannot name its own tab, so the tab comes from the browser: the one whose address
+           is the page we just read, and only failing that the one on screen. A record filed under
+           the wrong tab is worse than no record, and a record with no tab is one nothing can ask
+           for, so it is not written at all. */
+        const tabs = await computer.tabs(browserId).catch(() => []);
+        const tabId =
+          tabs.find((tab) => tab.url === page.url)?.tabId ??
+          tabs.find((tab) => tab.active)?.tabId ??
+          '';
+        if (!tabId) return;
+        await browserClaims.record({
+          browserId,
+          tabId,
+          url: page.url,
+          pageWidth: Number(parsed.pageWidth ?? 0),
+          pageHeight: Number(parsed.pageHeight ?? 0),
+          scrollX: Number(parsed.scrollX ?? 0),
+          scrollY: Number(parsed.scrollY ?? 0),
+          takenAt: new Date().toISOString(),
+          blocks: parsed.blocks
+            .filter(
+              (block: unknown): block is ClaimBlock =>
+                Boolean(block) &&
+                typeof (block as ClaimBlock).text === 'string' &&
+                (block as ClaimBlock).text.trim() !== '',
+            )
+            .slice(0, 4000),
+        });
+      } catch {
+        /* A page that will not be read leaves no record, and no record means no pins. */
+      }
+    })();
+  };
   const recordObservation = (
     step: { action: string; text?: string; key?: string },
     page: BrowserObservation,
     choice?: string,
   ) => {
+    if (step.action === 'snapshot') recordPageBlocks(page);
     turn.visited(browserId, page.url);
     const key = pageKey(page.url);
     const same = typedPage === key || !typedPage;
@@ -2136,6 +2234,23 @@ export function muteTools(
     }),
     ...(turn.delegate
       ? [bind(toolDefinitions.delegate, (p) => turn.delegate!(p.title, p.instruction))]
+      : []),
+    ...(turn.parts
+      ? [
+          bind(toolDefinitions.parts, (p) =>
+            turn.parts!({
+              request: p.request,
+              facts: [],
+              parts: p.parts.map((part) => ({
+                id: part.id,
+                title: part.title,
+                instruction: part.instruction,
+                needs: part.needs ?? [],
+              })),
+              merge: p.merge,
+            }),
+          ),
+        ]
       : []),
     bind(toolDefinitions.ask_user, async (p) => {
       let text = p.question.trim();

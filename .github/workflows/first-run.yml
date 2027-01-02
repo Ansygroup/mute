@@ -152,7 +152,9 @@ jobs:
         with:
           name: first-run-evidence
           path: first-run-evidence/
-          if-no-files-found: warn
+          # `error`, not `warn`: this step runs only when the sanitize step above succeeded, and
+          # that step fails when there is no evidence to clear.
+          if-no-files-found: error
           retention-days: 14
       # The container-per-task promise - one task cannot see another - has seven cases in
       # tests/container-per-task-docker.test.ts, and they skip unless MUTE_DOCKER_TESTS=1. No job set
@@ -326,7 +328,7 @@ jobs:
         with:
           name: first-run-chat-evidence
           path: first-run-chat-evidence/
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 14
       - name: Stop and remove
         if: always()

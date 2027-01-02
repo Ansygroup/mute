@@ -12,9 +12,11 @@ import {
   type SubmitUserMessageResult,
   type TurnRef,
   type TurnSource,
+  cancelTurn,
 } from './thread.ts';
 import { appConfirmation } from '../ports/agent.ts';
 import { isResolutionOutcome, type ResolutionOutcome } from '../shared/approval-resolution.ts';
+import { renewalQuery } from './approval-renewal.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
 import { localTimestamp } from '../shared/date-locale.ts';
 import { lockKey, locksTable } from './locks.ts';
@@ -549,15 +551,7 @@ export async function createApprovals(
           );
         if (
           renewal &&
-          (
-            await client.query(
-              `SELECT 1 FROM approvals a JOIN approvals original ON original.id=$1 AND original.owner_id=a.owner_id AND original.thread_id=a.thread_id
-               WHERE a.owner_id=$2 AND a.source_message_id=original.source_message_id AND a.action=original.action AND a.args=original.args
-                 AND a.status NOT IN ('completed','expired')
-                 AND NOT (a.status='resolved' AND a.resolved_outcome='did_not_run') LIMIT 1`,
-              [renewal.id, ownerId],
-            )
-          ).rowCount
+          (await client.query(renewalQuery({ originalId: renewal.id, ownerId }))).rowCount
         )
           throw conflict('This exact action already has a pending or uncertain outcome.');
       }
@@ -1055,6 +1049,32 @@ export async function createApprovals(
       approved ? 'confirmed' : 'declined',
       turnId,
     ]);
+    /*
+     * The turn that parked on this card is over the moment the answer arrives, either way. The turn
+     * above carries what happens next, in the same session: a yes continues the work there, a no
+     * ends it there. Nothing resumes the parked turn, and a turn left at `waiting` has no lease to
+     * expire - `finishTurn` clears `lease_expires_at` when it parks one - so it would sit in
+     * `turns.status` and in the analytics outcome for ever. That is the ending this project keeps
+     * finding: work that stops in silence instead of in a sentence.
+     *
+     * The guard is the whole safety: only a turn still at `waiting` is touched, so a turn that has
+     * moved on is not disturbed. Cancelling it does not settle the task it belongs to - `settleTask`
+     * has exactly one caller, on the succeeded path (thread.ts:4431) - so a task whose turn parked
+     * and was answered keeps its own state and carries on in the answer turn.
+     */
+    /*
+     * The reason predicate is not decoration. The id is the card's own turn, but a turn can be
+     * waiting on something else by the time the card is answered - held for the model, parked on a
+     * batch gate - and cancelling on `waiting` alone ends a turn that was still going to run. I
+     * argued the predicate away for one commit and the approval tests named it 32 times.
+     */
+    if (approval.turn_id)
+      await cancelTurn(
+        client,
+        [approval.turn_id],
+        'Stopped: you answered the approval, and the turn waiting on it ended here.',
+        { statuses: ['waiting'], waitingReason: 'approval', clearWaitingReason: true },
+      );
     afterCommit(client, () =>
       changed(approved ? 'approved' : 'declined', approval.action, approval.turn_source),
     );
@@ -1300,10 +1320,9 @@ export async function createApprovals(
         [task.id, ownerId, messageId],
       );
     }
-    await client.query(
-      "UPDATE turns SET status='cancelled',finished_at=now() WHERE owner_id=$1 AND id=ANY($2::uuid[]) AND status IN ('running','waiting')",
-      [ownerId, turnIds],
-    );
+    await cancelTurn(client, turnIds, 'Stopped: the schedule changed under this turn.', {
+      statuses: ['running', 'waiting'],
+    });
     afterCommit(client, () => {
       abortTurns(turnIds);
       for (const row of pending) changed('expired', row.action, row.source);
@@ -1340,9 +1359,16 @@ export async function createApprovals(
        RETURNING a.action,u.source`,
       [ownerId, sessionId, turnId],
     );
-    await client.query(
-      "UPDATE turns SET status='cancelled',finished_at=now() WHERE owner_id=$1 AND session_id=$2 AND id<>$3 AND status='waiting'",
+    /* Candidates only: the `statuses` predicate in the UPDATE is the guard, as in the task takeover. */
+    const waiting = await client.query<{ id: string }>(
+      'SELECT id FROM turns WHERE owner_id=$1 AND session_id=$2 AND id<>$3',
       [ownerId, sessionId, turnId],
+    );
+    await cancelTurn(
+      client,
+      waiting.rows.map((row) => row.id),
+      'Stopped: a newer question in this conversation replaced this turn.',
+      { statuses: ['waiting'] },
     );
     afterCommit(client, () => {
       for (const row of expired.rows) changed('expired', row.action, row.source);
@@ -1364,6 +1390,28 @@ export async function createApprovals(
  * card that says in words what Mute wants to do and until when. Nothing runs on it until the owner
  * answers.
  */
+/*
+ * Where a card belongs, when the turn that raised it has a thread of its own: that thread, bound to
+ * that turn, so the owner's answer re-enters the turn that asked and the work resumes where it
+ * stopped instead of landing somewhere it cannot be resumed from. A turn with no thread of its own
+ * returns undefined, and the caller keeps its own fallback - a card somewhere beats no card.
+ */
+export async function cardPlacement(
+  pool: import('pg').Pool,
+  ownerId: string,
+  turnId: string | null | undefined,
+): Promise<{ threadId: string; turnId: string } | undefined> {
+  if (!turnId) return undefined;
+  const found = await pool.query<{ thread_id: string }>(
+    `SELECT t.thread_id FROM turns t
+       JOIN threads h ON h.id=t.thread_id AND h.owner_id=t.owner_id
+      WHERE t.id=$1 AND t.owner_id=$2 AND h.archived_at IS NULL`,
+    [turnId, ownerId],
+  );
+  const threadId = found.rows[0]?.thread_id;
+  return threadId ? { threadId, turnId } : undefined;
+}
+
 export async function raiseToolApproval(options: {
   pool: import('pg').Pool;
   ownerId: string;

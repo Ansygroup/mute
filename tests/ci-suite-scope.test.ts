@@ -46,6 +46,7 @@ test('a change to a script runs every test that imports it', () => {
   const verdict = suiteScope(['scripts/pr-evidence.ts'], process.cwd(), graph);
   assert.equal(verdict.shard, 'files');
   assert.deepEqual(verdict.selected, [
+    'tests/gate-adversarial.test.ts',
     'tests/pr-evidence-body.test.ts',
     'tests/pr-evidence.test.ts',
   ]);

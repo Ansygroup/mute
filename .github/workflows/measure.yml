@@ -26,6 +26,9 @@ on:
 
 permissions:
   contents: write
+  # For scripts/nightly-red.ts: a row that did not land leaves an issue behind, because the
+  # warning it used to leave was inside a green run that nobody opened.
+  issues: write
 
 # One measurement records at a time. Two runs that finish close together both
 # append a row to docs/measure.md, and the second one's rebase conflicts on that
@@ -151,25 +154,48 @@ jobs:
           # Commit and push through the helper: a plain `git push` here failed the whole
           # run with `error: failed to push some refs` whenever another run moved main
           # while this one was measuring (3f6d77fe). The helper rebases and retries.
-          if ! node --experimental-transform-types scripts/commit-and-push.ts \
+          #
+          # A push the ruleset refuses used to end in a `::warning::` inside a green run, and a
+          # week of that reads exactly like a week with nothing to report: the last row landed
+          # on 2026-12-24 and every nightly after it was green. The row is the point of this
+          # job, so a row that did not land fails the step, and the step at the end of this job
+          # turns the red into an issue that outlives the run.
+          if ! out=$(node --experimental-transform-types scripts/commit-and-push.ts \
             --message "docs: record the measured numbers on $when" \
-            docs/measure.md; then
-            printf '%s\n' "docs/measure.md was not updated: the push failed after the retries. The numbers are in the measure artifact." > measure/record-skipped.txt
-            echo "::warning::the numbers are in the measure artifact but were not recorded in docs/measure.md"
+            docs/measure.md 2>&1); then
+            # The annotation names the row and the commit it was measured on, because "not
+            # recorded" alone leaves the next reader unable to tell which row went missing or
+            # whether the reason was a rule, a race or a broken helper.
+            tried=$(for mode in production development; do [ -f "measure/numbers-$mode.json" ] && printf '%s ' "$mode"; done)
+            reason=$(printf '%s' "$out" | tr '\n' ' ' | tr -s ' ')
+            printf '%s\n' "docs/measure.md was not updated for the row of $when on ${GITHUB_SHA:0:8} (${tried% }). The numbers are in the measure artifact." "$out" > measure/record-skipped.txt
+            echo "::error::the row for $when on ${GITHUB_SHA:0:8} (${tried% }) was measured and not recorded in docs/measure.md: $reason"
+            exit 1
           fi
+          printf '%s\n' "$out"
       - name: Say out loud when a ceiling was passed
-        # The run stays green: this workflow reports numbers, it does not judge the product, and a
-        # measurement that went red would stop being taken. But a row that passed a ceiling and
-        # said nothing is a row nobody reads, so it becomes an annotation on the run.
+        # This step used to say "peak_within passed its ceiling in this measurement" and nothing
+        # else. The value and the ceiling it was compared against were both in the file it read,
+        # and the reader of the run page got neither: the artifact that holds them needs a token
+        # and the run page does not, so the person who would act on a regression could not tell
+        # whether it was over by 2% or by 80%. The numbers are printed now, with their unit and
+        # how far over they are, in scripts/measure-annotations.mjs.
+        #
+        # The run goes red, deliberately. The old rule was that a measurement which went red
+        # would stop being taken, and that was true while a red carried no information. It
+        # carries one now: the annotation names the value, the ceiling, the unit and the overage.
+        # And this workflow is not part of `check`, so a red here cannot block a merge, cannot
+        # make main read as broken and cannot be confused with a code failure; the only thing
+        # that changes is that the night a ceiling is passed is the night somebody looks. The
+        # nightly-red step at the end of this job opens the issue on that red and the next night
+        # inside the ceiling closes it.
         if: always()
         run: |
-          [ -f measure/numbers.json ] || exit 0
-          jq -r '.baseline | to_entries[]
-            | select(.key | endswith("_within"))
-            | select(.value == false or (.value | type) == "string")
-            | if .value == false
-              then "::warning::\(.key) passed its ceiling in this measurement"
-              else "::warning::\(.key) was not measured (\(.value)); it did not pass" end' measure/numbers.json
+          # numbers-*.json and not numbers.json: run.sh copies the production file to numbers.json
+          # as well, and reading both would print the production checks twice.
+          files=$(ls measure/numbers-*.json 2>/dev/null || true)
+          [ -n "$files" ] || exit 0
+          node scripts/measure-annotations.mjs $files
       - name: Say out loud when a ceiling has stopped protecting
         # A ceiling far above every recent measurement is a gate that cannot fail. This reads the
         # table and names the ceiling, the rows and a suggested re-derivation; it changes nothing.
@@ -184,3 +210,20 @@ jobs:
           name: measure
           path: measure/
           if-no-files-found: warn
+
+      # A run summary is read by whoever opens the run, and at 04:17 nobody does. An issue
+      # outlives the run and the agent that would have read it, so a night with no row is still
+      # there when someone looks, and the next night that records one closes it. Same script and
+      # same reason as live-turn.yml: a nightly that goes quiet is worse than no nightly at all.
+      - name: Make a red nightly outlive this run
+        if: always() && github.event_name == 'schedule'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: >
+          node --experimental-transform-types scripts/nightly-red.ts
+          --workflow "${{ github.workflow }}"
+          --job "${{ github.job }}"
+          --status "${{ job.status }}"
+          --sha "${{ github.sha }}"
+          --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

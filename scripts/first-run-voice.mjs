@@ -21,6 +21,12 @@
 //   and the cached result must not be read as offline.
 // - "The signed installer behaves the same" needs this script run against the signed release
 //   artifact. A green on the unsigned build is not evidence about it.
+//
+// Three faults end this walk and all three are intermittent - the workspace image failing to
+// install, the main process blocking long enough that a press does not land, and the free tier not
+// connecting - so each is named separately, with its own sentence and its own exit code (see
+// scripts/lib/first-run-outcome.mjs), and the walk is attempted twice inside one budget. A stage
+// that fails once and passes once is a flake, which is reported as a flake and is not a green.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { spawn } from 'node:child_process';
@@ -32,10 +38,37 @@ import { fileURLToPath } from 'node:url';
 import { appRecord } from './lib/app-logs.mjs';
 import { openBrowser } from './lib/browser-driver.mjs';
 import { keylessProblem, keylessSummary } from './lib/first-run-keyless.mjs';
+import {
+  classifySafely,
+  FIRST_RUN_EXIT,
+  flakeSentence,
+  withRetry,
+} from './lib/first-run-outcome.mjs';
 import { run } from '../desktop/scripts/release-tools.mjs';
+import { gapSplitSentence, splitGaps } from './lib/gap-split.mjs';
 
 const phase = process.argv[2];
-assert.ok(['fresh', 'cached', 'open'].includes(phase), 'Use fresh, cached or open.');
+/* Every phase this script runs, in one list. A phase named in the body and missing here is a walk
+   that dies before it starts: run 381 on 0.10.31 passed the fresh phase and then failed on
+   `Use fresh, cached or open.` because `stall` had a body and no entry in this list. The check
+   below makes that mismatch fail at import on every platform instead of at the end of a Windows
+   run. */
+const PHASES = ['fresh', 'cached', 'stall', 'open'];
+assert.ok(PHASES.includes(phase), `Use ${PHASES.join(', ')}.`);
+const namedInBody = [
+  ...new Set(
+    [
+      ...(await readFile(fileURLToPath(import.meta.url), 'utf8')).matchAll(
+        /phase === '([a-z-]+)'/g,
+      ),
+    ].map((match) => match[1]),
+  ),
+];
+assert.deepEqual(
+  namedInBody.filter((name) => !PHASES.includes(name)),
+  [],
+  'A phase named in the body is missing from PHASES.',
+);
 const mac = process.platform === 'darwin';
 const linux = process.platform === 'linux';
 // One description of the first run for every platform: the Linux pipeline runs this same walk rather
@@ -139,15 +172,31 @@ async function waitFor(message, ms, check) {
 // of it aborts the install - the app's own startup log records `reason=second-instance-quit` - and
 // leaves a profile the next phase inherits and fails in. So the teardown waits for the app's own
 // record to say the install settled before it asks, and says so when it did not settle in time.
-const runtimeSettling = (record) =>
-  record.includes('Preparing local runtime.') && !/Local runtime (prepared|failed)\./.test(record);
+//
+// Only the record's two facts count. `Local runtime prepared.` or `Local runtime failed.` is a
+// settle; `Preparing local runtime.` with neither of those after it is not. And a record that says
+// neither is not a settle either: it is an app that has not begun. The old shape read "not
+// preparing" as "done", so on 25 December a run that had waited 4.0 s quit an app that had not
+// started preparing yet, and the app then took 132.9 s to exit while the check's own 35 s timer,
+// starved, did not fire until 106.3 s. An absence of evidence was read as evidence of absence.
+const runtimeState = (record) => {
+  if (/Local runtime (prepared|failed)\./.test(record)) return 'settled';
+  if (record.includes('Preparing local runtime.')) return 'preparing';
+  return 'unseen';
+};
 
-async function waitForRuntimeToSettle(limitMs = 300_000) {
+async function waitForRuntimeToSettle(limitMs = 300_000, unseenMs = 60_000) {
   const until = Date.now() + limitMs;
+  const startedAt = Date.now();
   while (Date.now() < until) {
     if (app?.exitCode !== null || app?.signalCode !== null) return 'gone';
     const record = await readFile(join(profile, 'logs', 'startup.log'), 'utf8').catch(() => '');
-    if (!runtimeSettling(record)) return 'settled';
+    const state = runtimeState(record);
+    if (state === 'settled') return 'settled';
+    // Seeing neither line is the one case that cannot wait forever: a phase whose runtime was
+    // already prepared by an earlier phase may write neither, so after a minute of seeing nothing,
+    // say what was seen and go on rather than spending five minutes on it.
+    if (state === 'unseen' && Date.now() - startedAt > unseenMs) return 'never-saw-it';
     await delay(2_000);
   }
   return 'timed out';
@@ -226,6 +275,10 @@ async function quit() {
     console.log(
       'Teardown: the runtime install did not settle in 5 minutes; asking the app to quit anyway.',
     );
+  if (settled === 'never-saw-it')
+    console.log(
+      'Teardown: the app wrote neither "Preparing local runtime." nor "Local runtime prepared." in 60 s, so there is nothing to wait on; asking it to quit.',
+    );
   // An app that exited during the settle wait has already done what this function asks for. The old
   // shape went on to spawn --quit and wait on an exit event that had already fired, so a healthy app
   // that quit on its own was reported as one that would not quit.
@@ -267,10 +320,30 @@ async function quit() {
       `MUTE_DESKTOP_USER_DATA=${testEnvironment.MUTE_DESKTOP_USER_DATA ?? 'unset'} ` +
       `| ${quitPid()} argv=${JSON.stringify(quitArgs)} same profile, same environment`,
   );
-  const stopped = await Promise.race([
-    closed.then(() => true),
-    delay(35_000, false, { ref: false }),
-  ]);
+  /*
+   * Progress, not wall clock. A flat 35 seconds measured the machine rather than the app: on 25
+   * December this timer fired 106.3 seconds after the handoff because the runner was busy importing
+   * a runtime, and the app then exited at 132.9 seconds, well after the check had called it a
+   * failure. So the clock resets on evidence that the app is still doing something - a line it had
+   * not written before - and it fails only after 35 seconds in which the record did not move.
+   */
+  let stopped = false;
+  void closed.then(() => {
+    stopped = true;
+  });
+  const quietBudgetMs = 35_000;
+  let quietMs = 0;
+  let lastRecord = null;
+  while (!stopped && quietMs < quietBudgetMs) {
+    await delay(1_000);
+    const record = await readFile(join(profile, 'logs', 'startup.log'), 'utf8').catch(() => '');
+    if (record !== lastRecord) {
+      lastRecord = record;
+      quietMs = 0;
+    } else {
+      quietMs += 1_000;
+    }
+  }
   const waited = ((Date.now() - askedAt) / 1000).toFixed(1);
   if (!stopped) {
     const alive = (() => {
@@ -282,7 +355,8 @@ async function quit() {
       }
     })();
     console.log(
-      `Teardown: the app did not exit within ${waited} s of the handoff. app pid=${app.pid} ` +
+      `Teardown: the app did not exit within ${waited} s of the handoff, and its own record had ` +
+        `not moved for ${(quietMs / 1000).toFixed(0)} s of that. app pid=${app.pid} ` +
         `alive=${alive} profile=${profile} ${quitPid()} ${requestEnded}` +
         (requestStderr ? ` quit stderr=${requestStderr}` : '') +
         ` ${appRecord({ stderr: terminal, root: profile })}`,
@@ -297,6 +371,172 @@ async function quit() {
     `Teardown: the app exited ${waited} s after the handoff; ${quitPid()} ${requestEnded}.`,
   );
 }
+
+/*
+ * What the main-thread profile did, read from the app's own record rather than assumed.
+ *
+ * The first profile run wrote `Main thread profile started.` and nothing else: the reducer only ran
+ * when the app exited on its own, and the harness quits with `--quit` after a failure, so the run
+ * that most needed a profile left a line that reads as though one was taken. A run that asked for a
+ * profile and did not get one is now its own fact in the outcome, and it is said out loud.
+ */
+async function profileState() {
+  const requested = process.env.MUTE_MAIN_PROFILE === '1';
+  const record = await readFile(join(profile, 'logs', 'startup.log'), 'utf8').catch(() => '');
+  const started = /Main thread profile started\./.test(record);
+  /*
+   * `over Ns.` is the ranked profile. The two other profile lines say the opposite of a profile,
+   * and one of them starts `Main thread profile:` - a looser pattern reads a failure to stop the
+   * profiler as a profile that was taken, which is how a report ends up claiming the one thing it
+   * was added to prove.
+   */
+  const written = /Main thread profile over \d+s\./.test(record);
+  const state = !requested
+    ? 'not requested'
+    : written
+      ? 'present'
+      : /Main thread profile: the profiler could not be stopped/.test(record)
+        ? 'missing: the profiler could not be stopped'
+        : /Main thread profile did not start/.test(record)
+          ? 'missing: the profiler did not start'
+          : 'missing: it started and nothing was written';
+  return { requested, started, written, state };
+}
+
+/** The suffix the OUTCOME line carries, so a missing profile cannot read as a quiet success. */
+async function profileNote() {
+  const state = await profileState();
+  if (state.state === 'not requested') return { state, note: '' };
+  if (state.state === 'present') return { state, note: ' [profile present]' };
+  return {
+    state,
+    note: ` [profile MISSING (${state.state}): MUTE_MAIN_PROFILE=1 was set, so this run cannot name the block]`,
+  };
+}
+
+/*
+ * What the watcher's gaps were made of: the loop running, or the loop never being given its timer.
+ *
+ * `watchEventLoop` can only see that its 1 s timer fired late, and that happens both when the thread is
+ * busy and when the process is not scheduled - on 2027-01-01 a 6.8 s line covered a window in which the
+ * profile showed the main thread 100% idle. So a reported total is an upper bound until the profile is
+ * put against it, which is what this does, per launch, using each launch's own profile window.
+ */
+async function blockSplits() {
+  const record = await readFile(join(profile, 'logs', 'startup.log'), 'utf8').catch(() => '');
+  const segments = record.split('Main thread profile started. This launch writes ').slice(1);
+  const splits = [];
+  for (const segment of segments) {
+    const end = segment.indexOf('.cpuprofile');
+    if (end < 0) continue;
+    const name = segment.slice(0, end + '.cpuprofile'.length);
+    const window = /Main thread profile over \d+s from (\S+)\./.exec(segment);
+    if (!window) continue;
+    const gaps = [
+      ...segment.matchAll(
+        // The line names what was measured and then what it means: the opening clause is the
+        // timer's lateness, and `shape` says whether the wall moved alone. Only the window is read
+        // here, because the split is what decides the rest.
+        /timer arrived [\d.]+s late\. phase=\S+ stage=\S+ runtime=\S+\. from=(\S+) to=(\S+)\./g,
+      ),
+    ].map((match) => ({ from: match[1], to: match[2] }));
+    if (!gaps.length) continue;
+    const raw = await readFile(join(profile, 'logs', name), 'utf8').catch(() => null);
+    if (!raw) continue;
+    let parsed = null;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      continue;
+    }
+    splits.push({ name, ...splitGaps(parsed, { fromMs: Date.parse(window[1]), gaps }) });
+  }
+  return splits;
+}
+
+/*
+ * The OUTCOME line and its artifact, written after the app has quit rather than before it.
+ *
+ * The profile only exists once the app has flushed it, and the flush is on the quit path, so a report
+ * taken before teardown says `[profile MISSING]` about a profile that lands a second later - a report
+ * that tells the owner something different from what happened. The sentence is therefore printed
+ * last, after the app is gone, and the profile is read when it exists.
+ */
+async function reportOutcome(result) {
+  const profileAtEnd = await profileNote().catch(() => ({
+    state: { state: 'unknown' },
+    note: ' [profile state unknown: the app record could not be read]',
+  }));
+  /*
+   * The split, when the profile and the gaps are both there. The fresh launch is the first segment and
+   * the one this walk is about; every launch's split goes into the artifact.
+   */
+  const splits = await blockSplits().catch(() => []);
+  if (splits.length)
+    await writeFile(
+      join(outDir, `${phase}-block-split.json`),
+      JSON.stringify(splits, null, 2),
+    ).catch(() => {});
+  const split = splits[0];
+  const splitNote = split ? ` ${gapSplitSentence(split)}` : '';
+  if (profileAtEnd.state.state.startsWith('missing'))
+    await writeFile(
+      join(outDir, `${phase}-profile-missing.txt`),
+      `MUTE_MAIN_PROFILE=1 was set and the app wrote no main-thread profile (${profileAtEnd.state.state}).\n` +
+        'The app record was read after the app quit and holds no ranked profile line.\n',
+    ).catch(() => {});
+  if (result.status === 'failed')
+    await writeFile(
+      join(outDir, `${phase}-outcome.json`),
+      JSON.stringify(
+        {
+          phase,
+          status: 'failed',
+          exit: result.exit,
+          ...result.named,
+          profile: profileAtEnd.state,
+        },
+        null,
+        2,
+      ),
+    ).catch(() => {});
+  const named = result.named;
+  console.log(
+    `OUTCOME: ${named.stage} (exit ${result.exit}) ${named.sentence}${profileAtEnd.note}${splitNote}`,
+  );
+  process.exitCode = result.exit;
+}
+
+/*
+ * Why the walk stopped, in one sentence, from the result it returned. Three of the four ways out of
+ * this walk are not "the app did not move": the setup screen was still preparing, the model step
+ * offered only its skip and the free tier never connected, or no control was drawn at all. The
+ * message names which, because a red that only says where it stopped sends someone to the walk's own
+ * log to find out why.
+ */
+function reachMessage(walk) {
+  return (
+    `Could not reach chat with no key; steps=${JSON.stringify(walk.steps)} ` +
+    `presses=${JSON.stringify(walk.presses)}` +
+    (walk.attempts ? ` attempts=${JSON.stringify(walk.attempts)}` : '') +
+    (walk.unnamedForMs
+      ? ` unnamed=${(walk.unnamedForMs / 1000).toFixed(0)}s with no step, no preparation screen and no composer`
+      : '') +
+    (walk.page ? ` page=${JSON.stringify(walk.page)}` : '') +
+    (walk.preparationTimedOutMs
+      ? ` preparation=the setup screen was still preparing after ${walk.preparationTimedOutMs / 60_000} minutes`
+      : '') +
+    (walk.timedOutWaitingForModelMs
+      ? ` model=the step offered only "Continue without a model" and the free tier did not connect within ${walk.timedOutWaitingForModelMs / 60_000} minutes${
+          walk.note ? ` (${walk.note})` : ''
+        }`
+      : '') +
+    '.'
+  );
+}
+
+/* Set by the walk and printed after teardown, because the profile is flushed on the quit path. */
+let outcome = null;
 
 try {
   const launchedAt = Date.now();
@@ -335,31 +575,106 @@ try {
   const startupRecord = join(profile, 'logs', 'startup.log');
   const appIsPreparing = async () => {
     const record = await readFile(startupRecord, 'utf8').catch(() => '');
-    return (
-      record.includes('Preparing local runtime.') &&
-      !/Local runtime (prepared|failed)\./.test(record)
-    );
+    const state = runtimeState(record);
+    if (state === 'preparing') return true;
+    if (state === 'settled') return false;
+    // Neither line yet. The walk must not read that as "not preparing" - that reading is what let
+    // the teardown quit an app before it began on 25 December - but it cannot wait on nothing for
+    // ever either, so the first half minute after launch counts as preparing and after that the
+    // record's silence is reported as silence rather than as readiness.
+    return Date.now() - launchedAt < 30_000;
   };
-  const walk = await browser.walkSteps({
-    until: () => browser.composer().then(Boolean),
-    timeoutMs: 420_000,
-    settling: appIsPreparing,
+  /*
+   * Two attempts inside the budget this stage always had, so a retry cannot double it: the first
+   * attempt gets half of what is left and the second gets the rest. The point is the second attempt
+   * itself - the thing that makes a flake a flake is that it passes the second time, and until now
+   * nothing captured that, so one failure was a red and the retry never happened.
+   */
+  const walkDeadline = launchedAt + 420_000;
+  let lastWalk;
+  const reach = await withRetry('reach chat', async (attemptNumber) => {
+    const remaining = Math.max(60_000, walkDeadline - Date.now());
+    const timeoutMs = attemptNumber === 1 ? Math.round(remaining / 2) : remaining;
+    console.log(
+      `Walk attempt ${attemptNumber}: up to ${(timeoutMs / 1000).toFixed(0)} s for this attempt.`,
+    );
+    lastWalk = await browser.walkSteps({
+      until: () => browser.composer().then(Boolean),
+      timeoutMs,
+      settling: appIsPreparing,
+    });
+    if (!lastWalk.reached) throw new Error(reachMessage(lastWalk));
+    return lastWalk;
   });
-  const chatMs = Date.now() - launchedAt;
+  const walk = reach.value ?? lastWalk;
+  const chatMs = walk.reached ? Date.now() - launchedAt : undefined;
   // The presses matter as much as the steps when this fails. A run that stopped on a screen with
   // no presses never found a control to press, which is the check's fault; one that pressed twenty
   // times and stayed on the same screen is the app not moving, which is not. Without both in the
   // message, a red cannot tell those apart and someone has to go looking for the walk's own log.
-  assert.ok(
-    walk.reached,
-    `Could not reach chat with no key; steps=${JSON.stringify(walk.steps)} presses=${JSON.stringify(walk.presses)}${
-      walk.page ? ` page=${JSON.stringify(walk.page)}` : ''
-    }${
-      walk.preparationTimedOutMs
-        ? ` preparation=the setup screen was still preparing after ${walk.preparationTimedOutMs / 60_000} minutes`
-        : ''
-    }.`,
-  );
+  /*
+   * The message has to say why the walk stopped, not only where. Three of the four ways out of this
+   * walk are not "the app did not move": the setup screen was still preparing, the model step offered
+   * only its skip and the free tier never connected, or no control was drawn at all. The first two
+   * were recorded on the result and dropped here, so a red read "it reached 'brain' and stopped" and
+   * someone had to go looking for the walk's own log to find out which it was.
+   */
+  if (reach.status !== 'passed') {
+    const record = await readFile(startupRecord, 'utf8').catch(() => '');
+    const outcome = classifySafely({ walk, record, message: reach.attempts.at(-1)?.message });
+    await writeFile(
+      join(outDir, `${phase}-outcome.json`),
+      JSON.stringify(
+        { phase, status: reach.status, attempts: reach.attempts, ...outcome },
+        null,
+        2,
+      ),
+    );
+    const error = new Error(
+      `${outcome.sentence}\n` +
+        `outcome=${outcome.stage} exit=${FIRST_RUN_EXIT[outcome.stage]} ` +
+        `attempts=${JSON.stringify(reach.attempts.map((record) => record.result))}\n` +
+        reachMessage(walk),
+    );
+    error.firstRunExit = FIRST_RUN_EXIT[outcome.stage];
+    error.outcome = outcome;
+    throw error;
+  }
+  /*
+   * A stage that failed once and passed once is a flake. It is written where the evidence lands and
+   * it is not a green: the walk reached chat on the second attempt, which is a different report from
+   * a clean run and must not be read as one.
+   */
+  if (reach.status === 'flaked')
+    await writeFile(
+      join(outDir, `${phase}-outcome.json`),
+      JSON.stringify(
+        {
+          phase,
+          status: 'flaked',
+          stage: reach.stage,
+          sentence: flakeSentence(reach),
+          attempts: reach.attempts,
+        },
+        null,
+        2,
+      ),
+    );
+  else
+    await writeFile(
+      join(outDir, `${phase}-outcome.json`),
+      JSON.stringify(
+        {
+          phase,
+          status: 'passed',
+          stage: reach.stage,
+          sentence: `The walk reached the composer with no key on attempt 1.`,
+          attempts: reach.attempts,
+        },
+        null,
+        2,
+      ),
+    );
   // Positive evidence for whoever reads this run from outside: the workflow cannot see a browser
   // Page, so the moment chat is reached is written where the rest of the evidence lands. A run
   // That never reaches this line leaves no marker, which is the failure the verdict step reports.
@@ -380,8 +695,18 @@ try {
       .catch(() => false),
   );
   if (phase === 'fresh') {
+    /* The model step has two shapes on the road: the provider list, whose footer skip is labelled
+       "Continue without a model", and the redesigned "Start with Zero." screen, whose primary
+       button says "Continue" and runs the same skip (src/web/pages/onboarding/steps/brain.tsx
+       calls onSkip then onNext). The press has to be on the brain step either way, so a
+       "Continue" on another step cannot satisfy this. Run 380 on 0.10.31 pressed "Continue" on
+       "brain" and was failed by this assertion alone, before the voice half of the walk ran. */
     assert.ok(
-      walk.presses.some(({ label }) => /continue without a model/i.test(label)),
+      walk.presses.some(
+        ({ step, label }) =>
+          /continue without a model/i.test(label) ||
+          (step === 'brain' && /^continue$/i.test(label.trim())),
+      ),
       'Did not exercise the first-run model skip.',
     );
   }
@@ -399,11 +724,62 @@ try {
     assert.equal(process.platform, 'win32', 'The stall frame is a Windows check.');
     assert.ok(application, 'MUTE_APPLICATION is not set, so there is no app to block.');
     const origin = await browser.evaluate('location.origin');
+    /*
+     * Voice input is off on a fresh install, and while it is off nothing downloads for it: the engine
+     * answers `POST /api/speech/prepare` with 403 and says so in its own words - "Voice input is off.
+     * Turn it on in Settings, Voice and audio, then try again." The server's comment is explicit that
+     * this is the rule ("While voice input is off, nothing downloads for it, whoever asks"), and the
+     * settings page says the same to the person: "Off by default. Nothing listens, records, or
+     * downloads voice files until you turn this on."
+     *
+     * So a phase that waits for `Getting the voice ready` without turning it on is asserting behaviour
+     * the product refuses on purpose - it was red for that reason on 2027-01-01 and would be red
+     * forever. This turns it on through the same switch a person uses, and if the switch cannot be
+     * turned on it says that it found voice input off, which is a setup step this phase skipped and
+     * not the bar failing.
+     */
+    await browser.navigate(new URL('/settings/voice', origin).href);
+    const switched = await waitFor('voice input to be switched on', 60_000, async () =>
+      browser.evaluate(`(() => {
+        const toggle = document.querySelector('[role="switch"][aria-label="Voice input"], button[aria-label="Voice input"]');
+        if (!toggle) return false;
+        if (toggle.getAttribute('aria-checked') === 'true') return true;
+        toggle.click();
+        return false;
+      })()`),
+    );
+    const gate = await browser.evaluate(`fetch('/api/transcription/status')
+      .then((r) => r.json())
+      .then((body) => body?.voice ?? null)
+      .catch(() => null)`);
+    await writeFile(join(outDir, 'stall-gate.json'), JSON.stringify({ switched, gate }, null, 2));
+    if (gate === 'off')
+      throw new Error(
+        'Voice input is off, so nothing was asked for and there was no download to stall. That is a setup step this phase needs, not the bar failing: the switch at Settings, Voice and audio could not be turned on.',
+      );
     await browser.navigate(new URL('/talk', origin).href);
     const hint = `(() => {
       const line = document.querySelector('.shell > .voice .hint');
       return line ? { text: line.textContent.trim(), tone: line.getAttribute('data-tone') } : null;
     })()`;
+    /*
+     * Ask the engine what there is to download before asking the bar to report it.
+     *
+     * Two failures used to share one sentence here: a bar that cannot show progress on a download
+     * that is running, and a download that is not running at all because the recogniser is already
+     * on disk. The second is what a stale cache produces, and it read as the first - "the bar never
+     * said how far" - so a run that never had a download to stall looked like a broken bar.
+     */
+    const speech = await browser.evaluate(`fetch('/api/speech')
+      .then((r) => r.json())
+      .then((body) => body?.localInput ?? null)
+      .catch(() => null)`);
+    await writeFile(join(outDir, 'stall-speech.json'), JSON.stringify({ speech }, null, 2));
+    if (speech?.state === 'ready') {
+      throw new Error(
+        `The recogniser is already on disk (${JSON.stringify(speech)}), so this phase had nothing to download and could not test the stalled bar. The cache is meant to be removed before this phase runs; a run that reaches here has a cache removal that did not happen.`,
+      );
+    }
     const started = await waitFor(
       'the bar to say how far the download has come',
       240_000,
@@ -533,6 +909,13 @@ try {
       return status?.enabled === true && status;
     });
     await writeFile(join(outDir, `${phase}-gate.json`), JSON.stringify({ gate, hearing }, null, 2));
+    /* The reload above puts the composer back at rest, and at rest the bar draws its own circle -
+       `.composer-circle`, which only opens the composer - and no `.composer-right` and no
+       `.record-button` at all, so the selector below could not match while the page was at rest.
+       `openComposer` is the driver's own way in: it handles the circle's paint race, refuses a
+       zero-size circle and waits for a visible editor rather than for an element that merely exists.
+       The press stays the assertion; this only puts the page back where a person would have it. */
+    await browser.openComposer();
     const before = await browser.evaluate(currentDraft);
     await waitFor('the no-key voice control', 20_000, () =>
       browser.evaluate(`(() => {
@@ -598,7 +981,27 @@ try {
       `${phase}: Arabic words appeared with no key; end of audio to observed draft ${latencyMs} ms.`,
     );
   }
-} catch (error) {
+  outcome =
+    reach.status === 'flaked'
+      ? {
+          status: 'flaked',
+          exit: FIRST_RUN_EXIT.flaked,
+          named: { stage: 'flaked', sentence: flakeSentence(reach) },
+        }
+      : {
+          status: 'reached',
+          exit: 0,
+          named: {
+            stage: 'reached',
+            sentence: 'The walk reached the composer with no key on attempt 1.',
+          },
+        };
+} catch (thrown) {
+  /*
+   * Nothing here may leave the exit code at 0, and nothing may escape as a bare 1: a value thrown
+   * that is not an Error, or a classifier that fails, still lands on a named outcome.
+   */
+  const error = thrown instanceof Error ? thrown : new Error(String(thrown));
   const detail = `${error.message}\n${terminal}\n`;
   await writeFile(join(outDir, `${phase}-failure.txt`), detail);
   // The app keeps its own startup log beside the profile, and it is the only thing that says
@@ -607,8 +1010,38 @@ try {
   await copyFile(join(profile, 'logs', 'startup.log'), join(outDir, `${phase}-startup.log`)).catch(
     () => {},
   );
+  /* What the page was actually showing, in its own words. Three people read this failure from a
+     screenshot and disagreed about whether the voice control was absent or disabled; the page can
+     answer that in one line, and a picture cannot. */
+  const composerState = await browser
+    ?.evaluate(
+      `(() => {
+      const control = document.querySelector(${JSON.stringify(ptt)});
+      const bar = document.querySelector('.composer-resting-bar');
+      return {
+        open: Boolean(document.querySelector('.composer-right')),
+        control: control ? control.outerHTML.slice(0, 500) : null,
+        controlDisabled: control ? Boolean(control.disabled) : null,
+        resting: bar ? bar.outerHTML.slice(0, 500) : null,
+      };
+    })()`,
+    )
+    .catch(() => null);
+  if (composerState)
+    await writeFile(join(outDir, `${phase}-composer.json`), JSON.stringify(composerState, null, 2));
   await browser?.shot(`${phase}-failure.png`).catch(() => {});
-  throw error;
+  /*
+   * The exit code is the outcome, so the workflow and a person reading the job can tell the three
+   * faults apart without opening this log: 21 the workspace image, 22 the block, 23 the free-tier
+   * connect, 24 something this check does not name. The sentence is printed last so it is the line
+   * a reader sees, and it is written to the artifact beside the evidence.
+   */
+  const code =
+    Number.isInteger(error.firstRunExit) && error.firstRunExit > 0
+      ? error.firstRunExit
+      : FIRST_RUN_EXIT.unclassified;
+  const named = error.outcome ?? { stage: 'unclassified', sentence: error.message };
+  outcome = { status: 'failed', exit: code, named };
 } finally {
   browser?.close();
   try {
@@ -623,5 +1056,7 @@ try {
     app?.kill('SIGKILL');
   } finally {
     clearTimeout(watchdog);
+    // After the app is gone, because the profile is flushed on the quit path.
+    if (outcome) await reportOutcome(outcome);
   }
 }

@@ -86,13 +86,64 @@ export const browserEntries = [
 export const browserTools = ['agent-browser', 'esbuild'];
 
 export async function browserInputs(root = repository) {
+  /*
+   * TypeScript is imported here rather than at the top of the file, because this module is also
+   * imported for `runtimePlatform` alone - by `release-tools.mjs`, and through it by
+   * `scripts/first-run-voice.mjs` - in workflows that install the app rather than the repository and
+   * therefore have no node_modules. A top-level import made those workflows die in five seconds with
+   * "Cannot find package 'typescript'", which is a check that cannot run, and a check that cannot run
+   * is the shape we have spent this week killing. Only a caller that actually reads the source graph
+   * needs the parser, and every such caller builds the app and has the packages installed.
+   */
+  let ts;
+  try {
+    ts = (await import('typescript')).default;
+  } catch {
+    throw new Error(
+      'Reading the browser runtime inputs needs typescript, which this checkout does not have: run pnpm install first.',
+    );
+  }
   const sources = new Set();
   const packages = new Set(browserTools);
   const visit = async (path) => {
     if (sources.has(path)) return;
     sources.add(path);
     const source = await readFile(join(root, path), 'utf8');
-    for (const [, target] of source.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g))
+    const sourceFile = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
+    const targets = [];
+    const visitNode = (node) => {
+      if (
+        ts.isImportDeclaration(node) &&
+        ts.isStringLiteral(node.moduleSpecifier) &&
+        !node.importClause?.isTypeOnly &&
+        !(
+          !node.importClause?.name &&
+          node.importClause?.namedBindings &&
+          ts.isNamedImports(node.importClause.namedBindings) &&
+          node.importClause.namedBindings.elements.length > 0 &&
+          node.importClause.namedBindings.elements.every((specifier) => specifier.isTypeOnly)
+        )
+      )
+        targets.push(node.moduleSpecifier.text);
+      else if (
+        ts.isExportDeclaration(node) &&
+        node.moduleSpecifier &&
+        ts.isStringLiteral(node.moduleSpecifier) &&
+        !node.isTypeOnly
+      )
+        targets.push(node.moduleSpecifier.text);
+      else if (
+        ts.isCallExpression(node) &&
+        node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+        node.arguments.length > 0 &&
+        (ts.isStringLiteral(node.arguments[0]) ||
+          ts.isNoSubstitutionTemplateLiteral(node.arguments[0]))
+      )
+        targets.push(node.arguments[0].text);
+      ts.forEachChild(node, visitNode);
+    };
+    visitNode(sourceFile);
+    for (const target of targets)
       if (target.startsWith('.')) await visit(posix.join(posix.dirname(path), target));
       else if (!target.startsWith('node:')) packages.add(target.match(/^(?:@[^/]+\/)?[^/]+/)[0]);
   };
@@ -120,7 +171,12 @@ async function lockedPackages(names) {
   );
   const packages = section('packages');
   const snapshots = section('snapshots');
-  const queue = names.map((name) => `${name}@${versions.get(name)}`);
+  const queue = names.map((name) => {
+    const version = versions.get(name);
+    if (!version)
+      throw new Error(`The root pnpm importer has no locked version for runtime package ${name}.`);
+    return `${name}@${version}`;
+  });
   const entries = new Map();
   for (const key of queue) {
     if (entries.has(key)) continue;
