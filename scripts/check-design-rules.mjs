@@ -472,51 +472,57 @@ for (const file of cssFiles.filter(isDesignLayer)) {
 }
 
 /*
- * The spacing scale, written out rather than read off the layer every run.
+ * The spacing scale, read from the palette.
  *
- * These are the values `src/web/design/` and `theme.css` used on 2 January 2027, read with
- * `--print-scale`. They are frozen here on purpose: when the layer stops using a value, a scale
- * read at run time would make every unrelated page that still uses it fail, which is a red nobody
- * can act on and the fastest way to get a gate switched off. Adding a value to the layer is always
- * legal; taking one out of the app is the deliberate act, and this list is where it is recorded.
+ * It used to be a list in this file, which is backwards: a scale that lives in the checker is a
+ * scale nobody building a screen can use, and the two drift until a person notices. `theme.css`
+ * declares `--space-*` and this reads them, so a screen and the check share one source. A tree with
+ * no `--space-*` tokens is a tree with no scale, and the check refuses to run rather than judging
+ * every value against an empty set.
  */
-const SCALE = [
-  '0',
-  '1',
-  '2',
-  '3',
-  '4',
-  '5',
-  '6',
-  '7',
-  '8',
-  '9',
-  '10',
-  '11',
-  '12',
-  '13',
-  '14',
-  '16',
-  '18',
-  '20',
-  '21',
-  '22',
-  '24',
-  '26',
-  '28',
-  '30',
-  '32',
-  '36',
-  '40',
-  '44',
-  '48',
-  '96',
-  '116',
-  '248',
-  '300',
-  '408',
+const scale = new Set();
+for (const declaration of declarations(join(WEB, 'theme.css'))) {
+  if (!/^--space-/.test(declaration.property)) continue;
+  for (const px of spacingIn(declaration.value)) scale.add(px);
+}
+if (!scale.size) {
+  console.error(
+    'Refusing to run: theme.css declares no --space-* tokens, so there is no spacing scale to' +
+      '\ncheck against. Define the scale there, not here.',
+  );
+  process.exit(1);
+}
+
+/* -------------------------------------------------------------------------------------------------
+ * A palette that is the subject, not the paint.
+ *
+ * The settings page draws a preview of a light theme and a dark one: little swatches with their own
+ * greys. Converting those to the layer's tokens would make the picture stop being a picture - the
+ * swatch's job is to show the colour the other theme uses. So the rule declares them, with the
+ * reason, and refuses to run if an entry stops matching anything: an exemption for a rule that is
+ * gone is how a list like this rots.
+ */
+const DECLARED_PALETTE = [
+  {
+    file: 'src/web/components/account-settings.css',
+    selector: /^\.account-theme-scene\b/,
+    reason: 'a picture of a theme: the swatch draws light and dark, so its greys are the subject',
+  },
 ];
-const scale = new Set(SCALE);
+
+const DECLARED_HITS = new Set();
+
+const declared = (finding) => {
+  if (finding.rule !== 'colour') return false;
+  let hit = false;
+  for (const entry of DECLARED_PALETTE) {
+    if (relative('.', finding.file) !== entry.file) continue;
+    if (!entry.selector.test(finding.selector ?? '')) continue;
+    DECLARED_HITS.add(entry);
+    hit = true;
+  }
+  return hit;
+};
 
 /* -------------------------------------------------------------------------------------------------
  * The scan.
@@ -594,14 +600,15 @@ for (const file of cssFiles) {
   for (const declaration of declarations(file)) {
     for (const colour of coloursIn(declaration.value)) {
       if (palette.has(colour)) continue;
-      findings.push({
+      const finding = {
         rule: 'colour',
         file,
         line: declaration.line,
         text: `${declaration.property}: ${declaration.value} (${colour})`,
         selector: declaration.selector,
         colour,
-      });
+      };
+      if (!declared(finding)) findings.push(finding);
     }
     if (SPACING.test(declaration.property)) {
       for (const px of spacingIn(declaration.value)) {
@@ -768,6 +775,18 @@ for (const [name, where] of dialogBodies) {
       });
     }
   }
+}
+
+/* An entry that matched nothing is an exemption for a rule that is gone: it fails the run. A tree
+   that does not have the file at all - a fixture - has nothing to exempt, which is not stale. */
+for (const entry of DECLARED_PALETTE) {
+  if (!existsSync(resolve(entry.file))) continue;
+  if (DECLARED_HITS.has(entry)) continue;
+  console.error(
+    `Refusing to run: DECLARED_PALETTE declares ${entry.file}, which matched nothing. An exemption` +
+      ' for a rule that is gone is how a list like this rots.',
+  );
+  process.exit(1);
 }
 
 /* -------------------------------------------------------------------------------------------------

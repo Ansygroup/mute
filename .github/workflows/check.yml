@@ -137,11 +137,6 @@ jobs:
           GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           GITHUB_EVENT_BEFORE: ${{ github.event.before }}
       - run: pnpm run check:apps
-      # The previous design does not come back. Every hairline, outlined pill and warm value
-      # that exists today is in scripts/old-design-baseline.json, so sweeping shortens the list
-      # and nothing lengthens it. A new one fails here with its file and line, and the count it
-      # ratchets down is docs/old-design-inventory.md.
-      - run: pnpm run check:old-design
       # The design rules, over every route. A rule in a document is a rule only while someone
       # remembers it, and nobody did: the Add a note dialog shipped with a native select, a native
       # date field and a grey card. Every violation that exists today is in

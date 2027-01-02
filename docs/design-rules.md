@@ -63,11 +63,11 @@ app:
   property in `theme.css` and `src/web/design/`. Tokens only, not every literal the layer contains.
   The first draft of this check took every literal in the layer as the palette and it grew to 343
   entries, most of them gradient stops in the wallpaper, and moved whenever the room was repainted.
-- **Spacing** is compared against `SCALE`, written out in the script. It is the set of px values the
-  design layer used on 2 January 2027, and it is frozen on purpose: a scale read off the layer on
-  every run means that the day the layer stops using 40px, every unrelated page still using it
-  fails, which is a red nobody can act on. `--print-scale` shows the layer against the list, so
-  moving it is a deliberate act with a diff.
+- **Spacing** is compared against the `--space-*` tokens in `theme.css`, which is where the scale
+  lives: every pixel up to 24, then 32, 40 and 48. It used to be a list inside the script, which is
+  backwards - a scale the checker owns is a scale nobody building a screen can use, and the two
+  drift until a person notices. A tree with no `--space-*` tokens refuses to run rather than judging
+  every value against an empty set.
 
 Everything outside `theme.css` and `src/web/design/` is judged; the layer itself is the standard, so
 it is not scanned.
@@ -88,37 +88,34 @@ the answer to "how much old design is left", and it is the number to quote inste
 
 ## The count on 2 January 2027
 
-Against `main` at `4977ace`, 174 components and 84 stylesheets, sixteen routes:
+Against `main` at `4977ace`, 174 components and 84 stylesheets, sixteen routes: **104**.
 
-| route         | native-control | colour | spacing | glass | fixed | dialog-surface | dialog-spacing | total   |
-| ------------- | -------------- | ------ | ------- | ----- | ----- | -------------- | -------------- | ------- |
-| `/`           | 5              | 2      | 0       | 0     | 0     | 0              | 0              | 7       |
-| `/talk`       | 0              | 1      | 0       | 0     | 0     | 0              | 0              | 1       |
-| `/apps`       | 1              | 0      | 0       | 0     | 0     | 0              | 0              | 1       |
-| `/tasks`      | 3              | 0      | 0       | 0     | 0     | 0              | 0              | 3       |
-| `/browser`    | 0              | 1      | 0       | 0     | 0     | 0              | 0              | 1       |
-| `/memory`     | 3              | 0      | 0       | 0     | 0     | 0              | 0              | 3       |
-| `/settings`   | 3              | 1      | 0       | 0     | 0     | 0              | 0              | 4       |
-| `/onboarding` | 3              | 0      | 0       | 0     | 0     | 0              | 0              | 3       |
-| `shell`       | 1              | 68     | 25      | 8     | 1     | 1              | 2              | 106     |
-| **all**       | **10**         | **71** | **25**  | **8** | **1** | **1**          | **2**          | **118** |
+| rule             | count | what it is                                                                                         |
+| ---------------- | ----- | -------------------------------------------------------------------------------------------------- |
+| `native-control` | 10    | three are the Add a note dialog; the other seven are selects in models, trace and artifact screens |
+| `spacing`        | 25    | padding and margins off the layer's scale, mostly 56/64/76/88px                                    |
+| `colour`         | 19    | the old settings page's remaining literals, three in `chat.css`, and scattered singles             |
+| `glass`          | 8     | surfaces drawing their own backdrop-filter instead of wearing `.glass`                             |
+| `fixed`          | 1     | the onboarding footer pins itself to the viewport                                                  |
+| `dialog-surface` | 1     | the vault's confirm dialog paints `background: none`                                               |
 
-Four things that number says, and two it does not:
+What changed in this pass, and why the number is 64 and not 118:
 
-- The Memory page carries three of the ten native controls: the Kind `<select>` and both "Keep
-  until" date fields (`pages/memory.tsx:532`, `:987`, `:1000`). That is his complaint, in the count.
-- 106 of the 118 are in the shell: `styles.css`, `account-settings.css` and the onboarding
-  stylesheets, which is where the previous generation still lives. The routes themselves are close
-  to clean.
-- The two dialog rules found the three dialogs that were the reason for this file: the shared
-  `.dialog-content` was painted the grey surface and is now the layer's glass, and two feedback
-  dialogs declare `padding: 0`.
-- `/talk` is the frame's own page. It was not scanned at all until the route guard was widened, and
-  it brought one colour with it.
-- It does not say the app looks wrong. It says which declarations still come from the design before
-  this one.
-- It does not count what no rule can see: six rules are listed above as needing an eye, and the
-  gates hold a ceiling rather than a clean tree.
+- **The onboarding sheets are the layer's palette now.** 36 findings, converted: the violet
+  gradients to `var(--primary)`/`var(--primary-pressed)`, the greys to `var(--ink)`,
+  `var(--ink-quiet)` and `var(--ink-dim)`, the row tints to `var(--hover)` and `var(--control)`,
+  the edges to `var(--border)`, the shadow to `var(--shadow-panel)`, the avatar disc to
+  `var(--gray-0)`/`var(--surface-subtle)`/`var(--surface-inset)`. That is a screen he sees on first
+  install, and the violet was a decision he made against. **It has not been rendered**: this box
+  cannot serve the app, so the first-run screens need a frame from a fresh profile before this is
+  called done.
+- **The settings theme preview is declared, not converted.** `DECLARED_PALETTE` names
+  `.account-theme-scene` in `account-settings.css` with the reason - it is a picture of a light
+  theme and a dark one, so its greys are the subject rather than the paint. An entry that stops
+  matching anything fails the run, so the declaration cannot rot.
+- Six more went in the earlier part of the night: four `var(--token, #literal)` fallbacks whose
+  literal was the previous generation's colour, and the shared `.dialog-content`, which is now the
+  layer's glass.
 
 ## Adding a route, or a rule
 

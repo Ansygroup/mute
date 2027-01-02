@@ -3,24 +3,18 @@
     "colour filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.45)) (0,0,0,0.45)": 1
   },
   "src/web/components/account-settings.css": {
-    "spacing padding: 30px clamp(24px, 4vw, 56px) 36px": 1,
-    "colour background: #f1f1f1 (241,241,241,1)": 1,
-    "colour background: #ccc (204,204,204,1)": 1,
-    "colour border: 2px solid #333 (51,51,51,1)": 1,
-    "colour background: #e6e6e6 (230,230,230,1)": 1,
-    "colour background: #ffd0de (255,208,222,1)": 1,
-    "colour border: 1px solid #ddd (221,221,221,1)": 1,
-    "colour background: #242424 (36,36,36,1)": 1,
-    "colour background: #191919 (25,25,25,1)": 1,
-    "colour border-color: #ccc (204,204,204,1)": 1,
-    "colour background: #555 (85,85,85,1)": 1,
-    "colour background: #782844 (120,40,68,1)": 1,
-    "colour border-color: #666 (102,102,102,1)": 1,
+    "spacing padding: 30px 18px 20px": 1,
+    "spacing margin-bottom: 28px": 1,
+    "spacing padding: 30px clamp(24px, 4vw, 56px) 36px": 3,
+    "spacing gap: 28px": 1,
     "spacing padding: 12px clamp(24px, 4vw, 56px)": 1,
+    "spacing padding-right: 28px": 1,
+    "spacing padding-inline: 28px": 1,
     "spacing padding-left: 78px": 1,
+    "spacing padding: 24px 20px 28px": 1,
+    "spacing margin-top: 36px": 1,
+    "spacing padding-top: 30px": 1,
     "colour background: var(--surface-muted, rgba(127, 127, 127, 0.16)) (127,127,127,0.16)": 1,
-    "colour color: var(--success, #1a7f37) (26,127,55,1)": 1,
-    "colour color: var(--warning, #9a6700) (154,103,0,1)": 1,
     "colour --set-row-hover: rgba(0, 0, 0, 0.07) (0,0,0,0.07)": 1,
     "colour --set-row: rgba(255, 255, 255, 0.05) (255,255,255,0.05)": 1,
     "colour --set-row-hover: rgba(255, 255, 255, 0.09) (255,255,255,0.09)": 1
@@ -47,26 +41,38 @@
   },
   "src/web/components/feedback-attachments.css": {
     "colour box-shadow: 0 1px 3px rgb(0 0 0 / 9%) (0,0,0,0.09)": 1,
-    "colour box-shadow: 0 0 0 1px rgb(255 255 255 / 65%) (255,255,255,0.65)": 1,
-    "dialog-spacing .feedback-image-dialog { padding: 0 }": 1
+    "colour box-shadow: 0 0 0 1px rgb(255 255 255 / 65%) (255,255,255,0.65)": 1
   },
   "src/web/components/feedback.css": {
-    "dialog-spacing .feedback-dialog { padding: 0 }": 1
+    "spacing padding: 20px 28px 16px": 1,
+    "spacing padding: 0 28px 20px": 1,
+    "spacing padding: 16px 28px": 1,
+    "spacing margin: 0 28px 16px": 2
   },
   "src/web/components/manual-mcp-dialog.tsx": {
     "native-control <select>": 1
   },
   "src/web/components/models.css": {
-    "spacing padding-left: 23px": 1
+    "spacing margin-bottom: 28px": 1,
+    "spacing margin: 0 28px 20px 0": 2
   },
   "src/web/components/models.tsx": {
     "native-control <select>": 3
   },
+  "src/web/components/password-input.css": {
+    "spacing padding-right: 44px": 1
+  },
   "src/web/components/presentation-cards.css": {
     "spacing padding: 14px var(--card-head-inset, 52px) 0 16px": 1,
-    "spacing padding-left: 19px": 1,
     "spacing padding-left: 34px": 1,
+    "spacing padding: 0 14px 14px 44px": 1,
     "spacing padding-left: 90px": 1
+  },
+  "src/web/components/presentation-places.css": {
+    "spacing inset: 12px 8px 28px": 1
+  },
+  "src/web/components/presentation-travel.css": {
+    "spacing margin-top: 28px": 1
   },
   "src/web/components/receptionist-demo.css": {
     "colour box-shadow: 0 18px 48px rgb(0 0 0 / 0.18) (0,0,0,0.18)": 1
@@ -76,6 +82,19 @@
   },
   "src/web/components/rules-settings.tsx": {
     "native-control <select>": 1
+  },
+  "src/web/components/search-picker.css": {
+    "spacing padding: 28px 16px": 1
+  },
+  "src/web/components/setup-progress.css": {
+    "spacing padding: 28px": 1,
+    "spacing gap: 28px": 1
+  },
+  "src/web/components/survey-card.css": {
+    "spacing padding-right: 28px": 1
+  },
+  "src/web/components/trace-drawer.css": {
+    "spacing padding: 2px 8px 6px 28px": 1
   },
   "src/web/components/trace-drawer.tsx": {
     "native-control <select>": 1
@@ -96,64 +115,48 @@
   "src/web/pages/apps.css": {
     "spacing padding: 56px 16px": 1
   },
+  "src/web/pages/channels.css": {
+    "spacing margin-top: 28px": 1
+  },
   "src/web/pages/chat.css": {
     "colour color: var(--text-secondary, #666) (102,102,102,1)": 1,
     "colour background: #d92d20 (217,45,32,1)": 1,
     "colour color: #d92d20 (217,45,32,1)": 1
+  },
+  "src/web/pages/memory.css": {
+    "spacing gap: 16px 28px": 1
   },
   "src/web/pages/memory.tsx": {
     "native-control <select>": 1,
     "native-control <input type=\"date\">": 2
   },
   "src/web/pages/onboarding/onboarding.css": {
-    "fixed .ob-footer { position: fixed }": 1,
-    "colour --ob-row: rgba(0, 0, 0, 0.045) (0,0,0,0.045)": 1,
-    "colour --ob-row-hover: rgba(0, 0, 0, 0.08) (0,0,0,0.08)": 1,
-    "colour --ob-row: rgba(255, 255, 255, 0.05) (255,255,255,0.05)": 1,
-    "colour --ob-row-hover: rgba(255, 255, 255, 0.09) (255,255,255,0.09)": 1
+    "fixed .ob-footer { position: fixed }": 1
   },
   "src/web/pages/onboarding/steps/brain.css": {
     "spacing padding-left: 56px": 2,
-    "spacing padding: clamp(18px, 2.4vh, 26px) clamp(22px, 3vw, 38px) clamp(18px, 2.4vh, 26px)": 1,
-    "colour border: 1px solid rgba(255, 255, 255, 0.13) (255,255,255,0.13)": 1,
+    "spacing padding-left: 36px": 1,
+    "spacing padding: clamp(18px, 2.4vh, 26px) clamp(22px, 3vw, 38px) clamp(18px, 2.4vh, 26px)": 3,
     "glass backdrop-filter: blur(34px) saturate(150%)": 1,
-    "colour color: #aeb5c0 (174,181,192,1)": 1,
-    "colour background: rgba(255, 255, 255, 0.07) (255,255,255,0.07)": 1,
-    "colour color: #f2f4f8 (242,244,248,1)": 1,
-    "colour color: #a7aeba (167,174,186,1)": 1,
-    "colour background: rgba(214, 221, 232, 0.8) (214,221,232,0.8)": 1,
-    "colour box-shadow: 0 0 0 3px rgba(214, 221, 232, 0.1) (214,221,232,0.1)": 1,
-    "colour color: #b9c0cb (185,192,203,1)": 1,
-    "colour background: linear-gradient(180deg, #8062ff 0%, #5f3fe0 100%) (128,98,255,1)": 1,
-    "colour background: linear-gradient(180deg, #8062ff 0%, #5f3fe0 100%) (95,63,224,1)": 1,
-    "colour background: linear-gradient(180deg, #8f74ff 0%, #6b4aec 100%) (107,74,236,1)": 1,
-    "colour color: #cbd2dc (203,210,220,1)": 1,
-    "colour color: #8f97a3 (143,151,163,1)": 1
+    "spacing margin-top: clamp(18px, 2.4vh, 26px)": 1
   },
   "src/web/pages/onboarding/steps/notifications.css": {
-    "colour box-shadow: 0 8px 24px rgb(0 0 0 / 0.08) (0,0,0,0.08)": 1,
-    "colour background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f1f2f6 64%, #e2e4ec 100%) (241,242,246,1)": 1,
-    "colour background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f1f2f6 64%, #e2e4ec 100%) (226,228,236,1)": 1
+    "spacing padding-left: 44px": 1
+  },
+  "src/web/pages/onboarding/steps/task.css": {
+    "spacing padding-left: 44px": 1
   },
   "src/web/pages/onboarding/steps/welcome.css": {
-    "colour background: linear-gradient(180deg, #ffffff, #eef0f5) (238,240,245,1)": 1,
-    "spacing padding: clamp(20px, 2.8vh, 32px) clamp(22px, 3vw, 38px) clamp(18px, 2.4vh, 28px)": 1,
-    "colour border: 1px solid rgba(255, 255, 255, 0.13) (255,255,255,0.13)": 1,
+    "spacing padding: clamp(20px, 2.8vh, 32px) clamp(22px, 3vw, 38px) clamp(18px, 2.4vh, 28px)": 2,
     "glass backdrop-filter: blur(34px) saturate(150%)": 1,
-    "colour color: #a7aeba (167,174,186,1)": 1,
-    "colour background: rgba(214, 221, 232, 0.8) (214,221,232,0.8)": 1,
-    "colour box-shadow: 0 0 0 3px rgba(214, 221, 232, 0.1) (214,221,232,0.1)": 1,
-    "colour color: #b9c0cb (185,192,203,1)": 1,
-    "colour background: linear-gradient(180deg, #8062ff 0%, #5f3fe0 100%) (128,98,255,1)": 1,
-    "colour background: linear-gradient(180deg, #8062ff 0%, #5f3fe0 100%) (95,63,224,1)": 1,
-    "colour background: linear-gradient(180deg, #8f74ff 0%, #6b4aec 100%) (107,74,236,1)": 1,
-    "colour color: #cbd2dc (203,210,220,1)": 1,
-    "colour color: #8f97a3 (143,151,163,1)": 2,
-    "colour border: 1px solid rgba(255, 255, 255, 0.11) (255,255,255,0.11)": 1,
-    "glass backdrop-filter: blur(22px) saturate(140%)": 1,
-    "colour color: #f2f4f8 (242,244,248,1)": 1,
-    "colour color: #98a1ad (152,161,173,1)": 1,
-    "colour color: #6f7883 (111,120,131,1)": 1
+    "spacing margin-top: clamp(18px, 2.4vh, 26px)": 1,
+    "glass backdrop-filter: blur(22px) saturate(140%)": 1
+  },
+  "src/web/pages/plan-controls.css": {
+    "spacing padding: 28px": 1
+  },
+  "src/web/pages/prepared.css": {
+    "spacing margin: 28px 0": 1
   },
   "src/web/pages/privacy.css": {
     "spacing padding: 40px 48px 80px": 1,
@@ -161,12 +164,16 @@
   },
   "src/web/pages/secondary-pages.css": {
     "spacing padding: var(--page-top) var(--page-inline) 64px": 1,
-    "colour color: var(--success, #3ecf8e) (62,207,142,1)": 2,
     "colour color: var(--danger, #f87171) (248,113,113,1)": 2
   },
   "src/web/pages/tasks.css": {
     "spacing margin: 0 20px 12px 76px": 1,
-    "spacing padding: 4px 20px 20px 76px": 1
+    "spacing padding: 4px 20px 20px 76px": 1,
+    "spacing margin: clamp(40px, 10vh, 96px) auto": 1
+  },
+  "src/web/pages/usage.css": {
+    "spacing margin: 2px 12px 12px 26px": 1,
+    "spacing padding: 4px 0 4px 26px": 1
   },
   "src/web/styles.css": {
     "spacing padding: 0 clamp(24px, 4vw, 64px)": 1,

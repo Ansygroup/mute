@@ -123,7 +123,17 @@
     "second-token --chat-action-gap": 1,
     "second-token --ease-enter": 1,
     "second-token --ease-reveal": 1,
-    "second-token --ease-travel": 1
+    "second-token --ease-travel": 1,
+    "second-token --space-0": 1,
+    "second-token --space-1": 1,
+    "second-token --space-2": 1,
+    "second-token --space-3": 1,
+    "second-token --space-4": 1,
+    "second-token --space-5": 1,
+    "second-token --space-6": 1,
+    "second-token --space-8": 1,
+    "second-token --space-10": 1,
+    "second-token --space-12": 1
   },
   "src/web/components/attachment-card.css": {
     "second-class .attachment-video-toolbar": 1,

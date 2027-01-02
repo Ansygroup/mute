@@ -282,9 +282,20 @@ for (const [name, declared] of bridges) {
     detail: 'read by Tailwind when it generates a utility, which a text scan cannot see',
   });
 }
+/*
+ * A scale is read by the checker, not by the app.
+ *
+ * `--space-*` in `theme.css` is the spacing scale, and what reads it is
+ * `scripts/check-design-rules.mjs`, which parses the palette rather than naming a token. A text
+ * scan of the app cannot see that read, so the scale would be called dead the moment it was
+ * written - and deleting it would delete the rule's own source. Declared here, with the reader.
+ */
+const READ_BY_A_SCRIPT = /^--space-/;
+
 for (const [name, declared] of tokens) {
   /* Read by a stylesheet, or named in a script (`setProperty('--x', …)`, a computed-style read). */
   if (readInCss.has(name) || text.includes(name) || VENDOR.test(name.replace(/^--/, ''))) continue;
+  if (READ_BY_A_SCRIPT.test(name)) continue;
   findings.push({
     kind: 'dead-token',
     file: declared[0].file,

@@ -264,7 +264,7 @@
 }
 
 .free-llm-row[data-state='working'] .free-llm-state {
-  color: var(--success, #3ecf8e);
+  color: var(--success);
 }
 
 .free-llm-row[data-state='rejected'] .free-llm-state {
@@ -301,7 +301,7 @@
 
 .free-llm-result {
   font-size: 12px;
-  color: var(--success, #3ecf8e);
+  color: var(--success);
 }
 
 .free-llm-result.failed {

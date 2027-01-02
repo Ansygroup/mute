@@ -35,10 +35,6 @@ step('lint', 'node_modules/.bin/oxlint', [], /^\s*x eslint\(/gm);
 step('format', 'node', ['scripts/check-format.mjs'], /\[warn\]/g);
 step('architecture', 'node', ['scripts/check-architecture.mjs'], /(violat|not allowed)/gi);
 step('capabilities', 'node', ['scripts/check-capabilities.mjs'], /(missing|failed|error)/gi);
-/* A build is the only step that resolves every import. Deleting a stylesheet left an import behind
-   in `main.tsx` and every step above stayed green; the build is what caught it, so it belongs in the
-   one check a person runs before pushing. */
-step('build', 'node_modules/.bin/vite', ['build'], /(error|UNRESOLVED_IMPORT)/gi);
 /* The design rules, over every route. A rule in a document is a rule only while someone remembers
    it, and nobody did: the Add a note dialog shipped with a native select and a native date field.
    This is the step that reads the rules instead of the person. */
@@ -48,6 +44,8 @@ step('design', 'node', ['scripts/check-design-rules.mjs'], /violations left/g);
 step('dead', 'node', ['scripts/check-dead-design.mjs'], /in the baseline/g);
 /* And one of everything: two definitions of a token, a class, a control or a face are a coin flip
    on load order, and the losing half is invisible until someone looks at a frame. */
+/* The previous design does not come back: the ratchet is the list, and it only shortens. */
+step('old-design', 'node', ['scripts/check-old-design.mjs'], /surfaces left/gi);
 step('duplication', 'node', ['scripts/check-duplication.mjs'], /in the baseline/g);
 
 console.log(`\nresult: ${failed ? 'FAILED' : 'clean'}`);

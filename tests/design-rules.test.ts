@@ -22,6 +22,9 @@ const script = join(root, 'scripts', 'check-design-rules.mjs');
 const run = (cwd: string, ...args: string[]) =>
   spawnSync('node', [script, ...args], { cwd, encoding: 'utf8' });
 
+/* The spacing scale lives in the palette now, so every fixture needs one. */
+const SPACE = Array.from({ length: 25 }, (_, n) => `  --space-${n}: ${n}px;`).join('\n');
+
 /** A tree with one violation of each kind, and a design layer to judge it against. */
 function tree() {
   const dir = mkdtempSync(join(tmpdir(), 'mute-design-rules-'));
@@ -30,9 +33,10 @@ function tree() {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, body);
   };
+  /* The scale lives in the palette now, so a fixture needs one or the check refuses to run. */
   write(
     'src/web/theme.css',
-    ':root {\n  --ink: #f5f6f8;\n  --ink-quiet: #b6bcc4;\n  --success: #8fe3b0;\n}\n',
+    `:root {\n  --ink: #f5f6f8;\n  --ink-quiet: #b6bcc4;\n  --success: #8fe3b0;\n${SPACE}\n}\n`,
   );
   write(
     'src/web/design/room.css',
@@ -161,7 +165,7 @@ function dialogTree({ surface, padding }: { surface: string; padding: string }) 
   };
   write(
     'src/web/theme.css',
-    ':root {\n  --ink: #f5f6f8;\n  --glass-fill: rgba(13, 15, 18, 0.44);\n  --surface-overlay: #2c2c2e;\n}\n',
+    `:root {\n  --ink: #f5f6f8;\n  --glass-fill: rgba(13, 15, 18, 0.44);\n  --surface-overlay: #2c2c2e;\n${SPACE}\n}\n`,
   );
   write('src/web/design/room.css', ':root {\n  --r-glass: 18px;\n}\n');
   write(
@@ -218,4 +222,25 @@ test('a native control inside the primitive is not counted, and one anywhere els
   const output = run(dir, '--report').stdout;
   assert.match(output, /screen\.tsx/);
   assert.doesNotMatch(output, /fields\.tsx/);
+});
+
+test('a picture of a theme is declared, not converted, and a stale declaration stops the run', () => {
+  const dir = tree();
+  mkdirSync(join(dir, 'src/web/components'), { recursive: true });
+  /* The declared file: a swatch drawing its own light and dark greys. */
+  writeFileSync(
+    join(dir, 'src/web/components/account-settings.css'),
+    '.account-theme-scene i {\n  background: #f1f1f1;\n}\n',
+  );
+  const output = run(dir, '--report').stdout;
+  assert.doesNotMatch(output, /account-settings\.css/);
+
+  /* The same file with no swatch in it: the declaration matches nothing, so the run refuses. */
+  writeFileSync(
+    join(dir, 'src/web/components/account-settings.css'),
+    '.other {\n  color: var(--ink);\n}\n',
+  );
+  const stale = run(dir, '--report');
+  assert.equal(stale.status, 1);
+  assert.match(stale.stderr, /matched nothing/);
 });
