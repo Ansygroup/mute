@@ -2210,8 +2210,6 @@ h3 {
 }
 .composer {
   border-radius: 28px;
-  background: var(--glass);
-  backdrop-filter: blur(24px) saturate(180%);
   border-color: var(--hairline);
 }
 .send-button {
