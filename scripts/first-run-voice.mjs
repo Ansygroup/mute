@@ -728,6 +728,13 @@ try {
       walk.presses.length > 0,
       'The walk pressed nothing at all on the road to chat, so it exercised no first run.',
     );
+    /* The record control lives in the OPEN composer, and the chat page draws a resting bar until
+       somebody asks to talk. Walk 5 proved that the hard way: this assertion looked for
+       `.composer-right button.record-button` while the page was at rest, found nothing, and failed
+       with the page's own words - "Zero is getting ready on this computer, 2.5 GB ... Mute is
+       downloading a model" - which is the right state and the wrong place to look. `openComposer`
+       is the driver's own way in, and it is what the voice half of this check already used. */
+    await browser.openComposer();
     const control = await browser.evaluate(`(() => {
       const node = document.querySelector(${JSON.stringify(ptt)});
       if (!node) return null;
