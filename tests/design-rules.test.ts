@@ -187,6 +187,39 @@ function dialogTree({ surface, padding }: { surface: string; padding: string }) 
   return dir;
 }
 
+/*
+ * The colour parser strips the `%` before it coerces, and the coercion is the reason why.
+ *
+ * `Number('50%')` is NaN while `Number.parseFloat('50%')` is 50, so a `Number(...)` on a component
+ * that still carried its sign would turn every hsl colour in the tree into a colour nothing else
+ * matches - a check that reports a violation nobody can fix, or worse, quietly stops comparing.
+ * The two assertions on the language are the trap itself; the fixture is the parser walking round
+ * it: an hsl in a page and the same colour as a token have to be one colour to the gate.
+ */
+test('the colour parser reads a percentage, and the coercion that would not', () => {
+  assert.equal(Number.parseFloat('50%'), 50);
+  assert.ok(Number.isNaN(Number('50%')), 'Number("50%") is NaN, which is why the sign is stripped');
+
+  const dir = tree();
+  mkdirSync(join(dir, 'src/web/components'), { recursive: true });
+  /* hsl(210, 50%, 50%) is rgb(64, 128, 191); the token declares it, the page spells it the other way. */
+  writeFileSync(
+    join(dir, 'src/web/theme.css'),
+    `:root {\n  --ink: #f5f6f8;\n  --ink-quiet: #b6bcc4;\n  --success: #8fe3b0;\n  --accent: rgb(64, 128, 191);\n${SPACE}\n}\n`,
+  );
+  writeFileSync(
+    join(dir, 'src/web/components/pill.css'),
+    '.pill {\n  color: hsl(210, 50%, 50%);\n}\n',
+  );
+  writeFileSync(
+    join(dir, 'src/web/main.tsx'),
+    "import './theme.css';\nimport './design/room.css';\nimport './components/pill.css';\n",
+  );
+  const result = run(dir);
+  const output = `${result.stdout}${result.stderr}`;
+  assert.doesNotMatch(output, /hsl\(210/, output);
+});
+
 test('a dialog painted any other surface fails, token or literal', () => {
   const dir = dialogTree({ surface: 'var(--surface-overlay)', padding: '24px' });
   const result = run(dir);

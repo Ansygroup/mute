@@ -399,9 +399,13 @@ const SPACING =
  */
 const channels = (colour) => {
   const text = colour.trim().toLowerCase();
+  /* A component still carries its sign here: `50%` is a percentage, and `Number('50%')` is NaN.
+     So the sign comes off first and the number is read after it, which is the same parse
+     `parseFloat` did and the lint rule asked for in a different shape. */
+  const numeric = (value) => Number(String(value ?? '0').replace('%', ''));
   const alpha = (value) => {
     if (value === undefined) return 1;
-    const number = Number(value);
+    const number = numeric(value);
     if (Number.isNaN(number)) return 1;
     return value.endsWith('%') ? number / 100 : number;
   };
@@ -413,9 +417,9 @@ const channels = (colour) => {
   }
   const numbers = text.match(/-?[\d.]+%?/g)?.map((value) => value) ?? [];
   if (text.startsWith('hsl')) {
-    const hue = Number(numbers[0] ?? '0');
-    const saturation = Number(numbers[1] ?? '0') / 100;
-    const lightness = Number(numbers[2] ?? '0') / 100;
+    const hue = numeric(numbers[0]);
+    const saturation = numeric(numbers[1]) / 100;
+    const lightness = numeric(numbers[2]) / 100;
     const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
     const sector = (hue % 360) / 60;
     const x = chroma * (1 - Math.abs((sector % 2) - 1));
@@ -431,7 +435,7 @@ const channels = (colour) => {
     return [...table.map((value) => Math.round((value + offset) * 255)), alpha(numbers[3])];
   }
   const scale = (value) => {
-    const number = Number(value);
+    const number = numeric(value);
     return value.endsWith('%') ? Math.round((number / 100) * 255) : Math.round(number);
   };
   return [
