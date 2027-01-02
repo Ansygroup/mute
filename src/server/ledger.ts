@@ -830,6 +830,9 @@ export function createLedger({
       get transcriptionConfigured() {
         return base.transcriptionConfigured;
       },
+      get remoteTranscriptionConfigured() {
+        return base.remoteTranscriptionConfigured;
+      },
       get voices() {
         return base.voices;
       },

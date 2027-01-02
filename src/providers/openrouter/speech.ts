@@ -18,6 +18,7 @@ export function createOpenRouterSpeechProvider(options: {
   );
   return {
     id: 'openrouter',
+    remoteTranscriptionConfigured: true,
     voices,
     defaultVoice: `${options.speechModel === 'hexgrad/kokoro-82m' ? 'kokoro' : 'elevenlabs'}:${options.voice ?? (options.speechModel === 'hexgrad/kokoro-82m' ? 'af_heart' : 'sarah')}`,
     get configured() {
