@@ -160,10 +160,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     };
   }>('/api/speech');
   const recorder = useVoiceRecorder(draftKey, speech?.transcriptionFormat, active);
-  const listening = recorder.phase === 'recording';
-  useEffect(() => {
-    onListening?.(listening);
-  }, [listening, onListening]);
   const [showAudioSetup, setShowAudioSetup] = useState(false);
   const [preparingAudio, setPreparingAudio] = useState(false);
   const [audioSetupError, setAudioSetupError] = useState('');
@@ -787,6 +783,11 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       focus();
     },
   });
+
+  const listening = recorder.phase === 'recording' || dictation.recording;
+  useEffect(() => {
+    onListening?.(listening);
+  }, [listening, onListening]);
   /*
    * The frame owns the download; the composer owns the recording.
    *
