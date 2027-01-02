@@ -272,8 +272,18 @@ export function createHear(fetcher: typeof fetch = fetch): Hear {
         };
         const state = body.localInput?.state;
         const progress = body.localInput?.progress;
+        /*
+         * Only the engine's own `ready` means the recogniser is here.
+         *
+         * This used to answer `ready` for every state it did not recognise, which is the one answer
+         * that stops the frame asking for the model at all (`shouldAskForModel`). A state the server
+         * added later would land as "nothing to do" and the download would never be requested - the
+         * same shape as a read that failed once, which this file already records costing a download.
+         * An unrecognised state is `unknown`, and the frame asks on it.
+         */
+        if (state === 'ready') return { state: 'ready' };
         if (state !== 'not_downloaded' && state !== 'downloading' && state !== 'failed')
-          return { state: 'ready' };
+          return { state: 'unknown' };
         return typeof progress === 'number' ? { state, progress } : { state };
       } catch {
         return { state: 'unknown' };
