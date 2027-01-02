@@ -15,12 +15,27 @@ on:
   # A branch push runs neither workflow, and the point of the path filters
   # and the suppression pack is that they are checked before they reach main.
   workflow_dispatch:
-  push:
-    branches: ['main']
   pull_request:
-    branches: ['main']
+    paths:
+      - '**/*.ts'
+      - '**/*.tsx'
+      - '**/*.js'
+      - '**/*.mjs'
+      - '**/*.cjs'
+      - '**/*.py'
+      - 'package.json'
+      - '**/package.json'
+      - 'pnpm-lock.yaml'
+      - '**/pnpm-lock.yaml'
+      - 'requirements*.txt'
+      - '**/requirements*.txt'
+      - '.github/workflows/**'
   schedule:
     - cron: '38 16 * * 4'
+
+concurrency:
+  group: codeql-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   analyze:
