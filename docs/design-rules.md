@@ -93,15 +93,15 @@ Against `design/consolidated@d1a0aed4e`, sixteen routes: **57**, from
 The per-route text report prints a finding once for each route it appears on, so its sections add up
 to more; that is the same fact counted a second way, and the heading carries the distinct count.
 
-| rule             | count | what it is                                                                                     |
-| ---------------- | ----- | ---------------------------------------------------------------------------------------------- |
-| `native-control` | 0     | the select and the date field are gone, which is the complaint this lane began from             |
-| `spacing`        | 35    | padding and margins off the layer's scale; `28px` on its own accounts for 26 findings           |
-| `colour`         | 13    | three in `chat.css`, and ten across `feedback-attachments.css`, `whatsapp-setup.css`, `secondary-pages.css` and singles |
-| `glass`          | 7     | surfaces drawing their own backdrop-filter instead of wearing `.glass`                         |
-| `fixed`          | 1     | the onboarding footer pins itself to the viewport                                              |
-| `dialog-surface` | 1     | the vault confirm dialog paints `background: none`                                             |
-| **total**        | **57** |                                                                                               |
+| rule             | count  | what it is                                                                                                              |
+| ---------------- | ------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `native-control` | 0      | the select and the date field are gone, which is the complaint this lane began from                                     |
+| `spacing`        | 35     | padding and margins off the layer's scale; `28px` on its own accounts for 26 findings                                   |
+| `colour`         | 13     | three in `chat.css`, and ten across `feedback-attachments.css`, `whatsapp-setup.css`, `secondary-pages.css` and singles |
+| `glass`          | 7      | surfaces drawing their own backdrop-filter instead of wearing `.glass`                                                  |
+| `fixed`          | 1      | the onboarding footer pins itself to the viewport                                                                       |
+| `dialog-surface` | 1      | the vault confirm dialog paints `background: none`                                                                      |
+| **total**        | **57** |                                                                                                                         |
 
 The heading, the table and the baseline are one fact and come from one run of `--json` on this
 branch. Regenerate rather than edit: a table measured on one branch and pasted onto another is how
