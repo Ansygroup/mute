@@ -17,6 +17,24 @@ function baseCommit() {
   }
 }
 
+/*
+ * The two files a failed patch leaves behind, refused anywhere in the tree.
+ *
+ * This script used to check only the files it knew about, so a `.rej` that `git add -A` carried into
+ * a commit passed here and failed the CI format job twice - which runs prettier over the whole tree
+ * and has no parser for one. A `.rej` also means a patch did not apply cleanly somewhere, so saying
+ * so loudly is the point: the file is the evidence, not the problem.
+ */
+const leftovers = git(['ls-files', '-z'])
+  .split('\0')
+  .filter((path) => /\.(rej|orig)$/.test(path));
+if (leftovers.length) {
+  console.error('format:check found patch leftovers in the tree:');
+  for (const path of leftovers) console.error(`  ${path}`);
+  console.error('A .rej or .orig is never meant to be committed, and it means a patch failed.');
+  process.exit(1);
+}
+
 const base = baseCommit();
 if (!base) {
   console.error('format:check needs a base commit: set FORMAT_BASE, or fetch origin/main first.');
@@ -34,6 +52,13 @@ const untracked = git(['status', '--porcelain', '-z', '--untracked-files=all'])
   .filter((entry) => entry.startsWith('?? '))
   .map((entry) => entry.slice(3));
 
+/*
+ * What this change touched, plus the leftovers check above.
+ *
+ * The CI format job runs prettier over the whole tree and takes minutes; a check that slow is one
+ * people stop running. The tree-wide question is the job's to answer, and the leftover refusal is
+ * what makes the common way it goes red - a `.rej` carried in by `git add -A` - fail here first.
+ */
 const files = [...new Set([...changed, ...untracked])];
 if (!files.length) {
   console.log(`format:check: no changed files since ${base.slice(0, 12)}.`);
