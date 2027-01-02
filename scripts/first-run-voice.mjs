@@ -758,6 +758,42 @@ try {
         'Voice input is off, so nothing was asked for and there was no download to stall. That is a setup step this phase needs, not the bar failing: the switch at Settings, Voice and audio could not be turned on.',
       );
     await browser.navigate(new URL('/talk', origin).href);
+    /*
+     * Nothing downloads until somebody asks for it, and on a fresh profile the voice control is the
+     * only thing that asks. Until 2027-01-02 this phase switched voice on, navigated here and then
+     * waited four minutes for a bar that could not appear, because it never opened the composer and
+     * never pressed the microphone: the evidence from run 53228332284 is `composer: { open: false,
+     * control: null }` and `speech: { state: "not_downloaded" }` in the same breath. So the walk was
+     * named after a feature it had never once exercised.
+     *
+     * The control is found by its class, the same one this script already uses for the press
+     * (`ptt`), and the wait matters as much as the press: pressing before it renders is the same
+     * bug with a different stack trace.
+     */
+    const composerOpened = await browser.evaluate(`(() => {
+      const box = document.querySelector('.composer textarea, .composer [contenteditable="true"], .composer');
+      if (!box) return false;
+      box.focus();
+      box.click?.();
+      return true;
+    })()`);
+    const control = await waitFor('the composer voice control to appear', 60_000, async () => {
+      const seen = await browser.evaluate(`(() => {
+        const button = document.querySelector(${JSON.stringify(ptt)});
+        if (!button) return null;
+        return { present: true, disabled: Boolean(button.disabled) };
+      })()`);
+      return seen?.present ? seen : false;
+    });
+    await writeFile(
+      join(outDir, 'stall-control.json'),
+      JSON.stringify({ composerOpened, control }, null, 2),
+    );
+    await browser.evaluate(`(() => {
+      const button = document.querySelector(${JSON.stringify(ptt)});
+      if (button) button.click();
+      return Boolean(button);
+    })()`);
     const hint = `(() => {
       const line = document.querySelector('.shell > .voice .hint');
       return line ? { text: line.textContent.trim(), tone: line.getAttribute('data-tone') } : null;
@@ -789,6 +825,21 @@ try {
       },
     );
     await writeFile(join(outDir, 'stall-started.json'), JSON.stringify({ started }, null, 2));
+    /* What a person needs to know is whether the app can hear them, not what a widget said. The bar
+       reaching a number is evidence the download is moving; this is evidence the product moved. */
+    const after = await browser.evaluate(`fetch('/api/speech')
+      .then((r) => r.json())
+      .then((body) => body?.localInput ?? null)
+      .catch(() => null)`);
+    await writeFile(
+      join(outDir, 'stall-speech-after.json'),
+      JSON.stringify({ speech: after }, null, 2),
+    );
+    assert.notEqual(
+      after?.state,
+      'not_downloaded',
+      'The download bar reported progress, but the product still says the recogniser is not downloaded. A bar that moves while the state does not is the widget lying, not the app working.',
+    );
     const rule = `MuteVoiceStall-${process.env.GITHUB_RUN_ID ?? process.pid}-${Date.now()}`;
     const firewall = (command) =>
       run('powershell', ['-NoProfile', '-NonInteractive', '-Command', command]);
