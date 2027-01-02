@@ -200,6 +200,7 @@ test(
             speech: createSpeech({
               id: 'fixture',
               configured: true,
+              remoteTranscriptionConfigured: false,
               async transcribe() {
                 transcriptions++;
                 return spokenCode;

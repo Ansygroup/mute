@@ -504,6 +504,7 @@ test(
     let chatReady = true;
     const speech = createSpeech({
       id: 'fixture',
+      remoteTranscriptionConfigured: false,
       get configured() {
         return speechReady;
       },

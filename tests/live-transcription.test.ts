@@ -24,7 +24,6 @@ function speech(lines: string[]): LiveTranscriptionSpeech & { calls: number } {
   const provider = {
     calls: 0,
     transcriptionConfigured: true,
-    remoteTranscriptionConfigured: true,
     async transcribe() {
       const next = lines[Math.min(provider.calls, lines.length - 1)] ?? '';
       provider.calls += 1;
@@ -121,7 +120,6 @@ describe('live transcription route', () => {
         pushToTalk: true,
         speech: {
           transcriptionConfigured: true,
-          remoteTranscriptionConfigured: true,
           async transcribe() {
             if (chunks++ === 0) throw new NoSpeechHeardError();
             return 'Short draft';
@@ -162,7 +160,6 @@ describe('live transcription route', () => {
         pushToTalk: false,
         speech: {
           transcriptionConfigured: false,
-          remoteTranscriptionConfigured: false,
           async transcribe() {
             return '';
           },

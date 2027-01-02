@@ -146,6 +146,7 @@ test('speech previews reject unavailable voices, serialize generation and releas
     speech: createSpeech({
       id: 'fixture',
       configured: true,
+      remoteTranscriptionConfigured: false,
       get defaultVoice() {
         return defaultVoice;
       },
@@ -261,6 +262,7 @@ test('speech previews reject unavailable voices, serialize generation and releas
         speech: createSpeech({
           id: 'local-fixture',
           configured: true,
+          remoteTranscriptionConfigured: false,
           voices: speechVoices.filter((voice) => voice.engine === 'Local'),
           synthesize: async () => assert.fail('Preparing voices must not generate audio.'),
         }),
@@ -1343,6 +1345,7 @@ test(
       speech: {
         id: 'fixture',
         configured: true,
+        remoteTranscriptionConfigured: false,
         transcribe: async (_audio, _signal, report) => {
           voiceCalls++;
           report?.({

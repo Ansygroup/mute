@@ -1,16 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSpeech } from '../src/server/speech.ts';
+import type { SpeechProvider } from '../src/ports/speech.ts';
 
 // A required member on a type can still be `undefined` at runtime, so the property the prepare
 // guard reads is asserted as a boolean on the composed provider rather than trusted from the type.
 
-const provider = (remote: boolean) => ({
+const provider = (remote: boolean): SpeechProvider => ({
   id: 'synthetic-cloud',
   configured: true,
   transcriptionConfigured: true,
   remoteTranscriptionConfigured: remote,
-  synthesize: async () => 'spoken',
+  synthesize: async () => ({
+    bytes: Buffer.alloc(0),
+    mimeType: 'audio/wav',
+    fileName: 'silence.wav',
+  }),
   transcribe: async () => 'heard',
 });
 

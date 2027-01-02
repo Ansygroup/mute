@@ -480,7 +480,6 @@ function demoApp(
     speech: {
       configured: true,
       transcriptionConfigured: false,
-      remoteTranscriptionConfigured: false,
       transcribe: async () => '',
       synthesize: async (text) => {
         spoken.push(text);
@@ -536,7 +535,6 @@ test('receptionist demo answers a visitor in plain words when audio fails', asyn
     speech: {
       configured: true,
       transcriptionConfigured: true,
-      remoteTranscriptionConfigured: true,
       transcribe: async () => {
         throw new SpeechProviderError(
           'whisper-cli failed: OpenAI returned 401 unauthorized for gpt-4o-transcribe',

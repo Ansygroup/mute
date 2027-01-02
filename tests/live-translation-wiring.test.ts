@@ -16,7 +16,6 @@ const audio = Buffer.from('not really audio').toString('base64');
 function speech(text: string): LiveTranscriptionSpeech {
   return {
     transcriptionConfigured: true,
-    remoteTranscriptionConfigured: true,
     async transcribe() {
       return text;
     },
