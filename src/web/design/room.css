@@ -453,6 +453,10 @@ html[data-surface='room'] {
   --link-hover: #b3cbf8;
   --primary-pressed: #1f3576;
   --primary-foreground: #ffffff;
+  /* The red the room's ground was already proving in the dark theme. The room owns this surface, so
+     it owns the red that sits on it: without this the light theme resolved --destructive to #d70015,
+     a red picked for a white page, and landed it on #04050a at 3.7:1. */
+  --destructive: #ff6961;
   --ring: #4f8bf0;
   --focus-border: rgba(79, 139, 240, 0.65);
   --focus-halo: 0 0 0 4px rgba(79, 139, 240, 0.2);
