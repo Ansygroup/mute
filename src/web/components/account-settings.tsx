@@ -515,7 +515,10 @@ export function AccountSettings({
    */
   const heldView = (section: MemoryViewSection) => heldViewOf(memoryViews[section], account);
   const keepView = (section: MemoryViewSection, view: MemoryNavigationState) =>
-    setMemoryViews((held) => ({ ...held, [section]: { ownerId: account.user.id, view } }));
+    setMemoryViews((held) => ({
+      ...held,
+      [section]: { ownerId: account.user?.id ?? '', view },
+    }));
   const source = (section: MemoryViewSection) => (messageId: string, view: MemoryNavigationState) =>
     requestExit(() => {
       keepView(section, view);
@@ -696,9 +699,13 @@ export function AccountSettings({
                           settings.
                         </p>
                       </section>
-                    ) : (
+                    ) : account.user ? (
+                      /* The dialog outlives the session that opened it: a reload unmounts nothing, so
+                         this tab can render in the window where the account has not arrived yet.
+                         `account.user` is a non-null assertion over a value that is undefined there,
+                         so reading `.id` on the render path is the same crash the held view had. */
                       <BrowserNotificationSettings ownerId={account.user.id} />
-                    )}
+                    ) : null}
                     <QuietHours />
                   </section>
                   <section className="settings-category" aria-labelledby={`${id}-models`}>
