@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+
+import { bounded, operationTimeoutMs } from './operation-budget.mjs';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
@@ -67,11 +69,20 @@ function fromServer(value) {
   );
 }
 
-export function createAppPreferencesStore(path, { request, isReady }) {
+export function createAppPreferencesStore(
+  path,
+  { request, isReady, operationTimeoutMs: budget = operationTimeoutMs },
+) {
   let state;
   let operations = Promise.resolve();
   function serialized(operation) {
-    const result = operations.then(operation);
+    const result = operations.then(() =>
+      bounded(
+        Promise.resolve().then(operation),
+        budget,
+        'Mute waited too long for its saved preferences. Nothing was changed.',
+      ),
+    );
     operations = result.catch(() => {});
     return result;
   }
