@@ -20,6 +20,7 @@ export function Select<T extends string>({
   ariaLabel,
   className,
   id,
+  disabled = false,
 }: {
   value: T;
   values: readonly T[];
@@ -52,6 +53,7 @@ export function Select<T extends string>({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={ariaLabel}
+        disabled={disabled}
         onClick={() => setOpen((shown) => !shown)}
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -126,6 +128,7 @@ export function DateField({
   ariaLabel,
   id,
   className,
+  disabled = false,
 }: {
   /** `YYYY-MM-DD`, or an empty string for no day. */
   value: string;
@@ -177,6 +180,7 @@ export function DateField({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={ariaLabel}
+        disabled={disabled}
         onClick={() => setOpen((shown) => !shown)}
       >
         <span className={cn('app-date-value', !value && 'is-empty')}>

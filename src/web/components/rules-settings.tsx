@@ -8,6 +8,7 @@ import {
 import { api } from '../lib/api';
 import { usePageData } from '../hooks/use-page-data';
 import { Button, Field, Input, Loading, Notice } from './ui';
+import { Select } from './fields';
 
 interface RulesResponse {
   rules: PermissionRule[];
@@ -136,15 +137,15 @@ export function RulesSettings() {
         }}
       >
         <Field label="Effect">
-          <select
+          <Select
             id={`${id}-effect`}
             value={effect}
+            values={['allow', 'ask'] as const}
+            labels={{ allow: 'Allow without asking', ask: 'Always ask first' }}
+            ariaLabel="Effect"
             disabled={busy}
-            onChange={(event) => setEffect(event.target.value as PermissionRuleEffect)}
-          >
-            <option value="allow">Allow without asking</option>
-            <option value="ask">Always ask first</option>
-          </select>
+            onChange={(next) => setEffect(next as PermissionRuleEffect)}
+          />
         </Field>
         <Field label="Action">
           <Input
