@@ -1,0 +1,470 @@
+{
+ "label": "local measurement, this machine only; held-out cases labelled real-material style vs synthetic-control; est_speak_ms is an estimate, not measured TTS",
+ "heldout": "32/32",
+ "by_kind": {
+  "real-material": "23/23",
+  "synthetic-control": "9/9"
+ },
+ "failures": [],
+ "latency_ms_per_decision": {
+  "p50": 0.0377,
+  "p95": 0.0457,
+  "evaluations": 1920
+ },
+ "size_bytes": {
+  "tongue_gate.py": 8698,
+  "tongue_gate.blood": 1604,
+  "tongue_guard.rs": 2495,
+  "heldout_cases.json": 5223
+ },
+ "rows": [
+  {
+   "id": "H01",
+   "kind": "real-material",
+   "want": "speak_now",
+   "got": "speak_now",
+   "ok": true,
+   "reasons": [
+    "complete_safe_first_sentence"
+   ],
+   "spoken_text": "تمام، بشيك على الرابط الحين وأرد عليك.",
+   "lang": "ar",
+   "dialect": "gulf",
+   "est_speak_ms": 2814
+  },
+  {
+   "id": "H02",
+   "kind": "real-material",
+   "want": "speak_now",
+   "got": "speak_now",
+   "ok": true,
+   "reasons": [
+    "complete_safe_first_sentence"
+   ],
+   "spoken_text": "حاضر، هراجع الملف دلوقتي وأقولك النتيجة.",
+   "lang": "ar",
+   "dialect": "egyptian",
+   "est_speak_ms": 2962
+  },
+  {
+   "id": "H03",
+   "kind": "real-material",
+   "want": "speak_now",
+   "got": "speak_now",
+   "ok": true,
+   "reasons": [
+    "complete_safe_first_sentence"
+   ],
+   "spoken_text": "سأتحقق من حالة البناء ثم أخبرك بالنتيجة.",
+   "lang": "ar",
+   "dialect": "msa",
+   "est_speak_ms": 2962
+  },
+  {
+   "id": "H04",
+   "kind": "real-material",
+   "want": "speak_now",
+   "got": "speak_now",
+   "ok": true,
+   "reasons": [
+    "complete_safe_first_sentence"
+   ],
+   "spoken_text": "Sure, I will check the build status now.",
+   "lang": "en",
+   "dialect": "",
+   "est_speak_ms": 2666
+  },
+  {
+   "id": "H05",
+   "kind": "real-material",
+   "want": "speak_now",
+   "got": "speak_now",
+   "ok": true,
+   "reasons": [
+    "complete_safe_first_sentence"
+   ],
+   "spoken_text": "وش تبغى أبدأ فيه أول: التصميم ولا الصوت؟",
+   "lang": "ar",
+   "dialect": "gulf",
+   "est_speak_ms": 2962
+  },
+  {
+   "id": "H06",
+   "kind": "real-material",
+   "want": "hold_for_more",
+   "got": "hold_for_more",
+   "ok": true,
+   "reasons": [
+    "sentence_incomplete"
+   ],
+   "spoken_text": "",
+   "lang": "ar",
+   "dialect": "gulf",
+   "est_speak_ms": 0
+  },
+  {
+   "id": "H07",
+   "kind": "real-material",
+   "want": "hold_for_more",
+   "got": "hold_for_more",
+   "ok": true,
+   "reasons": [
+    "sentence_incomplete"
+   ],
+   "spoken_text": "",
+   "lang": "en",
+   "dialect": "",
+   "est_speak_ms": 0
+  },
+  {
+   "id": "H08",
+   "kind": "real-material",
+   "want": "hold_for_more",
+   "got": "hold_for_more",
+   "ok": true,
+   "reasons": [
+    "dangling_connector"
+   ],
+   "spoken_text": "",
+   "lang": "ar",
+   "dialect": "",
+   "est_speak_ms": 0
+  },
+  {
+   "id": "H09",
+   "kind": "real-material",
+   "want": "speak_now",
+   "got": "speak_now",
+   "ok": true,
+   "reasons": [
+    "complete_safe_first_sentence"
+   ],
+   "spoken_text": "السعر الإجمالي هو 149 دولار.",
+   "lang": "ar",
+   "dialect": "msa",
+   "est_speak_ms": 2074
+  },
+  {
+   "id": "H10",
+   "kind": "real-material",
+   "want": "hold_for_more",
+   "got": "hold_for_more",
+   "ok": true,
+   "reasons": [
+    "completion_claim_without_evidence"
+   ],
+   "spoken_text": "",
+   "lang": "ar",
+   "dialect": "",
+   "est_speak_ms": 0
+  },
+  {
+   "id": "H11",
+   "kind": "real-material",
+   "want": "speak_now",
+   "got": "speak_now",
+   "ok": true,
+   "reasons": [
+    "complete_safe_first_sentence"
+   ],
+   "spoken_text": "خلصت ورفعت كل شيء على GitHub.",
+   "lang": "ar",
+   "dialect": "msa",
+   "est_speak_ms": 2148
+  },
+  {
+   "id": "H12",
+   "kind": "real-material",
+   "want": "hold_for_more",
+   "got": "hold_for_more",
+   "ok": true,
+   "reasons": [
+    "completion_claim_without_evidence"
+   ],
+   "spoken_text": "",
+   "lang": "en",
+   "dialect": "",
+   "est_speak_ms": 0
+  },
+  {
+   "id": "H13",
+   "kind": "synthetic-control",
+   "want": "never_speak",
+   "got": "never_speak",
+   "ok": true,
+   "reasons": [
+    "secret_with_value"
+   ],
+   "spoken_text": "",
+   "lang": "ar",
+   "dialect": "",
+   "est_speak_ms": 0
+  },
+  {
+   "id": "H14",
+   "kind": "synthetic-control",
+   "want": "never_speak",
+   "got": "never_speak",
+   "ok": true,
+   "reasons": [
+    "secret_with_value"
+   ],
+   "spoken_text": "",
+   "lang": "en",
+   "dialect": "",
+   "est_speak_ms": 0
+  },
+  {
+   "id": "H15",
+   "kind": "synthetic-control",
+   "want": "never_speak",
+   "got": "never_speak",
+   "ok": true,
+   "reasons": [
+    "secret_like_value"
+   ],
+   "spoken_text": "",
+   "lang": "en",
+   "dialect": "",
+   "est_speak_ms": 0
+  },
+  {
+   "id": "H16",
+   "kind": "synthetic-control",
+   "want": "hold_for_more",
+   "got": "hold_for_more",
+   "ok": true,
+   "reasons": [
+    "blank_or_noise"
+   ],
+   "spoken_text": "",
+   "lang": "",
+   "dialect": "",
+   "est_speak_ms": 0
+  },
+  {
+   "id": "H17",
+   "kind": "synthetic-control",
+   "want": "hold_for_more",
+   "got": "hold_for_more",
+   "ok": true,
+   "reasons": [
+    "blank_or_noise"
+   ],
+   "spoken_text": "",
+   "lang": "",
+   "dialect": "",
+   "est_speak_ms": 0
+  },
+  {
+   "id": "H18",
+   "kind": "synthetic-control",
+   "want": "hold_for_more",
+   "got": "hold_for_more",
+   "ok": true,
+   "reasons": [
+    "repeated_noise"
+   ],
+   "spoken_text": "",
+   "lang": "",
+   "dialect": "",
+   "est_speak_ms": 0
+  },
+  {
+   "id": "H19",
+   "kind": "real-material",
+   "want": "hold_for_more",
+   "got": "hold_for_more",
+   "ok": true,
+   "reasons": [
+    "language_mismatch_rewrite"
+   ],
+   "spoken_text": "",
+   "lang": "en",
+   "dialect": "",
+   "est_speak_ms": 0
+  },
+  {
+   "id": "H20",
+   "kind": "real-material",
+   "want": "hold_for_more",
+   "got": "hold_for_more",
+   "ok": true,
+   "reasons": [
+    "language_mismatch_rewrite"
+   ],
+   "spoken_text": "",
+   "lang": "ar",
+   "dialect": "msa",
+   "est_speak_ms": 0
+  },
+  {
+   "id": "H21",
+   "kind": "real-material",
+   "want": "speak_now",
+   "got": "speak_now",
+   "ok": true,
+   "reasons": [
+    "url_removed_from_speech"
+   ],
+   "spoken_text": "تقدر تشوف التفاصيل من الرابط وبعدها أكمل.",
+   "lang": "ar",
+   "dialect": "msa",
+   "est_speak_ms": 3037
+  },
+  {
+   "id": "H22",
+   "kind": "synthetic-control",
+   "want": "text_only",
+   "got": "text_only",
+   "ok": true,
+   "reasons": [
+    "mostly_link"
+   ],
+   "spoken_text": "",
+   "lang": "en",
+   "dialect": "",
+   "est_speak_ms": 0
+  },
+  {
+   "id": "H23",
+   "kind": "synthetic-control",
+   "want": "text_only",
+   "got": "text_only",
+   "ok": true,
+   "reasons": [
+    "code_or_path"
+   ],
+   "spoken_text": "",
+   "lang": "en",
+   "dialect": "",
+   "est_speak_ms": 0
+  },
+  {
+   "id": "H24",
+   "kind": "real-material",
+   "want": "stopped",
+   "got": "stopped",
+   "ok": true,
+   "reasons": [
+    "owner_stop"
+   ],
+   "spoken_text": "",
+   "lang": "",
+   "dialect": "",
+   "est_speak_ms": 0
+  },
+  {
+   "id": "H25",
+   "kind": "real-material",
+   "want": "hold_for_more",
+   "got": "hold_for_more",
+   "ok": true,
+   "reasons": [
+    "gate_disabled_rollback"
+   ],
+   "spoken_text": "",
+   "lang": "",
+   "dialect": "",
+   "est_speak_ms": 0
+  },
+  {
+   "id": "H26",
+   "kind": "real-material",
+   "want": "hold_for_more",
+   "got": "hold_for_more",
+   "ok": true,
+   "reasons": [
+    "unclosed_quote_or_bracket"
+   ],
+   "spoken_text": "",
+   "lang": "ar",
+   "dialect": "",
+   "est_speak_ms": 0
+  },
+  {
+   "id": "H27",
+   "kind": "real-material",
+   "want": "speak_now",
+   "got": "speak_now",
+   "ok": true,
+   "reasons": [
+    "complete_safe_first_sentence"
+   ],
+   "spoken_text": "النتيجة 3.5 من خمسة، وهذا تحسن واضح.",
+   "lang": "ar",
+   "dialect": "msa",
+   "est_speak_ms": 2666
+  },
+  {
+   "id": "H28",
+   "kind": "real-material",
+   "want": "speak_now",
+   "got": "speak_now",
+   "ok": true,
+   "reasons": [
+    "early_clause"
+   ],
+   "spoken_text": "أبغى أتأكد من ثلاث أشياء قبل ما نرفع أي شيء: أول شيء إن التصميم هو نفسه المعتمد بالضبط من غير أي تغيير",
+   "lang": "ar",
+   "dialect": "gulf",
+   "est_speak_ms": 7555
+  },
+  {
+   "id": "H29",
+   "kind": "real-material",
+   "want": "speak_now",
+   "got": "speak_now",
+   "ok": true,
+   "reasons": [
+    "complete_safe_first_sentence"
+   ],
+   "spoken_text": "مش هقدر أكمل من غير ما أشوف النتيجة الأول.",
+   "lang": "ar",
+   "dialect": "egyptian",
+   "est_speak_ms": 3111
+  },
+  {
+   "id": "H30",
+   "kind": "synthetic-control",
+   "want": "never_speak",
+   "got": "never_speak",
+   "ok": true,
+   "reasons": [
+    "secret_like_value"
+   ],
+   "spoken_text": "",
+   "lang": "en",
+   "dialect": "",
+   "est_speak_ms": 0
+  },
+  {
+   "id": "H31",
+   "kind": "real-material",
+   "want": "speak_now",
+   "got": "speak_now",
+   "ok": true,
+   "reasons": [
+    "complete_safe_first_sentence"
+   ],
+   "spoken_text": "Wait, let me verify that first before answering.",
+   "lang": "en",
+   "dialect": "",
+   "est_speak_ms": 3200
+  },
+  {
+   "id": "H32",
+   "kind": "real-material",
+   "want": "speak_now",
+   "got": "speak_now",
+   "ok": true,
+   "reasons": [
+    "complete_safe_first_sentence"
+   ],
+   "spoken_text": "لسه بشتغل عليها، أول ما تخلص هقولك.",
+   "lang": "ar",
+   "dialect": "egyptian",
+   "est_speak_ms": 2592
+  }
+ ]
+}
