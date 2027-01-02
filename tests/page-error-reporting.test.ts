@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   createPageErrorReporter,
   describeThrown,
+  PAGE_ERROR_CAP_NOTE,
   PAGE_ERROR_REPEAT_MS,
   PAGE_ERROR_REPORT_LIMIT,
 } from '../src/web/lib/page-error-reporting';
@@ -33,7 +34,27 @@ test('a page that throws in a loop stops at the session cap', () => {
   const report = createPageErrorReporter((detail) => sent.push(detail.message));
   for (let index = 0; index < PAGE_ERROR_REPORT_LIMIT + 5; index += 1)
     report({ message: `error ${index}` }, index * (PAGE_ERROR_REPEAT_MS + 1));
-  assert.equal(sent.length, PAGE_ERROR_REPORT_LIMIT);
+  // The cap plus the one line that says the cap was reached; the five after it record nothing.
+  assert.equal(sent.length, PAGE_ERROR_REPORT_LIMIT + 1);
+  assert.equal(sent.at(-1), PAGE_ERROR_CAP_NOTE);
+});
+
+test('the cap says it was reached once, not on every call after it', () => {
+  const sent: string[] = [];
+  const report = createPageErrorReporter((detail) => sent.push(detail.message));
+  const step = PAGE_ERROR_REPEAT_MS + 1;
+  for (let index = 0; index < PAGE_ERROR_REPORT_LIMIT; index += 1)
+    report({ message: `error ${index}` }, index * step);
+  assert.equal(
+    sent.filter((message) => message === PAGE_ERROR_CAP_NOTE).length,
+    0,
+    'nothing is said before the cap is reached',
+  );
+  // Twenty more distinct errors after the cap: the marker is written once, not twenty times.
+  for (let index = 0; index < 20; index += 1)
+    report({ message: `after ${index}` }, (PAGE_ERROR_REPORT_LIMIT + index) * step);
+  assert.equal(sent.filter((message) => message === PAGE_ERROR_CAP_NOTE).length, 1);
+  assert.equal(sent.length, PAGE_ERROR_REPORT_LIMIT + 1);
 });
 
 test('a rejection that is not an Error still says what happened', () => {
