@@ -4,6 +4,7 @@ import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
 import { Tabs } from './tabs';
 import { Button, Loading, SearchField } from './ui';
 import { Check, Copy, Maximize2, Minimize2, RefreshCw, X } from './icons';
+import { Select } from './fields';
 
 type Block = {
   type: string;
@@ -640,23 +641,25 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
         <header className="artifact-drawer-header">
           <div className="artifact-drawer-title">
             <h2>Trace</h2>
-            <select
+            <Select
               className="trace-turn-picker"
-              aria-label="Turn"
+              ariaLabel="Turn"
               value={follow ? '' : current}
-              onChange={(event) => {
-                setFollow(event.target.value === '');
-                setTurnId(event.target.value || recent[0]?.id);
+              values={['', ...recent.map((turn) => turn.id)]}
+              labels={{
+                '': `Latest turn${recent[0] ? ` · ${recent[0].status}` : ''}`,
+                ...Object.fromEntries(
+                  recent.map((turn) => [
+                    turn.id,
+                    `${new Date(turn.startedAt).toLocaleTimeString()} · ${turn.source} · ${turn.status} · ${turn.prompt.replace(/\s+/g, ' ').slice(0, 48)}`,
+                  ]),
+                ),
               }}
-            >
-              <option value="">Latest turn{recent[0] ? ` · ${recent[0].status}` : ''}</option>
-              {recent.map((turn) => (
-                <option key={turn.id} value={turn.id}>
-                  {new Date(turn.startedAt).toLocaleTimeString()} · {turn.source} · {turn.status} ·{' '}
-                  {turn.prompt.replace(/\s+/g, ' ').slice(0, 48)}
-                </option>
-              ))}
-            </select>
+              onChange={(next) => {
+                setFollow(next === '');
+                setTurnId(next || recent[0]?.id);
+              }}
+            />
           </div>
           <div className="artifact-drawer-actions">
             <Button

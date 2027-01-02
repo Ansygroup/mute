@@ -48,6 +48,7 @@ import {
 import { AttachmentVideo } from './attachment-video';
 import { MessagePresentation } from './message-presentation';
 import { presentationText } from '../../shared/presentation';
+import { Select } from './fields';
 
 const minimumWidth = 360;
 const minimumChat = 360;
@@ -511,17 +512,13 @@ function ArtifactDrawer({
                   <span aria-hidden="true">{current.name}</span>
                   <ChevronDown size={12} aria-hidden="true" />
                   <Tooltip content={current.name}>
-                    <select
-                      aria-label="Choose a file"
+                    <Select
+                      ariaLabel="Choose a file"
                       value={current.id}
-                      onChange={(event) => onSelect(event.target.value)}
-                    >
-                      {items.map((item) => (
-                        <option value={item.id} key={item.id}>
-                          {item.name}
-                        </option>
-                      ))}
-                    </select>
+                      values={items.map((item) => item.id)}
+                      labels={Object.fromEntries(items.map((item) => [item.id, item.name]))}
+                      onChange={onSelect}
+                    />
                   </Tooltip>
                 </span>
               ) : (

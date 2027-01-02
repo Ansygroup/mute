@@ -639,13 +639,24 @@ const lifecycle = createDesktopLifecycle({
           runPrepareImage({
             job,
             fork: (args) => {
+              /* Both halves of the preparation live in the engine tree - the child and the core it
+                 imports - because that is the tree the package ships and hash-checks. Forking the
+                 child out of the app tree is what made a packaged install die on its first import. */
               const child = utilityProcess.fork(
-                join(desktopRoot, 'main', 'prepare-image.mjs'),
+                join(engineRoot, 'desktop', 'main', 'prepare-image.mjs'),
                 [],
                 {
                   serviceName: 'Mute image preparation',
+                  stdio: 'pipe',
                 },
               );
+              /* What the child printed before it died, kept so the failure can carry a reason
+                 instead of an exit code. */
+              let said = '';
+              child.stderr?.on?.('data', (chunk) => {
+                said = `${said}${chunk}`.slice(-2000);
+              });
+              child.said = () => said.trim().split('\n').slice(-1)[0] ?? '';
               child.postMessage(args);
               return child;
             },

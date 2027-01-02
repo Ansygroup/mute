@@ -10,23 +10,13 @@ on:
   # A dispatch is how a risky merge gets checked now instead of in the queue: fire this workflow on
   # main and it runs the same job a pull request runs.
   workflow_dispatch:
-  # Nightly on the merged tree. Every pull request runs this job before it merges, so what is left
-  # for main is the merge-order interaction: two changes that each passed alone. 02:17 UTC is the
+  # Nightly on the merged tree. This job no longer runs on pull requests: it does not decide a
+  # merge, and every queue it joined was a queue the merge waited on. What is left for main is the
+  # merge-order interaction: two changes that each passed alone. 02:17 UTC is the
   # slot the repository's other nightlies use, off the top of the hour when everyone else's
   # scheduled work starts.
   schedule:
     - cron: '17 2 * * *'
-  pull_request:
-    paths:
-      - 'src/providers/local-voice/**'
-      - 'tests/audio/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - '.github/workflows/audio.yml'
-
-# `issues: write` is for the nightly-red step at the end of each job: a red end-to-end run has to
-# leave something behind that outlives the run, because nothing is awake at 04:17 to read a red
-# square. Nothing else here writes to the repository.
 permissions:
   contents: read
   issues: write
@@ -109,7 +99,7 @@ jobs:
             else
               echo "**main is broken by something the pull request runs did not see.**"
               echo ""
-              echo "Every pull request runs this job before it merges, so a red here means two changes"
+              echo "This job runs nightly on the merged tree now, so a red here means two changes"
               echo "that each passed alone do not pass together. The last merge before this run is the"
               echo "first suspect and \`git log\` on main names the rest."
               echo ""

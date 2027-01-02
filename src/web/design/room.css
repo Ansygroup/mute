@@ -1348,3 +1348,68 @@ html[data-surface='room'] .chat-page .day-divider {
   justify-content: center;
   margin: 2px 0 20px;
 }
+
+/* ---- Chat: the banner stops being a white plate, and the needs-you signal is a dot --- */
+
+/* The conversation header was a white card with the plush strip across it. On the room it was the
+   brightest object on the screen, and it repeated a face the panel above the transcript already
+   carries. The controls and the disc stay; the plate goes to the room's own ground, so the eye
+   reaches the conversation first. */
+html[data-surface='room'] .chat-page .mute-head {
+  min-height: 64px;
+  margin: 8px 8px 0;
+  padding: 10px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  background-color: transparent;
+  background-image: none;
+  align-items: center;
+}
+
+html[data-surface='room'] .chat-page .mute-head .mute-face {
+  width: 34px;
+  height: 34px;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-surface='room'] .chat-page .mute-head .mute-face img {
+  width: 34px;
+  height: 34px;
+}
+
+html[data-surface='room'] .chat-page .mute-head .mute-head-name {
+  color: var(--ink, #f5f6f8);
+  font-size: 14px;
+}
+
+html[data-surface='room'] .chat-page .mute-head .mute-head-word {
+  color: var(--ink-dim, rgba(245, 246, 248, 0.55));
+  font-size: 12px;
+}
+
+/* The needs-you card: the state keeps its colour at the size of a signal, not the size of a
+   surface. The border and the fill go to the room's edge, and a small amber dot carries the
+   colour, because the words and the mascot already say what the state is. */
+html[data-surface='room'] .chat-page .mute-status-card[data-state='needs_you'] {
+  border-color: var(--edge, rgba(255, 255, 255, 0.1));
+  background: var(--surface-2, rgba(255, 255, 255, 0.04));
+}
+
+html[data-surface='room'] .chat-page .mute-status-card[data-state='needs_you'] .mute-status-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+html[data-surface='room']
+  .chat-page
+  .mute-status-card[data-state='needs_you']
+  .mute-status-title::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f0a63c;
+}
