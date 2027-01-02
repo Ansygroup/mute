@@ -236,7 +236,10 @@ export const MessageText = memo(function MessageText({
     Boolean(connectedAppIds?.has(href.slice('/apps?connect='.length)));
   return (
     <>
-      <div className="message-text" ref={content}>
+      {/* `dir="auto"`: the browser reads the first strong character and lays the message out in
+          its own direction, so an Arabic message is right-to-left and an English one left-to-right
+          in the same thread, with no mirroring of the app and no per-message logic. */}
+      <div className="message-text" dir="auto" ref={content}>
         <Markdown
           remarkPlugins={[remarkGfm, remarkLinkDestinations]}
           rehypePlugins={[
