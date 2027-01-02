@@ -66,7 +66,7 @@
 .ob-welcome-panel {
   width: 100%;
   padding: clamp(20px, 2.8vh, 32px) clamp(22px, 3vw, 38px) clamp(18px, 2.4vh, 28px);
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  border: 1px solid var(--border);
   border-radius: 26px;
   background: linear-gradient(
     180deg,
@@ -96,7 +96,7 @@
 .ob-welcome-copy {
   max-width: 46ch;
   margin: 14px 0 0;
-  color: #b9c0cb;
+  color: var(--text-secondary);
   font-size: clamp(14px, 1.8vh, 17px);
   line-height: 1.55;
 }
@@ -135,7 +135,7 @@
   padding: 6px 0;
   border: 0;
   background: none;
-  color: #cbd2dc;
+  color: var(--foreground);
   font-size: 15px;
   font-weight: 450;
 }
@@ -146,7 +146,7 @@
 
 .ob-welcome-caveat {
   margin: 14px 0 0;
-  color: #8f97a3;
+  color: var(--muted-foreground);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -155,7 +155,7 @@
 
 .ob-welcome-note {
   margin: 2px 0 0;
-  color: #6f7883;
+  color: var(--placeholder);
   font-size: 12.5px;
   text-align: center;
 }
@@ -185,7 +185,7 @@
 }
 .ob-welcome-card {
   padding: clamp(12px, 1.6vh, 16px) clamp(12px, 1.4vw, 18px);
-  border: 1px solid rgba(255, 255, 255, 0.11);
+  border: 1px solid var(--border);
   border-radius: 14px;
   background: linear-gradient(
     180deg,
@@ -200,7 +200,7 @@
 }
 .ob-welcome-card strong {
   display: block;
-  color: #f2f4f8;
+  color: var(--foreground);
   font-size: clamp(13px, 1.7vh, 15px);
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -208,7 +208,7 @@
 .ob-welcome-card span {
   display: block;
   margin-top: 5px;
-  color: #98a1ad;
+  color: var(--text-secondary);
   font-size: clamp(11.5px, 1.45vh, 12.5px);
   line-height: 1.4;
 }
