@@ -49,6 +49,9 @@ import { useArtifactDrawer } from './artifact-context';
 import { usePageData } from '../hooks/use-page-data';
 import { useVoiceRecorder } from '../hooks/use-voice-recorder';
 import { MicrophonePicker, VoiceRecorder, VoiceSetup } from './voice-recorder';
+// The row is the brand icon set, except two glyphs it does not contain: the attach paperclip and
+// the spinner are lucide, waiting on path data for those two from the design set. Do not trace
+// them by eye - a glyph drawn to look like his design is worse than one that is honestly another set.
 import { MuteMic, MuteSend } from '../design/mute-icons';
 import { usePushToTalk } from '../hooks/use-push-to-talk';
 import { appendTranscript, dictationUnavailable, voiceButtonMode } from '../lib/push-to-talk';
@@ -192,7 +195,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     submit: () => {},
     upload: (_files: File[], _method: 'paste') => {},
   });
-  const placeholder = busy ? 'Send another message to Mute…' : 'Message Mute…';
+  const placeholder = busy ? 'Send another message to Mute' : 'Message Mute';
   const currentPlaceholder = useRef(placeholder);
   currentPlaceholder.current = placeholder;
   const extensions = useMemo(
@@ -853,7 +856,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       if (
         !active ||
         !ready ||
-        !recorder.supported ||
+        (voiceMode === 'record' && !recorder.supported) ||
         event.defaultPrevented ||
         event.isComposing ||
         event.keyCode === 229 ||
@@ -887,13 +890,34 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         return;
       event.preventDefault();
       if (event.repeat || audioSend.current || sendingAudio) return;
-      if (voiceMode !== 'record') return;
+      /*
+       * The shortcut is a keyboard action, so it starts dictation whether or not the microphone is
+       * drawn. It used to stop at `voiceMode !== 'record'`, which meant a build whose voice control
+       * was dictation had a shortcut that prevented the key and did nothing - and a composer that
+       * hides the microphone while a draft has text took the action away with the button.
+       */
+      if (voiceMode === 'dictate') {
+        if (dictation.recording) dictation.stop();
+        else void dictation.start();
+        return;
+      }
       if (recorder.phase === 'recording') recorder.stop();
       else if (recorder.phase === 'idle') void startRecording();
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [active, ready, recorder.supported, recorder.phase, sendingAudio, canRecord, editor, mac]);
+  }, [
+    active,
+    ready,
+    recorder.supported,
+    recorder.phase,
+    sendingAudio,
+    canRecord,
+    editor,
+    mac,
+    voiceMode,
+    dictation,
+  ]);
   const recordingPending = recorder.phase === 'requesting' || recorder.phase === 'finishing';
   const microphoneDisabled =
     !active ||
@@ -938,6 +962,21 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     recordingPending ||
     sendingAudio ||
     (!text.trim() && !attachments.length && !hasRecording);
+  // Nothing to send and nothing running: the send circle would draw as a dead grey ring beside
+  // the microphone, so it stops drawing. It stays in the form, disabled, so the focus that moves
+  // to it when a recording starts still lands on a control, and Enter keeps one submit target.
+  const sendResting =
+    sendDisabled &&
+    !text.trim() &&
+    !attachments.length &&
+    !hasRecording &&
+    !recordingPending &&
+    !sendingAudio &&
+    !preparingSpeech &&
+    !lengthError &&
+    pendingUploads === 0 &&
+    recorder.phase === 'idle' &&
+    !dictation.recording;
   function retryAudio() {
     recorder.clearError();
     setShowAudioSetup(false);
@@ -1324,7 +1363,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
               ref={sendButton}
               type="submit"
               size="icon"
-              className={`send-button${hasRecording ? ' send-audio-button' : ''}`}
+              className={`send-button${hasRecording ? ' send-audio-button' : ''}${sendResting ? ' is-resting' : ''}`}
               title={sendDisabled ? undefined : sendLabel}
               aria-label={sendLabel}
               disabled={sendDisabled}

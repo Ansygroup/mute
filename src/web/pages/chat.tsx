@@ -154,13 +154,6 @@ function atOrBefore(
   const difference = Date.parse(message.createdAt) - Date.parse(boundary.createdAt);
   return difference < 0 || (difference === 0 && message.id <= boundary.id);
 }
-function Welcome() {
-  return (
-    <div className="welcome">
-      <h2>What should I take off your plate?</h2>
-    </div>
-  );
-}
 type ReceiptLanguage = 'ar' | 'en';
 
 /** The owner reads Arabic and English; the receipt follows the message it answers. */

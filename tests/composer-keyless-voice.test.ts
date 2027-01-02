@@ -120,6 +120,12 @@ for (let attempt = 0; attempt < 200 && !document.querySelector('.composer-right'
   await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
 const control = document.querySelector(selector);
 assert.ok(control, 'the composer opened and no voice control was drawn: ' + document.body.innerHTML.slice(0, 400));
+// Nothing to send yet, so the row ends at the microphone: the send circle is in the form, disabled,
+// and not drawn. It draws itself the moment the draft has something in it.
+const send = document.querySelector('.send-button');
+assert.ok(send, 'the composer drew no send control at all');
+assert.equal(send.disabled, true, 'an empty composer offered a live send');
+assert.ok(send.classList.contains('is-resting'), 'an empty composer drew the dead send circle beside the microphone');
 `;
 
 const runScript = async (configuration: object, models: object, checks: string) => {

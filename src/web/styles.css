@@ -1398,8 +1398,8 @@ input[type='range']:disabled {
   color: var(--muted-foreground);
 }
 .send-button {
-  width: 34px;
-  height: 34px;
+  width: var(--chat-action-size);
+  height: var(--chat-action-size);
   border: 0;
   background: var(--primary);
   color: var(--primary-foreground);
@@ -1417,6 +1417,11 @@ input[type='range']:disabled {
   color: var(--muted-foreground);
   box-shadow: none;
   opacity: 1;
+}
+/* An empty composer draws no send circle: the microphone is the last control in the row until
+   there is something to send. */
+.send-button.is-resting {
+  display: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .send-button {
@@ -1522,13 +1527,6 @@ input[type='range']:disabled {
   justify-content: center;
   padding: 32px 16px;
   gap: 18px;
-}
-.welcome h2 {
-  font-size: 26px;
-  font-weight: 600;
-  letter-spacing: -0.4px;
-  color: var(--foreground);
-  text-align: center;
 }
 .content-page {
   padding: var(--page-top) var(--page-inline) 64px;
@@ -2210,15 +2208,10 @@ h3 {
 }
 .composer {
   border-radius: 28px;
-  background: var(--glass);
-  backdrop-filter: blur(24px) saturate(180%);
   border-color: var(--hairline);
 }
 .send-button {
   border-radius: 50%;
-}
-.send-button:not(:disabled) {
-  box-shadow: 0 4px 12px -2px color-mix(in srgb, var(--primary) 45%, transparent);
 }
 .task-card,
 .credential-card {
