@@ -43,6 +43,7 @@ import {
   sizeRefusalBody,
   sizeRefusalPhrase,
   sizeRefusalWhileBusyBody,
+  noFitBody,
 } from '../../shared/free-tier.ts';
 import { finalProviderBody } from '../../shared/provider-request.ts';
 
@@ -1326,6 +1327,18 @@ export function registerFreeTierGateway(
             ),
           );
       }
+      /*
+       * Every road refused the request's fit, and none of them refused its length: the cause is the
+       * road's budget, not a character ceiling, so no size sentence is true here and the key
+       * sentence below is not either. Measured on main 2027-01-02: a chain whose only road
+       * publishes `tokensPerMinute` and no `requestChars` recorded no size refusal, tried nothing,
+       * and told the owner to add a key and to mark the conversation not sensitive.
+       */
+      if (largestRefused === undefined && tooBig.length > 0 && fitting.length === 0)
+        return reply
+          .code(413)
+          .type('application/json')
+          .send(noFitBody(tooBig.map(([, reason]) => String(reason))));
       if (coolingFor > 0)
         return reply
           .code(503)
