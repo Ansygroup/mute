@@ -37,13 +37,22 @@ export const noKeySettings: KeySettings = {
   gatewayId: '',
 };
 
+/*
+ * Every field here is required by the type and optional in practice: a settings object loaded from a
+ * connection saved before a field existed has the key missing, not empty, and `text(settings.region)`
+ * on it throws `Cannot read properties of undefined (reading 'trim')` - which is the TypeError that
+ * blanked the settings page on 1 January with no console entry and nothing written anywhere. The type
+ * cannot say this, so the reads do.
+ */
+const text = (value: string | undefined | null) => (value ?? '').trim();
+
 export function keySettingsReady(provider: ModelProvider, settings: KeySettings) {
-  if (provider === 'amazon-bedrock') return !!settings.region.trim();
+  if (provider === 'amazon-bedrock') return !!text(settings.region);
   if (provider === 'azure')
-    return !!(settings.url.trim() && settings.deployment.trim() && settings.model);
-  if (provider === 'cloudflare-workers-ai') return !!settings.accountId.trim();
+    return !!(text(settings.url) && text(settings.deployment) && settings.model);
+  if (provider === 'cloudflare-workers-ai') return !!text(settings.accountId);
   if (provider === 'cloudflare-ai-gateway')
-    return !!(settings.accountId.trim() && settings.gatewayId.trim());
+    return !!(text(settings.accountId) && text(settings.gatewayId));
   return true;
 }
 
@@ -54,21 +63,21 @@ export function keyConnection(provider: ModelProvider, key: string, settings: Ke
     ...(provider === 'openai' && settings.region && settings.region !== 'global'
       ? { region: settings.region }
       : {}),
-    ...(provider === 'anthropic' && settings.workspaceId.trim()
-      ? { workspaceId: settings.workspaceId.trim() }
+    ...(provider === 'anthropic' && text(settings.workspaceId)
+      ? { workspaceId: text(settings.workspaceId) }
       : {}),
-    ...(provider === 'amazon-bedrock' ? { region: settings.region.trim() } : {}),
+    ...(provider === 'amazon-bedrock' ? { region: text(settings.region) } : {}),
     ...(provider === 'azure'
       ? {
-          url: settings.url.trim(),
+          url: text(settings.url),
           model: settings.model,
-          ...(settings.deployment.trim() ? { deployment: settings.deployment.trim() } : {}),
+          ...(text(settings.deployment) ? { deployment: text(settings.deployment) } : {}),
         }
       : {}),
     ...(provider === 'cloudflare-workers-ai' || provider === 'cloudflare-ai-gateway'
-      ? { accountId: settings.accountId.trim() }
+      ? { accountId: text(settings.accountId) }
       : {}),
-    ...(provider === 'cloudflare-ai-gateway' ? { gatewayId: settings.gatewayId.trim() } : {}),
+    ...(provider === 'cloudflare-ai-gateway' ? { gatewayId: text(settings.gatewayId) } : {}),
   };
 }
 
