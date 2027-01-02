@@ -220,14 +220,12 @@
 .settings-category + .settings-category {
   margin-top: 48px;
   padding-top: 40px;
-  border-top: 1px solid var(--border);
 }
 .settings-category:last-child {
   min-height: 0;
 }
 .account-region {
   padding: 22px 0;
-  border-bottom: 1px solid var(--border);
 }
 .account-region:first-of-type {
   padding-top: 0;
@@ -568,7 +566,7 @@
   font-size: 13px;
 }
 .settings-change-list > div + div {
-  border-top: 1px solid var(--border);
+  padding-top: 8px;
 }
 .settings-change-list dt {
   font-weight: 500;
@@ -943,7 +941,6 @@
 }
 .voice-connect-option {
   padding: 20px 0;
-  border-bottom: 1px solid var(--border);
 }
 .voice-provider-connection .voice-connect-option {
   border-bottom: 0;

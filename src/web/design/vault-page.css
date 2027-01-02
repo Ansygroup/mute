@@ -110,9 +110,9 @@ html[data-surface='room'] .vault-page .vault-search input {
   background: rgba(255, 255, 255, 0.05);
   color: var(--mute-text);
 }
-html[data-surface='room'] .vault-page .vault-items > * + * {
-  border-top: 1px solid var(--mute-line);
-}
+/* The rows already carry `padding-top: 12px` and `padding-bottom: 12px` with no border width of
+   their own, so two rows meet with 24px between them: the line was drawing in a gap that was
+   already there. Measured on three consecutive `button.vault-item` children on the running stack. */
 html[data-surface='room'] .vault-page .vault-detail-column {
   border-radius: var(--mute-radius);
   border: 1px solid rgba(255, 255, 255, 0.1);

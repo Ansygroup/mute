@@ -923,7 +923,6 @@ input[type='range']:disabled {
   align-items: center;
   gap: 8px;
   padding: 6px 10px 6px 14px;
-  border-bottom: 1px solid var(--border);
   font-size: 13px;
   font-weight: 550;
 }
@@ -1577,7 +1576,6 @@ input[type='range']:disabled {
   align-items: center;
   gap: 12px;
   padding: 24px 0;
-  border-bottom: 1px solid var(--border);
 }
 .dialog-close {
   position: absolute;
@@ -1919,7 +1917,6 @@ input[type='range']:disabled {
   .mobile-sheet-actions {
     margin-top: 8px;
     padding-top: 8px;
-    border-top: 1px solid var(--border);
   }
   .mobile-sheet-actions > button {
     display: flex;

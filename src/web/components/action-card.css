@@ -385,7 +385,6 @@ button.choice-card-row[aria-disabled='true'] {
 .action-card-fields :is(dt, dd) {
   margin: 0;
   padding: 8px 0;
-  border-bottom: 1px solid var(--surface-subtle);
   overflow-wrap: anywhere;
 }
 .action-card-fields dt {
@@ -401,7 +400,6 @@ button.choice-card-row[aria-disabled='true'] {
 }
 .action-card-content {
   padding-top: 12px;
-  border-top: 1px solid var(--surface-subtle);
   font-size: 15px;
   line-height: 24px;
   white-space: pre-line;
@@ -448,7 +446,6 @@ button.choice-card-row[aria-disabled='true'] {
 .bug-report-card-summary + .feedback-diagnostics {
   margin-top: 16px;
   padding-top: 12px;
-  border-top: 1px solid var(--surface-subtle);
 }
 .bug-report-card-note {
   flex: 1 1 12rem;

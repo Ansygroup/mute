@@ -72,7 +72,6 @@
   padding: 11px 0;
 }
 .model-service + .model-service {
-  border-top: 1px solid var(--border);
 }
 .model-current-label,
 .model-service-identity,
@@ -200,7 +199,6 @@
   padding: 12px 0;
 }
 .model-connection + .model-connection {
-  border-top: 1px solid var(--border);
 }
 .model-connection-label {
   display: flex;

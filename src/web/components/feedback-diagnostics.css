@@ -286,7 +286,6 @@
   list-style: none;
 }
 .feedback-diagnostics-values > li + li {
-  border-top: 1px solid var(--border);
   padding-top: 12px;
 }
 .feedback-diagnostics-value {

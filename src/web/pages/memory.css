@@ -418,7 +418,6 @@ textarea.memory-skill-body {
 }
 .memory-provenance {
   padding-top: 8px;
-  border-top: 1px solid var(--border);
   color: var(--text-secondary);
   font-size: var(--text-control);
   line-height: 1.5;

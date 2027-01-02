@@ -212,7 +212,6 @@
 
 .trace-message {
   padding: 10px 0;
-  border-top: 1px solid var(--border);
 }
 
 .trace-message > summary {
@@ -301,7 +300,6 @@
 
 .trace-tool {
   padding: 8px 0;
-  border-top: 1px solid var(--border);
 }
 
 .trace-tool summary {
