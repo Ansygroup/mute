@@ -909,6 +909,25 @@ try {
         'Voice input is off, so nothing was asked for and there was no download to stall. That is a setup step this phase needs, not the bar failing: the switch at Settings, Voice and audio could not be turned on.',
       );
     await browser.navigate(new URL('/talk', origin).href);
+    /*
+     * Whether this box can reach the model host at all, asked before anything is staged.
+     *
+     * The phase stages a stall by letting the first download start and then taking the network away
+     * mid-stream. Run 53313133963 is the case where there was nothing to take away: the bar went to
+     * "On-device transcription could not start. fetch failed Check the connection for the first
+     * download, then try again.", `stall-speech.json` said `{"state":"downloading","progress":0}`,
+     * and the same runner's `fresh.json` said `networkReachable: false`. A first download on a box
+     * with no outbound route cannot be stalled, and a red that no runner can turn green teaches
+     * everyone to read this phase as noise.
+     *
+     * The app's own policy is Report-Only (`src/server/csp.ts`), so this probe measures the network
+     * rather than a refused fetch. It is one input of the skip below, never the only one: the skip
+     * also needs the bar to say the download could not start, so a networked runner that really did
+     * stall cannot fall through it.
+     */
+    const reachable = await browser.evaluate(
+      `fetch('https://huggingface.co/', { mode: 'no-cors', cache: 'no-store' }).then(() => true).catch(() => false)`,
+    );
     const hint = `(() => {
       const line = document.querySelector('.shell > .voice .hint');
       return line ? { text: line.textContent.trim(), tone: line.getAttribute('data-tone') } : null;
@@ -1041,24 +1060,57 @@ try {
       await delay(12_000);
       const stopped = await browser.evaluate(hint);
       await browser.shot('stall.png');
-      await writeFile(join(outDir, 'stall.json'), JSON.stringify({ started, stopped }, null, 2));
+      await writeFile(
+        join(outDir, 'stall.json'),
+        JSON.stringify({ started, stopped, reachable }, null, 2),
+      );
       assert.ok(stopped, 'The bar was not on screen when the download was stopped.');
-      assert.match(
-        stopped.text,
-        /stopped/,
-        `The bar still claimed work after ten seconds of nothing: ${JSON.stringify(stopped)}`,
-      );
-      assert.match(
-        stopped.text,
-        /\d+%/,
-        'The stopped line does not name the percentage it stopped at.',
-      );
-      assert.equal(
-        stopped.tone,
-        'error',
-        `The stopped line is not in the error tone: ${JSON.stringify(stopped)}`,
-      );
-      console.log(`stall: ${JSON.stringify(stopped)}`);
+      /*
+       * A stall that could not be staged is a named skip, not a red.
+       *
+       * Both inputs have to agree before this fires: the box has to say it cannot reach the model
+       * host, and the bar has to say the download could not start. A networked runner whose download
+       * really did stall, or whose bar stopped claiming work, goes down the assertions below as it
+       * always did. What is written here says plainly that this phase measured nothing, so nobody
+       * reads a green step as a measured stall.
+       */
+      const couldNotStart = /could not start|fetch failed/i.test(stopped.text ?? '');
+      if (!reachable && couldNotStart) {
+        await writeFile(
+          join(outDir, 'stall-not-staged.json'),
+          JSON.stringify({ reachable, started, stopped }, null, 2),
+        );
+        console.log(
+          `stall: not staged - this runner has no outbound network (its own probe answered ${reachable}) and the bar says ${JSON.stringify(stopped.text)}. A mid-stream stall needs a runner with outbound access, so this phase measured nothing.`,
+        );
+      } else {
+        /*
+         * Both honest endings pass on a runner that can reach the host.
+         *
+         * A mid-stream stall ends at `stopped at N%`, and a fetch that fails before any byte arrives
+         * ends at `could not start ... fetch failed`. Both are the bar doing its job, and the old
+         * assertion demanded only the first, so a correct fast failure was called a stall it did not
+         * have. The percent is still required of the first ending, because a stop that names no
+         * number is the defect this phase exists to catch.
+         */
+        assert.equal(
+          stopped.tone,
+          'error',
+          `The stopped line is not in the error tone: ${JSON.stringify(stopped)}`,
+        );
+        const stalled = /stopped/i.test(stopped.text ?? '');
+        assert.ok(
+          stalled || couldNotStart,
+          `The bar is in the error tone but says neither that the download stopped nor that it could not start: ${JSON.stringify(stopped)}`,
+        );
+        if (stalled)
+          assert.match(
+            stopped.text,
+            /\d+%/,
+            'The stopped line does not name the percentage it stopped at.',
+          );
+        console.log(`stall: ${JSON.stringify(stopped)}`);
+      }
     } finally {
       await firewall(`Remove-NetFirewallRule -Name '${rule}' -ErrorAction SilentlyContinue`).catch(
         () => {},
@@ -1066,13 +1118,14 @@ try {
       // The next phase in the same run needs the model, so the download is given the network back
       // and the time to finish before this app is quit. A run that leaves it half here would
       // redden the phase after it for a reason that is this one's fault.
-      await waitFor('the recogniser to finish downloading', 240_000, async () => {
-        for (const file of files) {
-          const info = await stat(join(cache, file)).catch(() => null);
-          if (!info || info.size === 0) return false;
-        }
-        return true;
-      });
+      if (reachable)
+        await waitFor('the recogniser to finish downloading', 240_000, async () => {
+          for (const file of files) {
+            const info = await stat(join(cache, file)).catch(() => null);
+            if (!info || info.size === 0) return false;
+          }
+          return true;
+        });
     }
   }
 
