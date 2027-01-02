@@ -1048,6 +1048,30 @@ async function runningDesktop(
         assert.ok(blockers.delete(id), 'Only an active blocker can stop.');
       },
     },
+    /*
+     * A note for whoever picks this up, because three gaps in this fake child were closed tonight
+     * and the next one is already visible. The launch path attaches real things to what this object
+     * pretends to be, so every attachment needs the fake to grow another organ:
+     *
+     * 1. setInterval was missing from the context, so the lifecycle's health poll threw
+     *    "setInterval is not defined" and the window showed it as a startup error. Do not unref it:
+     *    the launch awaits the poll, and an interval that does not hold the event loop leaves that
+     *    await pending while the loop empties (measured: cancelledByParent).
+     * 2. The context had no module loader, so main.mjs's `await import(...)` threw "A dynamic import
+     *    callback was not specified." USE_MAIN_CONTEXT_DEFAULT_LOADER on `runInNewContext` fixes it,
+     *    but only once (1) is fixed as well - on its own it changes nothing, because the launch died
+     *    before reaching an import.
+     * 3. `child.stdout = { resume() {} }` is not a stream, and main.mjs attaches a data listener to
+     *    it for the profile's engine log. Making it an EventEmitter fixes that error and turns the
+     *    launch into "Promise resolution is still pending but the event loop has already resolved" -
+     *    it now waits on something this fake never delivers. That is where it stands: 234 tests, 24
+     *    pass, 14 fail, 194 cancelled with it, against 267 / 39 / 45 without it.
+     *
+     * The durable fix is not a fourth organ. It is a real child: `child_process.spawn` of a small
+     * script that prints what the engine prints and exits, with the message channel carried over
+     * stdio, so the launch path gets a real stream, a real exit and a real lifecycle. That is more
+     * work than one property and it ends this class of failure rather than the next instance of it.
+     */
     utilityProcess: {
       fork(file, args, options) {
         if (/[\\/]setup-server-child\.mjs$/.test(file)) {
