@@ -12,6 +12,25 @@ import {
  * separate process with a separate event loop. Both were starved, so the machine was - and every
  * report that night called it a product stall.
  */
+test('a misspelled key is refused rather than defaulted', () => {
+  /*
+   * The case that found this: `overlapMs` reads like the right name, and the old signature silently
+   * ignored it, so the call returned `idle-alone` and looked considered. A verdict engine that
+   * answers confidently when it was handed nothing is the same defect as a regex that matches the
+   * wrong shape.
+   */
+  assert.throws(
+    () =>
+      schedulingVerdict({
+        busyMs: 0,
+        idleMs: 20_500,
+        harnessLostMs: 54_000,
+        overlapMs: 19_000,
+      } as never),
+    /does not read overlapMs; it reads busyMs, idleMs, harnessLostMs, sharedMs/,
+  );
+});
+
 test('the starved verdict names the runner, because two processes losing the same seconds is the machine', () => {
   const verdict = schedulingVerdict({
     busyMs: 2552,

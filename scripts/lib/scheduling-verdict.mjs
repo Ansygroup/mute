@@ -48,12 +48,20 @@ export function overlapMs(appIdle, harnessLost) {
  * the wall-clock overlap with the harness's own late timers. Both are needed: idle alone is what a
  * blocked-on-a-syscall app looks like from outside, and shared alone could be one unlucky second.
  */
-export function schedulingVerdict({
-  busyMs = 0,
-  idleMs = 0,
-  harnessLostMs = 0,
-  sharedMs = 0,
-} = {}) {
+export function schedulingVerdict(options = {}) {
+  /*
+   * Every key this reads, and nothing else. Destructuring with defaults silently ignores a key it
+   * does not know, so a caller who writes `overlapMs` instead of `sharedMs` gets `sharedMs: 0` and
+   * an `idle-alone` verdict - a confident sentence about a number that was never passed. That is
+   * how this was written for one afternoon: the misspelling below is the case that found it.
+   */
+  const read = ['busyMs', 'idleMs', 'harnessLostMs', 'sharedMs'];
+  const unknown = Object.keys(options).filter((key) => !read.includes(key));
+  if (unknown.length)
+    throw new TypeError(
+      `schedulingVerdict does not read ${unknown.join(', ')}; it reads ${read.join(', ')}. An unknown key would default to 0 and read as a verdict.`,
+    );
+  const { busyMs = 0, idleMs = 0, harnessLostMs = 0, sharedMs = 0 } = options;
   const measured = busyMs + idleMs;
   const seconds = (ms) => `${Math.round(ms / 100) / 10}s`;
   if (!measured) return { cause: 'unknown', sentence: '' };
