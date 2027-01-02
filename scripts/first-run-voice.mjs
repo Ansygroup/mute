@@ -707,7 +707,11 @@ try {
           /continue without a model/i.test(label) ||
           (step === 'brain' && /^continue$/i.test(label.trim())),
       ),
-      'Did not exercise the first-run model skip.',
+      // The presses are the evidence this assertion judges, and it used to say only that it was
+      // unhappy: run 53234362802 reported "Did not exercise the first-run model skip" with no
+      // record of what the walk actually pressed, so the reader had to open the job log to learn
+      // whether the app drew no control or the walk pressed the wrong one. Name both.
+      `Did not exercise the first-run model skip. steps=${JSON.stringify(walk.steps)} presses=${JSON.stringify(walk.presses)}`,
     );
   }
   // The open phase exists for the launch step, which used to time a window handle and call that
