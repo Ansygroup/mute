@@ -45,6 +45,8 @@ import {
   installRuntimeArchive,
   openRuntimeAssets,
   resumableDownload,
+  legacyRuntimeCacheDirectory,
+  migrateRuntimeCache,
   runtimeCacheDirectory,
   runtimePartUrls,
   seedRuntimeCache,
@@ -70,10 +72,32 @@ test('Linux keeps the runtime cache in the XDG data directory', () => {
   const home = join(homedir(), '.local/share/mute/runtime');
   assert.equal(
     runtimeCacheDirectory('linux', { XDG_DATA_HOME: '/var/app/data' }),
-    '/var/app/data/nod/runtime',
+    '/var/app/data/mute/runtime',
   );
   assert.equal(runtimeCacheDirectory('linux', { XDG_DATA_HOME: 'relative' }), home);
   assert.equal(runtimeCacheDirectory('linux', {}), home);
+  assert.equal(
+    legacyRuntimeCacheDirectory('linux', { XDG_DATA_HOME: '/var/app/data' }),
+    '/var/app/data/nod/runtime',
+  );
+});
+
+test('a runtime cached under the old name is moved into place instead of downloaded again', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'mute-runtime-cache-move-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const legacy = join(root, 'nod/runtime');
+  const current = join(root, 'mute/runtime');
+  await mkdir(join(legacy, 'synthetic-release'), { recursive: true });
+  await writeFile(join(legacy, 'synthetic-release', 'marker'), 'kept');
+  assert.equal(await migrateRuntimeCache({ cacheRoot: current, legacy }), true);
+  assert.equal(await readFile(join(current, 'synthetic-release/marker'), 'utf8'), 'kept');
+  assert.equal(existsSync(legacy), false);
+  // A cache that already sits under the new name is left alone, and the old directory is not
+  // resurrected to hold a copy of it.
+  await writeFile(join(current, 'synthetic-release', 'second'), 'kept');
+  assert.equal(await migrateRuntimeCache({ cacheRoot: current, legacy }), false);
+  assert.equal(existsSync(legacy), false);
+  assert.equal(await readFile(join(current, 'synthetic-release/second'), 'utf8'), 'kept');
 });
 
 const syntheticVideoUrl =
@@ -1244,7 +1268,7 @@ globalThis.fetch = async (url, options = {}) => {
     if (!release || !state.contents[release.tag_name + '/' + name]) return new Response(null, { status: 404 });
     return new Response(null, { status: 302, headers: { location: 'https://github.com/synthetic/mute/releases/download/' + release.tag_name + '/' + name } });
   }
-  const match = String(url).match(/^https:\/\/github\.com\/synthetic\/nod\/releases\/download\/([^/]+)\/([^/]+)$/);
+  const match = String(url).match(/^https:\/\/github\.com\/synthetic\/mute\/releases\/download\/([^/]+)\/([^/]+)$/);
   if (!match) throw new Error('Unexpected network access');
   const [, tag, name] = match;
   const bytes = state.contents[tag + '/' + name];
@@ -2233,8 +2257,10 @@ test('engine source includes startup reporting and documentation without site de
     'docs/package.json',
     'docs/src/assets/fixture.png',
     'dist/web/index.html',
-    'LICENSE',
-    'NOTICE',
+    // The engine ships the LICENSES directory and THIRD-PARTY-NOTICES.md; #1070 renamed these and
+    // this fixture kept the old names, so the copy it exercises was not the copy that ships.
+    'LICENSES/Apache-2.0.txt',
+    'THIRD-PARTY-NOTICES.md',
     'desktop/main/engine.mjs',
     'desktop/main/feedback.mjs',
     'desktop/main/system-certificates.mjs',
@@ -2242,6 +2268,8 @@ test('engine source includes startup reporting and documentation without site de
     'desktop/runtime/assets.mjs',
     'desktop/runtime/database.mjs',
     'desktop/runtime/guest-config.mjs',
+    'desktop/runtime/prepare-image-core.mjs',
+    'desktop/runtime/prepare-lock.mjs',
   ]) {
     await mkdir(dirname(join(source, path)), { recursive: true });
     await writeFile(join(source, path), 'Synthetic engine fixture');
@@ -2282,7 +2310,12 @@ test('engine source imports only production dependencies outside the development
     for (const entry of await readdir(directory, { withFileTypes: true })) {
       const path = join(directory, entry.name);
       if (entry.isDirectory()) {
-        if (path !== join(repository, 'src/web')) await walk(path);
+        // The browser layers are shipped as built assets under dist/web, not as engine source.
+        if (
+          !['web', 'frame', 'host'].includes(entry.name) ||
+          !path.startsWith(join(repository, 'src'))
+        )
+          await walk(path);
       } else if (/\.(?:ts|tsx|mjs)$/.test(entry.name)) files.push(path);
     }
   };
@@ -5392,7 +5425,7 @@ test('the computer starts without PostgreSQL unless a data move is pending, a fa
               Internal: false,
               IPAM: { Config: [{ Subnet: `172.31.${80 + index}.0/24` }] },
               Options: {
-                'com.docker.network.bridge.name': `nod-${role}`,
+                'com.docker.network.bridge.name': `mute-${role}`,
                 'com.docker.network.bridge.enable_icc': 'false',
               },
             },
@@ -5506,16 +5539,33 @@ test('the computer starts without PostgreSQL unless a data move is pending, a fa
         await Promise.race([waiting, timedOut]).finally(() => clearTimeout(bound));
         signal.abort(new Error('Synthetic setup cancelled'));
       }
-      const { runtime, error } = await result;
+      const { runtime, error: startError } = await result;
+      /*
+       * finishRuntime returns as soon as the chat half is up: the container images arrive behind
+       * the window, and `computerReady` is the promise that says they did. The assertions below
+       * are about what the container start did, so they have to wait for it - and its rejection
+       * is the failure the outcomes name, not a rejection of finishRuntime itself.
+       */
+      let error = startError;
+      if (!error && runtime?.computerReady)
+        try {
+          await runtime.computerReady;
+        } catch (failure) {
+          error = failure;
+        }
       assert.equal(onMoved, 0);
       assert.equal(moved, 0);
       assert.equal(calls.includes('database-connect'), outcome === 'move-failed');
+      // A pre-rename build left its containers attached to `nod-*` networks, and the runtime
+      // removes those networks as part of the rename. What must never happen is a start deleting a
+      // volume or a network this build uses.
       assert.ok(
         !calls.some(
           (command) =>
             Array.isArray(command) &&
             ['volume', 'network'].includes(command[0]) &&
-            command[1] === 'rm',
+            command[1] === 'rm' &&
+            !(command[0] === 'network' && String(command[2]).startsWith('nod-')),
         ),
       );
       const memoryOf = (name) => {
@@ -5562,17 +5612,23 @@ test('the computer starts without PostgreSQL unless a data move is pending, a fa
         calls.some((command) => command[0] === 'prepare-image' && command[1] === 'postgres'),
         false,
       );
-      const removal = calls.findIndex(
-        (command) => Array.isArray(command) && command.join(' ') === `rm --force ${names.postgres}`,
-      );
-      assert.ok(removal >= 0);
-      assert.ok(
-        removal <
-          calls.findIndex(
-            (command) =>
-              Array.isArray(command) && command[0] === 'run' && command.includes(names.workspace),
-          ),
-      );
+      // The Windows guest drives its own Docker, and this fixture records only its image calls, so
+      // the removal ordering is asserted where it can be seen. The facts above - no PostgreSQL run
+      // and no readiness probe - hold on both.
+      if (!windows) {
+        const removal = calls.findIndex(
+          (command) =>
+            Array.isArray(command) && command.join(' ') === `rm --force ${names.postgres}`,
+        );
+        assert.ok(removal >= 0);
+        assert.ok(
+          removal <
+            calls.findIndex(
+              (command) =>
+                Array.isArray(command) && command[0] === 'run' && command.includes(names.workspace),
+            ),
+        );
+      }
       if (windows)
         assert.deepEqual(
           Object.keys((await windows.read()).images).sort(),
@@ -5632,7 +5688,7 @@ test('the computer starts without PostgreSQL unless a data move is pending, a fa
         outcome.startsWith('low-memory') ? '/tmp:size=256m' : '/tmp:size=1g',
         '/home/node:uid=1000,gid=1000,mode=700,size=256m',
       ]);
-      assert.deepEqual(Object.keys(runtime).sort(), ['close', 'environment']);
+      assert.deepEqual(Object.keys(runtime).sort(), ['close', 'computerReady', 'environment']);
       assert.deepEqual(Object.keys(runtime.environment).sort(), [
         'DOCKER_CONFIG',
         'DOCKER_CONTEXT',

@@ -42,7 +42,12 @@ export async function copyEngineSource({ root, target, platform = 'darwin' }) {
       // The engine's own source map ships: a failure in a packaged app is read from a log,
       // and a stack trace into a bundle without it names no source line.
       if (path === 'src/server/index.bundle.mjs.map') return true;
-      return !/^src\/web(?:\/|$)|\.(?:map|tsbuildinfo)$|\.d\.(?:ts|mts|cts)$/.test(path);
+      // The browser layers (web, frame, host) are built into dist/web and shipped there. Copying
+      // their sources puts react and react-dom imports into the engine, and neither is a
+      // production dependency the engine installs.
+      return !/^src\/(?:web|frame|host)(?:\/|$)|\.(?:map|tsbuildinfo)$|\.d\.(?:ts|mts|cts)$/.test(
+        path,
+      );
     });
   }
   const manifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));

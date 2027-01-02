@@ -681,10 +681,7 @@ async function verifyDelivery(tag, version) {
       } else if (os === 'darwin')
         await checkPublicAsset(update.downloadUrl, update.runtime.archive.bytes, 'runtime archive');
       const feed = update.feedUrl && (await get(update.feedUrl));
-      if (
-        feed &&
-        (!feed.ok || (await feed.json()).name !== `${sourceUrl ? 'nod' : 'Nod'} ${version}`)
-      )
+      if (feed && (!feed.ok || (await feed.json()).name !== `Mute ${version}`))
         throw new Error('its update feed is unavailable');
     }
     if (!sourceUrl) {

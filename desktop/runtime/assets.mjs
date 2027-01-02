@@ -134,12 +134,45 @@ export function validateRuntimeRelease(release) {
 }
 
 export function runtimeCacheDirectory(platform = process.platform, environment = process.env) {
+  if (platform !== 'linux') return join(homedir(), 'Library/Application Support/mute/runtime');
+  const data = environment.XDG_DATA_HOME;
+  return join(data && isAbsolute(data) ? data : join(homedir(), '.local/share'), 'mute/runtime');
+}
+
+export function legacyRuntimeCacheDirectory(
+  platform = process.platform,
+  environment = process.env,
+) {
   if (platform !== 'linux') return join(homedir(), 'Library/Application Support/nod/runtime');
   const data = environment.XDG_DATA_HOME;
   return join(data && isAbsolute(data) ? data : join(homedir(), '.local/share'), 'nod/runtime');
 }
 
 export const defaultRuntimeCache = runtimeCacheDirectory();
+
+/*
+ * The runtime cache moved from `nod/runtime` to `mute/runtime`. Nobody re-downloads a runtime they
+ * already have: when the old directory is there and the new one is not, it is moved into place. The
+ * two are siblings, so this is a rename, not a copy of several gigabytes.
+ */
+export async function migrateRuntimeCache({
+  cacheRoot = defaultRuntimeCache,
+  legacy = legacyRuntimeCacheDirectory(),
+} = {}) {
+  const legacyDirectory = await stat(legacy).then(
+    (metadata) => metadata.isDirectory(),
+    () => false,
+  );
+  if (!legacyDirectory) return false;
+  const target = await stat(cacheRoot).then(
+    () => true,
+    () => false,
+  );
+  if (target) return false;
+  await mkdir(dirname(cacheRoot), { recursive: true });
+  await rename(legacy, cacheRoot);
+  return true;
+}
 
 export function runtimeCacheRoot(release, cacheRoot) {
   return join(cacheRoot || defaultRuntimeCache, release.id);
@@ -210,6 +243,7 @@ async function verifiedCache(release, signal, cacheRoot) {
 }
 
 export async function findRuntimeAssets({ resourcesPath, signal, cacheRoot, release: supplied }) {
+  if (!cacheRoot) await migrateRuntimeCache();
   const release = supplied ? validateRuntimeRelease(supplied) : await runtimeRelease(resourcesPath);
   if (release) return verifiedCache(release, signal, cacheRoot);
   for (const root of [
@@ -399,6 +433,7 @@ function unpackRuntime(
     verifySource,
     finish = async () => {},
     signal,
+    failed = () => false,
     cacheRoot,
     inspectDisk = statfs,
   },
@@ -529,8 +564,28 @@ function unpackRuntime(
          * has what it needs.
          */
         await pumping.catch((error) => {
-          if (error?.code !== 'ERR_STREAM_PREMATURE_CLOSE') throw error;
+          if (error?.code === 'ERR_STREAM_PREMATURE_CLOSE') return;
+          /*
+           * `list` closes the decompressed stream when the archive ends, and the pipeline tears
+           * the source down with it. Destroying a `Readable.from` generator mid-await raises an
+           * AbortError from the async iterator, which arrived here as the pipeline's failure and
+           * replaced the tolerated premature close - so a finished download was reported as one
+           * that "did not complete". Nobody aborted: the signal is checked to be sure.
+           */
+          if (error?.name !== 'AbortError') throw error;
+          // An abort the caller asked for is the caller's answer, not ours to swallow.
+          if (signal?.aborted) throw signal.reason ?? error;
+          /*
+           * A download that failed after the last byte is still a failure, and the teardown above
+           * looks the same from here. The download handle knows the difference: it says whether
+           * the transfer itself failed or was interrupted.
+           */
+          if (!failed()) return;
+          throw error;
         });
+        // The abort can land between the teardown and this line, so the caller's answer is asked
+        // for once more rather than assumed settled.
+        signal?.throwIfAborted();
         signal?.throwIfAborted();
       } catch (error) {
         if (signal?.aborted) throw signal.reason;
@@ -1020,6 +1075,7 @@ export function downloadRuntime(release, options) {
         if (!error || !interrupted) await rm(partial, { force: true });
       },
       signal: downloadSignal,
+      failed: () => download?.interrupted() ?? false,
       cacheRoot,
       inspectDisk,
     },
