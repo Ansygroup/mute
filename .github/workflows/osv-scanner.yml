@@ -13,13 +13,21 @@ name: OSV-Scanner
 
 on:
   pull_request:
-    branches: ['main']
+    paths:
+      - 'package.json'
+      - '**/package.json'
+      - 'pnpm-lock.yaml'
+      - '**/pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'requirements*.txt'
+      - '**/requirements*.txt'
+      - 'Dockerfile*'
+      - '**/Dockerfile*'
+      - '.github/workflows/**'
   merge_group:
     branches: ['main']
   schedule:
     - cron: '41 5 * * 0'
-  push:
-    branches: ['main']
 
 permissions:
   # Require writing security events to upload SARIF file to security tab
@@ -30,6 +38,10 @@ permissions:
   # permission the caller does not grant fails the run at startup - which is what "startup_failure"
   # with no job in it meant here.
   actions: read
+
+concurrency:
+  group: osv-scanner-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   scan-scheduled:

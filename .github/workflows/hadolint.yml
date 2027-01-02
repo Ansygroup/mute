@@ -9,16 +9,20 @@
 name: Hadolint
 
 on:
-  push:
-    branches: ['main']
   pull_request:
-    # The branches below must be a subset of the branches above
-    branches: ['main']
+    paths:
+      - 'Dockerfile*'
+      - '**/Dockerfile*'
+      - '.github/workflows/**'
   schedule:
     - cron: '36 0 * * 5'
 
 permissions:
   contents: read
+
+concurrency:
+  group: hadolint-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   hadolint:
