@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { DateField, Select } from '../components/fields';
 import { MemoryEpisodes } from '../components/memory-episodes.tsx';
 import { MemorySaveNotice } from '../components/memory-save-notice.tsx';
 import {
@@ -529,12 +530,11 @@ function NoteDetail({
             />
           </Field>
           <Field label="Keep until">
-            <input
-              className={inputClasses()}
-              type="date"
+            <DateField
               value={expires}
               min={expires === (note.expires ?? '') ? undefined : dayKey(Date.now(), format)}
-              onChange={(event) => setExpires(event.target.value)}
+              ariaLabel="Keep until"
+              onChange={setExpires}
             />
           </Field>
           <div className="memory-actions">
@@ -984,25 +984,20 @@ function AddNote({
           />
           <div className="memory-dialog-row">
             <Field label="Kind">
-              <select
-                className={inputClasses()}
+              <Select
                 value={area}
-                onChange={(event) => setArea(event.target.value as MemoryArea)}
-              >
-                {memoryAreas.map((value) => (
-                  <option key={value} value={value}>
-                    {areaLabels[value]}
-                  </option>
-                ))}
-              </select>
+                values={memoryAreas}
+                labels={areaLabels}
+                ariaLabel="Kind"
+                onChange={(next) => setArea(next as MemoryArea)}
+              />
             </Field>
             <Field label="Keep until">
-              <input
-                className={inputClasses()}
-                type="date"
+              <DateField
                 value={expires}
                 min={dayKey(Date.now(), format)}
-                onChange={(event) => setExpires(event.target.value)}
+                ariaLabel="Keep until"
+                onChange={setExpires}
               />
             </Field>
           </div>

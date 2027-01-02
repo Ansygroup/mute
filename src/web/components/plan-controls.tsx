@@ -34,6 +34,7 @@ import {
   type ScheduleFrequency,
 } from '../lib/schedules';
 import { inputClasses } from './shadcn/input';
+import { DateField } from './fields';
 
 async function patchSchedule(id: string, body: Record<string, unknown>) {
   const saved = await api<Schedule>(`${schedulesPath}/${encodeURIComponent(id)}`, {
@@ -535,12 +536,11 @@ function ScheduleEditorForm({
           >
             {schedule.kind === 'once' ? (
               <Field label="Date">
-                <Input
-                  type="date"
+                <DateField
                   value={draft.date}
-                  required
+                  ariaLabel="Date"
                   disabled={locked}
-                  onChange={(event) => update({ date: event.target.value })}
+                  onChange={(date) => update({ date })}
                 />
               </Field>
             ) : (

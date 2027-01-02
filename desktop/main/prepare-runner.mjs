@@ -67,10 +67,19 @@ export function runPrepareImage({
       child?.once?.('exit', (code) => {
         if (settled) return;
         state('failed');
+        /*
+         * The child's own last words, because an exit code is not a reason. When the preparation
+         * child died on a missing import, the sentence a person saw was "stopped without answering
+         * (exit 1)", and nine hours of builds looked like a download that never began.
+         */
+        const said = child?.said?.() ?? '';
         finish(
-          Object.assign(new Error(`The image process stopped without answering (exit ${code}).`), {
-            retryable: true,
-          }),
+          Object.assign(
+            new Error(
+              `The image process stopped without answering (exit ${code})${said ? `: ${said}` : ''}.`,
+            ),
+            { retryable: true },
+          ),
         );
       });
       child?.once?.('error', (error) => {
