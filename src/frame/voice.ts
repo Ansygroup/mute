@@ -23,6 +23,15 @@ export type VoiceInput = {
   /** The recogniser is being fetched, how far along it is, how long that number has stood still,
    * and whether it has outlasted the time a download should take. */
   preparing?: { progress?: number; stalledMs?: number; overdue?: boolean };
+  /**
+   * A download that had a percentage and is not running any more.
+   *
+   * Not the same as `preparing`, which means it still is. The bar had a line for a download in
+   * flight and none for one that died, so a cut connection dropped it back to "Hold to talk" -
+   * a resting line saying nothing had happened, at the moment the one thing that had happened was
+   * that the download stopped.
+   */
+  stopped?: { progress?: number };
   /** A recording is open right now. */
   recording: boolean;
   /** A message is on its way to the thread. */
@@ -144,6 +153,21 @@ export const voicePrepareStalledMs = 10_000;
 export const voicePrepareOverdueLine =
   'Getting the voice ready. This is taking longer than it should, and it is still going.';
 
+/**
+ * The download that was running and is not any more: where it got to, and that it stopped.
+ *
+ * The last percentage the bar saw is the only fact it has about how far the download came, so it
+ * says that number rather than a vaguer sentence. Whether it failed or was abandoned is not
+ * something the bar can tell apart, and it does not guess: it says the download stopped.
+ */
+export function voicePrepareStoppedLine(progress?: number): string {
+  const percent =
+    typeof progress === 'number' && Number.isFinite(progress)
+      ? ` at ${Math.max(0, Math.min(100, Math.round(progress)))}%`
+      : '';
+  return `The voice download stopped${percent} and did not finish. Nothing can be heard until it does.`;
+}
+
 /** The download that stopped advancing: the last number, and that it stopped. */
 export function voicePrepareStalledLine(progress?: number): string {
   const percent =
@@ -180,6 +204,7 @@ export function voiceHold(input: {
   available: boolean;
   statusFailed?: boolean;
   preparing?: { progress?: number; stalledMs?: number; overdue?: boolean };
+  stopped?: { progress?: number };
   sending: boolean;
   working: boolean;
   unknown?: boolean;
@@ -189,7 +214,7 @@ export function voiceHold(input: {
   // nothing to send. Both are said in the line under the circle instead of being acted on.
   if (input.unknown) return 'none';
   if (input.working) return 'stop';
-  if (input.preparing) return 'none';
+  if (input.preparing || input.stopped) return 'none';
   if (input.checked && input.available && !input.sending) return 'hear';
   return 'none';
 }
@@ -201,6 +226,7 @@ export function voiceCanHold(input: {
   available: boolean;
   statusFailed?: boolean;
   preparing?: { progress?: number; stalledMs?: number; overdue?: boolean };
+  stopped?: { progress?: number };
   sending: boolean;
   working: boolean;
   unknown?: boolean;
@@ -241,6 +267,8 @@ export function voiceHint(input: VoiceInput): { text: string; tone: VoiceTone } 
     if (input.preparing.overdue) return { text: voicePrepareOverdueLine, tone: 'hint' };
     return { text: voicePreparingUnreportedLine, tone: 'hint' };
   }
+  if (input.stopped)
+    return { text: voicePrepareStoppedLine(input.stopped.progress), tone: 'error' };
   if (input.recording) return { text: 'Listening', tone: 'hint' };
   if (voiceSends(input.text)) return { text: voiceUnsentLine, tone: 'error' };
   return { text: 'Hold to talk', tone: 'hint' };
