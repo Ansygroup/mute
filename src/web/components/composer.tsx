@@ -914,9 +914,19 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     return () => window.removeEventListener('keydown', key);
   }, [active, ready, recorder.supported, recorder.phase, sendingAudio, canRecord, editor, mac]);
   const recordingPending = recorder.phase === 'requesting' || recorder.phase === 'finishing';
+  /*
+   * A missing recogniser is not a reason to refuse the press: pressing the microphone is the only
+   * thing that starts the download, and the button draws the ring while it prepares. Until
+   * 2027-01-02 it was disabled in exactly that state, so a person on a fresh profile met a control
+   * that did nothing and had no way to make the app able to hear them - the packaged walk found it as
+   * `controlDisabled: true` with `speech.state: not_downloaded`. `ready` is false while the model is
+   * absent, so the missing-model case is excluded from the refusal and the press reaches
+   * `activateMicrophone`, which asks the engine to prepare it.
+   */
+  const recogniserMissing = speech?.localInput?.state === 'not_downloaded';
   const microphoneDisabled =
     !active ||
-    !ready ||
+    (!ready && !recogniserMissing) ||
     !recorder.supported ||
     recordingPending ||
     sendingAudio ||
