@@ -2,6 +2,12 @@ import { useState } from 'react';
 import { api, errorMessage } from '../lib/api';
 import { keyConnection, keySettingsReady, noKeySettings, useModels } from '../hooks/use-models';
 import { modelKeyError } from '../../shared/model-keys';
+import {
+  cannotRunLine,
+  failedLine,
+  preparingLine,
+  startingLine,
+} from '../../shared/model-status-lines.mjs';
 import { modelProviders } from '../../shared/models';
 import { Button, Input } from './ui';
 import { Select } from './fields';
@@ -80,13 +86,16 @@ export function ModelLine() {
   return (
     <div className="model-line" data-phase={phase} role="status">
       <p className="model-line-text">
+        {/* The sentences come from `shared/model-status-lines`, which is also where the packaged
+            walk builds the pattern it reads them with. They were written out here and matched by a
+            hand-kept pair of phrases in the walk, and five walks failed on the gap between them. */}
         {downloading
-          ? `Zero is getting ready on this computer${progress}. It will start answering by itself; you can leave this open.`
+          ? preparingLine(progress)
           : starting
-            ? 'Zero is starting on this computer. It will be answering in a moment.'
+            ? startingLine()
             : phase === 'failed'
-              ? `Zero could not start${local?.message ? `: ${local.message}` : '.'}`
-              : 'Zero cannot run on this computer, so I cannot answer yet.'}
+              ? failedLine(local?.message)
+              : cannotRunLine()}
       </p>
       {!downloading && !starting && (
         <>

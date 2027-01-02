@@ -39,6 +39,7 @@ import { appRecord } from './lib/app-logs.mjs';
 import { openBrowser } from './lib/browser-driver.mjs';
 import { keylessProblem, keylessSummary } from './lib/first-run-keyless.mjs';
 import { profileTaken } from './lib/first-run-outcome.mjs';
+import { modelStatusPattern } from '../src/shared/model-status-lines.mjs';
 import {
   classifySafely,
   FIRST_RUN_EXIT,
@@ -773,20 +774,21 @@ try {
        ring: a ring is a picture of the preparation and the state is the preparation. Either the
        local input leaves `not_downloaded`, or it starts reporting progress - both mean the press
        reached the engine. A press that changes neither is the press that used to do nothing. */
+    /*
+     * The pattern is built in Node and carried into the page as source: the page cannot see this
+     * module, and the words come from `src/shared/model-status-lines.mjs`, which is where the page
+     * builds the sentences it renders. It used to be a hand-written pair of phrases here, and the
+     * app grew a third way to say "preparing" that the reader did not know - run 53253399716
+     * reported "the press reached nothing" over a page saying "Zero is starting on this computer".
+     * `tests/model-status-lines.test.ts` fails if a sentence the page can render stops matching.
+     */
+    const statusPattern = modelStatusPattern();
     const modelLine = () =>
       browser
         .evaluate(
           `(() => {
             const text = document.body.innerText || '';
-            /*
-             * The page's own words for the three states it can be in while the model is not
-             * ready, and the third one is what run 53253399716 found: the app now says
-             * "Zero is starting on this computer" and "Mute is starting the model on this
-             * computer", and the reader knew only "getting ready" and "downloading a model", so a
-             * page that was plainly preparing read as a page with no preparation at all. The
-             * words are the app's; when it grows another one, this is where it lands.
-             */
-            const line = (text.match(/[^\n]*(getting ready|downloading a model|starting the model|starting on this computer|download)[^\n]*/i) || [])[0] || '';
+            const line = (text.match(new RegExp(${JSON.stringify(statusPattern.source)}, ${JSON.stringify(statusPattern.flags)})) || [])[0] || '';
             const bytes = (line.match(/([0-9.]+)\s*(GB|MB|KB)/i) || [])[0] || '';
             return { line: line.slice(0, 200), bytes };
           })()`,
