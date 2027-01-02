@@ -166,6 +166,10 @@ const ROWS: Row[] = [
     provenBy: 'tests/check-module-declarations.test.ts',
   },
   {
+    script: 'scripts/check-packaged-paths.mjs',
+    provenBy: 'tests/package-paths.test.ts',
+  },
+  {
     script: 'scripts/check-shard-coverage.mjs',
     provenBy: 'tests/check-shard-coverage.test.ts',
   },
@@ -245,9 +249,22 @@ test('every check in scripts/ has a row, and no row names a check that is gone',
     'scripts/ci-code-scope.mjs',
     'scripts/pr-evidence.ts',
   ].sort();
+  /*
+   * The message names what to do, because this red is how a person finds out the table exists: it
+   * fired twice in one night on PRs that added a check and not a row, and both times the reader had
+   * to open the test to learn which line was missing.
+   */
+  const named = ROWS.map((row) => row.script).sort();
+  const missing = onDisk.filter((script) => !named.includes(script));
+  const gone = named.filter((script) => !onDisk.includes(script));
   assert.deepEqual(
-    ROWS.map((row) => row.script).sort(),
+    named,
     onDisk,
-    'a check with no row, or a row with no check',
+    [
+      missing.length ? `add a row for ${missing.join(', ')} in ROWS` : '',
+      gone.length ? `remove the row for ${gone.join(', ')}, which is no longer in scripts/` : '',
+    ]
+      .filter(Boolean)
+      .join('; ') || 'a check with no row, or a row with no check',
   );
 });
