@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { bounded, operationTimeoutMs } from './operation-budget.mjs';
+import { bounded, operationTimeoutMs, writeOrder } from './operation-budget.mjs';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
@@ -75,10 +75,20 @@ export function createAppPreferencesStore(
 ) {
   let state;
   let operations = Promise.resolve();
+  const order = writeOrder();
+  let inFlight = 0;
   function serialized(operation) {
+    const ticket = order.ticket();
     const result = operations.then(() =>
       bounded(
-        Promise.resolve().then(operation),
+        Promise.resolve()
+          .then(() => {
+            inFlight = ticket;
+            return operation();
+          })
+          .finally(() => {
+            inFlight = 0;
+          }),
         budget,
         'Mute waited too long for its saved preferences. Nothing was changed.',
       ),
@@ -105,7 +115,9 @@ export function createAppPreferencesStore(
     await mkdir(dirname(path), { recursive: true, mode: 0o700 });
     const temporary = `${path}.${randomUUID()}.pending`;
     await writeFile(temporary, JSON.stringify(value), { mode: 0o600 });
+    order.claim(inFlight);
     await rename(temporary, path);
+    order.settle(inFlight);
     state = value;
   }
   function view() {
