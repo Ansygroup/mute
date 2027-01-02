@@ -35,6 +35,16 @@ step('lint', 'node_modules/.bin/oxlint', [], /^\s*x eslint\(/gm);
 step('format', 'node', ['scripts/check-format.mjs'], /\[warn\]/g);
 step('architecture', 'node', ['scripts/check-architecture.mjs'], /(violat|not allowed)/gi);
 step('capabilities', 'node', ['scripts/check-capabilities.mjs'], /(missing|failed|error)/gi);
+/* The design rules, over every route. A rule in a document is a rule only while someone remembers
+   it, and nobody did: the Add a note dialog shipped with a native select and a native date field.
+   This is the step that reads the rules instead of the person. */
+step('design', 'node', ['scripts/check-design-rules.mjs'], /violations left/g);
+/* And nothing dead: a file nothing imports, a class nothing wears, a token nothing reads. The old
+   design is deleted rather than carried, and this is what keeps the list from growing back. */
+step('dead', 'node', ['scripts/check-dead-design.mjs'], /in the baseline/g);
+/* And one of everything: two definitions of a token, a class, a control or a face are a coin flip
+   on load order, and the losing half is invisible until someone looks at a frame. */
+step('duplication', 'node', ['scripts/check-duplication.mjs'], /in the baseline/g);
 
 console.log(`\nresult: ${failed ? 'FAILED' : 'clean'}`);
 process.exit(failed ? 1 : 0);
