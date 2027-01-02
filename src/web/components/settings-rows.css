@@ -157,14 +157,14 @@
 }
 @media (max-width: 900px) {
   .mute-settings-page {
-    padding-inline: 28px;
+    padding-inline: 24px;
   }
 }
 @media (max-width: 640px) {
   /* Only the rows answer a narrow window now: the page that used to need a stacked sidebar and a
      wrapping save bar is gone, and the panel's own stylesheet carries its shell. */
   .mute-settings-page {
-    padding: 24px 20px 28px;
+    padding: 24px 20px 24px;
   }
   .account-preference-row {
     gap: 12px;

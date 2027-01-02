@@ -39,7 +39,7 @@
   /* the only warm light in the room */
   --orbit-light: #4f8bf0;
   --orbit-ember: #b3a0ff;
-  --orbit-glow: rgba(124, 92, 255, 0.55);
+  --orbit-glow: rgba(79, 139, 240, 0.55);
 
   /* the route: one blue, Mute's own accent */
   --route: #4f8bf0;
@@ -1101,11 +1101,11 @@ html[data-surface='room'] .ob-chip .ob-chip-mark {
 }
 
 html[data-surface='room'] .ob-chip[aria-pressed='true'] {
-  border-color: rgba(124, 92, 255, 0.65);
-  background: linear-gradient(180deg, rgba(124, 92, 255, 0.26), rgba(124, 92, 255, 0.12));
+  border-color: rgba(79, 139, 240, 0.65);
+  background: linear-gradient(180deg, rgba(79, 139, 240, 0.26), rgba(79, 139, 240, 0.12));
   box-shadow:
-    0 0 0 1px rgba(124, 92, 255, 0.35),
-    0 10px 24px -14px rgba(124, 92, 255, 0.8),
+    0 0 0 1px rgba(79, 139, 240, 0.35),
+    0 10px 24px -14px rgba(79, 139, 240, 0.8),
     inset 0 1px 0 0 rgba(255, 255, 255, 0.22);
   color: #f4f6fa;
 }
@@ -1115,7 +1115,7 @@ html[data-surface='room'] .ob-chip[aria-pressed='true'] .ob-chip-mark {
   background: linear-gradient(180deg, #8062ff, #5f3fe0);
   box-shadow:
     0 0 0 1px rgba(163, 145, 255, 0.55),
-    0 0 14px rgba(124, 92, 255, 0.5);
+    0 0 14px rgba(79, 139, 240, 0.5);
 }
 
 /* The frame's old mark and wordmark are the previous language; the creature is the mark now. */
@@ -1124,11 +1124,11 @@ html[data-surface='room'] .ob-header .ob-brand {
 }
 
 html[data-surface='room'] .ob-chip[aria-pressed='true'] {
-  border-color: rgba(124, 92, 255, 0.6);
-  background: linear-gradient(180deg, rgba(124, 92, 255, 0.3), rgba(124, 92, 255, 0.16));
+  border-color: rgba(79, 139, 240, 0.6);
+  background: linear-gradient(180deg, rgba(79, 139, 240, 0.3), rgba(79, 139, 240, 0.16));
   box-shadow:
-    0 0 0 1px rgba(124, 92, 255, 0.35),
-    0 8px 20px -12px rgba(124, 92, 255, 0.7);
+    0 0 0 1px rgba(79, 139, 240, 0.35),
+    0 8px 20px -12px rgba(79, 139, 240, 0.7);
 }
 
 html[data-surface='room'] .ob-chip-input {
@@ -1244,7 +1244,7 @@ html[data-surface='room'] .ob-header .ob-brand::before {
     url('/mute/plush.png') center / 78% no-repeat,
     radial-gradient(circle at 50% 42%, #ffffff 0%, #f2f3f7 62%, #e2e4ec 100%);
   box-shadow:
-    0 0 0 1.5px rgba(124, 92, 255, 0.85),
+    0 0 0 1.5px rgba(79, 139, 240, 0.85),
     0 0 26px rgba(255, 255, 255, 0.2),
     0 14px 30px -18px rgba(0, 0, 0, 0.9),
     inset 0 1px 0 rgba(255, 255, 255, 0.9);
@@ -1284,7 +1284,7 @@ html[data-surface='room'] .ob-chip[aria-pressed='true'] .ob-chip-mark {
   background: linear-gradient(180deg, #35589f, #1f3576);
   box-shadow:
     0 0 0 1px rgba(163, 145, 255, 0.55),
-    0 0 14px rgba(124, 92, 255, 0.55),
+    0 0 14px rgba(79, 139, 240, 0.55),
     inset 0 1px 0 rgba(255, 255, 255, 0.35);
   color: #ffffff;
 }
@@ -1300,7 +1300,7 @@ html[data-surface='room'] .ob-avatar {
     url('/mute/plush.png') center / 86% no-repeat,
     radial-gradient(circle at 50% 42%, #ffffff 0%, #f2f3f7 62%, #e2e4ec 100%);
   box-shadow:
-    0 0 0 1px rgba(124, 92, 255, 0.6),
+    0 0 0 1px rgba(79, 139, 240, 0.6),
     0 0 12px rgba(255, 255, 255, 0.16);
 }
 html[data-surface='room'] .ob-avatar > svg {

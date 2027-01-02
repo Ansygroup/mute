@@ -210,7 +210,7 @@
 .mute-settings-columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 28px;
+  gap: 32px;
   align-items: start;
 }
 /* the two groups sit on one baseline grid: both start at the same line, each row
