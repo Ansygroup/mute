@@ -216,7 +216,9 @@ const installerArtifact = { name: 'windows-installer', size_in_bytes: 2316761999
 const openArtifact = { name: 'windows-first-run-open', size_in_bytes: 5616893 };
 const voiceArtifact = { name: 'windows-first-run-voice', size_in_bytes: 3536528 };
 
-function twoRuns(dir: string, newest: number[], oldest: number[]) {
+type Artifact = { name: string; size_in_bytes: number };
+
+function twoRuns(dir: string, newest: Artifact[], oldest: Artifact[]) {
   writeFileSync(
     join(dir, 'runs.json'),
     JSON.stringify({
