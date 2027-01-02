@@ -385,7 +385,6 @@ button.choice-card-row[aria-disabled='true'] {
 .action-card-fields :is(dt, dd) {
   margin: 0;
   padding: 8px 0;
-  border-bottom: 1px solid var(--surface-subtle);
   overflow-wrap: anywhere;
 }
 .action-card-fields dt {

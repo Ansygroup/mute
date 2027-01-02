@@ -1,12 +1,11 @@
 {
   "src/web/components/account-settings.css": {
     "warm-value border: 2px solid var(--warning, #c2410c);": 1,
-    "divider border-bottom: 1px solid var(--border);": 3,
-    "divider border-top: 1px solid var(--border);": 1
+    "divider border-top: 1px solid var(--border);": 1,
+    "divider border-bottom: 1px solid var(--border);": 1
   },
   "src/web/components/action-card.css": {
-    "outlined-pill border-radius: 999px;": 1,
-    "divider border-bottom: 1px solid var(--surface-subtle);": 1
+    "outlined-pill border-radius: 999px;": 1
   },
   "src/web/components/app-account-manager.css": {
     "divider border-top: 1px solid var(--border);": 1
@@ -26,9 +25,6 @@
   "src/web/components/models.css": {
     "divider border-top: 1px solid var(--border);": 2
   },
-  "src/web/components/mute-canvas.css": {
-    "divider border-bottom: 1px solid var(--border);": 1
-  },
   "src/web/components/presentation-cards.css": {
     "divider border-top: 1px solid var(--border);": 3
   },
@@ -37,9 +33,6 @@
   },
   "src/web/components/receptionist-demo.css": {
     "outlined-pill border-radius: 999px;": 1
-  },
-  "src/web/components/trace-drawer.css": {
-    "divider border-top: 1px solid var(--border);": 2
   },
   "src/web/components/vault-details.css": {
     "divider border-top: 1px solid var(--border);": 1
