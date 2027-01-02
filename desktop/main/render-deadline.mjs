@@ -60,6 +60,19 @@ export function tickCanJudge({ now, dueAt, toleranceMs = RENDER_TICK_TOLERANCE_M
   return now - dueAt <= toleranceMs;
 }
 
+/*
+ * A consequence worth stating where the tolerance is defined, because it is not obvious and it cost
+ * a suite: **a deadline that tolerates a blocked loop cannot be fast-forwarded.** Any jump larger
+ * than the tolerance is read as a block, and `rearmAfterBlock` then moves `openedAt` forward by the
+ * whole jump, so the clock is re-based instead of advanced and one big step can never cross the
+ * deadline. Measured on 2027-01-02: ticking 130s and then 610s against a 600s cap both came back
+ * `wait`, because each jump was forgiven.
+ *
+ * So a test cannot reach these deadlines by advancing a mock clock in one step. It has to either
+ * advance in increments under the tolerance, or be given the durations scaled - which is what the
+ * desktop harness does, the same way it already shortens the health poll.
+ */
+
 /**
  * The deadline moved forward by the length of a block, so the wait that a block interrupted is
  * measured again from the moment the loop came back rather than counted against the window.
