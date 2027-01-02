@@ -1657,6 +1657,18 @@ function showSettings(section = 'general', loading = false) {
   const ready = new Promise((resolve) => {
     presented = resolve;
   });
+  /*
+   * The other way this window ends. `setupWindowLoaded` is this window's load, and a window that is
+   * given up on never finishes it: the document it was waiting for belongs to a window that no longer
+   * exists, so the promise never settles. Two callers await it as "the first screen is over" - the
+   * startup handler (`await presented`, which is this function's return value) and `startEngine` - and
+   * both then wait for ever. Measured in the desktop suite: one test that never settles and 181 behind
+   * it that never run. A closed window has no first screen left to present.
+   */
+  let closedWindow;
+  const closedBeforeLoading = new Promise((resolve) => {
+    closedWindow = resolve;
+  });
   const failed = () => {
     if (quitting || window.isDestroyed() || !pendingRenderers.has(window)) return;
     window.destroy();
@@ -1694,6 +1706,7 @@ function showSettings(section = 'general', loading = false) {
   window.on('closed', () => {
     pendingRenderers.delete(window);
     presented();
+    closedWindow();
     if (setupWindow === window) {
       setupWindow = undefined;
       /*
@@ -1731,19 +1744,22 @@ function showSettings(section = 'general', loading = false) {
    * to quit and open Mute again, so it is reached only after every attempt has been spent.
    */
   const generation = (setupLoadGeneration += 1);
-  setupWindowLoaded = Promise.all([
-    loadSetupWithRetry({
-      load: () => window.loadURL(setupAddress),
-      failed,
-      isCurrent: () => generation === setupLoadGeneration,
-      note: ({ attempt, delayMs, code }) => {
-        void writeDiagnostic(
-          `The setup document did not load (${code ?? 'no code'}), so it is asked for again in ${delayMs}ms: attempt ${attempt} of ${setupLoadAttempts()}.`,
-          { event: 'setup_load_retry', attempt, ms: delayMs, code: code ?? null },
-        ).catch(() => {});
-      },
-    }),
-    ready,
+  setupWindowLoaded = Promise.race([
+    closedBeforeLoading,
+    Promise.all([
+      loadSetupWithRetry({
+        load: () => window.loadURL(setupAddress),
+        failed,
+        isCurrent: () => generation === setupLoadGeneration,
+        note: ({ attempt, delayMs, code }) => {
+          void writeDiagnostic(
+            `The setup document did not load (${code ?? 'no code'}), so it is asked for again in ${delayMs}ms: attempt ${attempt} of ${setupLoadAttempts()}.`,
+            { event: 'setup_load_retry', attempt, ms: delayMs, code: code ?? null },
+          ).catch(() => {});
+        },
+      }),
+      ready,
+    ]),
   ]);
   return setupWindowLoaded;
 }
