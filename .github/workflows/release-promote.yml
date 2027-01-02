@@ -84,12 +84,32 @@ jobs:
       # disagree: the composer refuses an entry whose heading or source is not this tag and this commit.
       - name: Generate the entry from the tag's own history
         env:
+          GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           TAG: ${{ github.event.workflow_run.head_branch }}
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
-          node scripts/release-notes.mjs --version "${TAG#mute-v}" --source "$SHA" --date "$(date -u +%F)" > release-notes.md
+          # The previous release is asked of the releases, not of the tags. The generator's own header
+          # records why: "the highest released version below this one" stops meaning "what the reader
+          # has" the moment a release is published as a prerelease and never promoted - 0.10.29 was,
+          # and its entry described a tree nobody was running. Every release now starts as a
+          # prerelease, so a tag that was never promoted must not become the next entry's baseline.
+          # The list is sorted with the current version in it and the entry immediately before it is
+          # taken, so the current version cannot be its own predecessor and no version comparison is
+          # done by hand.
+          previous=$( { gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' \
+              | sed 's/^mute-v//'; echo "${TAG#mute-v}"; } \
+            | sort -V \
+            | awk -v v="${TAG#mute-v}" '$0 == v { found = 1; next } { if (!found) last = $0 } END { print last }')
+          if [ -z "$previous" ]; then
+            echo "::error::No promoted release below ${TAG#mute-v}, so the entry would cover the whole history. Promote a release first, or pass --previous with the reason written down."
+            exit 1
+          fi
+          echo "previous release: mute-v$previous (the highest release that is not a prerelease)"
+          node scripts/release-notes.mjs --version "${TAG#mute-v}" --previous "mute-v$previous" \
+            --source "$SHA" --date "$(date -u +%F)" > release-notes.md
           head -5 release-notes.md
       # Both platforms' manifests, off the release itself, plus the release for the asset list: the
       # Linux parts are not in its manifest, the build cuts the archive and the workflow names them.
