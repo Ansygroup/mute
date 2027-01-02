@@ -113,6 +113,23 @@ across all of them:
 - **Held is the same shape**, with the phase's own words in the live line.
 - **A reply that never happened is shown as text**, never drawn as a failure card on a first run.
 
+## The mascot panel
+
+- **The face is the state.** `<MascotPanel>` (`src/web/components/mascot-panel.tsx`) draws one glyph
+  per state from `public/mute/mascot/`: `idle`, `listening`, `speaking`, `working`, `waiting`. The
+  word under it is the component's own, so there is one vocabulary rather than one per caller.
+- **It takes its own height.** The panel sits above `.conversation-scroll` in `pages/chat.tsx` and
+  pushes the transcript down. It is not positioned, not an overlay, and cannot cover the composer.
+- **It is not chrome.** No glass, no accent, no primary, no button rule: its own stylesheet, a
+  transparent ground, `pointer-events: none`. The dot only says whether the face is at rest.
+- **Both grounds are drawn.** Every state has a room face and a light face, each with a still for
+  `prefers-reduced-motion`, so the same state reads on a white page as on the room.
+- **One place decides the state.** `mascotStateFrom(turn)` owns the priority - listening, speaking,
+  working, waiting, then idle - and the page passes what the turn is doing rather than ranking it.
+- **The two voice states are wired to the things that know**: the composer's recorder and dictation
+  for listening, and the clip that is playing for speaking (`src/web/lib/audio-playing.ts` counts the
+  players, because each one lives inside its own message).
+
 ## What is still open
 
 - The three rows in `docs/design-vs-app.md` that need a frame: the bubble's shape and tail, the top
