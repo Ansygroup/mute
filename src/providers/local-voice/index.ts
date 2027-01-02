@@ -273,7 +273,28 @@ export function createLocalVoiceProvider(options: {
     },
     prepare: () => Promise.resolve(),
     prepareTranscription: async (signal) => {
-      if (manualWhisper || !automatic) return;
+      /*
+       * Which recogniser this build has, said on every prepare.
+       *
+       * On 2027-01-02 the route answered `[voice] prepare input status=200 ms=3` four times and the
+       * status read afterwards was `not_downloaded`, and nothing in any log said why: the line below
+       * was `if (manualWhisper || !automatic) return`, so a prepare for a recogniser this build does
+       * not have resolved immediately, having done nothing, and the route reported it as a success.
+       */
+      console.info(
+        `[voice] prepare branch=${manualWhisper ? 'manual-whisper' : automatic ? 'automatic' : 'none'}`,
+      );
+      if (manualWhisper || !automatic)
+        /*
+         * A prepare that cannot happen is a failure, and it says which one. The old `return` made it
+         * indistinguishable from a download that started: the app waited four minutes for progress on
+         * something that was never going to move, while the bar kept its resting hint.
+         */
+        throw new Error(
+          manualWhisper
+            ? 'This build transcribes with the whisper binary, so there is no on-device download to prepare.'
+            : 'This build has no on-device recogniser, so there is no download to prepare.',
+        );
       await automatic.prepare(signal);
     },
     status() {

@@ -42,6 +42,8 @@ A request that does not say whether it carries owner content is treated as carry
 | `src/server/proactivity.ts:1090`, `:1402`   | no model-availability answer                                                                                     | `true`                                  | Proactive work runs believing a model exists; the failure lands in the run, not in the check that should have stopped it.                         |
 | `src/server/ledger.ts:717`                  | no active turn in scope                                                                                          | `automatic: true`                       | A turn the owner started is recorded as one the app started, in the record used to attribute work.                                                |
 
+**Since this list was written.** `src/frame/hear.ts:275-276` is fixed in #1920, which landed before this document did: the mapper now answers `ready` only for the engine's own `ready`, and an unrecognised state is `unknown`, so the frame keeps asking. Two line numbers in the tables have moved by one line since `f1e229a7`, where this change or #1920 fixed the site itself.
+
 ## Rank 2: a gate believes a broken thing works
 
 | Where                                            | From                                                           | To                                            | What would be believed wrongly                                                                                                                                                                                    |
