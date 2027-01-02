@@ -145,6 +145,7 @@ import { clearInstalledWindowsUpdates } from '../main/windows-update.mjs';
 import { spawn } from 'node:child_process';
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createEngineLog } from '../main/engine-log.mjs';
+import { windowLoadPromise } from '../main/settings-window.mjs';
 import { createMaskedText } from '../main/masked-text.mjs';
 import { runPrepareImage } from '../main/prepare-runner.mjs';
 import { loadSetupWithRetry, setupLoadAttempts } from '../main/setup-load.mjs';
@@ -761,6 +762,7 @@ async function runningDesktop(
     // The loopback move's names, imported rather than stubbed for the reason the harness exists.
     createMaskedText,
     createStatusUi,
+    windowLoadPromise,
     gapShapeSentence,
     isSetupDocumentUrl,
     loadSetupWithRetry,
