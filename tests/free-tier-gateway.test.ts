@@ -1917,3 +1917,31 @@ test('a size refusal that leaves no road to try names the length, not the conver
   assert.doesNotMatch(message, /not sensitive/i, message);
   assert.doesNotMatch(message, /busy/i, message);
 });
+
+/*
+ * A road that refuses the request's token budget is not a missing key and not a privacy gate.
+ * Measured on main 2027-01-02: `sizeRefused` reads `requestChars` alone, so a chain whose only road
+ * publishes `tokensPerMinute` records no size refusal, leaves `fitting` empty, attempts nothing, and
+ * reached the sentence that names a key and a sensitivity setting the handler never consulted.
+ */
+test('a road that refuses the token budget is named, not a missing key', async () => {
+  const tightRoad: FreeProvider = {
+    name: 'tight-road',
+    baseUrl: 'http://t2',
+    model: 't2-1',
+    trainingPolicy: 'no',
+    tokensPerMinute: 10,
+  };
+  const fetchFn = (async () => okResponse('tight')) as unknown as typeof fetch;
+  const { app, handle } = gateway([tightRoad], fetchFn);
+  const answer = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: { model: 'anything', messages: [{ role: 'user', content: 'x'.repeat(600) }] },
+  });
+  handle.close();
+  assert.equal(answer.statusCode, 413);
+  assert.doesNotMatch(answer.body, /Add a free provider key/, 'a key is not the constraint here');
+  assert.doesNotMatch(answer.body, /not sensitive/, 'no privacy gate was consulted');
+  assert.match(answer.body, /per minute/, 'the cause that fired is the one named');
+});
