@@ -6,16 +6,27 @@
 name: trivy
 
 on:
-  push:
-    branches: ['main']
   pull_request:
-    # The branches below must be a subset of the branches above
-    branches: ['main']
+    paths:
+      - 'package.json'
+      - '**/package.json'
+      - 'pnpm-lock.yaml'
+      - '**/pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'requirements*.txt'
+      - '**/requirements*.txt'
+      - 'Dockerfile*'
+      - '**/Dockerfile*'
+      - '.github/workflows/**'
   schedule:
     - cron: '17 13 * * 0'
 
 permissions:
   contents: read
+
+concurrency:
+  group: trivy-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
