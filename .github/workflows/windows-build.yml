@@ -468,44 +468,12 @@ jobs:
           name: windows-installer
           path: ${{ steps.release-files.outputs.files }}
           retention-days: 14
-      - name: Write the release body from what changed since the last tag
-        if: github.ref_type == 'tag'
-        shell: bash
-        env:
-          GITHUB_REPOSITORY: ${{ github.repository }}
-        run: |
-          tag='${{ github.ref_name }}'
-          node scripts/release-notes.mjs --version "${tag#mute-v}" --source "$GITHUB_SHA" --date "$(date -u +%F)" > release-notes.md
-          {
-            printf 'Mute for Windows x64, built from %s.\n\n' "$GITHUB_SHA"
-            printf 'Run `mute-Setup-x64.exe`. It installs for the current user and starts Mute.\n\n'
-            # The pack's size and its parts come from the manifest the build just wrote, not from a
-            # number typed here: this line said "the runtime is 3 GB" for eleven releases while the
-            # pack was 2.04 GB, and a body that quotes a size has to quote the one that shipped.
-            # The sentence is built by scripts/release-runtime-line.mts, which has a shape for a
-            # manifest with no parts. The inline version pasted the part names into a fixed
-            # sentence and printed "so this one ships as ." when there were none.
-            pnpm exec tsx scripts/release-runtime-line.mts dist/windows/runtime-release.json
-            printf 'The build is unsigned, so Windows SmartScreen shows "Windows protected your PC" the first time: choose More info, then Run anyway. '
-            printf '`SHA256SUMS-win32-x64` sits next to the installer and lists a line for the installer, the runtime pack and each part.\n\n'
-            # Two changes a person should know before reading the generated list, said in terms of
-            # what they get: a request that used to be refused now goes through, and a key typed into
-            # Settings now has somewhere to live. The generated entry names the first and cannot name
-            # the second, because the commit that added the key store is older than the hundred the
-            # entry lists.
-            printf 'Two changes here are worth knowing before the list: the free road now takes a request of up to 16,000 characters, which is the limit the provider itself states, instead of the 27 it had been measured at; and a key typed into Settings now has somewhere to be stored, because the app asks the provider for a real answer before it saves it.\n\n'
-            # The lesson from the 0.10.31 build that failed, said here because the generated notes
-            # are a list of changes and this is not a change. Run 53091964865 died in the runtime job
-            # on a dependency that never existed: the scan read the word "failed" out of a comment in
-            # src/ports/computer.ts as a package name. The job that would have caught it had been red
-            # and unread for as long as it took, because it is not a required check.
-            printf 'One more thing, because it cost a release tonight. The runtime build refused a dependency that does not exist: the scan that lists what the runtime needs read the word "failed" out of a comment in the source as a package name. It had been failing that way in a job nobody was reading, because that job is not a required check. A check nobody requires is a check that rots, and tonight the rot reached the release. The scan now reads the source properly and a missing package fails with its own name.\n\n'
-            cat release-notes.md
-          } > release-body.md
-          head -60 release-body.md
+      # The release page is composed once, from both platforms, in release-promote.yml. It
+      # used to be written here, and so was a different one in the other platform's workflow:
+      # whichever job finished last decided what the page said.
       - uses: softprops/action-gh-release@v2
         if: github.ref_type == 'tag'
         with:
-          body_path: release-body.md
           files: ${{ steps.release-files.outputs.files }}
           fail_on_unmatched_files: true
+          prerelease: true
