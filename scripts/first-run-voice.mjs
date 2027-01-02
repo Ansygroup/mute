@@ -778,7 +778,15 @@ try {
         .evaluate(
           `(() => {
             const text = document.body.innerText || '';
-            const line = (text.match(/[^\n]*(getting ready|downloading a model|download)[^\n]*/i) || [])[0] || '';
+            /*
+             * The page's own words for the three states it can be in while the model is not
+             * ready, and the third one is what run 53253399716 found: the app now says
+             * "Zero is starting on this computer" and "Mute is starting the model on this
+             * computer", and the reader knew only "getting ready" and "downloading a model", so a
+             * page that was plainly preparing read as a page with no preparation at all. The
+             * words are the app's; when it grows another one, this is where it lands.
+             */
+            const line = (text.match(/[^\n]*(getting ready|downloading a model|starting the model|starting on this computer|download)[^\n]*/i) || [])[0] || '';
             const bytes = (line.match(/([0-9.]+)\s*(GB|MB|KB)/i) || [])[0] || '';
             return { line: line.slice(0, 200), bytes };
           })()`,
