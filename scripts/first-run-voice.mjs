@@ -1104,6 +1104,20 @@ try {
       );
       assert.ok(stopped, 'The bar was not on screen when the download was stopped.');
       /*
+       * The third honest ending: the download finished while it was blocked.
+       *
+       * Run 53343604826 is this case. The bar was drawing `Getting the voice ready (19%)` when the
+       * rule went on, and twelve seconds later it read `Hold to talk` in the hint tone, because the
+       * engine had finished the download through the block - its own log ends `[voice] prepare input
+       * status=200 ms=3475 localInput=ready`, against the fresh phase's 16.1 s. The bar was right:
+       * there was no stopped download to report. The phase called that `The stopped line is not in
+       * the error tone`, which is a lie about the app. So ask the engine what it thinks before
+       * blaming the bar: a recogniser that arrived is a phase that measured nothing, and it says so
+       * the way the other unstageable cases do rather than going red about a bar that behaved.
+       */
+      const speechAfter = await browser.evaluate(speechAsk).catch(() => null);
+      const finished = speechAfter?.state === 'ready';
+      /*
        * A stall that could not be staged is a named skip, not a red.
        *
        * Both inputs have to agree before this fires: the box has to say it cannot reach the model
@@ -1113,7 +1127,26 @@ try {
        * reads a green step as a measured stall.
        */
       const couldNotStart = /could not start|fetch failed/i.test(stopped.text ?? '');
-      if (!reachable && couldNotStart) {
+      if (finished) {
+        await writeFile(
+          join(outDir, 'stall-not-staged.json'),
+          JSON.stringify(
+            {
+              reason:
+                'the download finished while it was blocked, so there was no stalled download to report',
+              reachable,
+              started,
+              stopped,
+              speech: speechAfter,
+            },
+            null,
+            2,
+          ),
+        );
+        console.log(
+          `stall: not staged - the recogniser finished downloading through the block (/api/speech answered ${JSON.stringify(speechAfter)}), so there was no stalled download for the bar to report. The bar's last line was ${JSON.stringify(stopped)}.`,
+        );
+      } else if (!reachable && couldNotStart) {
         await writeFile(
           join(outDir, 'stall-not-staged.json'),
           JSON.stringify({ reachable, started, stopped }, null, 2),
