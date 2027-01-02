@@ -45,6 +45,8 @@ import {
   installRuntimeArchive,
   openRuntimeAssets,
   resumableDownload,
+  legacyRuntimeCacheDirectory,
+  migrateRuntimeCache,
   runtimeCacheDirectory,
   runtimePartUrls,
   seedRuntimeCache,
@@ -70,10 +72,32 @@ test('Linux keeps the runtime cache in the XDG data directory', () => {
   const home = join(homedir(), '.local/share/mute/runtime');
   assert.equal(
     runtimeCacheDirectory('linux', { XDG_DATA_HOME: '/var/app/data' }),
-    '/var/app/data/nod/runtime',
+    '/var/app/data/mute/runtime',
   );
   assert.equal(runtimeCacheDirectory('linux', { XDG_DATA_HOME: 'relative' }), home);
   assert.equal(runtimeCacheDirectory('linux', {}), home);
+  assert.equal(
+    legacyRuntimeCacheDirectory('linux', { XDG_DATA_HOME: '/var/app/data' }),
+    '/var/app/data/nod/runtime',
+  );
+});
+
+test('a runtime cached under the old name is moved into place instead of downloaded again', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'mute-runtime-cache-move-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const legacy = join(root, 'nod/runtime');
+  const current = join(root, 'mute/runtime');
+  await mkdir(join(legacy, 'synthetic-release'), { recursive: true });
+  await writeFile(join(legacy, 'synthetic-release', 'marker'), 'kept');
+  assert.equal(await migrateRuntimeCache({ cacheRoot: current, legacy }), true);
+  assert.equal(await readFile(join(current, 'synthetic-release/marker'), 'utf8'), 'kept');
+  assert.equal(existsSync(legacy), false);
+  // A cache that already sits under the new name is left alone, and the old directory is not
+  // resurrected to hold a copy of it.
+  await writeFile(join(current, 'synthetic-release', 'second'), 'kept');
+  assert.equal(await migrateRuntimeCache({ cacheRoot: current, legacy }), false);
+  assert.equal(existsSync(legacy), false);
+  assert.equal(await readFile(join(current, 'synthetic-release/second'), 'utf8'), 'kept');
 });
 
 const syntheticVideoUrl =

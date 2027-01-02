@@ -134,12 +134,45 @@ export function validateRuntimeRelease(release) {
 }
 
 export function runtimeCacheDirectory(platform = process.platform, environment = process.env) {
+  if (platform !== 'linux') return join(homedir(), 'Library/Application Support/mute/runtime');
+  const data = environment.XDG_DATA_HOME;
+  return join(data && isAbsolute(data) ? data : join(homedir(), '.local/share'), 'mute/runtime');
+}
+
+export function legacyRuntimeCacheDirectory(
+  platform = process.platform,
+  environment = process.env,
+) {
   if (platform !== 'linux') return join(homedir(), 'Library/Application Support/nod/runtime');
   const data = environment.XDG_DATA_HOME;
   return join(data && isAbsolute(data) ? data : join(homedir(), '.local/share'), 'nod/runtime');
 }
 
 export const defaultRuntimeCache = runtimeCacheDirectory();
+
+/*
+ * The runtime cache moved from `nod/runtime` to `mute/runtime`. Nobody re-downloads a runtime they
+ * already have: when the old directory is there and the new one is not, it is moved into place. The
+ * two are siblings, so this is a rename, not a copy of several gigabytes.
+ */
+export async function migrateRuntimeCache({
+  cacheRoot = defaultRuntimeCache,
+  legacy = legacyRuntimeCacheDirectory(),
+} = {}) {
+  const legacyDirectory = await stat(legacy).then(
+    (metadata) => metadata.isDirectory(),
+    () => false,
+  );
+  if (!legacyDirectory) return false;
+  const target = await stat(cacheRoot).then(
+    () => true,
+    () => false,
+  );
+  if (target) return false;
+  await mkdir(dirname(cacheRoot), { recursive: true });
+  await rename(legacy, cacheRoot);
+  return true;
+}
 
 export function runtimeCacheRoot(release, cacheRoot) {
   return join(cacheRoot || defaultRuntimeCache, release.id);
@@ -210,6 +243,7 @@ async function verifiedCache(release, signal, cacheRoot) {
 }
 
 export async function findRuntimeAssets({ resourcesPath, signal, cacheRoot, release: supplied }) {
+  if (!cacheRoot) await migrateRuntimeCache();
   const release = supplied ? validateRuntimeRelease(supplied) : await runtimeRelease(resourcesPath);
   if (release) return verifiedCache(release, signal, cacheRoot);
   for (const root of [
