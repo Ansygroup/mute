@@ -1088,12 +1088,44 @@ try {
     );
     await writeFile(join(outDir, 'stall-started.json'), JSON.stringify({ started }, null, 2));
     const rule = `MuteVoiceStall-${process.env.GITHUB_RUN_ID ?? process.pid}-${Date.now()}`;
+    /*
+     * stdout only, not combined: `run` returns stdout + stderr by default, and both the capture of the
+     * profiles and the "is anything still open" count are parsed as text. A single warning on stderr
+     * would corrupt `Name=Action;Name=Action` and make the restore command unparseable - and its
+     * `.catch(() => {})` would swallow that, leaving a CI runner with outbound blocked for the rest of
+     * the job. The diagnostic of a failed command still reaches the thrown Error's `diagnostic` field.
+     */
     const firewall = (command) =>
-      run('powershell', ['-NoProfile', '-NonInteractive', '-Command', command]);
+      run('powershell', ['-NoProfile', '-NonInteractive', '-Command', command], {
+        output: 'stdout',
+      });
+    /*
+     * The whole host goes to Block, not only mute.exe.
+     *
+     * The app is one process among several: the engine runs as a child, and on the installer the guest
+     * runs in a container behind the host. A rule scoped to the app leaves the engine's own egress
+     * open, so a download keeps running through the block and finishes. Run 53343604826 is that case:
+     * the bar was drawing `Getting the voice ready (19%)` when the rule went on, and twelve seconds
+     * later the engine's own log said `[voice] prepare input status=200 ms=3475 localInput=ready`. The
+     * offline phase earlier in the workflow already blocks the whole host for exactly this reason; the
+     * stall phase never got the lesson. A download that is not blocked is not a stall, and a phase
+     * that cannot stage one has measured nothing.
+     */
+    const captureProfiles = `(Get-NetFirewallProfile | ForEach-Object { "$($_.Name)=$($_.DefaultOutboundAction)" }) -join ";"`;
+    let profilesBefore = '';
     try {
+      profilesBefore = await firewall(captureProfiles);
       await firewall(
-        `New-NetFirewallRule -Name '${rule}' -DisplayName '${rule}' -Direction Outbound -Action Block -Program '${application}' -Profile Any | Out-Null`,
+        `New-NetFirewallRule -Name '${rule}' -DisplayName '${rule}' -Direction Outbound -Action Block -Program '${application}' -RemoteAddress Any -Profile Any | Out-Null; ` +
+          `Set-NetFirewallProfile -Profile Domain,Private,Public -DefaultOutboundAction Block`,
       );
+      const stillOpen = await firewall(
+        `(Get-NetFirewallProfile -PolicyStore ActiveStore | Where-Object { $_.DefaultOutboundAction -ne 'Block' } | Measure-Object).Count`,
+      );
+      if (stillOpen.trim() !== '0')
+        throw new Error(
+          `Outbound is still allowed on ${stillOpen.trim()} profile(s), so this run did not take the network away and a stall cannot be staged.`,
+        );
       // Ten seconds is the bar's own threshold; give it the threshold plus a poll before asking.
       await delay(12_000);
       const stopped = await browser.evaluate(hint);
@@ -1153,6 +1185,17 @@ try {
       await firewall(`Remove-NetFirewallRule -Name '${rule}' -ErrorAction SilentlyContinue`).catch(
         () => {},
       );
+      // Every profile back to what it was before this phase, read from the machine rather than assumed:
+      // a runner whose outbound was already blocked must not be left blocked by this check.
+      const restore = profilesBefore
+        .split(';')
+        .filter(Boolean)
+        .map((pair) => {
+          const [name, action] = pair.split('=');
+          return `Set-NetFirewallProfile -Name '${name}' -DefaultOutboundAction ${action}`;
+        })
+        .join('; ');
+      if (restore) await firewall(restore).catch(() => {});
       // The next phase in the same run needs the model, so the download is given the network back
       // and the time to finish before this app is quit. A run that leaves it half here would
       // redden the phase after it for a reason that is this one's fault.
