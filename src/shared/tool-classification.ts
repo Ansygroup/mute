@@ -14,11 +14,27 @@ export interface ToolClassification {
    * Parallel does not weaken a check: the autonomy gate runs inside each call's own execute
    * (src/runtime/index.ts, `guard`), so a batch cannot carry a commit past a check it would
    * have met on its own. What it does require is that two calls running at once cannot fight
-   * over the same thing, which is why the browser, the computer hand and site_read stay out:
-   * their surfaces include an action, and a read racing an action in the same tab is not a
-   * read.
+   * over the same thing, which is why the browser and the computer hand stay out: their
+   * surfaces include an action, and a read racing an action in the same tab is not a read.
+   *
+   * `site_read` was in that sentence and did not belong in it. Its tool description refuses any
+   * operation that writes and carries no session or cookie, and the read set it is built from
+   * (src/shared/api-anything-read-set.json) declares 314 GET and 9 POST operations, every one a
+   * read - the POSTs are searches that use POST as transport. The runtime's own set in
+   * `src/runtime/parallel-tools.ts` has always included it, so the entry now states what the code
+   * already did rather than lending it the browser's reason.
    */
   parallel: boolean;
+  /**
+   * What this tool can do outside Mute's own workspace and record.
+   *
+   * The floor under the autonomy map: `unattended` requires `none`, whatever a tool is called. It
+   * does not derive the whole map, and should not try - `flights` is unattended and `web_search` is
+   * the owner's although both only reach the network, because the map carries exposure as well as
+   * effect. `pay` and `sign_in` are the two the map keeps `never`, and their values here have to
+   * agree with that pair so the two declarations cannot drift apart.
+   */
+  sideEffect: 'none' | 'reaches' | 'spends' | 'changes';
 }
 
 const flags = (classification: Partial<ToolClassification>): ToolClassification => ({
@@ -27,16 +43,18 @@ const flags = (classification: Partial<ToolClassification>): ToolClassification 
   delimited: false,
   browser: false,
   parallel: false,
+  sideEffect: 'none',
   ...classification,
 });
 
 export const toolClassifications: Readonly<Record<string, ToolClassification>> = {
   flights: flags({ network: true, delimited: true, parallel: true }),
-  // Structured fields from a site's own specification, read without a browser.
-  site_read: flags({ network: true, delimited: true }),
+  // Structured fields from a site's own specification, read without a browser. Read-only, with no
+  // session: `sideEffect` is stated rather than inherited so the value sits beside the reason.
+  site_read: flags({ network: true, delimited: true, parallel: true, sideEffect: 'none' }),
   // Its own catalog: first-party guide text from this repository, not a payload from outside.
   skills: flags({ parallel: true }),
-  send_message: flags({}),
+  send_message: flags({ sideEffect: 'reaches' }),
   read_source: flags({ delimited: true, parallel: true }),
   proactive_issue: flags({ delimited: true }),
   delegate: flags({ delimited: true, parallel: true }),
@@ -45,27 +63,33 @@ export const toolClassifications: Readonly<Record<string, ToolClassification>> =
   parts: flags({ delimited: true, parallel: true }),
   // A code sub-agent's final message and diff come from outside the repository's own voice.
   delegate_code: flags({ delimited: true }),
-  delegate_land: flags({}),
-  ask_user: flags({}),
-  react_to_message: flags({ parallel: true }),
-  browser: flags({ network: true, delimited: true, browser: true }),
-  browser_run: flags({ network: true, delimited: true, browser: true }),
-  sign_in: flags({ network: true, delimited: true, browser: true }),
+  delegate_land: flags({ sideEffect: 'reaches' }),
+  ask_user: flags({ sideEffect: 'reaches' }),
+  react_to_message: flags({ sideEffect: 'reaches', parallel: true }),
+  // It carries the owner's signed-in sessions, so a step there can send, buy or change an account.
+  // `none` on this one would be the most wrong value in the file.
+  browser: flags({ sideEffect: 'changes', network: true, delimited: true, browser: true }),
+  // Same surface, many steps in one call: it can reach what `browser` reaches and more of it.
+  browser_run: flags({ sideEffect: 'changes', network: true, delimited: true, browser: true }),
+  sign_in: flags({ sideEffect: 'changes', network: true, delimited: true, browser: true }),
   // Returns a fixed sentence about the browser handoff, so it carries no outside content.
-  pay: flags({ browser: true }),
+  pay: flags({ sideEffect: 'spends', browser: true }),
   apps: flags({ network: true, delimited: true, parallel: true }),
-  files: flags({ delimited: true }),
+  files: flags({ sideEffect: 'changes', delimited: true }),
   // The file is an attachment the owner received, so its text is outside content, wrapped here.
   workspace_read: flags({ delimited: true, parallel: true }),
   projects: flags({ parallel: true }),
-  computer: flags({ network: true, delimited: true }),
-  manage_apps: flags({}),
+  computer: flags({ sideEffect: 'changes', network: true, delimited: true }),
+  manage_apps: flags({ sideEffect: 'changes' }),
   // A note can quote a message from outside, and the prompt already wraps the same text.
   memory: flags({ delimited: true, parallel: true }),
-  mute: flags({ parallel: true }),
+  // Mute's own settings are the owner's: schedules, limits, models, notification rules and the
+  // bug report all change what he sees, so a background turn may not rewrite them with nobody
+  // watching. Nothing leaves the turn, which is why this is `changes` and not `reaches`.
+  mute: flags({ sideEffect: 'changes', parallel: true }),
   // A task's records and a background agent's report carry text this session did not write.
   task: flags({ delimited: true }),
-  share_file: flags({ parallel: true }),
+  share_file: flags({ sideEffect: 'reaches', parallel: true }),
   create_audio: flags({ parallel: true }),
   self_improve: flags({}),
   project_memory: flags({}),
