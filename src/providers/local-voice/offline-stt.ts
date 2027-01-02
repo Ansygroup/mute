@@ -157,6 +157,57 @@ async function verified(path: string, bytes: number, expected: string, signal: A
   return hash.digest('hex') === expected;
 }
 
+/** What a look at the pinned files can say: they are there, they are not, or the disk did not say. */
+export type ModelOnDisk = 'present' | 'missing' | 'unknown';
+
+/**
+ * How long one look at the disk is reused.
+ *
+ * The status route that reads this is polled once a second by the voice bar, and a person deciding
+ * whether the control works does not need a newer answer than a few seconds: the engine's own state
+ * covers the case that moves fast (a download in flight is `downloading`, not this), and this only
+ * answers for a model that was fetched by an earlier run of the app.
+ */
+export const modelOnDiskCacheMs = 5_000;
+
+let lookedAt: { directory: string; at: number; answer: ModelOnDisk } | undefined;
+
+/**
+ * Whether the three pinned files are on disk, by size.
+ *
+ * `verified()` hashes them, which is 161 MB of reading and cannot sit inside a status request; this
+ * asks only that each file is there at its pinned size, and `load()` still hashes them on the way in
+ * and replaces a damaged one, so a file that is the right size and the wrong bytes is caught where
+ * it is used rather than guessed at here.
+ *
+ * A folder that is not there is `missing`, which is the ordinary first run. Anything else the disk
+ * says - a permission, a read error - is `unknown`, because a state nobody could read must not be
+ * reported as either of the two answers the app acts on.
+ */
+export async function transcriptionModelOnDisk(
+  directory: string,
+  now: number = Date.now(),
+): Promise<ModelOnDisk> {
+  if (lookedAt && lookedAt.directory === directory && now - lookedAt.at < modelOnDiskCacheMs)
+    return lookedAt.answer;
+  let answer: ModelOnDisk = 'present';
+  for (const [name, bytes] of files) {
+    try {
+      const info = await stat(join(directory, name));
+      if (!info.isFile() || info.size !== bytes) {
+        answer = 'missing';
+        break;
+      }
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      answer = code === 'ENOENT' || code === 'ENOTDIR' ? 'missing' : 'unknown';
+      break;
+    }
+  }
+  lookedAt = { directory, at: now, answer };
+  return answer;
+}
+
 async function download(
   directory: string,
   file: ModelFile,

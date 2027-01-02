@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { ServerResponse } from 'node:http';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { NoSpeechHeardError } from '../ports/speech.ts';
+import { NoSpeechHeardError, type TranscriptionReadiness } from '../ports/speech.ts';
 import {
   encodeTranscriptEvent,
   liveTranscriptionDefaults,
@@ -18,6 +18,11 @@ import type { TranslatorMode } from './translator-mode.ts';
 
 export interface LiveTranscriptionSpeech {
   readonly transcriptionConfigured: boolean;
+  /**
+   * Whether this build can hear, from the engine and the disk rather than from a setting. Absent on
+   * a caller that cannot tell the two apart, which keeps the answer it had.
+   */
+  transcriptionReadiness?(): Promise<TranscriptionReadiness>;
   transcribe(
     audio: { bytes: Uint8Array; mimeType: string; name: string },
     signal?: AbortSignal,
@@ -100,10 +105,28 @@ export function registerTranscriptionStatus(
 ) {
   app.get('/api/transcription/status', async () => {
     const gate = await voiceInputState(options.voiceInput);
-    const canHear = options.speech?.transcriptionConfigured === true;
+    /*
+     * `voice` is a claim about a result, not about a setting.
+     *
+     * It used to be `transcriptionConfigured`, which is true as soon as the local engine object
+     * exists - so a keyless machine whose 160 MB model had never arrived, or whose download had
+     * failed, was told it could hear, and the bar invited a hold that could only fail. The three
+     * answers now are the ones this build can stand behind: the model is here and answering, the
+     * model is not here yet (which is the state that asks for the download, not a failure), or the
+     * state could not be read - and that last one is its own word because the other two are answers
+     * a screen acts on.
+     */
+    const readiness: TranscriptionReadiness = options.speech?.transcriptionReadiness
+      ? await options.speech.transcriptionReadiness()
+      : options.speech?.transcriptionConfigured === true
+        ? 'ready'
+        : 'unavailable';
     return {
-      enabled: gate === 'on' && canHear,
-      voice: gate !== 'on' ? gate : canHear ? 'ready' : 'unavailable',
+      // The control is on wherever a transcriber exists, including one whose model has not arrived:
+      // pressing it is what asks for the download. `unknown` keeps it too, because the bar asks
+      // again rather than declaring the build deaf on a disk it could not read.
+      enabled: gate === 'on' && readiness !== 'unavailable',
+      voice: gate !== 'on' ? gate : readiness,
     };
   });
 }

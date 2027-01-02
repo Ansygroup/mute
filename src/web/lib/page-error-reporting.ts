@@ -8,6 +8,15 @@ import { desktopReportError, type RendererErrorDetail } from './desktop';
  * evidence a run needs is rotated away.
  */
 export const PAGE_ERROR_REPORT_LIMIT = 20;
+/**
+ * Said once, when the cap is reached.
+ *
+ * A log that stops at twenty entries reads the same whether the page threw twenty times or two
+ * thousand, and the difference - a page still throwing - is exactly what a run needs to know. The
+ * sentence is written through the same channel as the errors themselves, so it lands where a reader
+ * is already looking.
+ */
+export const PAGE_ERROR_CAP_NOTE = `reporting stopped at the session cap of ${PAGE_ERROR_REPORT_LIMIT}; later page errors are not recorded here.`;
 /** The same message is reported once per window: a throw in a render loop is one fault, not many. */
 export const PAGE_ERROR_REPEAT_MS = 5 * 60_000;
 
@@ -47,11 +56,23 @@ export function createPageErrorReporter(
 ) {
   const seen = new Map<string, number>();
   let sent = 0;
+  let capped = false;
   return (detail: RendererErrorDetail, now = Date.now()) => {
     const key = `${detail.component ?? ''}\n${detail.message}`;
     const last = seen.get(key);
     if (last !== undefined && now - last < PAGE_ERROR_REPEAT_MS) return false;
-    if (sent >= PAGE_ERROR_REPORT_LIMIT) return false;
+    if (sent >= PAGE_ERROR_REPORT_LIMIT) {
+      /*
+       * The cap says so, once. Sent directly rather than counted: a marker that took a slot from
+       * the cap, or that was subject to the repeat window, could itself be the thing that is
+       * dropped - and a silent cap is the defect this line exists to close.
+       */
+      if (!capped) {
+        capped = true;
+        send({ message: PAGE_ERROR_CAP_NOTE, component: null });
+      }
+      return false;
+    }
     seen.set(key, now);
     sent += 1;
     send(detail);

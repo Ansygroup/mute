@@ -355,7 +355,12 @@ async function serve() {
         }),
       }),
       integrations: integration.provider,
-      speech: { id: 'disabled', configured: false, synthesize: unavailable },
+      speech: {
+        id: 'disabled',
+        configured: false,
+        remoteTranscriptionConfigured: false,
+        synthesize: unavailable,
+      },
       keyStore: { id: 'scripted', configured: true, getKey: async () => key },
       model: { provider: 'openai', name: 'scripted', configured: true },
       ...(process.env.MUTE_E2E_CHECKER === '1' ? { onboardingCurator: checker } : {}),

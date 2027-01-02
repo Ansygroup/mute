@@ -402,6 +402,11 @@ export async function openBrowser({
   }
   let sessionId;
   const attach = async (target) => {
+    /* The session follows the attach, and so must the id: a re-attach after a page swap reassigns
+     * `sessionId` alone, so a failure on the retry would be reported against the target the first
+     * call went to rather than the one that just failed - wrong exactly when the window was
+     * recreated, which is the case the message exists for. */
+    targetId = target;
     ({ sessionId } = await cdp.send('Target.attachToTarget', { targetId: target, flatten: true }));
   };
   const send = (method, params) => cdp.send(method, params, sessionId);

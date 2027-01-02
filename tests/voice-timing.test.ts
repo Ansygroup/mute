@@ -146,6 +146,7 @@ describe('speech timing', () => {
     configured: true,
     defaultVoice: 'ar_JO',
     synthesize: async () => audio,
+    remoteTranscriptionConfigured: false,
     ...overrides,
   });
 
