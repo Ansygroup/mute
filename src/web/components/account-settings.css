@@ -220,7 +220,6 @@
 .settings-category + .settings-category {
   margin-top: 48px;
   padding-top: 40px;
-  border-top: 1px solid var(--border);
 }
 .settings-category:last-child {
   min-height: 0;

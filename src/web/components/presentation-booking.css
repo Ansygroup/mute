@@ -230,7 +230,6 @@
 }
 .booking-notes {
   padding-top: 12px;
-  border-top: 1px solid var(--border);
 }
 .booking-notes ul {
   display: grid;
@@ -304,7 +303,6 @@
   display: grid;
   gap: 12px;
   padding-top: 12px;
-  border-top: 1px solid var(--border);
 }
 .booking-details .booking-notes {
   padding-top: 0;

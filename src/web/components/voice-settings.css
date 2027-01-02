@@ -64,7 +64,6 @@
 .voice-download-panel {
   margin-top: 5px;
   padding-top: 5px;
-  border-top: 1px solid var(--border);
 }
 .voice-choice-heading {
   display: flex;
@@ -183,7 +182,6 @@
 }
 .voice-choice-menu .voice-refresh-option {
   margin-top: 5px;
-  border-top: 1px solid var(--border);
   border-top-left-radius: 0;
   border-top-right-radius: 0;
   min-height: 40px;
