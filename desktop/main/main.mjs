@@ -4609,10 +4609,23 @@ else {
         },
       });
       configureAppSession();
+      /*
+       * The tray icon is a native image decode and a shell call, on the main thread, on the way to
+       * the first screen. Run 53258707546's profile ranked `ImageView (native)` at 10,945 ms of a
+       * 182-second profile whose largest block began at 06:35:11 and ended at 06:35:21 - the first
+       * ten seconds of that run, before the runtime work started. That is a correlation, not a
+       * proof, so the step is timed here: the next run's startup record says whether this is where
+       * those ten seconds went, and if it is, the tray moves behind the first screen.
+       */
+      const trayStarted = Date.now();
       const image = nativeImage.createFromPath(join(desktopRoot, 'main', 'trayTemplate.png'));
       image.setTemplateImage(true);
       tray = new Tray(image);
       if (process.platform !== 'darwin') tray.on('click', showEngine);
+      void writeDiagnostic(`Tray icon created. ms=${Date.now() - trayStarted}`, {
+        event: 'tray_created',
+        ms: Date.now() - trayStarted,
+      }).catch(() => {});
       Menu.setApplicationMenu(
         Menu.buildFromTemplate([
           {
