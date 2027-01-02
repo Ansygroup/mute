@@ -1,0 +1,17 @@
+{
+  "$comment": "The state the face shows, and the one vocabulary both apps read. Precedence, highest first.",
+  "precedence": ["listening", "speaking", "working", "waiting", "idle"],
+  "words": {
+    "idle": "Here",
+    "listening": "Listening",
+    "speaking": "Speaking",
+    "working": "Working",
+    "waiting": "Waiting"
+  },
+  "assets": {
+    "face": "plush.png",
+    "mark": "mark.svg"
+  },
+  "$sameRuleAs": "src/web/components/mascot-panel.tsx imports this file, and docs/mascot-panel.md is the one description of the panel for all three apps.",
+  "$assetsNote": "One face, not one per state: the plush render. The state is the word, the dot and the motion. mark.svg is the small mark for the places 96dp cannot hold the plush."
+}

@@ -51,6 +51,7 @@ import { useVoiceRecorder } from '../hooks/use-voice-recorder';
 import { MicrophonePicker, VoiceRecorder, VoiceSetup } from './voice-recorder';
 import { MuteMic, MuteSend } from '../design/mute-icons';
 import { usePushToTalk } from '../hooks/use-push-to-talk';
+import { clearVoiceSource, setVoiceSource } from '../lib/voice-activity';
 import { appendTranscript, dictationUnavailable, voiceButtonMode } from '../lib/push-to-talk';
 import { MessageQuote } from './message';
 
@@ -795,6 +796,16 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
    * download is going - and the bar is what a person sees whether or not this composer exists.
    * What this composer needs to know, it already polls from `/api/speech`.
    */
+  /*
+   * The face over the transcript says "Listening" while the microphone is open, so the composer
+   * tells it - it is the only place that knows. Both halves count: the recorder that sends a voice
+   * message and the dictation that lands in the draft.
+   */
+  const hearing = recorder.phase === 'recording' || dictation.recording;
+  useEffect(() => {
+    setVoiceSource('listening', 'composer', hearing);
+    return () => clearVoiceSource('composer');
+  }, [hearing]);
   const voiceMode = voiceButtonMode({ canAnswer: answerable });
   const lengthError = text.length > messageTextLimit ? messageTooLongError : '';
   const showStop = Boolean(onStop && !text.trim() && !attachments.length && !hasRecording);
