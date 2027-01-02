@@ -1,0 +1,76 @@
+/*
+ * The mascot over the transcript.
+ *
+ * It inherits nothing: no glass, no accent, no primary, no button rule and no fixed position. The
+ * dot is a dot - it takes the ink and says only whether the face is at rest or moving, because a
+ * colour on this panel would read as a meaning it does not have. The state is the word.
+ */
+.mascot-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 0 10px;
+  background: none;
+  border: 0;
+  color: var(--ink, #f5f6f8);
+  pointer-events: none;
+}
+
+.mascot-panel-face {
+  position: relative;
+  display: block;
+  width: 96px;
+  height: 96px;
+}
+
+.mascot-panel-face img {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: none;
+  border: 0;
+}
+
+.mascot-panel-dot {
+  position: absolute;
+  right: 2px;
+  bottom: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.45;
+}
+
+.mascot-panel-word {
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--ink-quiet, rgba(233, 231, 240, 0.72));
+}
+
+/* Moving is the only difference between the states here: the face is a still image, so a working
+   state breathes the dot rather than animating the picture. */
+.mascot-panel[data-state='working'] .mascot-panel-dot,
+.mascot-panel[data-state='listening'] .mascot-panel-dot,
+.mascot-panel[data-state='speaking'] .mascot-panel-dot {
+  opacity: 1;
+  animation: mascot-panel-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes mascot-panel-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot-panel-dot {
+    animation: none;
+  }
+}

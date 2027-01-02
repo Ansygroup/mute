@@ -67,6 +67,7 @@ import {
   SearchField,
 } from './ui';
 import { inputClasses } from './shadcn/input';
+import { Select } from './fields';
 
 const listsPrices = (provider: ModelProvider) =>
   provider === 'openrouter' || provider === 'hostinger';
@@ -268,18 +269,14 @@ export function CloudKeyFields({
   if (provider === 'openai')
     return (
       <Field label="API region" hint="Match the region of your OpenAI API project.">
-        <select
-          className={inputClasses()}
+        <Select
           value={value.region || 'global'}
+          values={Object.keys(openAIRegions)}
+          labels={openAIRegions}
+          ariaLabel="API region"
           disabled={disabled}
-          onChange={(event) => onChange({ ...value, region: event.target.value })}
-        >
-          {Object.entries(openAIRegions).map(([region, name]) => (
-            <option key={region} value={region}>
-              {name}
-            </option>
-          ))}
-        </select>
+          onChange={(region) => onChange({ ...value, region })}
+        />
       </Field>
     );
   if (provider === 'anthropic')
@@ -287,23 +284,21 @@ export function CloudKeyFields({
       <>
         {workspaces.length > 0 && (
           <Field label="Workspace" hint="Choose the workspace Mute should use.">
-            <select
-              className={inputClasses()}
+            <Select
               value={
                 workspaces.some((item) => item.id === value.workspaceId) ? value.workspaceId : ''
               }
+              values={['', ...workspaces.map((workspace) => workspace.id)]}
+              labels={{
+                '': 'Choose a workspace',
+                ...Object.fromEntries(
+                  workspaces.map((workspace) => [workspace.id, workspace.name]),
+                ),
+              }}
+              ariaLabel="Workspace"
               disabled={disabled}
-              onChange={(event) => onChange({ ...value, workspaceId: event.target.value })}
-            >
-              <option value="" disabled>
-                Choose a workspace
-              </option>
-              {workspaces.map((workspace) => (
-                <option key={workspace.id} value={workspace.id}>
-                  {workspace.name}
-                </option>
-              ))}
-            </select>
+              onChange={(workspaceId) => onChange({ ...value, workspaceId })}
+            />
           </Field>
         )}
         <details className="model-details">
@@ -418,22 +413,17 @@ function AzureKeyFields({
         />
       </Field>
       <Field label="Model">
-        <select
-          className={inputClasses()}
+        <Select
           value={value.model}
-          required
+          values={['', ...models.map((model) => model.id)]}
+          labels={{
+            '': catalog.error ? 'Models couldn’t load' : 'Choose the model it runs',
+            ...Object.fromEntries(models.map((model) => [model.id, model.name])),
+          }}
+          ariaLabel="Model"
           disabled={disabled || !models.length}
-          onChange={(event) => onChange({ ...value, model: event.target.value })}
-        >
-          <option value="" disabled>
-            {catalog.error ? 'Models couldn’t load' : 'Choose the model it runs'}
-          </option>
-          {models.map((model) => (
-            <option key={model.id} value={model.id}>
-              {model.name}
-            </option>
-          ))}
-        </select>
+          onChange={(model) => onChange({ ...value, model })}
+        />
       </Field>
     </>
   );

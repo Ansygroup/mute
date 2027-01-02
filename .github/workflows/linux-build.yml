@@ -27,21 +27,6 @@ on:
     # filter is gone: this file no longer carries an instruction about what to do before a merge.
     tags:
       - 'mute-v*'
-  pull_request:
-    paths:
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'desktop/package.json'
-      - 'desktop/pnpm-lock.yaml'
-      - 'desktop/scripts/build-linux.mjs'
-      - 'desktop/scripts/prepare-runtime.mjs'
-      - 'desktop/scripts/release-tools.mjs'
-      - 'desktop/scripts/engine-source.mjs'
-      - 'desktop/scripts/engine-dependencies.mjs'
-      - 'desktop/scripts/postgres-binaries.mjs'
-      - 'desktop/scripts/build-ui.mjs'
-      - 'desktop/runtime/**'
-      - '.github/workflows/linux-build.yml'
   workflow_dispatch:
 
 permissions:
