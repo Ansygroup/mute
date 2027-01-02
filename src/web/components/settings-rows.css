@@ -298,13 +298,13 @@
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 999px;
-  background: var(--surface-muted, rgba(127, 127, 127, 0.16));
+  background: var(--surface-subtle);
 }
 .rules-effect-allow {
-  color: var(--success, #1a7f37);
+  color: var(--success);
 }
 .rules-effect-ask {
-  color: var(--warning, #9a6700);
+  color: var(--warning);
 }
 .rules-body {
   flex: 1;
