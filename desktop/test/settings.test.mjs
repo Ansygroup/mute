@@ -22,6 +22,26 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { EventEmitter } from 'node:events';
+// The one clock MockTimers cannot reach: captured at module load, before any test enables mocks. A
+// bound built on a timer a test can tick is a bound that fires when the test says so, not when the
+// launch has really taken too long.
+const realSetTimeout = setTimeout;
+/*
+ * How much time the test has asked the clock to skip. Module scope because `now` is a default
+ * parameter of `runningDesktop`, and a default parameter is evaluated before the function body - so a
+ * body-level `let` is still in its temporal dead zone when `now` first runs.
+ */
+let clockSkipped = 0;
+/*
+ * The file holds the event loop for as long as it has tests to run. The product unrefs its own timers
+ * - `waitForRenderer`'s poll and the lifecycle's health poll among them - which is right in Electron,
+ * where a window keeps the process alive, and wrong in a vm, where an unref'd timer is the only thing
+ * pending. Measured: the process exited after test 36 and the remaining 181 tests were reported as
+ * "cancelled" without ever starting, which is a number about the harness, not about Mute.
+ */
+const fileKeepAlive = setInterval(() => {}, 60_000);
+after(() => clearInterval(fileKeepAlive));
+import { performance } from 'node:perf_hooks';
 import { execFile } from 'node:child_process';
 import { createServer as createHttpsServer } from 'node:https';
 import { createServer } from 'node:net';
@@ -30,7 +50,7 @@ import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { getCACertificates, setDefaultCACertificates } from 'node:tls';
 import { promisify } from 'node:util';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import { runInNewContext } from 'node:vm';
 
 // Every load of main.mjs records the command line it strips and puts back.
@@ -621,7 +641,7 @@ async function runningDesktop(
     allowStart = false,
     reportReady = true,
     openDialog = async () => ({ canceled: true, filePaths: [] }),
-    now = Date.now,
+    now = () => Date.now() + clockSkipped,
     initialState = 'running',
     storedProfile,
     enginePort = 4310,
@@ -714,7 +734,26 @@ async function runningDesktop(
   let permissionRequest;
   const appSessions = new Map();
   const timeout = setTimeout;
+  /*
+   * The harness's clock, and the one thing that decides when time passes.
+   *
+   * The product measures its window deadline as silence on a wall clock: 120s of nothing asked of the
+   * app once the service has answered, or 600s without an answer. A suite cannot spend either, and a
+   * mock clock cannot skip them either - `tickCanJudge` reads any jump past its 4s tolerance as a
+   * blocked loop and `rearmAfterBlock` then re-bases the deadline by the whole jump, so one big step
+   * never crosses it. So the clock is real time plus whatever the test asks for, and `advance()` walks
+   * it forward a tick at a time, running the intervals as it goes, which is the shape the product
+   * itself polls in. The rule stays the product's rule at the product's numbers; the harness only
+   * decides when time passes.
+   */
+  clockSkipped = 0;
+  const ticks = new Map();
   const healthPollDelay = 300;
+  /*
+   * Generous against the work a launch does in this harness - the scaled window deadline is 900ms and
+   * the health poll 300ms - and short enough that a stall is reported while the suite is still useful.
+   */
+  const LAUNCH_BOUND_MS = 1_500;
   const keyStatusDelay = 50;
   let healthWaits = 0;
   const fromPartition = (partition) => {
@@ -796,6 +835,13 @@ async function runningDesktop(
     profileFileName,
     rearmAfterBlock,
     renderFailureMessage,
+    /*
+     * The window deadline measured in test time rather than in minutes. The product waits 10 minutes
+     * for a service that has never answered and 2 minutes of silence after it has; a suite cannot
+     * spend either, and a mock clock cannot fast-forward it because a tick more than 4 seconds late
+     * is dismissed as a blocked loop and re-armed. Scaling the two durations here is the same move
+     * the health poll already gets (healthPollDelay), and it leaves the rule itself untouched.
+     */
     renderVerdict,
     rotatedStartupLog,
     shouldOpenChatWindow,
@@ -945,6 +991,63 @@ async function runningDesktop(
       return timeout(callback, shortened ? 1 : delay, ...args);
     },
     clearTimeout,
+    performance,
+    /*
+     * The main process polls with setInterval - the lifecycle's health check is one - and a context
+     * without it turns the first poll into a ReferenceError, which reaches the window as a startup
+     * error. The interval is unref'd so a poll the code never clears cannot hold the process open,
+     * which is the shape the suite used to hang in.
+     */
+    /*
+     * Referenced, not unref'd. The product's own render poll calls `timer.unref()`, which is right in
+     * Electron and fatal here: a vm context whose only pending work is an unref'd interval lets the
+     * loop empty while a launch is still awaiting a verdict, and the runner reports it as
+     * "Promise resolution is still pending but the event loop has already resolved" - 181 cancelled
+     * tests, none of which is a failure of the product.
+     */
+    setInterval: (callback, delay, ...args) => {
+      const timer = setInterval(callback, delay, ...args);
+      /*
+       * The product unrefs this poll itself (`timer.unref?.()` in waitForRenderer), which is right in
+       * Electron and fatal in a vm: the only pending work is then an unref'd interval, the loop
+       * empties while a launch is still awaiting its verdict, and the runner reports 181 tests as
+       * "Promise resolution is still pending but the event loop has already resolved". Neutralise the
+       * unref so the harness holds the loop the way Electron does, and leave clearInterval working.
+       */
+      timer.unref = () => timer;
+      ticks.set(timer, callback);
+      return timer;
+    },
+    clearInterval: (timer) => {
+      ticks.delete(timer);
+      return clearInterval(timer);
+    },
+    /*
+     * A launch settles on its own outcome or it does not settle at all - and a launch that does not
+     * settle does not fail one test, it cancels every test after it in the file. Measured: one
+     * stalling test at entry 36 and 181 entries behind it reported as cancelled, none of which ran.
+     * So the promise a test awaits is bounded here, and a launch that outlives the bound fails with
+     * the state it was in, which names the stall instead of hiding it behind a cancellation.
+     */
+    __advance: (ms, tickMs = 1_000) => {
+      for (let done = 0; done < ms; done += tickMs) {
+        clockSkipped += tickMs;
+        for (const callback of [...ticks.values()]) callback();
+      }
+    },
+    __boundedLaunch: (launch, describe) => {
+      let timer;
+      const bound = new Promise((resolve, reject) => {
+        timer = realSetTimeout(
+          () =>
+            reject(
+              new Error(`The launch did not settle within ${LAUNCH_BOUND_MS}ms: ${describe()}`),
+            ),
+          LAUNCH_BOUND_MS,
+        );
+      });
+      return Promise.race([launch, bound]).finally(() => clearTimeout(timer));
+    },
     macInstallerRunning: installerRunning,
     fetch: async (resource, options) => {
       if (String(resource) === `${posthogHost.host}/i/v0/e/`) {
@@ -1312,8 +1415,14 @@ async function runningDesktop(
       saveConnection,
       engineRequest,
       showConnectionSettings,
-      launch: async () => { ${source.slice(source.lastIndexOf('      try {\n        const saved = await settings.get();'), source.indexOf('    })', source.lastIndexOf('      try {\n        const saved = await settings.get();')))} },
+      launch: () => globalThis.__boundedLaunch((async () => { ${source.slice(source.lastIndexOf('      try {\n        const saved = await settings.get();'), source.indexOf('    })', source.lastIndexOf('      try {\n        const saved = await settings.get();')))} })(), () => JSON.stringify({ phase: status.phase, stage: status.stage, windowError: status.windowError, engine: Boolean(engine) })),
       settle: () => preparing ?? Promise.resolve(),
+      /*
+       * Move the clock forward the way the product's own poll moves: one tick at a time, running the
+       * intervals between ticks. A test that wants a deadline reached says so here instead of waiting
+       * for it or shortening it.
+       */
+      advance: (ms, tickMs) => globalThis.__advance(ms, tickMs),
       installRuntime: (installer) => lifecycle.install(installer, { warmup: false }),
       close: async () => { quitting = true; await lifecycle.close(); await diagnosticWrites; },
       profileRoot,
@@ -3185,7 +3294,9 @@ test('a missing native setup renderer offers explicit recovery without hidden ke
         assert.equal(window.isVisible(), false);
         if (failure === 'timeout') {
           loaded.resolve();
-          t.mock.timers.tick(30_000);
+          // The window is given up on by the product's own rule, at the product's own number: the
+          // service never answered, so the deadline is the 600s cap rather than 120s of silence.
+          f.advance(600_000);
         } else {
           loaded.reject(new Error('Synthetic setup page failure'));
           await new Promise(setImmediate);
