@@ -14,9 +14,15 @@ export interface ToolClassification {
    * Parallel does not weaken a check: the autonomy gate runs inside each call's own execute
    * (src/runtime/index.ts, `guard`), so a batch cannot carry a commit past a check it would
    * have met on its own. What it does require is that two calls running at once cannot fight
-   * over the same thing, which is why the browser, the computer hand and site_read stay out:
-   * their surfaces include an action, and a read racing an action in the same tab is not a
-   * read.
+   * over the same thing, which is why the browser and the computer hand stay out: their
+   * surfaces include an action, and a read racing an action in the same tab is not a read.
+   *
+   * `site_read` was in that sentence and did not belong in it. Its tool description refuses any
+   * operation that writes and carries no session or cookie, and the read set it is built from
+   * (src/shared/api-anything-read-set.json) declares 314 GET and 9 POST operations, every one a
+   * read - the POSTs are searches that use POST as transport. The runtime's own set in
+   * `src/runtime/parallel-tools.ts` has always included it, so the entry now states what the code
+   * already did rather than lending it the browser's reason.
    */
   parallel: boolean;
   /**
@@ -43,8 +49,9 @@ const flags = (classification: Partial<ToolClassification>): ToolClassification 
 
 export const toolClassifications: Readonly<Record<string, ToolClassification>> = {
   flights: flags({ network: true, delimited: true, parallel: true }),
-  // Structured fields from a site's own specification, read without a browser.
-  site_read: flags({ network: true, delimited: true }),
+  // Structured fields from a site's own specification, read without a browser. Read-only, with no
+  // session: `sideEffect` is stated rather than inherited so the value sits beside the reason.
+  site_read: flags({ network: true, delimited: true, parallel: true, sideEffect: 'none' }),
   // Its own catalog: first-party guide text from this repository, not a payload from outside.
   skills: flags({ parallel: true }),
   send_message: flags({ sideEffect: 'reaches' }),
