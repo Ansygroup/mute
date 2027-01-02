@@ -190,7 +190,11 @@ if (green.length) {
    * Reading `at(-1)` inspected the one run that by definition cannot carry it, and refused a release
    * whose evidence was already there. Every green run is read, newest first, and the answer names the
    * run that kept the artifact. */
-  const candidates = [...green].reverse();
+  /* Say the order rather than inherit it: newest first by creation time, so a run added to the list
+   * later can never be read as older than one already in it. */
+  const candidates = [...green].sort(
+    (a, b) => Date.parse(b.created_at ?? 0) - Date.parse(a.created_at ?? 0),
+  );
   const artifactsFor = async (run, index) => {
     const file =
       artifactsFiles[index] ?? (artifactsFiles.length === 1 ? artifactsFiles[0] : undefined);
