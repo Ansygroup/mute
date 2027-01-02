@@ -753,9 +753,16 @@ try {
       .then((body) => body?.voice ?? null)
       .catch(() => null)`);
     await writeFile(join(outDir, 'stall-gate.json'), JSON.stringify({ switched, gate }, null, 2));
-    if (gate === 'off')
+    /*
+     * The engine, not the switch, decides whether the bar can exist: the frame draws its voice
+     * control only when /api/transcription/status says this build can hear (`voice: 'ready'`), and
+     * every other answer it can give - 'off', 'setup', 'unavailable' - draws nothing at all. Waiting
+     * 240 s for a bar that cannot be drawn reports the bar as broken when the phase's own setup step
+     * is what failed, so the gate is the engine's answer rather than the absence of one value.
+     */
+    if (gate !== 'ready')
       throw new Error(
-        'Voice input is off, so nothing was asked for and there was no download to stall. That is a setup step this phase needs, not the bar failing: the switch at Settings, Voice and audio could not be turned on.',
+        `The engine does not say this build can hear (voice=${JSON.stringify(gate)}), so the frame draws no voice bar at all and there is nothing to stall. That is a setup step this phase needs, not the bar failing: the switch at Settings, Voice and audio was ${switched ? 'found and turned on' : 'not found'}, and the engine answered ${JSON.stringify(gate)}.`,
       );
     await browser.navigate(new URL('/talk', origin).href);
     const hint = `(() => {
@@ -780,14 +787,35 @@ try {
         `The recogniser is already on disk (${JSON.stringify(speech)}), so this phase had nothing to download and could not test the stalled bar. The cache is meant to be removed before this phase runs; a run that reaches here has a cache removal that did not happen.`,
       );
     }
-    const started = await waitFor(
-      'the bar to say how far the download has come',
-      240_000,
-      async () => {
+    let lastSeen = null;
+    let started;
+    try {
+      started = await waitFor('the bar to say how far the download has come', 240_000, async () => {
         const seen = await browser.evaluate(hint);
+        lastSeen = seen;
         return Boolean(seen && /Getting the voice ready \(\d+%\)/.test(seen.text)) && seen;
-      },
-    );
+      });
+    } catch (error) {
+      /*
+       * "The bar never said how far" is three different faults wearing one sentence: no bar on the
+       * page at all, a bar that says the engine has not reported progress, and a bar whose number
+       * stopped moving. Which one it is decides whether the product or this phase is wrong, and a
+       * timeout on its own cannot tell them apart - so the last thing the bar said, the engine's own
+       * state and the page it was on are written down and said out loud.
+       */
+      const engine = await browser.evaluate(`fetch('/api/speech')
+        .then((r) => r.json())
+        .then((body) => body?.localInput ?? null)
+        .catch(() => null)`);
+      const where = await browser.evaluate('location.href');
+      await writeFile(
+        join(outDir, 'stall-wait.json'),
+        JSON.stringify({ lastSeen, engine, where }, null, 2),
+      );
+      throw new Error(
+        `${error.message} The bar said ${JSON.stringify(lastSeen)}, the engine said localInput=${JSON.stringify(engine)}, and the page was ${where}. A bar that is absent, a bar with no number and a bar whose number stopped are three different faults.`,
+      );
+    }
     await writeFile(join(outDir, 'stall-started.json'), JSON.stringify({ started }, null, 2));
     const rule = `MuteVoiceStall-${process.env.GITHUB_RUN_ID ?? process.pid}-${Date.now()}`;
     const firewall = (command) =>
