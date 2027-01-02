@@ -24,6 +24,7 @@ import {
   Sparkles,
 } from './icons';
 import type { AccountControls, AccountTab } from './account-menu';
+import { heldViewOf } from '../lib/held-view';
 import {
   Button,
   Dialog,
@@ -512,10 +513,7 @@ export function AccountSettings({
    * last overwrite the other: the Skills panel would lose its search every time the Memory panel
    * published, and a source opened from one would leave its view where the other would read it.
    */
-  const heldView = (section: MemoryViewSection) => {
-    const held = memoryViews[section];
-    return held?.ownerId === account.user.id ? held.view : undefined;
-  };
+  const heldView = (section: MemoryViewSection) => heldViewOf(memoryViews[section], account);
   const keepView = (section: MemoryViewSection, view: MemoryNavigationState) =>
     setMemoryViews((held) => ({ ...held, [section]: { ownerId: account.user.id, view } }));
   const source = (section: MemoryViewSection) => (messageId: string, view: MemoryNavigationState) =>
