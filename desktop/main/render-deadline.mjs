@@ -150,6 +150,24 @@ export function renderFailureMessage({ listened, waitedMs, silentMs, served, ser
 }
 
 /**
+ * What the window's own load state says at the moment the deadline gives up.
+ *
+ * A load that never completes and never fails leaves no record at all: `did-fail-load` does not fire
+ * for a navigation that simply stops, and `did-finish-load` does not fire either. Run 53258707546 is
+ * the case - the chat window was created at 06:35:59.743 and the log says nothing else about it until
+ * the deadline failed it 135 seconds later, so the run cannot tell a page that was still waiting on
+ * the engine from a renderer that was never there. These are the three facts the browser process
+ * already holds, written down at the one moment they are still true.
+ */
+export function loadStateLine({ loading, url, pid }) {
+  const where = typeof url === 'string' && url.length > 0 ? url : 'no address';
+  if (typeof pid !== 'number' || pid <= 0)
+    return `It had no renderer process, and its last address was ${where}.`;
+  if (loading === true) return `It was still loading ${where} (renderer process ${pid}).`;
+  return `It had stopped loading ${where} (renderer process ${pid}).`;
+}
+
+/**
  * The line the startup record gets when the chat window fails. The message it carries may already
  * be a sentence ending in a full stop, and a record that reads "window.." is the smallest version
  * of the same defect as a message stating a number the code did not measure. One stop, whichever
@@ -157,4 +175,14 @@ export function renderFailureMessage({ listened, waitedMs, silentMs, served, ser
  */
 export function startupRecordLine(reason) {
   return `Chat window did not open: ${/[.!?]$/.test(reason) ? reason : `${reason}.`}`;
+}
+
+/**
+ * The whole line the startup record gets, reason and load state in one sentence group.
+ *
+ * Two sentences rather than one: the first is about the wait the deadline measured and the second
+ * about where the page had got to, and joining them with a comma would read as one claim.
+ */
+export function chatFailureRecord(reason, loadState) {
+  return `${startupRecordLine(reason)} ${loadStateLine(loadState)}`;
 }

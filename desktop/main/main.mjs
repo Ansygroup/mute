@@ -123,11 +123,11 @@ import {
 import { clearInstalledWindowsUpdates, startWindowsInstall } from './windows-update.mjs';
 import { appOpenPath } from './app-links.mjs';
 import {
+  chatFailureRecord,
   RENDER_TICK_MS,
   rearmAfterBlock,
   renderFailureMessage,
   renderVerdict,
-  startupRecordLine,
   tickCanJudge,
 } from './render-deadline.mjs';
 import { pageErrorAppend, pageErrorCapLine, pageErrorLine } from './page-errors.mjs';
@@ -1895,9 +1895,28 @@ async function showEngine({ focus = true } = {}) {
     // The person sees a recovery screen, so the reason has to survive somewhere a run can read:
     // the startup log is what tells "still opening" from "could not open" after the fact.
     const reason = cause instanceof Error ? cause.message : 'the window closed before it presented';
-    void writeDiagnostic(startupRecordLine(reason), {
+    /*
+     * Where the page had got to, read before the window is destroyed: the deadline fires on silence,
+     * and silence is the one state that writes nothing of its own. A navigation that stops without
+     * failing produces neither `did-finish-load` nor `did-fail-load`, so this is the only place the
+     * run can learn whether the renderer existed and what it was waiting on.
+     */
+    const loadState = (() => {
+      try {
+        return {
+          loading: window.webContents.isLoading(),
+          url: window.webContents.getURL(),
+          pid: window.webContents.getOSProcessId(),
+        };
+      } catch {
+        return { loading: undefined, url: '', pid: 0 };
+      }
+    })();
+    void writeDiagnostic(chatFailureRecord(reason, loadState), {
       event: 'chat_window_failed',
       listened: detail?.listened === true,
+      loading: loadState.loading === true,
+      rendererProcessId: loadState.pid,
     }).catch(() => {});
     welcomeNavigation ||= initialWelcome;
     replayingProductOnboarding ||= initialReplay;
