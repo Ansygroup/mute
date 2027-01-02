@@ -1,6 +1,8 @@
 .chat-page .message-content {
   position: relative;
-  text-align: left;
+  /* `start`, not `left`: with `dir="auto"` on the message the direction is the text's own, so
+     an Arabic paragraph begins at its right edge and an English one at its left. */
+  text-align: start;
 }
 .chat-page .message-user .message-row {
   align-items: flex-end;

@@ -167,7 +167,21 @@ export function registerSpeechSettings(
         return reply.code(403).send({
           error: 'Voice input is off. Turn it on in Settings, Voice and audio, then try again.',
         });
-      if (inputOnly && !saved.speechVoice?.startsWith('local:') && speech.transcriptionConfigured)
+      /*
+       * Skipped only when something else will do the listening.
+       *
+       * This asked `transcriptionConfigured`, which counts the on-device recogniser itself, so on a
+       * keyless Windows install it was true while the model was absent: the route answered 200 in
+       * 2 ms, `prepareTranscription` was never entered, `localInput.state` stayed `not_downloaded`
+       * on every poll, and the bar kept its resting hint. Run 53297843757 on 2027-01-02 is that
+       * sequence in eight lines of engine.log, with no `[voice] prepare branch=` line because the
+       * provider was never reached.
+       */
+      if (
+        inputOnly &&
+        !saved.speechVoice?.startsWith('local:') &&
+        speech.remoteTranscriptionConfigured
+      )
         return {
           transcription: true,
           transcriptionFormat: options.inputFormat?.(saved.speechVoice),

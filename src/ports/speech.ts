@@ -50,6 +50,17 @@ export interface SpeechProvider {
   configured: boolean;
   transcriptionConfigured?: boolean;
   /**
+   * Whether input would be transcribed by something other than the on-device recogniser.
+   *
+   * `transcriptionConfigured` answers "can this build hear at all", and it counts the local
+   * recogniser, so it is true on a machine whose model was never downloaded. This one answers
+   * "will a provider that needs no download do the work". On a keyless install with the default
+   * voice it is false, which is the answer `POST /api/speech/prepare` needs before it decides
+   * there is nothing to prepare.
+   */
+  /** A transcriber that needs no local preparation: a cloud provider with a key already saved. */
+  remoteTranscriptionConfigured: boolean;
+  /**
    * The same question `transcriptionConfigured` asks, answered from what came back rather than from
    * what was written: a configured transcriber is a transcriber this build has, not one whose model
    * is on this machine. Absent on a provider that cannot tell the two apart.

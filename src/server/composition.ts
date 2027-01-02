@@ -807,6 +807,18 @@ export function createDefaultAdapters(
         );
       },
       /*
+       * The same choice `transcribe` makes below, without the on-device fallback: with a voice
+       * that is not local, input only leaves the machine when one of these is set up. The local
+       * recogniser is not in this list because it is the thing a prepare exists to fetch.
+       */
+      get remoteTranscriptionConfigured() {
+        return (
+          openAISpeech.configured ||
+          openRouterTranscription.configured ||
+          elevenLabsSpeech.configured
+        );
+      },
+      /*
        * The same question, answered from what came back rather than from what was written.
        *
        * A provider with a key is a service that answers when asked: the key was proved when it was
@@ -1456,6 +1468,9 @@ async function initializeApplication(
     },
     get transcriptionConfigured() {
       return speechProvider.transcriptionConfigured;
+    },
+    get remoteTranscriptionConfigured() {
+      return speechProvider.remoteTranscriptionConfigured === true;
     },
     get voices() {
       return speechProvider.voices;

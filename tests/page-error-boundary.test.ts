@@ -79,3 +79,64 @@ test('a throw inside the tree is drawn with its message and component, and repor
   assert.equal(thrownComponent(null), null);
   assert.equal(thrownComponent(''), null);
 });
+
+// The control for the test above. Every assertion there is about a page that throws, so a boundary
+// that drew its panel for a healthy page would satisfy all of them; this is the case that says the
+// panel is conditional rather than constant. It asserts on the panel's own words rather than on the
+// container being non-empty, because a healthy render and a boundary panel are both non-empty.
+function Healthy(): ReactElement {
+  return createElement('span', null, 'a healthy panel');
+}
+
+test('a healthy render draws its own content and reports nothing', async (t) => {
+  const { JSDOM } = await import('jsdom');
+  const dom = new JSDOM('<div id="root"></div>', { url: 'https://mute.fixture.invalid' });
+  const names = ['window', 'document', 'navigator', 'HTMLElement', 'Node', 'Event'] as const;
+  const originals = names.map(
+    (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
+  );
+  const define = (name: string, value: unknown) =>
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+  define('window', dom.window);
+  define('document', dom.window.document);
+  define('navigator', dom.window.navigator);
+  define('HTMLElement', dom.window.HTMLElement);
+  define('Node', dom.window.Node);
+  define('Event', dom.window.Event);
+  define('IS_REACT_ACT_ENVIRONMENT', true);
+  t.after(() => {
+    for (const [name, descriptor] of originals) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else Reflect.deleteProperty(globalThis, name);
+    }
+    Reflect.deleteProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT');
+    dom.window.close();
+  });
+
+  const reported: { message: string; component?: string | null }[] = [];
+  (dom.window as unknown as { muteDesktop: unknown }).muteDesktop = {
+    reportError: async (detail: { message: string }) => {
+      reported.push(detail);
+    },
+  };
+
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { AppBoundary } = await import('../src/web/components/app-boundary');
+
+  const container = dom.window.document.getElementById('root') as HTMLElement;
+  const root = createRoot(container);
+  const consoleError = console.error;
+  console.error = () => {};
+  try {
+    await act(async () => {
+      root.render(createElement(AppBoundary, { ownerId: null, children: createElement(Healthy) }));
+    });
+  } finally {
+    console.error = consoleError;
+  }
+  assert.equal(String(container.textContent), 'a healthy panel');
+  assert.doesNotMatch(String(container.textContent), /could not be drawn/);
+  assert.equal(reported.length, 0);
+  await act(async () => root.unmount());
+});

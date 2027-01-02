@@ -44,8 +44,12 @@ export function chooseSpeechProvider(
           ? choices.openrouter
           : undefined;
   if (asked?.configured === true) return { provider: asked, honorVoice: true };
-  const provider = [choices.local, choices.openrouter, choices.openai, choices.elevenlabs]
-    .find((candidate) => candidate.configured === true) ?? choices.fallback ?? choices.local;
+  const provider =
+    [choices.local, choices.openrouter, choices.openai, choices.elevenlabs].find(
+      (candidate) => candidate.configured === true,
+    ) ??
+    choices.fallback ??
+    choices.local;
   return { provider, honorVoice: provider === asked };
 }
 
@@ -206,6 +210,9 @@ export function createSpeech(provider: SpeechProvider) {
       return (
         (provider.transcriptionConfigured ?? provider.configured) && Boolean(provider.transcribe)
       );
+    },
+    get remoteTranscriptionConfigured() {
+      return provider.remoteTranscriptionConfigured === true;
     },
     get voices() {
       return provider.voices ?? [];

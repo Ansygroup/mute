@@ -474,6 +474,7 @@ export async function startStack(options: {
         speech: {
           id: 'disabled',
           configured: false,
+          remoteTranscriptionConfigured: false,
           synthesize: async () => {
             throw new Error('Speech is disabled in the evaluation.');
           },

@@ -157,6 +157,23 @@ export function windowsCommand(
   return exists(path) ? path : (relative.split('/').pop() ?? relative);
 }
 
+/**
+ * Which binary the model-server install actually ran, and what SYSTEMROOT held when it did.
+ *
+ * The path is built from SYSTEMROOT and nothing in the tree printed what SYSTEMROOT held at the
+ * moment the installer ran, so a walk could neither confirm nor deny that the packaged app found
+ * PowerShell at all - the question a Windows install has been stuck on. One line per spawn, through
+ * `console.info` so it lands in the engine log the walk already collects. It changes no behaviour:
+ * the command, the arguments and the exit-code reading are the ones that were there.
+ */
+export function announceModelServer(
+  command: string,
+  environment: NodeJS.ProcessEnv = process.env,
+): void {
+  const root = environment.SYSTEMROOT ?? environment.SystemRoot;
+  console.info(`model server: running ${command} (SYSTEMROOT is ${root ?? 'not set'})`);
+}
+
 /** What Mute tried to run, said the way a person reads it rather than the way a shell takes it. */
 function describe(command: string) {
   const name =
@@ -218,6 +235,7 @@ async function unpackZip(archivePath: string, destination: string) {
     );
   await mkdir(destination, { recursive: true });
   const tar = windowsCommand('System32/tar.exe');
+  announceModelServer(tar);
   const opened = await run(tar, ['-x', '-f', archivePath, '-C', destination]).then(
     () => true,
     (error: Error & { code?: string }) => {
@@ -227,12 +245,9 @@ async function unpackZip(archivePath: string, destination: string) {
   );
   if (!opened) {
     const script = `Expand-Archive -LiteralPath '${archivePath.replace(/'/g, "''")}' -DestinationPath '${destination.replace(/'/g, "''")}' -Force`;
-    await run(windowsCommand('System32/WindowsPowerShell/v1.0/powershell.exe'), [
-      '-NoProfile',
-      '-NonInteractive',
-      '-Command',
-      script,
-    ]);
+    const powershell = windowsCommand('System32/WindowsPowerShell/v1.0/powershell.exe');
+    announceModelServer(powershell);
+    await run(powershell, ['-NoProfile', '-NonInteractive', '-Command', script]);
   }
   if (!(await readdir(destination)).length)
     throw new UnpackError(
