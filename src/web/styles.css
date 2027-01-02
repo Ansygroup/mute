@@ -1398,8 +1398,8 @@ input[type='range']:disabled {
   color: var(--muted-foreground);
 }
 .send-button {
-  width: 34px;
-  height: 34px;
+  width: var(--chat-action-size);
+  height: var(--chat-action-size);
   border: 0;
   background: var(--primary);
   color: var(--primary-foreground);
