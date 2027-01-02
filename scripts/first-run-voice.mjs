@@ -707,6 +707,19 @@ try {
     return Date.now() - launchedAt < 30_000;
   };
   /*
+   * How long the app's own runtime took to prepare, from the line it writes when it is done.
+   *
+   * The composer's editor arrives after the page reconnects to that runtime, so this is the only
+   * number in the record that says how long the page may reasonably need. Run 566: `Local runtime
+   * prepared. ms=166655`, and a fixed fifteen-second wait after the click, which is why the wait
+   * now scales with this rather than with a constant.
+   */
+  const runtimePreparedMs = async () => {
+    const record = await readFile(startupRecord, 'utf8').catch(() => '');
+    const prepared = /Local runtime prepared\. ms=(\d+)/.exec(record);
+    return prepared ? Number(prepared[1]) : 0;
+  };
+  /*
    * Two attempts inside the budget this stage always had, so a retry cannot double it: the first
    * attempt gets half of what is left and the second gets the rest. The point is the second attempt
    * itself - the thing that makes a flake a flake is that it passes the second time, and until now
@@ -1083,7 +1096,10 @@ try {
       `open: chat reached with no key; window ${(windowMs / 1000).toFixed(1)} s, chat ${(chatMs / 1000).toFixed(1)} s after launch.`,
     );
   } else {
-    const editor = await browser.openComposer();
+    const editor = await browser.openComposer(15_000, {
+      settling: appIsPreparing,
+      runtimeMs: await runtimePreparedMs(),
+    });
     // The fact this check holds is the connection list: no connection of the owner's own. Neither the
     // composer's readiness flag nor the configuration's provider answers that in every keyless state -
     // the first is true while the local road is coming, the second is 'compatible' once the free row
@@ -1143,7 +1159,10 @@ try {
        `openComposer` is the driver's own way in: it handles the circle's paint race, refuses a
        zero-size circle and waits for a visible editor rather than for an element that merely exists.
        The press stays the assertion; this only puts the page back where a person would have it. */
-    await browser.openComposer();
+    await browser.openComposer(15_000, {
+      settling: appIsPreparing,
+      runtimeMs: await runtimePreparedMs(),
+    });
     const before = await browser.evaluate(currentDraft);
     await waitFor('the no-key voice control', 20_000, () =>
       browser.evaluate(`(() => {
