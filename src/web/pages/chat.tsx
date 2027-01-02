@@ -25,6 +25,8 @@ import {
 } from '../components/icons';
 import { ConsentSheet } from '../components/consent-sheet';
 import { MuteBack, MuteCamera, MuteMenu, MuteMic, MutePlus } from '../design/mute-icons';
+import { MascotPanel, mascotStateFrom } from '../components/mascot-panel';
+import { useVoiceActivity } from '../lib/voice-activity';
 import { MenuPage } from '../design/menu-page';
 import { BrowserPanel } from '../design/browser-panel';
 import type { AccountTab } from '../components/account-menu';
@@ -2477,6 +2479,8 @@ export function Chat({
      idle. Listening and speaking need the recorder and the voice player, which live inside the
      composer and the message list, so those two are not wired yet. */
   const needsYou = Boolean(state.tasks?.some((task) => task.status === 'needs_you'));
+  /* The microphone and the speaker, as the composer and the audio player report them. */
+  const voice = useVoiceActivity();
   const muteState = needsYou
     ? { sprite: 'waiting', word: 'Waiting for you' }
     : !runningTurn
@@ -2638,6 +2642,17 @@ export function Chat({
             </section>
           )}
           <ModelLine />
+          {/* The product's face, above the transcript. The state comes from the same signals the
+              header reads, plus the two the components below announce; waiting is asked before
+              working, because a task that wants the person outranks a turn that is still running. */}
+          <MascotPanel
+            state={mascotStateFrom({
+              listening: voice.listening,
+              speaking: voice.speaking,
+              waiting: needsYou,
+              working: runningTurn && !needsYou,
+            })}
+          />
           <div
             className="conversation-scroll"
             ref={scroll}

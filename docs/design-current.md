@@ -26,14 +26,11 @@ own comment and its values disagree, the disagreement is written down rather tha
 Two rules decide every coloured control in the app. Both cost several corrections to settle, so they
 are written here as rules rather than as tokens:
 
-- **The primary action is navy, and the violet is chrome. A button never takes the violet.** Navy
-  (`#1b2a5e`, filled with white type) is the primary on the room, the thing to press. Violet
-  (`--accent` and `--primary`, `#7c5cff`, `room.css:472-478`) is chrome: the accent on a control, the
-  ring, the selection, the link. A primary button painted violet is the mistake that rule exists to
-  prevent. Because navy is also the chrome, the button is not found by its hue: it is found by its
-  edge, a hairline of lighter navy (`#35508f`) round the fill, and by its weight. A navy fill with no
-  edge on this ground reads as a hole rather than a button. Amber (`--warning: #ffb055`) is not the
-  primary; it is the needs-you state and nothing else.
+- **The amber is the primary, and the violet is chrome. A button never takes the violet.** Amber
+  (`--warning: #ffb055`, `room.css:497`) is the action that wants a person: the primary on the room,
+  the needs-you state, the thing to press. Violet (`--accent` and `--primary`, `#7c5cff`,
+  `room.css:472-478`) is chrome: the accent on a control, the ring, the selection, the link. A
+  primary button painted violet is the mistake that rule exists to prevent.
 - **A green action is the affirmative, and only the affirmative.** Green (`--success: #8fe3b0`,
   `room.css:498`) means done, confirmed, succeeded. It is not decoration, not a highlight, and never
   a second primary: if a control is green and pressing it does not affirm something, the green is
@@ -106,29 +103,26 @@ across all of them:
 - **There is no model step.** Zero answers on launch; a provider is added later from Settings if
   someone wants one.
 
+## The face
+
+- **The mascot is the face and it is always there**, over the transcript, with one word under it
+  (`components/mascot-panel.tsx`, mounted in `pages/chat.tsx`, `docs/mascot-panel.md`). Five states -
+  idle, listening, speaking, working, waiting - and the state is the word, the dot and the motion.
+- **The face is the plush on a white disc**, one picture in every state (`public/mute/plush.png`).
+  A glyph per state was tried and rejected: the character is his, and a state that redraws it is new
+  art of someone else's creature. The drawn glyph survives only as `public/mute/mark.svg`, the small
+  mark for places 96dp cannot hold the plush.
+- **The words and the order are one file**, `src/web/design/mascot-state.json`, read by the panel and
+  copied by the phone and iOS apps, so the three cannot disagree about which state wins.
+- **The face takes no colour of its own**: no accent, no primary, no glass, no control, no fixed
+  position. The dot says only whether the face is at rest or moving.
+
 ## States
 
 - **Thinking is a glyph and a live line**, not a bubble with dots (`chat.tsx:198-235`): the mascot in
   its thinking mode beside what Mute is doing, in words.
 - **Held is the same shape**, with the phase's own words in the live line.
 - **A reply that never happened is shown as text**, never drawn as a failure card on a first run.
-
-## The mascot panel
-
-- **The face is the state.** `<MascotPanel>` (`src/web/components/mascot-panel.tsx`) draws one glyph
-  per state from `public/mute/mascot/`: `idle`, `listening`, `speaking`, `working`, `waiting`. The
-  word under it is the component's own, so there is one vocabulary rather than one per caller.
-- **It takes its own height.** The panel sits above `.conversation-scroll` in `pages/chat.tsx` and
-  pushes the transcript down. It is not positioned, not an overlay, and cannot cover the composer.
-- **It is not chrome.** No glass, no accent, no primary, no button rule: its own stylesheet, a
-  transparent ground, `pointer-events: none`. The dot only says whether the face is at rest.
-- **Both grounds are drawn.** Every state has a room face and a light face, each with a still for
-  `prefers-reduced-motion`, so the same state reads on a white page as on the room.
-- **One place decides the state.** `mascotStateFrom(turn)` owns the priority - listening, speaking,
-  working, waiting, then idle - and the page passes what the turn is doing rather than ranking it.
-- **The two voice states are wired to the things that know**: the composer's recorder and dictation
-  for listening, and the clip that is playing for speaking (`src/web/lib/audio-playing.ts` counts the
-  players, because each one lives inside its own message).
 
 ## What is still open
 
@@ -138,3 +132,22 @@ across all of them:
   (`design-vs-app.md` says why) and it is one line to reverse.
 - The name Zero on the main screen, which the approved phone document hides and the design argues
   for.
+
+## Which check owns which rule
+
+Two checks enforce this document. They must not enforce the same rule twice, so the boundary is:
+
+| Rule in this document                                                                                                         | Owner                                                                                         |
+| ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| A rule between two rows, an outlined pill, a warm value outside the design layer                                              | `scripts/check-old-design.mjs` (with `old-design-baseline.json` and `old-design-exempt.json`) |
+| A native control, a colour off the token set, spacing off the scale, self-drawn glass, a page that fixes itself over the room | `scripts/check-design-rules.mjs` (with its baseline and `docs/design-rules.md`)               |
+
+**Where they meet, and who wins:** an off-token colour is also often a warm value. The newer check
+owns it, because it is the superset - it catches every colour that is not a token, not only the warm
+ones - and the old-design check's warm-value count is the one that retires when that check lands
+here. A **glass edge is not a violation** in either: `check-old-design` reports surface edges and
+never fails on them, and the new check's "self-drawn glass" means a surface that draws its own glass
+instead of using the one class, which is a different thing.
+
+The six rules that are not machine-checkable are written in `docs/design-rules.md`; this document is
+the source for the ones that are, and a change to a rule here changes that file in the same patch.

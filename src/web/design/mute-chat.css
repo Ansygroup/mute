@@ -315,23 +315,17 @@ body:has(.chat-page) .room-ground {
   justify-items: center;
   gap: 0;
 }
+/* The face's structure only: its size, its disc and the plush's inset are set once, below, where
+   the mark is defined. The declarations that used to sit here were always overridden by that block,
+   so they were dead weight that read as if they painted. */
 .chat-page .mute-face {
   position: relative;
   display: grid;
   place-items: center;
-  width: 96px;
-  height: 96px;
-  box-shadow: 0 0 0 5px rgba(246, 247, 250, 0.5);
-  border-radius: 50%;
-  background: #ffffff;
   overflow: visible;
 }
 .chat-page .mute-face img {
   display: block;
-  width: 96px;
-  height: 96px;
-  border-radius: 50%;
-  object-fit: cover;
 }
 .chat-page .mute-presence {
   position: absolute;
@@ -810,12 +804,20 @@ body:has(.chat-page)::after {
   width: 54px;
   height: 54px;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f2f3f7 62%, #e4e6ee 100%);
-  box-shadow:
+  /* The disc is defined once, in mascot-panel.css, because the panel over the transcript draws the
+     same face; the literal here is that file's value, so the header still renders if the panel's
+     stylesheet is not on the page. */
+  background: var(
+    --mute-disc,
+    radial-gradient(circle at 50% 42%, #ffffff 0%, #f2f3f7 62%, #e4e6ee 100%)
+  );
+  box-shadow: var(
+    --mute-disc-ring,
     0 0 0 1px rgba(255, 255, 255, 0.55),
     0 0 26px rgba(255, 255, 255, 0.22),
     0 14px 30px -18px rgba(0, 0, 0, 0.9),
-    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+    inset 0 1px 0 rgba(255, 255, 255, 0.75)
+  );
 }
 .chat-page .mute-face img {
   width: 46px;
