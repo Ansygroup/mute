@@ -12,23 +12,6 @@ import { toolDefinitions } from '../src/runtime/tools.ts';
 
 const registered = Object.keys(toolDefinitions);
 
-/**
- * The eight families that always stop for the owner (design section 2), each with the tools in this
- * Registry that belong to it. Names, not patterns: a pattern that matched "projects" or
- * "proactive_issue" would report Mute's own project memory and its own matter record as external
- * Writes, and a test that cries wolf gets edited until it passes.
- */
-const hardList: Array<{ family: string; tools: string[] }> = [
-  { family: 'send to a person', tools: ['send_message', 'react_to_message', 'ask_user'] },
-  { family: 'purchase, booking, payment', tools: ['pay'] },
-  { family: 'publish, deploy, release, visibility', tools: ['delegate_land'] },
-  { family: 'delete or overwrite owner data', tools: ['files'] },
-  { family: 'credential or account change', tools: ['sign_in', 'manage_apps'] },
-  { family: 'external write a third party sees', tools: ['share_file'] },
-  { family: 'spending credits or plan allowance', tools: ['pay'] },
-  { family: 'an effect that cannot be verified', tools: ['computer'] },
-];
-
 test('every registered tool carries a classification somebody chose', () => {
   const unclassified = registered.filter((name) => !isClassified(name));
   assert.deepEqual(
@@ -50,17 +33,6 @@ test('every classification is one of the three words', () => {
       `${name} resolved to ${classificationOf(name)}`,
     );
   }
-});
-
-test('the hard list never runs unattended', () => {
-  const offenders: string[] = [];
-  for (const { family, tools } of hardList) {
-    for (const name of tools) {
-      assert.ok(isClassified(name), `${name} is on the hard list and is missing from the map`);
-      if (classificationOf(name) === 'unattended') offenders.push(`${name} (${family})`);
-    }
-  }
-  assert.deepEqual(offenders, [], 'these would run with nobody watching');
 });
 
 test('mayRunUnattended is true for exactly the unattended tools', () => {

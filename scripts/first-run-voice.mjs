@@ -32,6 +32,7 @@ import { once } from 'node:events';
 import { spawn } from 'node:child_process';
 import { access, copyFile, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
+import { harnessStarvation, overlapMs, schedulingVerdict } from './lib/scheduling-verdict.mjs';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -93,6 +94,25 @@ const appData = mac
     : process.env.APPDATA;
 assert.ok(appData, 'The installed app needs its regular profile root.');
 const profile = join(appData, 'Mute', 'profiles', 'local');
+
+/*
+ * The harness's own liveness, recorded always rather than only when something fails.
+ *
+ * Two processes starved in the same wall-clock seconds is the one piece of evidence that separates a
+ * starved runner from a stalled app, and the harness is the second process: on run 53269156496 its
+ * one-second poll lost 55 s in the same minute the app's profile called 20.5 s idle. Keeping this on
+ * every run also makes a chronically starved runner visible from runs that passed.
+ */
+const heartbeat = { last: 0, gaps: [] };
+const heartbeatTimer = setInterval(() => {
+  const at = Date.now();
+  if (heartbeat.last) {
+    const gapMs = at - heartbeat.last - 1_000;
+    if (gapMs >= 3_000) heartbeat.gaps.push({ from: heartbeat.last, to: at, gapMs });
+  }
+  heartbeat.last = at;
+}, 1_000);
+heartbeatTimer.unref?.();
 const cache = join(profile, 'models', 'whisper-base-int8');
 const files = ['base-encoder.int8.onnx', 'base-decoder.int8.onnx', 'base-tokens.txt'];
 // The one voice control, found by its class rather than its name: its accessible name follows
@@ -535,6 +555,39 @@ async function reportOutcome(result) {
     ).catch(() => {});
   const split = splits[0];
   const splitNote = split ? ` ${gapSplitSentence(split)}` : '';
+  /*
+   * Whose fault it was. The app's profile says how much of the window had no JS running; this
+   * harness's own late timers say whether it was losing the same seconds, and only the wall-clock
+   * overlap of the two can tell a starved machine from a stalled app.
+   */
+  const starved = harnessStarvation(heartbeat.gaps);
+  const idleWindows = split?.gaps
+    ?.filter((gap) => (gap.idleMs ?? 0) > (gap.busyMs ?? 0))
+    .map((gap) => ({ from: Date.parse(gap.from), to: Date.parse(gap.to) }))
+    .filter((window) => Number.isFinite(window.from) && Number.isFinite(window.to));
+  const sharedMs = idleWindows ? overlapMs(idleWindows, starved.gaps) : 0;
+  const scheduling = schedulingVerdict({
+    busyMs: split?.busyMs ?? 0,
+    idleMs: split?.idleMs ?? 0,
+    harnessLostMs: starved.totalMs,
+    sharedMs,
+  });
+  await writeFile(
+    join(outDir, `${phase}-scheduling.json`),
+    JSON.stringify(
+      { ...scheduling, starved, sharedMs, busyMs: split?.busyMs ?? 0, idleMs: split?.idleMs ?? 0 },
+      null,
+      2,
+    ),
+  ).catch(() => {});
+  /*
+   * In every OUTCOME line, not only a failing one: a run that lost seconds and still passed is how a
+   * chronically starved runner becomes visible before it starts turning greens red.
+   */
+  const schedulingNote = starved.count
+    ? ` [this harness's own 1 s poll lost ${(starved.totalMs / 1000).toFixed(1)}s in ${starved.count} late timer(s)]`
+    : '';
+  const causeNote = scheduling.sentence ? ` ${scheduling.sentence}.` : '';
   if (!waited.found)
     await writeFile(
       join(outDir, `${phase}-profile-missing.txt`),
@@ -557,8 +610,14 @@ async function reportOutcome(result) {
       ),
     ).catch(() => {});
   const named = result.named;
+  /*
+   * The cause goes on a failing run's line and the harness's own lost seconds go on every line. The
+   * order matters to a reader: what happened, whose fault the measurement says it was, then the
+   * instruments' own caveats.
+   */
+  const cause = result.status === 'failed' ? causeNote : '';
   console.log(
-    `OUTCOME: ${named.stage} (exit ${result.exit}) ${named.sentence}${profileAtEnd.note}${splitNote}`,
+    `OUTCOME: ${named.stage} (exit ${result.exit}) ${named.sentence}${cause}${profileAtEnd.note}${splitNote}${schedulingNote}`,
   );
   process.exitCode = result.exit;
 }
