@@ -58,6 +58,14 @@ const CHROME =
    draws the block one, so the border is the pane boundary rather than a row separator. */
 const SWAPPED = /border-(?:inline-start|left)\s*:\s*0/;
 const TRACK = /(?:^|[\s.>])(?:[\w-]*tabs?|[\w-]*-underline)(?:[\s,:{]|$)/;
+/* A container's own edge is a boundary, not a rule between two rows. Two shapes say so from the
+   stylesheet alone: a rule that makes its element a grid or a flex container is closing that
+   container, and a cell rule inside a collapsed table is the table's grid - with border-collapse the
+   neighbouring cell borders merge into the one line, so deleting it leaves the rows with nothing
+   between them. Both are reported as surface edges and never counted, so the ratchet needs no
+   exemption to keep them. */
+const CONTAINER = /display\s*:\s*(?:grid|flex)\b/;
+const TABLE_CELL = /\btr\s*>/;
 /* A field draws its own edge. The underline of a search box is the shape of the box, not a rule
    between two rows, and sweeping it leaves a field with no bottom. */
 const FIELD = /\b(?:input|textarea|select)\b/;
@@ -85,7 +93,11 @@ function scan() {
   const found = [];
   for (const file of cssFiles(ROOT)) {
     const inDesignLayer = file.includes('/design/');
-    const lines = readFileSync(file, 'utf8').split('\n');
+    const source = readFileSync(file, 'utf8');
+    /* A table's grid only merges when its cells collapse; without that the borders do not touch and
+       the cell rule is an ordinary rule. */
+    const collapsed = /border-collapse\s*:\s*collapse/.test(source);
+    const lines = source.split('\n');
     let rule = '';
     let body = [];
     for (const [index, raw] of lines.entries()) {
@@ -114,6 +126,8 @@ function scan() {
             !TRACK.test(rule) &&
             !SWAPPED.test(whole) &&
             !(PAINTED.test(whole) || PAINTED.test(line)) &&
+            !(CONTAINER.test(whole) && !/[+~]/.test(rule)) &&
+            !(TABLE_CELL.test(rule) && collapsed) &&
             !IS_RULE_BY_MEANING.test(rule) &&
             !IS_RULE_BY_MEANING.test(line)
               ? 'divider'

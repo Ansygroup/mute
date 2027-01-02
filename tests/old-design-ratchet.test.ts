@@ -235,3 +235,50 @@ test('the frame of a window, a tab track and a swapped pane edge are not rows', 
   );
   assert.equal(total, 1, 'a window foot, a tab track or a pane edge counted as a row separator');
 });
+
+const total = async () => {
+  const written = JSON.parse(await readFile(baseline, 'utf8'));
+  return Object.values<Record<string, number>>(written).reduce(
+    (sum, rules) => sum + Object.values(rules).reduce((inner, count) => inner + count, 0),
+    0,
+  );
+};
+
+test('a container edge is not a rule between rows', async () => {
+  // A grid's top border closes the grid. Reading it as a rule between rows asks someone to delete
+  // the edge of a container, which is how a seat map lost its top.
+  await write(
+    '.seat-grid {\n  display: grid;\n  border-top: 1px solid var(--border);\n}\n' + hairline('row'),
+  );
+  const first = await ratchet('--raise-baseline');
+  assert.equal(first.code, 0);
+  assert.equal(await total(), 1, 'the container edge counted, so the ceiling is one too high');
+});
+
+test('a sibling rule and a child rule are still rules between rows', async () => {
+  await write(
+    '.row + .row {\n  border-top: 1px solid var(--border);\n}\n' +
+      '.list > * + * {\n  border-top: 1px solid var(--border);\n}\n',
+  );
+  const first = await ratchet('--raise-baseline');
+  assert.equal(first.code, 0);
+  assert.equal(await total(), 2, 'a rule between two rows stopped counting');
+});
+
+test('a collapsed table cell rule is the table grid, not a row rule', async () => {
+  await write(
+    '.compare {\n  border-collapse: collapse;\n}\n' +
+      '.compare tbody tr > * {\n  border-top: 1px solid var(--border);\n}\n' +
+      hairline('row'),
+  );
+  const first = await ratchet('--raise-baseline');
+  assert.equal(first.code, 0);
+  assert.equal(await total(), 1, 'the table grid counted as a row rule');
+});
+
+test('the same cell rule in a table that does not collapse is counted', async () => {
+  await write('.compare tbody tr > * {\n  border-top: 1px solid var(--border);\n}\n');
+  const first = await ratchet('--raise-baseline');
+  assert.equal(first.code, 0);
+  assert.equal(await total(), 1, 'a cell border that is not merged stopped being counted');
+});
