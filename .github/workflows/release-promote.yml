@@ -98,15 +98,16 @@ jobs:
           # The list is sorted with the current version in it and the entry immediately before it is
           # taken, so the current version cannot be its own predecessor and no version comparison is
           # done by hand.
-          previous=$( { gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-              --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' \
-              | sed 's/^mute-v//'; echo "${TAG#mute-v}"; } \
-            | sort -V \
-            | awk -v v="${TAG#mute-v}" '$0 == v { found = 1; next } { if (!found) last = $0 } END { print last }')
-          if [ -z "$previous" ]; then
-            echo "::error::No promoted release below ${TAG#mute-v}, so the entry would cover the whole history. Promote a release first, or pass --previous with the reason written down."
+          # The read is checked on its own before anything is asked of it. While this was one
+          # pipeline, a failed `gh api` came out as an empty list, and an empty list is the same
+          # thing as "there is no promoted release" to the sentence that followed - so a broken read
+          # was reported as a missing release, and a short read picked a baseline from the pages that
+          # did arrive. Two different faults must not share one message.
+          if ! gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > releases.json; then
+            echo "::error::The release list could not be read, so this entry's baseline is unknown. That is not the same as there being no promoted release below ${TAG#mute-v}, and the entry will not guess one."
             exit 1
           fi
+          previous=$(node scripts/check-previous-release.mjs --version "${TAG#mute-v}" --releases releases.json)
           echo "previous release: mute-v$previous (the highest release that is not a prerelease)"
           node scripts/release-notes.mjs --version "${TAG#mute-v}" --previous "mute-v$previous" \
             --source "$SHA" --date "$(date -u +%F)" > release-notes.md

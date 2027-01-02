@@ -47,7 +47,7 @@ const linux = {
   platform: 'linux-x64',
   release: '0.10.33',
   source: commit,
-  archive: { file: 'mute-linux-x64.tar.gz', bytes: 3000, sha256: 'c'.repeat(64) },
+  archive: { file: 'mute-linux-x64.tar.gz', bytes: 3000, sha256: 'e'.repeat(64) },
 };
 
 const assets = [
@@ -60,25 +60,25 @@ const assets = [
   {
     name: 'mute-Runtime-win32-x64.tar.gz.part1',
     size: 2000,
-    digest: 'sha256:1',
+    digest: `sha256:${'c'.repeat(64)}`,
     browser_download_url: 'x',
   },
   {
     name: 'mute-Runtime-win32-x64.tar.gz.part2',
     size: 1000,
-    digest: 'sha256:2',
+    digest: `sha256:${'d'.repeat(64)}`,
     browser_download_url: 'x',
   },
   {
     name: 'mute-linux-x64.tar.gz.part1',
     size: 2000,
-    digest: 'sha256:3',
+    digest: `sha256:${'f'.repeat(64)}`,
     browser_download_url: 'x',
   },
   {
     name: 'mute-linux-x64.tar.gz.part2',
     size: 1000,
-    digest: 'sha256:4',
+    digest: `sha256:${'1'.repeat(64)}`,
     browser_download_url: 'x',
   },
   { name: 'SHA256SUMS-win32-x64', size: 385, digest: 'sha256:5', browser_download_url: 'x' },
@@ -110,6 +110,19 @@ function fixture(
       ],
     }),
   );
+  /* The checksum files a person runs `sha256sum -c` against. Their lines are the digests above, so a
+   * fixture that is internally consistent passes and any fixture that is not refuses. */
+  writeFileSync(
+    join(dir, 'SHA256SUMS-win32-x64'),
+    [
+      `${'a'.repeat(64)}  mute-Setup-x64.exe`,
+      `${'b'.repeat(64)}  mute-Runtime-win32-x64.tar.gz`,
+      `${'c'.repeat(64)}  mute-Runtime-win32-x64.tar.gz.part1`,
+      `${'d'.repeat(64)}  mute-Runtime-win32-x64.tar.gz.part2`,
+      '',
+    ].join('\n'),
+  );
+  writeFileSync(join(dir, 'SHA256SUMS-linux-x64'), `${'e'.repeat(64)}  mute-linux-x64.tar.gz\n`);
   writeFileSync(
     join(dir, 'artifacts.json'),
     JSON.stringify({
@@ -202,6 +215,62 @@ test('a green build that only ran the open walk does not become latest', async (
     );
     return true;
   });
+});
+
+/*
+ * The checksum file is what a person verifies their download with, so a wrong line in it fails their
+ * check on a correct download. Presence was the whole of the old test, and a stale file from an
+ * earlier build is present.
+ */
+test('a checksum file whose installer line is a different digest refuses', async () => {
+  const dir = fixture();
+  writeFileSync(
+    join(dir, 'SHA256SUMS-win32-x64'),
+    [
+      `${'9'.repeat(64)}  mute-Setup-x64.exe`,
+      `${'b'.repeat(64)}  mute-Runtime-win32-x64.tar.gz`,
+      `${'c'.repeat(64)}  mute-Runtime-win32-x64.tar.gz.part1`,
+      `${'d'.repeat(64)}  mute-Runtime-win32-x64.tar.gz.part2`,
+      '',
+    ].join('\n'),
+  );
+  await assert.rejects(
+    () => run(process.execPath, [script, ...offline(dir)]),
+    (error: any) => {
+      assert.equal(error.code, 1);
+      assert.match(error.stderr, /has a digest that is not the file's: mute-Setup-x64\.exe/);
+      return true;
+    },
+  );
+});
+
+test('a checksum file naming a file the release does not have refuses', async () => {
+  const dir = fixture();
+  writeFileSync(
+    join(dir, 'SHA256SUMS-linux-x64'),
+    `${'e'.repeat(64)}  mute-linux-x64.tar.gz\n${'2'.repeat(64)}  something-else.tar.gz\n`,
+  );
+  await assert.rejects(
+    () => run(process.execPath, [script, ...offline(dir)]),
+    (error: any) => {
+      assert.equal(error.code, 1);
+      assert.match(error.stderr, /names something-else\.tar\.gz/);
+      return true;
+    },
+  );
+});
+
+test('a checksum file that is not a list of digests refuses', async () => {
+  const dir = fixture();
+  writeFileSync(join(dir, 'SHA256SUMS-win32-x64'), 'sorry, no checksums today\n');
+  await assert.rejects(
+    () => run(process.execPath, [script, ...offline(dir)]),
+    (error: any) => {
+      assert.equal(error.code, 1);
+      assert.match(error.stderr, /that are not a sha256 and a file name/);
+      return true;
+    },
+  );
 });
 
 test('a complete, current release is promoted, and the request it sends says so', async () => {

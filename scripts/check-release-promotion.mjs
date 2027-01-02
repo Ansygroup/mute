@@ -242,6 +242,28 @@ if (green.length) {
   );
 }
 
+/* One small asset's bytes, from the release itself unless a directory was named. Only used for the
+ * checksum files, which are a few hundred bytes; nothing here downloads a package. */
+async function assetText(name) {
+  const asset = assets.get(name);
+  if (!asset) return null;
+  if (assetsDir) {
+    try {
+      return readFileSync(join(String(assetsDir), name), 'utf8');
+    } catch {
+      return null;
+    }
+  }
+  const response = await fetch(asset.browser_download_url, {
+    headers: {
+      'user-agent': 'mute-promote-release',
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+  });
+  if (!response.ok) refuse(`${name} answered HTTP ${response.status}`, 2);
+  return response.text();
+}
+
 const windows = await manifest('release-win32-x64.json');
 const runtime = await manifest('runtime-release.json');
 const linux = await manifest('release-linux-x64.json');
@@ -323,8 +345,87 @@ check(
   linuxBytes === linux.archive.bytes,
   `the linux parts are ${linuxBytes} bytes and the archive is ${linux.archive.bytes}`,
 );
-check(assets.has('SHA256SUMS-win32-x64'), 'the windows checksum file is on the release');
-check(assets.has('SHA256SUMS-linux-x64'), 'the linux checksum file is on the release');
+/* The checksum file is the thing a person runs `sha256sum -c` against, and this asked only whether
+ * it existed. A file that is present and wrong is worse than a missing one: the download is right,
+ * the person's check fails, and the conclusion they draw is that the download is corrupt. So every
+ * line is read and its digest has to be the digest GitHub reports for that asset. A line naming a
+ * file that is not an asset is allowed only for the joined pack the manifest describes as split -
+ * the digest a person gets after concatenating the parts, which is the one number the release cannot
+ * otherwise give them. */
+const described = new Set([
+  windows.installer.file,
+  runtime.archive.file,
+  linux.archive.file,
+  ...(runtime.parts ?? []).map((part) => part.path),
+  ...linuxParts.map((part) => part.name),
+]);
+
+async function checksums(name, required) {
+  const body = await assetText(name);
+  if (body === null) {
+    check(false, `${name} is not on the release`);
+    return;
+  }
+  const seen = new Map();
+  const malformed = [];
+  for (const raw of body.split('\n')) {
+    const line = raw.trim();
+    if (!line) continue;
+    const match = /^([0-9a-f]{64})\s+\*?(.+)$/.exec(line);
+    if (!match) {
+      malformed.push(line);
+      continue;
+    }
+    seen.set(match[2].trim(), match[1]);
+  }
+  check(
+    malformed.length === 0,
+    malformed.length
+      ? `${name} has ${malformed.length} line(s) that are not a sha256 and a file name, e.g. "${malformed[0]}"`
+      : `${name} is a list of sha256 digests and file names`,
+  );
+
+  const wrong = [];
+  const unknown = [];
+  for (const [file, digest] of seen) {
+    const asset = assets.get(file);
+    if (!asset) {
+      if (!described.has(file)) unknown.push(file);
+      continue;
+    }
+    const reported = String(asset.digest ?? '').replace(/^sha256:/, '');
+    if (reported && reported !== digest) wrong.push(`${file} (the file is ${reported})`);
+  }
+  check(
+    unknown.length === 0,
+    unknown.length
+      ? `${name} names ${unknown.join(', ')}, which is not on the release and not a file the manifests describe`
+      : `${name} names only files this release accounts for`,
+  );
+  check(
+    wrong.length === 0,
+    wrong.length
+      ? `${name} has a digest that is not the file's: ${wrong.join('; ')}`
+      : `${name}'s digests are the files' digests`,
+  );
+  /* Each file has one line that must be there: the thing that platform's reader downloads first. */
+  const line = seen.get(required.file);
+  check(
+    line === required.sha256,
+    line === required.sha256
+      ? `${name} carries the manifest digest for ${required.file}`
+      : `${name} carries ${line ?? 'no'} line for ${required.file}, and the manifest says ${required.sha256}`,
+  );
+}
+
+await checksums('SHA256SUMS-win32-x64', {
+  file: windows.installer.file,
+  sha256: windows.installer.sha256,
+});
+await checksums('SHA256SUMS-linux-x64', {
+  file: linux.archive.file,
+  sha256: linux.archive.sha256,
+});
 
 for (const line of lines) console.log(line);
 if (problems.length) {

@@ -59,10 +59,10 @@ const PROMOTE_COMMIT = 'fe6fb2b041d8d1fa05bce4a3c71be3c066cff0f7';
 function promoteFixture(options: { drop?: string; source?: string } = {}): Record<string, string> {
   const assets = [
     ['mute-Setup-x64.exe', 1000, `sha256:${'a'.repeat(64)}`],
-    ['mute-Runtime-win32-x64.tar.gz.part1', 2000, 'sha256:1'],
-    ['mute-Runtime-win32-x64.tar.gz.part2', 1000, 'sha256:2'],
-    ['mute-linux-x64.tar.gz.part1', 2000, 'sha256:3'],
-    ['mute-linux-x64.tar.gz.part2', 1000, 'sha256:4'],
+    ['mute-Runtime-win32-x64.tar.gz.part1', 2000, `sha256:${'c'.repeat(64)}`],
+    ['mute-Runtime-win32-x64.tar.gz.part2', 1000, `sha256:${'d'.repeat(64)}`],
+    ['mute-linux-x64.tar.gz.part1', 2000, `sha256:${'f'.repeat(64)}`],
+    ['mute-linux-x64.tar.gz.part2', 1000, `sha256:${'1'.repeat(64)}`],
     ['SHA256SUMS-win32-x64', 385, 'sha256:5'],
     ['SHA256SUMS-linux-x64', 88, 'sha256:6'],
   ]
@@ -94,8 +94,16 @@ function promoteFixture(options: { drop?: string; source?: string } = {}): Recor
       platform: 'linux-x64',
       release: '0.10.33',
       source,
-      archive: { file: 'mute-linux-x64.tar.gz', bytes: 3000, sha256: 'c'.repeat(64) },
+      archive: { file: 'mute-linux-x64.tar.gz', bytes: 3000, sha256: 'e'.repeat(64) },
     }),
+    'SHA256SUMS-win32-x64': [
+      `${'a'.repeat(64)}  mute-Setup-x64.exe`,
+      `${'b'.repeat(64)}  mute-Runtime-win32-x64.tar.gz`,
+      `${'c'.repeat(64)}  mute-Runtime-win32-x64.tar.gz.part1`,
+      `${'d'.repeat(64)}  mute-Runtime-win32-x64.tar.gz.part2`,
+      '',
+    ].join('\n'),
+    'SHA256SUMS-linux-x64': `${'e'.repeat(64)}  mute-linux-x64.tar.gz\n`,
     'runs.json': JSON.stringify({
       workflow_runs: [
         { id: 53212307747, head_sha: PROMOTE_COMMIT, status: 'completed', conclusion: 'success' },
@@ -334,6 +342,36 @@ const ROWS: Row[] = [
     note:
       'tests/compose-release-body.test.ts carries the rest: parts that are not the pack, an entry ' +
       'generated for another version, and a manifest built from another commit all refuse',
+  },
+  {
+    script: 'scripts/check-previous-release.mjs',
+    red: 'a promoted release whose tag is not a version',
+    message: /is not a version \(mute-vX\.Y\.Z\)/,
+    refuses: () => {
+      const root = tree({
+        'releases.json': JSON.stringify([
+          { tag_name: 'mute-v0.10.32', draft: false, prerelease: false },
+          { tag_name: 'mute-v0.11.0-rc', draft: false, prerelease: false },
+        ]),
+      });
+      return run('scripts/check-previous-release.mjs', {
+        args: ['--version', '0.10.33', '--releases', join(root, 'releases.json')],
+      });
+    },
+    accepts: () => {
+      const root = tree({
+        'releases.json': JSON.stringify([
+          { tag_name: 'mute-v0.10.32', draft: false, prerelease: false },
+        ]),
+      });
+      return run('scripts/check-previous-release.mjs', {
+        args: ['--version', '0.10.33', '--releases', join(root, 'releases.json')],
+      });
+    },
+    note:
+      'tests/check-previous-release.test.ts carries the rest: a release list that is not JSON ' +
+      'refuses as a read failure and never as "there is no promoted release", and a draft or a ' +
+      'prerelease is not a baseline however high its tag',
   },
   {
     script: 'scripts/check-release-promotion.mjs',
