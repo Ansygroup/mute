@@ -32,6 +32,7 @@ const inputs = [
   'src/shared/video-cut.ts',
   'src/shared/video-qc.ts',
   'src/shared/video-memory.ts',
+  'src/providers/docker/whisper-model.py',
   'src/providers/docker/workspace-artifacts.txt',
   'src/providers/docker/workspace-ready.py',
   'src/providers/docker/workspace-network.sh',
