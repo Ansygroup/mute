@@ -481,7 +481,7 @@ export function ModelSettings({ onDirtyChange }: { onDirtyChange?(dirty: boolean
   const canSaveKey = Boolean(
     keyProvider &&
     !keyFormatError &&
-    (!models.workspaces.length || settings.workspaceId.trim()) &&
+    (!models.workspaces.length || (settings.workspaceId ?? '').trim()) &&
     (keyProvider === 'compatible'
       ? url.trim()
       : key.trim() && keySettingsReady(keyProvider, settings)),
