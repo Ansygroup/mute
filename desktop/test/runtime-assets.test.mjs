@@ -67,7 +67,14 @@ import { imageIdentities } from '../../deployment/self-host/image-identities.mjs
 import { packageLinuxBundle } from '../scripts/linux-release.mjs';
 
 test('Linux keeps the runtime cache in the XDG data directory', () => {
-  const home = join(homedir(), '.local/share/mute/runtime');
+  /*
+   * `nod`, not `mute`: the directory is named for the binary, which is `nod` on every platform. The
+   * XDG assertion three lines below pins `/var/app/data/nod/runtime` and passes, and `runtimeCacheDirectory`
+   * returns `nod` for darwin as well - this expectation was the only place in the tree that said
+   * `mute`, so the test failed a correct function and could not tell a broken cache path from a
+   * working one.
+   */
+  const home = join(homedir(), '.local/share/nod/runtime');
   assert.equal(
     runtimeCacheDirectory('linux', { XDG_DATA_HOME: '/var/app/data' }),
     '/var/app/data/nod/runtime',
