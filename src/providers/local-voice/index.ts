@@ -115,11 +115,13 @@ export function createLocalVoiceProvider(options: {
   whisperLanguage?: string;
   automaticModelDirectory?: string;
   timeoutMs?: number;
+  /** Threads the on-device decoder may use. Defaults to the machine's cores, capped at four. */
+  numThreads?: number;
 }): SpeechProvider & LocalSpeechControls {
   const timeoutMs = options.timeoutMs ?? 120_000;
   const automatic =
     options.automaticModelDirectory && localTranscriptionSupported()
-      ? createLocalTranscriber(options.automaticModelDirectory, timeoutMs)
+      ? createLocalTranscriber(options.automaticModelDirectory, timeoutMs, options.numThreads)
       : undefined;
   const voiceMap: Record<string, { model: string; name: string; language: string }> =
     options.piperVoices ??

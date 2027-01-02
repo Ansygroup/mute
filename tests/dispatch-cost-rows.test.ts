@@ -17,6 +17,7 @@ const row = (over: Record<string, string | null> = {}) => ({
   turns: '3',
   wall_ms: '1500.4',
   cost_usd: '0.375',
+  unpriced_calls: '0',
   input_tokens: '1200',
   cache_read_tokens: '9000',
   cache_write_tokens: '0',
@@ -69,8 +70,21 @@ test('no workers is an empty report, not a missing one', () => {
       turns: 0,
       wallMs: 0,
       costUsd: 0,
+      unpriced: 0,
       tokens: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, total: 0 },
       running: false,
     },
   });
+});
+
+test('a worker whose calls recorded no price says how many beside the money it did record', () => {
+  const report = dispatchCostOf([
+    row({ cost_usd: '0.5', unpriced_calls: '2' }),
+    row({ id: 'worker-2', title: 'beta', cost_usd: '0.25', unpriced_calls: '0' }),
+  ]);
+  assert.equal(report.workers[0]?.costUsd, 0.5);
+  assert.equal(report.workers[0]?.unpriced, 2);
+  assert.equal(report.workers[1]?.unpriced, 0);
+  assert.equal(report.total.costUsd, 0.75);
+  assert.equal(report.total.unpriced, 2);
 });

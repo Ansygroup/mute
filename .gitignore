@@ -27,3 +27,21 @@ src/server/index.bundle.mjs.map
 
 # The sandbox helper a person copies in to run the checks; never part of the tree.
 sandbox-check.sh
+
+# Python bytecode. The script beside it is the source; this is rebuilt on every run.
+__pycache__/
+*.py[co]
+
+# Downloaded and rebuilt by bench/fetch_models.py and bench/make_sample.py; the workflow
+# caches them between runs. Python bytecode is already covered above.
+bench/models/
+bench/cache/
+bench/waraqa-v0.1.1-x86_64-unknown-linux-gnu/
+bench/waraqa.tar.gz
+bench/arabic_g2p.py
+bench/assets/
+bench/.cache/
+
+bench/cache
+bench/models
+bench/waraqa-v0.1.1-x86_64-unknown-linux-gnu

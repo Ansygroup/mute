@@ -96,3 +96,31 @@ test('the command passes when every shard accounts for itself', () => {
   assert.equal(result.status, 0);
   assert.match(result.stdout, /all 3 shards accounted for themselves/);
 });
+
+/** A shard whose plan and its own count disagree, which is what a run stopping early looks like. */
+const shortfall = (planned: number, tests: number): string =>
+  `TAP version 13\n1..${planned}\n# tests ${tests}\n# pass ${tests}\n# fail 0\n`;
+
+test('a shard that planned more tests than it reported has stopped early', () => {
+  const root = artifacts({ 1: shortfall(40, 3), 2: ran(41), 3: ran(39) });
+  const result = coverage(root, 3, 'run');
+  assert.equal(result.ok, false);
+  assert.match(
+    result.problems[0],
+    /shard 1 planned 40 tests and reported 3: the run stopped early/,
+  );
+});
+
+test('a shard whose plan matches its count accounts for itself', () => {
+  const root = artifacts({ 1: shortfall(40, 40), 2: ran(41), 3: ran(39) });
+  const result = coverage(root, 3, 'run');
+  assert.equal(result.ok, true);
+  assert.match(result.summary[0], /shard 1: 40 of 40 planned/);
+});
+
+test('the command fails on a shortfall and names both numbers', () => {
+  const root = artifacts({ 1: shortfall(40, 3), 2: shortfall(41, 41), 3: shortfall(39, 39) });
+  const result = run(root, 'run');
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /::error::shard 1 planned 40 tests and reported 3/);
+});

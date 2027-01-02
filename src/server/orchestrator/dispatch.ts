@@ -1,4 +1,4 @@
-import { runTotals, type RunTotals, type WorkerReport } from './accounting.ts';
+import { runTotals, type EvidenceResult, type RunTotals, type WorkerReport } from './accounting.ts';
 
 export interface TaskSpec {
   id: string;
@@ -13,6 +13,8 @@ export interface WorkerOutcome {
   promptTokens: number;
   completionTokens: number;
   summary: string;
+  /** The evidence verdict the caller computed, if any, so it survives as far as the report. */
+  evidence?: EvidenceResult;
 }
 
 export type RunWorker = (
@@ -139,6 +141,7 @@ export async function dispatch(
                   promptTokens: outcome.promptTokens,
                   completionTokens: outcome.completionTokens,
                   summary: outcome.summary,
+                  ...(outcome.evidence ? { evidence: outcome.evidence } : {}),
                 },
               };
             } catch (error) {

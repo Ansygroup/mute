@@ -40,6 +40,9 @@ export const toolClassifications: Readonly<Record<string, ToolClassification>> =
   read_source: flags({ delimited: true, parallel: true }),
   proactive_issue: flags({ delimited: true }),
   delegate: flags({ delimited: true, parallel: true }),
+  // Each part is a subagent's own answer, so the whole result is outside text; the parts of one
+  // plan run at the same time by design, which is what the parallel flag says here.
+  parts: flags({ delimited: true, parallel: true }),
   // A code sub-agent's final message and diff come from outside the repository's own voice.
   delegate_code: flags({ delimited: true }),
   delegate_land: flags({}),

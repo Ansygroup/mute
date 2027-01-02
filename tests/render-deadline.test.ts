@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   RENDER_CAP_MS,
-  RENDER_GRACE_MS,
+  RENDER_SILENCE_MS,
   renderFailureMessage,
   renderVerdict,
+  startupRecordLine,
 } from '../desktop/main/render-deadline.mjs';
 
 // The 2026-12-25 red run: the same steps took 7.0 s to reach a listening service on a green run and
@@ -21,44 +22,59 @@ test('a slow start is waited out while the service has not answered', () => {
   assert.equal(verdict.waitedMs, 26_300);
 });
 
-test('the grace period starts when the service answers, not when the window opened', () => {
+test('a window whose page is being served is not called late, however long the start takes', () => {
+  // The run of 2027-01-01: created at 15:04:02.297 with the service answered at 15:04:00.799, so the
+  // old grace had already started and expired 30 s later - while the thread that serves the page was
+  // inside a 10.8 s native call. The page was not late; the app was not running.
   const openedAt = 0;
-  const listeningAt = 26_300;
-  assert.equal(
-    renderVerdict({ listened: true, listeningAt, openedAt, now: 26_300 }).verdict,
-    'wait',
-  );
-  assert.equal(
-    renderVerdict({ listened: true, listeningAt, openedAt, now: 26_300 + RENDER_GRACE_MS - 1 })
-      .verdict,
-    'wait',
-  );
+  // The service answered before the window existed.
+  const listeningAt = -1_500;
+  const verdict = renderVerdict({
+    listened: true,
+    listeningAt,
+    openedAt,
+    now: 30_000,
+    servedAt: 28_000,
+  });
+  assert.equal(verdict.verdict, 'wait', 'a page that asked for something two seconds ago is alive');
+  assert.equal(verdict.served, true);
+});
+
+test('the verdict comes after two minutes of silence, not after elapsed time', () => {
+  const openedAt = 0;
+  const listeningAt = 1_000;
+  const quiet = renderVerdict({
+    listened: true,
+    listeningAt,
+    openedAt,
+    now: 600_000,
+    servedAt: 600_000 - RENDER_SILENCE_MS + 1,
+  });
+  assert.equal(quiet.verdict, 'wait', 'one millisecond short of the budget is still a wait');
   const late = renderVerdict({
     listened: true,
     listeningAt,
     openedAt,
-    now: 26_300 + RENDER_GRACE_MS,
+    now: 600_000,
+    servedAt: 600_000 - RENDER_SILENCE_MS,
   });
   assert.equal(late.verdict, 'fail');
-  assert.equal(late.listened, true);
-  assert.equal(late.sinceListeningMs, RENDER_GRACE_MS);
+  assert.equal(late.silentMs, RENDER_SILENCE_MS);
+  assert.equal(late.served, true);
 });
 
-test('a machine that never answers still fails rather than waiting for ever', () => {
-  const verdict = renderVerdict({ listened: false, openedAt: 0, now: RENDER_CAP_MS });
-  assert.equal(verdict.verdict, 'fail');
-  assert.equal(verdict.listened, false);
-});
-
-test('a service that answers immediately keeps the full grace period', () => {
-  assert.equal(
-    renderVerdict({ listened: true, listeningAt: 0, openedAt: 0, now: 1_000 }).verdict,
-    'wait',
-  );
-  assert.equal(
-    renderVerdict({ listened: true, listeningAt: 0, openedAt: 0, now: RENDER_GRACE_MS }).verdict,
-    'fail',
-  );
+test('a page that was never served fails, and says it was never served', () => {
+  const late = renderVerdict({
+    listened: true,
+    listeningAt: 1_000,
+    openedAt: 0,
+    now: 1_000 + RENDER_SILENCE_MS,
+  });
+  assert.equal(late.verdict, 'fail');
+  assert.equal(late.served, false);
+  const message = renderFailureMessage(late);
+  assert.match(message, /never asked the app for anything/);
+  assert.match(message, /quit Mute and open it again/i);
 });
 
 test('the cap covers a service that answers and a renderer that never presents', () => {
@@ -74,33 +90,19 @@ test('the cap covers a service that answers and a renderer that never presents',
 
 test('the two failures say different things, because only one of them is Try again', () => {
   const never = renderFailureMessage({ listened: false, waitedMs: 600_000 });
-  const late = renderFailureMessage({ listened: true, waitedMs: 56_000 });
+  const stopped = renderFailureMessage({
+    listened: true,
+    waitedMs: 600_000,
+    silentMs: 130_000,
+    served: true,
+    servedAgoMs: 130_000,
+  });
   assert.match(never, /background service is still starting|has not answered/);
   assert.match(never, /quit Mute and open it again/i);
-  assert.match(late, /did not finish loading/);
-  assert.match(late, /quit Mute and open it again/i);
-  assert.notEqual(never, late);
-  assert.ok(!/could not open/i.test(never), 'the old sentence named nothing and is gone');
-  assert.ok(!/could not open/i.test(late), 'the old sentence named nothing and is gone');
-});
-
-test('a service that answers late still gets its whole grace period', () => {
-  // The cap is measured from the window opening and the grace from the service answering. Checking
-  // the cap first gave a machine whose service answered at 9m59s one second of grace and failed it.
-  const openedAt = 0;
-  const listeningAt = 599_000;
-  assert.equal(
-    renderVerdict({ listened: true, listeningAt, openedAt, now: 600_000 }).verdict,
-    'wait',
-  );
-  const late = renderVerdict({
-    listened: true,
-    listeningAt,
-    openedAt,
-    now: listeningAt + RENDER_GRACE_MS,
-  });
-  assert.equal(late.verdict, 'fail');
-  assert.equal(late.sinceListeningMs, RENDER_GRACE_MS);
+  assert.match(stopped, /stopped being served/);
+  assert.match(stopped, /last answered it 130 seconds ago/);
+  assert.match(stopped, /quit Mute and open it again/i);
+  assert.notEqual(never, stopped);
 });
 
 test('each failure states the interval it is about', () => {
@@ -109,8 +111,46 @@ test('each failure states the interval it is about', () => {
   const message = renderFailureMessage({
     listened: true,
     waitedMs: 630_000,
-    sinceListeningMs: 31_000,
+    silentMs: 31_000,
+    served: false,
   });
-  assert.match(message, /31 seconds after the background service answered/);
-  assert.doesNotMatch(message, /630 seconds after the background service answered/);
+  assert.match(message, /in 31 seconds/);
+  assert.doesNotMatch(message, /630 seconds/);
+});
+
+test('a silence is not printed as the wait since another window was answered', () => {
+  /*
+   * Run 53258707546: the chat window opened at 06:35:59 and was called failed after 135 seconds of
+   * silence, but the last answer had gone to the setup window at 06:35:25, so the sentence said the
+   * app last answered it 169 seconds ago. The verdict is about the 135 seconds.
+   */
+  const message = renderFailureMessage({
+    listened: true,
+    waitedMs: 135_000,
+    silentMs: 135_000,
+    served: true,
+    servedAgoMs: 169_000,
+  });
+  assert.match(message, /in 135 seconds/);
+  assert.doesNotMatch(message, /169 seconds/);
+  assert.match(message, /quit Mute and open it again/i);
+});
+
+test('the startup record carries one full stop, not two', () => {
+  const message = renderFailureMessage({
+    listened: true,
+    waitedMs: 31_000,
+    silentMs: 31_000,
+    served: false,
+  });
+  assert.ok(message.endsWith('.'), 'the message is a sentence');
+  const line = startupRecordLine(message);
+  assert.ok(!line.includes('..'), `the record repeats the stop: ${line}`);
+  assert.ok(line.endsWith('.'), 'the record ends in a sentence');
+  assert.equal(startupRecordLine('the window closed before it presented').endsWith('..'), false);
+});
+
+test('a question or an exclamation is an ending too', () => {
+  assert.ok(!startupRecordLine('did the window open?').includes('?.'));
+  assert.ok(!startupRecordLine('the window never opened!').includes('!.'));
 });

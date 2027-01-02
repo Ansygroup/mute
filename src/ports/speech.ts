@@ -75,5 +75,14 @@ export interface LocalSpeechControls {
     state: 'not_downloaded' | 'downloading' | 'ready' | 'failed';
     progress?: number;
   };
+  /**
+   * The second voice a reply can use, when this build has one: the English voice downloads
+   * on its own, and a person deciding whether to use it should see that download rather
+   * than discover it in the middle of a reply.
+   */
+  englishStatus?(): {
+    state: 'not_downloaded' | 'downloading' | 'ready' | 'failed';
+    progress?: number;
+  };
   close(): Promise<void>;
 }

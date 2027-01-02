@@ -36,6 +36,24 @@ the free tier as unproven.
 about 100 replies a day per IP, so it cannot be a fast route and it is not meant to be. A model
 key, or a ChatGPT sign-in, is the path for real use.
 
+## The desktop
+
+The app is one desktop, not a chat page with a panel bolted on. The conversation is a window on the
+left and the work opens in windows beside it, and both kinds of window carry the same bar: a state
+dot, the name, the age and a state pill. A window is as big as the work in it, and a window that has
+finished says so rather than ending in empty space.
+
+Colour means one thing everywhere: green is running or affirmative, amber needs you, grey is idle,
+and violet marks a screen that is not a task.
+
+The first run is the same window frame as the desktop. It asks for the model, the first thing to
+take off your plate, and whether Mute may notify you, and it asks about sharing usage only when
+usage sharing is on or traces are offered.
+
+The design lives in `src/web/design/`: `room.css` for the desk and the window frame, `mute-chat.css`
+for the conversation window, `workspace-desktop.css` for task windows, `settings-panel.css` for
+settings, `vault-page.css` for the Vault, and `onboarding.css` for the first run.
+
 ## Run it locally
 
 Requirements: Node 24.21 or newer (`engines` in `package.json`), pnpm 10.34.5 (`packageManager`),

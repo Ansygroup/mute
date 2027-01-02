@@ -1,0 +1,9 @@
+# its own job and its own environment on purpose: chatterbox-tts pins
+# transformers==5.2.0, which is not the version the server benchmark wants
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+chatterbox-tts
+tqdm>=4.66
+numpy
+soundfile
+huggingface_hub

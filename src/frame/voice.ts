@@ -20,8 +20,9 @@ export type VoiceInput = {
   available: boolean;
   /** The status read failed, so this build's hearing is unknown rather than off. */
   statusFailed?: boolean;
-  /** The recogniser is being fetched, and how far the first-use download has come. */
-  preparing?: { progress?: number };
+  /** The recogniser is being fetched, how far along it is, how long that number has stood still,
+   * and whether it has outlasted the time a download should take. */
+  preparing?: { progress?: number; stalledMs?: number; overdue?: boolean };
   /** A recording is open right now. */
   recording: boolean;
   /** A message is on its way to the thread. */
@@ -54,12 +55,104 @@ export const voicePrepareFailedLine =
   'The voice could not be got ready on this machine. The circle stays off until it can.';
 
 /** The one line for a first-use download: what is happening, and that it happens once. */
-export function voicePreparingLine(progress?: number): string {
+export function voicePreparingLine(progress: number): string {
+  const percent = Number.isFinite(progress)
+    ? ` (${Math.max(0, Math.min(100, Math.round(progress)))}%)`
+    : '';
+  return `Getting the voice ready${percent}. This happens once, and the words you say before it is ready cannot be heard.`;
+}
+
+/**
+ * The same download when the engine has not said how far along it is. It says that, because a
+ * line that looks identical with and without a number is how a stopped prepare passed for a busy
+ * one: the sentence promised progress the bar could not see.
+ */
+export const voicePreparingUnreportedLine =
+  'Getting the voice ready. This happens once, and the words you say before it is ready cannot be heard. The download has not said how far along it is.';
+
+/**
+ * How many times the bar re-asks for the voice, and how long it waits between asks.
+ *
+ * A prepare that failed used to be reported as a started download and never retried, so a single
+ * failed request at the moment the engine was still coming up left the model unfetched for the life
+ * of the window. Growing delays, not every poll: a prepare that fails and is re-sent on every render
+ * is a different bug from the one this fixes.
+ */
+export const voicePrepareAttempts = 3;
+export const voicePrepareRetryMs = [2_000, 10_000, 30_000] as const;
+
+/** The wait before the next ask, or null when the bar has asked as many times as it will. */
+export function voicePrepareRetryDelay(attempt: number): number | null {
+  if (!Number.isInteger(attempt) || attempt < 0) return voicePrepareRetryMs[0];
+  return voicePrepareRetryMs[attempt] ?? null;
+}
+
+/**
+ * What the bar needs from a prepare answer to decide whether a refusal is the answer yet.
+ *
+ * Deliberately not `HearPrepare`: this file has no import from the client, and the bar only reads
+ * these fields.
+ */
+export type PrepareRefusal =
+  | { state: 'started' }
+  | { state: 'idle' }
+  | {
+      state: 'failed';
+      status?: number;
+      /** The reason, for a log or a test. `HearPrepare` carries it on every refusal. */
+      message: string;
+      /** What the engine said, when it said something a person can act on. */
+      said?: string;
+    };
+
+/**
+ * The sentence to show for a refused prepare, or null when the refusal is not the answer yet.
+ *
+ * The route refuses with a 403 when voice input is off - `saved.voiceInputEnabled` is false, which
+ * is its default and which only the page may set. The frame asks for the recogniser at the instant
+ * the setup page is turning voice input on, so the first ask is refused in 3 ms against a
+ * preference that had not been written yet, and the retry a second later is answered 200. The bar
+ * used to show the refusal's own sentence - "Voice input is off. Turn it on in Settings, Voice and
+ * audio, then try again." - to a person who had just turned it on, while the retry was already
+ * pending. A refusal that will be asked again is not the answer.
+ *
+ * A 500 is shown at once: it is not a preference that might still land.
+ */
+export function voicePrepareShowsRefusal({
+  attempt,
+  answer,
+}: {
+  attempt: number;
+  answer: PrepareRefusal;
+}): string | null {
+  if (answer.state !== 'failed') return null;
+  const text = answer.said ?? voicePrepareFailedLine;
+  if (answer.status === 403 && voicePrepareRetryDelay(attempt) !== null) return null;
+  return text;
+}
+
+/** How long one percentage may stand still before the bar says the download stopped. */
+export const voicePrepareStalledMs = 10_000;
+
+/**
+ * The download that has outlasted the time one should take, while the engine still reports no
+ * number to read. This is the ceiling's sentence and it answers a different question from the
+ * stall line: that one says "this has stopped", this one says "this is slow and still running".
+ * It is only reachable when there is no number, because a download that is reporting progress is
+ * already saying something truer and louder than this line could.
+ */
+export const voicePrepareOverdueLine =
+  'Getting the voice ready. This is taking longer than it should, and it is still going.';
+
+/** The download that stopped advancing: the last number, and that it stopped. */
+export function voicePrepareStalledLine(progress?: number): string {
   const percent =
     typeof progress === 'number' && Number.isFinite(progress)
-      ? ` (${Math.max(0, Math.min(100, Math.round(progress)))}%)`
+      ? ` at ${Math.max(0, Math.min(100, Math.round(progress)))}%`
       : '';
-  return `Getting the voice ready${percent}. This happens once, and the words you say before it is ready cannot be heard.`;
+  return `The voice download stopped${percent} and has not moved for ${Math.round(
+    voicePrepareStalledMs / 1000,
+  )} seconds. Nothing can be heard until it finishes.`;
 }
 
 /** Transcript lines join into one message; a later line never replaces an earlier one. */
@@ -86,7 +179,7 @@ export function voiceHold(input: {
   checked: boolean;
   available: boolean;
   statusFailed?: boolean;
-  preparing?: { progress?: number };
+  preparing?: { progress?: number; stalledMs?: number; overdue?: boolean };
   sending: boolean;
   working: boolean;
   unknown?: boolean;
@@ -107,7 +200,7 @@ export function voiceCanHold(input: {
   checked: boolean;
   available: boolean;
   statusFailed?: boolean;
-  preparing?: { progress?: number };
+  preparing?: { progress?: number; stalledMs?: number; overdue?: boolean };
   sending: boolean;
   working: boolean;
   unknown?: boolean;
@@ -130,7 +223,24 @@ export function voiceHint(input: VoiceInput): { text: string; tone: VoiceTone } 
   if (!input.checked) return { text: voiceCheckingLine, tone: 'quiet' };
   if (input.statusFailed) return { text: voiceUnreachableLine, tone: 'quiet' };
   if (!input.available) return { text: voiceOffLine, tone: 'quiet' };
-  if (input.preparing) return { text: voicePreparingLine(input.preparing.progress), tone: 'hint' };
+  if (input.preparing) {
+    const { progress, stalledMs } = input.preparing;
+    // A download that has stopped advancing is not a wait, and saying so is the whole point of
+    // this line: the bar may only claim work it can see happening. A number is what makes
+    // "stopped advancing" a fact: with no percentage to read, nothing has been seen to stop, and
+    // the honest line is that the engine has not reported one.
+    if (
+      typeof progress === 'number' &&
+      typeof stalledMs === 'number' &&
+      stalledMs >= voicePrepareStalledMs
+    )
+      return { text: voicePrepareStalledLine(progress), tone: 'error' };
+    if (typeof progress === 'number') return { text: voicePreparingLine(progress), tone: 'hint' };
+    // No number to read: past the ceiling the bar stops implying that a number is coming and says
+    // the one thing it does know - this is slow, and it has not stopped.
+    if (input.preparing.overdue) return { text: voicePrepareOverdueLine, tone: 'hint' };
+    return { text: voicePreparingUnreportedLine, tone: 'hint' };
+  }
   if (input.recording) return { text: 'Listening', tone: 'hint' };
   if (voiceSends(input.text)) return { text: voiceUnsentLine, tone: 'error' };
   return { text: 'Hold to talk', tone: 'hint' };

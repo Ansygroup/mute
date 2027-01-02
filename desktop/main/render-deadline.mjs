@@ -19,8 +19,57 @@
 // only shown when it presents, and the setup window renders the service's own phase sentence - at
 // twenty seconds without an answer it reads "Starting Mute. This can take a few minutes.".
 
-export const RENDER_GRACE_MS = 30_000;
 export const RENDER_CAP_MS = 10 * 60_000;
+/**
+ * How long the window may go with nothing asked of the app before it is called failed.
+ *
+ * This replaced a grace period measured from the moment the background service answered, and the run
+ * that made the change is the argument for it: on 2027-01-01 the window was created at 15:04:02.297,
+ * the service had answered at 15:04:00.799, so the grace had already started and expired 30 seconds
+ * later - while the main thread was inside a 10.8 s native call, and 42 seconds before the runtime it
+ * was preparing finished. The page had not failed. The thread that serves the page (`mute-setup://`
+ * is answered by `serveSetup` in the main process) was simply not running.
+ *
+ * So the wait is measured as silence: every request the page makes is evidence it is alive, and the
+ * verdict only comes after two minutes in which nothing asked the app for anything. Two minutes is
+ * longer than the 23 s native stall that produced the false verdict, and finite, because a wait that
+ * never gives up is the same defect pointing the other way.
+ */
+export const RENDER_SILENCE_MS = 120_000;
+/** How often the deadline is looked at, and so how late a tick has to be before it is not a tick. */
+export const RENDER_TICK_MS = 1_000;
+/**
+ * The lateness past which a tick is not a measurement.
+ *
+ * This watchdog is a timer on the same loop it times, so a block in the main process arrives here as
+ * a late tick. On a fresh Windows profile one run recorded a 49.9 s block that began inside the grace
+ * period and the verdict was stamped on the first tick after it - a window called late by a clock that
+ * was not running while the window may well have presented. Four seconds is longer than any healthy
+ * tick and shorter than the 5 s the block detector already treats as a gap worth recording.
+ */
+export const RENDER_TICK_TOLERANCE_MS = 4_000;
+
+/**
+ * Whether this tick can judge the window at all.
+ *
+ * A tick that was due while the loop was blocked cannot say whether the window presented, because the
+ * code that would have recorded the present was not running either. Judging on it turns a blocked
+ * loop into a failed window, which is what issue 1608 recorded.
+ */
+export function tickCanJudge({ now, dueAt, toleranceMs = RENDER_TICK_TOLERANCE_MS }) {
+  return now - dueAt <= toleranceMs;
+}
+
+/**
+ * The deadline moved forward by the length of a block, so the wait that a block interrupted is
+ * measured again from the moment the loop came back rather than counted against the window.
+ */
+export function rearmAfterBlock({ openedAt, listeningAt, blockedMs }) {
+  return {
+    openedAt: openedAt + blockedMs,
+    listeningAt: listeningAt === undefined ? undefined : listeningAt + blockedMs,
+  };
+}
 
 /**
  * Whether to keep waiting for the renderer to present, or to call it failed.
@@ -33,7 +82,8 @@ export function renderVerdict({
   listeningAt,
   openedAt,
   now,
-  graceMs = RENDER_GRACE_MS,
+  servedAt,
+  silenceMs = RENDER_SILENCE_MS,
   capMs = RENDER_CAP_MS,
 }) {
   const waitedMs = now - openedAt;
@@ -48,9 +98,18 @@ export function renderVerdict({
     return waitedMs >= capMs
       ? { verdict: 'fail', listened, waitedMs }
       : { verdict: 'wait', listened, waitedMs };
-  const sinceListeningMs = now - (listeningAt ?? openedAt);
-  if (sinceListeningMs >= graceMs) return { verdict: 'fail', listened, waitedMs, sinceListeningMs };
-  return { verdict: 'wait', listened, waitedMs, sinceListeningMs };
+  /*
+   * The wait is silence, not elapsed time. `servedAt` is the last time the page asked the app for
+   * anything - the app answers `mute-setup://` from this thread - and the clock starts again every
+   * time it moves. A thread that is blocked cannot serve the page, and that is not the page's fault.
+   */
+  const evidenceAt = Math.max(listeningAt ?? openedAt, servedAt ?? 0);
+  const silentMs = now - evidenceAt;
+  const served = typeof servedAt === 'number';
+  const servedAgoMs = served ? now - servedAt : undefined;
+  if (silentMs >= silenceMs)
+    return { verdict: 'fail', listened, waitedMs, silentMs, served, servedAgoMs };
+  return { verdict: 'wait', listened, waitedMs, silentMs, served, servedAgoMs };
 }
 
 /**
@@ -60,11 +119,42 @@ export function renderVerdict({
  * the service has not answered, and the wait since it answered once it has. Reporting one interval
  * with the other's name is how a 31-second wait gets printed as 630 seconds.
  */
-export function renderFailureMessage({ listened, waitedMs, sinceListeningMs }) {
+export function renderFailureMessage({ listened, waitedMs, silentMs, served, servedAgoMs }) {
   if (listened) {
-    const since = Math.round((sinceListeningMs ?? waitedMs) / 1000);
-    return `Mute's window did not finish loading, ${since} seconds after the background service answered. Quit Mute and open it again; Try again reloads the same window.`;
+    /*
+     * Two different faults, two different sentences. "The app stopped answering the page" is what a
+     * blocked main thread looks like from the page's side and is worth quitting over; "nothing was
+     * ever asked" is a page that never started. Printing one interval under the other's name is how
+     * this run came to say "30 seconds after the background service answered" about a thread that had
+     * been inside a native call.
+     */
+    const silent = Math.round((silentMs ?? waitedMs) / 1000);
+    if (served) {
+      const ago = Math.round((servedAgoMs ?? silentMs ?? waitedMs) / 1000);
+      /*
+       * `servedAt` is app-wide - the last time any page asked the app for anything - and it can
+       * predate this window. Run 53258707546 is the case: the chat window opened at 06:35:59 and
+       * failed 135 seconds later, but the last answer had gone to the setup window at 06:35:25, so
+       * the sentence said "the app last answered it 169 seconds ago" about a window that was 135
+       * seconds old. The interval a verdict is about is the silence it measured; the other one is
+       * named only when it is the same interval, which is what "since" is doing here.
+       */
+      if (ago > silent)
+        return `Mute's window did not finish loading: nothing asked the app for anything in ${silent} seconds after this window opened. Quit Mute and open it again; Try again reloads the same window.`;
+      return `Mute's window stopped being served: the app last answered it ${ago} seconds ago, and nothing has asked since. Quit Mute and open it again; Try again reloads the same window.`;
+    }
+    return `Mute's window did not finish loading: the page never asked the app for anything in ${silent} seconds, so nothing was served and nothing could be drawn. Quit Mute and open it again; Try again reloads the same window.`;
   }
   const seconds = Math.round(waitedMs / 1000);
   return `Mute's background service has not answered yet, ${seconds} seconds after the window opened. It is still starting: the window opens when it does. If this message stays, quit Mute and open it again.`;
+}
+
+/**
+ * The line the startup record gets when the chat window fails. The message it carries may already
+ * be a sentence ending in a full stop, and a record that reads "window.." is the smallest version
+ * of the same defect as a message stating a number the code did not measure. One stop, whichever
+ * side supplies it, and a question or an exclamation is an ending too.
+ */
+export function startupRecordLine(reason) {
+  return `Chat window did not open: ${/[.!?]$/.test(reason) ? reason : `${reason}.`}`;
 }

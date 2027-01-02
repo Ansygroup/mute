@@ -326,7 +326,7 @@ function UsageSummary({
   );
   const preparationLimit = view.preparation && (
     <p className="usage-sentence">
-      Automatic preparation has used {money(view.preparation.spentUsd)} of{' '}
+      Automatic preparation has used {money(view.preparation.spentUsd)} of its{' '}
       <StatementValue
         text={money(view.preparation.monthlyUsd)}
         label="Monthly preparation allowance"
@@ -343,7 +343,7 @@ function UsageSummary({
           />
         )}
       </StatementValue>{' '}
-      this month{view.preparation.reached ? ' and is paused' : ''}.
+      monthly allowance{view.preparation.reached ? ', and it is paused' : ''}.
       {Boolean(view.preparation.reservedUsd) &&
         ` ${money(view.preparation.reservedUsd!)} is held for requests without a final cost.`}
     </p>
@@ -367,7 +367,7 @@ function UsageSummary({
     <div className="usage-overview">
       {preparationLimit}
       <p className="statement-summary usage-sentence">
-        Your usage is{' '}
+        Your usage across everything is{' '}
         <StatementValue
           text={limit || month.spentUsd > 0 ? money(month.spentUsd) : 'nothing'}
           label={`API spending in ${name}`}
@@ -632,7 +632,7 @@ function TrustRow({
         <span className="vault-use-text">
           <b>{entry.title}</b>
           <span className={entry.error ? 'is-error' : undefined}>
-            {[formatTime(entry.at, format), label, entry.error ?? changes.join(', ')]
+            {[formatTime(entry.at, format), label, entry.error ?? entry.note ?? changes.join(', ')]
               .filter(Boolean)
               .join(' · ')}
           </span>

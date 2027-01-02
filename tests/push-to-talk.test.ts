@@ -3,14 +3,15 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import {
   appendTranscript,
+  answerableFrom,
   dictationUnavailable,
   pushToTalkBlocked,
   pushToTalkBusy,
   pushToTalkError,
   pushToTalkUnavailable,
   pushToTalkWindow,
-  shouldPrepareOnDeviceInput,
   voiceButtonMode,
+  voiceCannotHear,
 } from '../src/web/lib/push-to-talk.ts';
 
 test('a window follows the server window length and never passes the recording', () => {
@@ -60,37 +61,8 @@ test('a dictate control this machine cannot use says why, and does not blame the
 
 test('the one voice control dictates when Mute cannot answer, and records when it can', () => {
   // Two capabilities, one button: with no model, dictation is the only way to speak at all.
-  assert.equal(voiceButtonMode({ modelReady: false }), 'dictate');
-  assert.equal(voiceButtonMode({ modelReady: true }), 'record');
-});
-
-test('the on-device model is fetched before the first press, and only once per state', () => {
-  // The model is not in the package. Without this the first sentence waits behind a 160 MB
-  // download with nothing on screen; with it the download happens while the chat is read.
-  assert.equal(
-    shouldPrepareOnDeviceInput({ mode: 'dictate', localInput: { state: 'not_downloaded' } }),
-    true,
-  );
-  assert.equal(
-    shouldPrepareOnDeviceInput({ mode: 'dictate', localInput: { state: 'downloading' } }),
-    false,
-    'a download already running is not asked for again',
-  );
-  assert.equal(
-    shouldPrepareOnDeviceInput({ mode: 'dictate', localInput: { state: 'ready' } }),
-    false,
-  );
-  assert.equal(
-    shouldPrepareOnDeviceInput({ mode: 'dictate', localInput: { state: 'failed' } }),
-    false,
-    'a failed download is not retried on every render',
-  );
-  assert.equal(
-    shouldPrepareOnDeviceInput({ mode: 'record', localInput: { state: 'not_downloaded' } }),
-    false,
-    'with a model the recorder prepares its own audio, as it already did',
-  );
-  assert.equal(shouldPrepareOnDeviceInput({ mode: 'dictate' }), false);
+  assert.equal(voiceButtonMode({ canAnswer: false }), 'dictate');
+  assert.equal(voiceButtonMode({ canAnswer: true }), 'record');
 });
 
 test('the composer imports every voice helper it uses from the lib', () => {
@@ -136,8 +108,13 @@ test('the composer shows one voice control, and it is disabled for both halves o
   );
   assert.match(
     composer,
-    /voiceButtonMode\(\{ modelReady \}\)/,
+    /voiceButtonMode\(\{ canAnswer: answerable \}\)/,
     'the mode is not decided by whether Mute can answer',
+  );
+  assert.doesNotMatch(
+    composer,
+    /modelReady/,
+    'the composer still has a prop named for a model rather than for an answer',
   );
   assert.match(
     composer,
@@ -149,10 +126,23 @@ test('the composer shows one voice control, and it is disabled for both halves o
     /const microphoneDisabled =[^;]*dictation\.recording/s,
     'the recording button does not stop while a dictation session is open',
   );
-  assert.match(
+  /*
+   * The download belongs to the frame, not to this component.
+   *
+   * It used to be an effect here, and it was dead on every screen where the composer is collapsed -
+   * which is every first-run screen, because the chat page renders the composer only inside
+   * `composerOpen`. The frame draws the bar and polls the download, so the frame asks for it.
+   */
+  assert.doesNotMatch(
     composer,
-    /shouldPrepareOnDeviceInput\(\{ mode: voiceMode, localInput: speech\?\.localInput \}\)/,
-    'the on-device model is not fetched before the first press',
+    /onDevicePreparation/,
+    'the composer prepares the recogniser on mount again, which is dead while it is collapsed',
+  );
+  const shell = readFileSync(new URL('../src/frame/shell.tsx', import.meta.url).pathname, 'utf8');
+  assert.match(
+    shell,
+    /if \(answer === 'yes'\) void prepare\(\);/,
+    'nothing asks for the on-device model when the build can hear',
   );
   assert.match(
     composer,
@@ -167,4 +157,73 @@ test('the composer shows one voice control, and it is disabled for both halves o
     'the disabled dictate control does not say why it is disabled',
   );
   assert.match(composer, /title=\{[\s\S]{0,80}dictationUnavailable/);
+});
+
+test('a build that is switched off is not a build that is deaf', () => {
+  // The status answer carries both: whether a hold would do anything, and why. Only the second
+  // question decides whether the composer opens by itself.
+  assert.equal(voiceCannotHear({ enabled: false, voice: 'unavailable' }), true);
+  assert.equal(voiceCannotHear({ enabled: false, voice: 'off' }), false);
+  assert.equal(voiceCannotHear({ enabled: false, voice: 'setup' }), false);
+  assert.equal(voiceCannotHear({ enabled: true, voice: 'ready' }), false);
+  // An older server answers with one field, and there `enabled: false` still means deaf.
+  assert.equal(voiceCannotHear({ enabled: false }), true);
+  assert.equal(voiceCannotHear({ enabled: true }), false);
+  // A read that has not landed, or one without the field, changes nothing.
+  assert.equal(voiceCannotHear(null), false);
+  assert.equal(voiceCannotHear(undefined), false);
+  assert.equal(voiceCannotHear({}), false);
+});
+
+test('a keyless install that says it can hear is offered dictation, not the recorder', () => {
+  /*
+   * The installed Windows run 52843757049 (#298): the gate was ok, hearing was enabled and ready,
+   * and the composer drew the recorder. The walk waits 20 seconds for the dictate control and it
+   * was never there, because `llmReady` is true on a keyless install - turnCanStart counts
+   * not-installed as carrying - and that was the value choosing between the two jobs of the one
+   * button. This is a state rather than a slow render: no timeout can make it appear.
+   */
+  const keyless = { providerConfigured: false, localModelPhase: 'not-installed' };
+  assert.equal(
+    answerableFrom(keyless),
+    false,
+    'a keyless install with nothing installed can answer nothing',
+  );
+  assert.equal(voiceButtonMode({ canAnswer: answerableFrom(keyless) }), 'dictate');
+  // An owner's own provider answers, and so does a local model that has actually reached ready.
+  assert.equal(
+    voiceButtonMode({ canAnswer: answerableFrom({ providerConfigured: true }) }),
+    'record',
+  );
+  assert.equal(
+    voiceButtonMode({ canAnswer: answerableFrom({ localModelPhase: 'ready' }) }),
+    'record',
+  );
+  // A state that does not say whether a provider is configured keeps the recorder it had.
+  assert.equal(answerableFrom({ localModelPhase: 'not-installed' }), true);
+});
+
+test('the chat page asks whether Mute can answer, and never whether llmReady is set', () => {
+  /*
+   * The wiring the Windows run was missing. `ready` on the composer stays the gate's question -
+   * may this message go - and `canAnswer` is the voice control's question. If the two are ever fed
+   * from the same flag again, this fails here instead of on a Windows runner.
+   */
+  const page = readFileSync(new URL('../src/web/pages/chat.tsx', import.meta.url).pathname, 'utf8');
+  assert.match(
+    page,
+    /const answerable = answerableFrom\(\{/,
+    'the page does not ask the lib whether anything can answer',
+  );
+  assert.match(
+    page,
+    /answerable=\{answerable\}/,
+    'the composer is not told whether Mute can answer',
+  );
+  assert.doesNotMatch(
+    page,
+    /answerable=\{state\.configuration\.llmReady\}/,
+    'llmReady is not the answer to whether Mute can answer',
+  );
+  assert.doesNotMatch(page, /modelReady=/, 'the old name is back, so it can be fed llmReady again');
 });

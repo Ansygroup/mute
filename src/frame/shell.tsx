@@ -1,7 +1,7 @@
-/* The shell. Four regions, in this order, always: the mark, the page, the live
-   region, the voice. A page renders inside the shell and owns nothing else. The
-   shell owns the one seam to the server, the route change, the index, and the
-   way out of a page that has unsaved changes. */
+/* The shell. Four regions, in this order: the mark, the page, the live region,
+   and the voice when the owner has turned voice input on. A page renders inside
+   the shell and owns nothing else. The shell owns the one seam to the server, the
+   route change, the index, and the way out of a page that has unsaved changes. */
 import {
   createContext,
   useCallback,
@@ -19,6 +19,8 @@ import {
   voiceHint,
   voiceHold,
   voicePrepareFailedLine,
+  voicePrepareRetryDelay,
+  voicePrepareShowsRefusal,
   voiceSends,
   voiceUnsentLine,
 } from './voice';
@@ -30,7 +32,10 @@ import {
   hearPrepareEveryMs,
   hearStatusAttempts,
   hearStatusDelayMs,
+  shouldAskForModel,
+  stallClock,
   type Hear,
+  type HearInput,
 } from './hear';
 
 type LiveSlot = ReactNode | null;
@@ -95,6 +100,10 @@ export function Shell({
   const [indexOpen, setIndexOpen] = useState(false);
   const [claimed, setLive] = useState<LiveSlot>(null);
   const [guard, setGuard] = useState<Guard>(null);
+  // The voice region exists only once the owner has turned voice input on and
+  // setup is finished. Until the status read proves that, the page owns the
+  // whole height: no microphone over setup, and nothing preparing behind it.
+  const [voiceVisible, setVoiceVisible] = useState(false);
   const [heldPath, setHeldPath] = useState<string | null>(null);
   const route = useMemo(() => routeFor(path), [path]);
 
@@ -142,7 +151,7 @@ export function Shell({
 
   if (!route) {
     return (
-      <div className="shell">
+      <div className="shell" data-voice={voiceVisible ? 'on' : 'off'}>
         <header className="mark" role="button" tabIndex={0} onClick={() => setIndexOpen(true)}>
           <span className="glyph">
             <Mark />
@@ -158,7 +167,7 @@ export function Shell({
           </div>
         </main>
         <aside className="live" data-empty="true" />
-        <Voice />
+        <Voice path={path} onVisible={setVoiceVisible} />
       </div>
     );
   }
@@ -172,7 +181,7 @@ export function Shell({
     <SeamContext.Provider value={seam}>
       <LiveContext.Provider value={{ setLive }}>
         <GuardContext.Provider value={{ setGuard }}>
-          <div className="shell">
+          <div className="shell" data-voice={voiceVisible ? 'on' : 'off'}>
             <header
               className="mark"
               role="button"
@@ -197,7 +206,7 @@ export function Shell({
               {region}
             </aside>
 
-            <Voice />
+            <Voice path={path} onVisible={setVoiceVisible} />
 
             {indexOpen && <Index onGo={go} onClose={() => setIndexOpen(false)} />}
 
@@ -266,19 +275,30 @@ function Index({ onGo, onClose }: { onGo: (path: string) => void; onClose: () =>
    the bar says is worked out in ./voice.ts, so the states can be read without a browser
    and without a microphone: a build that cannot hear says so, rather than inviting a
    hold that would send nothing. */
-export function Voice() {
+export function Voice({
+  path,
+  onVisible,
+}: {
+  path: string;
+  onVisible: (visible: boolean) => void;
+}) {
   const seam = useContext(SeamContext);
   const hear = useRef<Hear | null>(null);
   const heard = useRef('');
-  const statusRef = useRef<'unknown' | 'yes' | 'no' | 'unreachable'>('unknown');
-  const [status, setStatus] = useState<'unknown' | 'yes' | 'no' | 'unreachable'>('unknown');
-  const [preparing, setPreparing] = useState<{ progress?: number } | null>(null);
+  type Status = 'unknown' | 'yes' | 'no' | 'off' | 'setup' | 'unreachable';
+  const statusRef = useRef<Status>('unknown');
+  const [status, setStatus] = useState<Status>('unknown');
+  const [preparing, setPreparing] = useState<{
+    progress?: number;
+    stalledMs?: number;
+    overdue?: boolean;
+  } | null>(null);
   const [recording, setRecording] = useState(false);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
 
-  const settle = (next: 'unknown' | 'yes' | 'no' | 'unreachable') => {
+  const settle = (next: Status) => {
     statusRef.current = next;
     setStatus(next);
   };
@@ -288,37 +308,112 @@ export function Voice() {
     hear.current = client;
     let live = true;
     let timer: number | undefined;
+    let retry: number | undefined;
+    let polling = false;
 
     /* The recogniser is fetched the moment the build says it can hear, not when the first
        person holds the circle: a first-use download discovered mid-sentence is the whole
        feature failing at the one moment it was needed. */
-    const prepare = async () => {
+    const stopPoll = () => {
+      polling = false;
+      if (timer) window.clearInterval(timer);
+      timer = undefined;
+    };
+    const prepare = async (attempt = 0) => {
       const state = await client.input();
-      if (!live || state.state === 'ready') return;
+      /* Only "the recogniser is here" stops the ask. A read that did not come back used to be
+         reported as that answer, so the one request that starts the download was skipped and
+         nothing said why - see `shouldAskForModel`. */
+      if (!live || !shouldAskForModel(state)) return;
       setPreparing({ progress: state.progress });
-      void client.prepare();
-      const started = Date.now();
+      /* The engine's own answer, not just the poll: when it decides nothing needs preparing it
+         says so at once, and a bar that kept saying "getting ready" would be claiming a wait
+         nobody started. A download that did start answers this only when it is over, by which
+         time the poll has already said what happened. */
+      void client.prepare().then((answer) => {
+        if (!live) return;
+        if (answer.state === 'idle') {
+          stopPoll();
+          setPreparing(null);
+          return;
+        }
+        if (answer.state !== 'failed') return;
+        /* A prepare that did not reach the engine is not a download in progress.
+           It used to be reported as one - `prepare()` answered true for a refusal and for a
+           rejection - so the bar said "Getting the voice ready" with nothing behind it, forever,
+           and nothing anywhere said why. Now the bar stops claiming the wait, says the voice could
+           not be got ready, and asks again on a growing delay a few times: once is not enough for
+           an engine that was still coming up, and every render would be a loop.
+
+           A refusal that is going to be asked again is not shown at all. The route refuses with a
+           403 while voice input is off, and the first ask after the page turns it on is refused
+           against a preference that has not been written yet - so the bar used to tell a person to
+           turn on the thing they had just turned on, with the retry already pending. Nothing is
+           said and the bar keeps getting the voice ready, which is true: the ask is outstanding. */
+        const refusal = voicePrepareShowsRefusal({ attempt, answer });
+        const delay = voicePrepareRetryDelay(attempt);
+        if (refusal !== null) {
+          stopPoll();
+          setPreparing(null);
+          setError(refusal);
+        }
+        if (delay === null) return;
+        retry = window.setTimeout(() => {
+          if (live) void prepare(attempt + 1);
+        }, delay);
+      });
+      if (polling) return;
+      polling = true;
+      /* One clock that runs until the download ends, not a chain that each answer re-arms: a
+         read that fails or hangs must not be able to stop the bar from noticing that nothing is
+         moving. */
+      let clock: { since: number; progress?: number; state: HearInput['state'] } = {
+        since: Date.now(),
+        progress: state.progress,
+        state: state.state,
+      };
+      const beganAt = Date.now();
       const tick = async () => {
         if (!live) return;
-        const next = await client.input();
-        if (!live) return;
+        const next = await client.input().catch(() => null);
+        if (!live || !next) return;
+        /* A read that did not come back is not evidence that the download stopped, and it is not
+           evidence that it kept going either. The bar says nothing new, and the stall clock is
+           restarted: the window the bar was blind for is not a window the download was stopped
+           for, and reporting it as one is a stall that never happened. */
+        if (next.state === 'unknown') {
+          clock = stallClock(clock, next, Date.now());
+          return;
+        }
         if (next.state === 'ready') {
           setPreparing(null);
+          stopPoll();
           return;
         }
         if (next.state === 'failed') {
           setPreparing(null);
           setError(voicePrepareFailedLine);
+          stopPoll();
           return;
         }
-        setPreparing({ progress: next.progress });
-        // The server's own deadline for the download is twenty minutes; past it the bar
-        // stops reporting progress rather than promising something that has stopped.
-        if (Date.now() - started < hearPrepareDeadlineMs)
-          timer = window.setTimeout(tick, hearPrepareEveryMs);
-        else setPreparing(null);
+        /* A change of state is a change of what the bar can say: the poll may move from one
+           in-progress state to another, and the clock that decides "stopped moving" starts again
+           when the thing being measured changes. Without this the clock only ever started at the
+           first poll for an engine that reports no percentage, so the line for that case became
+           unreachable after ten seconds. */
+        clock = stallClock(clock, next, Date.now());
+        setPreparing({
+          progress: next.progress,
+          stalledMs: Date.now() - clock.since,
+          /* The ceiling is a separate clock from the stall clock on purpose: one asks "has this
+             stopped", the other "has this taken unreasonably long", and they deserve different
+             sentences. The bar keeps running at the ceiling rather than going quiet, because a
+             download that is still going and a bar that has given up look the same to the person
+             waiting, and only one of them is true. */
+          overdue: Date.now() - beganAt >= hearPrepareDeadlineMs,
+        });
       };
-      timer = window.setTimeout(tick, hearPrepareEveryMs);
+      timer = window.setInterval(() => void tick(), hearPrepareEveryMs);
     };
 
     const readStatus = async () => {
@@ -348,14 +443,25 @@ export function Voice() {
     };
     document.addEventListener('visibilitychange', recheck);
     window.addEventListener('focus', recheck);
+    // The switch in voice settings announces itself, so turning voice input on
+    // or off takes effect here at once, with no reload and no second question.
+    const changed = () => {
+      settle('unknown');
+      void readStatus();
+    };
+    window.addEventListener('mute:voice-input-changed', changed);
     return () => {
       live = false;
-      if (timer) window.clearTimeout(timer);
+      if (timer) window.clearInterval(timer);
+      if (retry) window.clearTimeout(retry);
       document.removeEventListener('visibilitychange', recheck);
       window.removeEventListener('focus', recheck);
+      window.removeEventListener('mute:voice-input-changed', changed);
       void client.stop();
     };
-  }, []);
+    // A route change is the other moment the answer can change: setup finishing
+    // is one, and the bar must not stay hidden, or appear, on a stale read.
+  }, [path]);
 
   // A turn being worked on makes the circle a stop, and the seam's own read says when
   // one is: the same turns the page draws, not a second idea of what Mute is doing. A read that
@@ -434,6 +540,14 @@ export function Voice() {
 
   const shape =
     working || sending ? 'working' : recording ? 'held' : action !== 'none' ? 'idle' : 'off';
+
+  // Off, setup, and not-yet-known draw nothing. A turn already working keeps
+  // its stop, which is not a microphone and must not vanish with the switch.
+  const visible = status === 'yes' || status === 'no' || working;
+  useEffect(() => {
+    onVisible(visible);
+  }, [visible, onVisible]);
+  if (!visible) return null;
 
   return (
     <div className="voice">

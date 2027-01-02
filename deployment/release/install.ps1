@@ -86,8 +86,10 @@
         Invoke-WebRequest -Uri "$assets$($files[$key])" -OutFile $path -UseBasicParsing
       } catch {
         if ($key -ne 'runtime') { throw }
-        # A release asset is capped at 2 GiB and the runtime pack is about 3 GB, so a release
-        # publishes the runtime in parts, part1 first, until one is missing. Join them in order.
+        # A release asset has a size cap, and the runtime pack is published in parts for that
+        # reason: part1 first, until one is missing. Join them in order. The pack is 2.04 GB, not
+        # the "about 3 GB" this used to say: 0.10.30's is 2,039,286,860 bytes, part1 1,600,000,000
+        # and part2 439,286,860, which the release's manifest records as the pack's own size.
         $joined = [IO.File]::Create($path)
         $buffer = New-Object byte[] (1048576)
         try {

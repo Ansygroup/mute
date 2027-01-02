@@ -25,10 +25,11 @@ interface FakeItem {
   result?: string;
 }
 
-function fakeStore(options: { costPerWorker?: number } = {}) {
+function fakeStore(options: { costPerWorker?: number; unpricedCalls?: number } = {}) {
   let clock = 1_000;
   const runs = new Map<string, FarmRun & { locked: boolean }>();
   const items = new Map<string, FakeItem[]>();
+  const unpriced = new Map<string, number>();
   let next = 0;
 
   const inFlight = (runId: string) =>
@@ -56,6 +57,7 @@ function fakeStore(options: { costPerWorker?: number } = {}) {
         locked: false,
       };
       runs.set(id, run);
+      unpriced.set(id, options.unpricedCalls ?? 0);
       items.set(
         id,
         input.items.map((item) => ({
@@ -81,7 +83,8 @@ function fakeStore(options: { costPerWorker?: number } = {}) {
       if (!run || run.state !== 'running') return undefined;
       if (clock >= run.deadlineAt) return undefined;
       if (inFlight(runId) >= run.workers) return undefined;
-      if ((await store.spentUsd(runId)) >= run.budgetUsd) return undefined;
+      if ((await store.spend(runId)).unpricedCalls > 0) return undefined;
+      if ((await store.spend(runId)).spentUsd >= run.budgetUsd) return undefined;
       const item = (items.get(runId) ?? []).find((candidate) => !candidate.claimed);
       if (!item) return undefined;
       item.claimed = true;
@@ -92,8 +95,11 @@ function fakeStore(options: { costPerWorker?: number } = {}) {
       const item = (items.get(runId) ?? []).find((candidate) => candidate.id === itemId);
       if (item) item.taskId = taskId;
     },
-    async spentUsd(runId: string) {
-      return (items.get(runId) ?? []).reduce((sum, item) => sum + item.costUsd, 0);
+    async spend(runId: string) {
+      return {
+        spentUsd: (items.get(runId) ?? []).reduce((sum, item) => sum + item.costUsd, 0),
+        unpricedCalls: unpriced.get(runId) ?? 0,
+      };
     },
     async sessions(runId: string) {
       return (items.get(runId) ?? []).map((item) => `session-${item.id}`);
@@ -245,6 +251,19 @@ describe('a farm run', () => {
     assert.equal(outcome.answer.totals.needsYou, 1);
     assert.match(outcome.answer.headline, /ceiling/);
     assert.equal(outcome.answer.totals.costUsd > 1, true);
+  });
+
+  test('a run with a call that has no price stops rather than counting it as free', async () => {
+    const store = fakeStore({ unpricedCalls: 1 });
+    const farmDeps = deps(store);
+    const outcome = await runFarm(farmDeps, {
+      threadId: 'thread-1',
+      items: items('a', 'b'),
+      bounds,
+    });
+    assert.deepEqual(farmDeps.started, []);
+    assert.equal(outcome.answer.totals.needsYou, 2);
+    assert.match(outcome.answer.headline, /no recorded price/);
   });
 
   test('a stop from outside reaches the worker that is already in flight', async () => {

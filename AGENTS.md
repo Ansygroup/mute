@@ -16,6 +16,8 @@ and a plausible file in any of them is wrong in a way no type check catches: rea
 | A provider, a port, or which implementation is chosen                             | Architecture, below: three lines and the whole rule                                  |
 | A Mute app folder                                                                 | [.agents/skills/create-mute-app/SKILL.md](.agents/skills/create-mute-app/SKILL.md)   |
 
+A test belongs to every area above, so it has no row of its own: before you add or change a case, or say one proves a fix, read [.agents/skills/mute-test-evidence/SKILL.md](.agents/skills/mute-test-evidence/SKILL.md), [.agents/skills/mute-one-fact/SKILL.md](.agents/skills/mute-one-fact/SKILL.md) and [.agents/skills/mute-test-isolation/SKILL.md](.agents/skills/mute-test-isolation/SKILL.md).
+
 The rest of this file is the rules every change follows, in every area.
 
 ## Rules
@@ -66,6 +68,10 @@ Run only the checks needed for the files and behaviour changed. Documentation an
 Typecheck with `pnpm run typecheck`, which runs `bun check --no-script`. Do not typecheck with a bare `tsc -p tsconfig.json`: it reads a different file set and misses errors CI fails on. Measured on 2026-12-08, `tsc --noEmit -p tsconfig.json` passed on a commit whose `bun check` reported `TS2322` in `src/providers/pi/index.ts`, and that error failed the fast job. `bun check` is also the faster of the two, 2.6 s against 20 s.
 
 For application changes, start with focused tests and run broader checks only when the change affects shared behaviour. For capability eval changes, run `pnpm --dir evals run check` and `pnpm --dir evals test`; the evals themselves call live models, so run them manually (see [evals](docs/src/content/docs/contribute/evals.mdx)). Report fixtures, UI checks and live checks separately.
+
+## Pull request evidence
+
+`gates` refuses a pull request whose body has no evidence under it. Two lines are required, and each one starts with the key: `Verification:` followed by the command you ran and the line it printed, in backticks, and `Adversarial:` followed by what you did to try to break the change and what happened. A heading counts and a bullet does not: `Verification: ...`, `## Verification: ...` and `**Verification:** ...` are all read, and so is a heading with the command or the case on the lines directly under it, while `- Verification:` is refused. `scripts/pr-evidence.ts` reads the body outside fenced code blocks only, so an example inside a fence is not evidence. The shape is in `.github/pull_request_template.md`.
 
 ## Tests
 

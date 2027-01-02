@@ -22,10 +22,53 @@ export class LocalServerError extends Error {
   }
 }
 
+/**
+ * Whether a completion body carries an answer. A 200 says the server took the request; only the body
+ * says whether anything came back, and `ready` is allowed to mean the second thing.
+ *
+ * The probe asks for one token, so this looks for a token of words and nothing more: a reasoning
+ * model can spend that token thinking and answer 200 with empty content, which is the state that
+ * was read as ready on 0.10.30 and left the first real turn to find out.
+ */
+export function probeAnswer(body: unknown): boolean {
+  const choice = (body as { choices?: unknown[] } | undefined)?.choices?.[0] as
+    { message?: Record<string, unknown>; text?: unknown } | undefined;
+  const message = (choice?.message ?? {}) as Record<string, unknown>;
+  const content = message.content ?? choice?.text;
+  if (typeof content === 'string' && content.trim()) return true;
+  // A content array is how some servers send parts; a text part is an answer like any other.
+  if (
+    Array.isArray(content) &&
+    content.some((part) => {
+      const text = (part as { text?: unknown } | null)?.text;
+      return typeof text === 'string' && text.trim();
+    })
+  )
+    return true;
+  // A tool call is something the road produced, and the gateway accepts one as a reply.
+  return Array.isArray(message.tool_calls) && message.tool_calls.length > 0;
+}
+
 export interface LocalServer {
   baseUrl: string;
   pid: number | undefined;
   stop(): Promise<void>;
+  /**
+   * Ask the server to answer one token, the way the gateway will ask. Resolves only if it answered.
+   * `/v1/models` proves the process is up; this is the only thing that proves it can run the model
+   * on this machine, and it is what `ready` is allowed to mean.
+   *
+   * Never `/health`, and never the port being open. Measured 2026-12-31 on llama.cpp b13844 with a
+   * 1.5B q4 model: `/health` answered 200 while the weights were still loading, the request that
+   * followed came back in 7 ms with null choices, and only a poll of `/v1/models` until the alias
+   * was listed (3 s later) predicted the answer that then took 652 ms. A readiness signal that
+   * answers "the process is up" is the defect that has now appeared three times in this build - the
+   * app's local-model ready flag, the emulator gate and this one - so the rule is: ask the same
+   * question the caller will ask, and let the answer be the proof.
+   */
+  probe(timeoutMs?: number): Promise<void>;
+  /** Called when the process ends on its own. `stop` is ours and does not call it. */
+  onExit(listener: () => void): void;
 }
 
 export interface ServerStart {
@@ -156,7 +199,9 @@ export async function startLocalServer(start: ServerStart): Promise<LocalServer>
     spawnError = error;
   });
 
+  let stopping = false;
   const stop = async () => {
+    stopping = true;
     if (exited) {
       log.end();
       return;
@@ -173,6 +218,58 @@ export async function startLocalServer(start: ServerStart): Promise<LocalServer>
       });
     });
     log.end();
+  };
+
+  /*
+   * One token, asked of the server the way the gateway will ask it. A server that lists a model and
+   * then cannot run it is the state that hid the way in on 0.10.30: the model list answered, the
+   * app said ready, and the first completion was the failure. The deadline belongs to the caller
+   * (`install.ts`, where the judgement is written down), not to the server.
+   */
+  const probe = async (timeoutMs = 90_000) => {
+    if (exited) throw classify(tail.join('\n'));
+    let response: Response;
+    try {
+      response = await request(`${baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          model: modelId,
+          messages: [{ role: 'user', content: 'Ready?' }],
+          max_tokens: 1,
+          stream: false,
+        }),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch {
+      if (exited) throw classify(tail.join('\n'));
+      throw new LocalServerError(
+        'Mute started its own model and it did not answer. Add a key in Models, or connect a server you run yourself.',
+        'timeout',
+      );
+    }
+    if (!response.ok) {
+      if (exited) throw classify(tail.join('\n'));
+      throw new LocalServerError(
+        'Mute started its own model and it did not answer. Add a key in Models, or connect a server you run yourself.',
+        'timeout',
+      );
+    }
+    // Drained, so the connection is released and the next turn is not queued behind this one. What
+    // it carried is the answer: a 200 is the server saying it took the request, and only the body
+    // says whether anything came back. Reading the status alone made `ready` a claim about a
+    // response nobody had opened, and an empty one read as ready.
+    if (!probeAnswer(await response.json().catch(() => undefined)))
+      throw new LocalServerError(
+        'Mute started its own model and it did not answer. Add a key in Models, or connect a server you run yourself.',
+        'timeout',
+      );
+  };
+
+  const onExit = (listener: () => void) => {
+    child.once('exit', () => {
+      if (!stopping) listener();
+    });
   };
 
   const deadline = Date.now() + (start.readyTimeoutMs ?? 120_000);
@@ -202,7 +299,7 @@ export async function startLocalServer(start: ServerStart): Promise<LocalServer>
             'port-in-use',
           );
         }
-        return { baseUrl, pid: child.pid, stop };
+        return { baseUrl, pid: child.pid, stop, probe, onExit };
       }
     } catch (error) {
       if (error instanceof LocalServerError) throw error;

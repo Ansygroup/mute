@@ -3,6 +3,7 @@ import pg from 'pg';
 import { databaseUrl, ownerId } from './config.ts';
 import { episodesSchema } from './episodic-memory.ts';
 import { locksTable } from './locks.ts';
+import { channelSchemaSql } from './channel-schema.ts';
 import { preferencesTableSql, preferencesUpgradeSql } from './schema.ts';
 import { transaction } from './transaction.ts';
 
@@ -96,10 +97,19 @@ export async function initializeDatabase() {
     -- Why a turn stopped when it was not a provider failure and not the owner's work: the
     -- same call failing in a row is 'circles'. The sentence the owner reads is in error.
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS stop_cause text;
+    -- Why something other than the turn's own work stopped it, written by whatever knew at the
+    -- moment it stopped the turn: 'runtime_limit' when the wall clock fired. The lease sweep reads
+    -- this rather than inferring a reason from an expired lease, which is how a turn the clock
+    -- stopped came to be recorded as interrupted. Null when the turn ended on its own.
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS stop_reason text;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS outside_action_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS lease_expires_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS fence_token integer NOT NULL DEFAULT 0;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS retry_count integer NOT NULL DEFAULT 0;
+    -- The set of calls a scheduled turn had refused when it asked its question, so the next
+    -- question with the same set behind it ends the turn instead of asking the person again.
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS question_grant_key text;
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS question_grant_history text;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS restart_resumes integer NOT NULL DEFAULT 0;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS received_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS first_token_at timestamptz;
@@ -230,7 +240,11 @@ export async function initializeDatabase() {
       ADD COLUMN IF NOT EXISTS initiative_id uuid,
       ADD COLUMN IF NOT EXISTS expires_at timestamptz,
       ADD COLUMN IF NOT EXISTS args_digest text,
-      ADD COLUMN IF NOT EXISTS consumed_at timestamptz;
+      ADD COLUMN IF NOT EXISTS consumed_at timestamptz,
+      -- What the owner found when he checked an action whose outcome Mute could not confirm.
+      ADD COLUMN IF NOT EXISTS resolved_at timestamptz,
+      ADD COLUMN IF NOT EXISTS resolved_outcome text,
+      ADD COLUMN IF NOT EXISTS resolved_note text;
     CREATE INDEX IF NOT EXISTS approvals_turn ON approvals(turn_id);
     CREATE INDEX IF NOT EXISTS approvals_execution_turn ON approvals(execution_turn_id);
     CREATE INDEX IF NOT EXISTS approvals_confirmation_message ON approvals(confirmation_message_id);
@@ -278,6 +292,23 @@ export async function initializeDatabase() {
     -- EXISTS cannot change the default of a column that already exists, so the change is its own
     -- statement and an upgraded database ends up with the same default as a fresh one.
     ALTER TABLE preferences ALTER COLUMN proactive_paused SET DEFAULT true;
+    /* What each page said and where it said it, one row per block, written when the
+       page is read. The browser window pins a claim to the row it came from, and a
+       claim with no row here gets no pin. */
+    CREATE TABLE IF NOT EXISTS browser_claim_snapshots (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id text NOT NULL,
+      browser_id text NOT NULL, tab_id text NOT NULL, url text NOT NULL,
+      page_width integer NOT NULL, page_height integer NOT NULL,
+      scroll_x integer NOT NULL, scroll_y integer NOT NULL,
+      taken_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS browser_claim_snapshots_tab ON browser_claim_snapshots(owner_id,tab_id,taken_at DESC);
+    CREATE TABLE IF NOT EXISTS browser_claim_blocks (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id text NOT NULL,
+      snapshot_id uuid NOT NULL REFERENCES browser_claim_snapshots(id) ON DELETE CASCADE,
+      text text NOT NULL, x real NOT NULL, y real NOT NULL, w real NOT NULL, h real NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS browser_claim_blocks_snapshot ON browser_claim_blocks(owner_id,snapshot_id);
     CREATE TABLE IF NOT EXISTS permission_rules (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id text NOT NULL,
       effect text NOT NULL CHECK (effect IN ('allow','ask')),
@@ -297,6 +328,7 @@ export async function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS messages_turn_time ON messages(turn_id,created_at);
     CREATE INDEX IF NOT EXISTS messages_attachments ON messages USING gin (attachments jsonb_path_ops);
     CREATE INDEX IF NOT EXISTS messages_text_search ON messages USING gin (to_tsvector('english',text));
+    ${channelSchemaSql}
   `);
   await pool.query(
     `UPDATE turns SET status='cancelled',finished_at=now()

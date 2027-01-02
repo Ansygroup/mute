@@ -1,29 +1,50 @@
-import { useEffect, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { DataSharing } from '../../../components/data-sharing';
-import { Clock, MousePointerClick, ShieldCheck } from '../../../components/icons';
-import { MuteGlyph } from '../../../components/motion';
+import { ArrowRight } from '../../../components/icons';
 import { Button } from '../../../components/ui';
-import { desktopRuntimeAvailable } from '../../../lib/desktop';
+import {
+  desktopRuntimeAvailable,
+  desktopStatus,
+  subscribeDesktopStatus,
+} from '../../../lib/desktop';
 import type { StepProps } from '..';
 
-function differentiators(local: boolean) {
-  return [
-    {
-      icon: MousePointerClick,
-      title: 'Takes work off your plate',
-      text: `Ask in your own words. Mute plans the work, does it in its own workspace on your ${local ? 'computer' : 'server'}, and reports back.`,
-    },
-    {
-      icon: ShieldCheck,
-      title: 'Asks before it acts',
-      text: 'Anything that can send, spend or change something waits for your yes.',
-    },
-    {
-      icon: Clock,
-      title: 'Keeps working while you’re away',
-      text: 'Long tasks and schedules keep running, and Mute tells you when something is ready.',
-    },
-  ];
+/**
+ * The four things Mute is for, in the order the app itself uses them. They are the same four on
+ * every screen of first run: the welcome names them once, and the rest of the sequence is each of
+ * them in turn.
+ */
+const surfaces = [
+  { name: 'Chat', line: 'Hand over work' },
+  { name: 'Tasks', line: 'Own workspace' },
+  { name: 'Schedules', line: 'Runs while away' },
+  { name: 'Vault', line: 'Keys and logins' },
+];
+
+/**
+ * Whether the private computer can actually start on this machine.
+ *
+ * The promise above is the right promise, and on a machine without virtualization it is not true
+ * yet. That is a fact about the machine, not about Mute, so it arrives as one quiet line under the
+ * promise rather than as a weaker promise for everybody.
+ */
+function useRuntimeUnavailable(): boolean {
+  const [unavailable, setUnavailable] = useState(false);
+  useEffect(() => {
+    let received = false;
+    const read = (value: { runtime?: { phase?: string } } | undefined) => {
+      received = true;
+      setUnavailable(value?.runtime?.phase === 'error');
+    };
+    const unsubscribe = subscribeDesktopStatus((value) => read(value));
+    void desktopStatus?.()
+      ?.then((value) => {
+        if (!received) read(value);
+      })
+      .catch(() => {});
+    return unsubscribe;
+  }, []);
+  return unavailable;
 }
 
 export function Welcome({
@@ -33,7 +54,13 @@ export function Welcome({
   actionLabel = 'Get started',
   local = desktopRuntimeAvailable() ||
     ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname),
-}: Omit<StepProps, 'ownerId'> & { actionLabel?: string; local?: boolean }) {
+  secondary,
+}: Omit<StepProps, 'ownerId'> & {
+  actionLabel?: string;
+  local?: boolean;
+  /** The second way in, beside the one action: connecting to a server instead of this computer. */
+  secondary?: { label: string; onClick(): void; disabled?: boolean };
+}) {
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
       const surface =
@@ -45,39 +72,64 @@ export function Welcome({
     return () => window.removeEventListener('keydown', press);
   }, [onNext]);
 
+  const runtimeUnavailable = useRuntimeUnavailable();
+
   return (
     <section className="ob-step ob-welcome">
-      <div className="ob-welcome-content">
-        <h1 className="ob-welcome-wordmark" aria-label="Mute">
-          <MuteGlyph size={48} mode="bounce" className="ob-welcome-mark" />
-          <span aria-hidden="true">Mute</span>
-        </h1>
-        <p className="ob-welcome-copy">An assistant that finishes what you hand it.</p>
-        <ul className="ob-welcome-points">
-          {differentiators(local).map(({ icon: Icon, title, text }, index) => (
+      <div className="ob-welcome-stack">
+        <div className="ob-welcome-disc" aria-hidden="true">
+          <img src="/mute/plush.png" alt="" draggable={false} />
+        </div>
+        <p className="ob-welcome-pill">Mute</p>
+        <div className="ob-welcome-panel">
+          <p className="ob-welcome-state">
+            <span className="ob-welcome-dot" aria-hidden="true" />
+            Setting up on this computer
+          </p>
+          <h1 className="ob-welcome-heading">An assistant that finishes what you hand it.</h1>
+          <p className="ob-welcome-copy">
+            Ask in your own words. Mute plans the work, does it, and reports back.
+          </p>
+          <div className="ob-welcome-actions">
+            <Button className="ob-welcome-primary" onClick={onNext}>
+              {actionLabel}
+              <ArrowRight size={16} aria-hidden="true" />
+            </Button>
+            {secondary && (
+              <button
+                type="button"
+                className="ob-welcome-secondary"
+                disabled={secondary.disabled}
+                onClick={secondary.onClick}
+              >
+                {secondary.label}
+              </button>
+            )}
+          </div>
+          {runtimeUnavailable && (
+            <p className="ob-welcome-caveat">
+              On this machine: chat and apps only. Mute cannot start its workspace here.
+            </p>
+          )}
+          {usageShared && (
+            <p className="ob-welcome-usage">
+              Share anonymous usage with the people who build Mute, so they can see where it gets
+              stuck. <DataSharing className="ob-link" usage traces={traces?.enabled} />
+            </p>
+          )}
+        </div>
+        <ul className="ob-welcome-cards" aria-label="What Mute does">
+          {surfaces.map((surface, index) => (
             <li
-              key={title}
-              className="ob-welcome-point"
-              style={{ '--point-delay': `${200 + index * 90}ms` } as CSSProperties}
+              key={surface.name}
+              className="ob-welcome-card"
+              style={{ '--card-delay': `${180 + index * 70}ms` } as CSSProperties}
             >
-              <span className="ob-welcome-point-icon" aria-hidden="true">
-                <Icon size={18} />
-              </span>
-              <span>
-                <strong>{title}</strong>
-                <span>{text}</span>
-              </span>
+              <strong>{surface.name}</strong>
+              <span>{surface.line}</span>
             </li>
           ))}
         </ul>
-        {usageShared && (
-          <p className="ob-welcome-usage">
-            Please keep usage data on so the operator of this copy can see where Mute gets stuck.
-            <br />
-            <DataSharing className="ob-link" usage traces={traces?.enabled} />
-          </p>
-        )}
-        <Button onClick={onNext}>{actionLabel}</Button>
       </div>
     </section>
   );

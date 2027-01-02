@@ -45,6 +45,12 @@ jobs:
           fetch-depth: 0
       - run: node src/frame/scripts/check-routes.mjs
       - run: node scripts/capability-check.mjs
+      # The list of files a packaged engine carries is kept by hand, and it went stale within hours of a
+      # new import: the module was in the repository and absent from the package, so the app failed at
+      # startup with ERR_MODULE_NOT_FOUND and the walk reported a download that never began. This reads
+      # the module graph instead of the list, on every pull request, in a required job.
+      - name: Every module the packaged engine imports is in the package
+        run: node scripts/check-engine-source.mjs
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -61,6 +67,21 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      # The old name's ceiling, on the changes `check` cannot see. `check`'s `fast` job runs it, and
+      # that job is gated on `needs.scope.outputs.code == 'true'`; `scripts/ci-code-scope.mjs` says a
+      # change confined to `docs/` or a Markdown file is not code. So a docs-only rename skipped the
+      # one gate that exists to stop the old name growing, and the increase it left behind failed the
+      # next code pull request instead - weeks later, against whoever made that one. The script needs
+      # git and node and no install, so it runs here first, in the job that already runs on every
+      # pull request and every push to main.
+      - name: The old name's ceiling
+        run: node scripts/old-name-ceiling.mjs
+      # The shape the ceiling cannot see: an escape that renders the whitespace in front of the word.
+      # It sat in `check.yml`'s `fast` job, which is gated on `code == 'true'`, so the change that
+      # adds the escape - usually a Markdown one - skipped the rule that exists to catch it. Its own
+      # list, so widening this rule never moves the ceiling's number.
+      - name: The old name behind an escape
+        run: node scripts/old-name-escaped.mjs
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:

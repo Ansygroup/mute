@@ -326,12 +326,15 @@
             <td><span class="pill half">partial</span></td>
             <td>
               <code
-                >src/shared/task-limits.ts, src/server/sandbox/sandbox-run.sh,
+                >src/shared/task-limits.ts, src/shared/container-per-task.ts,
                 src/runtime/index.ts</code
               >
             </td>
             <td><code>sandbox-limits</code></td>
-            <td>7 tests over real bwrap; the container keeps its own network and mounts</td>
+            <td>
+              7 tests; the per-task container keeps its own network and mounts, and the bwrap
+              supervisor is a fixture nothing calls
+            </td>
           </tr>
           <tr>
             <td class="cap">Container per task</td>
@@ -466,7 +469,7 @@
             </td>
             <td><code>approvals, accounts</code></td>
             <td>
-              87 trust references in approvals.test.ts (33 tests) and 65 tests in accounts.test.ts
+              87 trust references in approvals.test.ts (33 tests) and 66 tests in accounts.test.ts
             </td>
           </tr>
           <tr>
@@ -665,6 +668,21 @@
             <td><code>providers/api-anything.ts, ports/site-reads.ts, runtime/tools.ts</code></td>
             <td><code>site-reads</code></td>
             <td>five sites: 5,172 tokens against 9,125 through the browser, 43% fewer in total</td>
+          </tr>
+          <tr>
+            <td class="cap">One task across several agents</td>
+            <td><span class="pill ok">working</span></td>
+            <td>
+              <code
+                >shared/parts-plan.ts, runtime/parts.ts, shared/parts-events.ts, runtime/index.ts,
+                runtime/tools.ts, web/components/parts-board.tsx</code
+              >
+            </td>
+            <td><code>parts-plan, parts-run, parts-tool, parts-events</code></td>
+            <td>
+              23 tests green; 4,301 ms one after another against 2,201 ms with three parts at once,
+              700 ms of coordination, 1.95x
+            </td>
           </tr>
           <!-- catalog:end -->
         </tbody>

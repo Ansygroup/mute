@@ -5,11 +5,13 @@ import {
   hasUnreadHistory,
   latestChatReadCursor,
   mergeChatReadCursor,
+  railUnread,
   readChatReadCursor,
   reconcileUnreadChat,
   unreadChatMessageIds,
   writeChatReadCursor,
   type ChatReadCursor,
+  type UnreadRail,
 } from '../lib/chat-unread';
 
 export function useChatUnread(ownerId: string, state: AppState | null) {
@@ -37,6 +39,7 @@ export function useChatUnread(ownerId: string, state: AppState | null) {
     messages: AppState['messages'];
     cursor: ChatReadCursor;
     count: number;
+    more: boolean;
     pending: boolean;
   } | null>(null);
   const persist = useCallback(async () => {
@@ -92,16 +95,19 @@ export function useChatUnread(ownerId: string, state: AppState | null) {
   const cursor = read?.scope === scope ? read.cursor : null;
   const messages = state?.messages;
   const earlier = state?.hasEarlierMessages === true;
-  const count = cursor && messages ? Math.min(unreadChatMessageIds(messages, cursor).size, 100) : 0;
+  const live = cursor && messages ? railUnread(unreadChatMessageIds(messages, cursor).size) : null;
+  // History is only worth walking while the badge is under its cap: at the cap the number is a
+  // floor the rail already says out loud, so counting further would cost requests to refine a
+  // figure the owner is not reading.
   const missing =
-    !!cursor && !!messages && count < 100 && hasUnreadHistory(messages, earlier, cursor);
+    !!cursor && !!messages && !live?.more && hasUnreadHistory(messages, earlier, cursor);
   useEffect(() => {
     if (!scope || !cursor || !messages || !missing) return;
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]);
-    const update = (count: number, pending: boolean) => {
+    const update = (rail: UnreadRail, pending: boolean) => {
       if (!controller.signal.aborted && current.current === scope)
-        setHistory({ scope, cursor, messages, count, pending });
+        setHistory({ scope, cursor, messages, count: rail.count, more: rail.more, pending });
     };
     void reconcileUnreadChat(
       messages,
@@ -116,9 +122,9 @@ export function useChatUnread(ownerId: string, state: AppState | null) {
         return api<MessageHistoryPage>(`/api/messages?${query}`, { signal });
       },
       signal,
-      (count) => update(count, count < 100),
+      (rail) => update(rail, !rail.more),
     )
-      .then((count) => update(count, false))
+      .then((rail) => update(rail, false))
       .catch(() => {});
     return () => controller.abort();
   }, [scope, cursor, messages, earlier, missing, attempt]);
@@ -142,7 +148,8 @@ export function useChatUnread(ownerId: string, state: AppState | null) {
   return {
     cursor,
     unavailable: unavailable === scope && !cursor,
-    count: reconciled ? history.count : count,
+    count: reconciled ? history.count : (live?.count ?? 0),
+    more: reconciled ? history.more : (live?.more ?? false),
     pending: (!!scope && unavailable === scope) || (reconciled ? history.pending : missing),
     markRead,
   };

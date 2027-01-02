@@ -3,7 +3,11 @@
  *
  * The free tier refuses a request over a fixed size: measured 2026-12-08, the
  * Pollinations Classic API answers "413 PAYLOAD_TOO_LARGE ... 16,000 Characters max
- * (about 4,000 tokens), counting messages and tools". A connection that points at the
+ * (about 4,000 tokens), counting messages and tools" - that token figure is the vendor's
+ * Latin-prose ratio and is not what Arabic costs: measured 2026-12-30, 16,000 characters of
+ * Arabic prose is about 4,700 tokens on the shipped free-tier tokeniser and about 14,500 on
+ * the weakest tokeniser in the catalog. The ceiling below is characters, which is what was
+ * measured, and stays as it is. A connection that points at the
  * gateway is trimmed by the gateway before it forwards anything. A connection pointing
  * straight at a provider has nothing in front of it, so the same cap has to live in the
  * request path: measured on a clean install, the third turn of a thread reached 16,272

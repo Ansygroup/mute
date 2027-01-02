@@ -304,15 +304,24 @@ export const freeTierChain: readonly FreeProvider[] = [
     model: 'openai',
     // Documented anonymous-tier estimate, unverified.
     requestsPerMinute: 20,
-    // The provider's own 413 of 2026-12-07 said 16,000 characters, and that number was never the
-    // Real ceiling: measured 2026-12-21, 46 seconds apart so the road's own window cannot explain
-    // A refusal, a 27-character message answered 200 and 39, 53, 65, 113, 200 and 4,451 characters
-    // Were each refused with 400 "Invalid model or alias". 27 is the largest message measured to
-    // Answer, so that is what this carries: a size nobody has seen answered is never sent blind.
-    // A turn's prompt is about 4,500 characters, so the road is not offered one. `requestFit`
-    // Skips it here, before any call, rather than sending it and reporting a 400 as a busy
-    // Provider.
-    requestChars: 27,
+    /*
+     * The provider's own 413 of 2026-12-07 said 16,000 characters, and this entry carried 27 for nine
+     * days on the strength of a measurement taken while something else was broken. That measurement,
+     * 2026-12-21, 46 seconds apart so the road's own window cannot explain a refusal, recorded a
+     * 27-character message answered 200 and 39, 53, 65, 113, 200 and 4,451 characters refused - but
+     * every one of those refusals was a 400 "Invalid model or alias", which is the alias breakage
+     * described above, not a length. 27 was the size of the one request that happened to land while
+     * the alias was broken, and "the largest message measured to answer" read that accident as a
+     * ceiling.
+     *
+     * Re-measured 2026-12-31 against the same endpoint, same body, 46 seconds apart: a 27-character
+     * message answered 200, and so did 4,066 and 4,566 characters - a real turn - with real
+     * completions. At 16,066 characters the provider answered 413 naming its own limit: "16,000
+     * characters max (about 4,000 tokens), counting messages and tools". So the number the provider
+     * states in its own refusal is the number this carries, and it is the number that was dismissed
+     * as "never the real ceiling" on 7 December.
+     */
+    requestChars: 16_000,
     // Last resort for a short message, never the road a turn is sized for.
     carriesTurn: false,
     // Keyless anonymous tier, last on purpose, after the local model: its documentation says

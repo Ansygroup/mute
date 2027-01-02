@@ -10,6 +10,7 @@ export const parallelTools = new Set([
   'mute',
   'flights',
   'delegate',
+  'parts',
   'share_file',
   'create_audio',
   'skills',

@@ -1,3 +1,4 @@
+import type { ResolutionOutcome } from '../../shared/approval-resolution.ts';
 import {
   lazy,
   memo,
@@ -16,10 +17,12 @@ import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
+import { unverifiedClaimLine } from '../../shared/unverified-claim';
 import { choiceAnswerText, splitQuestion } from '../../shared/answer-choices';
 import type { Activity, Message } from '../../shared/contracts';
+import type { ModelFailureNotice } from '../../shared/model-notice';
 import { describeModelFailure } from '../../shared/model-quota';
-import { ModelFailureCard } from './model-failure';
+import { ModelFailureCard, ModelSetupPointer } from './model-failure';
 import { LiveLine } from './live-line';
 import { reactionEmoji } from '../../shared/emoji';
 import {
@@ -29,6 +32,7 @@ import {
   presentationSchema,
   presentationText,
 } from '../../shared/presentation';
+import { isContextGap } from '../../shared/context-gap';
 import { Button, Checkbox, Loading, Notice } from './ui';
 import { ActionMenuItem, ActionMenuSurface, actionMenuTabTarget } from './action-menu';
 import { errorMessage, post } from '../lib/api';
@@ -59,6 +63,7 @@ import { AnswerChoices, ChoiceAnswer, type AnswerChoicesProps } from './answer-c
 import { ApprovalCard, ApprovalChoiceCard, ApprovalFields, CodeRequestCard } from './action-card';
 import { MessageLinkTooltip } from './message-link-tooltip';
 import { Tooltip } from './tooltip';
+import { MuteTicks } from '../design/mute-icons';
 import type { ImagePreview } from './attachment-images';
 import { MessagePresentation } from './message-presentation';
 import { CardPickContext, type CardPick } from './presentation-cards';
@@ -370,6 +375,7 @@ export const MessageBubble = memo(function MessageBubble({
   onAnswer,
   answersDisabled,
   onApprove,
+  onResolve,
   onStopTask,
   taskStopped,
   codeRequest,
@@ -377,7 +383,7 @@ export const MessageBubble = memo(function MessageBubble({
   handoffPaused,
   work,
   task,
-  modelConfigured = true,
+  modelFailureNotice = { kind: 'failure' },
   pickQuestion,
   choicesOnCard = false,
   onChoose,
@@ -391,11 +397,14 @@ export const MessageBubble = memo(function MessageBubble({
   work?: MessageWork;
   task?: ReactNode;
   /**
-   * Whether a model was configured when this reply was made. A first run with no model did not
-   * fail at anything: there was nothing to try, and a card saying the reply failed would be the
-   * screen telling the person their own fault back to them.
+   * What this reply may say about the model, decided from what the person can do about it.
+   *
+   * A first run with no model did not fail at anything: there was nothing to try, and a card
+   * saying the reply failed would be the screen telling the person their own fault back to them,
+   * so it is shown the way in instead. A machine setting up its own model is shown neither until
+   * setup finishes, and only a machine with something to answer with has its failure described.
    */
-  modelConfigured?: boolean;
+  modelFailureNotice?: ModelFailureNotice;
   pendingAudio?: ImagePreview;
   connectedAppIds?: ReadonlySet<string>;
   grouped?: boolean;
@@ -406,6 +415,8 @@ export const MessageBubble = memo(function MessageBubble({
   onAnswer?: AnswerChoicesProps['onAnswer'];
   answersDisabled?: boolean;
   onApprove?(approved: boolean, label: string): Promise<boolean | 'unavailable'>;
+  /** What the owner found on an action Mute could not confirm; it records the fact, not a yes. */
+  onResolve?(outcome: ResolutionOutcome): Promise<boolean>;
   onStopTask?(): Promise<void>;
   taskStopped?: boolean;
   codeRequest?: boolean;
@@ -934,13 +945,32 @@ export const MessageBubble = memo(function MessageBubble({
     onReply?.(quote || undefined);
     setQuote('');
   }
-  const modelFailure =
-    modelConfigured &&
-    !run &&
-    message.role === 'assistant' &&
-    message.streamId?.startsWith('model-failure:')
-      ? describeModelFailure(message.text)
+  /*
+   * A reply that carries a model failure, read three ways: described when a model could have
+   * answered, replaced by the way in when nothing could, and silent while Mute is still setting its
+   * own model up. `model-failure:` is the marker the server writes on the message, so this does not
+   * depend on the text being a shape `describeModelFailure` recognises - a keyless turn's own
+   * refusal is a shape that function does not know, and that silence was half of this defect.
+   */
+  const failedReply =
+    !run && message.role === 'assistant' && Boolean(message.streamId?.startsWith('model-failure:'));
+  const described = failedReply ? describeModelFailure(message.text) : undefined;
+  const describesFailure =
+    modelFailureNotice.kind === 'failure' || modelFailureNotice.kind === 'failure-and-setup';
+  const failure = describesFailure ? described : undefined;
+  const setupPointer =
+    (modelFailureNotice.kind === 'setup' || modelFailureNotice.kind === 'failure-and-setup') &&
+    failedReply
+      ? modelFailureNotice
       : undefined;
+  // The boundary marker: a rule across the transcript, not a bubble. It marks a place in the
+  // conversation rather than something Mute said, so it has no bubble, no actions and no role.
+  if (isContextGap(message.streamId))
+    return (
+      <p className="context-gap-marker" role="note">
+        <span dir="auto">{message.text}</span>
+      </p>
+    );
   return (
     <article
       ref={articleElement}
@@ -954,10 +984,24 @@ export const MessageBubble = memo(function MessageBubble({
       <div className="message-content">
         {work && <WorkLabel work={work} />}
         {run && <ScheduleRunTrack run={run} />}
-        {modelFailure && <ModelFailureCard failure={modelFailure} />}
+        {message.delivery && (
+          <p className="message-delivery" data-state={message.delivery.state}>
+            {message.delivery.note}
+          </p>
+        )}
+        {message.unverifiedClaim && (
+          <p className="message-unverified">{unverifiedClaimLine(message.unverifiedClaim)}</p>
+        )}
+        {failure && <ModelFailureCard failure={failure} />}
+        {setupPointer && <ModelSetupPointer title={setupPointer.title} note={setupPointer.note} />}
         <div
           className="message-row"
-          hidden={run?.outcome === 'failed' || Boolean(modelFailure) || !hasBubbleContent}
+          hidden={
+            run?.outcome === 'failed' ||
+            Boolean(failure) ||
+            Boolean(setupPointer) ||
+            !hasBubbleContent
+          }
         >
           <div className={`message-bubble${!streaming && shownReaction ? ' has-reaction' : ''}`}>
             <div
@@ -1032,6 +1076,7 @@ export const MessageBubble = memo(function MessageBubble({
                   approval={message.approval!}
                   disabled={answersDisabled}
                   onAnswer={onApprove}
+                  onResolve={onResolve}
                   onStopTask={onStopTask}
                   taskStopped={taskStopped}
                 >
@@ -1123,11 +1168,24 @@ export const MessageBubble = memo(function MessageBubble({
                     </button>
                   </Tooltip>
                 )}
-                <Tooltip content={formatFullDateTime(message.createdAt, dateFormat)}>
-                  <time className="message-time" dateTime={message.createdAt}>
-                    {formatTime(message.createdAt, dateFormat)}
-                  </time>
-                </Tooltip>
+                {/* His meta row: the name and the time under the bubble, name at the
+                    outer edge. No ticks - the app records no delivery or read state for
+                    a message, so the row says only what is known. */}
+                <span className="message-meta">
+                  {message.role === 'assistant' && <span className="message-name">Mute</span>}
+                  <Tooltip content={formatFullDateTime(message.createdAt, dateFormat)}>
+                    <time className="message-time" dateTime={message.createdAt}>
+                      {formatTime(message.createdAt, dateFormat)}
+                    </time>
+                  </Tooltip>
+                  {/* His mark on the person's own message: time, the blue double tick,
+                      then "You". The app records no delivery state, so the tick is his
+                      mark and not a claim about delivery: it is decoration until there
+                      is a delivery record behind it, and it must not be trusted as one
+                      before then. */}
+                  {message.role === 'user' && <MuteTicks size={13} />}
+                  {message.role === 'user' && <span className="message-name">You</span>}
+                </span>
                 <div className="message-actions" role="group" aria-label="Message actions">
                   {onReply && (
                     <Tooltip content="Reply">
@@ -1238,7 +1296,12 @@ export const MessageBubble = memo(function MessageBubble({
             </CardPickContext.Provider>
           )}
         {message.role === 'assistant' && !streaming && message.approval?.fields && (
-          <ApprovalCard approval={message.approval} disabled={answersDisabled} onAnswer={onApprove}>
+          <ApprovalCard
+            approval={message.approval}
+            disabled={answersDisabled}
+            onAnswer={onApprove}
+            onResolve={onResolve}
+          >
             <ApprovalFields
               fields={message.approval.fields}
               body={message.approval.body}

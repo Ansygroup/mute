@@ -22,10 +22,21 @@ import {
   utilityProcess,
 } from 'electron';
 import { createEngineLog } from './engine-log.mjs';
-import { pastWelcome, shouldOpenChatWindow, welcomeTransferStep } from './startup-gate.mjs';
+import { isSetupDocumentUrl, setupFiles, setupPrefix } from './setup-server.mjs';
+import { setupDocumentUrl, startSetupServer } from './setup-server-main.mjs';
+import { writeEngineOrigin } from './engine-origin.mjs';
+import { loadSetupWithRetry, setupLoadAttempts } from './setup-load.mjs';
+import {
+  pastWelcome,
+  shouldOpenChatWindow,
+  waitForFirstScreen,
+  welcomeTransferStep,
+} from './startup-gate.mjs';
 import { spawn } from 'node:child_process';
+import { gapShapeSentence, watchEventLoop } from './event-loop-watch.mjs';
+import { runPrepareImage } from './prepare-runner.mjs';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import {
   access,
   appendFile,
@@ -92,6 +103,9 @@ import {
   startRuntimeWakeMonitor,
   startupErrorDetails,
 } from './lifecycle.mjs';
+import { createMainProfile, profileFileName } from './main-profile.mjs';
+import { createMaskedText } from './masked-text.mjs';
+import { createStatusUi } from './status-ui.mjs';
 import { createMacEncryption } from './mac-encryption.mjs';
 import {
   createDesktopUpdater,
@@ -108,7 +122,14 @@ import {
 } from './flatpak-update.mjs';
 import { clearInstalledWindowsUpdates, startWindowsInstall } from './windows-update.mjs';
 import { appOpenPath } from './app-links.mjs';
-import { renderFailureMessage, renderVerdict } from './render-deadline.mjs';
+import {
+  RENDER_TICK_MS,
+  rearmAfterBlock,
+  renderFailureMessage,
+  renderVerdict,
+  startupRecordLine,
+  tickCanJudge,
+} from './render-deadline.mjs';
 import { trustSystemCertificates } from './system-certificates.mjs';
 import {
   launchedInBackground,
@@ -119,6 +140,7 @@ import {
 } from './login-item.mjs';
 import { createStartupFeedbackClient } from './feedback-client.mjs';
 import { createSystemAwake } from './system-awake.mjs';
+import { STARTUP_LOG_CAP_BYTES, rotatedStartupLog } from './startup-log.mjs';
 
 trustSystemCertificates();
 
@@ -290,6 +312,19 @@ function deferAppOpening() {
 }
 let setupWindow;
 let setupWindowLoaded;
+/*
+ * The child that serves the setup document, once it has bound a port. It is the only thing that
+ * answers the document: `mute-setup://` forwards to it rather than serving files itself, because two
+ * servers over one allowlist is how the two drift apart.
+ */
+let setupServer;
+/*
+ * Which call to `showSettings` owns the setup document right now. Every open and every section
+ * change starts a new one and reassigns `setupWindowLoaded`; the older load is aborted by the newer
+ * navigation, and this token is how it knows to stop rather than reloading the address the person
+ * left - or, worse, destroying the window the newer call is filling.
+ */
+let setupLoadGeneration = 0;
 let engineWindow;
 let engineFocusRequested = false;
 let resumeWindow;
@@ -305,6 +340,59 @@ let welcomeTransferError;
 let engineReady = false;
 // The app's own record that the background service answered: what the render deadline follows.
 let engineListening = false;
+/*
+ * The app's own record that the chat window has presented, which is what the private computer waits
+ * for. Preparing that computer on a fresh profile gunzips a 3 GB guest archive and hands it to
+ * `wsl --import`, and issue 1608 is the run where that work began before the chat window could
+ * present and starved the loop the window needed: the setup window was up, asked for warmup, and the
+ * chat window behind it was called late. It resolves on the chat window presenting, on that window
+ * failing, or after the bound below, so a machine whose window never presents still gets a computer.
+ */
+let firstChatWindowPresented;
+const chatWindowPresented = new Promise((resolve) => {
+  firstChatWindowPresented = resolve;
+});
+// The person asking for the app: pressing Get started. On a fresh profile this is the only first
+// screen that can happen before the chat window, because the window itself waits for the handoff
+// that the press begins.
+let firstAskForApp;
+const askedForApp = new Promise((resolve) => {
+  firstAskForApp = resolve;
+});
+const PRESENT_BEFORE_COMPUTER_MS = 120_000;
+let presentedForComputer;
+function afterFirstScreen() {
+  if (presentedForComputer) return presentedForComputer;
+  presentedForComputer = new Promise((resolve) => {
+    let settled = false;
+    const done = (reason) => {
+      if (settled) return;
+      settled = true;
+      /*
+       * A first-run log has to say which path it took: the computer starting behind an open window is
+       * the design, and the computer starting with no window at all is the fallback. Without this line
+       * the two are the same log, and the next person reading a first-run failure cannot tell them
+       * apart. The normal path writes nothing, because it is the normal path.
+       */
+      if (reason !== 'opened')
+        void writeDiagnostic(
+          reason === 'asked'
+            ? 'Preparing the local runtime because the person asked for the app, before any chat window presented.'
+            : reason === 'timeout'
+              ? `Preparing the local runtime without a window: ${PRESENT_BEFORE_COMPUTER_MS / 1000}s passed after the background service answered and no chat window presented.`
+              : 'Preparing the local runtime after the chat window failed to present.',
+          { event: 'computer_first_screen', reason },
+        ).catch(() => {});
+      resolve(reason);
+    };
+    void waitForFirstScreen({
+      chatWindowPresented,
+      askedForApp,
+      timeoutMs: PRESENT_BEFORE_COMPUTER_MS,
+    }).then(done);
+  });
+  return presentedForComputer;
+}
 let computerState;
 let enginePreferencesReady = false;
 let preparing;
@@ -378,6 +466,53 @@ let status = {
     needsRuntimeArchive: false,
   },
 };
+
+// The loop is watched from here, where the app's own phase is available to name in the record. A gap
+// means the window did not repaint and clicks did not land while it lasted, which looks like a hang to
+// the person in front of it and looks like nothing in the log. The line names the length and the phase
+// the gap started in, because the phase is what says which call was running. Shutdown diagnostics go
+// to startup.log, not stderr, so an empty stderr is not silence - two attributions went wrong on that
+// reading in one night.
+/*
+ * One second, not five.
+ *
+ * The threshold used to sit above the complaint it was built for: a 3.0 s freeze at 100% garbage
+ * collection in a fresh launch produced no line at all, so "no block lines" could be true while the
+ * window was frozen. A freeze a person can feel is a line.
+ */
+watchEventLoop({
+  gapMs: 1_000,
+  onGap: ({ lateMs, monoMs, shape, from, to, phase, stage, runtime }) => {
+    void writeDiagnostic(
+      /*
+       * What was measured, and only that. This clause used to read "was blocked for 9.5s, so the
+       * window could not repaint", which is a verdict the timer cannot reach: on a clock step the
+       * same line then said "the app was not blocked" and contradicted itself in one sentence.
+       * The timer arriving late is the fact; `shape` and the profile say what it means.
+       */
+      `The main process's timer arrived ${(lateMs / 1000).toFixed(1)}s late. ` +
+        `phase=${phase} stage=${stage} runtime=${runtime}. ` +
+        // The window, so a profile can say afterwards whether the thread was busy or idle through it.
+        `from=${from} to=${to}. ` +
+        /*
+         * Both clocks, and what their difference settles. The wall alone cannot say whether the timer
+         * arrived late because the thread was busy, because the process was not scheduled, or because
+         * the wall clock stepped; the monotonic clock does not follow a step, so the pair rules the
+         * third one in or out, and the profile decides between the other two.
+         */
+        `wall=${Math.round(lateMs)}ms mono=${Math.round(monoMs)}ms shape=${shape}. ` +
+        gapShapeSentence({ shape, lateMs, monoMs }),
+      { event: 'event_loop_gap', ms: lateMs, monoMs: Math.round(monoMs), shape, from, to },
+    ).catch(() => {});
+  },
+  describe: () => ({
+    phase: status?.phase ?? 'unknown',
+    stage: status?.stage ?? 'unknown',
+    // Which step of the private computer was running, because that is the work that blocks on a
+    // fresh profile and a duration alone named nothing: issue 1608 asked for the operation.
+    runtime: status?.runtime?.phase ?? 'unknown',
+  }),
+});
 const { environmentSecrets } = await import(
   pathToFileURL(join(engineRoot, 'src/shared/environment-secrets.mjs')).href
 );
@@ -387,6 +522,17 @@ const { createLiteralMasker } = await import(
 const { startupStatusFacts, startupEventFacts, startupErrorFacts } = await import(
   pathToFileURL(join(engineRoot, 'src/shared/startup-feedback-facts.mjs')).href
 );
+/*
+ * The values that must never reach a log: the environment's secrets now, and five more added as they
+ * become known - the engine's auth token, the database password, the database URL, `MUTE_VAULT_KEY`
+ * and the traces token.
+ *
+ * `bounded` rebuilds its masker when the number of literals changes, so it picks each of those up on
+ * the line after it is added. That relies on this set only ever growing: a same-size swap - one
+ * secret removed as another is added, or a `clear()` - would keep the old masker and leave the new
+ * value unmasked, silently. If a removal is ever needed here, the masker has to be told some other
+ * way than by counting.
+ */
 const knownSecrets = new Set(environmentSecrets(process.env));
 const startupFeedback = createStartupFeedbackClient({
   fork: (...args) => utilityProcess.fork(...args),
@@ -422,6 +568,12 @@ let chatReadCursors = createChatReadCursorStore(join(profileRoot, 'chat-read-cur
 });
 
 const lifecycle = createDesktopLifecycle({
+  /*
+   * The lifecycle owns the ready path's two calls; the log line is written here, synchronously, for
+   * the same reason the rest of the ready-path marks are: the loop is what blocks, and a queued
+   * writer lands after the block or never.
+   */
+  onStep: (line) => writeDiagnosticSync(`Ready path step. ${line}`),
   openDatabase: async ({ signal }) => {
     await mkdir(profileRoot, { recursive: true, mode: 0o700 });
     const started = Date.now();
@@ -473,13 +625,51 @@ const lifecycle = createDesktopLifecycle({
       const prepared = await prepareRuntime({
         dataRoot: profileRoot,
         resourcesPath: engineRoot,
+        /*
+         * The 3 GB gunzip runs in a child process, forked from here rather than from the engine.
+         *
+         * `utilityProcess` exists only in the main process, and the thread that has to be freed is
+         * main's - it was 22,752 ms of file opens inside a 23.0 s gap where the window could not
+         * repaint. Forking from the engine would move the work into the process that answers
+         * `/api/desktop/status`, and its silence is what turned a poll into a 177-second false
+         * failure. The work leaves the thread that draws, and it does not land on the one that
+         * answers.
+         */
+        prepareImageFile: (job) =>
+          runPrepareImage({
+            job,
+            fork: (args) => {
+              const child = utilityProcess.fork(
+                join(desktopRoot, 'main', 'prepare-image.mjs'),
+                [],
+                {
+                  serviceName: 'Mute image preparation',
+                },
+              );
+              child.postMessage(args);
+              return child;
+            },
+          }),
         preserveRuntimeCache: testInstall,
         computerDirectory: await settings.computerDirectory(),
         resolveDownloadUrl: updateSource?.runtimeDownloadUrl,
         fetch: chromiumFetch,
         signal,
         onStatus: (value) => {
-          step = typeof value === 'string' ? value : value?.message;
+          const message = typeof value === 'string' ? value : value?.message;
+          /*
+           * Where a first run spends its minutes was not in the log at all: the runtime wrote a start
+           * line and an end line and nothing between them, so a 108-second preparation could only be
+           * guessed at. One line per change of the app's own sentence, with the elapsed milliseconds,
+           * makes the split readable and cannot be wrong about what it names.
+           */
+          if (typeof message === 'string' && message && message !== step) {
+            step = message;
+            void writeDiagnostic(
+              `Local runtime step. ${diagnosticFields({ ms: Date.now() - started, message })}`,
+              { event: 'runtime_step', durationMs: Date.now() - started },
+            ).catch(() => {});
+          }
           onStatus(value);
         },
         database,
@@ -676,20 +866,64 @@ function updateReadinessNotice() {
   });
 }
 
+/*
+ * Masked, then bounded.
+ *
+ * The two roots are fixed before this runs; the secrets are not. The engine's token, the database
+ * password and URL, the vault key and the traces token are added to `knownSecrets` later, so the
+ * masker is kept but rebuilt whenever that set grows - see `bounded` below. Building it on every call
+ * is what cost 2,672 ms on a blocked main thread, in the diagnostic that was trying to report the
+ * freeze it was inside; freezing it at the first call is what would leave those five values unmasked
+ * for the rest of the launch.
+ */
+let maskedText = null;
+const maskedTextSources = () => [
+  [profileRoot, '<profile>'],
+  [profileRoot.replaceAll('\\', '/'), '<profile>'],
+  [engineRoot, '<engine>'],
+  [engineRoot.replaceAll('\\', '/'), '<engine>'],
+  ...[...knownSecrets].filter(Boolean).map((secret) => [secret, '[redacted]']),
+  ['[redacted]', '[redacted]'],
+  ['<profile>', '<profile>'],
+  ['<engine>', '<engine>'],
+];
+
 function bounded(value, limit = 2000) {
-  let message = String(value || 'The operation could not be completed.');
-  const mask = createLiteralMasker([
-    [profileRoot, '<profile>'],
-    [profileRoot.replaceAll('\\', '/'), '<profile>'],
-    [engineRoot, '<engine>'],
-    [engineRoot.replaceAll('\\', '/'), '<engine>'],
-    ...[...knownSecrets].filter(Boolean).map((secret) => [secret, '[redacted]']),
-    ['[redacted]', '[redacted]'],
-    ['<profile>', '<profile>'],
-    ['<engine>', '<engine>'],
-  ]);
-  message = mask(message);
-  return message.replace(/\bsk-[A-Za-z0-9_-]+/g, '[redacted]').slice(0, limit);
+  // Built on the first call rather than at module evaluation, so a harness that loads this file
+  // without its imports still evaluates it. The masker rebuilds itself when the set of secrets grows
+  // - `knownSecrets` gains the engine's token, the database password and URL, the vault key and the
+  // traces token after startup - so a secret known later is masked on the next line, not never.
+  maskedText ??= createMaskedText({
+    literals: maskedTextSources,
+    createMasker: createLiteralMasker,
+  });
+  return maskedText.bounded(value, limit);
+}
+
+let lastTooltip = null;
+let statusUi = null;
+
+function flushStatusUi() {
+  if (tray) {
+    const tooltip = `Mute — ${status.phase === 'ready' ? 'Running' : status.message}`;
+    if (tooltip !== lastTooltip) {
+      lastTooltip = tooltip;
+      tray.setToolTip(tooltip);
+    }
+  }
+  refreshTray();
+  showDownloadProgress();
+  updateReadinessNotice();
+}
+
+function requestStatusUi() {
+  // Created on the first status update, not at module evaluation, for the same reason as `bounded`.
+  statusUi ??= createStatusUi({
+    flush: flushStatusUi,
+    onError: (error) =>
+      void writeDiagnostic(`The status refresh failed: ${error.message}`).catch(() => {}),
+  });
+  statusUi.request();
 }
 
 function update(value) {
@@ -708,10 +942,17 @@ function update(value) {
     delete status.details;
   for (const window of [setupWindow, engineWindow])
     if (window && !window.isDestroyed()) window.webContents.send('mute:status', status);
-  if (tray) tray.setToolTip(`Mute — ${status.phase === 'ready' ? 'Running' : status.message}`);
-  refreshTray();
-  showDownloadProgress();
-  updateReadinessNotice();
+  /*
+   * The native UI is refreshed once per turn of the loop, not once per status update.
+   *
+   * A runtime step reports progress many times in a burst, and every one of those updates set the
+   * tray tooltip and asked every window whether it is focused and snapped: the profile of a frozen
+   * first launch shows 2,173 ms in `setToolTip` and 2,237 ms in `isSnapped`, both reached from here,
+   * both inside one block. Coalescing changes nothing a person can see - the tooltip and the notice
+   * show the newest state a tick later - and the tooltip is skipped outright when its text has not
+   * changed.
+   */
+  requestStatusUi();
   captureLocalSetup();
 }
 
@@ -739,7 +980,17 @@ async function readDesktopSettings() {
   return {
     ...(remoteConnection ? { onboardingPreferenceStep: 'complete' } : await settings.get()),
     ...publicPreferences(),
+    // A usage row asks permission to send something. When this build has no destination there is
+    // nothing to send, so the window is not told to show it: a permission with nothing behind it
+    // reads as a claim that data is going somewhere.
+    usageDestination: await usageDestinationAvailable(),
   };
+}
+
+async function usageDestinationAvailable() {
+  if (!posthogConfig.configured) return false;
+  const analytics = await analyticsConfiguration().catch(() => null);
+  return Boolean(analytics?.enabled && analytics.distinctId);
 }
 
 function windowsTitleBar(dark) {
@@ -1006,9 +1257,11 @@ function writeDiagnostic(value, details) {
     const directory = join(profileRoot, 'logs');
     const path = join(directory, 'startup.log');
     await mkdir(directory, { recursive: true, mode: 0o700 });
-    if ((await stat(path).catch(() => undefined))?.size > 64 * 1024) {
-      const newest = (await readFile(path)).subarray(-32 * 1024);
-      await writeFile(path, newest.subarray(newest.indexOf(10) + 1), { mode: 0o600 });
+    // Bounded, and bounded without losing the prologue: the first lines of this file are the start
+    // record and the runtime preparation, which is what a cold-start number is made of, and keeping
+    // only the newest half threw them away on exactly the long runs a benchmark reads.
+    if ((await stat(path).catch(() => undefined))?.size > STARTUP_LOG_CAP_BYTES) {
+      await writeFile(path, rotatedStartupLog(await readFile(path, 'utf8')), { mode: 0o600 });
     }
     const home = homedir() || '<home>';
     const line = bounded(value, 256 * 1024)
@@ -1020,6 +1273,32 @@ function writeDiagnostic(value, details) {
   });
   diagnosticWrites = written.catch(() => {});
   return written;
+}
+
+/*
+ * A diagnostic that is on disk before the work it names starts.
+ *
+ * `writeDiagnostic` chains on a promise, so a line queued immediately before a blocked event loop is
+ * written after the block - or never, because the loop never turns. The ready path is exactly where
+ * those lines are needed: the block the app already reports names its length and the phase it began
+ * in, and the phase was `ready` for all 99.2 seconds of it. These lines are written synchronously,
+ * so a call that never returns leaves its begin line and no end line, which names it as precisely as
+ * a pair does.
+ */
+function writeDiagnosticSync(value) {
+  try {
+    const directory = join(profileRoot, 'logs');
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    const home = homedir() || '<home>';
+    const line = bounded(value, 4096)
+      .replaceAll(home, '<home>')
+      .replaceAll(home.replaceAll('\\', '/'), '<home>')
+      .replace(/https?:\/\/\S+/g, '<url>')
+      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '<address>');
+    appendFileSync(join(directory, 'startup.log'), `${line}\n`, { mode: 0o600 });
+  } catch {
+    // A diagnostic that cannot be written must never change what the app does.
+  }
 }
 
 function diagnosticFields(details) {
@@ -1077,7 +1356,12 @@ async function recordStart() {
 }
 
 function isSetupURL(url) {
-  return setupResource(url) === 'index.html';
+  /*
+   * Both addresses the document can have: the scheme, which stays for one release, and the loopback
+   * address this launch's child is serving. Recognising only the scheme meant the window loaded and
+   * then could ask the app nothing - every gated handler answered "This action is unavailable."
+   */
+  return setupResource(url) === 'index.html' || isSetupDocumentUrl(url, setupServer);
 }
 
 function isSetup(event) {
@@ -1236,19 +1520,55 @@ function protectWindow(window, origin) {
   window.webContents.on('will-attach-webview', (event) => event.preventDefault());
 }
 
+/*
+ * When each window last asked the main process for anything. Evidence that the page is alive, and
+ * per window because the two windows ask different things: the setup page fetches its document and
+ * calls `mute:status`, and the chat window loads the engine's own origin and polls `mute:status`.
+ * One app-wide clock meant the chat window's evidence never moved - run 53258707546 was called
+ * "stopped being served" 135 seconds after it opened because the last setup request was 169 seconds
+ * before, and the page had been asking its own questions the whole time.
+ */
+const lastServedAt = new WeakMap();
+
+function noteServed(event) {
+  const sender = event?.sender;
+  if (sender) lastServedAt.set(sender, Date.now());
+}
+
 function waitForRenderer(window, present, failed) {
   // The deadline follows the app's own startup record rather than the clock on the wall: see
   // render-deadline.mjs for the run that made a flat 30 seconds take the first screen away from a
   // machine that was slow rather than broken.
-  const openedAt = Date.now();
+  let openedAt = Date.now();
   let listeningAt;
+  let dueAt = openedAt + RENDER_TICK_MS;
   const timer = setInterval(() => {
-    if (engineListening && listeningAt === undefined) listeningAt = Date.now();
+    const now = Date.now();
+    if (!tickCanJudge({ now, dueAt })) {
+      /*
+       * The loop was blocked, so this tick cannot tell a window that was slow from one nobody could
+       * have seen present: the callback that records a present was queued behind the same block. So
+       * it re-arms from here rather than failing on a measurement taken while it was not running.
+       */
+      const blockedMs = now - dueAt;
+      ({ openedAt, listeningAt } = rearmAfterBlock({ openedAt, listeningAt, blockedMs }));
+      dueAt = now + RENDER_TICK_MS;
+      void writeDiagnostic(
+        `The window deadline moved by ${(blockedMs / 1000).toFixed(1)}s because the main process was blocked for it.`,
+        { event: 'render_deadline_rearmed', ms: blockedMs },
+      ).catch(() => {});
+      return;
+    }
+    dueAt = now + RENDER_TICK_MS;
+    if (engineListening && listeningAt === undefined) listeningAt = now;
     const verdict = renderVerdict({
       listened: engineListening,
       listeningAt,
       openedAt,
-      now: Date.now(),
+      now,
+      // The last time this window asked the app for anything. Undefined means it never has, which is
+      // a different fault from one that stopped being served, and the failure sentence says which.
+      servedAt: lastServedAt.get(window.webContents),
     });
     if (verdict.verdict !== 'fail') return;
     clearInterval(timer);
@@ -1375,19 +1695,41 @@ function showSettings(section = 'general', loading = false) {
       startupFeedbackOpen = false;
     }
   });
+  const setupSearch = `?${new URLSearchParams({
+    firstSetup: String(!onboardingCompleted && !welcomePassed),
+    ...(section === 'server' ? { server: 'true' } : {}),
+    ...(section === 'onboarding'
+      ? { onboarding: 'true', remote: String(Boolean(remoteConnection || status.remote)) }
+      : {}),
+    ...(status.unlockingKeys ? { unlocking: process.platform } : {}),
+  })}`;
+  /*
+   * The child's address when there is one, and the scheme when there is not. The fallback is not a
+   * second server: with no child the protocol handler answers 404, so a window opened in that state
+   * fails to load and says so, rather than quietly being served by the thread this change exists to
+   * take out of the path.
+   */
+  const setupAddress = setupServer
+    ? setupDocumentUrl({ ...setupServer, search: setupSearch })
+    : `${setupURL}${setupSearch}`;
+  /*
+   * A load that fails because this thread was inside a native call is not a window that cannot open:
+   * it is a window nobody was serving for a moment. `failed` destroys the window and tells the person
+   * to quit and open Mute again, so it is reached only after every attempt has been spent.
+   */
+  const generation = (setupLoadGeneration += 1);
   setupWindowLoaded = Promise.all([
-    window
-      .loadURL(
-        `${setupURL}?${new URLSearchParams({
-          firstSetup: String(!onboardingCompleted && !welcomePassed),
-          ...(section === 'server' ? { server: 'true' } : {}),
-          ...(section === 'onboarding'
-            ? { onboarding: 'true', remote: String(Boolean(remoteConnection || status.remote)) }
-            : {}),
-          ...(status.unlockingKeys ? { unlocking: process.platform } : {}),
-        })}`,
-      )
-      .catch(failed),
+    loadSetupWithRetry({
+      load: () => window.loadURL(setupAddress),
+      failed,
+      isCurrent: () => generation === setupLoadGeneration,
+      note: ({ attempt, delayMs, code }) => {
+        void writeDiagnostic(
+          `The setup document did not load (${code ?? 'no code'}), so it is asked for again in ${delayMs}ms: attempt ${attempt} of ${setupLoadAttempts()}.`,
+          { event: 'setup_load_retry', attempt, ms: delayMs, code: code ?? null },
+        ).catch(() => {});
+      },
+    }),
     ready,
   ]);
   return setupWindowLoaded;
@@ -1508,10 +1850,11 @@ async function showEngine({ focus = true } = {}) {
   });
   const failed = (cause, detail) => {
     if (quitting || window.isDestroyed() || !pendingRenderers.has(window)) return;
+    firstChatWindowPresented('failed');
     // The person sees a recovery screen, so the reason has to survive somewhere a run can read:
     // the startup log is what tells "still opening" from "could not open" after the fact.
     const reason = cause instanceof Error ? cause.message : 'the window closed before it presented';
-    void writeDiagnostic(`Chat window did not open: ${reason}.`, {
+    void writeDiagnostic(startupRecordLine(reason), {
       event: 'chat_window_failed',
       listened: detail?.listened === true,
     }).catch(() => {});
@@ -1533,6 +1876,7 @@ async function showEngine({ focus = true } = {}) {
     window,
     () => {
       if (quitting || window.isDestroyed()) return;
+      firstChatWindowPresented('opened');
       void writeDiagnostic('Chat window opened.', { event: 'chat_window_opened' }).catch(() => {});
       const startup = setupWindow;
       if (startup && !startup.isDestroyed()) {
@@ -1991,12 +2335,31 @@ function captureLocalSetup() {
 
 async function engineRequest(path, options = {}) {
   if (!engineBound) throw new Error('Mute is not ready.');
-  return fetch(`${engineOrigin}${path}`, {
-    ...options,
-    headers: { ...options.headers, ...authenticationHeaders() },
-    redirect: 'error',
-    signal: options.signal ?? AbortSignal.timeout(5000),
-  });
+  /*
+   * An aborted engine request used to leave nothing behind: every caller catches it and most of them
+   * swallow it, so a request that timed out while the engine was busy preparing the first-run runtime
+   * was invisible. The profile of a frozen launch puts 7,658 ms of self time inside undici's teardown
+   * of one aborted fetch, and no log line said which request it was. This names it: the method, the
+   * path and how long it waited. It is written before the error is rethrown, so the caller's own
+   * handling is unchanged.
+   */
+  const started = Date.now();
+  try {
+    return await fetch(`${engineOrigin}${path}`, {
+      ...options,
+      headers: { ...options.headers, ...authenticationHeaders() },
+      redirect: 'error',
+      signal: options.signal ?? AbortSignal.timeout(5000),
+    });
+  } catch (error) {
+    if (error?.name === 'AbortError' || error?.name === 'TimeoutError')
+      void writeDiagnostic(
+        `An engine request was aborted after ${Date.now() - started} ms: ` +
+          `${options.method ?? 'GET'} ${path}.`,
+        { event: 'engine_request_aborted', ms: Date.now() - started },
+      ).catch(() => {});
+    throw error;
+  }
 }
 
 function authenticationHeaders() {
@@ -2641,9 +3004,22 @@ async function reconcileLocalSetup(required = false) {
 }
 
 async function finishEnginePreparation() {
+  /*
+   * The ready path, timed from here. Every call below is marked before and after, and the marks are
+   * written synchronously: the block this is measuring began with `phase=ready stage=ready
+   * runtime=ready`, which is set in this function, so one of these is what held the loop for 99.2
+   * seconds on a first run and no line existed to say which.
+   */
+  const readyAt = Date.now();
+  const mark = (step, edge) =>
+    writeDiagnosticSync(`Ready path step. step=${step} edge=${edge} ms=${Date.now() - readyAt}`);
+  mark('preferences', 'begin');
   await appPreferences.sync();
+  mark('preferences', 'end');
   if (quitting || !engine) throw new Error(engineFailure || 'Mute is closing.');
+  mark('reconcileLocalSetup', 'begin');
   await reconcileLocalSetup();
+  mark('reconcileLocalSetup', 'end');
   if (quitting || !engine) throw new Error(engineFailure || 'Mute is closing.');
   engineReady = true;
   sendComputerState();
@@ -2656,18 +3032,40 @@ async function finishEnginePreparation() {
     secondsLeft: undefined,
     engineReady: true,
   });
+  mark('transferWelcome', 'begin');
   if (!welcomeTransferError) await transferWelcome().catch(() => {});
+  mark('transferWelcome', 'end');
   if (welcomeTransferError)
     update({ phase: 'error', error: welcomeTransferError, message: welcomeTransferError });
   // The other half of the gate: the window was held back while the engine started, so the one
   // Place that knows the engine is ready has to open it. Same question, same answer.
   if (pastWelcome({ onboardingCompleted, welcomePassed })) {
-    if (pendingFeedback || foregroundWindow()) showEngine();
-    else if (setupWindow && !setupWindow.isDestroyed()) showEngine({ focus: false });
+    mark('showEngine', 'begin');
+    /*
+     * Not awaited, which is how it was: awaiting here would make the window's first paint part of
+     * the startup chain. The end mark rides the promise instead, so the line is written when the
+     * call settles without changing when anything else runs.
+     */
+    const shown =
+      pendingFeedback || foregroundWindow()
+        ? showEngine()
+        : setupWindow && !setupWindow.isDestroyed()
+          ? showEngine({ focus: false })
+          : undefined;
+    void shown?.then(
+      () => mark('showEngine', 'end'),
+      () => mark('showEngine', 'error'),
+    );
   }
+  mark('synchronizeNotifications', 'begin');
   synchronizeNotifications();
+  mark('synchronizeNotifications', 'end');
+  mark('updateReadinessNotice', 'begin');
   updateReadinessNotice();
+  mark('updateReadinessNotice', 'end');
+  mark('checkWaiting', 'begin');
   void checkWaiting();
+  mark('checkWaiting', 'end');
   return status;
 }
 
@@ -3273,7 +3671,21 @@ async function installUpdate({ relaunch = true } = {}) {
 
 const quitInstallDeadlineMs = Number(process.env.MUTE_QUIT_INSTALL_DEADLINE_MS || 10_000);
 
+/*
+ * Filled in when the profile is running, and called first in `quitApp`.
+ *
+ * The harness ends a failed run with `--quit`, so a profiler that only wrote on a clean exit wrote
+ * nothing in exactly the run it was added for: the first profile run reached the app, started the
+ * profiler, failed the walk, was quit, and left one line and no profile. This is the path that has
+ * to flush, and it is bounded so a quit never waits on an instrument.
+ */
+let flushMainProfile = async () => {};
+
 async function quitApp() {
+  await Promise.race([
+    flushMainProfile().catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, 3_000)),
+  ]);
   if (installUpdateOnQuit && process.platform === 'win32' && updates?.ready) {
     /*
      * Installing an update can stop without ever saying so: the launcher fails to start, or the
@@ -3457,6 +3869,19 @@ async function startEngine({ database, signal }) {
   authToken = randomBytes(32).toString('base64url');
   knownSecrets.add(authToken);
   engineOrigin = `http://127.0.0.1:${port}`;
+  /*
+   * Written down here, before the engine answers, because this is the only moment the address is
+   * known and the only place it is decided. The startup log cannot carry it: `writeDiagnostic`
+   * redacts every URL by design. A check that needs to tell the chat window from the setup document
+   * reads this file rather than guessing from a page's shape.
+   */
+  try {
+    writeEngineOrigin(profileRoot, engineOrigin);
+  } catch (error) {
+    void writeDiagnostic(`The engine address could not be written down: ${String(error)}`, {
+      event: 'engine_origin_unwritten',
+    }).catch(() => {});
+  }
   update({
     phase: 'starting',
     stage: 'storage',
@@ -3723,7 +4148,16 @@ async function prepare(options = {}) {
       needsRuntimeArchive: false,
       needsStorage: false,
     });
-    await lifecycle.start({ retry: options?.retry === true });
+    await lifecycle.start({
+      retry: options?.retry === true,
+      /*
+       * The private computer is prepared behind the first screen, not in front of it. On a fresh
+       * profile that work gunzips a 3 GB guest archive and hands it to `wsl --import`; started before
+       * the chat window can present it competes with the window on the same machine, which is what
+       * issue 1608 recorded. Bounded, so a window that never presents still gets a computer.
+       */
+      afterPresent: afterFirstScreen(),
+    });
     return status;
   })()
     .catch((error) => {
@@ -3751,6 +4185,7 @@ async function prepare(options = {}) {
         details: startupErrorDetails(error),
         needsRuntimeArchive: error.code === 'RUNTIME_ARCHIVE_REQUIRED',
         needsWsl: error.code === 'MUTE_WSL_REQUIRED',
+        needsKvm: error.code === 'MUTE_KVM_UNAVAILABLE',
         needsStorage: error.code === 'MUTE_COMPUTER_STORAGE_FULL',
         needsServerConnection: error.code === 'MUTE_SERVER_TOKEN_UNAVAILABLE',
       });
@@ -3867,22 +4302,93 @@ else {
     .whenReady()
     .then(async () => {
       app.setName(appName);
+      /*
+       * The main thread's own record, when a run asks for it. Three runs blocked this thread for
+       * 5.7 s to 99.2 s with the composer already painted, and the marks around the ready path and
+       * the computer region paired cleanly, so the work is somewhere no call site announces. The
+       * profiler names the function and the milliseconds instead of the next guess.
+       *
+       * Off unless MUTE_MAIN_PROFILE=1: a sample every millisecond for three minutes is real
+       * overhead and shipped behaviour must not carry it.
+       */
+      if (process.env.MUTE_MAIN_PROFILE === '1') {
+        const { Session } = await import('node:inspector');
+        const profileName = profileFileName();
+        const profiler = createMainProfile({
+          session: new Session(),
+          /*
+           * Written synchronously, because this runs on the quit path and the process exits under it:
+           * an async write that never lands leaves no profile and says nothing about it, which is the
+           * exact failure this instrument was added to stop repeating. A throw is caught by the
+           * profiler, which then writes down that the raw file is the part that is missing.
+           */
+          writeProfile: (value) => {
+            mkdirSync(join(profileRoot, 'logs'), { recursive: true, mode: 0o700 });
+            writeFileSync(join(profileRoot, 'logs', profileName), JSON.stringify(value), {
+              mode: 0o600,
+            });
+          },
+          writeSummary: (lines) => {
+            for (const line of lines) writeDiagnosticSync(line);
+          },
+        });
+        flushMainProfile = () => profiler.stop();
+        const started = await profiler.start();
+        writeDiagnosticSync(
+          started
+            ? `Main thread profile started. This launch writes ${profileName}.`
+            : 'Main thread profile did not start; this run has no profile.',
+        );
+        const windowMs = Number(process.env.MUTE_MAIN_PROFILE_MS ?? 180_000);
+        setTimeout(() => void profiler.stop(), windowMs).unref?.();
+      }
       await recordStart().catch(() => {});
+      /*
+       * Started before any window exists, and awaited, because a window with no document is the
+       * failure this whole change is about. The address is written down as well, so a check that has
+       * to tell the chat window from this one reads it instead of guessing from a page's shape.
+       */
+      setupServer = await startSetupServer({
+        fork: ({ root, nonce }) =>
+          utilityProcess.fork(
+            join(dirname(fileURLToPath(import.meta.url)), 'setup-server-child.mjs'),
+            [],
+            {
+              serviceName: 'Mute setup server',
+              stdio: 'ignore',
+              env: { ...baseEnvironment(), MUTE_SETUP_ROOT: root, MUTE_SETUP_NONCE: nonce },
+            },
+          ),
+        root: dirname(setupPath),
+        nonce: randomBytes(16).toString('hex'),
+      }).catch((error) => {
+        void writeDiagnostic(`The setup document has no server: ${String(error)}`, {
+          event: 'setup_server_failed',
+        }).catch(() => {});
+        return undefined;
+      });
       const setupSession = session.fromPartition('nod-settings');
       setupSession.setPermissionCheckHandler(() => false);
       setupSession.setPermissionRequestHandler((_sender, _permission, callback) => callback(false));
+      /*
+       * The scheme stays for one release, so a saved link still opens - but it forwards. The child
+       * is the only server over the allowlist, so there is one place the list and the policy can be
+       * wrong, and the answer a page gets does not depend on which of the two addresses it used.
+       */
       const serveSetup = async (request) => {
+        // A request for the setup document is the setup page asking, so it counts for that window.
+        if (setupWindow && !setupWindow.isDestroyed())
+          lastServedAt.set(setupWindow.webContents, Date.now());
         const file = setupResource(request.url);
-        if (!file || !['GET', 'HEAD'].includes(request.method))
+        if (!file || !['GET', 'HEAD'].includes(request.method) || !setupServer)
           return new Response('Not found', { status: 404 });
-        const response = await net.fetch(pathToFileURL(join(dirname(setupPath), file)).href);
-        const headers = new Headers(response.headers);
-        headers.set(
-          'Content-Security-Policy',
-          "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        const response = await net.fetch(
+          `${setupServer.origin}${setupPrefix(setupServer.nonce)}${file}`,
         );
-        headers.set('X-Content-Type-Options', 'nosniff');
-        return new Response(request.method === 'HEAD' ? null : response.body, { headers });
+        return new Response(request.method === 'HEAD' ? null : response.body, {
+          status: response.status,
+          headers: response.headers,
+        });
       };
       setupSession.protocol.handle('mute-setup', serveSetup);
       setupSession.protocol.handle('nod-setup', serveSetup);
@@ -4169,6 +4675,14 @@ else {
         icon: join(desktopRoot, 'assets/mute-macos.png'),
       });
       ipcMain.handle('mute:renderer-ready', (event) => {
+        /*
+         * The page asking the app for anything is the only evidence the window deadline has that the
+         * app is still working, and it is now the page's own IPC calls rather than a request for the
+         * document: the document is served by a child process, so a busy main thread no longer shows
+         * up there. What it still shows up in is exactly this - the page's question, queued behind
+         * the same block.
+         */
+        noteServed(event);
         const window = isSetup(event)
           ? setupWindow
           : isEngine(event)
@@ -4181,6 +4695,9 @@ else {
       });
       ipcMain.handle('mute:status', (event) => {
         if (!isSetup(event) && !isEngine(event)) throw new Error('This action is unavailable.');
+        // The page polls this, so it is the clock the deadline reads: a thread that cannot answer it
+        // is a thread that is not running, whatever the document's own server is doing.
+        noteServed(event);
         return status;
       });
       ipcMain.handle('mute:updates:status', (event) => {
@@ -4400,6 +4917,9 @@ else {
       ipcMain.handle('mute:prepare', async (event, options) => {
         if (!isSetup(event) && !isEngine(event)) throw new Error('This action is unavailable.');
         if (isEngine(event) && remoteConnection) throw new Error('Local setup is unavailable.');
+        // Get started is the person asking for the app, so the computer starts here rather than
+        // waiting for a chat window that cannot exist until this press has been recorded.
+        firstAskForApp?.('asked');
         if (options?.retry === true && !enginePreferencesReady) welcomeTransferError = undefined;
         if (options?.retry === true) pendingFeedback = false;
         await transferWelcome();
@@ -4408,7 +4928,7 @@ else {
           if (enginePreferencesReady && status.runtime.phase !== 'error') return status;
         }
         if (engineReady && options?.retry === true && status.runtime.phase === 'error') {
-          void lifecycle.warmup({ retry: true }).catch(() => {});
+          void lifecycle.warmup({ retry: true, afterPresent: afterFirstScreen() }).catch(() => {});
           return status;
         }
         if (engineReady || (!options?.retry && enginePreferencesReady && preparing)) return status;
@@ -4419,7 +4939,7 @@ else {
         const saved = await settings.get();
         if (onboardingCompleted || status.remote || quitting || saved.serverUrl) return;
         if (!(await settings.hasSavedKeys())) lifecycle.allowEngine();
-        void lifecycle.warmup().catch(() => {});
+        void lifecycle.warmup({ afterPresent: afterFirstScreen() }).catch(() => {});
       });
       ipcMain.handle('mute:runtime:import', (event) => {
         allowLocalRuntime(event);

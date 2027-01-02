@@ -20,6 +20,36 @@ export function logDroppedFinal(
 }
 
 /**
+ * The writer's half of the dropped-final trail.
+ *
+ * The runtime logs the drop when it happens. Whether that fact survives to the turn is a different
+ * question: the count travels on the run's result, and the result is built on the way out of a run
+ * that has already stopped. This line is written where the turn records the drop, so one job log
+ * carries both halves: the runtime saying a final was dropped, and the writer saying what arrived.
+ * Logged, never acted on; the event is written exactly as before.
+ *
+ * The line reports what the writer saw, which is not always a drop. A turn that carried nothing is
+ * the ordinary case, and saying `drop` there would train a reader to ignore the word on the turn
+ * where it is true, so the no-drop case keeps its trace at info and never uses the word. The drop
+ * case is the warning, because that is the one someone has to act on.
+ */
+export function logDroppedFinalAtWriter(
+  input: { turnId: string; status: string; stoppedChars?: number | undefined },
+  warn: (line: string) => void = (line) => console.warn(line),
+  info: (line: string) => void = (line) => console.info(line),
+): string {
+  const carried = input.stoppedChars ?? 0;
+  if (carried > 0) {
+    const line = `final drop at writer: turn=${input.turnId} status=${input.status} carried=${carried}`;
+    warn(line);
+    return line;
+  }
+  const line = `writer result: turn=${input.turnId} status=${input.status} carried=0`;
+  info(line);
+  return line;
+}
+
+/**
  * The line the turn carries when a stopped turn's answer was dropped.
  *
  * Nothing is delivered: the words were written for a turn that had already stopped, and the owner

@@ -149,8 +149,13 @@ export function createContextOutput(workspace: WorkspaceSession, ownerHeader?: s
       message: Parameters<typeof estimateTokens>[0],
       limit: number,
       signal?: AbortSignal,
+      /**
+       * How this message is counted. The default is the library's chars/4, which under-counts
+       * Arabic; the caller passes the model's own calibrated count where it has one.
+       */
+      estimate: (message: Parameters<typeof estimateTokens>[0]) => number = estimateTokens,
     ) {
-      if (message.role === 'system' || !('content' in message) || estimateTokens(message) <= limit)
+      if (message.role === 'system' || !('content' in message) || estimate(message) <= limit)
         return message;
       const content =
         typeof message.content === 'string'
@@ -174,7 +179,7 @@ export function createContextOutput(workspace: WorkspaceSession, ownerHeader?: s
               content: [...message.content.filter((part) => part.type !== 'text'), ...replacement],
             }
           : { ...message, content: replacement };
-      return estimateTokens(next) < estimateTokens(message) ? next : message;
+      return estimate(next) < estimate(message) ? next : message;
     },
   };
 }

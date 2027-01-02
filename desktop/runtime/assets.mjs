@@ -16,7 +16,7 @@ import {
 } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
-import { Readable, Transform, Writable } from 'node:stream';
+import { PassThrough, Readable, Transform, Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { createGunzip } from 'node:zlib';
@@ -411,7 +411,8 @@ function unpackRuntime(
   const done = (async () => {
     const existing = await verifiedCache(release, signal, cacheRoot);
     if (existing) return existing;
-    const writes = [];
+    /* How many entries have been written, which names each staged file. */
+    let writes = 0;
     const writing = new AbortController();
     const writeSignal = signal ? AbortSignal.any([signal, writing.signal]) : writing.signal;
     try {
@@ -462,34 +463,53 @@ function unpackRuntime(
           );
         },
       });
-      const { Parser } = await import('tar');
-      const parser = new Parser({
-        strict: true,
-        onReadEntry(entry) {
-          const file = expected.get(entry.path);
-          expected.delete(entry.path);
-          if (!file || entry.type !== 'File' || entry.size !== file.bytes) {
-            invalid = true;
-            entry.resume();
-            return;
-          }
-          const target = join(root, file.path);
-          const reused = published.has(file.path);
-          const path = reused ? target : join(temporary, String(writes.length));
-          const hash = createHash('sha256');
-          const write = pipeline(
-            entry,
-            new Transform({
-              transform(chunk, encoding, callback) {
-                hash.update(chunk);
-                callback(null, chunk);
-              },
-            }),
-            reused
-              ? new Writable({ write: (chunk, encoding, callback) => callback() })
-              : createWriteStream(path, { flags: 'wx', mode: 0o600 }),
-            { signal: writeSignal },
-          ).then(async () => {
+      /*
+       * tar 8's Parser is not a stream - it has neither `on` nor `write` - and `pipeline` accepts a
+       * stage that is neither readable nor writable and resolves. The archive used to flow through
+       * that pipeline with nothing parsing it, so every file stayed missing, `expected` stayed full,
+       * and the person was told the download did not complete. `list` is the API that reads a source
+       * on tar 8, and it awaits each entry, so the body is written before the next entry is read.
+       */
+      const { list } = await import('tar');
+      const input = await source(published);
+      /*
+       * The pump owns the source, so a connection that fails after the last byte still rejects:
+       * `list` stops reading when the archive ends, and without something holding the source the
+       * install would report success on a failed download. The pump is awaited after the parse for
+       * exactly that reason; the close `list` performs when it has what it needs is tolerated.
+       */
+      const decompressed = new PassThrough();
+      const pumping = pipeline(input, counted, createGunzip(), bounded, decompressed, { signal });
+      pumping.catch(() => {});
+      try {
+        await list({
+          input: decompressed,
+          strict: true,
+          onReadEntry: async (entry) => {
+            const file = expected.get(entry.path);
+            expected.delete(entry.path);
+            if (!file || entry.type !== 'File' || entry.size !== file.bytes) {
+              invalid = true;
+              // Nothing to read: tar drains a body nobody asked for.
+              return;
+            }
+            const target = join(root, file.path);
+            const reused = published.has(file.path);
+            const path = reused ? target : join(temporary, String(writes));
+            const hash = createHash('sha256');
+            await pipeline(
+              Readable.fromWeb(entry.body),
+              new Transform({
+                transform(chunk, encoding, callback) {
+                  hash.update(chunk);
+                  callback(null, chunk);
+                },
+              }),
+              reused
+                ? new Writable({ write: (chunk, encoding, callback) => callback() })
+                : createWriteStream(path, { flags: 'wx', mode: 0o600 }),
+              { signal: writeSignal },
+            );
             if (hash.digest('hex') !== file.sha256)
               throw new Error(`The runtime file failed its SHA-256 check: ${file.path}.`);
             await chmod(path, file.mode);
@@ -498,15 +518,20 @@ function unpackRuntime(
               published.add(file.path);
             }
             files.get(file.path).resolve();
-          });
-          write.catch(() => {});
-          writes.push(write);
-        },
-      });
-      const input = await source(published);
-      try {
-        await pipeline(input, counted, createGunzip(), bounded, parser, { signal });
-        await Promise.all(writes);
+            writes++;
+          },
+        });
+        /*
+         * The parse ending is not the download ending: `list` stops at the end of the tar, and a
+         * connection that fails after the last byte used to be caught by the pipeline that is no
+         * longer there. Waiting for the source to finish keeps that contract - a late failure is a
+         * failure, not a successful install - while tolerating the close `list` performs when it
+         * has what it needs.
+         */
+        await pumping.catch((error) => {
+          if (error?.code !== 'ERR_STREAM_PREMATURE_CLOSE') throw error;
+        });
+        signal?.throwIfAborted();
       } catch (error) {
         if (signal?.aborted) throw signal.reason;
         if (['ENOSPC', 'EDQUOT'].includes(error.code)) throw error;
@@ -528,7 +553,8 @@ function unpackRuntime(
       return root;
     } catch (error) {
       writing.abort(error);
-      await Promise.allSettled(writes);
+      // Nothing is in flight to settle: every entry's body is awaited inside onReadEntry, and a
+      // failure there has already been thrown out of `list`.
       await finish(error);
       throw installationError(error);
     } finally {
@@ -756,7 +782,12 @@ export async function resumableDownload(
       }
     } catch (error) {
       interrupted = true;
-      Object.assign(error, { url, received });
+      /*
+       * The interruption has to travel on the error. When the transfer itself fails, `downloadAsset`
+       * throws and no handle ever reaches the caller, so the only thing that can tell a resumable
+       * failure from a terminal one is the error - and until this line it did not say.
+       */
+      Object.assign(error, { url, received, interrupted: () => interrupted });
       throw error;
     }
   }
@@ -956,15 +987,18 @@ export function downloadRuntime(release, options) {
       // The manifest's size decides the address, and every failure says which shape was tried: a
       // Run on 2026-12-20 failed the first-run download while both parts were published, and the
       // Log could not say whether the single address or the parts had been asked for.
-      const { stream } = await downloadAsset({ url, bytes: total }, partial, {
+      // The handle, not just the stream: `finish` below has to know whether this failure was an
+      // interruption that resume can use or a terminal one whose partial must go, and `onStatus`
+      // needs `start` to turn progress into seconds left.
+      download = await downloadAsset({ url, bytes: total }, partial, {
         fetch: options.fetch,
         signal: downloadSignal,
         save,
         onData: alive,
         onStatus,
       });
-      stream.once('end', () => clearTimeout(timer));
-      return stream;
+      download.stream.once('end', () => clearTimeout(timer));
+      return download.stream;
     },
     {
       message: setupMessage,
@@ -979,7 +1013,11 @@ export function downloadRuntime(release, options) {
       },
       onBytes: alive,
       finish: async (error) => {
-        if (!error || (download && !download.interrupted())) await rm(partial, { force: true });
+        // A terminal failure removes what it wrote; an interrupted one keeps it, because the next
+        // attempt resumes from those bytes. The fact comes from the handle when there is one and
+        // from the error when the transfer failed before a handle existed.
+        const interrupted = download ? download.interrupted() : Boolean(error?.interrupted?.());
+        if (!error || !interrupted) await rm(partial, { force: true });
       },
       signal: downloadSignal,
       cacheRoot,

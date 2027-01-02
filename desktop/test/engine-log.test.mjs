@@ -52,3 +52,25 @@ test('the file keeps its newest half rather than growing without limit', () => {
   assert.ok(written.length <= 4_000, `the file is ${written.length} bytes`);
   assert.match(written, /status=200/);
 });
+
+/*
+ * The prepare line has to reach the file the walk ships, or the instrument is in a drawer.
+ *
+ * On 2027-01-01 a first-run walk was read for `[voice] prepare` and the line was not there - not
+ * because nothing asked for the download, but because this filter keeps five prefixes and `[voice]`
+ * was not one of them. The absence looked exactly like a fact.
+ */
+test('the voice prepare line is kept, and it says which download and what the engine answered', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'engine-log-'));
+  const log = createEngineLog({ directory });
+  const prepare = '[voice] prepare input status=200 ms=3418';
+  log.write(`${prepare}\n`);
+  assert.equal(keepsLine(prepare), true);
+  assert.equal(readFileSync(join(directory, 'engine.log'), 'utf8').trim(), prepare);
+  // The redaction rule is not weakened by keeping more lines: a long token in a voice line still goes.
+  assert.equal(
+    redactLine('[voice] prepare input status=200 token=abcdefghijklmnopqrstuvwxyz012345'),
+    // The redaction pattern matches the key name too, which is the safe direction.
+    '[voice] prepare input status=200 <redacted>',
+  );
+});

@@ -4,7 +4,8 @@ name: windows-build
 # A real Arabic clip into the app's own push-to-talk control, then the same again with every
 # Firewall profile set to block outbound. Read a green against scripts/first-run-voice.mjs: it
 # Proves the installed package dictated on this runner with the network off, and nothing about
-# A signed installer or about another platform.
+# A signed installer or about another platform. The dispatch's `check` input asks for the open check
+# instead, which drives the same installed app to its composer and keeps that screenshot.
 
 # Builds the Windows installer for a person who wants to click once and run it, without a terminal
 # or a toolchain. Two machines are needed and only one of them is Windows: the runtime guest is a
@@ -18,14 +19,39 @@ on:
       - 'mute-v*'
   pull_request:
     paths:
+      # A dependency change reaches the installer: the packager unpacks the runtime with tar and
+      # builds the app from these manifests. Without them here, a lockfile bump could land with
+      # nothing ever building the thing it breaks, and the first build would be the tag.
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'desktop/package.json'
+      - 'desktop/pnpm-lock.yaml'
       - 'desktop/scripts/windows-installer.nsi'
       - 'desktop/scripts/build-windows.mjs'
       - 'desktop/scripts/release-tools.mjs'
       - 'desktop/scripts/prepare-windows-runtime.mjs'
       - 'desktop/scripts/windows-signing.mjs'
       - 'desktop/scripts/build-ui.mjs'
+      # The check this workflow runs against the built installer (the "refuses to install without
+      # its runtime" step). Its own file was outside the filter, so editing the check re-ran
+      # nothing: the next time it executed was the next unrelated installer change, and a check
+      # that has stopped checking reads green from the last time it worked.
+      - 'desktop/scripts/check-windows-installer-runtime-abort.ps1'
       - '.github/workflows/windows-build.yml'
   workflow_dispatch:
+    inputs:
+      check:
+        # A dispatch used to run the voice checks and nothing else, so the open check - the one that
+        # proves the installed app reaches its composer - could only be run from a pull request or a
+        # tag. This chooses it instead. It defaults to the voice checks so a dispatch that names
+        # nothing behaves exactly as it did before.
+        description: 'Which installed check to run: the voice checks, or the open check that drives the app to its composer'
+        required: false
+        default: voice
+        type: choice
+        options:
+          - voice
+          - open
 
 permissions:
   contents: write
@@ -72,7 +98,12 @@ jobs:
       - name: Fetch the history the release notes read
         if: github.event_name == 'push' && github.ref_type == 'tag'
         shell: bash
-        run: git fetch --unshallow --tags origin
+        # --force because actions/checkout writes the tag as a local ref at the commit, and an
+        # annotated tag is a tag object pointing at that commit: without --force git refuses to move
+        # the local ref to it ("would clobber existing tag") and the whole step exits 1. Every release
+        # before 0.10.29 was tagged lightweight, which is why this only failed on the first annotated
+        # one. The force is what makes it work whatever shape the tag is.
+        run: git fetch --unshallow --tags --force origin
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -85,7 +116,15 @@ jobs:
         run: choco install nsis -y --no-progress
       - run: pnpm install --frozen-lockfile
       - run: pnpm --dir desktop install --frozen-lockfile
-      - uses: actions/download-artifact@v4
+      # The registry pins the model server archive by size and sha256, which proves the bytes and
+      # says nothing about their shape. Nothing in this build opened the archive, so a registry
+      # entry naming the wrong folder, or a release whose layout moved, reached a person's first
+      # install as "the archive did not contain llama-server.exe". The listing runs on every build;
+      # --unpack runs the app's own unpacker here, so a failure names which of the two broke.
+      - name: Check the model server archive carries its binary
+        shell: pwsh
+        run: pnpm exec tsx scripts/check-server-archive.mts --platform win32 --arch x64 --unpack
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: windows-runtime-assets
           path: .local/windows-runtime-assets
@@ -128,10 +167,33 @@ jobs:
       - name: Show what was built
         shell: pwsh
         run: Get-ChildItem dist/windows | Select-Object Name, Length
+      # A person who has only the installer must be told its runtime is missing, not handed an
+      # install that looks successful and leaves a machine with no runtime. The path is three
+      # lines of NSIS control flow and one of them was a jump to the wrong label, so this runs
+      # on every build rather than once.
+      - name: Check the installer refuses to install without its runtime
+        shell: pwsh
+        env:
+          MUTE_INSTALLER_PATH: ${{ github.workspace }}/dist/windows/mute-Setup-x64.exe
+        run: ./desktop/scripts/check-windows-installer-runtime-abort.ps1
+      # The check screenshots the installer window when it fails, and a runner's temp folder dies
+      # with the job. Whatever happened, the picture of what the person would have seen is kept.
+      - name: Keep the installer check's own screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer-runtime-abort
+          path: ${{ runner.temp }}/installer-missing-runtime*.png
+          if-no-files-found: ignore
       - name: Install it, launch it, quit it and remove it, the way a person would
         shell: pwsh
         env:
           VOICE_SMOKE_OUT: ${{ runner.temp }}/first-run-voice
+          MUTE_FIRST_RUN_CHECK: ${{ inputs.check }}
+          # The main thread's own profile, so a frozen window names the function that held it. The
+          # summary is written into startup.log and the raw profile is collected below.
+          MUTE_MAIN_PROFILE: '1'
+          MUTE_MAIN_PROFILE_MS: '180000'
         run: |
           $ErrorActionPreference = 'Stop'
           $setup = Join-Path $PWD 'dist/windows/mute-Setup-x64.exe'
@@ -150,10 +212,28 @@ jobs:
           if ($values.Publisher -ne 'Ansy Group') { throw "The publisher reads '$($values.Publisher)'." }
           if (Test-Path $legacy) { throw 'The installer left the old nod uninstall key behind.' }
           Write-Host "Installed $($values.DisplayName) $($values.DisplayVersion) by $($values.Publisher) at $install."
-          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+          # A dispatch picks its check with an input, and every other event keeps choosing by event
+          # name exactly as it did before: a push or a pull request runs the open check.
+          $check = if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') { $env:MUTE_FIRST_RUN_CHECK } else { 'open' }
+          if (-not $check) { $check = 'voice' }
+          if ($check -eq 'voice') {
             $env:MUTE_APPLICATION = $application
             node scripts/first-run-voice.mjs fresh
             if ($LASTEXITCODE -ne 0) { throw 'Fresh no-key voice check failed.' }
+            # The bar's stalled state, in the built app, before the offline phase: the model the
+            # fresh run downloaded is removed, the download is started again, and the network is
+            # taken away mid-flight so the bar has to say the download stopped. Dispatch only, so a
+            # diagnostic can never redden a release build.
+            $cache = Join-Path $env:APPDATA 'Mute/profiles/local/models/whisper-base-int8'
+            if (Test-Path $cache) { Remove-Item $cache -Recurse -Force -ErrorAction Stop }
+            # A removal that did not happen leaves the recogniser on disk, and the stall phase then
+            # has nothing to download: it waits out its whole budget for a bar that is right not to
+            # appear, and reports it as a broken bar. The deletion is checked, not assumed.
+            if (Test-Path $cache) {
+              throw "The recogniser cache is still at $cache, so the stall phase would have nothing to download."
+            }
+            node scripts/first-run-voice.mjs stall
+            if ($LASTEXITCODE -ne 0) { throw 'The bar did not say the voice download stopped.' }
             $fw = Get-NetFirewallProfile -PolicyStore ActiveStore
             if ($fw | Where-Object { $_.Enabled -ne 'True' }) {
               throw 'Windows Firewall is not enabled for all profiles; the offline check would not prove anything.'
@@ -205,6 +285,26 @@ jobs:
                   if ($_.Extension -in '.txt', '.json') { Get-Content $_.FullName -Tail 40 | Write-Host }
                 }
               }
+              # Name the outcome, not only the screen: the check writes which of the three faults
+              # ended it - the workspace image, the block, the free-tier connect - with its own
+              # sentence and its own exit code, so the job log says which bug this run is about
+              # without anyone reading the walk's own log first.
+              $named = 'an outcome the check did not write'
+              $outcomeFile = Join-Path $out 'open-outcome.json'
+              if (Test-Path $outcomeFile) {
+                $record = Get-Content -Path $outcomeFile -Raw | ConvertFrom-Json
+                $named = "$($record.stage) - $($record.sentence)"
+                Write-Host "OUTCOME: $named"
+                # The check list has to say which of the three ended this run, and a flake has to
+                # read as a flake there and not only inside the log: an annotation is what a reader
+                # sees without opening the job, and a distinct exit code that only appears in a log
+                # has solved the problem for whoever wrote it and not for the next reader.
+                if ($LASTEXITCODE -eq 25) {
+                  Write-Host "::error title=Flaked, not green::$($record.sentence)"
+                } else {
+                  Write-Host "::error title=First run: $($record.stage)::$($record.sentence)"
+                }
+              }
               # Name the screen it stopped on, so a red says where the install stopped rather than
               # only that it did. The check writes the screens it walked in steps=[...].
               $reached = 'nothing it named'
@@ -216,7 +316,13 @@ jobs:
                   if ($named.Count) { $reached = $named[-1] }
                 }
               }
-              throw "The installed build did not reach chat with no key: it reached '$reached' and stopped."
+              if ($LASTEXITCODE -eq 25) {
+                # A stage that failed once and passed once is a flake: the app did reach chat, on
+                # the second attempt. That is not a green and it is not a fault either, so the run
+                # is red and says which of the two it is.
+                throw "The no-key check flaked rather than passed: $named"
+              }
+              throw "The installed build did not reach chat with no key: $named. It reached '$reached' and stopped."
             }
             $marker = Join-Path $env:VOICE_SMOKE_OUT 'open-reached-chat.txt'
             if (-not (Test-Path $marker)) {
@@ -250,6 +356,15 @@ jobs:
             'the app wrote no app data folder' | Set-Content -Path (Join-Path $out 'app-logs.txt')
             return
           }
+          # The CPU profile is not a .log, and it is the only record of which function held the
+          # main thread. Collected beside the logs so a frozen window is named rather than guessed.
+          $profiles = @(Get-ChildItem -Path $root -Recurse -File -Filter '*.cpuprofile' -ErrorAction SilentlyContinue)
+          foreach ($profile in $profiles) {
+            $target = Join-Path (Join-Path $out 'app') $profile.Name
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+            Copy-Item -Path $profile.FullName -Destination $target -Force
+            Write-Host "== profile $($profile.Name), $($profile.Length) bytes"
+          }
           $logs = @(Get-ChildItem -Path $root -Recurse -File -Filter '*.log' -ErrorAction SilentlyContinue)
           Write-Host "the app wrote $($logs.Count) log files under $root"
           if (-not $logs.Count) { 'the app wrote no .log file' | Set-Content -Path (Join-Path $out 'app-logs.txt') }
@@ -264,25 +379,28 @@ jobs:
 
       # The open phase writes its own folder and no step published it, so on a tag or a pull request
       # the proof that chat opened - the marker, the timings and the screenshot - lived only in the
-      # job log, which expires. This is the same folder rule as the voice evidence above, with the
-      # event inverted, so exactly one of the two uploads runs on any event.
+      # job log, which expires. Which of the two uploads runs is now decided by the check the run
+      # performed rather than by the event alone, so a dispatch that asked for the open check keeps
+      # its screenshot too.
       - name: Keep the open check evidence
-        if: always() && github.event_name != 'workflow_dispatch'
+        if: always() && (github.event_name != 'workflow_dispatch' || inputs.check == 'open')
         uses: actions/upload-artifact@v4
         with:
           name: windows-first-run-open
           path: ${{ runner.temp }}/first-run-open
           retention-days: 5
-          if-no-files-found: warn
+          # `error`, not `warn`: the launch step above throws when the check failed or when the
+          # marker it writes is missing, so an empty folder here means the launch step did not run.
+          if-no-files-found: error
 
       - name: Keep the installed voice check evidence
-        if: always() && github.event_name == 'workflow_dispatch'
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.check != 'open'
         uses: actions/upload-artifact@v4
         with:
           name: windows-first-run-voice
           path: ${{ runner.temp }}/first-run-voice
           retention-days: 5
-          if-no-files-found: warn
+          if-no-files-found: error
 
       # What the release publishes is decided by the build that produced the files, and written
       # down once. The release step reads this instead of keeping its own list: a hand-kept list
@@ -304,6 +422,11 @@ jobs:
             const total = parts.reduce((sum, part) => sum + part.bytes, 0);
             if (parts.length && total !== release.runtime.bytes)
               throw new Error(`The runtime parts are ${total} bytes and the pack is ${release.runtime.bytes}, so the parts are not the pack.`);
+            // The installer joins part1 and part2 by name and has no third branch: a split into one
+            // part or three would publish something the installer cannot assemble, and the person who
+            // downloaded it would find that out at install time. Fail the build instead.
+            if (parts.length !== 2)
+              throw new Error(`The runtime split into ${parts.length} parts, and the installer joins exactly two.`);
             const descriptor = {
               version: 1,
               platform: "win32-x64",
@@ -321,9 +444,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # The build writes SHA256SUMS; the release publishes it under the platform's own name,
+          # because a release asset name is unique and the Linux job has its own checksum file.
+          mv dist/windows/SHA256SUMS dist/windows/SHA256SUMS-win32-x64
           files=(
             "dist/windows/$(node -p 'require("./dist/windows/release-win32-x64.json").installer.file')"
-            dist/windows/SHA256SUMS
+            dist/windows/SHA256SUMS-win32-x64
             dist/windows/release-win32-x64.json
             dist/windows/runtime-release.json
           )
@@ -353,8 +479,27 @@ jobs:
           {
             printf 'Mute for Windows x64, built from %s.\n\n' "$GITHUB_SHA"
             printf 'Run `mute-Setup-x64.exe`. It installs for the current user and starts Mute.\n\n'
-            printf 'The runtime is 3 GB, and GitHub caps one release file at 2 GB, so it comes in two parts: `mute-Runtime-win32-x64.tar.gz.part1` and `.part2`. Download the installer and both parts into the same folder, then run the installer. It joins the parts itself and deletes nothing you downloaded.\n\n'
-            printf 'The build is unsigned, so Windows SmartScreen shows "Windows protected your PC" the first time: choose More info, then Run anyway. `SHA256SUMS` carries the checksums of the installer and the runtime pack.\n\n'
+            # The pack's size and its parts come from the manifest the build just wrote, not from a
+            # number typed here: this line said "the runtime is 3 GB" for eleven releases while the
+            # pack was 2.04 GB, and a body that quotes a size has to quote the one that shipped.
+            # The sentence is built by scripts/release-runtime-line.mts, which has a shape for a
+            # manifest with no parts. The inline version pasted the part names into a fixed
+            # sentence and printed "so this one ships as ." when there were none.
+            pnpm exec tsx scripts/release-runtime-line.mts dist/windows/runtime-release.json
+            printf 'The build is unsigned, so Windows SmartScreen shows "Windows protected your PC" the first time: choose More info, then Run anyway. '
+            printf '`SHA256SUMS-win32-x64` sits next to the installer and lists a line for the installer, the runtime pack and each part.\n\n'
+            # Two changes a person should know before reading the generated list, said in terms of
+            # what they get: a request that used to be refused now goes through, and a key typed into
+            # Settings now has somewhere to live. The generated entry names the first and cannot name
+            # the second, because the commit that added the key store is older than the hundred the
+            # entry lists.
+            printf 'Two changes here are worth knowing before the list: the free road now takes a request of up to 16,000 characters, which is the limit the provider itself states, instead of the 27 it had been measured at; and a key typed into Settings now has somewhere to be stored, because the app asks the provider for a real answer before it saves it.\n\n'
+            # The lesson from the 0.10.31 build that failed, said here because the generated notes
+            # are a list of changes and this is not a change. Run 53091964865 died in the runtime job
+            # on a dependency that never existed: the scan read the word "failed" out of a comment in
+            # src/ports/computer.ts as a package name. The job that would have caught it had been red
+            # and unread for as long as it took, because it is not a required check.
+            printf 'One more thing, because it cost a release tonight. The runtime build refused a dependency that does not exist: the scan that lists what the runtime needs read the word "failed" out of a comment in the source as a package name. It had been failing that way in a job nobody was reading, because that job is not a required check. A check nobody requires is a check that rots, and tonight the rot reached the release. The scan now reads the source properly and a missing package fails with its own name.\n\n'
             cat release-notes.md
           } > release-body.md
           head -60 release-body.md
