@@ -21,9 +21,10 @@ const plainKeyProviders = modelProviders.filter(
   (provider) => provider !== 'compatible' && keySettingsReady(provider, noKeySettings),
 );
 /* The provider's own name is the label; a map keeps the primitive's contract explicit. */
-const providerLabels = Object.fromEntries(
-  plainKeyProviders.map((name) => [name, name]),
-) as Record<string, string>;
+const providerLabels = Object.fromEntries(plainKeyProviders.map((name) => [name, name])) as Record<
+  string,
+  string
+>;
 
 export function ModelLine() {
   const models = useModels();

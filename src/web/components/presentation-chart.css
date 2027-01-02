@@ -3,11 +3,6 @@
   font-size: var(--text-control);
   font-variant-numeric: tabular-nums;
 }
-.chart-line {
-  --chart-1: var(--chart-line-1);
-  --chart-2: var(--chart-line-2);
-  --chart-3: var(--chart-line-3);
-}
 .chart-header {
   display: flex;
   flex-wrap: wrap;

@@ -90,18 +90,6 @@
   color: var(--accent);
   background: var(--accent-soft);
 }
-.voice-picker-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  width: min(480px, calc(100vw - 32px));
-  max-height: min(600px, calc(100dvh - 48px));
-  padding: 24px;
-  overflow: hidden;
-}
-.voice-picker-panel > .search-field {
-  flex: none;
-}
 .voice-picker-option {
   display: flex;
   align-items: center;
@@ -159,10 +147,6 @@
 .voice-connect-option {
   padding: 20px 0;
 }
-.voice-provider-connection .voice-connect-option {
-  border-bottom: 0;
-  padding: 0;
-}
 .voice-connection-status {
   display: flex;
   align-items: center;
@@ -218,8 +202,4 @@
   display: grid;
   gap: 12px;
   margin-top: 12px;
-}
-.voice-provider-connection {
-  width: min(340px, 62%);
-  margin: -4px 0 8px auto;
 }
