@@ -232,7 +232,10 @@
 }
 @media (pointer: coarse) {
   .voice-sample,
-  .voice-reply-options button,
+  .voice-reply-options button {
+    min-height: 44px;
+    min-width: 44px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .voice-preview-loading {
