@@ -132,6 +132,13 @@ await copyEngineSource({ root, target: engine });
 await copyEngineDependencies({ root, target: engine, arch: process.arch });
 await copyPostgres({ target: engine });
 for (const path of ['main', 'preload']) await copy(join(desktop, path), join(appSource, path));
+// The image child runs from app/main and imports `../runtime/prepare-image-core.mjs`, so that one
+// file ships in the app tree too. Only that file: `assets.mjs` and `windows.mjs` import
+// `../../src/shared`, which the app bundle does not contain - see `desktop/main/windows-update.mjs`.
+await copy(
+  join(desktop, 'runtime/prepare-image-core.mjs'),
+  join(appSource, 'runtime/prepare-image-core.mjs'),
+);
 await buildDesktopUI(join(appSource, 'ui'));
 if (full)
   await cp(runtimeAssets, join(engine, 'runtime-assets'), {

@@ -65,6 +65,17 @@ await copyPostgres({ target: engine, platform: 'win32', arch: 'x64' });
 console.log('Windows engine files prepared.');
 for (const path of ['main', 'preload'])
   await copyBundleSource(join(root, 'desktop', path), join(source, path));
+/*
+ * The image child runs from app/main and imports `../runtime/prepare-image-core.mjs`, so that file
+ * has to exist in the app tree. Only that file: the rest of `desktop/runtime` cannot live there -
+ * `assets.mjs` and `windows.mjs` import `../../src/shared`, which the installer does not contain
+ * (the same module-not-found that `windows-update.mjs` documents), and a module copied somewhere it
+ * cannot load is the defect this line exists to stop.
+ */
+await copyBundleSource(
+  join(root, 'desktop/runtime/prepare-image-core.mjs'),
+  join(source, 'runtime/prepare-image-core.mjs'),
+);
 await buildDesktopUI(join(source, 'ui'));
 const runtime = join(engine, 'windows-runtime');
 await mkdir(join(runtime, 'bin'), { recursive: true });
