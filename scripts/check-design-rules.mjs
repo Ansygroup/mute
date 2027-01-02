@@ -401,7 +401,7 @@ const channels = (colour) => {
   const text = colour.trim().toLowerCase();
   const alpha = (value) => {
     if (value === undefined) return 1;
-    const number = Number.parseFloat(value);
+    const number = Number(value);
     if (Number.isNaN(number)) return 1;
     return value.endsWith('%') ? number / 100 : number;
   };
@@ -413,9 +413,9 @@ const channels = (colour) => {
   }
   const numbers = text.match(/-?[\d.]+%?/g)?.map((value) => value) ?? [];
   if (text.startsWith('hsl')) {
-    const hue = Number.parseFloat(numbers[0] ?? '0');
-    const saturation = Number.parseFloat(numbers[1] ?? '0') / 100;
-    const lightness = Number.parseFloat(numbers[2] ?? '0') / 100;
+    const hue = Number(numbers[0] ?? '0');
+    const saturation = Number(numbers[1] ?? '0') / 100;
+    const lightness = Number(numbers[2] ?? '0') / 100;
     const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
     const sector = (hue % 360) / 60;
     const x = chroma * (1 - Math.abs((sector % 2) - 1));
@@ -431,7 +431,7 @@ const channels = (colour) => {
     return [...table.map((value) => Math.round((value + offset) * 255)), alpha(numbers[3])];
   }
   const scale = (value) => {
-    const number = Number.parseFloat(value);
+    const number = Number(value);
     return value.endsWith('%') ? Math.round((number / 100) * 255) : Math.round(number);
   };
   return [
