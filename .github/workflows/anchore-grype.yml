@@ -1,15 +1,27 @@
 name: Anchore Grype
 
 on:
-  push:
-    branches: ['main']
   pull_request:
-    branches: ['main']
+    paths:
+      - 'package.json'
+      - '**/package.json'
+      - 'pnpm-lock.yaml'
+      - '**/pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'requirements*.txt'
+      - '**/requirements*.txt'
+      - 'Dockerfile*'
+      - '**/Dockerfile*'
+      - '.github/workflows/**'
   schedule:
     - cron: '14 3 * * 4'
 
 permissions:
   contents: read
+
+concurrency:
+  group: anchore-grype-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   Anchore-Grype-scan:
