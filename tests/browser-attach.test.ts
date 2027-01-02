@@ -79,6 +79,29 @@ test('the page to drive is the app page, and the setup page is the app page', as
   );
 });
 
+// Both windows are loopback now: the setup document is served by the app's own child server, so the
+// prefix that used to tell them apart names both. The engine's address is the one the app writes
+// down, and a check that cannot read it refuses instead of driving the first page it finds.
+test('two loopback windows are told apart by the written engine origin, not by the prefix', async () => {
+  const { unidentifiedPage } = (await import('../scripts/lib/browser-driver.mjs')) as unknown as {
+    unidentifiedPage: (input: { wanted: string; engineOrigin?: string; seen: string[] }) => Error;
+  };
+  const engine = 'http://127.0.0.1:4310';
+  const document = 'http://127.0.0.1:4311/9f3a/index.html?firstSetup=true';
+  assert.equal(document.startsWith('http://127.0.0.1:'), true, 'the prefix matches both windows');
+  assert.equal(document.startsWith(engine), false);
+  assert.equal(engine.startsWith(engine), true);
+
+  const refusal = unidentifiedPage({ wanted: 'chat', engineOrigin: engine, seen: [document] });
+  assert.match(refusal.message, /cannot tell the chat window from the other one/);
+  assert.match(refusal.message, /looked for the engine's address http:\/\/127\.0\.0\.1:4310/);
+  assert.match(refusal.message, /the pages open were http:\/\/127\.0\.0\.1:4311/);
+
+  const blind = unidentifiedPage({ wanted: 'chat', seen: [] });
+  assert.match(blind.message, /the app wrote no engine-origin file/);
+  assert.match(blind.message, /no pages at all/);
+});
+
 // A first run has two windows open at once: the setup document and the chat the app opens behind it.
 // Taking the first page drove the setup document and waited for a composer it does not have, so a
 // check that wants the chat asks for it by its address, which is the engine's own origin.

@@ -22,6 +22,7 @@ import path from 'node:path';
 import { appLogFiles, appLogText, appRecord } from './lib/app-logs.mjs';
 import { appDurationMs, appMark, durationMs, harnessMark, skewMs } from './lib/one-clock.mjs';
 import { openBrowser } from './lib/browser-driver.mjs';
+import { engineOriginFile, readEngineOrigin } from '../desktop/main/engine-origin.mjs';
 
 const application = process.env.MUTE_APPLICATION;
 const port = Number(process.env.MUTE_DEBUG_PORT ?? 9222);
@@ -42,7 +43,9 @@ const prepareDeadlineMs = Number(process.env.FIRST_RUN_PREPARE_DEADLINE_MS ?? 60
 // is how long the chat gets on its own before the check falls back to waiting for the runtime first.
 // Set it to 0 to measure the old order.
 const chatBeforeRuntimeMs = Number(process.env.FIRST_RUN_CHAT_BEFORE_RUNTIME_MS ?? 120_000);
-// The chat window is the page at the engine's own origin; the setup document is mute-setup://.
+// The chat window is the page at the engine's own origin, and the setup document is served from
+// loopback too, so the origin has to be the one the app wrote down rather than a prefix that matches
+// both windows. See engineOriginFile for why the log cannot carry it.
 const chatPagePrefix = 'http://127.0.0.1:';
 // A capture run also sits five minutes on an idle app and then starts it a second time, so its
 // budget is the drive's plus those. Everything else keeps the twenty minutes it always had.
@@ -516,12 +519,26 @@ async function reachComposer(timeoutMs) {
   let walked;
   for (;;) {
     try {
+      /*
+       * The address the app wrote down, not a prefix that matches every loopback page. A check that
+       * cannot read it refuses here rather than driving whichever window came first: on a first run
+       * that window is the setup document, and reporting the app broken while looking at it is the
+       * failure this whole change exists to stop repeating.
+       */
+      const engineOrigin = readEngineOrigin(appDataRoot);
+      if (!engineOrigin) {
+        say(
+          `no engine address: ${path.join(appDataRoot, engineOriginFile)} is missing or does not hold a loopback origin, so this check cannot tell the chat window from the setup document`,
+        );
+        return false;
+      }
       browser = await openBrowser({
         attachTo: port,
         outDir,
         redact,
         carries,
-        pageUrlPrefix: chatPagePrefix,
+        pageUrlPrefix: engineOrigin,
+        engineOrigin,
       });
     } catch (error) {
       if (Date.now() >= deadline) {
