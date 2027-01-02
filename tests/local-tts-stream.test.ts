@@ -18,6 +18,7 @@ test('the preview route starts sending audio before the clip is finished', async
   const speech = {
     configured: true,
     transcriptionConfigured: false,
+    remoteTranscriptionConfigured: false,
     voices: voice.voices,
     defaultVoice: voice.defaultVoice,
     refreshVoices: async () => {},
@@ -77,6 +78,7 @@ test('a spoken reply is made while it plays', async (t) => {
   const speech = {
     configured: true,
     transcriptionConfigured: false,
+    remoteTranscriptionConfigured: false,
     voices: voice.voices,
     defaultVoice: voice.defaultVoice,
     refreshVoices: async () => {},

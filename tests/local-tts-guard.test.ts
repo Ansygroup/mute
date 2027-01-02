@@ -70,6 +70,7 @@ test('a download failure is loud and never hands the reply to a paid voice', asy
   const paid: SpeechProvider = {
     id: 'paid',
     configured: true,
+    remoteTranscriptionConfigured: false,
     voices: [],
     async synthesize() {
       throw new Error('the paid voice must not be reached');
