@@ -49,6 +49,9 @@ import { useArtifactDrawer } from './artifact-context';
 import { usePageData } from '../hooks/use-page-data';
 import { useVoiceRecorder } from '../hooks/use-voice-recorder';
 import { MicrophonePicker, VoiceRecorder, VoiceSetup } from './voice-recorder';
+// The row is the brand icon set, except two glyphs it does not contain: the attach paperclip and
+// the spinner are lucide, waiting on path data for those two from the design set. Do not trace
+// them by eye - a glyph drawn to look like his design is worse than one that is honestly another set.
 import { MuteMic, MuteSend } from '../design/mute-icons';
 import { usePushToTalk } from '../hooks/use-push-to-talk';
 import { appendTranscript, dictationUnavailable, voiceButtonMode } from '../lib/push-to-talk';
