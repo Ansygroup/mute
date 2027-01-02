@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { ArrowRight } from '../../../components/icons';
 import { Button } from '../../../components/ui';
 import {
@@ -9,10 +9,26 @@ import {
 import type { StepProps } from '..';
 
 /*
- * One card, one press. It says what Mute is and gets out of the way: no list of what it can do, no
- * tour, no permission asked before there is anything to permit, and nothing set up here that the app
- * can set up itself. A person should be able to read it in the time it takes to press the button.
+ * What Mute is, and what it is for, on the one screen that has to say it.
+ *
+ * The four cards are the only place a first run says what the product does: a person who has never
+ * seen Mute cannot otherwise know this product has schedules or a vault. That is information, not a
+ * tour. The name pill and the state line that used to sit here are not coming back: the pill repeats
+ * the window chrome, which already says Mute, and the state line narrated what the mascot's face is
+ * drawing a few hundred pixels away.
  */
+
+/**
+ * The four things Mute is for, in the order the app itself uses them. They are the same four on
+ * every screen of first run: the welcome names them once, and the rest of the sequence is each of
+ * them in turn.
+ */
+const surfaces = [
+  { name: 'Chat', line: 'Hand over work' },
+  { name: 'Tasks', line: 'Own workspace' },
+  { name: 'Schedules', line: 'Runs while away' },
+  { name: 'Vault', line: 'Keys and logins' },
+];
 
 /**
  * Whether the private computer can actually start on this machine.
@@ -98,6 +114,18 @@ export function Welcome({
             </p>
           )}
         </div>
+        <ul className="ob-welcome-cards" aria-label="What Mute does">
+          {surfaces.map((surface, index) => (
+            <li
+              key={surface.name}
+              className="ob-welcome-card"
+              style={{ '--card-delay': `${180 + index * 70}ms` } as CSSProperties}
+            >
+              <strong>{surface.name}</strong>
+              <span>{surface.line}</span>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );
