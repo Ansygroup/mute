@@ -923,7 +923,16 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
    * absent, so the missing-model case is excluded from the refusal and the press reaches
    * `activateMicrophone`, which asks the engine to prepare it.
    */
-  const recogniserMissing = speech?.localInput?.state === 'not_downloaded';
+  /*
+   * "Not here yet" has two states, not one. `not_downloaded` is the model absent and nothing
+   * happening; `downloading` is the model arriving - and the packaged walk found the second one:
+   * the page said "Zero is getting ready on this computer, 2.5 GB" while the control was disabled,
+   * because only `not_downloaded` was exempt. A control is disabled when pressing it could do
+   * nothing at all, and in both of these states pressing it asks the engine to prepare.
+   */
+  const recogniserUnready =
+    speech?.localInput?.state === 'not_downloaded' || speech?.localInput?.state === 'downloading';
+  const recogniserMissing = recogniserUnready;
   const microphoneDisabled =
     !active ||
     (!ready && !recogniserMissing) ||
