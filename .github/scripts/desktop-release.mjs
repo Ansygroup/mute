@@ -23,6 +23,7 @@ import {
   releaseHighlights,
   releaseVideo,
 } from './prepare-desktop-release.mjs';
+import { promotedBuildFor } from '../../scripts/lib/release-promotion-gate.mjs';
 import { linuxReleaseFiles } from '../../desktop/scripts/linux-release.mjs';
 import { runtimeRelease } from '../../desktop/runtime/assets.mjs';
 
@@ -607,16 +608,9 @@ function publishRelease(repository, tag) {
   const packagedRuns = api(
     `repos/${repository}/actions/workflows/windows-build.yml/runs?head_sha=${target}&per_page=100`,
   );
-  const packagedGreen = (packagedRuns?.workflow_runs ?? []).filter(
-    (run) => run.head_sha === target && run.conclusion === 'success',
-  );
-  if (packagedGreen.length === 0)
-    throw new Error(
-      `No packaged Windows build ran green on ${target}. A release whose installer nobody built is not this code, and a failed run leaves the same assets behind as a green one - so the promotion refuses rather than reading the asset list as proof.`,
-    );
-  const promotedBuild = packagedGreen.sort((left, right) =>
-    String(right.created_at).localeCompare(String(left.created_at)),
-  )[0];
+  const packaged = promotedBuildFor({ runs: packagedRuns, commit: target });
+  if (!packaged.ok) throw new Error(packaged.reason);
+  const promotedBuild = packaged.run;
   console.info(
     `promoting ${tag} on packaged build run ${promotedBuild.id} (${promotedBuild.html_url ?? 'no url'}) for ${target}`,
   );
