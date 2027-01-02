@@ -594,6 +594,32 @@ function publishRelease(repository, tag) {
   if (!release?.draft || release.tag_name !== tag)
     throw new Error('The release draft is unavailable.');
   const target = releaseTarget(repository, release);
+  /*
+   * A promotion needs a packaged Windows build that ran green on the commit being released, and it
+   * says which run it promoted.
+   *
+   * CI passing before packaging proves the commit passed its checks. It does not prove the packaged
+   * build worked: a run that failed after its upload leaves the same assets on the release, so "the
+   * assets are there" is not evidence that the thing inside them runs. This asks the workflow runs
+   * about the commit itself rather than about the release, and **an absent run is a refusal** - a
+   * tag cut from a commit nobody built never gets promoted by this path.
+   */
+  const packagedRuns = api(
+    `repos/${repository}/actions/workflows/windows-build.yml/runs?head_sha=${target}&per_page=100`,
+  );
+  const packagedGreen = (packagedRuns?.workflow_runs ?? []).filter(
+    (run) => run.head_sha === target && run.conclusion === 'success',
+  );
+  if (packagedGreen.length === 0)
+    throw new Error(
+      `No packaged Windows build ran green on ${target}. A release whose installer nobody built is not this code, and a failed run leaves the same assets behind as a green one - so the promotion refuses rather than reading the asset list as proof.`,
+    );
+  const promotedBuild = packagedGreen.sort((left, right) =>
+    String(right.created_at).localeCompare(String(left.created_at)),
+  )[0];
+  console.info(
+    `promoting ${tag} on packaged build run ${promotedBuild.id} (${promotedBuild.html_url ?? 'no url'}) for ${target}`,
+  );
   gh(
     [
       'release',
