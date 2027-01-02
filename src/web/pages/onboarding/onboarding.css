@@ -365,12 +365,10 @@
 .ob {
   --ob-violet: #1e3a8a;
   --ob-violet-hover: #16295f;
-  --ob-row: rgba(0, 0, 0, 0.045);
-  --ob-row-hover: rgba(0, 0, 0, 0.08);
-}
-:root[data-theme='dark'] .ob {
-  --ob-row: rgba(255, 255, 255, 0.05);
-  --ob-row-hover: rgba(255, 255, 255, 0.09);
+  /* The rows take the theme's own control tokens rather than two raw values per theme: the tokens
+     already flip with the theme, so there is no second place a colour can be written. */
+  --ob-row: var(--control);
+  --ob-row-hover: var(--control-hover);
 }
 .ob .ob-next,
 .ob .ob-next:hover:not(:disabled) {
