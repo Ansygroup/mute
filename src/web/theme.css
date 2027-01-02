@@ -102,10 +102,9 @@
   --success-soft: #ecf7ef;
   --warning: #c2410c;
   --warning-soft: #fdf2e9;
-  --info: #5e5ce6;
+  --info: var(--accent);
   --info-soft: #f0f0fd;
   --chart-1: #0071e3;
-  --chart-2: #5e5ce6;
   --chart-3: #2e9e52;
   --chart-4: #ff9500;
   --chart-5: #86868b;
@@ -203,10 +202,9 @@
   --success-soft: #1b2f22;
   --warning: #ffb340;
   --warning-soft: #33260f;
-  --info: #a5a3ff;
+  --info: var(--accent);
   --info-soft: #232244;
   --chart-1: #0a84ff;
-  --chart-2: #a5a3ff;
   --chart-3: #7ee0a0;
   --chart-4: #ffb340;
   --chart-5: #8e8e93;
