@@ -83,12 +83,6 @@
 .ob-dots > span[data-state='current'] {
   width: 24px;
 }
-.ob-header-end {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 8px;
-}
 .ob-main {
   display: flex;
   flex: 1 1 auto;
@@ -108,17 +102,6 @@
 }
 .ob-screen {
   display: contents;
-}
-.ob-runtime {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  margin-bottom: var(--ob-navigation-height);
-  padding: 16px 24px;
-  color: var(--muted-foreground);
-  font-size: var(--text-control);
 }
 .ob-step {
   display: flex;
@@ -335,12 +318,6 @@
   .ob-header {
     padding: 0 16px;
   }
-  .ob-header-label {
-    display: none;
-  }
-  .ob .ob-feedback {
-    padding-inline: 8px;
-  }
   .ob-step {
     padding: 16px 16px 0;
   }
@@ -386,14 +363,12 @@
 /* The onboarding surfaces in the current language: one violet for the primary action, and rows
    that are surfaces with a gap between them rather than a list with lines through it. */
 .ob {
-  --ob-violet: #7c5cff;
-  --ob-violet-hover: #6b4cf5;
-  --ob-row: rgba(0, 0, 0, 0.045);
-  --ob-row-hover: rgba(0, 0, 0, 0.08);
-}
-:root[data-theme='dark'] .ob {
-  --ob-row: rgba(255, 255, 255, 0.05);
-  --ob-row-hover: rgba(255, 255, 255, 0.09);
+  --ob-violet: #1e3a8a;
+  --ob-violet-hover: #16295f;
+  /* The rows take the theme's own control tokens rather than two raw values per theme: the tokens
+     already flip with the theme, so there is no second place a colour can be written. */
+  --ob-row: var(--control);
+  --ob-row-hover: var(--control-hover);
 }
 .ob .ob-next,
 .ob .ob-next:hover:not(:disabled) {
@@ -419,8 +394,3 @@
 
 /* The same treatment for the first brain screen's primary: it is the first button a person sees
    when no model is connected, and its label was inheriting the theme's dark foreground. */
-.ob button.ob-model-primary:not(:disabled),
-.ob button.ob-model-primary:not(:disabled):hover {
-  color: #fff;
-  border-color: transparent;
-}

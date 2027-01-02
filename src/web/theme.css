@@ -2,28 +2,51 @@
    one blue for action, hairline borders, soft layered shadows, generous radii.
    Every token name is unchanged so the components keep working; only the values move. */
 :root {
+  /* The spacing scale: the one set of steps the layer gaps are drawn from. */
+  --space-0: 0px;
+  --space-1: 1px;
+  --space-2: 2px;
+  --space-3: 3px;
+  --space-4: 4px;
+  --space-5: 5px;
+  --space-6: 6px;
+  --space-7: 7px;
+  --space-8: 8px;
+  --space-9: 9px;
+  --space-10: 10px;
+  --space-11: 11px;
+  --space-12: 12px;
+  --space-13: 13px;
+  --space-14: 14px;
+  --space-15: 15px;
+  --space-16: 16px;
+  --space-17: 17px;
+  --space-18: 18px;
+  --space-19: 19px;
+  --space-20: 20px;
+  --space-21: 21px;
+  --space-22: 22px;
+  --space-23: 23px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-40: 40px;
+  --space-48: 48px;
   color-scheme: light;
   --white: #f5f5f7;
   --black: #1d1d1f;
   --gray-0: #fff;
-  --gray-10: #fbfbfd;
   --gray-15: #f5f5f7;
   --gray-20: #ececf0;
-  --gray-25: #e3e3e8;
   --gray-30: #d2d2d7;
   --gray-40: #b8b8bf;
   --gray-50: #a1a1a6;
   --gray-60: #86868b;
   --gray-70: #6e6e73;
-  --gray-80: #48484d;
-  --gray-85: #3a3a3c;
   --gray-90: #1d1d1f;
   --pink-10: #eaf2ff;
   --pink-20: #d9e8ff;
   --pink-30: #bcd7ff;
-  --brand-pink: #7c5cff;
-  --pink-70: #7c5cff;
-  --pink-80: #6b4cf5;
+  --brand-pink: #1e3a8a;
   --background: var(--white);
   --canvas: var(--background);
   --sidebar: #f2f2f7;
@@ -37,14 +60,16 @@
   --text-secondary: var(--gray-70);
   --muted-foreground: var(--gray-60);
   --placeholder: var(--gray-50);
-  --accent: #7c5cff;
-  --accent-soft: rgba(124, 92, 255, 0.12);
-  --accent-border: rgba(124, 92, 255, 0.34);
+  /* One palette: the product's action colour is the navy, and the accent is the brighter blue the
+     room's face is drawn in. They are two roles, not two hues picked separately. */
+  --accent: #2563eb;
+  --accent-soft: rgba(37, 99, 235, 0.12);
+  --accent-border: rgba(37, 99, 235, 0.34);
   --link: var(--accent);
-  --link-hover: #6b4cf5;
-  --primary: #7c5cff;
-  --primary-hover: #8b70ff;
-  --primary-pressed: #6b4cf5;
+  --link-hover: #1d4ed8;
+  --primary: #1e3a8a;
+  --primary-hover: #24479f;
+  --primary-pressed: #16295f;
   --primary-foreground: #fff;
   --chat-sent: #1d4ed8;
   --chat-sent-foreground: #fff;
@@ -63,8 +88,7 @@
   --border-strong: rgba(0, 0, 0, 0.14);
   --hairline: rgba(0, 0, 0, 0.085);
   --glass: rgba(255, 255, 255, 0.72);
-  --glass-strong: rgba(255, 255, 255, 0.9);
-  --ring: #7c5cff;
+  --ring: #2563eb;
   --focus-border: rgba(0, 113, 227, 0.55);
   --focus-halo: 0 0 0 4px rgba(0, 113, 227, 0.14);
   --selection: rgba(0, 113, 227, 0.18);
@@ -78,29 +102,21 @@
   --success-soft: #ecf7ef;
   --warning: #c2410c;
   --warning-soft: #fdf2e9;
-  --info: #5e5ce6;
+  --info: var(--accent);
   --info-soft: #f0f0fd;
   --chart-1: #0071e3;
-  --chart-2: #5e5ce6;
   --chart-3: #2e9e52;
   --chart-4: #ff9500;
   --chart-5: #86868b;
-  --chart-6: #1d1d1f;
-  --chart-7: #64d2ff;
-  --chart-8: #d2d2d7;
-  --chart-9: #bfd9ff;
-  --chart-10: #6e6e73;
-  --chart-11: #0059b3;
-  --chart-12: #e3e3e8;
-  --chart-line-1: #0071e3;
-  --chart-line-2: #1d1d1f;
-  --chart-line-3: #64a8ff;
   --overlay: rgba(29, 29, 31, 0.44);
   --shadow-overlay: rgba(0, 0, 0, 0.12);
   --shadow-color: rgba(0, 0, 0, 0.04);
   --image-overlay: rgba(29, 29, 31, 0.85);
   --image-foreground: #fff;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  /* The pointer is the one shadow that does not change with the ground: it has to read on white
+     and on black, so it keeps its weight in both themes. */
+  --shadow-cursor: 0 1px 2px rgba(0, 0, 0, 0.45);
   --shadow-panel:
     0 1px 2px rgba(0, 0, 0, 0.06), 0 12px 32px -8px rgba(0, 0, 0, 0.18),
     0 32px 72px -24px rgba(0, 0, 0, 0.24);
@@ -153,13 +169,14 @@
   --text-secondary: #a1a1a6;
   --muted-foreground: #8e8e93;
   --placeholder: #6e6e73;
-  --accent: #7c5cff;
-  --accent-soft: rgba(124, 92, 255, 0.18);
-  --accent-border: rgba(124, 92, 255, 0.42);
-  --link: #7c5cff;
-  --primary: #7c5cff;
-  --primary-hover: #8b70ff;
-  --primary-pressed: #6b4cf5;
+  /* The same two roles on the dark ground: navy for the action, the brighter blue for the accent. */
+  --accent: #4f8bf0;
+  --accent-soft: rgba(79, 139, 240, 0.2);
+  --accent-border: rgba(79, 139, 240, 0.42);
+  --link: var(--accent);
+  --primary: #2b4a9e;
+  --primary-hover: #35589f;
+  --primary-pressed: #1f3576;
   --chat-sent: #1d4ed8;
   --chat-sent-foreground: #fff;
   --control: rgba(255, 255, 255, 0.12);
@@ -174,10 +191,9 @@
   --border-strong: rgba(255, 255, 255, 0.2);
   --hairline: rgba(255, 255, 255, 0.12);
   --glass: rgba(28, 28, 30, 0.72);
-  --glass-strong: rgba(28, 28, 30, 0.9);
-  --ring: #7c5cff;
-  --focus-border: rgba(124, 92, 255, 0.6);
-  --focus-halo: 0 0 0 4px rgba(124, 92, 255, 0.22);
+  --ring: #2563eb;
+  --focus-border: rgba(79, 139, 240, 0.6);
+  --focus-halo: 0 0 0 4px rgba(79, 139, 240, 0.22);
   --selection: rgba(124, 92, 255, 0.32);
   --dot-grid: #3a3a3c;
   --destructive: #ff6961;
@@ -189,27 +205,19 @@
   --success-soft: #1b2f22;
   --warning: #ffb340;
   --warning-soft: #33260f;
-  --info: #a5a3ff;
+  --info: var(--accent);
   --info-soft: #232244;
   --chart-1: #0a84ff;
-  --chart-2: #a5a3ff;
   --chart-3: #7ee0a0;
   --chart-4: #ffb340;
   --chart-5: #8e8e93;
-  --chart-6: #f5f5f7;
-  --chart-7: #64d2ff;
-  --chart-8: #3a3a3c;
-  --chart-9: #0b3f73;
-  --chart-10: #a1a1a6;
-  --chart-11: #bfd9ff;
-  --chart-12: #48484d;
-  --chart-line-1: #0a84ff;
-  --chart-line-2: #a1a1a6;
-  --chart-line-3: #64d2ff;
   --overlay: rgba(0, 0, 0, 0.72);
   --shadow-overlay: rgba(0, 0, 0, 0.35);
   --shadow-color: rgba(0, 0, 0, 0.2);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  /* The pointer is the one shadow that does not change with the ground: it has to read on white
+     and on black, so it keeps its weight in both themes. */
+  --shadow-cursor: 0 1px 2px rgba(0, 0, 0, 0.45);
   --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.4), 0 24px 60px -20px rgba(0, 0, 0, 0.7);
   --shadow-composer: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 30px -14px rgba(0, 0, 0, 0.6);
   --shadow-menu: 0 1px 2px rgba(0, 0, 0, 0.4), 0 24px 60px -20px rgba(0, 0, 0, 0.7);

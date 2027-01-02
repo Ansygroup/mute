@@ -1,5 +1,4 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { DataSharing } from '../../../components/data-sharing';
 import { ArrowRight } from '../../../components/icons';
 import { Button } from '../../../components/ui';
 import {
@@ -8,6 +7,16 @@ import {
   subscribeDesktopStatus,
 } from '../../../lib/desktop';
 import type { StepProps } from '..';
+
+/*
+ * What Mute is, and what it is for, on the one screen that has to say it.
+ *
+ * The four cards are the only place a first run says what the product does: a person who has never
+ * seen Mute cannot otherwise know this product has schedules or a vault. That is information, not a
+ * tour. The name pill and the state line that used to sit here are not coming back: the pill repeats
+ * the window chrome, which already says Mute, and the state line narrated what the mascot's face is
+ * drawing a few hundred pixels away.
+ */
 
 /**
  * The four things Mute is for, in the order the app itself uses them. They are the same four on
@@ -49,8 +58,6 @@ function useRuntimeUnavailable(): boolean {
 
 export function Welcome({
   onNext,
-  usageShared,
-  traces,
   actionLabel = 'Get started',
   local = desktopRuntimeAvailable() ||
     ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname),
@@ -80,12 +87,7 @@ export function Welcome({
         <div className="ob-welcome-disc" aria-hidden="true">
           <img src="/mute/plush.png" alt="" draggable={false} />
         </div>
-        <p className="ob-welcome-pill">Mute</p>
         <div className="ob-welcome-panel">
-          <p className="ob-welcome-state">
-            <span className="ob-welcome-dot" aria-hidden="true" />
-            Setting up on this computer
-          </p>
           <h1 className="ob-welcome-heading">An assistant that finishes what you hand it.</h1>
           <p className="ob-welcome-copy">
             Ask in your own words. Mute plans the work, does it, and reports back.
@@ -109,12 +111,6 @@ export function Welcome({
           {runtimeUnavailable && (
             <p className="ob-welcome-caveat">
               On this machine: chat and apps only. Mute cannot start its workspace here.
-            </p>
-          )}
-          {usageShared && (
-            <p className="ob-welcome-usage">
-              Share anonymous usage with the people who build Mute, so they can see where it gets
-              stuck. <DataSharing className="ob-link" usage traces={traces?.enabled} />
             </p>
           )}
         </div>

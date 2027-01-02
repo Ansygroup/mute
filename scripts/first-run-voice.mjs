@@ -38,6 +38,8 @@ import { fileURLToPath } from 'node:url';
 import { appRecord } from './lib/app-logs.mjs';
 import { openBrowser } from './lib/browser-driver.mjs';
 import { keylessProblem, keylessSummary } from './lib/first-run-keyless.mjs';
+import { profileTaken } from './lib/first-run-outcome.mjs';
+import { modelStatusPattern } from '../src/shared/model-status-lines.mjs';
 import {
   classifySafely,
   FIRST_RUN_EXIT,
@@ -317,7 +319,7 @@ async function quit() {
   });
   console.log(
     `Teardown: app pid=${app.pid} application=${application} profile=${profile} ` +
-      `MUTE_DESKTOP_USER_DATA=${testEnvironment.MUTE_DESKTOP_USER_DATA ?? 'unset'} ` +
+      `MUTE_DESKTOP_USER_DATA=${process.env.MUTE_DESKTOP_USER_DATA ?? 'unset'} ` +
       `| ${quitPid()} argv=${JSON.stringify(quitArgs)} same profile, same environment`,
   );
   /*
@@ -333,6 +335,7 @@ async function quit() {
   });
   const quietBudgetMs = 35_000;
   let quietMs = 0;
+  /** @type {string|null} */
   let lastRecord = null;
   while (!stopped && quietMs < quietBudgetMs) {
     await delay(1_000);
@@ -385,12 +388,25 @@ async function profileState() {
   const record = await readFile(join(profile, 'logs', 'startup.log'), 'utf8').catch(() => '');
   const started = /Main thread profile started\./.test(record);
   /*
-   * `over Ns.` is the ranked profile. The two other profile lines say the opposite of a profile,
-   * and one of them starts `Main thread profile:` - a looser pattern reads a failure to stop the
-   * profiler as a profile that was taken, which is how a report ends up claiming the one thing it
-   * was added to prove.
+   * The head carries the window when the profiler knows when it started: the app writes
+   * `Main thread profile over 29s from 2027-01-02T04:15:38.042Z.`, and a pattern that required the
+   * full stop directly after the seconds read that summary as missing - the outcome said "the ranked
+   * summary was not written" over a log that had it. The rule lives in the library so it can be
+   * tested with strings rather than read out of this file.
    */
-  const written = /Main thread profile over \d+s\./.test(record);
+  const written = profileTaken(record);
+  /*
+   * The raw profile is worth more than the ranked line: a run that quits through `--quit` stops before
+   * the profiler writes its summary, and the summary is what this check used to require. Run
+   * 53230929903 kept `startup-profile-2027-01-02T02-05-52-398Z.cpuprofile` at 1,152,767 bytes in the
+   * artifact while this file reported "it started and nothing was written" - the check could not see
+   * the evidence it had already collected. The file is now looked for, and a raw-only run says so.
+   */
+  const rawProfile = await readdir(join(profile, 'logs'))
+    .then((names) =>
+      names.find((name) => name.startsWith('startup-profile-') && name.endsWith('.cpuprofile')),
+    )
+    .catch(() => undefined);
   const state = !requested
     ? 'not requested'
     : written
@@ -399,7 +415,9 @@ async function profileState() {
         ? 'missing: the profiler could not be stopped'
         : /Main thread profile did not start/.test(record)
           ? 'missing: the profiler did not start'
-          : 'missing: it started and nothing was written';
+          : rawProfile
+            ? 'present: the raw profile was kept, the ranked summary was not written'
+            : 'missing: it started and nothing was written';
   return { requested, started, written, state };
 }
 
@@ -536,6 +554,7 @@ function reachMessage(walk) {
 }
 
 /* Set by the walk and printed after teardown, because the profile is flushed on the quit path. */
+/** @type {null | { status: string, exit: number, named: unknown }} */
 let outcome = null;
 
 try {
@@ -619,7 +638,12 @@ try {
    * were recorded on the result and dropped here, so a red read "it reached 'brain' and stopped" and
    * someone had to go looking for the walk's own log to find out which it was.
    */
-  if (reach.status !== 'passed') {
+  /* `failed`, not `!== 'passed'`. The writer below reports a flake, and this block threw before it
+     for every status that was not a clean pass - so the flake branch could never run and a walk that
+     passed on its second attempt was reported as a failure with a failure's exit code. The type
+     checker found it as an unreachable comparison; the reason it matters is that `withRetry` exists
+     so a flake is named as one. */
+  if (reach.status === 'failed') {
     const record = await readFile(startupRecord, 'utf8').catch(() => '');
     const outcome = classifySafely({ walk, record, message: reach.attempts.at(-1)?.message });
     await writeFile(
@@ -630,6 +654,7 @@ try {
         2,
       ),
     );
+    /** @type {Error & { firstRunExit?: number, outcome?: unknown }} */
     const error = new Error(
       `${outcome.sentence}\n` +
         `outcome=${outcome.stage} exit=${FIRST_RUN_EXIT[outcome.stage]} ` +
@@ -695,19 +720,121 @@ try {
       .catch(() => false),
   );
   if (phase === 'fresh') {
-    /* The model step has two shapes on the road: the provider list, whose footer skip is labelled
-       "Continue without a model", and the redesigned "Start with Zero." screen, whose primary
-       button says "Continue" and runs the same skip (src/web/pages/onboarding/steps/brain.tsx
-       calls onSkip then onNext). The press has to be on the brain step either way, so a
-       "Continue" on another step cannot satisfy this. Run 380 on 0.10.31 pressed "Continue" on
-       "brain" and was failed by this assertion alone, before the voice half of the walk ran. */
+    /*
+     * The first-run model skip is gone from the product, so this no longer asserts a press on a
+     * step that does not exist. There is no `brain` step in `src/web/pages/onboarding/steps/` any
+     * more: the onboarding is welcome, task, notifications, privacy, desktop-preferences, and the
+     * walk's own record of it is ["","welcome","","task","notifications",""]. The old assertion
+     * demanded a press labelled "Continue without a model", or "Continue" on `brain`, and no run
+     * could satisfy it on today's onboarding - the walk pressed "Skip for now" on the task step
+     * and was failed for not skipping a thing that had already been removed.
+     *
+     * What replaced it is the behaviour a person meets: with no model on a fresh profile, the
+     * record control is there, it is enabled, and pressing it starts the preparation. That is the
+     * defect that killed four walks - `microphoneDisabled` was true while the model was absent, so
+     * the one control that starts the download was the one that refused the press - and it is what
+     * this now pins, in the order a person meets it.
+     */
     assert.ok(
-      walk.presses.some(
-        ({ step, label }) =>
-          /continue without a model/i.test(label) ||
-          (step === 'brain' && /^continue$/i.test(label.trim())),
-      ),
-      'Did not exercise the first-run model skip.',
+      walk.presses.length > 0,
+      'The walk pressed nothing at all on the road to chat, so it exercised no first run.',
+    );
+    /* The record control lives in the OPEN composer, and the chat page draws a resting bar until
+       somebody asks to talk. Walk 5 proved that the hard way: this assertion looked for
+       `.composer-right button.record-button` while the page was at rest, found nothing, and failed
+       with the page's own words - "Zero is getting ready on this computer, 2.5 GB ... Mute is
+       downloading a model" - which is the right state and the wrong place to look. `openComposer`
+       is the driver's own way in, and it is what the voice half of this check already used. */
+    await browser.openComposer();
+    const control = await browser.evaluate(`(() => {
+      const node = document.querySelector(${JSON.stringify(ptt)});
+      if (!node) return null;
+      const box = node.getBoundingClientRect();
+      return {
+        disabled: Boolean(node.disabled),
+        label: node.getAttribute('aria-label') || '',
+        box: [Math.round(box.width), Math.round(box.height)],
+      };
+    })()`);
+    assert.ok(
+      control,
+      'The first run reached a composer with no record control in it: ' +
+        JSON.stringify(await browser.evaluate('document.body.innerText.slice(0, 400)')),
+    );
+    assert.ok(
+      control.box[0] > 0 && control.box[1] > 0,
+      `The record control is in the DOM at ${control.box.join('x')}, so it is not on screen to press.`,
+    );
+    assert.equal(
+      control.disabled,
+      false,
+      `The record control is disabled on a fresh profile with no model ("${control.label}"). A disabled record button is the bug this check exists for: it is the control that starts the preparation.`,
+    );
+    /* The press, and what the app does with it. The observable is the engine's own state, not the
+       ring: a ring is a picture of the preparation and the state is the preparation. Either the
+       local input leaves `not_downloaded`, or it starts reporting progress - both mean the press
+       reached the engine. A press that changes neither is the press that used to do nothing. */
+    /*
+     * The pattern is built in Node and carried into the page as source: the page cannot see this
+     * module, and the words come from `src/shared/model-status-lines.mjs`, which is where the page
+     * builds the sentences it renders. It used to be a hand-written pair of phrases here, and the
+     * app grew a third way to say "preparing" that the reader did not know - run 53253399716
+     * reported "the press reached nothing" over a page saying "Zero is starting on this computer".
+     * `tests/model-status-lines.test.ts` fails if a sentence the page can render stops matching.
+     */
+    const statusPattern = modelStatusPattern();
+    const modelLine = () =>
+      browser
+        .evaluate(
+          `(() => {
+            const text = document.body.innerText || '';
+            const line = (text.match(new RegExp(${JSON.stringify(statusPattern.source)}, ${JSON.stringify(statusPattern.flags)})) || [])[0] || '';
+            const bytes = (line.match(/([0-9.]+)\s*(GB|MB|KB)/i) || [])[0] || '';
+            return { line: line.slice(0, 200), bytes };
+          })()`,
+        )
+        .catch(() => ({ line: '', bytes: '' }));
+    /* The reader is declared before the first call to it. It used to be declared after, and the
+       walk died on `Cannot access 'modelLine' before initialization` - run 53247649132, OUTCOME:
+       unclassified (exit 24) - so the press this whole phase exists for was never made. A check
+       that cannot reach its own observable has to fail at that line, not at a line above it. */
+    const before = await modelLine();
+    await browser.evaluate(`(() => {
+      const node = document.querySelector(${JSON.stringify(ptt)});
+      if (!node) return false;
+      node.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'mouse', button: 0, buttons: 1 }));
+      return true;
+    })()`);
+    /*
+     * The observable, and why it is the page rather than the API. `/api/transcription/status`
+     * carries no `localInput` in this build, so the first version of this assertion compared
+     * `null` to `null` and reported "the engine still says null" - a comparison between two absent
+     * things, which is the same defect class as a check that passes because it saw nothing. What
+     * does exist, and is what the person sees, is the app's own model line: the page says "Zero is
+     * getting ready on this computer, 2.5 GB" and prints the bytes as they arrive. So the check
+     * reads that line before and after the press.
+     *
+     * The press is satisfied when the page shows the preparation running after it - either the byte
+     * count moved, or the line is there and says it is downloading. On a fresh profile the app
+     * starts the download by itself ("It will start answering by itself"), and then the press has
+     * nothing left to start: that is the app working, not the button doing nothing. What still
+     * fails is a page with no preparation line at all and no movement, because then the press
+     * reached nothing.
+     */
+    const after = await waitFor('the record press to reach the preparation', 25_000, async () => {
+      const now = await modelLine();
+      const moved = now.bytes !== before?.bytes || now.line !== before?.line;
+      return now.line && (moved || /getting ready|downloading/i.test(now.line)) ? now : null;
+    }).catch(() => null);
+    if (after) {
+      await writeFile(
+        join(outDir, `${phase}-record-press.json`),
+        JSON.stringify({ before, after, control }, null, 2),
+      );
+    }
+    assert.ok(
+      after,
+      `Pressing the record control with no model showed no preparation: the page carried no model line before (${JSON.stringify(before)}) and none after, so the press reached nothing.`,
     );
   }
   // The open phase exists for the launch step, which used to time a window handle and call that
@@ -758,6 +885,42 @@ try {
         'Voice input is off, so nothing was asked for and there was no download to stall. That is a setup step this phase needs, not the bar failing: the switch at Settings, Voice and audio could not be turned on.',
       );
     await browser.navigate(new URL('/talk', origin).href);
+    /*
+     * Nothing downloads until somebody asks for it, and on a fresh profile the voice control is the
+     * only thing that asks. Until 2027-01-02 this phase switched voice on, navigated here and then
+     * waited four minutes for a bar that could not appear, because it never opened the composer and
+     * never pressed the microphone: the evidence from run 53228332284 is `composer: { open: false,
+     * control: null }` and `speech: { state: "not_downloaded" }` in the same breath. So the walk was
+     * named after a feature it had never once exercised.
+     *
+     * The control is found by its class, the same one this script already uses for the press
+     * (`ptt`), and the wait matters as much as the press: pressing before it renders is the same
+     * bug with a different stack trace.
+     */
+    const composerOpened = await browser.evaluate(`(() => {
+      const box = document.querySelector('.composer textarea, .composer [contenteditable="true"], .composer');
+      if (!box) return false;
+      box.focus();
+      box.click?.();
+      return true;
+    })()`);
+    const control = await waitFor('the composer voice control to appear', 60_000, async () => {
+      const seen = await browser.evaluate(`(() => {
+        const button = document.querySelector(${JSON.stringify(ptt)});
+        if (!button) return null;
+        return { present: true, disabled: Boolean(button.disabled) };
+      })()`);
+      return seen?.present ? seen : false;
+    });
+    await writeFile(
+      join(outDir, 'stall-control.json'),
+      JSON.stringify({ composerOpened, control }, null, 2),
+    );
+    await browser.evaluate(`(() => {
+      const button = document.querySelector(${JSON.stringify(ptt)});
+      if (button) button.click();
+      return Boolean(button);
+    })()`);
     const hint = `(() => {
       const line = document.querySelector('.shell > .voice .hint');
       return line ? { text: line.textContent.trim(), tone: line.getAttribute('data-tone') } : null;
@@ -789,6 +952,21 @@ try {
       },
     );
     await writeFile(join(outDir, 'stall-started.json'), JSON.stringify({ started }, null, 2));
+    /* What a person needs to know is whether the app can hear them, not what a widget said. The bar
+       reaching a number is evidence the download is moving; this is evidence the product moved. */
+    const after = await browser.evaluate(`fetch('/api/speech')
+      .then((r) => r.json())
+      .then((body) => body?.localInput ?? null)
+      .catch(() => null)`);
+    await writeFile(
+      join(outDir, 'stall-speech-after.json'),
+      JSON.stringify({ speech: after }, null, 2),
+    );
+    assert.notEqual(
+      after?.state,
+      'not_downloaded',
+      'The download bar reported progress, but the product still says the recogniser is not downloaded. A bar that moves while the state does not is the widget lying, not the app working.',
+    );
     const rule = `MuteVoiceStall-${process.env.GITHUB_RUN_ID ?? process.pid}-${Date.now()}`;
     const firewall = (command) =>
       run('powershell', ['-NoProfile', '-NonInteractive', '-Command', command]);
@@ -852,7 +1030,7 @@ try {
       ),
     );
     console.log(
-      `open: chat reached with no key; window ${(windowMs / 1000).toFixed(1)} s, chat ${(chatMs / 1000).toFixed(1)} s after launch.`,
+      `open: chat reached with no key; window ${(windowMs / 1000).toFixed(1)} s, chat ${((chatMs ?? 0) / 1000).toFixed(1)} s after launch.`,
     );
   } else {
     const editor = await browser.openComposer();
@@ -1036,11 +1214,21 @@ try {
    * connect, 24 something this check does not name. The sentence is printed last so it is the line
    * a reader sees, and it is written to the artifact beside the evidence.
    */
-  const code =
-    Number.isInteger(error.firstRunExit) && error.firstRunExit > 0
+  /* The walk's own throws carry these two; an error from anywhere else does not, which is what the
+     `unclassified` fallbacks are for. Read off the thrown value directly - no cast, because a cast
+     is a promise to the checker and this is the same fact read at the only place that knows it. */
+  const carriedExit =
+    'firstRunExit' in error && typeof error.firstRunExit === 'number'
       ? error.firstRunExit
+      : undefined;
+  const code =
+    typeof carriedExit === 'number' && Number.isInteger(carriedExit) && carriedExit > 0
+      ? carriedExit
       : FIRST_RUN_EXIT.unclassified;
-  const named = error.outcome ?? { stage: 'unclassified', sentence: error.message };
+  const named =
+    'outcome' in error && error.outcome
+      ? error.outcome
+      : { stage: 'unclassified', sentence: error.message };
   outcome = { status: 'failed', exit: code, named };
 } finally {
   browser?.close();

@@ -232,13 +232,13 @@
   padding-left: 16px;
   border-left: 1px solid var(--border);
   font-size: 12px;
+  border-top: 1px solid var(--border);
 }
 @container (max-width: 520px) {
   .request-facts {
     padding-left: 0;
     padding-top: 12px;
     border-left: 0;
-    border-top: 1px solid var(--border);
   }
 }
 .request-facts div {

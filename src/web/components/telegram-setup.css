@@ -30,7 +30,7 @@
 }
 
 .telegram-setup-steps > li[data-state='active'] .telegram-setup-marker {
-  background: var(--primary);
+  background: var(--accent);
   color: var(--primary-foreground);
 }
 
@@ -122,43 +122,6 @@
 .telegram-setup-waiting > svg {
   flex-shrink: 0;
   animation: spin 1s linear infinite;
-}
-
-.telegram-setup-manual {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--muted-foreground);
-  font-size: var(--text-control);
-  text-align: left;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
-.telegram-setup-manual:hover:not(:disabled) {
-  color: var(--foreground);
-}
-
-.telegram-setup-identity {
-  display: grid;
-  gap: 4px;
-  width: 100%;
-  min-width: 0;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--card-radius);
-  font-size: var(--text-control);
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.telegram-setup-identity strong {
-  font-weight: 500;
-}
-
-.telegram-setup-identity span {
-  color: var(--muted-foreground);
 }
 
 @media (prefers-reduced-motion: reduce) {

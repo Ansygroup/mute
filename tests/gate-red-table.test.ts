@@ -193,6 +193,25 @@ const ROWS: Row[] = [
       'it needs a DeskDive built from source and a display, which its own header gives as the reason it is a script rather than a test.',
   },
   {
+    script: 'scripts/check-old-design.mjs',
+    red: 'a hairline the baseline does not permit, which is the design coming back',
+    message: /The previous design came back/,
+    refuses: () =>
+      run('scripts/check-old-design.mjs', {
+        cwd: tree({
+          'src/web/row.css': '.row {\n  border-bottom: 1px solid var(--line);\n}\n',
+          'scripts/old-design-baseline.json': '{}\n',
+        }),
+      }),
+    accepts: () =>
+      run('scripts/check-old-design.mjs', {
+        cwd: tree({
+          'src/web/row.css': '.row {\n  padding: 8px;\n}\n',
+          'scripts/old-design-baseline.json': '{}\n',
+        }),
+      }),
+  },
+  {
     script: 'scripts/check-guide-scripts.mjs',
     exempt:
       'it reads six files out of the working tree and cross-checks all of them. A fixture that satisfied it would be a copy of the repository, and it would break every time the check grew a seventh file.',

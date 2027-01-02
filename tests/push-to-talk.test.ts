@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import {
   appendTranscript,
   answerableFrom,
+  voicePressAction,
+  voicePressDisabled,
   dictationUnavailable,
   pushToTalkBlocked,
   pushToTalkBusy,
@@ -226,4 +228,45 @@ test('the chat page asks whether Mute can answer, and never whether llmReady is 
     'llmReady is not the answer to whether Mute can answer',
   );
   assert.doesNotMatch(page, /modelReady=/, 'the old name is back, so it can be fed llmReady again');
+});
+
+test('the voice control prepares while the model is not here yet, in both of its states', () => {
+  /*
+   * Two walks, one state apart. Walk 6 found `controlDisabled: true` with the model absent; walk 7
+   * found the same sentence with the model downloading, because only `not_downloaded` had been
+   * exempted. `downloading` is exactly when a press is most useful - it is the press that asks the
+   * engine to prepare - so both states are `prepare`, and neither is disabled.
+   */
+  for (const state of ['not_downloaded', 'downloading'] as const) {
+    assert.equal(
+      voicePressAction({ available: false, state }),
+      'prepare',
+      `${state} must ask the engine to prepare`,
+    );
+    assert.equal(
+      voicePressDisabled({ available: false, state }),
+      false,
+      `${state} must not disable the control`,
+    );
+  }
+  assert.equal(voicePressAction({ available: true, state: 'ready' }), 'start');
+  assert.equal(voicePressDisabled({ available: true, state: 'ready' }), false);
+});
+
+test('a control that could do nothing at all is the only one that is disabled', () => {
+  // The engine said it failed: pressing would do nothing, so the control is off.
+  assert.equal(voicePressAction({ available: false, state: 'failed' }), 'none');
+  assert.equal(voicePressDisabled({ available: false, state: 'failed' }), true);
+  /*
+   * And a status that carries no `localInput` is not that case. The build the walk runs against
+   * does not send the field, so `undefined` is the ordinary answer there; refusing the press on it
+   * disabled the only control that asks the engine to fetch the recogniser, which is what run
+   * 53247649132 reported as `The record control is disabled on a fresh profile with no model
+   * ("Hold to dictate")`.
+   */
+  assert.equal(voicePressAction({ available: false }), 'prepare');
+  assert.equal(voicePressDisabled({ available: false }), false);
+  // And the ordinary reasons: not on screen, or already recording.
+  assert.equal(voicePressDisabled({ available: true, state: 'ready', inactive: true }), true);
+  assert.equal(voicePressDisabled({ available: true, state: 'ready', busy: true }), true);
 });

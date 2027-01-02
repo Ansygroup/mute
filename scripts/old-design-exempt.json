@@ -1,0 +1,10 @@
+{
+  "kept": [
+    {
+      "file": "src/web/components/emoji-picker.css",
+      "rule": ".chat-emoji-popover .EmojiPickerReact .epr-category-nav",
+      "text": "border-bottom: 1px solid var(--border);",
+      "reason": "The bottom edge of the library's category strip: it closes the nav against the grid below it. The display that makes it a container belongs to @emoji-mart, not to this file, so the scan cannot see it."
+    }
+  ]
+}

@@ -49,6 +49,11 @@
   display: grid;
   gap: 4px;
   width: 232px;
+  /* thirteen sections do not fit under the disc at the plate's full size, so the list
+     scrolls inside the rail rather than pushing the window off the screen */
+  max-height: calc(100vh - 300px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   margin-top: 12px;
   padding: 10px;
   border: 1px solid rgba(255, 255, 255, 0.55);
@@ -57,6 +62,35 @@
   box-shadow:
     0 0 20px rgba(var(--hue-rgb, 139, 107, 240), 0.18),
     0 12px 44px -14px rgba(var(--hue-rgb, 139, 107, 240), 0.22);
+}
+.mute-settings-group {
+  display: grid;
+  gap: 4px;
+}
+.mute-settings-group + .mute-settings-group {
+  margin-top: 6px;
+}
+.mute-settings-group-label {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 8px 10px 4px;
+  border: 0;
+  background: transparent;
+  color: #8b93a7;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.mute-settings-group-label:hover {
+  color: #b9c0d2;
+}
+.mute-settings-group[data-open='true'] .mute-settings-group-label {
+  color: #2b3242;
 }
 .mute-settings-item {
   display: flex;
@@ -153,11 +187,12 @@
   color: var(--mute-text-hint);
 }
 .mute-settings-page {
+  /* The rows ask how much room they have by this name, the same question the old page's body
+     answered. Without it a narrow window would keep the wide layout and clip the controls. */
+  container: account-settings / inline-size;
   flex: 0 0 auto;
   margin-bottom: 10px;
   padding: 18px 22px 24px;
-  border-radius: 14px;
-  background: rgba(9, 12, 16, 0.94);
   overflow: auto;
 }
 .mute-settings-title {
@@ -175,7 +210,7 @@
 .mute-settings-columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 28px;
+  gap: 32px;
   align-items: start;
 }
 /* the two groups sit on one baseline grid: both start at the same line, each row
@@ -218,13 +253,159 @@
 .mute-settings-governs {
   margin: 22px 0 0;
   padding-top: 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
   font-size: 12.5px;
   line-height: 1.5;
   color: var(--mute-text-hint);
 }
-.mute-settings-empty {
-  margin: 0;
+
+/* An unsaved change is the one thing in this window that is waiting on the person, so it is the
+   one thing that speaks in the amber the room uses for a surface that wants you. The top line and
+   the foot line say the same number in the same words: nothing claims the change is saved while
+   it is still held. */
+.mute-settings-saved[data-state='unsaved'] {
+  color: var(--warning);
+}
+.mute-settings-unsaved {
+  margin-left: auto;
+  color: var(--warning);
   font-size: 12.5px;
+}
+.mute-settings-save-actions {
+  display: inline-flex;
+  gap: 8px;
+  margin-left: 10px;
+}
+.mute-settings-error {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(232, 96, 91, 0.14);
+  color: #ffd9d7;
+  font-size: 12.5px;
+}
+/* The review: what changed, before and after, on the layer's glass like every other dialog body. */
+.mute-settings-review {
+  max-width: 520px;
+  border-radius: 18px;
+  background: var(--glass-fill);
+  color: var(--foreground);
+  backdrop-filter: blur(30px) saturate(1.5);
+}
+.mute-settings-change-list {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.mute-settings-change-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 13px;
+}
+.mute-settings-change-label {
+  min-width: 120px;
+  color: var(--mute-text-secondary);
+}
+.mute-settings-change-before {
   color: var(--mute-text-hint);
+  text-decoration: line-through;
+}
+.mute-settings-review-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+/* Two marks in the rail, both of them a thing waiting on the person rather than a decoration: an
+   unsaved change in this section, and a surface Mute has asked to widen. */
+.mute-settings-dirty,
+.mute-settings-ask {
+  width: 6px;
+  height: 6px;
+  margin-left: auto;
+  border-radius: 50%;
+}
+.mute-settings-dirty {
+  background: var(--warning);
+}
+.mute-settings-ask {
+  background: rgb(var(--hue-rgb, 139, 107, 240));
+  box-shadow: 0 0 8px rgba(var(--hue-rgb, 139, 107, 240), 0.8);
+}
+/* While Mute is driving, the line that says which surfaces are off and how to stop it. */
+.mute-settings-driven {
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(255, 176, 85, 0.12);
+  color: #ffe2c2;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+/* A narrow window: the rail stops taking a column of its own and becomes a strip above the
+   window, and the sections stop asking for two columns they cannot fill. The rows themselves
+   answer the same question through the container the page declares. */
+@media (max-width: 900px) {
+  .mute-settings-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .mute-settings-rail {
+    justify-items: stretch;
+    align-content: start;
+  }
+  /* The mascot sits whole on its white circle and a narrow window never clips it or draws across
+     it - but it also never pushes the first setting below the fold. A capped disc: the face is
+     still the face at 160, and the strip and the content move up under it. */
+  .mute-settings-plate {
+    width: 160px;
+    height: 160px;
+    justify-self: start;
+  }
+  .mute-settings-plate img {
+    width: 120px;
+    height: 120px;
+  }
+  .mute-settings-list {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    max-height: none;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    /* The strip scrolls sideways and a chip cut at the edge is the only hint that it does, which
+       reads as the end of the list. The fade says there is more without drawing over the chips. */
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%);
+  }
+  .mute-settings-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mute-settings-group + .mute-settings-group {
+    margin-top: 0;
+  }
+  .mute-settings-group-label {
+    display: none;
+  }
+  .mute-settings-item {
+    width: auto;
+    flex: none;
+    white-space: nowrap;
+  }
+}
+@container account-settings (max-width: 620px) {
+  .mute-settings-columns:has(> *:nth-child(2)) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
 }

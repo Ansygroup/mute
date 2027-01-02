@@ -8,9 +8,6 @@
   /* the room itself. No lamp, no sun: the ground is a deep field with the
      floor falling away from the viewer and nothing else lit. */
   --room-base: #04050a;
-  --room-mid: #0b0d10;
-  --room-floor: #06070800;
-  --room-floor-solid: #060708;
   --room-image: url('/mute/ground.png');
   /* the ground scrim only has to keep the room readable, not to carry the
      type: at 0.22 the picture is still the picture. The contrast guarantee
@@ -25,8 +22,6 @@
      it is never exceeded; the floor keeps a dark ground reading as glass
      rather than as a hole. See lib/glass-scrim.ts for the derivation and the
      measured cases. */
-  --glass-fill-floor: 0.12;
-  --glass-fill-ceiling: 0.62;
   --glass-fill: rgba(13, 15, 18, 0.44);
   --glass-fill-strong: rgba(11, 13, 16, 0.52);
   --glass-fill-quiet: rgba(13, 15, 18, 0.34);
@@ -42,14 +37,12 @@
   --ink-dim: #9ba2aa;
 
   /* the only warm light in the room */
-  --orbit-light: #8f74ff;
+  --orbit-light: #4f8bf0;
   --orbit-ember: #b3a0ff;
-  --orbit-glow: rgba(124, 92, 255, 0.55);
-  --orbit-glow-ember: rgba(160, 140, 255, 0.34);
+  --orbit-glow: rgba(79, 139, 240, 0.55);
 
   /* the route: one blue, Mute's own accent */
-  --route: #7c5cff;
-  --route-glow: rgba(124, 92, 255, 0.45);
+  --route: #4f8bf0;
 }
 
 html[data-surface='room'] {
@@ -71,10 +64,6 @@ html[data-surface='room'] {
 }
 
 /* The first-run window's own controls, on the room. */
-html[data-surface='room'] .server-entry {
-  color: var(--ink-quiet);
-  text-decoration-color: rgba(255, 255, 255, 0.28);
-}
 html[data-surface='room'] .server-entry:hover {
   color: var(--ink);
 }
@@ -319,21 +308,14 @@ html[data-surface='room'] {
   --white: #0a0b0d;
   --black: #f5f6f8;
   --gray-0: #12151a;
-  --gray-10: #14171c;
   --gray-15: #16191f;
   --gray-20: #1b1f25;
-  --gray-25: #22262d;
   --gray-30: #2b3038;
   --gray-40: #3a4048;
   --gray-50: #6f757d;
   --gray-60: #8b9199;
   --gray-70: #a8aeb6;
-  --gray-80: #c8cdd4;
-  --gray-85: #dadee3;
   --gray-90: #f5f6f8;
-  --pink-10: rgba(0, 113, 227, 0.14);
-  --pink-20: rgba(0, 113, 227, 0.22);
-  --pink-30: rgba(0, 113, 227, 0.34);
   --background: var(--room-base);
   --canvas: var(--room-base);
   --sidebar: #0c0e11;
@@ -346,7 +328,6 @@ html[data-surface='room'] {
   --foreground: var(--ink);
   --text-secondary: var(--ink-quiet);
   --muted-foreground: var(--ink-dim);
-  --placeholder: #7f858d;
   --accent-soft: rgba(0, 113, 227, 0.18);
   --accent-border: rgba(0, 113, 227, 0.42);
   --control: rgba(255, 255, 255, 0.1);
@@ -360,35 +341,23 @@ html[data-surface='room'] {
   --muted: #16191f;
   --border: rgba(255, 255, 255, 0.1);
   --border-strong: rgba(255, 255, 255, 0.18);
-  --hairline: rgba(255, 255, 255, 0.1);
   --glass: rgba(13, 15, 18, 0.62);
-  --glass-strong: rgba(11, 13, 16, 0.74);
   --ring: #0071e3;
   --focus-border: rgba(0, 113, 227, 0.6);
   --focus-halo: 0 0 0 4px rgba(0, 113, 227, 0.24);
   --selection: rgba(0, 113, 227, 0.34);
-  --chat-sent: #0071e3;
   --chat-sent-foreground: #fff;
 }
 
 /* ---- the welcome screen on the room ------------------------------------
    The first screen a person sees is the one that has to carry the idea: the
    glass, the room behind it, and light type that holds. The content sits on
-   the one surface rather than on the bare ground. */
-html[data-surface='room'] .ob-welcome-content {
-  padding: 40px 44px 36px;
-  border-radius: 26px;
-  background: var(--glass-fill);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  box-shadow:
-    0 44px 64px -42px rgba(0, 0, 0, 0.9),
-    0 12px 26px -18px rgba(0, 0, 0, 0.7),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.42),
-    inset 0 -1px 0 0 rgba(255, 255, 255, 0.16),
-    inset 1px 0 0 0 rgba(255, 255, 255, 0.26),
-    inset -1px 0 0 0 rgba(255, 255, 255, 0.26);
-}
-
+   the one surface rather than on the bare ground.
+   The surface is `.ob-welcome-panel`, which the step renders. The rule for
+   `.ob-welcome-content` went on 2 January: it dressed the older structure of
+   the same card, and no component has carried that class since the welcome was
+   rebuilt. A rule for a shape the component no longer has is not a hope worth
+   keeping. */
 html[data-surface='room'] .ob-welcome-copy {
   color: var(--ink);
 }
@@ -479,27 +448,26 @@ html[data-surface='room'] .page {
    Amber is light, so anything filled with it takes dark type rather than
    white: the same rule the edge follows. */
 html[data-surface='room'] {
-  --accent: #7c5cff;
-  --link: #a48cff;
-  --link-hover: #c0afff;
-  --primary: #7c5cff;
-  --primary-hover: #8f74ff;
-  --primary-pressed: #6a49f0;
+  --accent: #4f8bf0;
+  --link: #8fb4f5;
+  --link-hover: #b3cbf8;
+  --primary-pressed: #1f3576;
   --primary-foreground: #ffffff;
-  --ring: #8f74ff;
-  --focus-border: rgba(124, 92, 255, 0.65);
-  --focus-halo: 0 0 0 4px rgba(124, 92, 255, 0.2);
-  --chat-sent: #6a49f0;
+  /* The red the room's ground was already proving in the dark theme. The room owns this surface, so
+     it owns the red that sits on it: without this the light theme resolved --destructive to #d70015,
+     a red picked for a white page, and landed it on #04050a at 3.7:1. */
+  --destructive: #ff6961;
+  --ring: #4f8bf0;
+  --focus-border: rgba(79, 139, 240, 0.65);
+  --focus-halo: 0 0 0 4px rgba(79, 139, 240, 0.2);
   --chat-sent-foreground: #ffffff;
-  --accent-soft: rgba(124, 92, 255, 0.16);
-  --accent-border: rgba(124, 92, 255, 0.42);
-  --pink-10: rgba(124, 92, 255, 0.12);
-  --pink-20: rgba(124, 92, 255, 0.2);
-  --pink-30: rgba(124, 92, 255, 0.3);
-  --brand-pink: #7c5cff;
-  --pink-70: #7c5cff;
-  --pink-80: #6a49f0;
-  --selection: rgba(124, 92, 255, 0.32);
+  --accent-soft: rgba(79, 139, 240, 0.16);
+  --accent-border: rgba(79, 139, 240, 0.42);
+  --pink-10: rgba(79, 139, 240, 0.12);
+  --pink-20: rgba(79, 139, 240, 0.2);
+  --pink-30: rgba(79, 139, 240, 0.3);
+  --brand-pink: #2b4a9e;
+  --selection: rgba(79, 139, 240, 0.32);
   /* Status chips come from the old theme's light pills: near-white fills with dark coloured text.
      On the room a status is a quiet fill and the state in the text. */
   --error-soft: rgba(255, 96, 96, 0.14);
@@ -520,22 +488,6 @@ html[data-surface='room'] {
    schedule and prepared screens carry .secondary-page or .settings-page, so
    .usage-page, .memory-page, .schedule-page and .prepared-page were names
    nothing wore, and they are gone rather than kept as a hope. */
-html[data-surface='room']
-  :is(
-    .secondary-page,
-    .settings-page,
-    .apps-page,
-    .channels-page,
-    .templates-page,
-    .tasks-page,
-    .vault-page,
-    .main-workspace,
-    .workspace-frame,
-    .workspace-body,
-    .conversation-frame
-  ) {
-  background: transparent;
-}
 
 /* A line of text on the ground is read against the wallpaper, not against a panel. The muted
    colour the empty statements use was the same weight as the doodles behind it, so the sentence
@@ -598,41 +550,6 @@ html[data-surface='room'] .statement-value[data-state='open'] {
    Settings is a full-screen panel with its own opaque canvas and a two-column
    layout. On the room it stops painting its own ground, the rail becomes the
    same glass rail as the shell's, and the content column sits on the room. */
-html[data-surface='room'] .settings-page {
-  background: transparent;
-  color: var(--ink);
-}
-
-html[data-surface='room'] .settings-sidebar {
-  background: rgba(8, 9, 11, 0.6);
-  backdrop-filter: blur(18px) saturate(120%);
-  border-right: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-html[data-surface='room'] .settings-sidebar :is(a, button) {
-  color: var(--ink-quiet);
-  border-radius: 10px;
-}
-
-html[data-surface='room'] .settings-sidebar :is(a, button):hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--ink);
-}
-
-html[data-surface='room'] .settings-sidebar [aria-current='page'],
-html[data-surface='room'] .settings-sidebar [aria-selected='true'] {
-  background: rgba(255, 176, 84, 0.12);
-  color: var(--ink);
-  box-shadow: inset 2px 0 0 0 var(--orbit-light);
-}
-
-html[data-surface='room'] .account-settings-body {
-  background: transparent;
-}
-
-html[data-surface='room'] .settings-category > h2 {
-  color: var(--ink);
-}
 
 /* ---- pages that render their own root ----------------------------------
    The ground is fixed and painted first, so a page that renders its own <main>
@@ -674,23 +591,6 @@ html[data-surface='room'] .credential-card {
    room it comes out as an amber pill with amber words. Models and Connections
    both use it. On the room the accent belongs to the primary action and the
    Orbit; a secondary control is a hairline, a light fill and ink type. */
-html[data-surface='room'] :is(.account-region, .settings-section) .button-secondary {
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--hairline);
-}
-html[data-surface='room']
-  :is(.account-region, .settings-section)
-  .button-secondary:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.11);
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
-}
-html[data-surface='room']
-  :is(.account-region, .settings-section)
-  .button-secondary:active:not(:disabled) {
-  background: rgba(255, 255, 255, 0.14);
-}
 
 /* ---- scrollbars belong to the room, not to the desktop ------------------
    The chat scroller drew the platform scrollbar: a light trough and a hard
@@ -874,26 +774,9 @@ html[data-surface='room'] .notice :is(strong, b, a) {
    schedules keep working. So it arrives as a pill in the status column, in
    words rather than a dot, and opens to the reason when someone asks. A
    person who never opens it still knows Mute cannot drive their computer. */
-html[data-surface='room'] .computer-pill {
-  appearance: none;
-  border: 0;
-  border-radius: 999px;
-  padding: 6px 14px;
-  font: inherit;
-  font-size: 13px;
-  background: var(--glass-fill-quiet);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
-  color: var(--ink-quiet);
-  cursor: pointer;
-}
 html[data-surface='room'] .computer-pill:is(:hover, :focus-visible) {
   background: var(--glass-fill);
   color: var(--ink);
-}
-
-html[data-surface='room'] .desktop-update-toast-content .desktop-update-toast-recovery {
-  color: var(--ink-quiet);
 }
 
 /* ---- a status card gets a gutter, not a page underneath it -------------
@@ -906,15 +789,7 @@ html[data-surface='room'] body:has(.desktop-update-toast) .conversation-column {
 }
 /* Settings is a page of its own that spans the window, so it gives the card
    the same gutter rather than running controls underneath it. */
-html[data-surface='room'] body:has(.desktop-update-toast) .account-settings-body {
-  /* The card is 360 wide with a 24px margin: the page clears it by the card's
-     own width plus the gap it keeps from the edge, so nothing runs under it. */
-  padding-right: 408px;
-}
 @media (max-width: 1040px) {
-  html[data-surface='room'] body:has(.desktop-update-toast) .account-settings-body {
-    padding-right: min(408px, 40%);
-  }
 }
 
 /* ---- two states, not one control ---------------------------------------
@@ -1038,11 +913,16 @@ html[data-surface='room'] #root {
 
 /* The first-run window builds its own stylesheet, which does not carry the
    app's button variants: its primary action came out as the platform's grey
-   button. On the room the primary action is the amber, everywhere. */
+   button. On the room the primary action is the navy, everywhere.
+
+   Navy is also the chrome, so the button cannot be found by its hue alone. It
+   is found by its edge instead: a filled navy, white type, and a hairline of a
+   lighter navy that separates it from a ground the same family. The fill alone
+   on this ground reads as a hole. */
 html[data-surface='room'] .button-primary {
-  background: var(--accent);
-  color: #17110a;
-  border: 0;
+  background: #1b2a5e;
+  color: #ffffff;
+  border: 1px solid #35508f;
   /* The utility that would round and size it is generated from the app's
      stylesheet, which this window does not carry. */
   border-radius: 999px;
@@ -1050,10 +930,12 @@ html[data-surface='room'] .button-primary {
   font-weight: 500;
 }
 html[data-surface='room'] .button-primary:is(:hover, :focus-visible) {
-  background: var(--link);
+  background: #22346f;
+  border-color: #4060a8;
 }
 html[data-surface='room'] .button-primary:active {
-  background: #f0a24a;
+  background: #141f47;
+  border-color: #2a4070;
 }
 /* That window also draws a 1px border round the whole body. On the room the
    ground is the surface, so the window edge is not a drawn line. */
@@ -1223,11 +1105,11 @@ html[data-surface='room'] .ob-chip .ob-chip-mark {
 }
 
 html[data-surface='room'] .ob-chip[aria-pressed='true'] {
-  border-color: rgba(124, 92, 255, 0.65);
-  background: linear-gradient(180deg, rgba(124, 92, 255, 0.26), rgba(124, 92, 255, 0.12));
+  border-color: rgba(79, 139, 240, 0.65);
+  background: linear-gradient(180deg, rgba(79, 139, 240, 0.26), rgba(79, 139, 240, 0.12));
   box-shadow:
-    0 0 0 1px rgba(124, 92, 255, 0.35),
-    0 10px 24px -14px rgba(124, 92, 255, 0.8),
+    0 0 0 1px rgba(79, 139, 240, 0.35),
+    0 10px 24px -14px rgba(79, 139, 240, 0.8),
     inset 0 1px 0 0 rgba(255, 255, 255, 0.22);
   color: #f4f6fa;
 }
@@ -1237,7 +1119,7 @@ html[data-surface='room'] .ob-chip[aria-pressed='true'] .ob-chip-mark {
   background: linear-gradient(180deg, #8062ff, #5f3fe0);
   box-shadow:
     0 0 0 1px rgba(163, 145, 255, 0.55),
-    0 0 14px rgba(124, 92, 255, 0.5);
+    0 0 14px rgba(79, 139, 240, 0.5);
 }
 
 /* The frame's old mark and wordmark are the previous language; the creature is the mark now. */
@@ -1246,11 +1128,11 @@ html[data-surface='room'] .ob-header .ob-brand {
 }
 
 html[data-surface='room'] .ob-chip[aria-pressed='true'] {
-  border-color: rgba(124, 92, 255, 0.6);
-  background: linear-gradient(180deg, rgba(124, 92, 255, 0.3), rgba(124, 92, 255, 0.16));
+  border-color: rgba(79, 139, 240, 0.6);
+  background: linear-gradient(180deg, rgba(79, 139, 240, 0.3), rgba(79, 139, 240, 0.16));
   box-shadow:
-    0 0 0 1px rgba(124, 92, 255, 0.35),
-    0 8px 20px -12px rgba(124, 92, 255, 0.7);
+    0 0 0 1px rgba(79, 139, 240, 0.35),
+    0 8px 20px -12px rgba(79, 139, 240, 0.7);
 }
 
 html[data-surface='room'] .ob-chip-input {
@@ -1305,24 +1187,9 @@ html[data-surface='room'] .vault-hero-title {
 }
 
 /* ---- Settings: the rail is a panel, the sections are quieter --------------- */
-html[data-surface='room'] .settings-sidebar {
-  border-right: 1px solid rgba(255, 255, 255, 0.07);
-  background: linear-gradient(180deg, rgba(10, 11, 16, 0.72), rgba(6, 7, 12, 0.66));
-}
-html[data-surface='room'] .account-region > h3,
-html[data-surface='room'] .settings-category > h3 {
+html[data-surface='room'] .account-region > h3 {
   letter-spacing: -0.01em;
   color: var(--ink);
-}
-html[data-surface='room'] .account-theme-scene {
-  border-radius: 12px;
-}
-html[data-surface='room'] .settings-nav-item[aria-current='page'] {
-  border: 1px solid rgba(124, 92, 255, 0.5);
-  background: linear-gradient(180deg, rgba(124, 92, 255, 0.3), rgba(124, 92, 255, 0.14));
-  box-shadow:
-    0 0 0 1px rgba(124, 92, 255, 0.25),
-    0 10px 24px -16px rgba(124, 92, 255, 0.9);
 }
 
 /* ---- Chat: the head has room to sit, and the old mark is not in the card --- */
@@ -1348,12 +1215,6 @@ html[data-surface='room'] .desktop-toolbar {
 }
 
 /* The appearance previews still carried the old rose accent in their little mock cards. */
-html[data-surface='room'] .account-theme-scene b:first-child {
-  background: #d5c8ff;
-}
-html[data-surface='room'] .account-theme-scene.dark b:first-child {
-  background: #4a3a94;
-}
 
 /* Every step of the sequence keeps the creature. The header's old mark was the previous
    language, but hiding it left the step with a bare capsule: the header now carries the same
@@ -1387,7 +1248,7 @@ html[data-surface='room'] .ob-header .ob-brand::before {
     url('/mute/plush.png') center / 78% no-repeat,
     radial-gradient(circle at 50% 42%, #ffffff 0%, #f2f3f7 62%, #e2e4ec 100%);
   box-shadow:
-    0 0 0 1.5px rgba(124, 92, 255, 0.85),
+    0 0 0 1.5px rgba(79, 139, 240, 0.85),
     0 0 26px rgba(255, 255, 255, 0.2),
     0 14px 30px -18px rgba(0, 0, 0, 0.9),
     inset 0 1px 0 rgba(255, 255, 255, 0.9);
@@ -1424,10 +1285,10 @@ html[data-surface='room'] .ob-chip:hover .ob-chip-mark {
 }
 html[data-surface='room'] .ob-chip[aria-pressed='true'] .ob-chip-mark {
   border-color: transparent;
-  background: linear-gradient(180deg, #8f74ff, #5f3fe0);
+  background: linear-gradient(180deg, #35589f, #1f3576);
   box-shadow:
     0 0 0 1px rgba(163, 145, 255, 0.55),
-    0 0 14px rgba(124, 92, 255, 0.55),
+    0 0 14px rgba(79, 139, 240, 0.55),
     inset 0 1px 0 rgba(255, 255, 255, 0.35);
   color: #ffffff;
 }
@@ -1443,7 +1304,7 @@ html[data-surface='room'] .ob-avatar {
     url('/mute/plush.png') center / 86% no-repeat,
     radial-gradient(circle at 50% 42%, #ffffff 0%, #f2f3f7 62%, #e2e4ec 100%);
   box-shadow:
-    0 0 0 1px rgba(124, 92, 255, 0.6),
+    0 0 0 1px rgba(79, 139, 240, 0.6),
     0 0 12px rgba(255, 255, 255, 0.16);
 }
 html[data-surface='room'] .ob-avatar > svg {
@@ -1451,63 +1312,6 @@ html[data-surface='room'] .ob-avatar > svg {
 }
 
 /* ---- The settings rail: an index, not a dump ----------------------------- */
-html[data-surface='room'] .settings-sidebar nav {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  overflow-y: auto;
-  padding-bottom: 8px;
-}
-html[data-surface='room'] .settings-group {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-html[data-surface='room'] .settings-group-label {
-  margin: 0 0 6px;
-  padding: 0 12px;
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: rgba(232, 236, 243, 0.4);
-}
-html[data-surface='room'] .settings-nav-item {
-  height: 34px;
-  padding: 0 12px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: transparent;
-  color: rgba(232, 236, 243, 0.78);
-  font-size: 13.5px;
-  gap: 10px;
-}
-html[data-surface='room'] .settings-nav-item svg {
-  width: 17px;
-  height: 17px;
-  color: rgba(232, 236, 243, 0.55);
-}
-html[data-surface='room'] .settings-nav-item:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: #ffffff;
-}
-html[data-surface='room'] .settings-nav-item[aria-current='location'] {
-  border-color: rgba(124, 92, 255, 0.45);
-  background: linear-gradient(180deg, rgba(124, 92, 255, 0.3), rgba(124, 92, 255, 0.14));
-  box-shadow:
-    0 0 0 1px rgba(124, 92, 255, 0.22),
-    0 10px 24px -18px rgba(124, 92, 255, 0.9),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  color: #ffffff;
-}
-html[data-surface='room'] .settings-nav-item[aria-current='location'] svg {
-  color: #cbbcff;
-}
-html[data-surface='room'] .settings-group-foot {
-  margin-top: auto;
-  padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
 
 /* ---- the chat screen he approved, at room specificity -------------------
    The bubble is drawn by .message-body, not by the row around it, and the
@@ -1541,4 +1345,69 @@ html[data-surface='room'] .chat-page .day-divider {
   display: flex;
   justify-content: center;
   margin: 2px 0 20px;
+}
+
+/* ---- Chat: the banner stops being a white plate, and the needs-you signal is a dot --- */
+
+/* The conversation header was a white card with the plush strip across it. On the room it was the
+   brightest object on the screen, and it repeated a face the panel above the transcript already
+   carries. The controls and the disc stay; the plate goes to the room's own ground, so the eye
+   reaches the conversation first. */
+html[data-surface='room'] .chat-page .mute-head {
+  min-height: 64px;
+  margin: 8px 8px 0;
+  padding: 10px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  background-color: transparent;
+  background-image: none;
+  align-items: center;
+}
+
+html[data-surface='room'] .chat-page .mute-head .mute-face {
+  width: 34px;
+  height: 34px;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-surface='room'] .chat-page .mute-head .mute-face img {
+  width: 34px;
+  height: 34px;
+}
+
+html[data-surface='room'] .chat-page .mute-head .mute-head-name {
+  color: var(--ink, #f5f6f8);
+  font-size: 14px;
+}
+
+html[data-surface='room'] .chat-page .mute-head .mute-head-word {
+  color: var(--ink-dim, rgba(245, 246, 248, 0.55));
+  font-size: 12px;
+}
+
+/* The needs-you card: the state keeps its colour at the size of a signal, not the size of a
+   surface. The border and the fill go to the room's edge, and a small amber dot carries the
+   colour, because the words and the mascot already say what the state is. */
+html[data-surface='room'] .chat-page .mute-status-card[data-state='needs_you'] {
+  border-color: var(--edge, rgba(255, 255, 255, 0.1));
+  background: var(--surface-2, rgba(255, 255, 255, 0.04));
+}
+
+html[data-surface='room'] .chat-page .mute-status-card[data-state='needs_you'] .mute-status-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+html[data-surface='room']
+  .chat-page
+  .mute-status-card[data-state='needs_you']
+  .mute-status-title::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f0a63c;
 }

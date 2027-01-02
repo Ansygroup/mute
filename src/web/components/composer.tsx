@@ -51,7 +51,14 @@ import { useVoiceRecorder } from '../hooks/use-voice-recorder';
 import { MicrophonePicker, VoiceRecorder, VoiceSetup } from './voice-recorder';
 import { MuteMic, MuteSend } from '../design/mute-icons';
 import { usePushToTalk } from '../hooks/use-push-to-talk';
-import { appendTranscript, dictationUnavailable, voiceButtonMode } from '../lib/push-to-talk';
+import { clearVoiceSource, setVoiceSource } from '../lib/voice-activity';
+import {
+  appendTranscript,
+  dictationUnavailable,
+  voiceButtonMode,
+  voicePressAction,
+  voicePressDisabled,
+} from '../lib/push-to-talk';
 import { MessageQuote } from './message';
 
 interface DraftAttachment {
@@ -93,6 +100,8 @@ interface ComposerProps {
   answerable: boolean;
   /** Called when a send is refused because Mute has no model to answer with. */
   onBlockedSend?(): void;
+  /** Told when the recorder starts and stops, so the face can show that it is listening. */
+  onListening?(listening: boolean): void;
   busy?: boolean;
   text: string;
   setText(value: string): void;
@@ -116,6 +125,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     ready,
     answerable,
     onBlockedSend,
+    onListening,
     busy = false,
     text,
     setText,
@@ -780,6 +790,11 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       focus();
     },
   });
+
+  const listening = recorder.phase === 'recording' || dictation.recording;
+  useEffect(() => {
+    onListening?.(listening);
+  }, [listening, onListening]);
   /*
    * The frame owns the download; the composer owns the recording.
    *
@@ -795,6 +810,16 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
    * download is going - and the bar is what a person sees whether or not this composer exists.
    * What this composer needs to know, it already polls from `/api/speech`.
    */
+  /*
+   * The face over the transcript says "Listening" while the microphone is open, so the composer
+   * tells it - it is the only place that knows. Both halves count: the recorder that sends a voice
+   * message and the dictation that lands in the draft.
+   */
+  const hearing = recorder.phase === 'recording' || dictation.recording;
+  useEffect(() => {
+    setVoiceSource('listening', 'composer', hearing);
+    return () => clearVoiceSource('composer');
+  }, [hearing]);
   const voiceMode = voiceButtonMode({ canAnswer: answerable });
   const lengthError = text.length > messageTextLimit ? messageTooLongError : '';
   const showStop = Boolean(onStop && !text.trim() && !attachments.length && !hasRecording);
@@ -895,9 +920,28 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     return () => window.removeEventListener('keydown', key);
   }, [active, ready, recorder.supported, recorder.phase, sendingAudio, canRecord, editor, mac]);
   const recordingPending = recorder.phase === 'requesting' || recorder.phase === 'finishing';
+  /*
+   * A missing recogniser is not a reason to refuse the press: pressing the microphone is the only
+   * thing that starts the download, and the button draws the ring while it prepares. Until
+   * 2027-01-02 it was disabled in exactly that state, so a person on a fresh profile met a control
+   * that did nothing and had no way to make the app able to hear them - the packaged walk found it as
+   * `controlDisabled: true` with `speech.state: not_downloaded`. `ready` is false while the model is
+   * absent, so the missing-model case is excluded from the refusal and the press reaches
+   * `activateMicrophone`, which asks the engine to prepare it.
+   */
+  /*
+   * "Not here yet" has two states, not one. `not_downloaded` is the model absent and nothing
+   * happening; `downloading` is the model arriving - and the packaged walk found the second one:
+   * the page said "Zero is getting ready on this computer, 2.5 GB" while the control was disabled,
+   * because only `not_downloaded` was exempt. A control is disabled when pressing it could do
+   * nothing at all, and in both of these states pressing it asks the engine to prepare.
+   */
+  const recogniserUnready =
+    speech?.localInput?.state === 'not_downloaded' || speech?.localInput?.state === 'downloading';
+  const recogniserMissing = recogniserUnready;
   const microphoneDisabled =
     !active ||
-    !ready ||
+    (!ready && !recogniserMissing) ||
     !recorder.supported ||
     recordingPending ||
     sendingAudio ||
@@ -1179,10 +1223,33 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                 // The reason a disabled control is disabled has to be somewhere a person meets it.
                 title={dictation.availability === 'unavailable' ? dictationUnavailable : undefined}
                 aria-pressed={dictation.recording}
-                disabled={!active || !dictation.available || hasRecording || sendingAudio}
+                /*
+                 * Missing is not the same as unavailable, in this branch as in the record one.
+                 * `voiceButtonMode` sends a person here exactly when Mute cannot answer yet, and
+                 * `dictation.available` is false for the same reason - the recogniser is not on this
+                 * computer. Disabling the control then made the one button that could start the
+                 * preparation the one button that refused the press: the packaged walk found it as
+                 * `The record control is disabled on a fresh profile with no model ("Hold to
+                 * dictate")`, the same sentence as the record branch before it was fixed. So the
+                 * recogniser-missing case is excluded from the refusal and the press reaches
+                 * `prepareAudio`, which is the call that asks the engine to fetch it.
+                 */
+                disabled={voicePressDisabled({
+                  available: dictation.available,
+                  state: speech?.localInput?.state,
+                  busy: hasRecording || sendingAudio || dictation.recording,
+                  inactive: !active,
+                })}
                 onPointerDown={(event) => {
                   event.preventDefault();
-                  if (!dictation.recording) void dictation.start();
+                  const action = voicePressAction({
+                    available: dictation.available,
+                    state: speech?.localInput?.state,
+                    busy: hasRecording || sendingAudio || dictation.recording,
+                    inactive: !active,
+                  });
+                  if (action === 'prepare') void prepareAudio().catch(() => {});
+                  else if (action === 'start') void dictation.start();
                 }}
                 onPointerUp={() => {
                   if (dictation.recording) void dictation.stop();
@@ -1193,7 +1260,14 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                 onKeyDown={(event) => {
                   if (event.key !== ' ' && event.key !== 'Enter') return;
                   event.preventDefault();
-                  if (!dictation.recording) void dictation.start();
+                  const action = voicePressAction({
+                    available: dictation.available,
+                    state: speech?.localInput?.state,
+                    busy: hasRecording || sendingAudio || dictation.recording,
+                    inactive: !active,
+                  });
+                  if (action === 'prepare') void prepareAudio().catch(() => {});
+                  else if (action === 'start') void dictation.start();
                 }}
                 onKeyUp={(event) => {
                   if (event.key !== ' ' && event.key !== 'Enter') return;

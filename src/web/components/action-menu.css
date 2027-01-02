@@ -21,9 +21,6 @@
 .action-menu-surface[data-match-trigger] {
   width: max(220px, var(--radix-popover-trigger-width, 220px));
 }
-.action-menu-compact {
-  width: 194px;
-}
 .action-menu-surface > [role^='menuitem'],
 .action-menu-item {
   gap: 8px;

@@ -2,7 +2,7 @@
   min-width: 0;
 }
 .model-current-section {
-  margin-bottom: 28px;
+  margin-bottom: 32px;
 }
 .model-sentences {
   display: grid;
@@ -72,7 +72,7 @@
   padding: 11px 0;
 }
 .model-service + .model-service {
-  border-top: 1px solid var(--border);
+  margin-top: 12px;
 }
 .model-current-label,
 .model-service-identity,
@@ -138,7 +138,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 0 28px 20px 0;
+  margin: 0 24px 20px 0;
 }
 .model-dialog-title:focus {
   outline: none;
@@ -200,7 +200,7 @@
   padding: 12px 0;
 }
 .model-connection + .model-connection {
-  border-top: 1px solid var(--border);
+  margin-top: 8px;
 }
 .model-connection-label {
   display: flex;
@@ -316,7 +316,7 @@
   container-type: inline-size;
 }
 .model-picker-dialog > h2 {
-  margin: 0 28px 20px 0;
+  margin: 0 24px 20px 0;
 }
 .model-picker-toolbar {
   display: flex;

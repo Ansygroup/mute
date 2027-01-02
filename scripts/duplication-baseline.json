@@ -1,0 +1,118 @@
+{
+  "public/mute/plush.png": {
+    "second-face public/mute/idle.png": 1
+  },
+  "src/frame/primitives.css": {
+    "second-class .sr-only": 1
+  },
+  "src/frame/tokens.css": {
+    "second-token --space-0": 1,
+    "second-token --space-1": 1,
+    "second-token --space-2": 1,
+    "second-token --space-3": 1,
+    "second-token --space-4": 1,
+    "second-token --space-5": 1,
+    "second-token --space-6": 1,
+    "second-token --space-8": 1,
+    "second-token --space-10": 1,
+    "second-token --space-12": 1,
+    "second-token --white": 2,
+    "second-token --black": 2,
+    "second-token --gray-0": 1,
+    "second-token --gray-15": 1,
+    "second-token --gray-20": 1,
+    "second-token --gray-30": 1,
+    "second-token --gray-40": 1,
+    "second-token --gray-50": 1,
+    "second-token --gray-60": 1,
+    "second-token --gray-70": 1,
+    "second-token --background": 2,
+    "second-token --canvas": 1,
+    "second-token --surface": 2,
+    "second-token --surface-overlay": 2,
+    "second-token --surface-subtle": 2,
+    "second-token --surface-inset": 2,
+    "second-token --hover": 2,
+    "second-token --foreground": 2,
+    "second-token --text-secondary": 2,
+    "second-token --muted-foreground": 2,
+    "second-token --accent": 2,
+    "second-token --accent-soft": 2,
+    "second-token --border": 3,
+    "second-token --border-strong": 2,
+    "second-token --ring": 2,
+    "second-token --success": 2,
+    "second-token --warning": 2,
+    "second-token --overlay": 2,
+    "second-token --shadow-sm": 2,
+    "second-token --shadow-cursor": 2,
+    "second-token --shadow-panel": 2,
+    "second-token --control-radius": 1,
+    "second-token --radius-full": 1,
+    "second-token --card-radius": 1,
+    "second-token --menu-item-radius": 1,
+    "second-token --tracking-tight": 1,
+    "second-token --tracking-body": 1,
+    "second-token --page-inline": 2,
+    "second-token --page-width": 1,
+    "second-token --chat-width": 1
+  },
+  "src/web/components/attachment-card.css": {
+    "second-class .attachment-video-toolbar": 1
+  },
+  "src/web/components/message-actions.css": {
+    "second-class .chat-page .message-actions": 1
+  },
+  "src/web/components/message-presentation.css": {
+    "second-class .booking-status": 1
+  },
+  "src/web/components/motion.css": {
+    "second-class .sidebar .brand-glyph": 1
+  },
+  "src/web/components/private-entry.css": {
+    "second-class .private-entry-workspace": 1
+  },
+  "src/web/components/schedule-run.css": {
+    "second-class .schedule-run-line": 1,
+    "second-class .schedule-run-error": 1
+  },
+  "src/web/components/task-card.tsx": {
+    "second-control TaskCard": 1
+  },
+  "src/web/design/mute-chat.css": {
+    "second-class .chat-page": 1,
+    "second-class .chat-page .messages": 1,
+    "second-class .chat-page .mute-head": 1,
+    "second-class .chat-page .message-bubble": 1,
+    "second-class .chat-page .message": 1,
+    "second-class .chat-page .model-setup > svg": 1,
+    "second-class .chat-page .model-setup h2": 1,
+    "second-class .mute-browser-address": 1,
+    "second-class .mute-browser-count": 1,
+    "second-class .mute-browser-page": 1,
+    "second-class .chat-page .conversation-scroll > .conversation-column": 1
+  },
+  "src/web/design/room.css": {
+    "second-class .app-shell": 1,
+    "second-class .workspace-frame": 1,
+    "second-class .workspace-body": 1,
+    "second-class .main-workspace": 1,
+    "second-class .conversation-frame": 1,
+    "second-class .conversation-body": 1,
+    "second-class .chat-route": 1
+  },
+  "src/web/pages/browser.css": {
+    "second-class .browser-window": 1
+  },
+  "src/web/pages/chat.css": {
+    "second-class .composer-right": 1,
+    "second-class .task-card": 1,
+    "second-class .live-line": 1
+  },
+  "src/web/pages/onboarding/steps/privacy.tsx": {
+    "second-control Privacy": 1
+  },
+  "src/web/pages/plan-controls.css": {
+    "second-class .secondary-heading-actions": 1
+  }
+}

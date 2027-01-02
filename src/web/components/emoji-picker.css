@@ -119,6 +119,8 @@
 
 .chat-emoji-popover .EmojiPickerReact .epr-category-nav {
   padding: 0 8px 8px;
+  /* The bottom edge of the category strip, restored: it closes the nav against the grid below it,
+     and it was dropped as if it were a rule between rows. */
   border-bottom: 1px solid var(--border);
 }
 

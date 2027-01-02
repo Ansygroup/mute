@@ -3,18 +3,18 @@
    it broke, and the surfaces stack in the order below. */
 :root {
   --mute-ground: #0b0a10;
-  --mute-chrome: #0d0b14;
-  --mute-window: #100e18;
   --mute-well: #16131f;
-  --mute-card: #f6f7fa;
   --mute-violet: #8b6bf0;
   --mute-text: #e9e7f0;
   --mute-text-secondary: #c9c3dc;
   --mute-text-hint: #a3b1c6;
   --mute-done: #4cb86a;
+  /* the two shades the done green needs to read as a lit surface: the top of its
+     gradient and the bottom of the one that goes past the base */
+  --mute-done-lift: #58c878;
+  --mute-done-deep: #3ea75b;
   --mute-failed: #e8605b;
   --mute-idle: #757a87;
-  --mute-needs-you: #e9e7f0;
   /* One set of measures for every surface in this design. A window, the panel
      inside it and a card on it share the radius; two blocks that sit next to
      each other share the gap; every title bar, badge and divider is one height
@@ -42,21 +42,16 @@
   --foreground: #f5f7fa;
   --text-secondary: #aab3c0;
   --muted-foreground: #8a94a6;
-  --placeholder: #8a94a6;
   --border: rgba(245, 247, 250, 0.08);
   --border-strong: rgba(245, 247, 250, 0.14);
-  --hairline: rgba(245, 247, 250, 0.08);
-  --accent: #7c5cff;
+  --accent: #4f8bf0;
   --accent-soft: rgba(59, 130, 246, 0.16);
-  --primary: #6a49f0;
-  --primary-hover: #8f74ff;
-  --chat-sent: #6a49f0;
   --chat-sent-foreground: #fff;
   --hover: rgba(245, 247, 250, 0.06);
   --control: rgba(245, 247, 250, 0.08);
   --control-hover: rgba(245, 247, 250, 0.12);
   --input-background: #171c26;
-  --ring: #8f74ff;
+  --ring: #4f8bf0;
   --focus-border: rgba(59, 130, 246, 0.55);
   --focus-halo: 0 0 0 4px rgba(29, 78, 216, 0.18);
   background: var(--background);
@@ -114,7 +109,6 @@
   min-height: 44px;
 }
 .chat-page .composer {
-  --field-bg: #171c26;
 }
 .chat-page .composer > .composer-editor,
 .chat-page .composer > .tiptap {
@@ -145,7 +139,7 @@
 }
 .chat-page .composer-right .button[type='submit'],
 .chat-page .composer-right .button.primary {
-  background: #6a49f0;
+  background: var(--primary);
   color: #fff;
 }
 
@@ -179,11 +173,11 @@
   background: #1e2530;
 }
 .chat-page .composer-resting-bar .composer-send {
-  background: #4cb86a;
+  background: var(--mute-done);
   color: #06240f;
 }
 .chat-page .composer-resting-bar .composer-send:hover {
-  background: #58c878;
+  background: var(--mute-done-lift);
 }
 .chat-page .composer-resting-field {
   display: flex;
@@ -316,23 +310,17 @@ body:has(.chat-page) .room-ground {
   justify-items: center;
   gap: 0;
 }
+/* The face's structure only: its size, its disc and the plush's inset are set once, below, where
+   the mark is defined. The declarations that used to sit here were always overridden by that block,
+   so they were dead weight that read as if they painted. */
 .chat-page .mute-face {
   position: relative;
   display: grid;
   place-items: center;
-  width: 96px;
-  height: 96px;
-  box-shadow: 0 0 0 5px rgba(246, 247, 250, 0.5);
-  border-radius: 50%;
-  background: #ffffff;
   overflow: visible;
 }
 .chat-page .mute-face img {
   display: block;
-  width: 96px;
-  height: 96px;
-  border-radius: 50%;
-  object-fit: cover;
 }
 .chat-page .mute-presence {
   position: absolute;
@@ -341,7 +329,7 @@ body:has(.chat-page) .room-ground {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #7c5cff;
+  background: var(--accent);
   box-shadow: 0 0 0 2px #05070d;
 }
 .chat-page .mute-head-name {
@@ -443,7 +431,7 @@ body:has(.chat-page) .room-ground {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #7c5cff;
+  background: var(--accent);
   flex: none;
 }
 .mute-strip .mute-what {
@@ -811,12 +799,20 @@ body:has(.chat-page)::after {
   width: 54px;
   height: 54px;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f2f3f7 62%, #e4e6ee 100%);
-  box-shadow:
+  /* The disc is defined once, in mascot-panel.css, because the panel over the transcript draws the
+     same face; the literal here is that file's value, so the header still renders if the panel's
+     stylesheet is not on the page. */
+  background: var(
+    --mute-disc,
+    radial-gradient(circle at 50% 42%, #ffffff 0%, #f2f3f7 62%, #e4e6ee 100%)
+  );
+  box-shadow: var(
+    --mute-disc-ring,
     0 0 0 1px rgba(255, 255, 255, 0.55),
     0 0 26px rgba(255, 255, 255, 0.22),
     0 14px 30px -18px rgba(0, 0, 0, 0.9),
-    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+    inset 0 1px 0 rgba(255, 255, 255, 0.75)
+  );
 }
 .chat-page .mute-face img {
   width: 46px;
@@ -829,7 +825,7 @@ body:has(.chat-page)::after {
   bottom: 2px;
   width: 9px;
   height: 9px;
-  background: #7c5cff;
+  background: var(--accent);
   box-shadow:
     0 0 0 2px #06070c,
     0 0 10px rgba(124, 92, 255, 0.85);
@@ -950,7 +946,7 @@ body:has(.chat-page)::after {
   padding: 0 22px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 999px;
-  background: linear-gradient(180deg, #8f74ff, #6a49f0);
+  background: linear-gradient(180deg, #35589f, #1f3576);
   box-shadow:
     0 0 0 1px rgba(143, 116, 255, 0.4),
     0 14px 30px -14px rgba(124, 92, 255, 0.8),
@@ -988,7 +984,7 @@ body:has(.chat-page)::after {
 .chat-page .composer-resting-bar .composer-send,
 .chat-page .composer-resting-bar .composer-send:hover {
   border-color: transparent;
-  background: linear-gradient(180deg, #58c878, #4cb86a);
+  background: linear-gradient(180deg, var(--mute-done-lift), var(--mute-done));
   box-shadow:
     0 0 0 1px rgba(76, 184, 106, 0.45),
     0 0 20px rgba(76, 184, 106, 0.45),
@@ -1359,7 +1355,7 @@ body:has(.chat-page)::after {
   padding: 7px 16px;
   border: 1px solid rgba(76, 184, 106, 0.55);
   border-radius: 999px;
-  background: linear-gradient(180deg, #4cb86a, #3ea75b);
+  background: linear-gradient(180deg, var(--mute-done), var(--mute-done-deep));
   box-shadow:
     0 0 0 1px rgba(76, 184, 106, 0.3),
     0 10px 24px -14px rgba(76, 184, 106, 0.9),
@@ -1533,7 +1529,7 @@ body:has(.chat-page) .room-ground {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #4cb86a;
+  background: var(--mute-done);
 }
 .chat-page .mute-head-word,
 .chat-page .mute-presence {
@@ -1714,4 +1710,67 @@ html[data-surface='room'] .chat-page .conversation-scroll:has(.model-setup) {
 .chat-page .chat-window[data-dragging='true'] .mute-chat-grip-e,
 .chat-page .chat-window[data-dragging='true'] .mute-chat-grip-s {
   cursor: grabbing;
+}
+
+/* The room's line about the model. It is the product speaking: no red, no warning icon, and no
+   control on the state whose action is waiting. */
+.chat-page .model-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 12px 16px;
+  margin: 0 auto 12px;
+  max-width: 720px;
+  border-radius: 14px;
+  background: var(--mute-well);
+  color: var(--mute-text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.chat-page .model-line-text {
+  margin: 0;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.chat-page .model-line-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 100%;
+}
+.chat-page .model-line-field input,
+.chat-page .model-line-field select {
+  min-height: 36px;
+  flex: 1 1 160px;
+  min-width: 0;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--mute-text);
+  padding: 0 10px;
+  font-size: 14px;
+}
+/* The one action this line offers sits inside its sentence, so it reads as words that can be
+   pressed rather than a control bolted on: the room's own text colour, underlined. */
+.chat-page .model-line .button-ghost {
+  color: var(--mute-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 0;
+  min-height: 0;
+  height: auto;
+}
+/* The affirmative in the room is the done-green; a violet button is the theme's chrome showing
+   through, and it is not a meaning this product gives one. */
+.chat-page .model-line .button-primary {
+  background: linear-gradient(180deg, var(--mute-done-lift), var(--mute-done));
+  color: #06240f;
+}
+.chat-page .model-line-error {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--mute-text-secondary);
+  font-size: 13px;
 }

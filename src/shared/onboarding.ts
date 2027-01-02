@@ -1,6 +1,17 @@
 import type { Connection } from './contracts.ts';
 
-export const onboardingSteps = ['welcome', 'brain', 'task', 'notifications', 'privacy'] as const;
+/*
+ * First run is one card and three questions about how Mute should behave. There is no step that sets
+ * up a model: Zero is there on launch, and a provider is something a person adds later from Settings
+ * if they want one.
+ */
+export const onboardingSteps = ['welcome', 'task', 'notifications', 'privacy'] as const;
+
+/*
+ * Steps an earlier build saved that this copy no longer asks. Someone who stopped on one continues at
+ * the question that now follows it, so the opening card does not come back for a second look.
+ */
+export const retiredOnboardingSteps: Record<string, OnboardingStep> = { brain: 'task' };
 export const onboardingVersion = 6;
 export type OnboardingStep = (typeof onboardingSteps)[number];
 

@@ -51,6 +51,14 @@ jobs:
       # the module graph instead of the list, on every pull request, in a required job.
       - name: Every module the packaged engine imports is in the package
         run: node scripts/check-engine-source.mjs
+      - name: Every route obeys the design rules
+        run: node scripts/check-design-rules.mjs
+      - name: Nothing the app cannot reach is left in the stylesheets
+        run: node scripts/check-dead-design.mjs
+      - name: The previous design does not come back
+        run: node scripts/check-old-design.mjs
+      - name: Nothing is defined twice
+        run: node scripts/check-duplication.mjs
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:

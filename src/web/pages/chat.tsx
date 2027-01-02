@@ -25,9 +25,12 @@ import {
 } from '../components/icons';
 import { ConsentSheet } from '../components/consent-sheet';
 import { MuteBack, MuteCamera, MuteMenu, MuteMic, MutePlus } from '../design/mute-icons';
+import { MascotPanel, mascotStateFrom } from '../components/mascot-panel';
+import { ModelLine } from '../components/model-line';
+import { useVoiceActivity } from '../lib/voice-activity';
 import { MenuPage } from '../design/menu-page';
 import { BrowserPanel } from '../design/browser-panel';
-import { SettingsPanel } from '../design/settings-panel';
+import type { AccountTab } from '../components/account-menu';
 import { WorkspaceDesktop } from '../design/workspace-desktop';
 import { openTasks } from '../design/workspace-desktop-model';
 import { TraceDrawer } from '../components/trace-drawer';
@@ -405,6 +408,7 @@ export function Chat({
   onFeedback,
   onDismissFeedbackDiscovery,
   onReturnToMemory,
+  onOpenSettings,
   turnTraces = false,
   onReset,
 }: {
@@ -431,6 +435,7 @@ export function Chat({
   onFeedback?(): void;
   onDismissFeedbackDiscovery?(): void;
   onReturnToMemory?(): void;
+  onOpenSettings?(tab?: AccountTab): void;
 }) {
   const dateFormat = useDateFormat();
   const [traceOpen, setTraceOpen] = useState(() => readUiPreference('mute.trace-open') === 'true');
@@ -2474,6 +2479,8 @@ export function Chat({
      idle. Listening and speaking need the recorder and the voice player, which live inside the
      composer and the message list, so those two are not wired yet. */
   const needsYou = Boolean(state.tasks?.some((task) => task.status === 'needs_you'));
+  /* The microphone and the speaker, as the composer and the audio player report them. */
+  const voice = useVoiceActivity();
   const muteState = needsYou
     ? { sprite: 'waiting', word: 'Waiting for you' }
     : !runningTurn
@@ -2484,7 +2491,6 @@ export function Chat({
   const muteStep = live[0]?.step ?? live[0]?.title ?? '';
   const [menuOpen, setMenuOpen] = useState(false);
   const [browserOpen, setBrowserOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const topTask = openTasks(state.tasks ?? [])[0];
   /* The choices a task's question carries, read off the message that asked it, so
      the workspace window offers the real answers instead of a way to go and find
@@ -2548,10 +2554,10 @@ export function Chat({
             open={menuOpen}
             onClose={() => setMenuOpen(false)}
             onOpenBrowser={() => setBrowserOpen(true)}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={() => onOpenSettings?.('General')}
           />
           <BrowserPanel open={browserOpen} onClose={() => setBrowserOpen(false)} />
-          <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+
           <WorkspaceDesktop
             open
             onClose={() => {}}
@@ -2635,6 +2641,20 @@ export function Chat({
               )}
             </section>
           )}
+          {/* The room's own line about the model, above the face: it says what is happening with
+              the key or the download, and carries the action in the same breath. */}
+          <ModelLine />
+          {/* The product's face, above the transcript. The state comes from the same signals the
+              header reads, plus the two the components below announce; waiting is asked before
+              working, because a task that wants the person outranks a turn that is still running. */}
+          <MascotPanel
+            state={mascotStateFrom({
+              listening: voice.listening,
+              speaking: voice.speaking,
+              waiting: needsYou,
+              working: runningTurn && !needsYou,
+            })}
+          />
           <div
             className="conversation-scroll"
             ref={scroll}

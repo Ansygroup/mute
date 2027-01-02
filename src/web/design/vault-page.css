@@ -96,7 +96,7 @@ html[data-surface='room'] .vault-page .vault-door-text span {
   color: var(--mute-text-hint);
 }
 
-/* The list is the same card: rows separated by the same line, no second frame around it. */
+/* The list is the same card, with no second frame around it; the rows carry their own space. */
 html[data-surface='room'] .vault-page .vault-browser {
   border-radius: var(--mute-radius);
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -110,9 +110,10 @@ html[data-surface='room'] .vault-page .vault-search input {
   background: rgba(255, 255, 255, 0.05);
   color: var(--mute-text);
 }
-html[data-surface='room'] .vault-page .vault-items > * + * {
-  border-top: 1px solid var(--mute-line);
-}
+/* The rows carry 12px above and 12px below of their own, so two rows meet with 24px between them.
+   The 10px margin that stood here was put in the place of the line the sweep removed, and it goes:
+   nothing is added in its place. */
+
 html[data-surface='room'] .vault-page .vault-detail-column {
   border-radius: var(--mute-radius);
   border: 1px solid rgba(255, 255, 255, 0.1);

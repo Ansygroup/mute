@@ -133,6 +133,14 @@
 .usage-chart-area {
   fill: var(--surface-subtle);
 }
+/* Under the room the subtle surface is #1c1c1e, which is the ground: the area under the line
+   disappeared and the chart read as a bare line. The room's quiet glass is what fills it there. */
+html[data-surface='room'] .usage-chart-area {
+  fill: var(--glass-fill-quiet);
+}
+html[data-surface='room'] .usage-chart-point {
+  stroke: var(--mute-well, var(--surface));
+}
 .usage-chart-spent,
 .usage-chart-forecast,
 .usage-chart-limit {
@@ -202,7 +210,6 @@
   gap: 4px;
   width: 100%;
   padding: 0 0 8px;
-  border-bottom: 1px solid var(--border);
 }
 .usage-turn-summary {
   margin: 0;

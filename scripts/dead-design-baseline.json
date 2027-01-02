@@ -1,0 +1,47 @@
+{
+  "src/frame/gate.ts": {
+    "test-only-file src/frame/gate.ts": 1
+  },
+  "src/web/components/chat-tools.tsx": {
+    "test-only-file src/web/components/chat-tools.tsx": 1
+  },
+  "src/web/components/emoji-picker.css": {
+    "dead-class EmojiPickerReact": 1
+  },
+  "src/web/components/feedback.css": {
+    "dead-class feedback-discovery-heading": 1
+  },
+  "src/web/components/glass-surface.tsx": {
+    "orphan-file src/web/components/glass-surface.tsx": 1
+  },
+  "src/web/components/transitions.css": {
+    "dead-class t-skel-skeleton": 1,
+    "dead-class t-toast": 1
+  },
+  "src/web/design/room.css": {
+    "dead-class server-entry": 1,
+    "dead-class computer-pill": 1,
+    "dead-token --pink-10": 1,
+    "dead-token --pink-20": 1,
+    "dead-token --pink-30": 1
+  },
+  "src/web/lib/glass-scrim.ts": {
+    "orphan-file src/web/lib/glass-scrim.ts": 1
+  },
+  "src/web/pages/chat.css": {
+    "dead-class voice-recorder-header": 1,
+    "dead-class chat-report-button": 1,
+    "dead-class chat-report-action": 1,
+    "dead-class inline-name": 1,
+    "dead-class inline-name-form": 1,
+    "dead-class push-to-talk-live": 1,
+    "dead-class push-to-talk-dot": 1,
+    "dead-class push-to-talk-error": 1
+  },
+  "src/web/pages/onboarding/steps/welcome.css": {
+    "dead-class ob-welcome-note": 1
+  },
+  "src/web/pages/tasks.css": {
+    "dead-class tasks-ideas": 1
+  }
+}

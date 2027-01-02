@@ -173,9 +173,6 @@
 .composer-editor li[data-type='taskItem'] > div {
   flex: 1;
 }
-.composer-editor .selectedCell {
-  background: var(--accent-soft);
-}
 .composer-reply {
   padding: 8px 8px 8px;
   gap: 8px;
@@ -276,9 +273,6 @@
   align-items: center;
   gap: 8px;
 }
-.voice-recorder-header {
-  justify-content: space-between;
-}
 .voice-recorder-header > .button-icon {
   width: 28px;
   height: 28px;
@@ -351,10 +345,6 @@
 }
 .recording-waveform-progress {
   fill: var(--accent);
-}
-.voice-recorder-preview {
-  width: 36px;
-  padding: 0;
 }
 .recording-preview {
   display: grid;
@@ -549,14 +539,6 @@ button.message-work:is(:hover, :focus-visible) {
 :root[data-desktop='true'] .chat-page .conversation-scroll {
   --chat-edge-offset: var(--desktop-titlebar-height);
   padding-top: calc(var(--desktop-titlebar-height) + 16px);
-}
-.chat-report-action {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--chat-action-gap);
-  min-height: 60px;
-  padding: 12px 32px;
 }
 .chat-report-button {
   min-height: var(--chat-action-size);
@@ -1152,7 +1134,6 @@ button.message-work:is(:hover, :focus-visible) {
   min-height: 32px;
   gap: 12px;
   padding-top: 12px;
-  border-top: 1px solid var(--border);
   color: var(--muted-foreground);
   font-size: 11px;
 }
@@ -1459,7 +1440,6 @@ button.message-work:is(:hover, :focus-visible) {
   display: grid;
   gap: 2px;
   padding-top: 12px;
-  border-top: 1px solid var(--border);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -1564,7 +1544,7 @@ button.task-chip:is(:hover, :focus-visible) {
   padding: 2px 10px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: transparent;
+  background: var(--hover);
   color: inherit;
   font: inherit;
   font-weight: 500;

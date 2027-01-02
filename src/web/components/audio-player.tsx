@@ -1,10 +1,12 @@
 import { Tooltip } from './tooltip';
 import { useEffect, useId, useRef, useState } from 'react';
+import { clearVoiceSource, setVoiceSource } from '../lib/voice-activity';
 import { Download, LoaderCircle, Pause, Play, RotateCcw } from './icons';
 import { loadAudioWaveform } from '../lib/audio-waveform';
 import { artifactDisplayUrl, localPreviewUrl, ownedArtifactUrl } from '../lib/attachment-url';
 import type { ImagePreview } from './attachment-images';
 import { Button } from './ui';
+import { setClipPlaying } from '../lib/audio-playing';
 
 function audioTime(seconds: number) {
   const value = Math.max(0, Math.floor(seconds));
@@ -37,6 +39,12 @@ function Player({ item, selected = false, onDuration }: AudioPlayerProps) {
   const [waiting, setWaiting] = useState(false);
   const [failed, setFailed] = useState(false);
   const [rate, setRate] = useState(1);
+  /* The face says "Speaking" while a reply is playing. This player is the only thing that knows,
+     and it names itself so two clips open at once cannot leave the face speaking after both stop. */
+  useEffect(() => {
+    setVoiceSource('speaking', clip, playing);
+    return () => clearVoiceSource(clip);
+  }, [clip, playing]);
   useEffect(() => {
     const element = container.current;
     if (!element) return;
@@ -129,6 +137,7 @@ function Player({ item, selected = false, onDuration }: AudioPlayerProps) {
           }
         }}
         onPlay={(event) => {
+          setClipPlaying(clip, true);
           document.querySelectorAll('audio').forEach((other) => {
             if (other !== event.currentTarget) other.pause();
           });
@@ -138,8 +147,14 @@ function Player({ item, selected = false, onDuration }: AudioPlayerProps) {
         }}
         onPlaying={() => setWaiting(false)}
         onWaiting={() => setWaiting(true)}
-        onPause={stopFollowing}
-        onEnded={stopFollowing}
+        onPause={() => {
+          setClipPlaying(clip, false);
+          stopFollowing();
+        }}
+        onEnded={() => {
+          setClipPlaying(clip, false);
+          stopFollowing();
+        }}
         onRateChange={(event) => setRate(event.currentTarget.playbackRate)}
         onTimeUpdate={(event) => setCurrent(event.currentTarget.currentTime)}
         onError={() => {

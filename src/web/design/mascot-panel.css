@@ -1,0 +1,114 @@
+/*
+ * The disc the plush sits on, written once. The chat header's mark and this panel both draw it, so
+ * the surface is a variable here and the header reads it with the same values as its fallback - two
+ * classes were carrying the same gradient and the same four shadows, which is how two faces drift.
+ */
+:root {
+  --mute-disc: radial-gradient(circle at 50% 42%, #ffffff 0%, #f2f3f7 62%, #e4e6ee 100%);
+  --mute-disc-ring:
+    0 0 0 1px rgba(255, 255, 255, 0.55), 0 0 26px rgba(255, 255, 255, 0.22),
+    0 14px 30px -18px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  /* The plush inside the disc: the header holds it at 46 of 54, and the panel is the same face. */
+  --mute-plush-inset: 85%;
+}
+
+/*
+ * The mascot over the transcript.
+ *
+ * The disc is the room's own white face: the same radial white and the same shadow the chat header
+ * wears, so the plush reads as the product's face in both places. It inherits nothing else: no
+ * glass, no accent, no primary, no button rule and no fixed position. The dot is a dot - it takes
+ * the ink and says only whether the face is at rest or moving, because a colour on this panel would
+ * read as a meaning it does not have. The state is the word.
+ */
+.mascot-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 0 10px;
+  background: none;
+  border: 0;
+  color: var(--ink, #f5f6f8);
+  pointer-events: none;
+}
+
+.mascot-panel-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: var(--mute-disc);
+  box-shadow: var(--mute-disc-ring);
+  animation: mascot-panel-bob 2.86s ease-in-out infinite;
+}
+
+.mascot-panel-face img {
+  display: block;
+  /* The plush sits inside the disc, it does not fill it: at full size the crest is cut by the
+     circle's edge, and the header holds the same face at the same inset. */
+  width: var(--mute-plush-inset);
+  height: var(--mute-plush-inset);
+  object-fit: contain;
+  border-radius: 0;
+  border: 0;
+}
+
+.mascot-panel-dot {
+  position: absolute;
+  right: 0;
+  bottom: 3px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.45;
+  /* It sits on a white disc, so it needs the ground's ring to read as a light on the face rather
+     than a smudge on the white. */
+  box-shadow: 0 0 0 2px var(--ground, #0d0b13);
+}
+
+.mascot-panel-word {
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--ink-quiet, rgba(233, 231, 240, 0.72));
+}
+
+/* Moving is the difference between the states here: the face is one still picture, so a busy state
+   pulses the dot rather than redrawing the plush. The bob is the character's own breath, at the
+   room's rate (2.2 rad/s), and it runs in every state - a face that stops breathing reads as off. */
+.mascot-panel[data-state='working'] .mascot-panel-dot,
+.mascot-panel[data-state='listening'] .mascot-panel-dot,
+.mascot-panel[data-state='speaking'] .mascot-panel-dot {
+  opacity: 1;
+  animation: mascot-panel-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes mascot-panel-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes mascot-panel-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot-panel-face,
+  .mascot-panel-dot {
+    animation: none;
+  }
+}

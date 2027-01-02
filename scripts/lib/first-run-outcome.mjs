@@ -77,6 +77,20 @@ const IMAGE_FAILURES = [
  * @param {string} [record]
  * @returns {BlockedGap[]}
  */
+/**
+ * Whether a profile was taken, from the startup record alone.
+ *
+ * The ranked summary is the line that proves one exists. The two other profile lines say the
+ * opposite, and one of them starts `Main thread profile:` - a looser pattern reads a failure to
+ * stop the profiler as a profile that was taken, which is how a report ends up claiming the one
+ * thing it was added to prove. The head carries its window when the profiler knows when it started
+ * (`over 29s from 2027-01-02T04:15:38.042Z.`), and that is the shape the app writes now, so both
+ * shapes count as taken and neither failure line does.
+ */
+export function profileTaken(record = '') {
+  return /Main thread profile over \d+s(?: from [^.]+)?\./.test(record);
+}
+
 export function blockedGaps(record = '') {
   const text = String(record);
   return [

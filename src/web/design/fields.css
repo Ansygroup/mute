@@ -1,0 +1,194 @@
+/*
+ * The app's own list and day pickers, in place of the browser's.
+ *
+ * They take the room's ground and its type, so a dropdown in a dialog looks like the dialog and a
+ * calendar looks like the app rather than like the operating system. One hue does the work: the
+ * selection is the room's own edge and ink, not a new accent.
+ */
+.app-select,
+.app-date {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+.app-select-trigger,
+.app-date-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid var(--edge, rgba(255, 255, 255, 0.1));
+  background: var(--surface-2, rgba(255, 255, 255, 0.04));
+  color: var(--ink, #f5f6f8);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.app-select-trigger:hover,
+.app-date-trigger:hover {
+  border-color: var(--edge-strong, rgba(255, 255, 255, 0.18));
+}
+
+.app-select-trigger:focus-visible,
+.app-date-trigger:focus-visible,
+.app-select-option:focus-visible,
+.app-date-day:focus-visible,
+.app-date-step:focus-visible {
+  outline: 2px solid var(--focus, #7c8cf8);
+  outline-offset: 2px;
+}
+
+.app-select-value,
+.app-date-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-date-value.is-empty {
+  color: var(--ink-dim, rgba(245, 246, 248, 0.5));
+}
+
+.app-select-list {
+  position: absolute;
+  z-index: 40;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  max-height: 260px;
+  overflow-y: auto;
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid var(--edge-strong, rgba(255, 255, 255, 0.14));
+  background: var(--surface-raised, #171b2c);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+.app-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  color: var(--ink, #f5f6f8);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.app-select-option.is-active {
+  background: var(--surface-2, rgba(255, 255, 255, 0.06));
+}
+
+.app-select-option.is-selected {
+  font-weight: 600;
+}
+
+.app-date-pop {
+  position: absolute;
+  z-index: 40;
+  left: 0;
+  top: calc(100% + 6px);
+  width: 232px;
+  padding: 10px;
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid var(--edge-strong, rgba(255, 255, 255, 0.14));
+  background: var(--surface-raised, #171b2c);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+.app-date-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.app-date-month {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink, #f5f6f8);
+}
+
+.app-date-step,
+.app-date-clear,
+.app-date-today {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  color: var(--ink-dim, rgba(245, 246, 248, 0.6));
+  border-radius: 6px;
+  padding: 4px 6px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.app-date-step:hover,
+.app-date-clear:hover,
+.app-date-today:hover {
+  color: var(--ink, #f5f6f8);
+  background: var(--surface-2, rgba(255, 255, 255, 0.06));
+}
+
+.app-date-week,
+.app-date-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.app-date-week {
+  margin-bottom: 4px;
+}
+
+.app-date-week span {
+  text-align: center;
+  font-size: 11px;
+  color: var(--ink-dim, rgba(245, 246, 248, 0.45));
+}
+
+.app-date-day {
+  border: 0;
+  background: none;
+  color: var(--ink, #f5f6f8);
+  font: inherit;
+  font-size: 12px;
+  padding: 6px 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.app-date-day:hover:not(:disabled) {
+  background: var(--surface-2, rgba(255, 255, 255, 0.08));
+}
+
+.app-date-day:disabled {
+  color: var(--ink-dim, rgba(245, 246, 248, 0.25));
+  cursor: default;
+}
+
+.app-date-day.is-selected {
+  background: var(--edge-strong, rgba(255, 255, 255, 0.18));
+  font-weight: 700;
+}
+
+.app-date-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  border-top: 1px solid var(--edge, rgba(255, 255, 255, 0.08));
+  padding-top: 6px;
+}

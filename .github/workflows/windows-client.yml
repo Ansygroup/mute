@@ -5,10 +5,6 @@ name: windows-client
 # was never built is not a hand.
 
 on:
-  pull_request:
-    paths:
-      - 'windows-client/**'
-      - '.github/workflows/windows-client.yml'
   push:
     branches: [main]
     paths:
