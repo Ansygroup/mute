@@ -65,7 +65,12 @@ const endpoint = String(flag('endpoint', 'https://api.github.com')).replace(/\/$
 const apply = has('apply');
 const offlineRelease = flag('release', undefined);
 const runsFile = flag('runs', undefined);
-const artifactsFile = flag('artifacts', undefined);
+/* A fixture that can only express one run cannot see the bug this gate was written for: the run that
+ * kept the voice evidence is the newest one, and a tag build is the oldest. So the flag repeats. */
+const artifactsFiles = args.reduce((list, value, index) => {
+  if (value === '--artifacts' && args[index + 1]) list.push(args[index + 1]);
+  return list;
+}, []);
 const assetsDir = flag('assets', undefined);
 const commit = flag('commit', undefined);
 
@@ -180,34 +185,54 @@ check(
 );
 
 if (green.length) {
-  const run = green.at(-1);
-  let artifacts;
-  if (artifactsFile) {
-    try {
-      artifacts = JSON.parse(readFileSync(String(artifactsFile), 'utf8'));
-    } catch (cause) {
-      refuse(`the run's artifacts could not be read (${cause.message})`, 2);
+  /* The runs API answers newest first. A tag push runs the open walk, and the voice evidence can only
+   * come from a dispatch on the same commit, so the run that kept it is the newest, not the oldest.
+   * Reading `at(-1)` inspected the one run that by definition cannot carry it, and refused a release
+   * whose evidence was already there. Every green run is read, newest first, and the answer names the
+   * run that kept the artifact. */
+  const candidates = [...green].reverse();
+  const artifactsFor = async (run, index) => {
+    const file = artifactsFiles[index] ?? (artifactsFiles.length === 1 ? artifactsFiles[0] : undefined);
+    if (file) {
+      try {
+        return JSON.parse(readFileSync(String(file), 'utf8'));
+      } catch (cause) {
+        refuse(`the run's artifacts could not be read (${cause.message})`, 2);
+      }
     }
-  } else {
-    artifacts = await api(`${endpoint}/repos/${repository}/actions/runs/${run.id}/artifacts`);
+    return api(`${endpoint}/repos/${repository}/actions/runs/${run.id}/artifacts`);
+  };
+  const read = [];
+  for (const [index, run] of candidates.entries()) {
+    read.push({ run, artifacts: await artifactsFor(run, index) });
   }
-  const kept = (artifacts?.artifacts ?? []).find((artifact) => artifact.name === ARTIFACT);
+  const installerRun = read.find((entry) =>
+    (entry.artifacts?.artifacts ?? []).some((artifact) => artifact.name === ARTIFACT),
+  );
+  const kept = (installerRun?.artifacts?.artifacts ?? []).find(
+    (artifact) => artifact.name === ARTIFACT,
+  );
   check(
     Boolean(kept),
     kept
-      ? `run ${run.id} kept ${ARTIFACT} (${kept.size_in_bytes} bytes)`
-      : `run ${run.id} kept no ${ARTIFACT} artifact, so there is nothing to point a download at`,
+      ? `run ${installerRun.run.id} kept ${ARTIFACT} (${kept.size_in_bytes} bytes)`
+      : `no green run on this commit kept ${ARTIFACT}, so there is nothing to point a download at`,
   );
 
   /* A green build is not the same as a proven one. A tag build always runs the open walk, which stops
    * at the composer; the packaged app can reach that and still die preparing its computer, and on
    * 2027-01-02 every voice dispatch in the repository's history did exactly that. So the release has
    * to show a green run that kept the voice evidence, and only a dispatch produces one. */
-  const heard = (artifacts?.artifacts ?? []).find((artifact) => artifact.name === VOICE_ARTIFACT);
+  const voiceRun = read.find((entry) =>
+    (entry.artifacts?.artifacts ?? []).some((artifact) => artifact.name === VOICE_ARTIFACT),
+  );
+  const heard = (voiceRun?.artifacts?.artifacts ?? []).find(
+    (artifact) => artifact.name === VOICE_ARTIFACT,
+  );
   check(
     Boolean(heard),
     heard
-      ? `run ${run.id} kept ${VOICE_ARTIFACT} (${heard.size_in_bytes} bytes), so a packaged voice walk passed on this commit`
+      ? `run ${voiceRun.run.id} kept ${VOICE_ARTIFACT} (${heard.size_in_bytes} bytes), so a packaged voice walk passed on this commit`
       : `no green run on this commit kept ${VOICE_ARTIFACT}, so nothing here proves the packaged app can dictate. Dispatch windows-build on this commit with no inputs: voice is the default, and a tag build only ever runs the open walk`,
   );
 }

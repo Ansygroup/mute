@@ -181,7 +181,7 @@ test('a green run that kept no installer artifact does not become latest', async
   const dir = fixture({ artifacts: [{ name: 'windows-runtime-assets', size_in_bytes: 1 }] });
   await assert.rejects(run(process.execPath, [script, ...offline(dir)]), (error: any) => {
     assert.equal(error.code, 1);
-    assert.match(error.stderr, /kept no windows-installer artifact/);
+    assert.match(error.stderr, /no green run on this commit kept windows-installer/);
     return true;
   });
 });
