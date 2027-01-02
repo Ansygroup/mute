@@ -85,7 +85,9 @@ const assets = [
   { name: 'SHA256SUMS-linux-x64', size: 88, digest: 'sha256:6', browser_download_url: 'x' },
 ];
 
-function fixture(options: { drop?: string; source?: string } = {}) {
+function fixture(
+  options: { drop?: string; source?: string; runs?: unknown[]; artifacts?: unknown[] } = {},
+) {
   const dir = mkdtempSync(join(tmpdir(), 'promote-'));
   const release = {
     id: 42,
@@ -100,6 +102,20 @@ function fixture(options: { drop?: string; source?: string } = {}) {
   );
   writeFileSync(join(dir, 'runtime-release.json'), JSON.stringify(runtime));
   writeFileSync(join(dir, 'release-linux-x64.json'), JSON.stringify(linux));
+  writeFileSync(
+    join(dir, 'runs.json'),
+    JSON.stringify({
+      workflow_runs: options.runs ?? [
+        { id: 53212307747, head_sha: commit, status: 'completed', conclusion: 'success' },
+      ],
+    }),
+  );
+  writeFileSync(
+    join(dir, 'artifacts.json'),
+    JSON.stringify({
+      artifacts: options.artifacts ?? [{ name: 'windows-installer', size_in_bytes: 2316761999 }],
+    }),
+  );
   return dir;
 }
 
@@ -111,6 +127,10 @@ const offline = (dir: string, extra: string[] = []) => [
   dir,
   '--commit',
   commit,
+  '--runs',
+  join(dir, 'runs.json'),
+  '--artifacts',
+  join(dir, 'artifacts.json'),
   ...extra,
 ];
 
@@ -129,6 +149,36 @@ test('a stale release does not become latest, even when every file is there', as
   await assert.rejects(run(process.execPath, [script, ...offline(dir)]), (error: any) => {
     assert.equal(error.code, 1);
     assert.match(error.stderr, /was built from the tag commit/);
+    return true;
+  });
+});
+
+test('a release whose commit has no packaged build does not become latest', async () => {
+  const dir = fixture({ runs: [] });
+  await assert.rejects(run(process.execPath, [script, ...offline(dir)]), (error: any) => {
+    assert.equal(error.code, 1);
+    assert.match(error.stderr, /a packaged Windows build ran on fe6fb2b0/);
+    assert.match(error.stderr, /no build of this commit to promote/);
+    return true;
+  });
+});
+
+test('a release whose packaged build failed does not become latest, and the run is named', async () => {
+  const dir = fixture({
+    runs: [{ id: 53212307747, head_sha: commit, status: 'completed', conclusion: 'failure' }],
+  });
+  await assert.rejects(run(process.execPath, [script, ...offline(dir)]), (error: any) => {
+    assert.equal(error.code, 1);
+    assert.match(error.stderr, /53212307747: failure/);
+    return true;
+  });
+});
+
+test('a green run that kept no installer artifact does not become latest', async () => {
+  const dir = fixture({ artifacts: [{ name: 'windows-runtime-assets', size_in_bytes: 1 }] });
+  await assert.rejects(run(process.execPath, [script, ...offline(dir)]), (error: any) => {
+    assert.equal(error.code, 1);
+    assert.match(error.stderr, /kept no windows-installer artifact/);
     return true;
   });
 });
@@ -155,6 +205,7 @@ test('a complete, current release is promoted, and the request it sends says so'
       ...offline(dir, ['--apply', '--endpoint', `http://127.0.0.1:${port}`]),
     ]);
     assert.match(stdout, /PROMOTED/);
+    assert.match(stdout, /run 53212307747 kept windows-installer \(2316761999 bytes\)/);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }

@@ -14,10 +14,17 @@
  * present with the size and digest the manifest states, and only then flips the release to
  * `prerelease: false` and `make_latest: true`.
  *
- * It refuses on two things, and they are different defects:
+ * It refuses on three things, and they are different defects:
+ *   unbuilt    - no packaged Windows build ran green on the commit being released;
  *   incomplete - a file a manifest names is missing, or its size or digest does not match;
  *   stale      - the manifests on the release were built from a different commit than the tag.
  * A stale release is the 0.10.31 defect: everything internally consistent, nothing current.
+ *
+ * The first one is why a packaged build runs on every pull request that touches a carried file. The
+ * assets being on the release proves the upload happened; it does not prove the walk ran, and a run
+ * that failed after its upload leaves the same files. So this asks the workflow runs about the commit
+ * itself and names the run and the artifact it kept: a promotion says which build it promoted, not
+ * only which files it found. A tag cut from a commit nobody built never gets here at all.
  *
  * What it does not cover, said here rather than discovered later: if one platform's job fails after
  * the other has published the prerelease, this never runs, so the release stays a prerelease with a
@@ -28,6 +35,8 @@
  * Usage:
  *   node scripts/check-release-promotion.mjs <tag> [--apply]
  *   node scripts/check-release-promotion.mjs <tag> --release <json> --assets <dir> --commit <sha>   (offline)
+ *   --runs <json> --artifacts <json>   the workflow runs for that commit and one run's artifacts,
+ *                                      as the API returns them, for the offline form
  *   --endpoint <url>   the API base, for the stub server the gate table runs against
  *   --apply            actually PATCH the release; without it the decision is printed and nothing moves
  * Exit 0 when the release may be promoted (and, with --apply, was), 1 when it must not be, 2 when the
@@ -50,6 +59,8 @@ const has = (name) => args.includes(`--${name}`);
 const endpoint = String(flag('endpoint', 'https://api.github.com')).replace(/\/$/, '');
 const apply = has('apply');
 const offlineRelease = flag('release', undefined);
+const runsFile = flag('runs', undefined);
+const artifactsFile = flag('artifacts', undefined);
 const assetsDir = flag('assets', undefined);
 const commit = flag('commit', undefined);
 
@@ -134,6 +145,54 @@ const check = (ok, sentence) => {
   lines.push(`${ok ? 'ok  ' : 'NO  '} ${sentence}`);
   if (!ok) problems.push(sentence);
 };
+
+/* The packaged build has to be green on the commit being released, and the run and its artifact are
+ * named. A release whose installer nobody built is the same defect as a release whose assets came
+ * from another commit: it looks complete and it is not this code. */
+const WORKFLOW = 'windows-build.yml';
+const ARTIFACT = 'windows-installer';
+let runs;
+if (runsFile) {
+  try {
+    runs = JSON.parse(readFileSync(String(runsFile), 'utf8'));
+  } catch (cause) {
+    refuse(`the workflow runs could not be read (${cause.message})`, 2);
+  }
+} else {
+  runs = await api(
+    `${endpoint}/repos/${repository}/actions/workflows/${WORKFLOW}/runs?head_sha=${tagCommit}&per_page=100`,
+  );
+}
+const onCommit = (runs?.workflow_runs ?? []).filter((run) => run.head_sha === tagCommit);
+const green = onCommit.filter((run) => run.status === 'completed' && run.conclusion === 'success');
+check(onCommit.length > 0, `a packaged Windows build ran on ${tagCommit}`);
+check(
+  green.length > 0,
+  onCommit.length
+    ? `one of them concluded success (${onCommit.map((run) => `${run.id}: ${run.conclusion ?? run.status}`).join(', ')})`
+    : 'so there is no build of this commit to promote',
+);
+
+if (green.length) {
+  const run = green.at(-1);
+  let artifacts;
+  if (artifactsFile) {
+    try {
+      artifacts = JSON.parse(readFileSync(String(artifactsFile), 'utf8'));
+    } catch (cause) {
+      refuse(`the run's artifacts could not be read (${cause.message})`, 2);
+    }
+  } else {
+    artifacts = await api(`${endpoint}/repos/${repository}/actions/runs/${run.id}/artifacts`);
+  }
+  const kept = (artifacts?.artifacts ?? []).find((artifact) => artifact.name === ARTIFACT);
+  check(
+    Boolean(kept),
+    kept
+      ? `run ${run.id} kept ${ARTIFACT} (${kept.size_in_bytes} bytes)`
+      : `run ${run.id} kept no ${ARTIFACT} artifact, so there is nothing to point a download at`,
+  );
+}
 
 const windows = await manifest('release-win32-x64.json');
 const runtime = await manifest('runtime-release.json');
