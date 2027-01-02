@@ -2257,8 +2257,10 @@ test('engine source includes startup reporting and documentation without site de
     'docs/package.json',
     'docs/src/assets/fixture.png',
     'dist/web/index.html',
-    'LICENSE',
-    'NOTICE',
+    // The engine ships the LICENSES directory and THIRD-PARTY-NOTICES.md; #1070 renamed these and
+    // this fixture kept the old names, so the copy it exercises was not the copy that ships.
+    'LICENSES/Apache-2.0.txt',
+    'THIRD-PARTY-NOTICES.md',
     'desktop/main/engine.mjs',
     'desktop/main/feedback.mjs',
     'desktop/main/system-certificates.mjs',
@@ -2266,6 +2268,8 @@ test('engine source includes startup reporting and documentation without site de
     'desktop/runtime/assets.mjs',
     'desktop/runtime/database.mjs',
     'desktop/runtime/guest-config.mjs',
+    'desktop/runtime/prepare-image-core.mjs',
+    'desktop/runtime/prepare-lock.mjs',
   ]) {
     await mkdir(dirname(join(source, path)), { recursive: true });
     await writeFile(join(source, path), 'Synthetic engine fixture');
@@ -2306,7 +2310,12 @@ test('engine source imports only production dependencies outside the development
     for (const entry of await readdir(directory, { withFileTypes: true })) {
       const path = join(directory, entry.name);
       if (entry.isDirectory()) {
-        if (path !== join(repository, 'src/web')) await walk(path);
+        // The browser layers are shipped as built assets under dist/web, not as engine source.
+        if (
+          !['web', 'frame', 'host'].includes(entry.name) ||
+          !path.startsWith(join(repository, 'src'))
+        )
+          await walk(path);
       } else if (/\.(?:ts|tsx|mjs)$/.test(entry.name)) files.push(path);
     }
   };
