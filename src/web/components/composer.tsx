@@ -938,6 +938,21 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     recordingPending ||
     sendingAudio ||
     (!text.trim() && !attachments.length && !hasRecording);
+  // Nothing to send and nothing running: the send circle would draw as a dead grey ring beside
+  // the microphone, so it stops drawing. It stays in the form, disabled, so the focus that moves
+  // to it when a recording starts still lands on a control, and Enter keeps one submit target.
+  const sendResting =
+    sendDisabled &&
+    !text.trim() &&
+    !attachments.length &&
+    !hasRecording &&
+    !recordingPending &&
+    !sendingAudio &&
+    !preparingSpeech &&
+    !lengthError &&
+    pendingUploads === 0 &&
+    recorder.phase === 'idle' &&
+    !dictation.recording;
   function retryAudio() {
     recorder.clearError();
     setShowAudioSetup(false);
@@ -1324,7 +1339,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
               ref={sendButton}
               type="submit"
               size="icon"
-              className={`send-button${hasRecording ? ' send-audio-button' : ''}`}
+              className={`send-button${hasRecording ? ' send-audio-button' : ''}${sendResting ? ' is-resting' : ''}`}
               title={sendDisabled ? undefined : sendLabel}
               aria-label={sendLabel}
               disabled={sendDisabled}

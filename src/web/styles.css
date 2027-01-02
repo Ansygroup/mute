@@ -1418,6 +1418,11 @@ input[type='range']:disabled {
   box-shadow: none;
   opacity: 1;
 }
+/* An empty composer draws no send circle: the microphone is the last control in the row until
+   there is something to send. */
+.send-button.is-resting {
+  display: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .send-button {
     transition: background 140ms;
