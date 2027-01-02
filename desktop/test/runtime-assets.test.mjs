@@ -5392,7 +5392,7 @@ test('the computer starts without PostgreSQL unless a data move is pending, a fa
               Internal: false,
               IPAM: { Config: [{ Subnet: `172.31.${80 + index}.0/24` }] },
               Options: {
-                'com.docker.network.bridge.name': `nod-${role}`,
+                'com.docker.network.bridge.name': `mute-${role}`,
                 'com.docker.network.bridge.enable_icc': 'false',
               },
             },
@@ -5506,16 +5506,33 @@ test('the computer starts without PostgreSQL unless a data move is pending, a fa
         await Promise.race([waiting, timedOut]).finally(() => clearTimeout(bound));
         signal.abort(new Error('Synthetic setup cancelled'));
       }
-      const { runtime, error } = await result;
+      const { runtime, error: startError } = await result;
+      /*
+       * finishRuntime returns as soon as the chat half is up: the container images arrive behind
+       * the window, and `computerReady` is the promise that says they did. The assertions below
+       * are about what the container start did, so they have to wait for it - and its rejection
+       * is the failure the outcomes name, not a rejection of finishRuntime itself.
+       */
+      let error = startError;
+      if (!error && runtime?.computerReady)
+        try {
+          await runtime.computerReady;
+        } catch (failure) {
+          error = failure;
+        }
       assert.equal(onMoved, 0);
       assert.equal(moved, 0);
       assert.equal(calls.includes('database-connect'), outcome === 'move-failed');
+      // A pre-rename build left its containers attached to `nod-*` networks, and the runtime
+      // removes those networks as part of the rename. What must never happen is a start deleting a
+      // volume or a network this build uses.
       assert.ok(
         !calls.some(
           (command) =>
             Array.isArray(command) &&
             ['volume', 'network'].includes(command[0]) &&
-            command[1] === 'rm',
+            command[1] === 'rm' &&
+            !(command[0] === 'network' && String(command[2]).startsWith('nod-')),
         ),
       );
       const memoryOf = (name) => {
@@ -5562,17 +5579,23 @@ test('the computer starts without PostgreSQL unless a data move is pending, a fa
         calls.some((command) => command[0] === 'prepare-image' && command[1] === 'postgres'),
         false,
       );
-      const removal = calls.findIndex(
-        (command) => Array.isArray(command) && command.join(' ') === `rm --force ${names.postgres}`,
-      );
-      assert.ok(removal >= 0);
-      assert.ok(
-        removal <
-          calls.findIndex(
-            (command) =>
-              Array.isArray(command) && command[0] === 'run' && command.includes(names.workspace),
-          ),
-      );
+      // The Windows guest drives its own Docker, and this fixture records only its image calls, so
+      // the removal ordering is asserted where it can be seen. The facts above - no PostgreSQL run
+      // and no readiness probe - hold on both.
+      if (!windows) {
+        const removal = calls.findIndex(
+          (command) =>
+            Array.isArray(command) && command.join(' ') === `rm --force ${names.postgres}`,
+        );
+        assert.ok(removal >= 0);
+        assert.ok(
+          removal <
+            calls.findIndex(
+              (command) =>
+                Array.isArray(command) && command[0] === 'run' && command.includes(names.workspace),
+            ),
+        );
+      }
       if (windows)
         assert.deepEqual(
           Object.keys((await windows.read()).images).sort(),
@@ -5632,7 +5655,7 @@ test('the computer starts without PostgreSQL unless a data move is pending, a fa
         outcome.startsWith('low-memory') ? '/tmp:size=256m' : '/tmp:size=1g',
         '/home/node:uid=1000,gid=1000,mode=700,size=256m',
       ]);
-      assert.deepEqual(Object.keys(runtime).sort(), ['close', 'environment']);
+      assert.deepEqual(Object.keys(runtime).sort(), ['close', 'computerReady', 'environment']);
       assert.deepEqual(Object.keys(runtime.environment).sort(), [
         'DOCKER_CONFIG',
         'DOCKER_CONTEXT',
