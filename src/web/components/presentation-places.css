@@ -110,7 +110,7 @@
 }
 .place-pin[aria-pressed='true'] {
   border-color: var(--accent-border);
-  background: var(--primary);
+  background: var(--accent);
   color: var(--primary-foreground);
   z-index: 1;
 }

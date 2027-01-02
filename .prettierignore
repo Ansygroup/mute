@@ -18,3 +18,8 @@ skills/explainer-video/engine/
 # One JSON object per line, as the run wrote it: a record of each clip, not one JSON document. Do not
 # Reformat it into an array, and do not drop this line.
 docs/voice/evidence/wake-real.json
+
+# Written by `node scripts/pages-list.mjs` from the routing in `app.tsx`, so the table is the
+# script's output rather than a document someone edits. Reformatting it here would be undone by the
+# next run of the script, and the run is what keeps it true.
+docs/pages-automation.md

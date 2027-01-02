@@ -21,9 +21,9 @@
   --pink-10: #eaf2ff;
   --pink-20: #d9e8ff;
   --pink-30: #bcd7ff;
-  --brand-pink: #7c5cff;
-  --pink-70: #7c5cff;
-  --pink-80: #6b4cf5;
+  --brand-pink: #1e3a8a;
+  --pink-70: #1e3a8a;
+  --pink-80: #16295f;
   --background: var(--white);
   --canvas: var(--background);
   --sidebar: #f2f2f7;
@@ -37,14 +37,16 @@
   --text-secondary: var(--gray-70);
   --muted-foreground: var(--gray-60);
   --placeholder: var(--gray-50);
-  --accent: #7c5cff;
-  --accent-soft: rgba(124, 92, 255, 0.12);
-  --accent-border: rgba(124, 92, 255, 0.34);
+  /* One palette: the product's action colour is the navy, and the accent is the brighter blue the
+     room's face is drawn in. They are two roles, not two hues picked separately. */
+  --accent: #2563eb;
+  --accent-soft: rgba(37, 99, 235, 0.12);
+  --accent-border: rgba(37, 99, 235, 0.34);
   --link: var(--accent);
-  --link-hover: #6b4cf5;
-  --primary: #7c5cff;
-  --primary-hover: #8b70ff;
-  --primary-pressed: #6b4cf5;
+  --link-hover: #1d4ed8;
+  --primary: #1e3a8a;
+  --primary-hover: #24479f;
+  --primary-pressed: #16295f;
   --primary-foreground: #fff;
   --chat-sent: #1d4ed8;
   --chat-sent-foreground: #fff;
@@ -64,7 +66,7 @@
   --hairline: rgba(0, 0, 0, 0.085);
   --glass: rgba(255, 255, 255, 0.72);
   --glass-strong: rgba(255, 255, 255, 0.9);
-  --ring: #7c5cff;
+  --ring: #2563eb;
   --focus-border: rgba(0, 113, 227, 0.55);
   --focus-halo: 0 0 0 4px rgba(0, 113, 227, 0.14);
   --selection: rgba(0, 113, 227, 0.18);
@@ -153,13 +155,14 @@
   --text-secondary: #a1a1a6;
   --muted-foreground: #8e8e93;
   --placeholder: #6e6e73;
-  --accent: #7c5cff;
-  --accent-soft: rgba(124, 92, 255, 0.18);
-  --accent-border: rgba(124, 92, 255, 0.42);
-  --link: #7c5cff;
-  --primary: #7c5cff;
-  --primary-hover: #8b70ff;
-  --primary-pressed: #6b4cf5;
+  /* The same two roles on the dark ground: navy for the action, the brighter blue for the accent. */
+  --accent: #4f8bf0;
+  --accent-soft: rgba(79, 139, 240, 0.2);
+  --accent-border: rgba(79, 139, 240, 0.42);
+  --link: var(--accent);
+  --primary: #2b4a9e;
+  --primary-hover: #35589f;
+  --primary-pressed: #1f3576;
   --chat-sent: #1d4ed8;
   --chat-sent-foreground: #fff;
   --control: rgba(255, 255, 255, 0.12);
@@ -175,7 +178,7 @@
   --hairline: rgba(255, 255, 255, 0.12);
   --glass: rgba(28, 28, 30, 0.72);
   --glass-strong: rgba(28, 28, 30, 0.9);
-  --ring: #7c5cff;
+  --ring: #2563eb;
   --focus-border: rgba(124, 92, 255, 0.6);
   --focus-halo: 0 0 0 4px rgba(124, 92, 255, 0.22);
   --selection: rgba(124, 92, 255, 0.32);

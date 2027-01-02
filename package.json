@@ -52,7 +52,8 @@
     "measure:attachment": "tsx scripts/attachment-read-measure.ts",
     "measure:first-reply": "tsx scripts/first-reply-probe.mts --runs 3",
     "measure:parts": "tsx scripts/parts-bench.ts",
-    "test:shell": "bash scripts/test-parallel.sh"
+    "test:shell": "bash scripts/test-parallel.sh",
+    "check:old-design": "node scripts/check-old-design.mjs"
   },
   "dependencies": {
     "@audio/decode-mp3": "1.3.1",
@@ -60,6 +61,7 @@
     "@audio/decode-vorbis": "1.3.4",
     "@audio/decode-wav": "2.0.0",
     "@audio/decode-webm": "1.6.1",
+    "@bklit/ui": "0.1.0-beta.1",
     "@chat-adapter/state-pg": "^4.49.0",
     "@chat-adapter/telegram": "^4.49.0",
     "@chat-adapter/whatsapp": "^4.49.0",

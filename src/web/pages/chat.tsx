@@ -27,10 +27,11 @@ import { ConsentSheet } from '../components/consent-sheet';
 import { MuteBack, MuteCamera, MuteMenu, MuteMic, MutePlus } from '../design/mute-icons';
 import { MenuPage } from '../design/menu-page';
 import { BrowserPanel } from '../design/browser-panel';
-import { SettingsPanel } from '../design/settings-panel';
+import type { AccountTab } from '../components/account-menu';
 import { WorkspaceDesktop } from '../design/workspace-desktop';
 import { openTasks } from '../design/workspace-desktop-model';
 import { TraceDrawer } from '../components/trace-drawer';
+import { ModelLine } from '../components/model-line';
 import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
 import type {
   Activity,
@@ -405,6 +406,7 @@ export function Chat({
   onFeedback,
   onDismissFeedbackDiscovery,
   onReturnToMemory,
+  onOpenSettings,
   turnTraces = false,
   onReset,
 }: {
@@ -431,6 +433,7 @@ export function Chat({
   onFeedback?(): void;
   onDismissFeedbackDiscovery?(): void;
   onReturnToMemory?(): void;
+  onOpenSettings?(tab?: AccountTab): void;
 }) {
   const dateFormat = useDateFormat();
   const [traceOpen, setTraceOpen] = useState(() => readUiPreference('mute.trace-open') === 'true');
@@ -2484,7 +2487,6 @@ export function Chat({
   const muteStep = live[0]?.step ?? live[0]?.title ?? '';
   const [menuOpen, setMenuOpen] = useState(false);
   const [browserOpen, setBrowserOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const topTask = openTasks(state.tasks ?? [])[0];
   /* The choices a task's question carries, read off the message that asked it, so
      the workspace window offers the real answers instead of a way to go and find
@@ -2548,10 +2550,10 @@ export function Chat({
             open={menuOpen}
             onClose={() => setMenuOpen(false)}
             onOpenBrowser={() => setBrowserOpen(true)}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={() => onOpenSettings?.('General')}
           />
           <BrowserPanel open={browserOpen} onClose={() => setBrowserOpen(false)} />
-          <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+
           <WorkspaceDesktop
             open
             onClose={() => {}}
@@ -2635,6 +2637,7 @@ export function Chat({
               )}
             </section>
           )}
+          <ModelLine />
           <div
             className="conversation-scroll"
             ref={scroll}

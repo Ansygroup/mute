@@ -1,5 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
-import { DataSharing } from '../../../components/data-sharing';
+import { useEffect, useState } from 'react';
 import { ArrowRight } from '../../../components/icons';
 import { Button } from '../../../components/ui';
 import {
@@ -9,17 +8,11 @@ import {
 } from '../../../lib/desktop';
 import type { StepProps } from '..';
 
-/**
- * The four things Mute is for, in the order the app itself uses them. They are the same four on
- * every screen of first run: the welcome names them once, and the rest of the sequence is each of
- * them in turn.
+/*
+ * One card, one press. It says what Mute is and gets out of the way: no list of what it can do, no
+ * tour, no permission asked before there is anything to permit, and nothing set up here that the app
+ * can set up itself. A person should be able to read it in the time it takes to press the button.
  */
-const surfaces = [
-  { name: 'Chat', line: 'Hand over work' },
-  { name: 'Tasks', line: 'Own workspace' },
-  { name: 'Schedules', line: 'Runs while away' },
-  { name: 'Vault', line: 'Keys and logins' },
-];
 
 /**
  * Whether the private computer can actually start on this machine.
@@ -49,8 +42,6 @@ function useRuntimeUnavailable(): boolean {
 
 export function Welcome({
   onNext,
-  usageShared,
-  traces,
   actionLabel = 'Get started',
   local = desktopRuntimeAvailable() ||
     ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname),
@@ -80,12 +71,7 @@ export function Welcome({
         <div className="ob-welcome-disc" aria-hidden="true">
           <img src="/mute/plush.png" alt="" draggable={false} />
         </div>
-        <p className="ob-welcome-pill">Mute</p>
         <div className="ob-welcome-panel">
-          <p className="ob-welcome-state">
-            <span className="ob-welcome-dot" aria-hidden="true" />
-            Setting up on this computer
-          </p>
           <h1 className="ob-welcome-heading">An assistant that finishes what you hand it.</h1>
           <p className="ob-welcome-copy">
             Ask in your own words. Mute plans the work, does it, and reports back.
@@ -111,25 +97,7 @@ export function Welcome({
               On this machine: chat and apps only. Mute cannot start its workspace here.
             </p>
           )}
-          {usageShared && (
-            <p className="ob-welcome-usage">
-              Share anonymous usage with the people who build Mute, so they can see where it gets
-              stuck. <DataSharing className="ob-link" usage traces={traces?.enabled} />
-            </p>
-          )}
         </div>
-        <ul className="ob-welcome-cards" aria-label="What Mute does">
-          {surfaces.map((surface, index) => (
-            <li
-              key={surface.name}
-              className="ob-welcome-card"
-              style={{ '--card-delay': `${180 + index * 70}ms` } as CSSProperties}
-            >
-              <strong>{surface.name}</strong>
-              <span>{surface.line}</span>
-            </li>
-          ))}
-        </ul>
       </div>
     </section>
   );

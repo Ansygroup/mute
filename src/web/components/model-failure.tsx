@@ -23,7 +23,7 @@ export function ModelFailureCard({ failure }: { failure: ModelFailureSummary }) 
       </details>
       <div className="model-failure-actions">
         <a className="model-failure-link" href="/settings/models">
-          Change the model or check its connection in {appPages['/settings/models']}
+          See whether Zero is answering in {appPages['/settings/models']}
         </a>
       </div>
     </section>

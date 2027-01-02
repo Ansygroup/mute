@@ -238,7 +238,6 @@
     padding-left: 0;
     padding-top: 12px;
     border-left: 0;
-    border-top: 1px solid var(--border);
   }
 }
 .request-facts div {
@@ -266,7 +265,6 @@
   align-items: center;
   gap: 12px;
   padding-top: 12px;
-  border-top: 1px solid var(--border);
 }
 .request-foot-note {
   flex: 1;
