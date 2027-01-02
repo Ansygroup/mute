@@ -31,7 +31,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { getCACertificates, setDefaultCACertificates } from 'node:tls';
 import { promisify } from 'node:util';
 import test from 'node:test';
-import { runInNewContext } from 'node:vm';
+import { constants, runInNewContext } from 'node:vm';
 
 // Every load of main.mjs records the command line it strips and puts back.
 const commandLine = { removed: [], appended: [] };
@@ -947,6 +947,18 @@ async function runningDesktop(
       return timeout(callback, shortened ? 1 : delay, ...args);
     },
     clearTimeout,
+    /*
+     * The main process polls with setInterval - the lifecycle's health check is one - and a context
+     * without it turns the first poll into a ReferenceError, which reaches the window as a startup
+     * error. The interval is unref'd so a poll the code never clears cannot hold the process open,
+     * which is the shape the suite used to hang in.
+     */
+    setInterval: (callback, delay, ...args) => {
+      const interval = setInterval(callback, delay, ...args);
+      interval.unref?.();
+      return interval;
+    },
+    clearInterval,
     macInstallerRunning: installerRunning,
     fetch: async (resource, options) => {
       if (String(resource) === `${posthogHost.host}/i/v0/e/`) {
@@ -1355,6 +1367,12 @@ async function runningDesktop(
     };
     })()`,
     context,
+    /*
+     * main.mjs reaches its heavy modules with `await import(...)`, and a vm context has no loader
+     * unless it is given one. USE_MAIN_CONTEXT_DEFAULT_LOADER resolves those specifiers the way the
+     * module itself would, so a launch that needs storage or the runtime does not die at the import.
+     */
+    { importModuleDynamically: constants.USE_MAIN_CONTEXT_DEFAULT_LOADER },
   );
   initialized = true;
   return {
