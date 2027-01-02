@@ -19,13 +19,16 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-import xml.etree.ElementTree as ET
-from datetime import datetime, timezone, UTC
+from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 
-try:  # hardened parser wherever defusedxml is installed (every Hermes environment)
+# defusedxml is optional hardening, not the protection: this skill promises "standard library only,
+# nothing to install", so the parser that actually runs is the stdlib one. What guards that path is
+# the DTD refusal in parse_xml, which refuses a document declaring a document type or an entity
+# before it reaches any parser. The suppression is local because the guard is.
+try:
     from defusedxml.ElementTree import fromstring as _xml_fromstring
-except ImportError:  # a bare Python: stdlib, which never fetches external entities
+except ImportError:  # nosec B314,B320 -- the stdlib fallback the promise implies; parse_xml refuses a DTD first
     from xml.etree.ElementTree import fromstring as _xml_fromstring
 
 USER_AGENT = "hermes-agent/1.0 (rss-feeds skill; +https://github.com/NousResearch/hermes-agent)"
@@ -40,6 +43,10 @@ FEED_TYPES = ("application/rss+xml", "application/atom+xml", "application/feed+j
 COMMON_FEED_PATHS = ("/feed", "/feed.xml", "/rss", "/rss.xml", "/atom.xml", "/index.xml", "/feed.json", "/blog/feed", "/blog/rss.xml")
 _TAG_RE = re.compile(r"<[^>]+>")
 _WS_RE = re.compile(r"\s+")
+# Every feed format is DTD-free, so a document that declares a document type or an entity is asking
+# the parser to expand entities. It is refused before parsing rather than left to the parser's own
+# limits, because the parser that runs is the stdlib one (see the import above).
+_DTD_RE = re.compile(rb"<!\s*(?:DOCTYPE|ENTITY)", re.IGNORECASE)
 
 
 def fetch(url: str) -> tuple[bytes, str]:
@@ -73,8 +80,8 @@ def parse_date(value: str | None) -> str | None:
         except ValueError:
             return value
     if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=UTC)
-    return dt.astimezone(UTC).isoformat()
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc).isoformat()
 
 
 def _text(el, *paths) -> str | None:
@@ -99,7 +106,9 @@ def _atom_link(entry) -> str | None:
 
 
 def parse_xml(data: bytes) -> dict:
-    root = _xml_fromstring(data)  # noqa: S314 -- defusedxml when installed; the stdlib fallback runs only on a Python without it
+    if _DTD_RE.search(data):
+        raise ValueError("refusing a feed that declares a document type or an entity")
+    root = _xml_fromstring(data)  # nosec B314 -- defusedxml when installed, DTD refused above on the stdlib path
     tag = root.tag.rsplit("}", 1)[-1].lower()
     if tag == "feed":  # Atom
         title = strip_html(_text(root, "atom:title"))
@@ -204,9 +213,13 @@ def read(url: str) -> dict:
 
 def filter_entries(entries: list[dict], limit: int, since: str | None) -> list[dict]:
     if since:
-        cutoff = datetime.fromisoformat(since).replace(tzinfo=UTC) if "T" not in since else datetime.fromisoformat(since)
+        cutoff = (
+            datetime.fromisoformat(since).replace(tzinfo=timezone.utc)
+            if "T" not in since
+            else datetime.fromisoformat(since)
+        )
         if cutoff.tzinfo is None:
-            cutoff = cutoff.replace(tzinfo=UTC)
+            cutoff = cutoff.replace(tzinfo=timezone.utc)
         entries = [e for e in entries if e["published"] and datetime.fromisoformat(e["published"]) >= cutoff]
     entries.sort(key=lambda e: e["published"] or "", reverse=True)
     return entries[:limit]
@@ -248,7 +261,9 @@ def main(argv: list[str] | None = None) -> int:
     except urllib.error.HTTPError as exc:
         print(f"HTTP {exc.code} for {exc.url}", file=sys.stderr)
         return 2
-    except (urllib.error.URLError, ET.ParseError, ValueError, json.JSONDecodeError) as exc:
+    # ElementTree's ParseError subclasses SyntaxError, so a malformed feed is caught here without
+    # importing the module this file no longer uses.
+    except (urllib.error.URLError, SyntaxError, ValueError, json.JSONDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
