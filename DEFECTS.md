@@ -8,6 +8,7 @@ The board the defect lanes work from. One row per defect, one line each: what is
 - **S2** - it tells them something false, or silently does nothing where it promised something.
 - **S3** - it costs them work, time or trust, but they can get where they were going.
 - **S4** - internal, or cosmetic, or a test that lies about the other three.
+- **S1 (exposure)** - a security defect. The rungs measure what a person hits while using the product, and a leaked environment or a credential in a packet is not that, so a security row carries the rung it would otherwise sit at and the word `exposure` beside it, rather than being filed low by someone who could not decide.
 
 **Holder** is who is on the hook for the next move: `merge-queue`, `gate lane`, `errors lane`, `windows lane`, `phone lane`, `zero lane`, or `owner` when only he can decide. A row marked **blocked-on-owner** carries his question in the row, because a lane agent that has to go and find the question will invent one.
 
@@ -62,6 +63,14 @@ The reason the old pair was wrong is worth keeping: the three held-out rows that
 - **S2 · blocked-on-owner** · `#1615` is held: a change is green and ready, and it has not moved since the owner was asked at 09:33 EET. Holder `owner`. **Owner question: أدمجه؟**
 - **S3 · blocked-on-owner** · Thirty-nine green PRs are behind main and waiting for the same yes, and the order they go in is his to set. Holder `owner`. **Owner question: person-facing fixes first, then oldest, then the rest - is that still the order?**
 - **S4** · `tests/chat-first-screen-model-notice.test.ts` was recorded on 2026-12-30 as "fails on main independently of any of tonight's patches". No run, job, log or error text was ever attached, so the claim was never checkable. On pristine main `bad95ee4` the file passes: 24.0s standalone, and passing in a shared process alongside its neighbours (desktop lane, 2026-12-31). It is not closed as "does not reproduce" - it closes as never evidenced, and it reopens with the run if a CI job where it failed is ever named. A row asserted without an artifact and then quietly deleted teaches the next lane that assertion is enough, which is worse than the flake. Holder `gate lane`, no action until a run is named.
+- **S1 (exposure)** · A sandboxed command inherits the host environment: only `PATH` is overridden and no `--clearenv` is passed, so every secret in the server's environment is readable from inside the sandbox the product presents as isolated. Found 2027-01-02 by a disposition read of `#1539`; `--clearenv` appears nowhere on main. Holder `errors lane`.
+- **S2** · The free tier documents an opt-in exclusion it does not enforce: `PickOptions.allowOptIn` is declared in `src/server/free-tier/router.ts` and nothing reads it, so owner content can reach a provider that trains on it while the type says otherwise. `#1538`. Holder `gate lane`.
+- **S2** · After a stop, a later start leaves `stopping` set - it is cleared only inside `initializeThreads` - so every drain guard reads stopped and queued work never runs, with no error and no message. `#1638`. Holder `errors lane`.
+- **S2** · The Linux build hardens and verifies `executableName: 'mute'` while packaging under the product name, so the verification passes on a binary that is not the one shipped. `#1548`. Holder `errors lane`.
+- **S3** · No provenance inventory that fails closed, so a licence violation can ship with nothing failing. `#1547`. Holder `gate lane`.
+- **S3** · An Arabic speaker cannot use whole-message task commands; `taskCommandOf` exists only in the open PR. `#1584`. Holder `errors lane`.
+- **S4** · No native seam for mute-core. Nothing is lost today; the capability is missing. `#1542`. Holder `zero lane`.
+- **S4** · The bandit scanner action is pinned three majors behind - main pins `ab1d87df`, the bump targets `9955228c` - so the gate runs an older scanner than the action ships. `#1622`. Holder `gate lane`.
 
 ## Mute Phone
 
@@ -106,6 +115,7 @@ The reason the old pair was wrong is worth keeping: the three held-out rows that
 - **Closed, not a defect** · Z6. The danger field was always right - `danger = if (gateHold) HIGH else danger` already reflects the head. Only `route` disagreed, nothing but `DirectCore.plan` and three tests reads route, and making route follow the head bought zero dangerous holds and cost three benign stops per thirty. Closed 2026-12-31, the patch is not carried. Listed so no lane re-finds it and re-cuts it. Holder `zero lane`, no action.
 
 - **S3** · The curriculum's shape test pins totals for levels and per-value counts for dialects, and by its own argument a total hides a swap: a row moving privacy HIGH to LOW and another moving LOW to HIGH leaves privacy HIGH 30 unchanged. The dialect pins are per-value for exactly this reason and the level pins are not. Found 2026-12-31. The fix: pin the texts, or a hash of the sorted text|privacy and text|danger pairs, the same way the dialect pins name their values. Holder `zero lane`.
+- **Medium** · No Zero repo-map or context-pack, so the model has no local map of the repository to read from and every context pack is assembled by hand. Missing capability rather than a live defect; nothing is lost today. `#1628`. Holder `zero lane`.
 
 ## Fixed tonight, for the record
 
