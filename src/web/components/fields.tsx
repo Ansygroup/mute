@@ -29,6 +29,7 @@ export function Select<T extends string>({
   ariaLabel?: string;
   className?: string;
   id?: string;
+  disabled?: boolean;
 }) {
   const [open, setOpen] = React.useState(false);
   const root = React.useRef<HTMLDivElement>(null);
@@ -137,6 +138,7 @@ export function DateField({
   ariaLabel?: string;
   id?: string;
   className?: string;
+  disabled?: boolean;
 }) {
   const [open, setOpen] = React.useState(false);
   const selected = parseDay(value);
