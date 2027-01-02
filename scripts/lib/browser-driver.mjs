@@ -16,6 +16,38 @@ const defaultChrome = [
   '/usr/bin/chromium-browser',
 ];
 
+/**
+ * The elements that say the page is not connected, as the composer dump reports them.
+ *
+ * The first version filtered to leaf elements (`children.length === 0`) and matched
+ * `/reconnect|offline|disconnected/i`. Both halves were too narrow. A notice with a dismiss button,
+ * or a pill drawn with an icon beside its text, is not a leaf, so the state that was true in run 566
+ * - `Reconnecting...` - could be on screen and invisible to the dump. And "Connection lost" or
+ * "No connection" matched neither word.
+ *
+ * This reads each element's own text (its direct text nodes) instead of its subtree, so an element
+ * with children is still matched when the words are its own, and the words are counted once, on the
+ * element that carries them.
+ */
+export const PILL_MATCHER = String.raw`(() => {
+  const own = (node) =>
+    [...node.childNodes]
+      .filter((child) => child.nodeType === 3)
+      .map((child) => child.textContent ?? '')
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  return [...document.querySelectorAll('body *')]
+    .map((node) => ({ node, own: own(node) }))
+    .filter(
+      ({ own }) =>
+        own.length > 0 &&
+        /reconnect|offline|disconnect|connection (?:lost|dropped|failed)|no connection|not connected|can(?:no|')t reach/i.test(
+          own,
+        ),
+    )
+    .map(({ own }) => own.slice(0, 120));
+})()`;
 export function chromeBinary() {
   const found = process.env.CHROME_BIN ?? defaultChrome.find((candidate) => existsSync(candidate));
   if (!found) throw new Error('no Chrome binary found; set CHROME_BIN');
@@ -1029,9 +1061,7 @@ export async function openBrowser({
         const editors = [...document.querySelectorAll('[contenteditable="true"]')];
         const areas = [...document.querySelectorAll('textarea')];
         const circle = document.querySelector('.composer-circle');
-        const pills = [...document.querySelectorAll('body *')]
-          .filter((node) => node.children.length === 0 && /reconnect|offline|disconnected/i.test(node.textContent ?? ''))
-          .map(text);
+        const pills = ${PILL_MATCHER};
         return {
           circle: circle ? { text: text(circle), box: boxOf(circle) } : null,
           editors: editors.map((node) => ({ box: boxOf(node), ariaDisabled: node.getAttribute('aria-disabled'), editable: node.isContentEditable })),
