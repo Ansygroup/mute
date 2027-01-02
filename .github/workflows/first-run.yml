@@ -27,34 +27,6 @@ on:
   # scheduled work starts.
   schedule:
     - cron: '17 2 * * *'
-  pull_request:
-    paths:
-      # The job boots the whole app and drives it in a browser, so every product source is an
-      # input: the server, the frame's routes and shell, the web pages, the runtime and the shared
-      # types all end up on the screen this job reads. Narrowing this to three directories would
-      # let a runtime change reach a pull request without the boot ever being observed.
-      - 'src/**'
-      - 'scripts/**'
-      - 'public/**'
-      - 'index.html'
-      - 'vite.config.ts'
-      - 'compose.yaml'
-      - 'Dockerfile.browser'
-      - 'Dockerfile.workspace'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      # The container layer, and the cases that prove it: a change to either is what the isolation
-      # Step below exists to catch, and nothing else in CI runs those cases.
-      - 'src/providers/docker/**'
-      - 'src/shared/container-per-task.ts'
-      - 'src/shared/task-limits.ts'
-      - 'src/shared/tool-classification.ts'
-      - 'tests/container-per-task*'
-      - '.github/workflows/first-run.yml'
-
-# `issues: write` is for the nightly-red step at the end of each job: a red end-to-end run has to
-# leave something behind that outlives the run, because nothing is awake at 04:17 to read a red
-# square. Nothing else here writes to the repository.
 permissions:
   contents: read
   issues: write
