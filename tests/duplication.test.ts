@@ -100,6 +100,32 @@ test('--write refuses to raise its own ceiling', () => {
   );
 });
 
+test('a responsive override is not a second of the rule it refines', () => {
+  const dir = tree();
+  writeFileSync(
+    join(dir, 'src/web/first.css'),
+    ':root {\n  --surface: #101010;\n}\n.panel {\n  padding: 12px;\n}\n',
+  );
+  writeFileSync(
+    join(dir, 'src/web/second.css'),
+    '@media (max-width: 600px) {\n  .panel {\n    padding: 4px;\n  }\n}\n@container card (max-width: 560px) {\n  .panel {\n    gap: 6px;\n  }\n}\n',
+  );
+  const output = run(dir, '--report').stdout;
+  assert.match(output, /\| second-token \| 0 \|/, output);
+  assert.match(output, /\| second-class \| 0 \|/, output);
+});
+
+test('a token on another selector is a palette, not a copy', () => {
+  const dir = tree();
+  writeFileSync(join(dir, 'src/web/first.css'), ':root {\n  --border: #101010;\n}\n');
+  writeFileSync(
+    join(dir, 'src/web/second.css'),
+    "html[data-surface='room'] {\n  --border: rgba(255, 255, 255, 0.1);\n}\n",
+  );
+  const output = run(dir, '--report').stdout;
+  assert.match(output, /\| second-token \| 0 \|/, output);
+});
+
 test('the baseline in the repository matches the tree it was taken from', () => {
   const result = run(root);
   assert.equal(result.status, 0, result.stdout + result.stderr);

@@ -13,7 +13,7 @@ node scripts/check-duplication.mjs --write      # lower the baseline; it refuses
 ```
 
 It runs in `pnpm run check:local` and in the `fast` job of `check.yml`, beside the dead-weight gate.
-`scripts/duplication-baseline.json` holds today's 157 and only comes down.
+`scripts/duplication-baseline.json` holds today's 106 and only comes down.
 
 ## What it counts
 
@@ -28,9 +28,24 @@ For a class, the report names **which definition paints** - the one that loads l
 `main.tsx` in the order the bundler walks it. That is the useful half of the finding: the other one
 can be deleted without changing a pixel, and the choice stops being a guess.
 
+## What counts as a second
+
+A declaration is identified by its name **and the block it sits in**: the at-rule context and the
+selector. `--border` on `:root` and `--border` on `html[data-surface='room']` are two palettes, not
+two copies of one value, and `.panel` at the top of a file and `.panel` inside
+`@container account-settings (max-width: 560px)` are the base rule and its narrow override, both
+meant to exist.
+
+Reading the stylesheets line by line could not see that, and it counted nine responsive overrides in
+`settings-rows.css` as duplicates of the base rules in `settings-theme.css` and `voice-panel.css` -
+including the `prefers-reduced-motion` override on `.voice-preview-loading`, which deleting would
+have broken. The count it produced on the consolidated stack was 129, of which 41 were not in the
+baseline; with the block taken into account the tree holds **106**, and the baseline came down from
+167 to 106 rather than being raised.
+
 ## The count on 2 January 2027
 
-**157 pairs.** 129 tokens, 25 classes, 2 controls, 1 face.
+**106 pairs.** 72 tokens, 31 classes, 2 controls, 1 face.
 
 ## What was deleted
 
@@ -51,7 +66,15 @@ doodle, the banner, and `idle.png`.
   frame document should load the app's tokens or keep a palette of its own is an architecture
   decision, and deleting the copy without it would leave the first screen unstyled - the one screen
   nobody can afford to guess about. It is in the baseline, and the check keeps it at one copy.
-- **The 25 class selectors** are all _different_ bodies under the same selector, so none of them is a
+- **The room's palette.** `design/room.css` declares 59 token names that `theme.css` also declares,
+  and **not one pair has the same value**: `--border` is `rgba(255, 255, 255, 0.1)` in the room and
+  `rgba(0, 0, 0, 0.085)` in the theme, `--gray-0` is `#12151a` against `#fff`, `--glass` is
+  `rgba(13, 15, 18, 0.62)` against `rgba(255, 255, 255, 0.72)`. So there is nothing here to collapse
+  into an inherited value: it is a second palette, scoped to `html[data-surface='room']`. Which
+  surface owns which token - and whether the room should override a smaller set and inherit the rest
+  - is a design decision, and it is the open question this check is holding at its ceiling rather
+    than answering. **Nothing in it can be deleted without repainting the room.**
+- **The 31 class selectors** are all _different_ bodies under the same selector under the same selector, so none of them is a
   harmless repeat: every one is a real cascade conflict, and the report names the winner. Resolving
   one is a visual decision - delete the loser, or point the winner at it - and the report is written
   so that decision is one line rather than an investigation. Most are the chat page

@@ -77,15 +77,63 @@ function stripComments(text) {
 
 const findings = [];
 
+/* ---- what a stylesheet declares, with the block it declares it in ------------------------- */
+
+/*
+ * A rule inside `@media` or `@container` is not a second of the rule at the top of the file: it is
+ * the same selector in a different condition, and both are meant to exist. The same holds for a
+ * token: `--border` on `:root` and `--border` on `html[data-surface='room']` are two palettes, not
+ * two copies of one. So the identity of a declaration is its name and the block it sits in - the
+ * at-rule context and the selector - and a second only counts when both are the same.
+ *
+ * Reading the file line by line could not see that, and it reported a container query's responsive
+ * override as a duplicate of the base rule in nine places.
+ */
+function blocks(text) {
+  const rules = [];
+  const at = [];
+  let buf = '';
+  let pending = null;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch === '{') {
+      const head = buf.trim().replace(/\s+/g, ' ');
+      buf = '';
+      if (head.startsWith('@')) at.push(head);
+      else pending = { selector: head, bodyStart: i + 1 };
+      continue;
+    }
+    if (ch === '}') {
+      buf = '';
+      if (pending) {
+        rules.push({
+          at: [...at],
+          selector: pending.selector,
+          body: text.slice(pending.bodyStart, i),
+        });
+        pending = null;
+      } else at.pop();
+      continue;
+    }
+    buf += ch;
+  }
+  return rules;
+}
+
+const context = (rule) => rule.at.join(' > ');
+
 /* ---- one declaration of a token ------------------------------------------------------------ */
 const tokens = new Map();
 for (const file of stylesheets) {
-  for (const match of stripComments(readFileSync(file, 'utf8')).matchAll(/^\s*(--[-\w]+)\s*:/gm)) {
-    if (!tokens.has(match[1])) tokens.set(match[1], new Set());
-    tokens.get(match[1]).add(relative('.', file));
+  for (const rule of blocks(stripComments(readFileSync(file, 'utf8')))) {
+    for (const match of rule.body.matchAll(/(^|[;{\s])(--[-\w]+)\s*:/g)) {
+      const id = `${match[2]}\u0000${rule.selector}\u0000${context(rule)}`;
+      if (!tokens.has(id)) tokens.set(id, { name: match[2], where: new Set() });
+      tokens.get(id).where.add(relative('.', file));
+    }
   }
 }
-for (const [name, where] of tokens) {
+for (const { name, where } of tokens.values()) {
   if (where.size < 2) continue;
   findings.push({
     kind: 'second-token',
@@ -98,26 +146,21 @@ for (const [name, where] of tokens) {
 /* ---- one definition of a class ------------------------------------------------------------- */
 const classes = new Map();
 for (const file of stylesheets) {
-  const text = stripComments(readFileSync(file, 'utf8'));
-  /* Only real selector heads: the text before `{` that is not an at-rule and not a keyframe step.
-     `from`, `to` and `50%` are keyframe steps, and counting them as classes was how the first pass
-     reported seventeen files sharing a selector called `to`. */
-  for (const match of text.matchAll(/(^|\n)([^\n@{}][^\n{}]*)\{/g)) {
-    const head = match[2].trim();
-    if (!head || head.startsWith('@') || /^(?:from|to|\d+%)$/.test(head)) continue;
-    for (const one of head.split(',')) {
+  for (const rule of blocks(stripComments(readFileSync(file, 'utf8')))) {
+    for (const one of rule.selector.split(',')) {
       const selector = one.trim();
       if (!selector || !selector.startsWith('.')) continue;
-      if (!classes.has(selector)) classes.set(selector, new Set());
-      classes.get(selector).add(relative('.', file));
+      const id = `${selector}\u0000${context(rule)}`;
+      if (!classes.has(id)) classes.set(id, { name: selector, where: new Set() });
+      classes.get(id).where.add(relative('.', file));
     }
   }
 }
-for (const [selector, where] of classes) {
+for (const { name, where } of classes.values()) {
   if (where.size < 2) continue;
   findings.push({
     kind: 'second-class',
-    name: selector,
+    name,
     where: [...where].sort(),
     detail: `defined in ${where.size} stylesheets`,
   });
