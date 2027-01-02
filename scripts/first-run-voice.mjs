@@ -780,13 +780,77 @@ try {
         `The recogniser is already on disk (${JSON.stringify(speech)}), so this phase had nothing to download and could not test the stalled bar. The cache is meant to be removed before this phase runs; a run that reaches here has a cache removal that did not happen.`,
       );
     }
+    /*
+     * Wait for the percent, but refuse the moment the engine says there is nothing to wait for.
+     *
+     * `/api/speech` answers `localInput` from `transcriptionStatus()`, and that function has two
+     * states: `ready` and `not_downloaded` (src/providers/local-voice/index.ts). `progress` is added
+     * only while `state === 'downloading'` (src/providers/local-voice/offline-stt.ts), so a percent
+     * can only exist while a download is running. Waiting 240 s for one when the engine answers
+     * `not_downloaded` asserts a state the provider cannot produce, and a timeout cannot tell that
+     * apart from a slow download: on 2027-01-02 this step timed out at 240 s and the gate after it
+     * said "the bar did not say the voice download stopped" about a download that never started.
+     *
+     * So every poll asks both questions, and the refusal names the URL, the step and the engine's
+     * own answer. The engine's silence line (`still-not-downloaded after=`) is read from the app's
+     * own log when it is there, because that is the app's account of the same fact.
+     */
+    const speechAsk = `fetch('/api/speech')
+      .then((r) => r.json())
+      .then((body) => body?.localInput ?? null)
+      .catch(() => null)`;
+    const polled = [];
+    let lastSeen = null;
     const started = await waitFor(
       'the bar to say how far the download has come',
       240_000,
       async () => {
         const seen = await browser.evaluate(hint);
-        return Boolean(seen && /Getting the voice ready \(\d+%\)/.test(seen.text)) && seen;
+        if (seen) lastSeen = seen;
+        if (seen && /Getting the voice ready \(\d+%\)/.test(seen.text)) return seen;
+        const now = await browser.evaluate(speechAsk);
+        polled.push({
+          at: new Date().toISOString(),
+          state: now?.state ?? null,
+          hint: seen?.text ?? null,
+        });
+        if (now?.state === 'ready')
+          throw new Error(
+            `The recogniser became ready while this step waited for a percent (/api/speech answered ${JSON.stringify(now)}), so there was no download left to stall. That is a cache that filled before the stall could be staged, not the bar failing.`,
+          );
+        if (
+          now?.state === 'not_downloaded' &&
+          polled.filter((one) => one.state === 'not_downloaded').length >= 40
+        ) {
+          const log = await readFile(join(profile, 'logs', 'engine.log'), 'utf8').catch(() => '');
+          const silence = log
+            .split('\n')
+            .filter((line) => line.includes('still-not-downloaded'))
+            .slice(-3);
+          const waitedMs = Date.parse(polled.at(-1).at) - Date.parse(polled[0].at);
+          throw new Error(
+            [
+              'The engine says there is no download running, so waiting for the bar to say how far it has come cannot succeed.',
+              `URL: ${new URL('/api/speech', origin).href} answered localInput.state=not_downloaded on ${polled.length} polls over ${(waitedMs / 1000).toFixed(1)} s.`,
+              `Step: the bar to say how far the download has come (scripts/first-run-voice.mjs, phase stall).`,
+              'Code path: transcriptionStatus() returns only ready or not_downloaded, and progress is added only when state is downloading, so no percent can appear in this state.',
+              `The bar last drew: ${JSON.stringify(lastSeen)}.`,
+              `The app's own line: ${silence.length ? silence.join(' | ') : 'none in engine.log'}.`,
+            ].join('\n'),
+          );
+        }
+        return false;
       },
+    ).catch(async (error) => {
+      await writeFile(
+        join(outDir, 'stall-polls.json'),
+        JSON.stringify({ polled, lastSeen }, null, 2),
+      );
+      throw error;
+    });
+    await writeFile(
+      join(outDir, 'stall-polls.json'),
+      JSON.stringify({ polled, lastSeen }, null, 2),
     );
     await writeFile(join(outDir, 'stall-started.json'), JSON.stringify({ started }, null, 2));
     const rule = `MuteVoiceStall-${process.env.GITHUB_RUN_ID ?? process.pid}-${Date.now()}`;

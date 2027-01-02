@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
+import { createPrepareSilence } from './prepare-silence.ts';
 import { z } from 'zod';
 import type { SpeechService } from './speech.ts';
 import { SpeechProviderError, type LocalSpeechControls } from '../ports/speech.ts';
@@ -52,6 +53,7 @@ export function registerSpeechSettings(
       reply.raw.off('close', stop);
     }
     const saved = await preferences.get();
+    silence.observed(options.local?.transcriptionStatus().state ?? 'none', Date.now());
     const transcriptionFormat = options.inputFormat?.(saved.speechVoice);
     return {
       transcription: saved.speechVoice?.startsWith('local:')
@@ -94,6 +96,12 @@ export function registerSpeechSettings(
    * input recogniser or the spoken-reply voices, and how long it took.
    */
   const prepareStartedAt = new WeakMap<object, number>();
+  /*
+   * The one line that fires when nothing happens: a prepare was answered, and later reads find the
+   * recogniser still in `not_downloaded`. Everything else here records events, and a log that can only
+   * record events cannot answer a question about their absence.
+   */
+  const silence = createPrepareSilence();
   app.post(
     '/api/speech/prepare',
     {
@@ -129,6 +137,8 @@ export function registerSpeechSettings(
           `[voice] prepare ${asked === true ? 'input' : 'reply'} status=${reply.statusCode} ` +
             `ms=${started === undefined ? 'unknown' : Date.now() - started}`,
         );
+        // An acknowledged prepare starts the clock the silence line measures against.
+        if (reply.statusCode === 200) silence.asked(Date.now(), asked === true ? 'input' : 'reply');
         done();
       },
     },
