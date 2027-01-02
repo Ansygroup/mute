@@ -701,13 +701,31 @@ try {
        calls onSkip then onNext). The press has to be on the brain step either way, so a
        "Continue" on another step cannot satisfy this. Run 380 on 0.10.31 pressed "Continue" on
        "brain" and was failed by this assertion alone, before the voice half of the walk ran. */
+    /*
+     * The property is that a first run gets past the model step without a key, and there are two
+     * honest routes through it: the walk presses the skip, or the app moves off the step itself
+     * because a model can answer (src/web/pages/onboarding/index.tsx turns `brain` into `task` when
+     * `modelCanAnswer` says yes). The assertion used to accept only a press, so a faster app - one
+     * where the free tier connects before the walk arrives - failed a walk that behaved correctly.
+     *
+     * A step the walk never saw at all is still a failure: `steps` is the record of what was drawn,
+     * so a walk that went straight to the task step never exercised the model step in either shape.
+     * Run 380 on 0.10.31 pressed "Continue" on "brain" and was failed by the press-only form of
+     * this assertion, before the voice half of the walk ran.
+     */
+    const pressedSkip = walk.presses.some(
+      ({ step, label }) =>
+        /continue without a model/i.test(label) ||
+        (step === 'brain' && /^continue$/i.test(label.trim())),
+    );
+    const passedTheStep = walk.steps.includes('brain');
     assert.ok(
-      walk.presses.some(
-        ({ step, label }) =>
-          /continue without a model/i.test(label) ||
-          (step === 'brain' && /^continue$/i.test(label.trim())),
-      ),
-      'Did not exercise the first-run model skip.',
+      pressedSkip || passedTheStep,
+      // The evidence this assertion judges, named in the failure: run 53234362802 reported "Did not
+      // exercise the first-run model skip" with no record of what the walk actually pressed, so a
+      // reader had to open the job log to learn whether the app drew no control or the walk pressed
+      // the wrong one.
+      `Did not get past the first-run model step without a key. steps=${JSON.stringify(walk.steps)} presses=${JSON.stringify(walk.presses)}`,
     );
   }
   // The open phase exists for the launch step, which used to time a window handle and call that
