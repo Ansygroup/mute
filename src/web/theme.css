@@ -21,9 +21,9 @@
   --pink-10: #eaf2ff;
   --pink-20: #d9e8ff;
   --pink-30: #bcd7ff;
-  --brand-pink: #7c5cff;
-  --pink-70: #7c5cff;
-  --pink-80: #6b4cf5;
+  --brand-pink: #1e3a8a;
+  --pink-70: #1e3a8a;
+  --pink-80: #16295f;
   --background: var(--white);
   --canvas: var(--background);
   --sidebar: #f2f2f7;
@@ -66,7 +66,7 @@
   --hairline: rgba(0, 0, 0, 0.085);
   --glass: rgba(255, 255, 255, 0.72);
   --glass-strong: rgba(255, 255, 255, 0.9);
-  --ring: #7c5cff;
+  --ring: #2563eb;
   --focus-border: rgba(0, 113, 227, 0.55);
   --focus-halo: 0 0 0 4px rgba(0, 113, 227, 0.14);
   --selection: rgba(0, 113, 227, 0.18);
@@ -178,7 +178,7 @@
   --hairline: rgba(255, 255, 255, 0.12);
   --glass: rgba(28, 28, 30, 0.72);
   --glass-strong: rgba(28, 28, 30, 0.9);
-  --ring: #7c5cff;
+  --ring: #2563eb;
   --focus-border: rgba(124, 92, 255, 0.6);
   --focus-halo: 0 0 0 4px rgba(124, 92, 255, 0.22);
   --selection: rgba(124, 92, 255, 0.32);

@@ -363,8 +363,8 @@
 /* The onboarding surfaces in the current language: one violet for the primary action, and rows
    that are surfaces with a gap between them rather than a list with lines through it. */
 .ob {
-  --ob-violet: #7c5cff;
-  --ob-violet-hover: #6b4cf5;
+  --ob-violet: #1e3a8a;
+  --ob-violet-hover: #16295f;
   --ob-row: rgba(0, 0, 0, 0.045);
   --ob-row-hover: rgba(0, 0, 0, 0.08);
 }

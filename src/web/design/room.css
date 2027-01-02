@@ -37,12 +37,12 @@
   --ink-dim: #9ba2aa;
 
   /* the only warm light in the room */
-  --orbit-light: #8f74ff;
+  --orbit-light: #4f8bf0;
   --orbit-ember: #b3a0ff;
   --orbit-glow: rgba(124, 92, 255, 0.55);
 
   /* the route: one blue, Mute's own accent */
-  --route: #7c5cff;
+  --route: #4f8bf0;
 }
 
 html[data-surface='room'] {
@@ -451,25 +451,25 @@ html[data-surface='room'] .page {
    Amber is light, so anything filled with it takes dark type rather than
    white: the same rule the edge follows. */
 html[data-surface='room'] {
-  --accent: #7c5cff;
-  --link: #a48cff;
-  --link-hover: #c0afff;
-  --primary: #7c5cff;
-  --primary-hover: #8f74ff;
-  --primary-pressed: #6a49f0;
+  --accent: #4f8bf0;
+  --link: #8fb4f5;
+  --link-hover: #b3cbf8;
+  --primary: #2b4a9e;
+  --primary-hover: #35589f;
+  --primary-pressed: #1f3576;
   --primary-foreground: #ffffff;
-  --ring: #8f74ff;
-  --focus-border: rgba(124, 92, 255, 0.65);
-  --focus-halo: 0 0 0 4px rgba(124, 92, 255, 0.2);
-  --chat-sent: #6a49f0;
+  --ring: #4f8bf0;
+  --focus-border: rgba(79, 139, 240, 0.65);
+  --focus-halo: 0 0 0 4px rgba(79, 139, 240, 0.2);
+  --chat-sent: #1f3576;
   --chat-sent-foreground: #ffffff;
-  --accent-soft: rgba(124, 92, 255, 0.16);
-  --accent-border: rgba(124, 92, 255, 0.42);
-  --pink-10: rgba(124, 92, 255, 0.12);
-  --pink-20: rgba(124, 92, 255, 0.2);
-  --pink-30: rgba(124, 92, 255, 0.3);
-  --brand-pink: #7c5cff;
-  --selection: rgba(124, 92, 255, 0.32);
+  --accent-soft: rgba(79, 139, 240, 0.16);
+  --accent-border: rgba(79, 139, 240, 0.42);
+  --pink-10: rgba(79, 139, 240, 0.12);
+  --pink-20: rgba(79, 139, 240, 0.2);
+  --pink-30: rgba(79, 139, 240, 0.3);
+  --brand-pink: #2b4a9e;
+  --selection: rgba(79, 139, 240, 0.32);
   /* Status chips come from the old theme's light pills: near-white fills with dark coloured text.
      On the room a status is a quiet fill and the state in the text. */
   --error-soft: rgba(255, 96, 96, 0.14);
@@ -1287,7 +1287,7 @@ html[data-surface='room'] .ob-chip:hover .ob-chip-mark {
 }
 html[data-surface='room'] .ob-chip[aria-pressed='true'] .ob-chip-mark {
   border-color: transparent;
-  background: linear-gradient(180deg, #8f74ff, #5f3fe0);
+  background: linear-gradient(180deg, #35589f, #1f3576);
   box-shadow:
     0 0 0 1px rgba(163, 145, 255, 0.55),
     0 0 14px rgba(124, 92, 255, 0.55),

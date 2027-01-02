@@ -46,17 +46,17 @@
   --border: rgba(245, 247, 250, 0.08);
   --border-strong: rgba(245, 247, 250, 0.14);
   --hairline: rgba(245, 247, 250, 0.08);
-  --accent: #7c5cff;
+  --accent: #4f8bf0;
   --accent-soft: rgba(59, 130, 246, 0.16);
-  --primary: #6a49f0;
-  --primary-hover: #8f74ff;
-  --chat-sent: #6a49f0;
+  --primary: #2b4a9e;
+  --primary-hover: #35589f;
+  --chat-sent: #1f3576;
   --chat-sent-foreground: #fff;
   --hover: rgba(245, 247, 250, 0.06);
   --control: rgba(245, 247, 250, 0.08);
   --control-hover: rgba(245, 247, 250, 0.12);
   --input-background: #171c26;
-  --ring: #8f74ff;
+  --ring: #4f8bf0;
   --focus-border: rgba(59, 130, 246, 0.55);
   --focus-halo: 0 0 0 4px rgba(29, 78, 216, 0.18);
   background: var(--background);
@@ -144,7 +144,7 @@
 }
 .chat-page .composer-right .button[type='submit'],
 .chat-page .composer-right .button.primary {
-  background: #6a49f0;
+  background: var(--primary);
   color: #fff;
 }
 
@@ -340,7 +340,7 @@ body:has(.chat-page) .room-ground {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #7c5cff;
+  background: var(--accent);
   box-shadow: 0 0 0 2px #05070d;
 }
 .chat-page .mute-head-name {
@@ -442,7 +442,7 @@ body:has(.chat-page) .room-ground {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #7c5cff;
+  background: var(--accent);
   flex: none;
 }
 .mute-strip .mute-what {
@@ -828,7 +828,7 @@ body:has(.chat-page)::after {
   bottom: 2px;
   width: 9px;
   height: 9px;
-  background: #7c5cff;
+  background: var(--accent);
   box-shadow:
     0 0 0 2px #06070c,
     0 0 10px rgba(124, 92, 255, 0.85);
@@ -949,7 +949,7 @@ body:has(.chat-page)::after {
   padding: 0 22px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 999px;
-  background: linear-gradient(180deg, #8f74ff, #6a49f0);
+  background: linear-gradient(180deg, #35589f, #1f3576);
   box-shadow:
     0 0 0 1px rgba(143, 116, 255, 0.4),
     0 14px 30px -14px rgba(124, 92, 255, 0.8),
