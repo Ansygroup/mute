@@ -1208,10 +1208,28 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                 // The reason a disabled control is disabled has to be somewhere a person meets it.
                 title={dictation.availability === 'unavailable' ? dictationUnavailable : undefined}
                 aria-pressed={dictation.recording}
-                disabled={!active || !dictation.available || hasRecording || sendingAudio}
+                /*
+                 * Missing is not the same as unavailable, in this branch as in the record one.
+                 * `voiceButtonMode` sends a person here exactly when Mute cannot answer yet, and
+                 * `dictation.available` is false for the same reason - the recogniser is not on this
+                 * computer. Disabling the control then made the one button that could start the
+                 * preparation the one button that refused the press: the packaged walk found it as
+                 * `The record control is disabled on a fresh profile with no model ("Hold to
+                 * dictate")`, the same sentence as the record branch before it was fixed. So the
+                 * recogniser-missing case is excluded from the refusal and the press reaches
+                 * `prepareAudio`, which is the call that asks the engine to fetch it.
+                 */
+                disabled={
+                  !active ||
+                  (!dictation.available && !recogniserMissing) ||
+                  hasRecording ||
+                  sendingAudio
+                }
                 onPointerDown={(event) => {
                   event.preventDefault();
-                  if (!dictation.recording) void dictation.start();
+                  if (dictation.recording) return;
+                  if (!dictation.available) void prepareAudio().catch(() => {});
+                  else void dictation.start();
                 }}
                 onPointerUp={() => {
                   if (dictation.recording) void dictation.stop();
@@ -1222,7 +1240,9 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                 onKeyDown={(event) => {
                   if (event.key !== ' ' && event.key !== 'Enter') return;
                   event.preventDefault();
-                  if (!dictation.recording) void dictation.start();
+                  if (dictation.recording) return;
+                  if (!dictation.available) void prepareAudio().catch(() => {});
+                  else void dictation.start();
                 }}
                 onKeyUp={(event) => {
                   if (event.key !== ' ' && event.key !== 'Enter') return;
