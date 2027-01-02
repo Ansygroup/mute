@@ -204,6 +204,68 @@ test('a green build that only ran the open walk does not become latest', async (
   });
 });
 
+/*
+ * The commit under test usually has more than one green run, and they do not prove the same thing.
+ * The open walk stops at the composer; the voice walk is the one that shows the packaged app can
+ * dictate, and only a dispatch keeps its artifact. The gate used to read a single run - the oldest of
+ * the green ones - so a commit that had a green open build *and* a green voice dispatch refused
+ * whenever the open build was older, which is a release nobody could promote however well it was
+ * proved. Both orders are here because the bug was in the ordering.
+ */
+const installerArtifact = { name: 'windows-installer', size_in_bytes: 2316761999 };
+const openArtifact = { name: 'windows-first-run-open', size_in_bytes: 5616893 };
+const voiceArtifact = { name: 'windows-first-run-voice', size_in_bytes: 3536528 };
+
+function twoRuns(dir: string, newest: number[], oldest: number[]) {
+  writeFileSync(
+    join(dir, 'runs.json'),
+    JSON.stringify({
+      workflow_runs: [
+        { id: 200, head_sha: commit, status: 'completed', conclusion: 'success' },
+        { id: 100, head_sha: commit, status: 'completed', conclusion: 'success' },
+      ],
+    }),
+  );
+  writeFileSync(join(dir, 'artifacts.json'), JSON.stringify({ run_id: 200, artifacts: newest }));
+  const second = join(dir, 'artifacts-100.json');
+  writeFileSync(second, JSON.stringify({ run_id: 100, artifacts: oldest }));
+  return second;
+}
+
+test('a green voice dispatch is found when the newest green run only ran the open walk', async () => {
+  const dir = fixture();
+  const second = twoRuns(
+    dir,
+    [installerArtifact, openArtifact],
+    [installerArtifact, voiceArtifact],
+  );
+  const { stdout } = await run(process.execPath, [
+    script,
+    ...offline(dir, ['--artifacts', second]),
+  ]);
+  assert.match(
+    stdout,
+    /run 100 kept windows-first-run-voice \(3536528 bytes\), so a packaged voice walk passed on this commit/,
+  );
+});
+
+test('a green voice dispatch is found when it is the older of the two green runs', async () => {
+  const dir = fixture();
+  const second = twoRuns(
+    dir,
+    [installerArtifact, voiceArtifact],
+    [installerArtifact, openArtifact],
+  );
+  const { stdout } = await run(process.execPath, [
+    script,
+    ...offline(dir, ['--artifacts', second]),
+  ]);
+  assert.match(
+    stdout,
+    /run 200 kept windows-first-run-voice \(3536528 bytes\), so a packaged voice walk passed on this commit/,
+  );
+});
+
 test('a complete, current release is promoted, and the request it sends says so', async () => {
   const dir = fixture();
   const seen: { method?: string; url?: string; body?: string } = {};

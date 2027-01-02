@@ -40,8 +40,10 @@
  * Usage:
  *   node scripts/check-release-promotion.mjs <tag> [--apply]
  *   node scripts/check-release-promotion.mjs <tag> --release <json> --assets <dir> --commit <sha>   (offline)
- *   --runs <json> --artifacts <json>   the workflow runs for that commit and one run's artifacts,
- *                                      as the API returns them, for the offline form
+ *   --runs <json> --artifacts <json>   the workflow runs for that commit and their artifacts, as the
+ *                                      API returns them, for the offline form. --artifacts may be
+ *                                      given more than once; a file carrying `run_id` describes that
+ *                                      run, one without it describes every run
  *   --endpoint <url>   the API base, for the stub server the gate table runs against
  *   --apply            actually PATCH the release; without it the decision is printed and nothing moves
  * Exit 0 when the release may be promoted (and, with --apply, was), 1 when it must not be, 2 when the
@@ -65,7 +67,6 @@ const endpoint = String(flag('endpoint', 'https://api.github.com')).replace(/\/$
 const apply = has('apply');
 const offlineRelease = flag('release', undefined);
 const runsFile = flag('runs', undefined);
-const artifactsFile = flag('artifacts', undefined);
 const assetsDir = flag('assets', undefined);
 const commit = flag('commit', undefined);
 
@@ -179,36 +180,71 @@ check(
     : 'so there is no build of this commit to promote',
 );
 
-if (green.length) {
-  const run = green.at(-1);
-  let artifacts;
-  if (artifactsFile) {
-    try {
-      artifacts = JSON.parse(readFileSync(String(artifactsFile), 'utf8'));
-    } catch (cause) {
-      refuse(`the run's artifacts could not be read (${cause.message})`, 2);
+const artifactsFiles = [];
+for (let index = 0; index < args.length; index += 1) {
+  if (args[index] === '--artifacts') artifactsFiles.push(args[index + 1]);
+}
+
+/* What one run kept. Offline, a file may carry the `run_id` it describes, so a commit with several
+ * green runs can be described run by run; a file without one describes every run, which is what a
+ * single-run fixture means. */
+async function artifactsFor(run) {
+  if (artifactsFiles.length) {
+    for (const file of artifactsFiles) {
+      let parsed;
+      try {
+        parsed = JSON.parse(readFileSync(String(file), 'utf8'));
+      } catch (cause) {
+        refuse(`the run's artifacts could not be read (${cause.message})`, 2);
+      }
+      if (parsed.run_id === undefined || String(parsed.run_id) === String(run.id)) return parsed;
     }
-  } else {
-    artifacts = await api(`${endpoint}/repos/${repository}/actions/runs/${run.id}/artifacts`);
+    return { artifacts: [] };
   }
-  const kept = (artifacts?.artifacts ?? []).find((artifact) => artifact.name === ARTIFACT);
+  return api(`${endpoint}/repos/${repository}/actions/runs/${run.id}/artifacts`);
+}
+
+if (green.length) {
+  /* Which green run this release is promoted on. Not the first and not the last: a commit usually has
+   * several green runs and they do not prove the same thing. A pull request's build runs the open walk
+   * and keeps `windows-first-run-open`; only a dispatch runs the voice walk and keeps
+   * `windows-first-run-voice`. This used to read one run's artifacts - the last of a newest-first
+   * list, so the oldest - and ask that one for the voice evidence. A commit with a green open build
+   * and a green voice dispatch then refused whenever the open build was the older of the two, which
+   * is a gate that stays shut on a release somebody did prove. So every green run is asked what it
+   * kept, and the newest one that kept the voice evidence is the run this release names. */
+  const seen = [];
+  for (const run of green) {
+    const artifacts = await artifactsFor(run);
+    seen.push({
+      run,
+      kept: (artifacts?.artifacts ?? []).find((artifact) => artifact.name === ARTIFACT),
+      heard: (artifacts?.artifacts ?? []).find((artifact) => artifact.name === VOICE_ARTIFACT),
+    });
+  }
+  const keptBy = seen.map(
+    ({ run, kept, heard }) =>
+      `${run.id}: ${heard ? VOICE_ARTIFACT : kept ? 'the open walk only' : 'no artifacts'}`,
+  );
+  const withInstaller = seen.find(({ kept }) => kept);
+  const chosen = seen.find(({ heard }) => heard);
+
   check(
-    Boolean(kept),
-    kept
-      ? `run ${run.id} kept ${ARTIFACT} (${kept.size_in_bytes} bytes)`
-      : `run ${run.id} kept no ${ARTIFACT} artifact, so there is nothing to point a download at`,
+    Boolean(withInstaller),
+    withInstaller
+      ? `run ${withInstaller.run.id} kept ${ARTIFACT} (${withInstaller.kept.size_in_bytes} bytes)`
+      : `run ${green.at(-1).id} kept no ${ARTIFACT} artifact, so there is nothing to point a download at`,
   );
 
   /* A green build is not the same as a proven one. A tag build always runs the open walk, which stops
    * at the composer; the packaged app can reach that and still die preparing its computer, and on
    * 2027-01-02 every voice dispatch in the repository's history did exactly that. So the release has
    * to show a green run that kept the voice evidence, and only a dispatch produces one. */
-  const heard = (artifacts?.artifacts ?? []).find((artifact) => artifact.name === VOICE_ARTIFACT);
   check(
-    Boolean(heard),
-    heard
-      ? `run ${run.id} kept ${VOICE_ARTIFACT} (${heard.size_in_bytes} bytes), so a packaged voice walk passed on this commit`
-      : `no green run on this commit kept ${VOICE_ARTIFACT}, so nothing here proves the packaged app can dictate. Dispatch windows-build on this commit with no inputs: voice is the default, and a tag build only ever runs the open walk`,
+    Boolean(chosen),
+    chosen
+      ? `run ${chosen.run.id} kept ${VOICE_ARTIFACT} (${chosen.heard.size_in_bytes} bytes), so a packaged voice walk passed on this commit`
+      : `no green run on this commit kept ${VOICE_ARTIFACT} (${keptBy.join('; ')}), so nothing here proves the packaged app can dictate. Dispatch windows-build on this commit with no inputs: voice is the default, and a tag build only ever runs the open walk`,
   );
 }
 
