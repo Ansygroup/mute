@@ -65,3 +65,5 @@ routing 12/12, blank/noise controls 4/4 escalated, 11 unit tests.
 See `harness_results.json`. This proves gate logic only. Zero
 generation, trained weights, speech, eye engine, Windows, iPhone 11,
 RAM, and battery remain unproven and are the next product work.
+
+Finishing slice: merge after gating CI, then wire one measured engine.
