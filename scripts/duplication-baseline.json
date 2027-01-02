@@ -1,0 +1,195 @@
+{
+  "public/mute/plush.png": {
+    "second-face public/mute/idle.png": 1
+  },
+  "src/frame/primitives.css": {
+    "second-class .sr-only": 1
+  },
+  "src/frame/tokens.css": {
+    "second-token --border": 1,
+    "second-token --chart-1": 1,
+    "second-token --chart-2": 1,
+    "second-token --chart-3": 1,
+    "second-token --background": 1,
+    "second-token --canvas": 1,
+    "second-token --surface": 1,
+    "second-token --surface-subtle": 1,
+    "second-token --surface-inset": 1,
+    "second-token --surface-overlay": 1,
+    "second-token --foreground": 1,
+    "second-token --text-secondary": 1,
+    "second-token --muted-foreground": 1,
+    "second-token --placeholder": 1,
+    "second-token --border-strong": 1,
+    "second-token --hairline": 1,
+    "second-token --accent": 1,
+    "second-token --accent-soft": 1,
+    "second-token --primary": 1,
+    "second-token --primary-hover": 1,
+    "second-token --chat-sent": 1,
+    "second-token --chat-sent-foreground": 1,
+    "second-token --hover": 1,
+    "second-token --control": 1,
+    "second-token --control-hover": 1,
+    "second-token --input-background": 1,
+    "second-token --ring": 1,
+    "second-token --focus-border": 1,
+    "second-token --focus-halo": 1,
+    "second-token --white": 1,
+    "second-token --black": 1,
+    "second-token --gray-0": 1,
+    "second-token --gray-10": 1,
+    "second-token --gray-15": 1,
+    "second-token --gray-20": 1,
+    "second-token --gray-25": 1,
+    "second-token --gray-30": 1,
+    "second-token --gray-40": 1,
+    "second-token --gray-50": 1,
+    "second-token --gray-60": 1,
+    "second-token --gray-70": 1,
+    "second-token --gray-80": 1,
+    "second-token --gray-85": 1,
+    "second-token --gray-90": 1,
+    "second-token --pink-10": 1,
+    "second-token --pink-20": 1,
+    "second-token --pink-30": 1,
+    "second-token --sidebar": 1,
+    "second-token --nav-hover": 1,
+    "second-token --accent-border": 1,
+    "second-token --control-active": 1,
+    "second-token --input": 1,
+    "second-token --input-hover": 1,
+    "second-token --switch-off": 1,
+    "second-token --secondary": 1,
+    "second-token --muted": 1,
+    "second-token --glass": 1,
+    "second-token --glass-strong": 1,
+    "second-token --selection": 1,
+    "second-token --link": 1,
+    "second-token --link-hover": 1,
+    "second-token --primary-pressed": 1,
+    "second-token --primary-foreground": 1,
+    "second-token --brand-pink": 1,
+    "second-token --pink-70": 1,
+    "second-token --pink-80": 1,
+    "second-token --error-soft": 1,
+    "second-token --warning-soft": 1,
+    "second-token --success-soft": 1,
+    "second-token --info-soft": 1,
+    "second-token --error": 1,
+    "second-token --warning": 1,
+    "second-token --success": 1,
+    "second-token --info": 1,
+    "second-token --page-width": 1,
+    "second-token --control-foreground": 1,
+    "second-token --switch-thumb": 1,
+    "second-token --dot-grid": 1,
+    "second-token --destructive": 1,
+    "second-token --destructive-hover": 1,
+    "second-token --on-solid": 1,
+    "second-token --chart-4": 1,
+    "second-token --chart-5": 1,
+    "second-token --chart-line-1": 1,
+    "second-token --chart-line-2": 1,
+    "second-token --chart-line-3": 1,
+    "second-token --overlay": 1,
+    "second-token --shadow-overlay": 1,
+    "second-token --shadow-color": 1,
+    "second-token --image-overlay": 1,
+    "second-token --image-foreground": 1,
+    "second-token --shadow-sm": 1,
+    "second-token --shadow-panel": 1,
+    "second-token --shadow-composer": 1,
+    "second-token --shadow-menu": 1,
+    "second-token --shadow-dialog": 1,
+    "second-token --control-radius": 1,
+    "second-token --input-radius": 1,
+    "second-token --radius-full": 1,
+    "second-token --card-radius": 1,
+    "second-token --dialog-radius": 1,
+    "second-token --control-height": 1,
+    "second-token --control-height-sm": 1,
+    "second-token --input-height": 1,
+    "second-token --menu-radius": 1,
+    "second-token --menu-item-radius": 1,
+    "second-token --text-body": 1,
+    "second-token --text-control": 1,
+    "second-token --text-title": 1,
+    "second-token --tracking-tight": 1,
+    "second-token --tracking-body": 1,
+    "second-token --page-inline": 1,
+    "second-token --chat-width": 1,
+    "second-token --chat-action-size": 1,
+    "second-token --chat-action-gap": 1,
+    "second-token --ease-enter": 1,
+    "second-token --ease-reveal": 1,
+    "second-token --ease-travel": 1
+  },
+  "src/web/components/attachment-card.css": {
+    "second-class .attachment-video-toolbar": 1,
+    "second-class .attachment-video-toolbar > .button": 1
+  },
+  "src/web/components/desktop-update-toast.css": {
+    "second-token --toast-top": 1
+  },
+  "src/web/components/message-actions.css": {
+    "second-class .chat-page .message .message-bubble > .message-body": 1,
+    "second-class .chat-page .message-actions": 1,
+    "second-class .chat-page .message": 1
+  },
+  "src/web/components/message-presentation.css": {
+    "second-class .booking-status": 1
+  },
+  "src/web/components/motion.css": {
+    "second-class .sidebar .brand-glyph": 1
+  },
+  "src/web/components/private-entry.css": {
+    "second-class .desktop-toolbar": 1
+  },
+  "src/web/components/request-panel.css": {
+    "second-token --hair": 1
+  },
+  "src/web/components/schedule-run.css": {
+    "second-class .schedule-run-line": 1,
+    "second-class .schedule-run-error": 1
+  },
+  "src/web/components/task-card.tsx": {
+    "second-control TaskCard": 1
+  },
+  "src/web/design/mute-chat.css": {
+    "second-class .chat-page": 1,
+    "second-class .chat-page .messages": 1,
+    "second-class .chat-page .mute-head": 1,
+    "second-class .chat-page .message-bubble": 1,
+    "second-class .chat-page .model-setup h2": 1,
+    "second-class .mute-browser-address": 1,
+    "second-class .mute-browser-count": 1,
+    "second-class .mute-browser-page": 1,
+    "second-class .chat-page .message-user .message-bubble": 1,
+    "second-class .chat-page .message-assistant .message-bubble": 1
+  },
+  "src/web/design/room.css": {
+    "second-token --ink": 1,
+    "second-token --color-primary": 1,
+    "second-token --color-primary-foreground": 1,
+    "second-token --color-primary-hover": 1,
+    "second-token --color-primary-pressed": 1,
+    "second-token --color-ring": 1,
+    "second-token --color-foreground": 1,
+    "second-token --color-muted-foreground": 1,
+    "second-token --color-background": 1
+  },
+  "src/web/pages/browser.css": {
+    "second-class .browser-window": 1
+  },
+  "src/web/pages/chat.css": {
+    "second-class .composer-right": 1,
+    "second-class .live-line": 1
+  },
+  "src/web/pages/onboarding/steps/privacy.tsx": {
+    "second-control Privacy": 1
+  },
+  "src/web/pages/plan-controls.css": {
+    "second-class .secondary-heading-actions": 1
+  }
+}
