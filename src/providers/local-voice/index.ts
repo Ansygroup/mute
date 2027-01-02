@@ -17,7 +17,11 @@ import { decodeLocalAudio } from '../pi/audio-decode.ts';
 import { mergeTranscriptText } from '../../shared/live-transcription.ts';
 import { speechChunks, trimSilence } from '../../shared/voice-audio.ts';
 import { collapseRepetition } from './repetition.ts';
-import { createLocalTranscriber, localTranscriptionSupported } from './offline-stt.ts';
+import {
+  createLocalTranscriber,
+  localTranscriptionSupported,
+  transcriptionModelOnDisk,
+} from './offline-stt.ts';
 
 function run(
   command: string,
@@ -303,6 +307,36 @@ export function createLocalVoiceProvider(options: {
     transcriptionStatus() {
       if (!manualWhisper && automatic) return automatic.status();
       return { state: whisperReady() ? 'ready' : 'not_downloaded' };
+    },
+    /*
+     * The question the voice bar asks, answered from the engine and the disk.
+     *
+     * `transcriptionConfigured` above is true as soon as the engine object exists, which on a
+     * keyless machine is before a byte of the 160 MB model has arrived - so the status route said
+     * "ready" about a build that could not hear a word, and the person whose download had failed was
+     * told the opposite. This answers three different things instead: loaded and answering, not
+     * fetched yet (which is not a failure - it is the state that asks for the download), and a disk
+     * that could not be read.
+     */
+    async transcriptionReadiness() {
+      // A build given its own binary and model fetches nothing, so a missing file here is not a
+      // download waiting to happen and must not be reported as one.
+      if (manualWhisper) return whisperReady() ? ('ready' as const) : ('unavailable' as const);
+      if (!automatic) return 'unavailable' as const;
+      const state = automatic.status().state;
+      if (state === 'ready') return 'ready' as const;
+      if (state === 'downloading') return 'needs-model' as const;
+      // It tried and could not start. That is a state the app knows, and the answer is no; the way
+      // back is the prepare in voice settings, which replaces a damaged model.
+      if (state === 'failed') return 'unavailable' as const;
+      // Not loaded in this process. The model may still be on disk from an earlier run, which is
+      // the case a fresh status read would otherwise call "not downloaded" and hide the control for.
+      const disk = await transcriptionModelOnDisk(options.automaticModelDirectory ?? '');
+      return disk === 'present'
+        ? ('ready' as const)
+        : disk === 'missing'
+          ? ('needs-model' as const)
+          : ('unknown' as const);
     },
     close: () => automatic?.close() ?? Promise.resolve(),
   };

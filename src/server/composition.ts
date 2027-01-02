@@ -806,6 +806,23 @@ export function createDefaultAdapters(
           localSpeech.transcriptionConfigured === true
         );
       },
+      /*
+       * The same question, answered from what came back rather than from what was written.
+       *
+       * A provider with a key is a service that answers when asked: the key was proved when it was
+       * saved, and it is the only variable in whether a request transcribes. The road on this
+       * computer is a file that may not be there yet, so that is the one that gets asked - it was
+       * the half that made a keyless machine say it could hear with no model on disk.
+       */
+      async transcriptionReadiness() {
+        if (
+          openAISpeech.configured ||
+          openRouterTranscription.configured ||
+          elevenLabsSpeech.configured
+        )
+          return 'ready' as const;
+        return (await localSpeech.transcriptionReadiness?.()) ?? ('unavailable' as const);
+      },
       get voices() {
         return [
           ...(elevenLabsSpeech.configured ? (elevenLabsSpeech.voices ?? []) : []),
