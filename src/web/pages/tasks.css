@@ -449,18 +449,10 @@
     min-height: 40px;
   }
 }
-.tasks-ideas {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
-  animation: startup-fade 180ms ease-out;
-}
 .tasks-ideas .statement-summary {
   font-size: var(--text-control);
   line-height: 1.6;
   letter-spacing: normal;
-}
-[role='tabpanel'] > .tasks-ideas {
-  padding-top: var(--secondary-empty-inset);
 }
 
 .schedule-empty {
