@@ -45,6 +45,7 @@ import {
   flakeSentence,
   withRetry,
 } from './lib/first-run-outcome.mjs';
+import { pageErrorSummary, readPageErrors } from './lib/page-errors.mjs';
 import { run } from '../desktop/scripts/release-tools.mjs';
 import { gapSplitSentence, splitGaps } from './lib/gap-split.mjs';
 
@@ -688,6 +689,12 @@ try {
   // screen's copy. `Preparing local runtime.` with no `Local runtime prepared.` or `Local runtime
   // failed.` after it means the import is still running, whatever the screen happens to say.
   const startupRecord = join(profile, 'logs', 'startup.log');
+  /*
+   * The page's own errors, read from the file the app keeps for them. A missing file is not "no
+   * errors": the app creates it when it writes its first log line, so absence means the app never
+   * got that far and the page was never checked. `pageErrorSummary` says which of the three it is.
+   */
+  const pageErrors = await readPageErrors(join(profile, 'logs', 'page-errors.log'));
   const appIsPreparing = async () => {
     const record = await readFile(startupRecord, 'utf8').catch(() => '');
     const state = runtimeState(record);
@@ -747,7 +754,13 @@ try {
     await writeFile(
       join(outDir, `${phase}-outcome.json`),
       JSON.stringify(
-        { phase, status: reach.status, attempts: reach.attempts, ...outcome },
+        {
+          phase,
+          status: reach.status,
+          attempts: reach.attempts,
+          pageErrors,
+          ...outcome,
+        },
         null,
         2,
       ),
@@ -756,6 +769,7 @@ try {
       `${outcome.sentence}\n` +
         `outcome=${outcome.stage} exit=${FIRST_RUN_EXIT[outcome.stage]} ` +
         `attempts=${JSON.stringify(reach.attempts.map((record) => record.result))}\n` +
+        `${pageErrorSummary(pageErrors)}\n` +
         reachMessage(walk),
     );
     error.firstRunExit = FIRST_RUN_EXIT[outcome.stage];
@@ -777,6 +791,7 @@ try {
           stage: reach.stage,
           sentence: flakeSentence(reach),
           attempts: reach.attempts,
+          pageErrors,
         },
         null,
         2,
@@ -792,6 +807,7 @@ try {
           stage: reach.stage,
           sentence: `The walk reached the composer with no key on attempt 1.`,
           attempts: reach.attempts,
+          pageErrors,
         },
         null,
         2,
