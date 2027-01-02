@@ -130,6 +130,7 @@ import {
   startupRecordLine,
   tickCanJudge,
 } from './render-deadline.mjs';
+import { pageErrorAppend, pageErrorCapLine, pageErrorLine } from './page-errors.mjs';
 import { trustSystemCertificates } from './system-certificates.mjs';
 import {
   launchedInBackground,
@@ -1229,6 +1230,7 @@ function showNotificationConfirmation() {
 }
 
 let diagnosticWrites = Promise.resolve();
+let pageErrorFileReady;
 const startupEvents = [];
 let startupEventBytes = 0;
 let startupEventsTruncated = false;
@@ -1257,6 +1259,15 @@ function writeDiagnostic(value, details) {
     const directory = join(profileRoot, 'logs');
     const path = join(directory, 'startup.log');
     await mkdir(directory, { recursive: true, mode: 0o700 });
+    /*
+     * The page-error file is created here, empty, the first time anything is logged - so that after a
+     * run its absence means the app never got this far, which is a different fact from "nothing
+     * threw". A walk that cannot tell those apart reads a missing file as a clean page.
+     */
+    pageErrorFileReady ??= appendFile(join(directory, 'page-errors.log'), '', {
+      flag: 'a',
+      mode: 0o600,
+    }).catch(() => undefined);
     // Bounded, and bounded without losing the prologue: the first lines of this file are the start
     // record and the runtime preparation, which is what a cold-start number is made of, and keeping
     // only the newest half threw them away on exactly the long runs a benchmark reads.
@@ -1273,6 +1284,36 @@ function writeDiagnostic(value, details) {
   });
   diagnosticWrites = written.catch(() => {});
   return written;
+}
+
+/*
+ * A page error goes to two files, on purpose.
+ *
+ * The startup log keeps its rotation contract - capped at 64 KiB, first 8 KiB and newest 24 KiB kept
+ * - because the cold-start numbers are read from it and this lane must not change that. A page error
+ * written mid-run is dropped by that rotation once a profile is old enough, so the page's errors are
+ * also kept in their own file, capped by count instead, where the newest are always the ones kept.
+ * If the second file cannot be written, that fact goes to the first: a record that cannot say it was
+ * written is the defect, not the write.
+ */
+async function recordPageError({ message, component }) {
+  const line = pageErrorLine({ message, component });
+  if (!line) return;
+  const directory = join(profileRoot, 'logs');
+  const path = join(directory, 'page-errors.log');
+  try {
+    await mkdir(directory, { recursive: true, mode: 0o700 });
+    const existing = await readFile(path, 'utf8').catch(() => '');
+    const count = existing ? existing.split('\n').filter(Boolean).length : 0;
+    const decision = pageErrorAppend({ existing: count });
+    if (decision === 'entry') await appendFile(path, line, { mode: 0o600 });
+    else if (decision === 'cap') await appendFile(path, pageErrorCapLine(), { mode: 0o600 });
+  } catch (cause) {
+    await writeDiagnostic(
+      `Page error file could not be written (${String(cause?.code ?? cause?.message ?? cause)}); the page error line is the only record of it.`,
+      { event: 'page_error_file_failed' },
+    ).catch(() => undefined);
+  }
 }
 
 /*
@@ -4722,6 +4763,7 @@ else {
         if (!message) return;
         const component = text(detail?.component, 120);
         const stack = typeof detail?.stack === 'string' ? detail.stack.slice(0, 2000) : '';
+        void recordPageError({ message, component }).catch(() => undefined);
         void writeDiagnostic(
           `Page error${component ? ` in ${component}` : ''}: ${message}${stack ? `\n${stack}` : ''}`,
           { event: 'renderer_error', ...(component ? { component } : {}) },
