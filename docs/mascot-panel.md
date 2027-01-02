@@ -22,9 +22,10 @@ character and it is not redrawn here; a state that redraws the plush would be ne
 else's creature, which is the thing he has refused before.
 
 The disc is 96dp of the room's own white (`radial-gradient(circle at 50% 42%, #ffffff, #f2f3f7,
-#e4e6ee)`) with the room's ring and drop shadow, and the plush sits at 84% inside it. That inset is
-not a taste: at 100% the crest is cut by the circle's edge, and the room's own marks hold the plush
-at 78% (brand) and 86% (avatar).
+#e4e6ee)`) with the room's ring and drop shadow, and the plush sits at **85%** inside it - the
+header's own 46 of 54, held once as `--mute-plush-inset` so the two cannot drift. That inset is not a
+taste: at 100% the crest is cut by the circle's edge, and the room's other marks hold the plush at
+78% (brand) and 86% (avatar).
 
 ## The states
 
@@ -83,11 +84,21 @@ re-added:
 One line, above the conversation, in the page that owns it:
 
 ```tsx
-<MascotPanel state={mascotState} />
+<MascotPanel
+  state={mascotStateFrom({
+    listening: voice.listening,
+    speaking: voice.speaking,
+    waiting: needsYou,
+    working: runningTurn && !needsYou,
+  })}
+/>
 ```
 
-where `mascotState` comes from `mascotStateFrom(turn)` - exported from the same file, so one place
-decides which state wins rather than each screen deciding for itself. The order is listening, then
+which is exactly what `pages/chat.tsx` renders today: `listening` and `speaking` from
+`useVoiceActivity()`, and `waiting` asked before `working`, because the header says "Waiting for you"
+when a task wants the person and the face must not say "Working" beside it. `mascotStateFrom` is
+exported from the same file, so one place decides which state wins rather than each screen deciding
+for itself. The order is listening, then
 speaking, then working, then waiting, then idle. The panel
 is always present - it is the product's face, not a thing that appears during a turn - and the
 word is a `role="status"`, so a screen reader hears the state change without being told about the
