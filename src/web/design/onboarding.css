@@ -105,11 +105,6 @@ html[data-surface='room'] .ob-face {
 
 /* The bubble lost its avatar, so the blocks under it start where the bubble starts instead of one
    avatar to the right of it. */
-html[data-surface='room'] .ob-chips,
-html[data-surface='room'] .ob-notify,
-html[data-surface='room'] .ob-notifications-actions {
-  padding-left: 0;
-}
 
 /* No small creature beside a bubble: the face above the card is the only one on the screen. */
 html[data-surface='room'] .ob-step .ob-avatar {
@@ -166,9 +161,6 @@ html[data-surface='room'] .ob-frame-footer {
   height: calc(var(--mute-bar) + 8px);
   padding: 0 18px;
   border-top: 1px solid var(--mute-line);
-}
-html[data-surface='room'] .ob-navigation {
-  margin: 0;
 }
 
 /* A button on these screens is the same control as everywhere else: one shape, one height. */

@@ -8,9 +8,6 @@
   /* the room itself. No lamp, no sun: the ground is a deep field with the
      floor falling away from the viewer and nothing else lit. */
   --room-base: #04050a;
-  --room-mid: #0b0d10;
-  --room-floor: #06070800;
-  --room-floor-solid: #060708;
   --room-image: url('/mute/ground.png');
   /* the ground scrim only has to keep the room readable, not to carry the
      type: at 0.22 the picture is still the picture. The contrast guarantee
@@ -25,8 +22,6 @@
      it is never exceeded; the floor keeps a dark ground reading as glass
      rather than as a hole. See lib/glass-scrim.ts for the derivation and the
      measured cases. */
-  --glass-fill-floor: 0.12;
-  --glass-fill-ceiling: 0.62;
   --glass-fill: rgba(13, 15, 18, 0.44);
   --glass-fill-strong: rgba(11, 13, 16, 0.52);
   --glass-fill-quiet: rgba(13, 15, 18, 0.34);
@@ -45,11 +40,9 @@
   --orbit-light: #8f74ff;
   --orbit-ember: #b3a0ff;
   --orbit-glow: rgba(124, 92, 255, 0.55);
-  --orbit-glow-ember: rgba(160, 140, 255, 0.34);
 
   /* the route: one blue, Mute's own accent */
   --route: #7c5cff;
-  --route-glow: rgba(124, 92, 255, 0.45);
 }
 
 html[data-surface='room'] {
@@ -71,10 +64,6 @@ html[data-surface='room'] {
 }
 
 /* The first-run window's own controls, on the room. */
-html[data-surface='room'] .server-entry {
-  color: var(--ink-quiet);
-  text-decoration-color: rgba(255, 255, 255, 0.28);
-}
 html[data-surface='room'] .server-entry:hover {
   color: var(--ink);
 }
@@ -319,21 +308,14 @@ html[data-surface='room'] {
   --white: #0a0b0d;
   --black: #f5f6f8;
   --gray-0: #12151a;
-  --gray-10: #14171c;
   --gray-15: #16191f;
   --gray-20: #1b1f25;
-  --gray-25: #22262d;
   --gray-30: #2b3038;
   --gray-40: #3a4048;
   --gray-50: #6f757d;
   --gray-60: #8b9199;
   --gray-70: #a8aeb6;
-  --gray-80: #c8cdd4;
-  --gray-85: #dadee3;
   --gray-90: #f5f6f8;
-  --pink-10: rgba(0, 113, 227, 0.14);
-  --pink-20: rgba(0, 113, 227, 0.22);
-  --pink-30: rgba(0, 113, 227, 0.34);
   --background: var(--room-base);
   --canvas: var(--room-base);
   --sidebar: #0c0e11;
@@ -362,7 +344,6 @@ html[data-surface='room'] {
   --border-strong: rgba(255, 255, 255, 0.18);
   --hairline: rgba(255, 255, 255, 0.1);
   --glass: rgba(13, 15, 18, 0.62);
-  --glass-strong: rgba(11, 13, 16, 0.74);
   --ring: #0071e3;
   --focus-border: rgba(0, 113, 227, 0.6);
   --focus-halo: 0 0 0 4px rgba(0, 113, 227, 0.24);
@@ -488,8 +469,6 @@ html[data-surface='room'] {
   --pink-20: rgba(124, 92, 255, 0.2);
   --pink-30: rgba(124, 92, 255, 0.3);
   --brand-pink: #7c5cff;
-  --pink-70: #7c5cff;
-  --pink-80: #6a49f0;
   --selection: rgba(124, 92, 255, 0.32);
   /* Status chips come from the old theme's light pills: near-white fills with dark coloured text.
      On the room a status is a quiet fill and the state in the text. */
@@ -797,26 +776,9 @@ html[data-surface='room'] .notice :is(strong, b, a) {
    schedules keep working. So it arrives as a pill in the status column, in
    words rather than a dot, and opens to the reason when someone asks. A
    person who never opens it still knows Mute cannot drive their computer. */
-html[data-surface='room'] .computer-pill {
-  appearance: none;
-  border: 0;
-  border-radius: 999px;
-  padding: 6px 14px;
-  font: inherit;
-  font-size: 13px;
-  background: var(--glass-fill-quiet);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
-  color: var(--ink-quiet);
-  cursor: pointer;
-}
 html[data-surface='room'] .computer-pill:is(:hover, :focus-visible) {
   background: var(--glass-fill);
   color: var(--ink);
-}
-
-html[data-surface='room'] .desktop-update-toast-content .desktop-update-toast-recovery {
-  color: var(--ink-quiet);
 }
 
 /* ---- a status card gets a gutter, not a page underneath it -------------

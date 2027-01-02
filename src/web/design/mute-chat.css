@@ -3,10 +3,7 @@
    it broke, and the surfaces stack in the order below. */
 :root {
   --mute-ground: #0b0a10;
-  --mute-chrome: #0d0b14;
-  --mute-window: #100e18;
   --mute-well: #16131f;
-  --mute-card: #f6f7fa;
   --mute-violet: #8b6bf0;
   --mute-text: #e9e7f0;
   --mute-text-secondary: #c9c3dc;
@@ -18,7 +15,6 @@
   --mute-done-deep: #3ea75b;
   --mute-failed: #e8605b;
   --mute-idle: #757a87;
-  --mute-needs-you: #e9e7f0;
   /* One set of measures for every surface in this design. A window, the panel
      inside it and a card on it share the radius; two blocks that sit next to
      each other share the gap; every title bar, badge and divider is one height
@@ -118,7 +114,6 @@
   min-height: 44px;
 }
 .chat-page .composer {
-  --field-bg: #171c26;
 }
 .chat-page .composer > .composer-editor,
 .chat-page .composer > .tiptap {

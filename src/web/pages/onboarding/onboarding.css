@@ -83,12 +83,6 @@
 .ob-dots > span[data-state='current'] {
   width: 24px;
 }
-.ob-header-end {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 8px;
-}
 .ob-main {
   display: flex;
   flex: 1 1 auto;
@@ -108,17 +102,6 @@
 }
 .ob-screen {
   display: contents;
-}
-.ob-runtime {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  margin-bottom: var(--ob-navigation-height);
-  padding: 16px 24px;
-  color: var(--muted-foreground);
-  font-size: var(--text-control);
 }
 .ob-step {
   display: flex;
@@ -335,12 +318,6 @@
   .ob-header {
     padding: 0 16px;
   }
-  .ob-header-label {
-    display: none;
-  }
-  .ob .ob-feedback {
-    padding-inline: 8px;
-  }
   .ob-step {
     padding: 16px 16px 0;
   }
@@ -419,8 +396,3 @@
 
 /* The same treatment for the first brain screen's primary: it is the first button a person sees
    when no model is connected, and its label was inheriting the theme's dark foreground. */
-.ob button.ob-model-primary:not(:disabled),
-.ob button.ob-model-primary:not(:disabled):hover {
-  color: #fff;
-  border-color: transparent;
-}
