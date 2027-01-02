@@ -22,7 +22,11 @@ const root = join(directory, 'src', 'web');
 const baseline = join(directory, 'baseline.json');
 /* A divider is a top or bottom edge; a left or right one is a glass edge, which the ratchet
    reports and never counts. The fixture uses dividers so each one adds to the ceiling. */
-const hairline = (name: string) => `.${name} {\n  border-bottom: 1px solid var(--border);\n}\n`;
+/* A row rule is written between rows, or on a row whose edge another rule zeroes; a side border on
+   a bare class with no sibling, no element and no reset is a box edge, which the scan reports and
+   never counts. The fixture writes rows, so each one adds to the ceiling. */
+const hairline = (name: string) =>
+  `.row + .${name} {\n  border-bottom: 1px solid var(--border);\n}\n`;
 
 await mkdir(root, { recursive: true });
 
@@ -281,4 +285,82 @@ test('the same cell rule in a table that does not collapse is counted', async ()
   const first = await ratchet('--raise-baseline');
   assert.equal(first.code, 0);
   assert.equal(await total(), 1, 'a cell border that is not merged stopped being counted');
+});
+
+test('a row rule written on the row, with its edge zeroed on the first one, still counts', async () => {
+  // The previous design also wrote its rules on the row: the class draws the edge and `:first-child`
+  // zeroes it on the one row that must not carry it. Read by shape alone that is a bare class, so it
+  // reads as a box edge and the rule is satisfied by an absence.
+  await rm(baseline, { force: true });
+  await writeFile(exemptFile, JSON.stringify({ kept: [] }));
+  await write(
+    '.choice {\n  border-top: 1px solid var(--border);\n}\n' +
+      '.choice:first-child {\n  border-top: 0;\n}\n' +
+      hairline('row'),
+  );
+  const first = await ratchet('--write');
+  assert.equal(first.code, 0, first.stderr);
+  const written = JSON.parse(await readFile(baseline, 'utf8'));
+  const total = Object.values<Record<string, number>>(written).reduce(
+    (sum, rules) => sum + Object.values(rules).reduce((inner, count) => inner + count, 0),
+    0,
+  );
+  assert.equal(total, 2, 'the zeroed row rule was not counted');
+});
+
+test('a variant that zeroes the edge leaves a row rule behind', async () => {
+  // `.wide .option { border-bottom: 0 }` says the option loses its edge in one variant. The rule on
+  // `.option` is still a rule between options everywhere else, and the reset names the same class.
+  await rm(baseline, { force: true });
+  await writeFile(exemptFile, JSON.stringify({ kept: [] }));
+  await write(
+    '.option {\n  border-bottom: 1px solid var(--border);\n}\n' +
+      '.wide .option {\n  border-bottom: 0;\n}\n' +
+      hairline('row'),
+  );
+  const first = await ratchet('--write');
+  assert.equal(first.code, 0, first.stderr);
+  const written = JSON.parse(await readFile(baseline, 'utf8'));
+  const total = Object.values<Record<string, number>>(written).reduce(
+    (sum, rules) => sum + Object.values(rules).reduce((inner, count) => inner + count, 0),
+    0,
+  );
+  assert.equal(total, 2, 'the variant-zeroed row rule was not counted');
+});
+
+test('a pair of elements zeroed on the last one is a row rule', async () => {
+  // A definition list's rows are `dt`/`dd` pairs, and the last one has no rule under it. Neither the
+  // sibling test nor the bare-element test can see inside `:is()`, so the zeroing rule is the only
+  // thing that says these are rows.
+  await rm(baseline, { force: true });
+  await writeFile(exemptFile, JSON.stringify({ kept: [] }));
+  await write(
+    '.fields :is(dt, dd) {\n  border-bottom: 1px solid var(--border);\n}\n' +
+      '.fields :is(dt:last-child, dd:last-child) {\n  border-bottom: 0;\n}\n' +
+      hairline('row'),
+  );
+  const first = await ratchet('--write');
+  assert.equal(first.code, 0, first.stderr);
+  const written = JSON.parse(await readFile(baseline, 'utf8'));
+  const total = Object.values<Record<string, number>>(written).reduce(
+    (sum, rules) => sum + Object.values(rules).reduce((inner, count) => inner + count, 0),
+    0,
+  );
+  assert.equal(total, 2, 'the dt/dd row rule was not counted');
+});
+
+test('a class with no sibling, no element and no reset is a box edge', async () => {
+  // The other side of the same test: a pane's underside is the current language's glass edge, and
+  // nothing in the file says "the next one of these", so it is reported and never counted.
+  await rm(baseline, { force: true });
+  await writeFile(exemptFile, JSON.stringify({ kept: [] }));
+  await write('.pane {\n  border-bottom: 1px solid var(--border);\n}\n' + hairline('row'));
+  const first = await ratchet('--write');
+  assert.equal(first.code, 0, first.stderr);
+  const written = JSON.parse(await readFile(baseline, 'utf8'));
+  const total = Object.values<Record<string, number>>(written).reduce(
+    (sum, rules) => sum + Object.values(rules).reduce((inner, count) => inner + count, 0),
+    0,
+  );
+  assert.equal(total, 1, 'a box edge was counted as a rule between rows');
 });

@@ -407,6 +407,7 @@ button.choice-card-row[aria-disabled='true'] {
   line-height: 24px;
   white-space: pre-line;
   overflow-wrap: anywhere;
+  border-top: 1px solid var(--surface-subtle);
 }
 .action-card-cut {
   margin: 8px 0 0;

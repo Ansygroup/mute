@@ -178,6 +178,7 @@
   position: relative;
   padding: 4px 12px;
   background: var(--surface-subtle);
+  border-top: 1px solid var(--border);
 }
 .feedback-diagnostics-full > summary {
   width: fit-content;

@@ -42,6 +42,54 @@ const SIDE = /border-(?:top|bottom):/;
 /* A horizontal rule is a rule by meaning - a person wrote <hr> - and a border on one side of a
    region is a boundary, not a row separator. Neither is the previous design, so neither counts. */
 const IS_RULE_BY_MEANING = /\bhr\b/;
+/*
+ * A row rule or a box edge, read from the selector's shape.
+ *
+ * The previous design separated rows with a line. The current one separates containers with an
+ * edge: a pane's bottom, a grid's top, a nav bar's underside. Both are `border-top` or
+ * `border-bottom`, so the declaration cannot tell them apart - the selector can.
+ *
+ * A rule *between* rows is written against siblings: `+`, `~`, or an element that repeats inside a
+ * list (`li`, `tr`, `div` after a combinator). A box edge is written against the box: one class, or
+ * a chain ending in a class, with nothing that says "the next one of these".
+ */
+const SIBLING = /[+~]/;
+const BARE_TARGET =
+  /(?:^|[\s>+~])(?:li|tr|td|th|div|dt|dd|section|article|p|span|a|button|input|label)\s*$/;
+/*
+ * The third way a row rule is written: on the row itself, with the edge zeroed on the row that must
+ * not carry it - `:first-child { border-top: 0 }` for a list, or a variant selector that drops the
+ * edge. The declaration then sits on a class with no sibling and no element, which the shape test
+ * above reads as a box edge, and a rule that is satisfied by an absence stays satisfied by an
+ * absence. So a side border also counts when another rule in the same file zeroes that side on the
+ * same target. `caf1c26e` swept five of these and left two of the zeroes behind with nothing left
+ * to zero.
+ */
+const ZERO = /border-(top|bottom)\s*:\s*(?:0|none)\b/;
+const PSEUDO = /:(?:[a-z-]+)(?:\((?:[^()]|\([^()]*\))*\))?/gi;
+/** The same selector with every pseudo-class and pseudo-element group removed. */
+const skeleton = (selector) => selector.replace(PSEUDO, '').replace(/\s+/g, ' ').trim();
+/** The class a selector ends on, which is the element a reset names when it says "this one". */
+const finalClass = (selector) => {
+  const classes = [...selector.matchAll(/\.([\w-]+)/g)];
+  return classes.length ? classes[classes.length - 1][1] : null;
+};
+const zeroesSameTarget = (rule, zeroes) => {
+  const mine = finalClass(rule);
+  const mineSkeleton = skeleton(rule);
+  return zeroes.some((selector) => {
+    if (mineSkeleton && skeleton(selector) === mineSkeleton) return true;
+    return Boolean(mine) && mine === finalClass(selector);
+  });
+};
+/* A cell rule is a row rule whatever it targets: `tr > *` is the cells of a row, and `TABLE_CELL`
+   already says so for the collapsed-table case. */
+const isRowRule = (rule, zeroes) =>
+  SIBLING.test(rule) ||
+  BARE_TARGET.test(rule) ||
+  TABLE_CELL.test(rule) ||
+  zeroesSameTarget(rule, zeroes);
+
 /* A pseudo-element draws a shape, not a row: the arrow of a hint is two borders rotated 45deg,
    and reading it as a rule between rows would delete the arrow. It is a surface edge at most. */
 const SHAPE = /::?(?:before|after)\b/;
@@ -98,6 +146,16 @@ function scan() {
        the cell rule is an ordinary rule. */
     const collapsed = /border-collapse\s*:\s*collapse/.test(source);
     const lines = source.split('\n');
+    /* Every rule in this file that zeroes a side border, by side, with the selector that does it:
+       that is how a rule written on the row is told from a box edge. */
+    const zeroes = { top: [], bottom: [] };
+    let zeroing = '';
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (line.includes('{')) zeroing = line.slice(0, line.indexOf('{')).trim();
+      const zero = ZERO.exec(line);
+      if (zero) zeroes[zero[1]].push(zeroing);
+    }
     let rule = '';
     let body = [];
     for (const [index, raw] of lines.entries()) {
@@ -120,6 +178,7 @@ function scan() {
           line: index + 1,
           kind:
             SIDE.test(line) &&
+            isRowRule(rule, /border-top:/.test(line) ? zeroes.top : zeroes.bottom) &&
             !SHAPE.test(rule) &&
             !FIELD.test(rule) &&
             !CHROME.test(rule) &&

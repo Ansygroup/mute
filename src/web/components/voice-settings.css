@@ -64,6 +64,7 @@
 .voice-download-panel {
   margin-top: 5px;
   padding-top: 5px;
+  border-top: 1px solid var(--border);
 }
 .voice-choice-heading {
   display: flex;
@@ -187,6 +188,7 @@
   min-height: 40px;
   font-size: 12px;
   color: var(--muted-foreground);
+  border-top: 1px solid var(--border);
 }
 .voice-picker-error {
   margin: 0;

@@ -146,6 +146,7 @@
 }
 .voice-connect-option {
   padding: 20px 0;
+  border-bottom: 1px solid var(--border);
 }
 .voice-connection-status {
   display: flex;

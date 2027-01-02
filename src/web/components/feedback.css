@@ -78,6 +78,7 @@
   align-items: center;
   gap: 12px;
   flex-shrink: 0;
+  border-top: 1px solid var(--border);
 }
 .feedback-footer-actions,
 .feedback-draft-actions {
