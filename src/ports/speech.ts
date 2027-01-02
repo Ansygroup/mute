@@ -47,7 +47,8 @@ export interface SpeechProvider {
    * voice it is false, which is the answer `POST /api/speech/prepare` needs before it decides
    * there is nothing to prepare.
    */
-  remoteTranscriptionConfigured?: boolean;
+  /** A transcriber that needs no local preparation: a cloud provider with a key already saved. */
+  remoteTranscriptionConfigured: boolean;
   voices?: readonly SpeechVoice[];
   defaultVoice?: string;
   refreshVoices?(signal?: AbortSignal, force?: boolean): Promise<void>;

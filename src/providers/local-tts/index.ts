@@ -181,6 +181,8 @@ export function createLocalVoice(options: LocalVoiceOptions = {}): SpeechProvide
     get transcriptionConfigured() {
       return options.transcription?.transcriptionConfigured ?? false;
     },
+    /* This provider speaks; the transcriber it may wrap is the caller's, and it is the local one. */
+    remoteTranscriptionConfigured: false,
     get voices() {
       return [
         {

@@ -330,6 +330,7 @@ test('input preparation reuses cloud transcription and preserves an explicit loc
       id: 'synthetic-cloud',
       configured: true,
       transcriptionConfigured: true,
+      remoteTranscriptionConfigured: true,
       synthesize: async () => assert.fail('Input preparation must not synthesize audio.'),
       transcribe: async () => assert.fail('Preparation must not receive a recording.'),
     }),
