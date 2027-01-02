@@ -76,6 +76,13 @@ await copyBundleSource(
   join(root, 'desktop/runtime/prepare-image-core.mjs'),
   join(source, 'runtime/prepare-image-core.mjs'),
 );
+/*
+ * The window's artifact dialog reads `join(desktopRoot, 'assets/mute-macos.png')` and resizes it with
+ * `nativeImage.createFromPath(...).resize(...)`, which throws on an empty image. Only `main` and
+ * `preload` are copied, so the packaged app had no `assets` directory at all and that dialog had
+ * nothing to read. `scripts/check-packaged-paths.mjs` is the check that found it.
+ */
+await copyBundleSource(join(root, 'desktop/assets'), join(source, 'assets'));
 await buildDesktopUI(join(source, 'ui'));
 const runtime = join(engine, 'windows-runtime');
 await mkdir(join(runtime, 'bin'), { recursive: true });

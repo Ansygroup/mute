@@ -3682,10 +3682,23 @@ const quitInstallDeadlineMs = Number(process.env.MUTE_QUIT_INSTALL_DEADLINE_MS |
 let flushMainProfile = async () => {};
 
 async function quitApp() {
-  await Promise.race([
-    flushMainProfile().catch(() => {}),
-    new Promise((resolve) => setTimeout(resolve, 3_000)),
+  /*
+   * The flush is bounded so a quit never waits on an instrument - but a bound that expires in
+   * silence is the same defect as an instrument that writes nothing: run 53268059961 set
+   * MUTE_MAIN_PROFILE=1, the profiler started, the harness quit the app, and the startup log held
+   * one line and no profile on both phases. A three-second race that loses writes nothing down, so
+   * the run reads as though a profile was taken. It now says which of the two happened.
+   */
+  const flushed = await Promise.race([
+    flushMainProfile()
+      .then(() => true)
+      .catch(() => false),
+    new Promise((resolve) => setTimeout(() => resolve(false), 3_000)),
   ]);
+  if (!flushed)
+    writeDiagnosticSync(
+      'Main thread profile: the flush did not finish within 3 s of the quit, so this launch has no profile.',
+    );
   if (installUpdateOnQuit && process.platform === 'win32' && updates?.ready) {
     /*
      * Installing an update can stop without ever saying so: the launcher fails to start, or the
