@@ -37,6 +37,16 @@ on:
       # nothing: the next time it executed was the next unrelated installer change, and a check
       # that has stopped checking reads green from the last time it worked.
       - 'desktop/scripts/check-windows-installer-runtime-abort.ps1'
+      # Everything the package carries, not a list of the directories someone remembered. #1866 changed
+      # `desktop/main/*`, which the packager copies wholesale into the installer, and none of it was
+      # here: the change reached the package and no packaged build ran on it. `check-build-trigger.mjs`
+      # derives this set from the engine-source graph and refuses when a carried file is not listed, so
+      # the next directory cannot be forgotten - only refused.
+      - 'src/**'
+      - 'desktop/main/**'
+      - 'desktop/preload/**'
+      - 'desktop/runtime/**'
+      - 'desktop/assets/**'
       - '.github/workflows/windows-build.yml'
   workflow_dispatch:
     inputs:

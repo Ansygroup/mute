@@ -18,6 +18,8 @@
 //
 // `--root <dir>` reads the lists and the modules from another tree, which is how the gate table proves
 // this refuses a missing module rather than asserting that it would.
+// `--carried` prints the files the package carries, which is what `check-build-trigger.mjs` compares
+// the build workflows' path filters against.
 import { readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -129,4 +131,15 @@ if (problems) {
   );
   process.exit(1);
 }
-console.log(`engine source: the package carries every module its ${seen.size} files import.`);
+/* `--carried` prints the set instead of the sentence. The build trigger check reads it rather than
+ * walking the graph a second time: two walks would be two answers to the same question, and the one
+ * that drifted would be the one nobody ran.
+ *
+ * One write, and no `process.exit`: a write to a pipe is asynchronous, so exiting after the loop
+ * dropped the tail of the list whenever this was read by another process - 500 of 546 files, with
+ * exit 0, which is a caller passing on a set it never saw. */
+if (process.argv.includes('--carried')) {
+  process.stdout.write(`${[...seen].sort().join('\n')}\n`);
+} else {
+  console.log(`engine source: the package carries every module its ${seen.size} files import.`);
+}

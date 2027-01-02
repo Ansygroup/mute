@@ -230,6 +230,10 @@ const ROWS: Row[] = [
       }),
   },
   {
+    script: 'scripts/check-build-trigger.mjs',
+    provenBy: 'tests/build-trigger.test.ts',
+  },
+  {
     script: 'scripts/check-format.mjs',
     red: 'no base commit to diff against, the case it was written to fail instead of checking nothing',
     message: /needs a base commit/,
