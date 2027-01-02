@@ -589,19 +589,42 @@ async function reportOutcome(result) {
     ? ` [this harness's own 1 s poll lost ${(starved.totalMs / 1000).toFixed(1)}s in ${starved.count} late timer(s)]`
     : '';
   const causeNote = scheduling.sentence ? ` ${scheduling.sentence}.` : '';
+  /*
+   * A run the machine did not give a fair chance is void, not a red about the app.
+   *
+   * The verdict above is computed from two clocks: the app's own profile and this harness's poll. When
+   * both were starved, the run measured the machine. Run 53340336858 lost 97.0 s out of its own 1 s
+   * poll and 133 s of the app's 151 s, then reported `no composer on screen`, and the annotation that
+   * reaches the check list said the app had no composer. The run stays red, because a run that proved
+   * nothing must never read green; what changes is that it is named as the runner's, with exit 25, the
+   * code this check already keeps for "not green and not a fault".
+   */
+  if (result.status === 'failed' && scheduling.cause === 'environment')
+    result = {
+      status: 'flaked',
+      exit: FIRST_RUN_EXIT.flaked,
+      named: {
+        stage: 'the runner',
+        sentence:
+          `Void, not a red about the app: ${scheduling.sentence}. ` +
+          `The check stopped with "${result.named.sentence}", and a stop on a machine that was not running the app is not a result about the app.`,
+      },
+    };
   if (!waited.found)
     await writeFile(
       join(outDir, `${phase}-profile-missing.txt`),
       `MUTE_MAIN_PROFILE=1 was set and no .cpuprofile appeared under ${join(profile, 'logs')} in ${waited.seconds.toFixed(0)}s after the quit.\n` +
         `The app's own record reads "${readState.state.state}".\n`,
     ).catch(() => {});
-  if (result.status === 'failed')
+  /* Written for a flaked run too: a run that is red without being a fault still has to say so in the
+     artifact, and the workflow reads this file to name it. */
+  if (result.status !== 'reached')
     await writeFile(
       join(outDir, `${phase}-outcome.json`),
       JSON.stringify(
         {
           phase,
-          status: 'failed',
+          status: result.status,
           exit: result.exit,
           ...result.named,
           profile: profileAtEnd.state,
