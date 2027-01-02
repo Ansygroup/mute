@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -49,6 +50,107 @@ function run(
     env: { ...process.env, ...options.env },
   });
   return { status: result.status, output: `${result.stdout ?? ''}${result.stderr ?? ''}` };
+}
+
+/* The four files `scripts/check-release-promotion.mjs` reads for a release: the release as the API returns
+ * it, and one manifest per platform. Small numbers, because what is being proven is the refusal and
+ * not the arithmetic. */
+const PROMOTE_COMMIT = 'fe6fb2b041d8d1fa05bce4a3c71be3c066cff0f7';
+function promoteFixture(options: { drop?: string; source?: string } = {}): Record<string, string> {
+  const assets = [
+    ['mute-Setup-x64.exe', 1000, `sha256:${'a'.repeat(64)}`],
+    ['mute-Runtime-win32-x64.tar.gz.part1', 2000, 'sha256:1'],
+    ['mute-Runtime-win32-x64.tar.gz.part2', 1000, 'sha256:2'],
+    ['mute-linux-x64.tar.gz.part1', 2000, 'sha256:3'],
+    ['mute-linux-x64.tar.gz.part2', 1000, 'sha256:4'],
+    ['SHA256SUMS-win32-x64', 385, 'sha256:5'],
+    ['SHA256SUMS-linux-x64', 88, 'sha256:6'],
+  ]
+    .filter(([name]) => name !== options.drop)
+    .map(([name, size, digest]) => ({ name, size, digest, browser_download_url: 'unused' }));
+  const source = options.source ?? PROMOTE_COMMIT;
+  return {
+    'release.json': JSON.stringify({ id: 42, tag_name: 'mute-v0.10.33', prerelease: true, assets }),
+    'release-win32-x64.json': JSON.stringify({
+      version: '0.10.33',
+      source,
+      platform: 'win32-x64',
+      signing: { mode: 'unsigned' },
+      installer: { file: 'mute-Setup-x64.exe', bytes: 1000, sha256: 'a'.repeat(64) },
+      runtime: { file: 'mute-Runtime-win32-x64.tar.gz', bytes: 3000, sha256: 'b'.repeat(64) },
+    }),
+    'runtime-release.json': JSON.stringify({
+      version: 1,
+      platform: 'win32-x64',
+      archive: { file: 'mute-Runtime-win32-x64.tar.gz', bytes: 3000, sha256: 'b'.repeat(64) },
+      installer: { file: 'mute-Setup-x64.exe', bytes: 1000, sha256: 'a'.repeat(64) },
+      parts: [
+        { path: 'mute-Runtime-win32-x64.tar.gz.part1', bytes: 2000 },
+        { path: 'mute-Runtime-win32-x64.tar.gz.part2', bytes: 1000 },
+      ],
+    }),
+    'release-linux-x64.json': JSON.stringify({
+      version: 1,
+      platform: 'linux-x64',
+      release: '0.10.33',
+      source,
+      archive: { file: 'mute-linux-x64.tar.gz', bytes: 3000, sha256: 'c'.repeat(64) },
+    }),
+    'runs.json': JSON.stringify({
+      workflow_runs: [
+        { id: 53212307747, head_sha: PROMOTE_COMMIT, status: 'completed', conclusion: 'success' },
+      ],
+    }),
+    'artifacts.json': JSON.stringify({
+      artifacts: [
+        { name: 'windows-installer', size_in_bytes: 2316761999 },
+        { name: 'windows-first-run-voice', size_in_bytes: 3536528 },
+      ],
+    }),
+  };
+}
+
+/* The release page's inputs are the same release and the same manifests, plus the entry the
+ * generator wrote. It refuses on a platform that is missing, on parts that are not the pack, and on an
+ * entry generated for another build - each of which used to be a page that said something untrue. */
+function composeFixture(): Record<string, string> {
+  return {
+    ...promoteFixture(),
+    'release-notes.md': `## 0.10.33 - 2027-01-01\n\n### Fixes\n\n- **desktop:** Something. [commit](https://example.invalid) (5ff4d6f)\n\n<details>\n<summary>Build details</summary>\n\nSource: \`${PROMOTE_COMMIT}\`\nPrevious release: \`mute-v0.10.32\`\n\n</details>\n`,
+  };
+}
+
+function composeArgs(root: string): string[] {
+  return [
+    '--tag',
+    'mute-v0.10.33',
+    '--source',
+    PROMOTE_COMMIT,
+    '--release',
+    join(root, 'release.json'),
+    '--assets',
+    root,
+    '--notes',
+    join(root, 'release-notes.md'),
+    '--out',
+    join(root, 'body.md'),
+  ];
+}
+
+function promoteArgs(root: string): string[] {
+  return [
+    'mute-v0.10.33',
+    '--release',
+    join(root, 'release.json'),
+    '--assets',
+    root,
+    '--commit',
+    PROMOTE_COMMIT,
+    '--runs',
+    join(root, 'runs.json'),
+    '--artifacts',
+    join(root, 'artifacts.json'),
+  ];
 }
 
 function tree(files: Record<string, string>): string {
@@ -131,6 +233,14 @@ const ROWS: Row[] = [
       }),
   },
   {
+    script: 'scripts/check-build-trigger.mjs',
+    provenBy: 'tests/build-trigger.test.ts',
+  },
+  {
+    script: 'scripts/check-package-copies.mjs',
+    provenBy: 'tests/package-copies.test.ts',
+  },
+  {
     script: 'scripts/check-format.mjs',
     red: 'no base commit to diff against, the case it was written to fail instead of checking nothing',
     message: /needs a base commit/,
@@ -202,6 +312,49 @@ const ROWS: Row[] = [
     exempt:
       'it builds a folder with the real writer and compares it to a page in this tree, so the input it takes is the tree. The writer’s red cases are in tests/task-workspace.test.ts.',
   },
+  /*
+   * The release promotion gate. A release becomes `latest` only when every platform's assets are on
+   * it, and these rows are what stops it becoming a sentence: an incomplete release and a stale one
+   * both have to refuse, and the complete one has to pass.
+   *
+   * The good case's real proof is in `tests/promote-release.test.ts`: it runs a stub server and
+   * asserts the PATCH that arrives there is `{prerelease:false, make_latest:true}`. The row here
+   * proves the decision; that file proves the request.
+   */
+  {
+    script: 'scripts/compose-release-body.mjs',
+    red: 'a release with no manifest for one of its platforms',
+    message: /the Linux manifest release-linux-x64\.json is not there/,
+    refuses: () =>
+      run('scripts/compose-release-body.mjs', {
+        args: (() => {
+          const root = tree(composeFixture());
+          rmSync(join(root, 'release-linux-x64.json'), { force: true });
+          return composeArgs(root);
+        })(),
+      }),
+    accepts: () =>
+      run('scripts/compose-release-body.mjs', { args: composeArgs(tree(composeFixture())) }),
+    note:
+      'tests/compose-release-body.test.ts carries the rest: parts that are not the pack, an entry ' +
+      'generated for another version, and a manifest built from another commit all refuse',
+  },
+  {
+    script: 'scripts/check-release-promotion.mjs',
+    red: "a release that is missing one platform's asset",
+    message: /must not be promoted/,
+    refuses: () => {
+      const root = tree(promoteFixture({ drop: 'mute-linux-x64.tar.gz.part2' }));
+      return run('scripts/check-release-promotion.mjs', { args: promoteArgs(root) });
+    },
+    accepts: () => {
+      const root = tree(promoteFixture());
+      return run('scripts/check-release-promotion.mjs', { args: promoteArgs(root) });
+    },
+    note:
+      'tests/promote-release.test.ts carries the rest: a stale release refuses, and the good one ' +
+      'sends {prerelease:false, make_latest:true} to a stub server that asserts it received it',
+  },
 ];
 
 for (const row of ROWS) {
@@ -237,10 +390,10 @@ for (const row of ROWS) {
   });
 }
 
-test('every check in scripts/ has a row, and no row names a check that is gone', () => {
+test('every check and composer in scripts/ has a row, and no row names one that is gone', () => {
   const onDisk = [
     ...readdirSync('scripts')
-      .filter((name) => /^check-.*\.mjs$/.test(name))
+      .filter((name) => /^(check|compose)-.*\.mjs$/.test(name))
       .map((name) => `scripts/${name}`),
     'scripts/ci-code-scope.mjs',
     'scripts/pr-evidence.ts',
