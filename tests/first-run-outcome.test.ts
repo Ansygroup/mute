@@ -278,15 +278,32 @@ test('the outcome is reported after the app has quit, because the profile is flu
 });
 
 test('a profile that failed is not reported as a profile that was taken', () => {
-  assert.match(
-    walkSource,
-    /\/Main thread profile over \\d\+s\\\.\//,
-    'only the ranked profile line counts as a profile',
+  assert.equal(
+    outcome.profileTaken('Main thread profile over 29s.'),
+    true,
+    'the ranked line counts as a profile',
+  );
+  assert.equal(
+    outcome.profileTaken('Main thread profile over 29s from 2027-01-02T04:15:38.042Z.'),
+    true,
+    'the shape the app writes now: the head carries the window it was measured over',
+  );
+  assert.equal(
+    outcome.profileTaken(
+      'Main thread profile: the profiler could not be stopped, so this run has no profile.',
+    ),
+    false,
+    'the line that says the profiler failed is missing, not present',
+  );
+  assert.equal(
+    outcome.profileTaken('Main thread profile. Nothing was sampled.'),
+    false,
+    'a summary with nothing in it is not a profile',
   );
   assert.match(
     walkSource,
-    /Main thread profile: the profiler could not be stopped/,
-    'the line that says the profiler failed is classified as missing, not as present',
+    /const written = profileTaken\(record\)/,
+    'the walk asks the function instead of repeating the pattern beside it',
   );
 });
 

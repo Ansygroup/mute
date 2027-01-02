@@ -79,6 +79,15 @@ export interface FirstRunEvidence {
 /** The exit codes the workflow reads: one per outcome, and a failure never exits zero. */
 export const FIRST_RUN_EXIT: Record<FirstRunStage, number> & { reached: number; flaked: number };
 
+/**
+ * Whether the startup record shows a profile that was taken.
+ *
+ * The ranked summary is the only line that proves one exists; the two other profile lines say the
+ * opposite, and the head carries the window it was measured over when the profiler knows when it
+ * started.
+ */
+export function profileTaken(record?: string): boolean;
+
 export function blockedGaps(record?: string): BlockedGap[];
 
 export function classify(evidence?: FirstRunEvidence): Outcome;

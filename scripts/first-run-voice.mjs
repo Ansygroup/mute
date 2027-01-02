@@ -38,6 +38,7 @@ import { fileURLToPath } from 'node:url';
 import { appRecord } from './lib/app-logs.mjs';
 import { openBrowser } from './lib/browser-driver.mjs';
 import { keylessProblem, keylessSummary } from './lib/first-run-keyless.mjs';
+import { profileTaken } from './lib/first-run-outcome.mjs';
 import {
   classifySafely,
   FIRST_RUN_EXIT,
@@ -385,19 +386,13 @@ async function profileState() {
   const record = await readFile(join(profile, 'logs', 'startup.log'), 'utf8').catch(() => '');
   const started = /Main thread profile started\./.test(record);
   /*
-   * `over Ns.` is the ranked profile. The two other profile lines say the opposite of a profile,
-   * and one of them starts `Main thread profile:` - a looser pattern reads a failure to stop the
-   * profiler as a profile that was taken, which is how a report ends up claiming the one thing it
-   * was added to prove.
+   * The head carries the window when the profiler knows when it started: the app writes
+   * `Main thread profile over 29s from 2027-01-02T04:15:38.042Z.`, and a pattern that required the
+   * full stop directly after the seconds read that summary as missing - the outcome said "the ranked
+   * summary was not written" over a log that had it. The rule lives in the library so it can be
+   * tested with strings rather than read out of this file.
    */
-  /*
-   * The head carries the window when the profile knows when it started: the app writes
-   * `Main thread profile over 29s from 2027-01-02T04:15:38.042Z.` and this pattern used to require
-   * the full stop directly after the seconds. So a summary that WAS written read as missing, and the
-   * outcome said "the ranked summary was not written" over a log that had it - the third time
-   * tonight a check could not see the evidence it had already collected. Both shapes match now.
-   */
-  const written = /Main thread profile over \d+s(?: from [^.]+)?\./.test(record);
+  const written = profileTaken(record);
   /*
    * The raw profile is worth more than the ranked line: a run that quits through `--quit` stops before
    * the profiler writes its summary, and the summary is what this check used to require. Run
