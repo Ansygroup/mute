@@ -237,10 +237,35 @@ jobs:
           # name exactly as it did before: a push or a pull request runs the open check.
           $check = if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') { $env:MUTE_FIRST_RUN_CHECK } else { 'open' }
           if (-not $check) { $check = 'voice' }
+          # The check names its own outcome in <phase>-outcome.json, and these branches used to
+          # overwrite that with a sentence of their own: on 53331799380 the bar had said `The voice
+          # download stopped at 1% and did not finish` and the step still read `The bar did not say
+          # the voice download stopped`; on 53340336858 the fresh phase died on a starved runner and
+          # the step said only `Fresh no-key voice check failed.` Name what the check wrote, the way
+          # the open branch already does, so a red costs a reader one line instead of an afternoon.
+          function Name-Outcome([string]$phase) {
+            $file = Join-Path $env:VOICE_SMOKE_OUT "$phase-outcome.json"
+            if (-not (Test-Path $file)) { return 'an outcome the check did not write' }
+            $record = Get-Content -Path $file -Raw | ConvertFrom-Json
+            $named = "$($record.stage) - $($record.sentence)"
+            Write-Host "OUTCOME: $named"
+            # 25 is the check's own code for a run the machine did not give a fair chance. The run
+            # stays red and says which of the two it is, because an annotation reading "no composer
+            # on screen" on a starved runner teaches the next reader the wrong lesson.
+            if ($LASTEXITCODE -eq 25) {
+              Write-Host "::error title=Void, the runner did not run the app::$($record.sentence)"
+            } else {
+              Write-Host "::error title=$phase - $($record.stage)::$($record.sentence)"
+            }
+            return $named
+          }
           if ($check -eq 'voice') {
             $env:MUTE_APPLICATION = $application
             node scripts/first-run-voice.mjs fresh
-            if ($LASTEXITCODE -ne 0) { throw 'Fresh no-key voice check failed.' }
+            if ($LASTEXITCODE -ne 0) {
+              $named = Name-Outcome 'fresh'
+              throw "The fresh no-key voice check failed: $named"
+            }
             # The bar's stalled state, in the built app, before the offline phase: the model the
             # fresh run downloaded is removed, the download is started again, and the network is
             # taken away mid-flight so the bar has to say the download stopped. Dispatch only, so a
@@ -255,20 +280,7 @@ jobs:
             }
             node scripts/first-run-voice.mjs stall
             if ($LASTEXITCODE -ne 0) {
-              # The check names its own outcome, and this step used to overwrite that with a sentence
-              # of its own: on run 53331799380 the bar had said `The voice download stopped at 1% and
-              # did not finish` and this throw still read `The bar did not say the voice download
-              # stopped`, because the phase went red on the composer it opens after the assertion
-              # rather than on the bar. Name what the check wrote, the way the open branch does, so a
-              # red here costs a reader one line and not an hour.
-              $outcomeFile = Join-Path $env:VOICE_SMOKE_OUT 'stall-outcome.json'
-              $named = 'an outcome the check did not write'
-              if (Test-Path $outcomeFile) {
-                $record = Get-Content -Path $outcomeFile -Raw | ConvertFrom-Json
-                $named = "$($record.stage) - $($record.sentence)"
-                Write-Host "OUTCOME: $named"
-                Write-Host "::error title=Stall: $($record.stage)::$($record.sentence)"
-              }
+              $named = Name-Outcome 'stall'
               throw "The stall phase failed: $named"
             }
             $fw = Get-NetFirewallProfile -PolicyStore ActiveStore
@@ -296,7 +308,10 @@ jobs:
               }
               $env:VOICE_WINDOWS_FIREWALL = '1'
               node scripts/first-run-voice.mjs cached
-              if ($LASTEXITCODE -ne 0) { throw 'Cached offline voice check failed.' }
+              if ($LASTEXITCODE -ne 0) {
+                $named = Name-Outcome 'cached'
+                throw "The cached offline voice check failed: $named"
+              }
             } finally {
               Remove-NetFirewallRule -Name $rule -ErrorAction SilentlyContinue
               foreach ($profile in $restore) {
