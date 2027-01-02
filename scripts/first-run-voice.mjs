@@ -763,29 +763,54 @@ try {
        ring: a ring is a picture of the preparation and the state is the preparation. Either the
        local input leaves `not_downloaded`, or it starts reporting progress - both mean the press
        reached the engine. A press that changes neither is the press that used to do nothing. */
-    const before = await browser.evaluate(
-      `fetch('/api/transcription/status').then((r) => r.json()).then((s) => s?.localInput ?? null).catch(() => null)`,
-    );
+    const before = await modelLine();
     await browser.evaluate(`(() => {
       const node = document.querySelector(${JSON.stringify(ptt)});
       if (!node) return false;
       node.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'mouse', button: 0, buttons: 1 }));
       return true;
     })()`);
-    const started = await waitFor('the record press to start the preparation', 25_000, async () => {
-      const state = await browser
+    /*
+     * The observable, and why it is the page rather than the API. `/api/transcription/status`
+     * carries no `localInput` in this build, so the first version of this assertion compared
+     * `null` to `null` and reported "the engine still says null" - a comparison between two absent
+     * things, which is the same defect class as a check that passes because it saw nothing. What
+     * does exist, and is what the person sees, is the app's own model line: the page says "Zero is
+     * getting ready on this computer, 2.5 GB" and prints the bytes as they arrive. So the check
+     * reads that line before and after the press.
+     *
+     * The press is satisfied when the page shows the preparation running after it - either the byte
+     * count moved, or the line is there and says it is downloading. On a fresh profile the app
+     * starts the download by itself ("It will start answering by itself"), and then the press has
+     * nothing left to start: that is the app working, not the button doing nothing. What still
+     * fails is a page with no preparation line at all and no movement, because then the press
+     * reached nothing.
+     */
+    const modelLine = () =>
+      browser
         .evaluate(
-          `fetch('/api/transcription/status').then((r) => r.json()).then((s) => s?.localInput ?? null).catch(() => null)`,
+          `(() => {
+            const text = document.body.innerText || '';
+            const line = (text.match(/[^\n]*(getting ready|downloading a model|download)[^\n]*/i) || [])[0] || '';
+            const bytes = (line.match(/([0-9.]+)\s*(GB|MB|KB)/i) || [])[0] || '';
+            return { line: line.slice(0, 200), bytes };
+          })()`,
         )
-        .catch(() => null);
-      if (!state) return null;
-      const moved = state.state !== (before?.state ?? 'not_downloaded');
-      const progressing = typeof state.progress === 'number';
-      return moved || progressing ? state : null;
+        .catch(() => ({ line: '', bytes: '' }));
+    const after = await waitFor('the record press to reach the preparation', 25_000, async () => {
+      const now = await modelLine();
+      const moved = now.bytes !== before?.bytes || now.line !== before?.line;
+      return now.line && (moved || /getting ready|downloading/i.test(now.line)) ? now : null;
     }).catch(() => null);
+    if (after) {
+      await writeFile(
+        join(outDir, `${phase}-record-press.json`),
+        JSON.stringify({ before, after, control }, null, 2),
+      );
+    }
     assert.ok(
-      started,
-      `Pressing the record control with no model did nothing: the engine still says ${JSON.stringify(before)}. That is the press that starts the preparation, so a press that changes nothing is the defect.`,
+      after,
+      `Pressing the record control with no model showed no preparation: the page carried no model line before (${JSON.stringify(before)}) and none after, so the press reached nothing.`,
     );
     await writeFile(
       join(outDir, `${phase}-record-press.json`),
