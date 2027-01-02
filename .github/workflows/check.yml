@@ -1,6 +1,10 @@
 name: check
 
 on:
+  # A merge queue entry is a commit that is about to land on main, and the checks a ruleset requires
+  # have to report on it or the queue waits for a verdict that never comes. Without this line the
+  # queue cannot be turned on at all: the batch is a `merge_group` event, not a pull request one.
+  merge_group:
   # A manual run, so a commit can be checked on today's runner without a code change.
   # Without it the only ways in are a pull request or a push to main, and a commit already
   # on main cannot be checked again at all.
