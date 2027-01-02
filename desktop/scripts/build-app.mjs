@@ -139,6 +139,9 @@ await copy(
   join(desktop, 'runtime/prepare-image-core.mjs'),
   join(appSource, 'runtime/prepare-image-core.mjs'),
 );
+// The artifact dialog resizes `assets/mute-macos.png` and throws on a missing file, so the icons
+// ship in the app tree too. `scripts/check-packaged-paths.mjs` is what found this.
+await copy(join(desktop, 'assets'), join(appSource, 'assets'));
 await buildDesktopUI(join(appSource, 'ui'));
 if (full)
   await cp(runtimeAssets, join(engine, 'runtime-assets'), {

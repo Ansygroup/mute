@@ -167,6 +167,19 @@ jobs:
       - name: Show what was built
         shell: pwsh
         run: Get-ChildItem dist/windows | Select-Object Name, Length
+      # A module that loads can still die on the file it expects beside it: the app builds paths at
+      # runtime (`join(desktopRoot, 'ui', 'index.html')`, `join(engineRoot, 'src/shared/app-pages.json')`)
+      # and a missing one of those is a throw on the first line of main.mjs or a dialog with no icon,
+      # never a module-not-found. This resolves the path literals the packaged code builds and requires
+      # each to exist, and it says how many it could not resolve rather than counting them as passes.
+      - name: Check the packaged code can find the files it asks for
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $application = Get-ChildItem -Path dist/windows -Recurse -Filter 'mute.exe' -File | Select-Object -First 1
+          if (-not $application) { throw 'The packaged app was not found under dist/windows, so nothing can be checked.' }
+          node scripts/check-packaged-paths.mjs --application (Split-Path $application.FullName -Parent)
+          if ($LASTEXITCODE -ne 0) { throw 'The packaged code asks for files the package does not carry.' }
       # A person who has only the installer must be told its runtime is missing, not handed an
       # install that looks successful and leaves a machine with no runtime. The path is three
       # lines of NSIS control flow and one of them was a jump to the wrong label, so this runs
