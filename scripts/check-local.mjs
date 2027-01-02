@@ -35,6 +35,10 @@ step('lint', 'node_modules/.bin/oxlint', [], /^\s*x eslint\(/gm);
 step('format', 'node', ['scripts/check-format.mjs'], /\[warn\]/g);
 step('architecture', 'node', ['scripts/check-architecture.mjs'], /(violat|not allowed)/gi);
 step('capabilities', 'node', ['scripts/check-capabilities.mjs'], /(missing|failed|error)/gi);
+/* A build is the only step that resolves every import. Deleting a stylesheet left an import behind
+   in `main.tsx` and every step above stayed green; the build is what caught it, so it belongs in the
+   one check a person runs before pushing. */
+step('build', 'node_modules/.bin/vite', ['build'], /(error|UNRESOLVED_IMPORT)/gi);
 
 console.log(`\nresult: ${failed ? 'FAILED' : 'clean'}`);
 process.exit(failed ? 1 : 0);

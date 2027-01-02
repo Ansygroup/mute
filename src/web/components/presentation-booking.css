@@ -229,8 +229,8 @@
   font-variant-numeric: tabular-nums;
 }
 .booking-notes {
+  margin-top: 10px;
   padding-top: 12px;
-  border-top: 1px solid var(--border);
 }
 .booking-notes ul {
   display: grid;
@@ -303,8 +303,8 @@
 .booking-details {
   display: grid;
   gap: 12px;
+  margin-top: 10px;
   padding-top: 12px;
-  border-top: 1px solid var(--border);
 }
 .booking-details .booking-notes {
   padding-top: 0;

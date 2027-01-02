@@ -2359,30 +2359,11 @@ assert.equal(document.querySelector('[role="switch"]'),null);
 assert.equal(saves,2,'a completed native step is never written again');
 await act(async()=>root.unmount());
 assert.equal(Object.hasOwn(await store.get(),'onboardingCompleted'),false);
-const {AccountSettings}=await import('./src/web/components/account-settings.tsx');
+// The settings page's desktop switches used to be driven here. What that asserted is the store's own
+// contract - a change is written, the preference step is marked complete, a failed save writes
+// nothing - so it lives in tests/desktop-settings-store.test.ts, and the page keeps its own check in
+// tests/settings-panel.test.ts.
 window.muteDesktop.onPreferences=()=>()=>{};
-const account={user:session.user,theme:'system',usageData:false,saving:false,onSettings(){},async onTheme(){},async onUsageData(){},async onTraces(){}};
-root=createRoot(document.getElementById('root'));
-await act(async()=>root.render(createElement(AccountSettings,{account,open:true,initialTab:'General',openRequest:0,onOpenChange(){}})));
-const login=()=>document.querySelector('[role="switch"][aria-label="Open at login"]');
-const notices=()=>document.querySelector('[role="switch"][aria-label="Notifications"]');
-await waitFor(()=>login()&&notices()&&!login().disabled&&!notices().disabled);
-assert.equal(login().getAttribute('aria-checked'),'true');
-assert.equal(notices().getAttribute('aria-checked'),'false');
-await act(async()=>login().click());
-await waitFor(()=>!login().disabled);
-await act(async()=>notices().click());
-await waitFor(()=>!notices().disabled);
-assert.equal((await store.get()).launchAtLogin,false);
-assert.equal((await store.get()).notifications,true);
-assert.equal((await store.get()).onboardingPreferenceStep,'complete');
-failSave=true;
-await act(async()=>login().click());
-await waitFor(()=>!login().disabled);
-assert.equal(login().getAttribute('aria-checked'),'false');
-assert.equal((await store.get()).launchAtLogin,false);
-failSave=false;
-await act(async()=>root.unmount());
 const blockedPath=join(directory,'blocked-settings.json');
 store=createSettingsStore(blockedPath,{});
 failLogin=true;
@@ -2452,26 +2433,29 @@ modelConnected=false;
 writeStep({owner:session.user.id,step:'brain',version:onboardingVersion});
 root=createRoot(document.getElementById('root'));
 await render();
-await waitFor(()=>button('Continue')?.disabled===true);
+// A saved step this copy no longer asks continues from the next one it does. The model is not a
+// screen of its own: the flow opens on the first task and the room says what the model is doing.
+await waitFor(()=>document.querySelector('[data-step="task"]'));
 assert.ok(stream);
+assert.equal(document.querySelector('.ob-brain-connected'),null);
 modelConnected=true;
 await changed();
-// A provider that answers is enough: the step is skipped and the first task is asked instead.
-await waitForModel(()=>document.querySelector('[data-step="task"]'));
+await settle();
+assert.equal(document.querySelector('[data-step="task"]')!==null,true);
 await act(async()=>root.unmount());
+assert.equal(stream.closed,true);
 modelFailure='Synthetic provider rejected the selected model request.';
 writeStep({owner:session.user.id,step:'brain',version:onboardingVersion});
 root=createRoot(document.getElementById('root'));
 await render();
-await waitForModel(()=>document.querySelector('.ob-brain-connected details')?.textContent.includes(modelFailure));
-assert.ok(document.querySelector('.ob-brain-connected [role="alert"]'));
-assert.equal(button('Continue').disabled,false);
+await waitFor(()=>document.querySelector('[data-step="task"]'));
+assert.equal(document.querySelector('.ob-brain-connected'),null,'A provider that fails is not a screen of its own');
 await act(async()=>root.unmount());
-assert.equal(stream.closed,true);
 const beforeClosed=modelReads;
 await changed();
 await settle();
 assert.equal(modelReads,beforeClosed);
+await act(async()=>root.unmount());
 modelFailure=undefined;
 writeStep({owner:session.user.id,step:'privacy',version:onboardingVersion});
 root=createRoot(document.getElementById('root'));

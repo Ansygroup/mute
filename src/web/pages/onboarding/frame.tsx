@@ -4,7 +4,6 @@ import { MuteGlyph } from '../../components/motion';
 
 const stepNames: Record<OnboardingStep, string> = {
   welcome: 'Welcome to Mute',
-  brain: 'How Mute answers',
   task: 'Your first task',
   notifications: 'Notifications',
   privacy: 'Help improve Mute',
@@ -29,7 +28,7 @@ export function OnboardingFrame({
   // One face per screen, at one size. Welcome and the model step draw the creature inside its ringed
   // circle themselves; every other step gets the same disc and the same name pill from here, so no
   // screen is left with a small glyph standing in for the face.
-  const ownFace = welcome || step === 'brain';
+  const ownFace = welcome;
   return (
     <div className="ob" data-step={step}>
       {!welcome && (

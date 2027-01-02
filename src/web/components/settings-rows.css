@@ -1,0 +1,379 @@
+/* The settings row vocabulary: the row, the region, the hint, the subheading, the segmented
+   control and the pieces the rows are built from. It used to live in account-settings.css, a
+   file named after the page it dressed, which is why deleting the page would have taken every
+   row in the app with it. The rules that were scoped to that page's body are scoped to the
+   panel's page instead, which is where the rows are drawn now. */
+/*
+ * A widening request is a card, not loose text in a settings panel: it is asking a question and it has
+ * to look like something that wants an answer. It carries none of the `account-region` class on
+ * purpose: that brings its own padding, a bottom border, and a `:first-of-type` rule that zeroes the
+ * top padding, which is how the card's border ended up running through its own heading.
+ *
+ * The background is the inset surface rather than the plain one, because the settings page itself is
+ * the plain one: a white card on a white page is a border and nothing else.
+ */
+/*
+ * The heading reads first, because the question is who is asking before it is what it would change.
+ * It is deliberately heavier than the body it introduces, and the consequence below it is still the
+ * largest body text on the card.
+ */
+/*
+ * The consequence of a widening is the thing being agreed to, so it is the most readable line on the
+ * card: body size at full foreground, above the quiet hints that say who asked and how long it lasts.
+ */
+/*
+ * Approve and Decline sit side by side at the same size, because the thumb must not land on the side
+ * that widens a limit just because that side is bigger. They differ in colour, not in weight.
+ */
+/*
+ * The card's padding is equal top and bottom, and its last child must not add a margin that eats into
+ * the bottom one: with the buttons' own margin below them, the card read bottom-heavy.
+ */
+/*
+ * A surface Mute has asked to widen. It is deliberately not the unsaved-changes dot: that one means
+ * "you have work to keep", this one means "someone is waiting for an answer", and one dot doing both
+ * jobs teaches the owner to ignore it. A ring in the warning colour reads as different at a glance,
+ * including to somebody who cannot separate the two hues.
+ */
+.settings-back.button {
+  justify-content: flex-start;
+  gap: 10px;
+  margin-top: auto;
+  padding-inline: 12px;
+  color: var(--muted-foreground);
+}
+.account-region:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.mute-settings-page .account-links .field-hint a {
+  display: inline;
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.mute-settings-page .account-links .field-hint a:hover {
+  color: var(--link-hover);
+  background: none;
+}
+.account-region h2,
+.account-region h3 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 550;
+  line-height: 1.5;
+}
+.account-preference-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 52px;
+  padding: 12px 0;
+  font-size: var(--text-control);
+}
+.account-preference-row > span,
+.account-preference-row > label,
+.account-preference-label {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 500;
+}
+.account-preference-row svg {
+  flex: none;
+}
+.account-preference-row strong {
+  font-weight: 500;
+}
+.account-preference-row > .switch {
+  flex: none;
+}
+.account-preference-row > .button {
+  flex: none;
+}
+.mute-settings-page .search-picker-trigger {
+  width: min(270px, 54%);
+}
+.account-region .field-hint {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+.account-region .field-hint + .account-preference-row {
+  margin-top: 12px;
+}
+.mute-settings-page .field-hint a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--accent);
+  text-decoration: none;
+  border-radius: 4px;
+}
+.mute-settings-page .field-hint a:hover {
+  color: var(--link-hover);
+  background: var(--hover);
+}
+.mute-settings-page .notice {
+  margin-top: 12px;
+}
+.account-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+.settings-subheading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+.settings-subheading > h3 {
+  margin-bottom: 0;
+}
+.settings-segmented {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--radius-full);
+  background: var(--surface-subtle);
+}
+.settings-segmented .button {
+  min-height: 32px;
+  padding: 6px 12px;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 400;
+}
+.settings-segmented .button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: var(--shadow-sm);
+}
+.settings-review-dialog .dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+@keyframes settings-appear {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (max-width: 900px) {
+  .settings-sidebar {
+    flex-basis: 208px;
+    padding-inline: 12px;
+  }
+  .mute-settings-page {
+    padding-inline: 28px;
+  }
+}
+@media (max-width: 640px) {
+  /* Only the rows answer a narrow window now: the page that used to need a stacked sidebar and a
+     wrapping save bar is gone, and the panel's own stylesheet carries its shell. */
+  .mute-settings-page {
+    padding: 24px 20px 28px;
+  }
+  .account-preference-row {
+    gap: 12px;
+  }
+  .settings-subheading {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}
+@container account-settings (max-width: 560px) {
+  .account-preference-row:has(.search-picker-trigger),
+  .account-preference-row:has(.settings-segmented) {
+    flex-wrap: wrap;
+  }
+  .mute-settings-page .search-picker-trigger {
+    width: 100%;
+  }
+  .settings-segmented {
+    max-width: 100%;
+  }
+  .settings-segmented .button {
+    padding-inline: 9px;
+  }
+  .account-theme-previews {
+    gap: 8px;
+  }
+  .account-theme-previews > button {
+    padding: 6px;
+  }
+  .account-theme-label {
+    gap: 5px;
+    font-size: 12px;
+  }
+  .account-theme-label > svg {
+    width: 14px;
+  }
+  .account-theme-sample {
+    height: 65px;
+  }
+  .account-quiet-times {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .account-quiet-times[data-cycle='h12'] {
+    grid-template-columns: minmax(0, 176px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-page {
+    animation: none;
+  }
+  .settings-nav-item {
+    transition: none;
+  }
+}
+@container account-settings (max-width: 560px) {
+  .voice-settings-choice,
+  .voice-reply-options,
+  .voice-provider-connection {
+    width: 100%;
+  }
+  .voice-reply-options button {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 8px;
+    font-size: 12px;
+    white-space: normal;
+  }
+  .voice-reply-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-radius: var(--control-radius);
+  }
+}
+@media (pointer: coarse) {
+  .voice-sample,
+  .voice-reply-options button,
+  .voice-picker-panel .dialog-close {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .voice-preview-loading {
+    animation: none;
+  }
+}
+.local-files-keep-out {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rules-list {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rules-row {
+  align-items: flex-start;
+  gap: 12px;
+}
+.rules-effect {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+}
+.rules-effect-allow {
+  color: var(--success);
+}
+.rules-effect-ask {
+  color: var(--warning);
+}
+.rules-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.rules-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 480px;
+}
+/* The rules page is two paragraphs and a list with no spacing of their own; without this the empty
+   state sits on top of the paragraph above it. */
+.rules-settings {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.rules-settings > .field-hint {
+  margin: 0;
+}
+.about-shortcuts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 24px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-control);
+}
+.about-shortcuts li {
+  display: contents;
+}
+.about-shortcuts kbd {
+  justify-self: end;
+  min-width: 28px;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 12px;
+  text-align: center;
+}
+/* Settings in the current language. The previous generation separated things with lines and
+   painted the selected item in the old blue; this one separates with space and fills, and the one
+   accent is the violet sampled from the running welcome screen. */
+/* No rule between the rail and the page: the gap is the separation. */
+/* A row is a surface with space around it, not a line under the row above. */
+/* A region is a group of rows, not a card: the surface it used to paint was a token that was
+   never defined anywhere, so it never painted anything. The rows sit on whatever surface holds
+   them and the space between groups is what separates them. */
+.account-region {
+  padding: 18px;
+  border-bottom: 0;
+}
+.account-region + .account-region {
+  margin-top: 10px;
+}
+.account-region:first-of-type {
+  padding-top: 18px;
+}
+.account-region:last-child {
+  padding-bottom: 18px;
+}
+
+/* Sections are separated by space, not by a line. */
+/* The selected section is violet, not the old blue. */

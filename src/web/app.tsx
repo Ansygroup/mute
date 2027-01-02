@@ -88,7 +88,8 @@ import { readUiPreference, writeUiPreference } from './lib/ui-preferences';
 import type { AccountPreferences, AccountUpdate, SessionResponse } from '../shared/account';
 import type { useSession } from './hooks/use-session';
 import { SurveyCard } from './components/survey-card';
-import { AccountSettings, isSettingsPage, settingsSections } from './components/account-settings';
+import { isSettingsPage, settingsSections } from '../shared/settings-sections';
+import { SettingsPanel } from './design/settings-panel';
 import { capturePageview } from './lib/analytics';
 import type { AccountControls, AccountTab } from './components/account-menu';
 import { usePageData } from './hooks/use-page-data';
@@ -303,6 +304,7 @@ function Workspace({
               {state ? (
                 <ConversationFrame onSettings={(anchor) => account?.onSettings('General', anchor)}>
                   <Chat
+                    onOpenSettings={(tab) => account.onSettings(tab ?? 'General')}
                     turnTraces={session.capabilities.turnTraces === true}
                     onReset={
                       session.capabilities.turnTraces === true
@@ -519,7 +521,7 @@ function AuthenticatedApp({
     if (!onboarding || path === '/browser' || /^\/payments\/[^/]+\/?$/.test(path))
       desktopRendererReady();
   }, [onboarding, path]);
-  const [settingsRequest, setSettingsRequest] = useState(0);
+  const [, setSettingsRequest] = useState(0);
   const settingsTab: AccountTab =
     settingsSections.find((section) => section.path === path)?.label ?? 'General';
   const settingsPath = (tab: AccountTab) =>
@@ -691,11 +693,11 @@ function AuthenticatedApp({
             onFocusMessageHandled={() => setBrowserNotificationTarget(undefined)}
             onReturnToMemory={memorySource ? () => openSettings('Memory') : undefined}
             settings={
-              <AccountSettings
+              <SettingsPanel
                 account={account}
+                ownerId={session.user!.id}
                 open={settingsOpen}
                 initialTab={settingsTab}
-                openRequest={settingsRequest}
                 onOpenSource={(messageId) => {
                   setMemorySource(true);
                   window.dispatchEvent(
@@ -704,41 +706,35 @@ function AuthenticatedApp({
                     }),
                   );
                 }}
-                onOpenChange={(open) => {
-                  if (!open) {
-                    const previous = settingsReturn.current;
-                    navigate(previous.path);
-                    window.requestAnimationFrame(() => {
-                      if (window.location.pathname !== previous.path) return;
-                      if (
-                        previous.trigger?.isConnected &&
-                        !previous.trigger.closest('[hidden], [inert]')
-                      ) {
-                        previous.trigger.focus({ preventScroll: true });
-                        if (document.activeElement === previous.trigger) return;
-                      }
-                      const composer =
-                        previous.path === '/'
-                          ? document.querySelector<HTMLElement>(
-                              '.composer-editor[contenteditable="true"]',
-                            )
-                          : null;
-                      (composer ?? document.getElementById('workspace'))?.focus({
-                        preventScroll: true,
-                      });
+                onClose={() => {
+                  const previous = settingsReturn.current;
+                  navigate(previous.path);
+                  window.requestAnimationFrame(() => {
+                    if (window.location.pathname !== previous.path) return;
+                    if (
+                      previous.trigger?.isConnected &&
+                      !previous.trigger.closest('[hidden], [inert]')
+                    ) {
+                      previous.trigger.focus({ preventScroll: true });
+                      if (document.activeElement === previous.trigger) return;
+                    }
+                    const composer =
+                      previous.path === '/'
+                        ? document.querySelector<HTMLElement>(
+                            '.composer-editor[contenteditable="true"]',
+                          )
+                        : null;
+                    (composer ?? document.getElementById('workspace'))?.focus({
+                      preventScroll: true,
                     });
-                  }
+                  });
                 }}
                 onTabChange={(tab, replace) => {
+                  const destination = settingsPath(tab as AccountTab);
                   if (replace) {
-                    replaceNavigation(settingsPath(tab));
-                  } else navigate(settingsPath(tab));
+                    replaceNavigation(destination);
+                  } else navigate(destination);
                 }}
-                onReplayOnboarding={
-                  import.meta.env?.DEV === true && !desktopSettingsAvailable()
-                    ? () => navigate('/onboarding?replay=1')
-                    : undefined
-                }
               />
             }
             onFeedback={openFeedback}

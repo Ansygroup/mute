@@ -111,7 +111,7 @@ html[data-surface='room'] .vault-page .vault-search input {
   color: var(--mute-text);
 }
 html[data-surface='room'] .vault-page .vault-items > * + * {
-  border-top: 1px solid var(--mute-line);
+  margin-top: 10px;
 }
 html[data-surface='room'] .vault-page .vault-detail-column {
   border-radius: var(--mute-radius);

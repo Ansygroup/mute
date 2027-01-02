@@ -68,7 +68,7 @@
   line-height: 1.6;
 }
 .feedback-diagnostics-message[data-role='user'] {
-  border-left-color: var(--primary);
+  border-left-color: var(--accent);
 }
 .feedback-diagnostics-message strong {
   display: block;
@@ -88,7 +88,7 @@
   line-height: 1.5;
 }
 .feedback-diagnostics-entry + .feedback-diagnostics-entry {
-  border-top: 1px solid var(--border);
+  margin-top: 8px;
 }
 .feedback-diagnostics summary {
   display: flex;
@@ -177,7 +177,6 @@
 .feedback-diagnostics-footer {
   position: relative;
   padding: 4px 12px;
-  border-top: 1px solid var(--border);
   background: var(--surface-subtle);
 }
 .feedback-diagnostics-full > summary {
@@ -286,7 +285,6 @@
   list-style: none;
 }
 .feedback-diagnostics-values > li + li {
-  border-top: 1px solid var(--border);
   padding-top: 12px;
 }
 .feedback-diagnostics-value {

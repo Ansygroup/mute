@@ -1,0 +1,38 @@
+/* A widening request is a card, beside the component that draws it. */
+.widen-request-card {
+  margin: 12px 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius, 16px);
+  background: var(--surface-subtle);
+}
+.widen-request-heading {
+  margin: 0 0 6px;
+  color: var(--foreground);
+  font-size: var(--text-body, 16px);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.widen-request-consequence {
+  margin: 8px 0;
+  color: var(--foreground);
+  font-size: var(--text-body, 16px);
+  line-height: 1.5;
+  font-weight: 500;
+}
+.widen-request-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  flex-wrap: wrap;
+  /*
+   * A step more than the card's own spacing rhythm, because this is where the reading ends and the
+   * choice begins: the quiet line above it says what the widening means, and it must not run into
+   * the buttons.
+   */
+  margin: 24px 0 0;
+}
+.widen-request-card > :last-child {
+  margin-bottom: 0;
+}

@@ -70,29 +70,8 @@
   z-index: 1;
 }
 
-.mute-desk-chat {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 12px 5px 9px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #eef3f0;
-  font-size: 12.5px;
-  cursor: pointer;
-}
 .mute-desk-chat:hover {
   background: rgba(255, 255, 255, 0.11);
-}
-.mute-desk-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: #f2f0f8;
-}
-.mute-desk-count {
-  font-size: 12px;
-  color: var(--mute-text-hint);
 }
 
 .mute-desk-canvas {

@@ -49,26 +49,13 @@ const regionLabels = {
 };
 const fontSizeSteps = [0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 
-function ThemePreview({ theme }: { theme: AccountTheme }) {
-  return (
-    <span className={`account-theme-sample ${theme}`} aria-hidden="true">
-      {(theme === 'system' ? ['light', 'dark'] : [theme]).map((appearance) => (
-        <span className={`account-theme-scene ${appearance}`} key={appearance}>
-          <i>
-            <em />
-            <em />
-            <em />
-          </i>
-          <span>
-            <b />
-            <b />
-            <b />
-            <em />
-          </span>
-        </span>
-      ))}
-    </span>
-  );
+/*
+ * A theme is a colour, so the choice shows the colour: one swatch per theme, split down the middle
+ * for System because that is what System means. The three drawn mini-windows that used to sit here
+ * took most of the window to say what a 20px swatch says.
+ */
+function ThemeSwatch({ theme }: { theme: AccountTheme }) {
+  return <span className={`account-theme-swatch ${theme}`} aria-hidden="true" />;
 }
 
 function FontSizeControls() {
@@ -284,7 +271,7 @@ export function GeneralPreferences({
                   );
                 }}
               >
-                <ThemePreview theme={value} />
+                <ThemeSwatch theme={value} />
                 <span className="account-theme-label">
                   <Icon size={18} aria-hidden="true" />
                   {label}
