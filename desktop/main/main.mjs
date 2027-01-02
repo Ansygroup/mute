@@ -22,6 +22,7 @@ import {
   utilityProcess,
 } from 'electron';
 import { createEngineLog } from './engine-log.mjs';
+import { windowLoadPromise } from './settings-window.mjs';
 import { isSetupDocumentUrl, setupFiles, setupPrefix } from './setup-server.mjs';
 import { setupDocumentUrl, startSetupServer } from './setup-server-main.mjs';
 import { writeEngineOrigin } from './engine-origin.mjs';
@@ -1621,7 +1622,12 @@ function showSettings(section = 'general', loading = false) {
       window.show();
       window.focus();
     }
-    return setupWindowLoaded.then(() => {
+    /*
+     * A window exists before its first load is assigned. A second call in that gap used to reach
+     * `.then` on `undefined` and throw inside the app; a window with no load yet has nothing to wait
+     * for.
+     */
+    return windowLoadPromise(setupWindowLoaded).then(() => {
       if (window.isDestroyed()) return;
       window.webContents.send('mute:status', status);
     });
@@ -1650,6 +1656,18 @@ function showSettings(section = 'general', loading = false) {
   let presented;
   const ready = new Promise((resolve) => {
     presented = resolve;
+  });
+  /*
+   * The other way this window ends. `setupWindowLoaded` is this window's load, and a window that is
+   * given up on never finishes it: the document it was waiting for belongs to a window that no longer
+   * exists, so the promise never settles. Two callers await it as "the first screen is over" - the
+   * startup handler (`await presented`, which is this function's return value) and `startEngine` - and
+   * both then wait for ever. Measured in the desktop suite: one test that never settles and 181 behind
+   * it that never run. A closed window has no first screen left to present.
+   */
+  let closedWindow;
+  const closedBeforeLoading = new Promise((resolve) => {
+    closedWindow = resolve;
   });
   const failed = () => {
     if (quitting || window.isDestroyed() || !pendingRenderers.has(window)) return;
@@ -1688,8 +1706,16 @@ function showSettings(section = 'general', loading = false) {
   window.on('closed', () => {
     pendingRenderers.delete(window);
     presented();
+    closedWindow();
     if (setupWindow === window) {
       setupWindow = undefined;
+      /*
+       * The load belonged to the window that just closed. Left in place, a later call that finds a
+       * window already open waits on a promise from a window nobody is going to finish loading -
+       * which is a settings screen that never answers on the next open, and in the test harness it
+       * is a suite that stops dead. A closed window has no load to wait for.
+       */
+      setupWindowLoaded = Promise.resolve();
       connectionSettingsOpen = false;
       onboardingSetupOpen = false;
       startupFeedbackOpen = false;
@@ -1718,19 +1744,22 @@ function showSettings(section = 'general', loading = false) {
    * to quit and open Mute again, so it is reached only after every attempt has been spent.
    */
   const generation = (setupLoadGeneration += 1);
-  setupWindowLoaded = Promise.all([
-    loadSetupWithRetry({
-      load: () => window.loadURL(setupAddress),
-      failed,
-      isCurrent: () => generation === setupLoadGeneration,
-      note: ({ attempt, delayMs, code }) => {
-        void writeDiagnostic(
-          `The setup document did not load (${code ?? 'no code'}), so it is asked for again in ${delayMs}ms: attempt ${attempt} of ${setupLoadAttempts()}.`,
-          { event: 'setup_load_retry', attempt, ms: delayMs, code: code ?? null },
-        ).catch(() => {});
-      },
-    }),
-    ready,
+  setupWindowLoaded = Promise.race([
+    closedBeforeLoading,
+    Promise.all([
+      loadSetupWithRetry({
+        load: () => window.loadURL(setupAddress),
+        failed,
+        isCurrent: () => generation === setupLoadGeneration,
+        note: ({ attempt, delayMs, code }) => {
+          void writeDiagnostic(
+            `The setup document did not load (${code ?? 'no code'}), so it is asked for again in ${delayMs}ms: attempt ${attempt} of ${setupLoadAttempts()}.`,
+            { event: 'setup_load_retry', attempt, ms: delayMs, code: code ?? null },
+          ).catch(() => {});
+        },
+      }),
+      ready,
+    ]),
   ]);
   return setupWindowLoaded;
 }
@@ -4158,6 +4187,7 @@ async function prepare(options = {}) {
        */
       afterPresent: afterFirstScreen(),
     });
+
     return status;
   })()
     .catch((error) => {
