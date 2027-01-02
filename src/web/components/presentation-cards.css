@@ -141,8 +141,8 @@
   height: 18px;
   padding: 0 7px;
   border-radius: var(--radius-full);
-  color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
   font-size: 11px;
   font-weight: 550;
   white-space: nowrap;
@@ -227,7 +227,7 @@ span:is(.card-thumb, .card-contender-image) {
   background: var(--surface-subtle);
 }
 .card-tiles li[data-selected] .card-rank {
-  color: var(--primary);
+  color: var(--accent);
   font-weight: 600;
 }
 @container (max-width: 440px) {
@@ -245,9 +245,9 @@ span:is(.card-thumb, .card-contender-image) {
 }
 .card-tiles li[data-chosen] .card-tile,
 .card-items[data-gutter='choice'] li[data-chosen] {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 1px var(--primary);
-  background: color-mix(in srgb, var(--primary) 7%, var(--surface-subtle));
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface-subtle));
 }
 :is(.card-tiles, .card-items)[data-settled] li:not([data-chosen]) {
   opacity: 0.5;
@@ -381,7 +381,7 @@ a.card-row {
   background: var(--gray-40);
 }
 .card-dot[data-tone='new'] {
-  background: var(--primary);
+  background: var(--accent);
 }
 .card-dot[data-tone='waiting'] {
   background: transparent;
@@ -409,7 +409,7 @@ a.card-row {
 }
 .card-items li[data-selected] .card-index {
   border-color: var(--accent-border);
-  background: var(--primary);
+  background: var(--accent);
   color: var(--primary-foreground);
 }
 .card-main {
@@ -499,8 +499,8 @@ a.card-row {
   color: var(--primary-foreground);
 }
 .card-radio[data-on] {
-  border-color: var(--primary);
-  background: var(--primary);
+  border-color: var(--accent);
+  background: var(--accent);
 }
 .card-items li[data-tall] .card-radio {
   margin-top: 2px;
@@ -617,7 +617,7 @@ a.card-row {
 }
 .card-map-pin[aria-pressed='true'] {
   z-index: 1;
-  background: var(--primary);
+  background: var(--accent);
   color: var(--primary-foreground);
   transform: translate(-50%, -50%) scale(1.15);
 }
@@ -889,7 +889,7 @@ a.card-row {
   background: var(--gray-30);
 }
 .card-bar[data-clash] {
-  background: var(--primary);
+  background: var(--accent);
 }
 .card-compare-scroll {
   margin: 0 -16px;
@@ -976,14 +976,14 @@ button.card-contender {
 }
 .card-contender .card-pick {
   left: 14px;
-  background: color-mix(in srgb, var(--primary) 14%, var(--surface));
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
 }
 .card-contender .card-radio {
   right: 14px;
   background: var(--surface);
 }
 .card-contender .card-radio[data-on] {
-  background: var(--primary);
+  background: var(--accent);
 }
 .card-contender .card-radio {
   width: 18px;
@@ -1014,12 +1014,12 @@ button.card-contender {
   background: var(--surface-subtle);
 }
 .card-compare th[data-winner] .card-contender {
-  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
 }
 .card-compare th[data-chosen] .card-contender {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 1px var(--primary);
-  background: color-mix(in srgb, var(--primary) 7%, var(--surface-subtle));
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface-subtle));
 }
 .card-compare[data-settled] thead th:not([data-chosen]) {
   opacity: 0.5;

@@ -197,11 +197,11 @@
 }
 
 .whatsapp-panel[data-attention] .whatsapp-viewfinder {
-  color: var(--primary);
+  color: var(--accent);
 }
 
 .whatsapp-pill[data-attention] {
-  background: var(--primary);
+  background: var(--accent);
   color: var(--primary-foreground);
   font-weight: 500;
 }

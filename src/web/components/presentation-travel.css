@@ -573,7 +573,7 @@
 }
 .seat[aria-pressed='true'] {
   border-color: var(--accent);
-  background: var(--primary);
+  background: var(--accent);
   color: var(--primary-foreground);
 }
 .seat-label {

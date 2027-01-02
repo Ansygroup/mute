@@ -101,6 +101,6 @@
   border-radius: var(--radius-full);
 }
 .account-theme-check:has(svg) {
-  background: var(--primary);
+  background: var(--accent);
   color: var(--primary-foreground);
 }
