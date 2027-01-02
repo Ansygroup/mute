@@ -124,11 +124,6 @@
   animation: spin 1s linear infinite;
 }
 
-
-
-
-
-
 @media (prefers-reduced-motion: reduce) {
   .telegram-setup-waiting > svg {
     animation: none;
