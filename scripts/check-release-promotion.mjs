@@ -14,13 +14,18 @@
  * present with the size and digest the manifest states, and only then flips the release to
  * `prerelease: false` and `make_latest: true`.
  *
- * It refuses on three things, and they are different defects:
+ * It refuses on four things, and they are different defects:
  *   unbuilt    - no packaged Windows build ran green on the commit being released;
+ *   unproven   - the green build ran the open walk, so nothing on this commit proves the packaged app
+ *                can prepare its computer or dictate. A tag build always runs `open`; the voice
+ *                evidence can only come from a dispatch, and a release that cannot show it is a
+ *                release nobody proved - which is how 0.10.33 shipped;
  *   incomplete - a file a manifest names is missing, or its size or digest does not match;
  *   stale      - the manifests on the release were built from a different commit than the tag.
  * A stale release is the 0.10.31 defect: everything internally consistent, nothing current.
  *
- * The first one is why a packaged build runs on every pull request that touches a carried file. The
+ * The first two are why a packaged build runs on every pull request that touches a carried file, and
+ * why a release needs one voice dispatch on its own commit before it can be promoted. The
  * assets being on the release proves the upload happened; it does not prove the walk ran, and a run
  * that failed after its upload leaves the same files. So this asks the workflow runs about the commit
  * itself and names the run and the artifact it kept: a promotion says which build it promoted, not
@@ -151,6 +156,7 @@ const check = (ok, sentence) => {
  * from another commit: it looks complete and it is not this code. */
 const WORKFLOW = 'windows-build.yml';
 const ARTIFACT = 'windows-installer';
+const VOICE_ARTIFACT = 'windows-first-run-voice';
 let runs;
 if (runsFile) {
   try {
@@ -191,6 +197,18 @@ if (green.length) {
     kept
       ? `run ${run.id} kept ${ARTIFACT} (${kept.size_in_bytes} bytes)`
       : `run ${run.id} kept no ${ARTIFACT} artifact, so there is nothing to point a download at`,
+  );
+
+  /* A green build is not the same as a proven one. A tag build always runs the open walk, which stops
+   * at the composer; the packaged app can reach that and still die preparing its computer, and on
+   * 2027-01-02 every voice dispatch in the repository's history did exactly that. So the release has
+   * to show a green run that kept the voice evidence, and only a dispatch produces one. */
+  const heard = (artifacts?.artifacts ?? []).find((artifact) => artifact.name === VOICE_ARTIFACT);
+  check(
+    Boolean(heard),
+    heard
+      ? `run ${run.id} kept ${VOICE_ARTIFACT} (${heard.size_in_bytes} bytes), so a packaged voice walk passed on this commit`
+      : `no green run on this commit kept ${VOICE_ARTIFACT}, so nothing here proves the packaged app can dictate. Dispatch windows-build on this commit with no inputs: voice is the default, and a tag build only ever runs the open walk`,
   );
 }
 

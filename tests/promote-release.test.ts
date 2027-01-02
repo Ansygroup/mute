@@ -113,7 +113,10 @@ function fixture(
   writeFileSync(
     join(dir, 'artifacts.json'),
     JSON.stringify({
-      artifacts: options.artifacts ?? [{ name: 'windows-installer', size_in_bytes: 2316761999 }],
+      artifacts: options.artifacts ?? [
+        { name: 'windows-installer', size_in_bytes: 2316761999 },
+        { name: 'windows-first-run-voice', size_in_bytes: 3536528 },
+      ],
     }),
   );
   return dir;
@@ -183,6 +186,24 @@ test('a green run that kept no installer artifact does not become latest', async
   });
 });
 
+test('a green build that only ran the open walk does not become latest', async () => {
+  const dir = fixture({
+    artifacts: [
+      { name: 'windows-installer', size_in_bytes: 2316761999 },
+      { name: 'windows-first-run-open', size_in_bytes: 5616893 },
+    ],
+  });
+  await assert.rejects(run(process.execPath, [script, ...offline(dir)]), (error: any) => {
+    assert.equal(error.code, 1);
+    assert.match(error.stderr, /no green run on this commit kept windows-first-run-voice/);
+    assert.match(
+      error.stderr,
+      /voice is the default, and a tag build only ever runs the open walk/,
+    );
+    return true;
+  });
+});
+
 test('a complete, current release is promoted, and the request it sends says so', async () => {
   const dir = fixture();
   const seen: { method?: string; url?: string; body?: string } = {};
@@ -206,6 +227,10 @@ test('a complete, current release is promoted, and the request it sends says so'
     ]);
     assert.match(stdout, /PROMOTED/);
     assert.match(stdout, /run 53212307747 kept windows-installer \(2316761999 bytes\)/);
+    assert.match(
+      stdout,
+      /run 53212307747 kept windows-first-run-voice \(3536528 bytes\), so a packaged voice walk passed on this commit/,
+    );
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }

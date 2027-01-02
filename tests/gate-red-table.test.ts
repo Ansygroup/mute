@@ -102,7 +102,10 @@ function promoteFixture(options: { drop?: string; source?: string } = {}): Recor
       ],
     }),
     'artifacts.json': JSON.stringify({
-      artifacts: [{ name: 'windows-installer', size_in_bytes: 2316761999 }],
+      artifacts: [
+        { name: 'windows-installer', size_in_bytes: 2316761999 },
+        { name: 'windows-first-run-voice', size_in_bytes: 3536528 },
+      ],
     }),
   };
 }
