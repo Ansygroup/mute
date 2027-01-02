@@ -93,3 +93,27 @@ test('the cap is a count, and reaching it writes one line instead of going quiet
   );
   assert.match(consoleCapLine(), new RegExp(`first ${CHAT_CONSOLE_CAP} messages`));
 });
+
+test('the details object is read from the second argument, which is where the listener puts it', () => {
+  const details = consoleDetails([
+    {},
+    { level: 'error', message: 'boom', lineNumber: 7, sourceId: 'a.js' },
+  ]);
+  assert.equal(details.level, 'error', 'the event is not the details');
+  assert.equal(details.message, 'boom');
+  assert.match(consoleLine(details, 0), /console error: boom a\.js:7/);
+});
+
+test('a navigation keeps its url and its same-document flag from the second argument', () => {
+  const details = navigationDetails([
+    {},
+    { url: 'http://x/a', isSameDocument: true, isMainFrame: true },
+  ]);
+  assert.deepEqual(details, { url: 'http://x/a', isMainFrame: true, isSameDocument: true });
+  assert.match(navigationLine('started', details), /sameDocument=true/);
+});
+
+test('a subframe in the second argument is not the window moving', () => {
+  const details = navigationDetails([{}, { url: 'http://x/c', isMainFrame: false }]);
+  assert.equal(navigationLine('started', details), undefined);
+});

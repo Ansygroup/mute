@@ -35,12 +35,12 @@ const oneLine = (text) =>
  * `undefined` for the frame flag and writes a subframe navigation as though the window had moved.
  */
 export function navigationDetails(args) {
-  const first = args[0];
-  if (first && typeof first === 'object' && ('isMainFrame' in first || 'url' in first))
+  const details = detailsArgument(args, ['isMainFrame', 'url', 'isSameDocument']);
+  if (details)
     return {
-      url: typeof first.url === 'string' ? first.url : '',
-      isMainFrame: first.isMainFrame !== false,
-      isSameDocument: first.isSameDocument === true,
+      url: typeof details.url === 'string' ? details.url : '',
+      isMainFrame: details.isMainFrame !== false,
+      isSameDocument: details.isSameDocument === true,
     };
   const [, url, isInPlace, isMainFrame] = args;
   return {
@@ -48,6 +48,26 @@ export function navigationDetails(args) {
     isMainFrame: isMainFrame !== false,
     isSameDocument: isInPlace === true,
   };
+}
+
+/**
+ * The details object among a listener's arguments, wherever the shape puts it.
+ *
+ * A listener hands `(event, details)` on Electron 44 and `(event, url, ...)` or
+ * `(event, level, ...)` on older builds, so the object is at index 1 in one shape and absent in the
+ * other. Reading only index 0 found neither: the event carries none of these fields, so the object
+ * fell through to the positional branch and was read as a level or a url. That is how the console
+ * handler came to write nothing while its own comment said a handler must not.
+ *
+ * Index 1 wins when it is an object, because that is the argument a listener puts it in. Index 0 is
+ * read only when the function is called with the details alone, which is how the cases call it.
+ */
+function detailsArgument(args, keys) {
+  const carries = (value) =>
+    value !== null && typeof value === 'object' && keys.some((key) => key in value);
+  if (carries(args[1])) return args[1];
+  if (args.length === 1 && carries(args[0])) return args[0];
+  return undefined;
 }
 
 /**
@@ -59,13 +79,13 @@ export function navigationDetails(args) {
  * like a page that logged nothing.
  */
 export function consoleDetails(args) {
-  const first = args[0];
-  if (first && typeof first === 'object' && ('level' in first || 'message' in first))
+  const details = detailsArgument(args, ['level', 'message']);
+  if (details)
     return {
-      level: typeof first.level === 'string' ? first.level : levelName(first.level),
-      message: typeof first.message === 'string' ? first.message : '',
-      lineNumber: Number(first.lineNumber ?? 0),
-      sourceId: typeof first.sourceId === 'string' ? first.sourceId : '',
+      level: typeof details.level === 'string' ? details.level : levelName(details.level),
+      message: typeof details.message === 'string' ? details.message : '',
+      lineNumber: Number(details.lineNumber ?? 0),
+      sourceId: typeof details.sourceId === 'string' ? details.sourceId : '',
     };
   const [, level, message, lineNumber, sourceId] = args;
   return {
