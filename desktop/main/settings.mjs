@@ -4,6 +4,7 @@ import { access, mkdir, open, readFile, realpath, rename, rm } from 'node:fs/pro
 import { dirname, isAbsolute, resolve } from 'node:path';
 
 import { setupFiles } from './setup-server.mjs';
+import { bounded, operationTimeoutMs } from './operation-budget.mjs';
 
 const preferenceFields = ['launchAtLogin', 'notifications'];
 const onboardingPreferenceSteps = ['notifications', 'launchAtLogin', 'complete'];
@@ -88,10 +89,21 @@ export function createSettingsStore(path, encryption, platform = process.platfor
     unsynced = false;
   }
   function exclusive(action) {
-    const operation = writing.then(async () => {
-      await durable();
-      return action();
-    });
+    /*
+     * Bounded, for the reason operation-budget.mjs gives: a keychain that never replies or a disk
+     * that stops answering must not freeze every later read of the settings, and `connection()` is
+     * one of them - a launch waits on it.
+     */
+    const operation = writing.then(() =>
+      bounded(
+        (async () => {
+          await durable();
+          return action();
+        })(),
+        operationTimeoutMs,
+        'Mute waited too long for its saved settings. Nothing was changed.',
+      ),
+    );
     writing = operation.catch(() => {});
     return operation;
   }
