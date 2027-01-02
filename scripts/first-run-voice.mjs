@@ -390,7 +390,15 @@ async function profileState() {
    * profiler as a profile that was taken, which is how a report ends up claiming the one thing it
    * was added to prove.
    */
-  const written = /Main thread profile over \d+s\./.test(record);
+  /*
+   * `over 141s from 2027-01-02T08:22:14.639Z.` is the shape `profileLines` writes whenever it has a
+   * window, and this pattern used to require the full stop directly after the seconds. So on run
+   * 53269156496 the same file, read at the same moment, went two ways: `blockSplits` below found the
+   * line and split a 906,476-byte profile by its own gaps, while this said "it started and nothing
+   * was written". Two readers of one line disagreeing is the whole class of defect this week has
+   * been about, so the pattern now accepts the window clause the writer actually emits.
+   */
+  const written = /Main thread profile over \d+s(?: from \S+)?\./.test(record);
   const state = !requested
     ? 'not requested'
     : written
@@ -399,7 +407,9 @@ async function profileState() {
         ? 'missing: the profiler could not be stopped'
         : /Main thread profile did not start/.test(record)
           ? 'missing: the profiler did not start'
-          : 'missing: it started and nothing was written';
+          : /the flush did not finish within 3 s of the quit/.test(record)
+            ? 'missing: the flush did not finish within 3 s of the quit'
+            : 'missing: it started and nothing was written';
   return { requested, started, written, state };
 }
 
@@ -455,6 +465,26 @@ async function blockSplits() {
 }
 
 /*
+ * Does a profile file exist yet, and how long did it take to appear.
+ *
+ * The directory is read rather than the log line, because the two can disagree - and did. This is
+ * the measurement the report quotes; `profileState` stays the reading of what the app itself said.
+ */
+async function waitForProfileFile(limitMs) {
+  const started = Date.now();
+  const directory = join(profile, 'logs');
+  for (;;) {
+    const files = await readdir(directory).catch(() => []);
+    const found = files.filter((name) => name.endsWith('.cpuprofile')).sort();
+    if (found.length)
+      return { found: true, name: found.at(-1), seconds: (Date.now() - started) / 1000 };
+    if (Date.now() - started >= limitMs)
+      return { found: false, seconds: (Date.now() - started) / 1000 };
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+  }
+}
+
+/*
  * The OUTCOME line and its artifact, written after the app has quit rather than before it.
  *
  * The profile only exists once the app has flushed it, and the flush is on the quit path, so a report
@@ -463,10 +493,36 @@ async function blockSplits() {
  * last, after the app is gone, and the profile is read when it exists.
  */
 async function reportOutcome(result) {
-  const profileAtEnd = await profileNote().catch(() => ({
+  /*
+   * Wait for the file rather than decide it is absent. The flush is on the quit path, so a report
+   * taken the instant the process exits can precede the write; run 53269156496 printed MISSING two
+   * seconds after exit while the collector found a 906 KB profile in the same folder thirty-five
+   * seconds later. Polling turns "missing" into a duration - appeared at N seconds, or never - and
+   * that is the difference between an instrument and a guess.
+   */
+  const waited = await waitForProfileFile(60_000);
+  const readState = await profileNote().catch(() => ({
     state: { state: 'unknown' },
     note: ' [profile state unknown: the app record could not be read]',
   }));
+  /*
+   * The file is the fact and the log line is the app's account of it; the note reports the file
+   * first and the account second, so a disagreement between them shows up in the sentence instead
+   * of being resolved silently in whichever direction the reader happened to trust.
+   */
+  const profileAtEnd = waited.found
+    ? {
+        state: { ...readState.state, file: waited.name, seconds: waited.seconds },
+        note:
+          ` [profile ${waited.name} appeared ${waited.seconds.toFixed(0)}s after the quit` +
+          (readState.state.state === 'present'
+            ? ", and the app's own record says so]"
+            : `; the app's record reads "${readState.state.state}"]`),
+      }
+    : {
+        state: { ...readState.state, file: null, seconds: waited.seconds },
+        note: ` [profile MISSING: no .cpuprofile appeared in ${waited.seconds.toFixed(0)}s after the quit (${readState.state.state})]`,
+      };
   /*
    * The split, when the profile and the gaps are both there. The fresh launch is the first segment and
    * the one this walk is about; every launch's split goes into the artifact.
@@ -479,11 +535,11 @@ async function reportOutcome(result) {
     ).catch(() => {});
   const split = splits[0];
   const splitNote = split ? ` ${gapSplitSentence(split)}` : '';
-  if (profileAtEnd.state.state.startsWith('missing'))
+  if (!waited.found)
     await writeFile(
       join(outDir, `${phase}-profile-missing.txt`),
-      `MUTE_MAIN_PROFILE=1 was set and the app wrote no main-thread profile (${profileAtEnd.state.state}).\n` +
-        'The app record was read after the app quit and holds no ranked profile line.\n',
+      `MUTE_MAIN_PROFILE=1 was set and no .cpuprofile appeared under ${join(profile, 'logs')} in ${waited.seconds.toFixed(0)}s after the quit.\n` +
+        `The app's own record reads "${readState.state.state}".\n`,
     ).catch(() => {});
   if (result.status === 'failed')
     await writeFile(
@@ -781,19 +837,45 @@ try {
       );
     }
     /*
-     * Wait for the percent, but refuse the moment the engine says there is nothing to wait for.
+     * Name where the phase is before it waits, and refuse to wait on a page that cannot show the bar.
      *
-     * `/api/speech` answers `localInput` from `transcriptionStatus()`, and that function has two
-     * states: `ready` and `not_downloaded` (src/providers/local-voice/index.ts). `progress` is added
-     * only while `state === 'downloading'` (src/providers/local-voice/offline-stt.ts), so a percent
-     * can only exist while a download is running. Waiting 240 s for one when the engine answers
-     * `not_downloaded` asserts a state the provider cannot produce, and a timeout cannot tell that
-     * apart from a slow download: on 2027-01-02 this step timed out at 240 s and the gate after it
-     * said "the bar did not say the voice download stopped" about a download that never started.
+     * Run 53268059961 spent four minutes waiting for a numbered line the page was never going to
+     * draw, and the log it left said `no onward control on step ""` - an unnamed step and an empty
+     * footer - so the run could not say whether the bar was missing, the download was missing, or
+     * the walk was on the wrong screen. A timeout is only evidence when the thing it waited for had
+     * somewhere to appear, so this writes the screen down first and fails at once when the page is
+     * still in setup: on the composer the onboarding root is gone, and an onboarding root that is
+     * still there means the phase never got to the bar at all.
+     */
+    const where = await browser.evaluate(`(() => {
+      const root = document.querySelector('.ob');
+      const line = document.querySelector('.shell > .voice .hint');
+      return {
+        url: location.href,
+        onboardingStep: root ? (root.dataset.step ?? '') : null,
+        onboardingPresent: Boolean(root),
+        hint: line ? { text: line.textContent.trim(), tone: line.getAttribute('data-tone') } : null,
+      };
+    })()`);
+    await writeFile(join(outDir, 'stall-where.json'), JSON.stringify(where, null, 2));
+    if (where.onboardingPresent)
+      throw new Error(
+        `The stall phase refuses to wait for the bar: it is still in setup at ${where.url}, on step ${JSON.stringify(where.onboardingStep)}, and the voice line is ${where.hint ? JSON.stringify(where.hint) : 'not drawn'}. Nothing here can draw a numbered download line, so a 240 s wait could only time out.`,
+      );
+    /*
+     * And once the page is the right one, refuse the wait the moment the engine says there is
+     * nothing to wait for.
      *
-     * So every poll asks both questions, and the refusal names the URL, the step and the engine's
-     * own answer. The engine's silence line (`still-not-downloaded after=`) is read from the app's
-     * own log when it is there, because that is the app's account of the same fact.
+     * `/api/speech` answers `localInput` from `transcriptionStatus()`, which has two states -
+     * `ready` and `not_downloaded` - and adds `progress` only while `state === 'downloading'`
+     * (src/providers/local-voice/offline-stt.ts). So a percent can only exist while a download is
+     * running: waiting 240 s for one when the engine answers `not_downloaded` asserts a state the
+     * provider cannot produce, and a timeout cannot tell that apart from a slow download. On
+     * 2027-01-02 this step timed out at 240 s and the gate after it said "the bar did not say the
+     * voice download stopped" about a download that never started.
+     *
+     * Every poll asks both questions, and the refusal names the URL, the step, the engine's own
+     * answer and the app's own `still-not-downloaded after=` line when it is in `engine.log`.
      */
     const speechAsk = `fetch('/api/speech')
       .then((r) => r.json())
@@ -802,7 +884,7 @@ try {
     const polled = [];
     let lastSeen = null;
     const started = await waitFor(
-      'the bar to say how far the download has come',
+      `the bar to say how far the download has come (last seen at ${where.url}: ${where.hint ? JSON.stringify(where.hint) : 'no voice line drawn'})`,
       240_000,
       async () => {
         const seen = await browser.evaluate(hint);

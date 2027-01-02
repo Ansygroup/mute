@@ -137,8 +137,19 @@ test('the quit path flushes the profile, because a forced quit is the case it ex
   assert.match(source, /let flushMainProfile = async \(\) => \{\};/, 'the flush hook exists');
   assert.match(
     source,
-    /async function quitApp\(\) \{\n  await Promise\.race\(\[\n    flushMainProfile\(\)/,
+    /async function quitApp\(\) \{\n[\s\S]{0,1200}?flushMainProfile\(\)\n[\s\S]{0,200}?setTimeout\(\(\) => resolve\(false\), 3_000\)/,
     'quitApp flushes it first, and bounds the wait so a quit never hangs on an instrument',
+  );
+  /*
+   * And the bound has to say when it loses. A three-second race that resolves in silence leaves a
+   * run with no profile and no line saying so, which reads exactly like a profile that was taken -
+   * run 53268059961 set MUTE_MAIN_PROFILE=1 on both phases and wrote nothing, and the startup log
+   * could not tell the owner which of the two had happened.
+   */
+  assert.match(
+    source,
+    /if \(!flushed\)\n    writeDiagnosticSync\(\n      'Main thread profile: the flush did not finish within 3 s of the quit, so this launch has no profile\.',\n    \);/,
+    'a flush that loses its race writes down that the launch has no profile',
   );
   assert.match(
     source,
