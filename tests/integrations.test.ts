@@ -14659,6 +14659,7 @@ test(
       const speech = speechLedger.speech({
         id: 'fixture',
         configured: false,
+        remoteTranscriptionConfigured: false,
         get transcriptionConfigured() {
           return speechReady;
         },
