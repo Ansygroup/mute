@@ -133,9 +133,24 @@ export function registerSpeechSettings(
         const started = prepareStartedAt.get(request);
         prepareStartedAt.delete(request);
         const asked = (request.body as { inputOnly?: unknown } | undefined)?.inputOnly;
+        /*
+         * The recogniser's state after the answer, because the status code alone cannot say whether
+         * the model landed: run 567's first prepare answered 200 after 17,722 ms and nothing recorded
+         * whether that meant "downloaded" or "already there", so "did it download" was unanswerable
+         * from the log. `localInput` is what the response body already carries; this is the same
+         * value on the line a person reads without the walk's JSON.
+         */
+        const localInput = (() => {
+          try {
+            return options.local?.transcriptionStatus().state;
+          } catch {
+            return undefined;
+          }
+        })();
         console.info(
           `[voice] prepare ${asked === true ? 'input' : 'reply'} status=${reply.statusCode} ` +
-            `ms=${started === undefined ? 'unknown' : Date.now() - started}`,
+            `ms=${started === undefined ? 'unknown' : Date.now() - started}` +
+            `${localInput ? ` localInput=${localInput}` : ''}`,
         );
         // An acknowledged prepare starts the clock the silence line measures against.
         if (reply.statusCode === 200) silence.asked(Date.now(), asked === true ? 'input' : 'reply');
