@@ -118,6 +118,24 @@ test('each failure states the interval it is about', () => {
   assert.doesNotMatch(message, /630 seconds/);
 });
 
+test('a silence is not printed as the wait since another window was answered', () => {
+  /*
+   * Run 53258707546: the chat window opened at 06:35:59 and was called failed after 135 seconds of
+   * silence, but the last answer had gone to the setup window at 06:35:25, so the sentence said the
+   * app last answered it 169 seconds ago. The verdict is about the 135 seconds.
+   */
+  const message = renderFailureMessage({
+    listened: true,
+    waitedMs: 135_000,
+    silentMs: 135_000,
+    served: true,
+    servedAgoMs: 169_000,
+  });
+  assert.match(message, /in 135 seconds/);
+  assert.doesNotMatch(message, /169 seconds/);
+  assert.match(message, /quit Mute and open it again/i);
+});
+
 test('the startup record carries one full stop, not two', () => {
   const message = renderFailureMessage({
     listened: true,
