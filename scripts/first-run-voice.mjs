@@ -390,7 +390,14 @@ async function profileState() {
    * profiler as a profile that was taken, which is how a report ends up claiming the one thing it
    * was added to prove.
    */
-  const written = /Main thread profile over \d+s\./.test(record);
+  /*
+   * The head carries the window when the profile knows when it started: the app writes
+   * `Main thread profile over 29s from 2027-01-02T04:15:38.042Z.` and this pattern used to require
+   * the full stop directly after the seconds. So a summary that WAS written read as missing, and the
+   * outcome said "the ranked summary was not written" over a log that had it - the third time
+   * tonight a check could not see the evidence it had already collected. Both shapes match now.
+   */
+  const written = /Main thread profile over \d+s(?: from [^.]+)?\./.test(record);
   /*
    * The raw profile is worth more than the ranked line: a run that quits through `--quit` stops before
    * the profiler writes its summary, and the summary is what this check used to require. Run
