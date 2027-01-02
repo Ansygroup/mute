@@ -136,11 +136,32 @@ test('the ask is stopped by the recogniser being here and by nothing else', asyn
   assert.equal(shouldAskForModel({ state: 'downloading' }), true);
   assert.equal(shouldAskForModel({ state: 'failed' }), true);
   assert.equal(shouldAskForModel({ state: 'unknown' }), true);
-  // A readable answer that names no download still means the model is here: the states the page
-  // knows are the three below, and anything else is the engine saying it has what it needs.
   const ready = hearWith(() => Promise.resolve(jsonResponse({ localInput: { state: 'ready' } })));
   assert.deepEqual(await ready.input(), { state: 'ready' });
   assert.equal(shouldAskForModel(await ready.input()), false);
+});
+
+/*
+ * And only the engine's own `ready` stops the ask.
+ *
+ * This test used to assert the opposite - that a readable answer naming a state the page did not
+ * know still meant the model was here - which is the same defect as answering `ready` for a read
+ * that failed, one state later: a state the server adds is read as "nothing to do" and the download
+ * is never requested. The rule is now that an unrecognised state is `unknown`, and the frame asks.
+ */
+test('a state the page does not recognise is not a recogniser that is here', async () => {
+  for (const state of ['preparing', 'queued', 'warming', 'not-downloaded', 'READY'])
+    assert.equal(
+      shouldAskForModel(
+        await hearWith(async () => jsonResponse({ localInput: { state } })).input(),
+      ),
+      true,
+      `${state} stopped the ask for the model`,
+    );
+  const odd = await hearWith(async () =>
+    jsonResponse({ localInput: { state: 'preparing' } }),
+  ).input();
+  assert.deepEqual(odd, { state: 'unknown' });
 });
 
 /*
@@ -180,4 +201,17 @@ test('the stall clock restarts when what is being measured changes, and only the
     stallClock({ since: 1_000, state: 'not_downloaded' as const }, { state: 'downloading' }, 5_000),
     { since: 5_000, progress: undefined, state: 'downloading' },
   );
+});
+
+/*
+ * The two answers the status route gained when `voice` became a claim about a result. Both are
+ * mapped deliberately here rather than collapsed: `needs-model` is a build that hears once its
+ * recogniser arrives - the state that asks for the download - and `unknown` is a state nobody read.
+ */
+test('a build whose model has not arrived can still hear, and a disk nobody read is not a no', () => {
+  assert.equal(hearStatusFrom({ enabled: true, voice: 'needs-model' }), 'yes');
+  assert.equal(hearStatusFrom({ enabled: true, voice: 'unknown' }), 'unreachable');
+  // And the two the route already had still read the way they did.
+  assert.equal(hearStatusFrom({ enabled: true, voice: 'ready' }), 'yes');
+  assert.equal(hearStatusFrom({ enabled: false, voice: 'unavailable' }), 'no');
 });

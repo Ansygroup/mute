@@ -17,7 +17,11 @@ import { decodeLocalAudio } from '../pi/audio-decode.ts';
 import { mergeTranscriptText } from '../../shared/live-transcription.ts';
 import { speechChunks, trimSilence } from '../../shared/voice-audio.ts';
 import { collapseRepetition } from './repetition.ts';
-import { createLocalTranscriber, localTranscriptionSupported } from './offline-stt.ts';
+import {
+  createLocalTranscriber,
+  localTranscriptionSupported,
+  transcriptionModelOnDisk,
+} from './offline-stt.ts';
 
 function run(
   command: string,
@@ -163,6 +167,9 @@ export function createLocalVoiceProvider(options: {
     get transcriptionConfigured() {
       return speechInputReady();
     },
+    /* The on-device recogniser is exactly what "remote" is not: it needs the model on disk, so a
+     * prepare is always the right answer for it. */
+    remoteTranscriptionConfigured: false,
     get voices() {
       return availableVoices();
     },
@@ -273,7 +280,28 @@ export function createLocalVoiceProvider(options: {
     },
     prepare: () => Promise.resolve(),
     prepareTranscription: async (signal) => {
-      if (manualWhisper || !automatic) return;
+      /*
+       * Which recogniser this build has, said on every prepare.
+       *
+       * On 2027-01-02 the route answered `[voice] prepare input status=200 ms=3` four times and the
+       * status read afterwards was `not_downloaded`, and nothing in any log said why: the line below
+       * was `if (manualWhisper || !automatic) return`, so a prepare for a recogniser this build does
+       * not have resolved immediately, having done nothing, and the route reported it as a success.
+       */
+      console.info(
+        `[voice] prepare branch=${manualWhisper ? 'manual-whisper' : automatic ? 'automatic' : 'none'}`,
+      );
+      if (manualWhisper || !automatic)
+        /*
+         * A prepare that cannot happen is a failure, and it says which one. The old `return` made it
+         * indistinguishable from a download that started: the app waited four minutes for progress on
+         * something that was never going to move, while the bar kept its resting hint.
+         */
+        throw new Error(
+          manualWhisper
+            ? 'This build transcribes with the whisper binary, so there is no on-device download to prepare.'
+            : 'This build has no on-device recogniser, so there is no download to prepare.',
+        );
       await automatic.prepare(signal);
     },
     status() {
@@ -282,6 +310,36 @@ export function createLocalVoiceProvider(options: {
     transcriptionStatus() {
       if (!manualWhisper && automatic) return automatic.status();
       return { state: whisperReady() ? 'ready' : 'not_downloaded' };
+    },
+    /*
+     * The question the voice bar asks, answered from the engine and the disk.
+     *
+     * `transcriptionConfigured` above is true as soon as the engine object exists, which on a
+     * keyless machine is before a byte of the 160 MB model has arrived - so the status route said
+     * "ready" about a build that could not hear a word, and the person whose download had failed was
+     * told the opposite. This answers three different things instead: loaded and answering, not
+     * fetched yet (which is not a failure - it is the state that asks for the download), and a disk
+     * that could not be read.
+     */
+    async transcriptionReadiness() {
+      // A build given its own binary and model fetches nothing, so a missing file here is not a
+      // download waiting to happen and must not be reported as one.
+      if (manualWhisper) return whisperReady() ? ('ready' as const) : ('unavailable' as const);
+      if (!automatic) return 'unavailable' as const;
+      const state = automatic.status().state;
+      if (state === 'ready') return 'ready' as const;
+      if (state === 'downloading') return 'needs-model' as const;
+      // It tried and could not start. That is a state the app knows, and the answer is no; the way
+      // back is the prepare in voice settings, which replaces a damaged model.
+      if (state === 'failed') return 'unavailable' as const;
+      // Not loaded in this process. The model may still be on disk from an earlier run, which is
+      // the case a fresh status read would otherwise call "not downloaded" and hide the control for.
+      const disk = await transcriptionModelOnDisk(options.automaticModelDirectory ?? '');
+      return disk === 'present'
+        ? ('ready' as const)
+        : disk === 'missing'
+          ? ('needs-model' as const)
+          : ('unknown' as const);
     },
     close: () => automatic?.close() ?? Promise.resolve(),
   };

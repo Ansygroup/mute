@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
+import { createPrepareSilence } from './prepare-silence.ts';
 import { z } from 'zod';
 import type { SpeechService } from './speech.ts';
 import { SpeechProviderError, type LocalSpeechControls } from '../ports/speech.ts';
@@ -52,6 +53,7 @@ export function registerSpeechSettings(
       reply.raw.off('close', stop);
     }
     const saved = await preferences.get();
+    silence.observed(options.local?.transcriptionStatus().state ?? 'none', Date.now());
     const transcriptionFormat = options.inputFormat?.(saved.speechVoice);
     return {
       transcription: saved.speechVoice?.startsWith('local:')
@@ -94,6 +96,12 @@ export function registerSpeechSettings(
    * input recogniser or the spoken-reply voices, and how long it took.
    */
   const prepareStartedAt = new WeakMap<object, number>();
+  /*
+   * The one line that fires when nothing happens: a prepare was answered, and later reads find the
+   * recogniser still in `not_downloaded`. Everything else here records events, and a log that can only
+   * record events cannot answer a question about their absence.
+   */
+  const silence = createPrepareSilence();
   app.post(
     '/api/speech/prepare',
     {
@@ -129,6 +137,8 @@ export function registerSpeechSettings(
           `[voice] prepare ${asked === true ? 'input' : 'reply'} status=${reply.statusCode} ` +
             `ms=${started === undefined ? 'unknown' : Date.now() - started}`,
         );
+        // An acknowledged prepare starts the clock the silence line measures against.
+        if (reply.statusCode === 200) silence.asked(Date.now(), asked === true ? 'input' : 'reply');
         done();
       },
     },
@@ -157,7 +167,21 @@ export function registerSpeechSettings(
         return reply.code(403).send({
           error: 'Voice input is off. Turn it on in Settings, Voice and audio, then try again.',
         });
-      if (inputOnly && !saved.speechVoice?.startsWith('local:') && speech.transcriptionConfigured)
+      /*
+       * Skipped only when something else will do the listening.
+       *
+       * This asked `transcriptionConfigured`, which counts the on-device recogniser itself, so on a
+       * keyless Windows install it was true while the model was absent: the route answered 200 in
+       * 2 ms, `prepareTranscription` was never entered, `localInput.state` stayed `not_downloaded`
+       * on every poll, and the bar kept its resting hint. Run 53297843757 on 2027-01-02 is that
+       * sequence in eight lines of engine.log, with no `[voice] prepare branch=` line because the
+       * provider was never reached.
+       */
+      if (
+        inputOnly &&
+        !saved.speechVoice?.startsWith('local:') &&
+        speech.remoteTranscriptionConfigured
+      )
         return {
           transcription: true,
           transcriptionFormat: options.inputFormat?.(saved.speechVoice),

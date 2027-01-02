@@ -311,6 +311,7 @@ test(
                 const wrapped = ledger.speech({
                   id: 'fixture',
                   configured: true,
+                  remoteTranscriptionConfigured: false,
                   async synthesize(_text, _signal, report) {
                     complete(report);
                     return audio;
@@ -594,6 +595,7 @@ test(
           const synthesize = speaking.speech({
             id: 'fixture',
             configured: true,
+            remoteTranscriptionConfigured: false,
             async synthesize(_text, _signal, report) {
               report?.(usage());
               return audio;
@@ -603,6 +605,7 @@ test(
           const transcribe = transcribing.speech({
             id: 'fixture',
             configured: true,
+            remoteTranscriptionConfigured: false,
             async synthesize() {
               return audio;
             },

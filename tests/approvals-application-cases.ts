@@ -832,6 +832,7 @@ export const approvalCases = inParts(
         speech: {
           id: 'fixture',
           configured: false,
+          remoteTranscriptionConfigured: false,
           synthesize: async () => ({
             bytes: Buffer.alloc(0),
             mimeType: 'audio/mpeg',

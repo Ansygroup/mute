@@ -357,7 +357,19 @@ export function Voice({
           setPreparing(null);
           setError(refusal);
         }
-        if (delay === null) return;
+        if (delay === null) {
+          /*
+           * Giving up is a fact, and it was the only one this path kept to itself: the retries
+           * stopped and the bar went on saying nothing, so an app that had stopped asking for the
+           * model looked like an app that did not have voice.
+           */
+          stopPoll();
+          setPreparing(null);
+          setError(
+            'Mute stopped asking for the voice model. Turn voice input off and on in Settings, Voice and audio, to ask again.',
+          );
+          return;
+        }
         retry = window.setTimeout(() => {
           if (live) void prepare(attempt + 1);
         }, delay);
@@ -448,6 +460,16 @@ export function Voice({
     const changed = () => {
       settle('unknown');
       void readStatus();
+      /*
+       * And ask again, not only read again.
+       *
+       * The retries above stop after a few attempts, and until now nothing restarted them: turning
+       * voice input on re-read the status and drew the bar, but never posted the prepare, so the one
+       * moment a person can make the download possible was the one moment nothing asked for it. A
+       * first run turns voice on after the app has already given up, which is why a fresh profile
+       * could sit in `not_downloaded` with an empty engine log.
+       */
+      void prepare();
     };
     window.addEventListener('mute:voice-input-changed', changed);
     return () => {

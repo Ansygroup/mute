@@ -402,6 +402,11 @@ export async function openBrowser({
   }
   let sessionId;
   const attach = async (target) => {
+    /* The session follows the attach, and so must the id: a re-attach after a page swap reassigns
+     * `sessionId` alone, so a failure on the retry would be reported against the target the first
+     * call went to rather than the one that just failed - wrong exactly when the window was
+     * recreated, which is the case the message exists for. */
+    targetId = target;
     ({ sessionId } = await cdp.send('Target.attachToTarget', { targetId: target, flatten: true }));
   };
   const send = (method, params) => cdp.send(method, params, sessionId);
@@ -518,6 +523,23 @@ export async function openBrowser({
   // was issued and never came back. A thrown timeout renders those three identical, which is why a
   // run that hung on /memory could not say whether the navigation ever started.
   let lastNavigation;
+  /*
+   * The pages that exist right now, asked of the browser rather than of the page: a page that has
+   * stopped answering cannot answer this either, and that is exactly the case worth naming.
+   */
+  const pageAddressesNow = async () =>
+    cdp
+      .send('Target.getTargets', {})
+      .then(({ targetInfos = [] }) =>
+        targetInfos
+          .filter((target) => target.type === 'page')
+          .map((target) => `${target.targetId} ${target.url}`),
+      )
+      .catch(() => []);
+  const withTargets = (error, attachedTo, seen) =>
+    new Error(
+      `${String(error?.message)}; it was sent to ${attachedTo ?? 'no attached target'}, and the pages the browser reports now are ${seen.length ? seen.join(', ') : 'none at all'}`,
+    );
   async function evaluate(expression) {
     const run = () =>
       send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
@@ -539,7 +561,15 @@ export async function openBrowser({
        */
       const said = String(error?.message);
       const replaced = /Session with given id not found/.test(said) || /timed out/.test(said);
-      if (!attachTo || !replaced) throw error;
+      /*
+       * A timeout names neither the page it was talking to nor the pages that exist, so a renderer
+       * that stopped answering and a call sent to the wrong target read the same - and on 2027-01-02
+       * that cost a run on the Windows first-run check, where the walk went silent for two minutes
+       * while the app's own main thread sat idle. `Target.getTargets` is answered by the browser, not
+       * by the page, so it still answers when the page does not, which is the whole point.
+       */
+      const targets = /timed out/.test(said) ? await pageAddressesNow() : null;
+      if (!attachTo || !replaced) throw targets ? withTargets(error, targetId, targets) : error;
       /*
        * One re-attach, one retry, and no loop: the retry is not wrapped in this recovery, so a second
        * failure ends the call. The 250 ms is a guess rather than a measurement - a short pause so the
@@ -553,8 +583,8 @@ export async function openBrowser({
         result = await run();
       } catch {
         // The first error describes the fault; the retry's is a symptom of it, so it is the first one
-        // that is reported.
-        throw error;
+        // that is reported - with the pages the browser had at the time it failed.
+        throw targets ? withTargets(error, targetId, targets) : error;
       }
     }
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.text ?? 'evaluate failed');

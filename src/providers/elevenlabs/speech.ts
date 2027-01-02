@@ -183,6 +183,7 @@ export function createElevenLabsSpeechProvider(options: {
   }
   return {
     id: 'elevenlabs',
+    remoteTranscriptionConfigured: true,
     get configured() {
       return options.configured();
     },

@@ -28,6 +28,17 @@ export type HearStatus = 'yes' | 'no' | 'off' | 'setup' | 'unreachable';
  */
 export function hearStatusFrom(body: { enabled?: unknown; voice?: unknown } | null): HearStatus {
   if (body?.voice === 'off' || body?.voice === 'setup') return body.voice;
+  /*
+   * The build can hear and its recogniser is not on this machine yet. That is not "no": the control
+   * is what asks for the download, and `readStatus` asks the moment the status says yes - so a bar
+   * that drew "cannot hear" here would remove the one thing that fetches the model.
+   */
+  if (body?.voice === 'needs-model') return 'yes';
+  /*
+   * The state could not be read, which is neither a yes nor a no. The bar says it could not tell and
+   * asks again when the window comes back, rather than calling a disk it could not read deaf.
+   */
+  if (body?.voice === 'unknown') return 'unreachable';
   if (typeof body?.enabled !== 'boolean') return 'unreachable';
   return body.enabled ? 'yes' : 'no';
 }
@@ -272,8 +283,18 @@ export function createHear(fetcher: typeof fetch = fetch): Hear {
         };
         const state = body.localInput?.state;
         const progress = body.localInput?.progress;
+        /*
+         * Only the engine's own `ready` means the recogniser is here.
+         *
+         * This used to answer `ready` for every state it did not recognise, which is the one answer
+         * that stops the frame asking for the model at all (`shouldAskForModel`). A state the server
+         * added later would land as "nothing to do" and the download would never be requested - the
+         * same shape as a read that failed once, which this file already records costing a download.
+         * An unrecognised state is `unknown`, and the frame asks on it.
+         */
+        if (state === 'ready') return { state: 'ready' };
         if (state !== 'not_downloaded' && state !== 'downloading' && state !== 'failed')
-          return { state: 'ready' };
+          return { state: 'unknown' };
         return typeof progress === 'number' ? { state, progress } : { state };
       } catch {
         return { state: 'unknown' };

@@ -248,7 +248,14 @@ const walkSource = readFileSync(
 
 test('the walk attempts the stage twice inside one budget', () => {
   assert.match(walkSource, /withRetry\('reach chat'/, 'the walk goes through the bounded retry');
-  assert.match(walkSource, /walkDeadline = launchedAt \+ 420_000/, 'the retry shares the budget');
+  /* The number moved once (420 s to 600 s, because a clean Windows first run spends 221 s before the
+   * walk begins), so the assertion is a floor rather than the literal: the budget may grow with a
+   * reason, and it may not shrink below the value that was measured against the app's own start. */
+  const budget = Number(walkSource.match(/walkDeadline = launchedAt \+ (\d+)_000/)?.[1]);
+  assert.ok(
+    Number.isFinite(budget) && budget * 1000 >= 420_000,
+    'the retry shares a budget no smaller than the one the walk was measured with',
+  );
   assert.match(
     walkSource,
     /attemptNumber === 1 \? Math\.round\(remaining \/ 2\) : remaining/,
@@ -278,11 +285,26 @@ test('the outcome is reported after the app has quit, because the profile is flu
 });
 
 test('a profile that failed is not reported as a profile that was taken', () => {
+  /*
+   * The presence test is read out of the walker and applied to the line the app writes, rather than
+   * asserted as source text. The literal assertion this replaces is what froze the bug in place: it
+   * pinned `over \d+s\.` - the shape `main-profile.mjs` writes only when it does not know when the
+   * profile started - while the shape it writes whenever it does is `over 141s from <timestamp>.`
+   */
+  const pattern = /const written = \/(.+?)\/\.test\(record\)/.exec(walkSource);
+  assert.ok(pattern, 'the profile presence test is a literal pattern this can read');
+  const written = new RegExp(pattern[1]);
   assert.match(
-    walkSource,
-    /\/Main thread profile over \\d\+s\\\.\//,
-    'only the ranked profile line counts as a profile',
+    'Main thread profile over 141s from 2027-01-02T08:22:14.639Z.',
+    written,
+    'the ranked profile line carries the window it covers, and the presence test has to match it',
   );
+  assert.match(
+    'Main thread profile over 141s.',
+    written,
+    'the shape without a window still counts',
+  );
+
   assert.match(
     walkSource,
     /Main thread profile: the profiler could not be stopped/,

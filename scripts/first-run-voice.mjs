@@ -32,6 +32,7 @@ import { once } from 'node:events';
 import { spawn } from 'node:child_process';
 import { access, copyFile, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
+import { harnessStarvation, overlapMs, schedulingVerdict } from './lib/scheduling-verdict.mjs';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -44,6 +45,7 @@ import {
   flakeSentence,
   withRetry,
 } from './lib/first-run-outcome.mjs';
+import { pageErrorSummary, readPageErrors } from './lib/page-errors.mjs';
 import { run } from '../desktop/scripts/release-tools.mjs';
 import { gapSplitSentence, splitGaps } from './lib/gap-split.mjs';
 
@@ -93,6 +95,25 @@ const appData = mac
     : process.env.APPDATA;
 assert.ok(appData, 'The installed app needs its regular profile root.');
 const profile = join(appData, 'Mute', 'profiles', 'local');
+
+/*
+ * The harness's own liveness, recorded always rather than only when something fails.
+ *
+ * Two processes starved in the same wall-clock seconds is the one piece of evidence that separates a
+ * starved runner from a stalled app, and the harness is the second process: on run 53269156496 its
+ * one-second poll lost 55 s in the same minute the app's profile called 20.5 s idle. Keeping this on
+ * every run also makes a chronically starved runner visible from runs that passed.
+ */
+const heartbeat = { last: 0, gaps: [] };
+const heartbeatTimer = setInterval(() => {
+  const at = Date.now();
+  if (heartbeat.last) {
+    const gapMs = at - heartbeat.last - 1_000;
+    if (gapMs >= 3_000) heartbeat.gaps.push({ from: heartbeat.last, to: at, gapMs });
+  }
+  heartbeat.last = at;
+}, 1_000);
+heartbeatTimer.unref?.();
 const cache = join(profile, 'models', 'whisper-base-int8');
 const files = ['base-encoder.int8.onnx', 'base-decoder.int8.onnx', 'base-tokens.txt'];
 // The one voice control, found by its class rather than its name: its accessible name follows
@@ -390,7 +411,15 @@ async function profileState() {
    * profiler as a profile that was taken, which is how a report ends up claiming the one thing it
    * was added to prove.
    */
-  const written = /Main thread profile over \d+s\./.test(record);
+  /*
+   * `over 141s from 2027-01-02T08:22:14.639Z.` is the shape `profileLines` writes whenever it has a
+   * window, and this pattern used to require the full stop directly after the seconds. So on run
+   * 53269156496 the same file, read at the same moment, went two ways: `blockSplits` below found the
+   * line and split a 906,476-byte profile by its own gaps, while this said "it started and nothing
+   * was written". Two readers of one line disagreeing is the whole class of defect this week has
+   * been about, so the pattern now accepts the window clause the writer actually emits.
+   */
+  const written = /Main thread profile over \d+s(?: from \S+)?\./.test(record);
   const state = !requested
     ? 'not requested'
     : written
@@ -399,7 +428,9 @@ async function profileState() {
         ? 'missing: the profiler could not be stopped'
         : /Main thread profile did not start/.test(record)
           ? 'missing: the profiler did not start'
-          : 'missing: it started and nothing was written';
+          : /the flush did not finish within 3 s of the quit/.test(record)
+            ? 'missing: the flush did not finish within 3 s of the quit'
+            : 'missing: it started and nothing was written';
   return { requested, started, written, state };
 }
 
@@ -455,6 +486,26 @@ async function blockSplits() {
 }
 
 /*
+ * Does a profile file exist yet, and how long did it take to appear.
+ *
+ * The directory is read rather than the log line, because the two can disagree - and did. This is
+ * the measurement the report quotes; `profileState` stays the reading of what the app itself said.
+ */
+async function waitForProfileFile(limitMs) {
+  const started = Date.now();
+  const directory = join(profile, 'logs');
+  for (;;) {
+    const files = await readdir(directory).catch(() => []);
+    const found = files.filter((name) => name.endsWith('.cpuprofile')).sort();
+    if (found.length)
+      return { found: true, name: found.at(-1), seconds: (Date.now() - started) / 1000 };
+    if (Date.now() - started >= limitMs)
+      return { found: false, seconds: (Date.now() - started) / 1000 };
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+  }
+}
+
+/*
  * The OUTCOME line and its artifact, written after the app has quit rather than before it.
  *
  * The profile only exists once the app has flushed it, and the flush is on the quit path, so a report
@@ -463,10 +514,36 @@ async function blockSplits() {
  * last, after the app is gone, and the profile is read when it exists.
  */
 async function reportOutcome(result) {
-  const profileAtEnd = await profileNote().catch(() => ({
+  /*
+   * Wait for the file rather than decide it is absent. The flush is on the quit path, so a report
+   * taken the instant the process exits can precede the write; run 53269156496 printed MISSING two
+   * seconds after exit while the collector found a 906 KB profile in the same folder thirty-five
+   * seconds later. Polling turns "missing" into a duration - appeared at N seconds, or never - and
+   * that is the difference between an instrument and a guess.
+   */
+  const waited = await waitForProfileFile(60_000);
+  const readState = await profileNote().catch(() => ({
     state: { state: 'unknown' },
     note: ' [profile state unknown: the app record could not be read]',
   }));
+  /*
+   * The file is the fact and the log line is the app's account of it; the note reports the file
+   * first and the account second, so a disagreement between them shows up in the sentence instead
+   * of being resolved silently in whichever direction the reader happened to trust.
+   */
+  const profileAtEnd = waited.found
+    ? {
+        state: { ...readState.state, file: waited.name, seconds: waited.seconds },
+        note:
+          ` [profile ${waited.name} appeared ${waited.seconds.toFixed(0)}s after the quit` +
+          (readState.state.state === 'present'
+            ? ", and the app's own record says so]"
+            : `; the app's record reads "${readState.state.state}"]`),
+      }
+    : {
+        state: { ...readState.state, file: null, seconds: waited.seconds },
+        note: ` [profile MISSING: no .cpuprofile appeared in ${waited.seconds.toFixed(0)}s after the quit (${readState.state.state})]`,
+      };
   /*
    * The split, when the profile and the gaps are both there. The fresh launch is the first segment and
    * the one this walk is about; every launch's split goes into the artifact.
@@ -479,11 +556,44 @@ async function reportOutcome(result) {
     ).catch(() => {});
   const split = splits[0];
   const splitNote = split ? ` ${gapSplitSentence(split)}` : '';
-  if (profileAtEnd.state.state.startsWith('missing'))
+  /*
+   * Whose fault it was. The app's profile says how much of the window had no JS running; this
+   * harness's own late timers say whether it was losing the same seconds, and only the wall-clock
+   * overlap of the two can tell a starved machine from a stalled app.
+   */
+  const starved = harnessStarvation(heartbeat.gaps);
+  const idleWindows = split?.gaps
+    ?.filter((gap) => (gap.idleMs ?? 0) > (gap.busyMs ?? 0))
+    .map((gap) => ({ from: Date.parse(gap.from), to: Date.parse(gap.to) }))
+    .filter((window) => Number.isFinite(window.from) && Number.isFinite(window.to));
+  const sharedMs = idleWindows ? overlapMs(idleWindows, starved.gaps) : 0;
+  const scheduling = schedulingVerdict({
+    busyMs: split?.busyMs ?? 0,
+    idleMs: split?.idleMs ?? 0,
+    harnessLostMs: starved.totalMs,
+    sharedMs,
+  });
+  await writeFile(
+    join(outDir, `${phase}-scheduling.json`),
+    JSON.stringify(
+      { ...scheduling, starved, sharedMs, busyMs: split?.busyMs ?? 0, idleMs: split?.idleMs ?? 0 },
+      null,
+      2,
+    ),
+  ).catch(() => {});
+  /*
+   * In every OUTCOME line, not only a failing one: a run that lost seconds and still passed is how a
+   * chronically starved runner becomes visible before it starts turning greens red.
+   */
+  const schedulingNote = starved.count
+    ? ` [this harness's own 1 s poll lost ${(starved.totalMs / 1000).toFixed(1)}s in ${starved.count} late timer(s)]`
+    : '';
+  const causeNote = scheduling.sentence ? ` ${scheduling.sentence}.` : '';
+  if (!waited.found)
     await writeFile(
       join(outDir, `${phase}-profile-missing.txt`),
-      `MUTE_MAIN_PROFILE=1 was set and the app wrote no main-thread profile (${profileAtEnd.state.state}).\n` +
-        'The app record was read after the app quit and holds no ranked profile line.\n',
+      `MUTE_MAIN_PROFILE=1 was set and no .cpuprofile appeared under ${join(profile, 'logs')} in ${waited.seconds.toFixed(0)}s after the quit.\n` +
+        `The app's own record reads "${readState.state.state}".\n`,
     ).catch(() => {});
   if (result.status === 'failed')
     await writeFile(
@@ -501,8 +611,14 @@ async function reportOutcome(result) {
       ),
     ).catch(() => {});
   const named = result.named;
+  /*
+   * The cause goes on a failing run's line and the harness's own lost seconds go on every line. The
+   * order matters to a reader: what happened, whose fault the measurement says it was, then the
+   * instruments' own caveats.
+   */
+  const cause = result.status === 'failed' ? causeNote : '';
   console.log(
-    `OUTCOME: ${named.stage} (exit ${result.exit}) ${named.sentence}${profileAtEnd.note}${splitNote}`,
+    `OUTCOME: ${named.stage} (exit ${result.exit}) ${named.sentence}${cause}${profileAtEnd.note}${splitNote}${schedulingNote}`,
   );
   process.exitCode = result.exit;
 }
@@ -573,6 +689,12 @@ try {
   // screen's copy. `Preparing local runtime.` with no `Local runtime prepared.` or `Local runtime
   // failed.` after it means the import is still running, whatever the screen happens to say.
   const startupRecord = join(profile, 'logs', 'startup.log');
+  /*
+   * The page's own errors, read from the file the app keeps for them. A missing file is not "no
+   * errors": the app creates it when it writes its first log line, so absence means the app never
+   * got that far and the page was never checked. `pageErrorSummary` says which of the three it is.
+   */
+  const pageErrors = await readPageErrors(join(profile, 'logs', 'page-errors.log'));
   const appIsPreparing = async () => {
     const record = await readFile(startupRecord, 'utf8').catch(() => '');
     const state = runtimeState(record);
@@ -590,7 +712,14 @@ try {
    * itself - the thing that makes a flake a flake is that it passes the second time, and until now
    * nothing captured that, so one failure was a red and the retry never happened.
    */
-  const walkDeadline = launchedAt + 420_000;
+  /*
+   * 600 s, because a first run on a clean Windows machine needs 221 s just to say "your private
+   * computer is ready" before the walk does anything with it (measured on 4679f2ca9, 2027-01-02,
+   * run 561: `Installing your private computer…` at 1.9 s, `Your private computer is ready.` at
+   * 221.1 s). The attempt gets half of what is left, so attempt one now has 300 s - a budget short
+   * of the app's own first-run time on a perfect window is not measuring the product.
+   */
+  const walkDeadline = launchedAt + 600_000;
   let lastWalk;
   const reach = await withRetry('reach chat', async (attemptNumber) => {
     const remaining = Math.max(60_000, walkDeadline - Date.now());
@@ -625,7 +754,13 @@ try {
     await writeFile(
       join(outDir, `${phase}-outcome.json`),
       JSON.stringify(
-        { phase, status: reach.status, attempts: reach.attempts, ...outcome },
+        {
+          phase,
+          status: reach.status,
+          attempts: reach.attempts,
+          pageErrors,
+          ...outcome,
+        },
         null,
         2,
       ),
@@ -634,6 +769,7 @@ try {
       `${outcome.sentence}\n` +
         `outcome=${outcome.stage} exit=${FIRST_RUN_EXIT[outcome.stage]} ` +
         `attempts=${JSON.stringify(reach.attempts.map((record) => record.result))}\n` +
+        `${pageErrorSummary(pageErrors)}\n` +
         reachMessage(walk),
     );
     error.firstRunExit = FIRST_RUN_EXIT[outcome.stage];
@@ -655,6 +791,7 @@ try {
           stage: reach.stage,
           sentence: flakeSentence(reach),
           attempts: reach.attempts,
+          pageErrors,
         },
         null,
         2,
@@ -670,6 +807,7 @@ try {
           stage: reach.stage,
           sentence: `The walk reached the composer with no key on attempt 1.`,
           attempts: reach.attempts,
+          pageErrors,
         },
         null,
         2,
@@ -780,13 +918,103 @@ try {
         `The recogniser is already on disk (${JSON.stringify(speech)}), so this phase had nothing to download and could not test the stalled bar. The cache is meant to be removed before this phase runs; a run that reaches here has a cache removal that did not happen.`,
       );
     }
+    /*
+     * Name where the phase is before it waits, and refuse to wait on a page that cannot show the bar.
+     *
+     * Run 53268059961 spent four minutes waiting for a numbered line the page was never going to
+     * draw, and the log it left said `no onward control on step ""` - an unnamed step and an empty
+     * footer - so the run could not say whether the bar was missing, the download was missing, or
+     * the walk was on the wrong screen. A timeout is only evidence when the thing it waited for had
+     * somewhere to appear, so this writes the screen down first and fails at once when the page is
+     * still in setup: on the composer the onboarding root is gone, and an onboarding root that is
+     * still there means the phase never got to the bar at all.
+     */
+    const where = await browser.evaluate(`(() => {
+      const root = document.querySelector('.ob');
+      const line = document.querySelector('.shell > .voice .hint');
+      return {
+        url: location.href,
+        onboardingStep: root ? (root.dataset.step ?? '') : null,
+        onboardingPresent: Boolean(root),
+        hint: line ? { text: line.textContent.trim(), tone: line.getAttribute('data-tone') } : null,
+      };
+    })()`);
+    await writeFile(join(outDir, 'stall-where.json'), JSON.stringify(where, null, 2));
+    if (where.onboardingPresent)
+      throw new Error(
+        `The stall phase refuses to wait for the bar: it is still in setup at ${where.url}, on step ${JSON.stringify(where.onboardingStep)}, and the voice line is ${where.hint ? JSON.stringify(where.hint) : 'not drawn'}. Nothing here can draw a numbered download line, so a 240 s wait could only time out.`,
+      );
+    /*
+     * And once the page is the right one, refuse the wait the moment the engine says there is
+     * nothing to wait for.
+     *
+     * `/api/speech` answers `localInput` from `transcriptionStatus()`, which has two states -
+     * `ready` and `not_downloaded` - and adds `progress` only while `state === 'downloading'`
+     * (src/providers/local-voice/offline-stt.ts). So a percent can only exist while a download is
+     * running: waiting 240 s for one when the engine answers `not_downloaded` asserts a state the
+     * provider cannot produce, and a timeout cannot tell that apart from a slow download. On
+     * 2027-01-02 this step timed out at 240 s and the gate after it said "the bar did not say the
+     * voice download stopped" about a download that never started.
+     *
+     * Every poll asks both questions, and the refusal names the URL, the step, the engine's own
+     * answer and the app's own `still-not-downloaded after=` line when it is in `engine.log`.
+     */
+    const speechAsk = `fetch('/api/speech')
+      .then((r) => r.json())
+      .then((body) => body?.localInput ?? null)
+      .catch(() => null)`;
+    const polled = [];
+    let lastSeen = null;
     const started = await waitFor(
-      'the bar to say how far the download has come',
+      `the bar to say how far the download has come (last seen at ${where.url}: ${where.hint ? JSON.stringify(where.hint) : 'no voice line drawn'})`,
       240_000,
       async () => {
         const seen = await browser.evaluate(hint);
-        return Boolean(seen && /Getting the voice ready \(\d+%\)/.test(seen.text)) && seen;
+        if (seen) lastSeen = seen;
+        if (seen && /Getting the voice ready \(\d+%\)/.test(seen.text)) return seen;
+        const now = await browser.evaluate(speechAsk);
+        polled.push({
+          at: new Date().toISOString(),
+          state: now?.state ?? null,
+          hint: seen?.text ?? null,
+        });
+        if (now?.state === 'ready')
+          throw new Error(
+            `The recogniser became ready while this step waited for a percent (/api/speech answered ${JSON.stringify(now)}), so there was no download left to stall. That is a cache that filled before the stall could be staged, not the bar failing.`,
+          );
+        if (
+          now?.state === 'not_downloaded' &&
+          polled.filter((one) => one.state === 'not_downloaded').length >= 40
+        ) {
+          const log = await readFile(join(profile, 'logs', 'engine.log'), 'utf8').catch(() => '');
+          const silence = log
+            .split('\n')
+            .filter((line) => line.includes('still-not-downloaded'))
+            .slice(-3);
+          const waitedMs = Date.parse(polled.at(-1).at) - Date.parse(polled[0].at);
+          throw new Error(
+            [
+              'The engine says there is no download running, so waiting for the bar to say how far it has come cannot succeed.',
+              `URL: ${new URL('/api/speech', origin).href} answered localInput.state=not_downloaded on ${polled.length} polls over ${(waitedMs / 1000).toFixed(1)} s.`,
+              `Step: the bar to say how far the download has come (scripts/first-run-voice.mjs, phase stall).`,
+              'Code path: transcriptionStatus() returns only ready or not_downloaded, and progress is added only when state is downloading, so no percent can appear in this state.',
+              `The bar last drew: ${JSON.stringify(lastSeen)}.`,
+              `The app's own line: ${silence.length ? silence.join(' | ') : 'none in engine.log'}.`,
+            ].join('\n'),
+          );
+        }
+        return false;
       },
+    ).catch(async (error) => {
+      await writeFile(
+        join(outDir, 'stall-polls.json'),
+        JSON.stringify({ polled, lastSeen }, null, 2),
+      );
+      throw error;
+    });
+    await writeFile(
+      join(outDir, 'stall-polls.json'),
+      JSON.stringify({ polled, lastSeen }, null, 2),
     );
     await writeFile(join(outDir, 'stall-started.json'), JSON.stringify({ started }, null, 2));
     const rule = `MuteVoiceStall-${process.env.GITHUB_RUN_ID ?? process.pid}-${Date.now()}`;

@@ -4,7 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { createEngineLog, keepsLine, redactLine } from '../main/engine-log.mjs';
+import {
+  createEngineLog,
+  keepsLine,
+  limitBytes,
+  redactLine,
+  trimmedEngineLog,
+} from '../main/engine-log.mjs';
 
 /*
  * The engine log is evidence, so the tests are about what it keeps and what it must never keep:
@@ -73,4 +79,29 @@ test('the voice prepare line is kept, and it says which download and what the en
     // The redaction pattern matches the key name too, which is the safe direction.
     '[voice] prepare input status=200 <redacted>',
   );
+});
+
+const oneLine = (text) => `${text}\n`;
+
+test('a trimmed file says what it dropped, so a missing line is not read as "never happened"', () => {
+  /*
+   * The line a walk reads to decide whether an installed app has a recogniser is `[voice] prepare`.
+   * Before this marker its absence from engine.log meant either that the build never prepared one or
+   * that it did and the line was rotated away - two opposite facts, one picture, on the evidence a
+   * merged issue (#1924) was answered from.
+   */
+  const head = oneLine('[voice] prepare input status=200');
+  const filler = oneLine('[call] provider=openai status=200 tokens=12').repeat(20_000);
+  const trimmed = trimmedEngineLog(head + filler);
+  assert.ok(!trimmed.includes('[voice] prepare'), 'the oldest lines are what a trim drops');
+  assert.match(
+    trimmed,
+    /^engine\.log kept its newest \d+ bytes; \d+ bytes before them were dropped\.\n/,
+  );
+  assert.ok(Buffer.byteLength(trimmed) <= limitBytes, 'a trimmed file stays inside its limit');
+  // Both cuts land on a line break: a reader never sees half a line.
+  for (const row of trimmed.trimEnd().split('\n')) assert.match(row, /^(engine\.log kept|\[)/);
+  // A file under the limit is untouched, marker and all.
+  const short = oneLine('[voice] prepare input status=200');
+  assert.equal(trimmedEngineLog(short), short);
 });

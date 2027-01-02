@@ -132,6 +132,16 @@ await copyEngineSource({ root, target: engine });
 await copyEngineDependencies({ root, target: engine, arch: process.arch });
 await copyPostgres({ target: engine });
 for (const path of ['main', 'preload']) await copy(join(desktop, path), join(appSource, path));
+// The image child runs from app/main and imports `../runtime/prepare-image-core.mjs`, so that one
+// file ships in the app tree too. Only that file: `assets.mjs` and `windows.mjs` import
+// `../../src/shared`, which the app bundle does not contain - see `desktop/main/windows-update.mjs`.
+await copy(
+  join(desktop, 'runtime/prepare-image-core.mjs'),
+  join(appSource, 'runtime/prepare-image-core.mjs'),
+);
+// The artifact dialog resizes `assets/mute-macos.png` and throws on a missing file, so the icons
+// ship in the app tree too. `scripts/check-packaged-paths.mjs` is what found this.
+await copy(join(desktop, 'assets'), join(appSource, 'assets'));
 await buildDesktopUI(join(appSource, 'ui'));
 if (full)
   await cp(runtimeAssets, join(engine, 'runtime-assets'), {
