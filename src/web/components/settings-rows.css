@@ -35,13 +35,6 @@
  * jobs teaches the owner to ignore it. A ring in the warning colour reads as different at a glance,
  * including to somebody who cannot separate the two hues.
  */
-.settings-back.button {
-  justify-content: flex-start;
-  gap: 10px;
-  margin-top: auto;
-  padding-inline: 12px;
-  color: var(--muted-foreground);
-}
 .account-region:last-child {
   padding-bottom: 0;
   border-bottom: 0;
@@ -74,13 +67,6 @@
 }
 .account-preference-row > span,
 .account-preference-row > label,
-.account-preference-label {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 500;
-}
 .account-preference-row svg {
   flex: none;
 }
@@ -159,12 +145,6 @@
   color: var(--foreground);
   box-shadow: var(--shadow-sm);
 }
-.settings-review-dialog .dialog-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-}
 @keyframes settings-appear {
   from {
     opacity: 0;
@@ -176,10 +156,6 @@
   }
 }
 @media (max-width: 900px) {
-  .settings-sidebar {
-    flex-basis: 208px;
-    padding-inline: 12px;
-  }
   .mute-settings-page {
     padding-inline: 28px;
   }
@@ -225,9 +201,6 @@
   .account-theme-label > svg {
     width: 14px;
   }
-  .account-theme-sample {
-    height: 65px;
-  }
   .account-quiet-times {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
@@ -240,16 +213,10 @@
   .settings-page {
     animation: none;
   }
-  .settings-nav-item {
-    transition: none;
-  }
 }
 @container account-settings (max-width: 560px) {
   .voice-settings-choice,
   .voice-reply-options,
-  .voice-provider-connection {
-    width: 100%;
-  }
   .voice-reply-options button {
     flex: 1;
     min-width: 0;
@@ -266,10 +233,6 @@
 @media (pointer: coarse) {
   .voice-sample,
   .voice-reply-options button,
-  .voice-picker-panel .dialog-close {
-    min-height: 44px;
-    min-width: 44px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .voice-preview-loading {

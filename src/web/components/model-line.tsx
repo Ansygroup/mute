@@ -4,6 +4,7 @@ import { keyConnection, keySettingsReady, noKeySettings, useModels } from '../ho
 import { modelKeyError } from '../../shared/model-keys';
 import { modelProviders } from '../../shared/models';
 import { Button, Input } from './ui';
+import { Select } from './fields';
 
 /**
  * The room's own line about the model, at the top of the conversation.
@@ -19,6 +20,10 @@ import { Button, Input } from './ui';
 const plainKeyProviders = modelProviders.filter(
   (provider) => provider !== 'compatible' && keySettingsReady(provider, noKeySettings),
 );
+/* The provider's own name is the label; a map keeps the primitive's contract explicit. */
+const providerLabels = Object.fromEntries(
+  plainKeyProviders.map((name) => [name, name]),
+) as Record<string, string>;
 
 export function ModelLine() {
   const models = useModels();
@@ -86,18 +91,14 @@ export function ModelLine() {
         <>
           {open ? (
             <div className="model-line-field">
-              <select
-                aria-label="Provider"
+              <Select
+                ariaLabel="Provider"
                 value={provider}
+                values={plainKeyProviders}
+                labels={providerLabels}
                 disabled={busy}
-                onChange={(event) => setProvider(event.target.value)}
-              >
-                {plainKeyProviders.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
+                onChange={(next) => setProvider(next)}
+              />
               <Input
                 type="password"
                 autoComplete="off"
