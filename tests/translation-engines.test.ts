@@ -149,6 +149,47 @@ test('both directions answer today, and the direction still picks the engine', a
   );
 });
 
+test('with no support check the chain answers, not the specialist', async () => {
+  const ran: string[] = [];
+  const translator = createTranslator({
+    local: async () => {
+      ran.push('specialist');
+      return { text: 'from the specialist', model: 'specialist' };
+    },
+    chat: async () => {
+      ran.push('chain');
+      return { text: 'from the chain', model: 'chain' };
+    },
+  });
+
+  const result = await translator.translate({ text: 'Hello', from: 'en', to: 'ar' });
+
+  assert.equal(engineFor('en', 'ar'), 'local', 'the direction still prefers the local engine');
+  assert.deepEqual(ran, ['chain'], 'nothing said the specialist knows this pair');
+  assert.equal(result.engine, 'model');
+  assert.equal(result.text, 'from the chain');
+});
+
+test('a support check that says yes still takes the specialist', async () => {
+  const ran: string[] = [];
+  const translator = createTranslator({
+    local: async () => {
+      ran.push('specialist');
+      return { text: 'from the specialist', model: 'specialist' };
+    },
+    chat: async () => {
+      ran.push('chain');
+      return { text: 'from the chain', model: 'chain' };
+    },
+    supportsLocal: () => true,
+  });
+
+  const result = await translator.translate({ text: 'Hello', from: 'en', to: 'ar' });
+
+  assert.deepEqual(ran, ['specialist']);
+  assert.equal(result.engine, 'local');
+});
+
 const unigram = {
   model: {
     type: 'Unigram',
@@ -354,6 +395,8 @@ test('a value in the line reaches the engine masked and comes back exactly as it
       return { text: 'الإيجار <P1> في الشهر', model: 'local-test' };
     },
     chat: async () => ({ text: '', model: 'chat-test' }),
+    // These cases are about what the specialist engine is asked; it answers any pair here.
+    supportsLocal: () => true,
   });
 
   const result = await translator.translate({
@@ -371,6 +414,8 @@ test('a value the engine dropped is spoken in the line it was said in, not as a 
   const translator = createTranslator({
     local: async () => ({ text: 'الإيجار هو في الشهر', model: 'local-test' }),
     chat: async () => ({ text: '', model: 'chat-test' }),
+    // These cases are about what the specialist engine is asked; it answers any pair here.
+    supportsLocal: () => true,
   });
 
   const result = await translator.translate({
@@ -391,6 +436,8 @@ test('a line with no value is sent to the engine as it was said', async () => {
       return { text: 'صباح الخير', model: 'local-test' };
     },
     chat: async () => ({ text: '', model: 'chat-test' }),
+    // These cases are about what the specialist engine is asked; it answers any pair here.
+    supportsLocal: () => true,
   });
 
   const result = await translator.translate({
@@ -412,6 +459,8 @@ test('a time on its own comes back as the time it was said at, not as a date', a
       return { text: 'الاجتماع الساعة <T1>', model: 'local-test' };
     },
     chat: async () => ({ text: '', model: 'chat-test' }),
+    // These cases are about what the specialist engine is asked; it answers any pair here.
+    supportsLocal: () => true,
   });
 
   const result = await translator.translate({ text: '09:15', from: 'en', to: 'ar' });
@@ -428,6 +477,8 @@ test('a number said as words reaches the engine as digits and is put back as the
       return { text: 'تم بناء المبنى في <N1>', model: 'local-test' };
     },
     chat: async () => ({ text: '', model: 'chat-test' }),
+    // These cases are about what the specialist engine is asked; it answers any pair here.
+    supportsLocal: () => true,
   });
 
   const result = await translator.translate({
