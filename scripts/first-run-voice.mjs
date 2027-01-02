@@ -1088,8 +1088,17 @@ try {
     );
     await writeFile(join(outDir, 'stall-started.json'), JSON.stringify({ started }, null, 2));
     const rule = `MuteVoiceStall-${process.env.GITHUB_RUN_ID ?? process.pid}-${Date.now()}`;
+    /*
+     * stdout only, not combined: `run` returns stdout + stderr by default, and both the capture of the
+     * profiles and the "is anything still open" count are parsed as text. A single warning on stderr
+     * would corrupt `Name=Action;Name=Action` and make the restore command unparseable - and its
+     * `.catch(() => {})` would swallow that, leaving a CI runner with outbound blocked for the rest of
+     * the job. The diagnostic of a failed command still reaches the thrown Error's `diagnostic` field.
+     */
     const firewall = (command) =>
-      run('powershell', ['-NoProfile', '-NonInteractive', '-Command', command]);
+      run('powershell', ['-NoProfile', '-NonInteractive', '-Command', command], {
+        output: 'stdout',
+      });
     /*
      * The whole host goes to Block, not only mute.exe.
      *
