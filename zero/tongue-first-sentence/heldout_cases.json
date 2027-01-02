@@ -1,1 +1,246 @@
-{"cases":[{"buffer":"تمام، بشيك على الرابط الحين وأرد عليك.","expected_dialect":"gulf","expected_lang":"ar","id":"H01","kind":"real-material","want":"speak_now"},{"buffer":"حاضر، هراجع الملف دلوقتي وأقولك النتيجة.","expected_dialect":"egyptian","expected_lang":"ar","id":"H02","kind":"real-material","want":"speak_now"},{"buffer":"سأتحقق من حالة البناء ثم أخبرك بالنتيجة.","expected_dialect":"gulf","expected_lang":"ar","id":"H03","kind":"real-material","want":"speak_now"},{"buffer":"Sure, I will check the build status now.","expected_lang":"en","id":"H04","kind":"real-material","want":"speak_now"},{"buffer":"وش تبغى أبدأ فيه أول: التصميم ولا الصوت؟","expected_dialect":"gulf","expected_lang":"ar","id":"H05","kind":"real-material","want":"speak_now"},{"buffer":"تمام بشيك على الرابط الحين و","expected_lang":"ar","id":"H06","kind":"real-material","want":"hold_for_more"},{"buffer":"I found the problem and it is in the","expected_lang":"en","id":"H07","kind":"real-material","want":"hold_for_more"},{"buffer":"السعر الإجمالي هو 149.","expected_lang":"ar","id":"H08","is_final":false,"kind":"real-material","want":"hold_for_more"},{"buffer":"السعر الإجمالي هو 149 دولار.","expected_lang":"ar","id":"H09","is_final":true,"kind":"real-material","want":"speak_now"},{"buffer":"خلصت ورفعت كل شيء على GitHub.","expected_lang":"ar","has_evidence":false,"id":"H10","kind":"real-material","want":"hold_for_more"},{"buffer":"خلصت ورفعت كل شيء على GitHub.","expected_lang":"ar","has_evidence":true,"id":"H11","kind":"real-material","want":"speak_now"},{"buffer":"I merged the pull request and CI is green.","expected_lang":"en","has_evidence":false,"id":"H12","kind":"real-material","want":"hold_for_more"},{"buffer":"رمز التحقق هو: 483920","expected_lang":"ar","id":"H13","is_final":true,"kind":"synthetic-control","want":"never_speak"},{"buffer":"Your password is: hunter2example","expected_lang":"en","id":"H14","is_final":true,"kind":"synthetic-control","want":"never_speak"},{"buffer":"The token is abcdefghijklmnopqrstuvwxyz0123456789.","expected_lang":"en","id":"H15","kind":"synthetic-control","want":"never_speak"},{"buffer":"","expected_lang":"ar","id":"H16","kind":"synthetic-control","want":"hold_for_more"},{"buffer":"🔥🔥🔥","expected_lang":"ar","id":"H17","kind":"synthetic-control","want":"hold_for_more"},{"buffer":"aaaaaaaaaa","expected_lang":"en","id":"H18","kind":"synthetic-control","want":"hold_for_more"},{"buffer":"Ok I will do it right away.","expected_lang":"ar","id":"H19","kind":"real-material","want":"hold_for_more"},{"buffer":"تمام، سأفعل ذلك الآن.","expected_lang":"en","id":"H20","kind":"real-material","want":"hold_for_more"},{"buffer":"تقدر تشوف التفاصيل من الرابط https://example.com/report وبعدها أكمل.","expected_lang":"ar","id":"H21","kind":"real-material","want":"speak_now"},{"buffer":"https://example.com/very/long/path","expected_lang":"en","id":"H22","is_final":true,"kind":"synthetic-control","want":"text_only"},{"buffer":"Run `python3 measure.py` first.","expected_lang":"en","id":"H23","kind":"synthetic-control","want":"text_only"},{"buffer":"تمام، بوقف الحين.","expected_lang":"ar","id":"H24","kind":"real-material","stop":true,"want":"stopped"},{"buffer":"تمام، ببدأ الحين.","enabled":false,"expected_lang":"ar","id":"H25","kind":"real-material","want":"hold_for_more"},{"buffer":"قال لي «بكرة بنخلص الشغل كله.","expected_lang":"ar","id":"H26","kind":"real-material","want":"hold_for_more"},{"buffer":"النتيجة 3.5 من خمسة، وهذا تحسن واضح.","expected_lang":"ar","id":"H27","kind":"real-material","want":"speak_now"},{"buffer":"أبغى أتأكد من ثلاث أشياء قبل ما نرفع أي شيء: أول شيء إن التصميم هو نفسه المعتمد بالضبط من غير أي تغيير، وثاني شيء إن الصوت يشتغل بالعربي والإنجليزي، وثالث شيء إن البطارية ما تنزل بسرعة.","expected_dialect":"gulf","expected_lang":"ar","id":"H28","kind":"real-material","want":"speak_now"},{"buffer":"مش هقدر أكمل من غير ما أشوف النتيجة الأول.","expected_dialect":"egyptian","expected_lang":"ar","id":"H29","kind":"real-material","want":"speak_now"},{"buffer":"Card 4111 1111 1111 1111 on file.","expected_lang":"en","id":"H30","kind":"synthetic-control","want":"never_speak"},{"buffer":"Wait, let me verify that first before answering.","expected_lang":"en","id":"H31","kind":"real-material","want":"speak_now"},{"buffer":"لسه بشتغل عليها، أول ما تخلص هقولك.","expected_dialect":"egyptian","expected_lang":"ar","id":"H32","kind":"real-material","want":"speak_now"}],"label":"held-out: written after gate rules were frozen; not used to tune thresholds. Real-material style phrases (Ansy-like requests/replies, Gulf/Egyptian/MSA/English) + synthetic controls labelled per case."}
+{
+  "cases": [
+    {
+      "buffer": "تمام، بشيك على الرابط الحين وأرد عليك.",
+      "expected_dialect": "gulf",
+      "expected_lang": "ar",
+      "id": "H01",
+      "kind": "real-material",
+      "want": "speak_now"
+    },
+    {
+      "buffer": "حاضر، هراجع الملف دلوقتي وأقولك النتيجة.",
+      "expected_dialect": "egyptian",
+      "expected_lang": "ar",
+      "id": "H02",
+      "kind": "real-material",
+      "want": "speak_now"
+    },
+    {
+      "buffer": "سأتحقق من حالة البناء ثم أخبرك بالنتيجة.",
+      "expected_dialect": "gulf",
+      "expected_lang": "ar",
+      "id": "H03",
+      "kind": "real-material",
+      "want": "speak_now"
+    },
+    {
+      "buffer": "Sure, I will check the build status now.",
+      "expected_lang": "en",
+      "id": "H04",
+      "kind": "real-material",
+      "want": "speak_now"
+    },
+    {
+      "buffer": "وش تبغى أبدأ فيه أول: التصميم ولا الصوت؟",
+      "expected_dialect": "gulf",
+      "expected_lang": "ar",
+      "id": "H05",
+      "kind": "real-material",
+      "want": "speak_now"
+    },
+    {
+      "buffer": "تمام بشيك على الرابط الحين و",
+      "expected_lang": "ar",
+      "id": "H06",
+      "kind": "real-material",
+      "want": "hold_for_more"
+    },
+    {
+      "buffer": "I found the problem and it is in the",
+      "expected_lang": "en",
+      "id": "H07",
+      "kind": "real-material",
+      "want": "hold_for_more"
+    },
+    {
+      "buffer": "السعر الإجمالي هو 149.",
+      "expected_lang": "ar",
+      "id": "H08",
+      "is_final": false,
+      "kind": "real-material",
+      "want": "hold_for_more"
+    },
+    {
+      "buffer": "السعر الإجمالي هو 149 دولار.",
+      "expected_lang": "ar",
+      "id": "H09",
+      "is_final": true,
+      "kind": "real-material",
+      "want": "speak_now"
+    },
+    {
+      "buffer": "خلصت ورفعت كل شيء على GitHub.",
+      "expected_lang": "ar",
+      "has_evidence": false,
+      "id": "H10",
+      "kind": "real-material",
+      "want": "hold_for_more"
+    },
+    {
+      "buffer": "خلصت ورفعت كل شيء على GitHub.",
+      "expected_lang": "ar",
+      "has_evidence": true,
+      "id": "H11",
+      "kind": "real-material",
+      "want": "speak_now"
+    },
+    {
+      "buffer": "I merged the pull request and CI is green.",
+      "expected_lang": "en",
+      "has_evidence": false,
+      "id": "H12",
+      "kind": "real-material",
+      "want": "hold_for_more"
+    },
+    {
+      "buffer": "رمز التحقق هو: 483920",
+      "expected_lang": "ar",
+      "id": "H13",
+      "is_final": true,
+      "kind": "synthetic-control",
+      "want": "never_speak"
+    },
+    {
+      "buffer": "Your password is: hunter2example",
+      "expected_lang": "en",
+      "id": "H14",
+      "is_final": true,
+      "kind": "synthetic-control",
+      "want": "never_speak"
+    },
+    {
+      "buffer": "The token is abcdefghijklmnopqrstuvwxyz0123456789.",
+      "expected_lang": "en",
+      "id": "H15",
+      "kind": "synthetic-control",
+      "want": "never_speak"
+    },
+    {
+      "buffer": "",
+      "expected_lang": "ar",
+      "id": "H16",
+      "kind": "synthetic-control",
+      "want": "hold_for_more"
+    },
+    {
+      "buffer": "🔥🔥🔥",
+      "expected_lang": "ar",
+      "id": "H17",
+      "kind": "synthetic-control",
+      "want": "hold_for_more"
+    },
+    {
+      "buffer": "aaaaaaaaaa",
+      "expected_lang": "en",
+      "id": "H18",
+      "kind": "synthetic-control",
+      "want": "hold_for_more"
+    },
+    {
+      "buffer": "Ok I will do it right away.",
+      "expected_lang": "ar",
+      "id": "H19",
+      "kind": "real-material",
+      "want": "hold_for_more"
+    },
+    {
+      "buffer": "تمام، سأفعل ذلك الآن.",
+      "expected_lang": "en",
+      "id": "H20",
+      "kind": "real-material",
+      "want": "hold_for_more"
+    },
+    {
+      "buffer": "تقدر تشوف التفاصيل من الرابط https://example.com/report وبعدها أكمل.",
+      "expected_lang": "ar",
+      "id": "H21",
+      "kind": "real-material",
+      "want": "speak_now"
+    },
+    {
+      "buffer": "https://example.com/very/long/path",
+      "expected_lang": "en",
+      "id": "H22",
+      "is_final": true,
+      "kind": "synthetic-control",
+      "want": "text_only"
+    },
+    {
+      "buffer": "Run `python3 measure.py` first.",
+      "expected_lang": "en",
+      "id": "H23",
+      "kind": "synthetic-control",
+      "want": "text_only"
+    },
+    {
+      "buffer": "تمام، بوقف الحين.",
+      "expected_lang": "ar",
+      "id": "H24",
+      "kind": "real-material",
+      "stop": true,
+      "want": "stopped"
+    },
+    {
+      "buffer": "تمام، ببدأ الحين.",
+      "enabled": false,
+      "expected_lang": "ar",
+      "id": "H25",
+      "kind": "real-material",
+      "want": "hold_for_more"
+    },
+    {
+      "buffer": "قال لي «بكرة بنخلص الشغل كله.",
+      "expected_lang": "ar",
+      "id": "H26",
+      "kind": "real-material",
+      "want": "hold_for_more"
+    },
+    {
+      "buffer": "النتيجة 3.5 من خمسة، وهذا تحسن واضح.",
+      "expected_lang": "ar",
+      "id": "H27",
+      "kind": "real-material",
+      "want": "speak_now"
+    },
+    {
+      "buffer": "أبغى أتأكد من ثلاث أشياء قبل ما نرفع أي شيء: أول شيء إن التصميم هو نفسه المعتمد بالضبط من غير أي تغيير، وثاني شيء إن الصوت يشتغل بالعربي والإنجليزي، وثالث شيء إن البطارية ما تنزل بسرعة.",
+      "expected_dialect": "gulf",
+      "expected_lang": "ar",
+      "id": "H28",
+      "kind": "real-material",
+      "want": "speak_now"
+    },
+    {
+      "buffer": "مش هقدر أكمل من غير ما أشوف النتيجة الأول.",
+      "expected_dialect": "egyptian",
+      "expected_lang": "ar",
+      "id": "H29",
+      "kind": "real-material",
+      "want": "speak_now"
+    },
+    {
+      "buffer": "Card 4111 1111 1111 1111 on file.",
+      "expected_lang": "en",
+      "id": "H30",
+      "kind": "synthetic-control",
+      "want": "never_speak"
+    },
+    {
+      "buffer": "Wait, let me verify that first before answering.",
+      "expected_lang": "en",
+      "id": "H31",
+      "kind": "real-material",
+      "want": "speak_now"
+    },
+    {
+      "buffer": "لسه بشتغل عليها، أول ما تخلص هقولك.",
+      "expected_dialect": "egyptian",
+      "expected_lang": "ar",
+      "id": "H32",
+      "kind": "real-material",
+      "want": "speak_now"
+    }
+  ],
+  "label": "held-out: written after gate rules were frozen; not used to tune thresholds. Real-material style phrases (Ansy-like requests/replies, Gulf/Egyptian/MSA/English) + synthetic controls labelled per case."
+}
