@@ -26,6 +26,7 @@ import {
 import { ConsentSheet } from '../components/consent-sheet';
 import { MuteBack, MuteCamera, MuteMenu, MuteMic, MutePlus } from '../design/mute-icons';
 import { MascotPanel, mascotStateFrom } from '../components/mascot-panel';
+import { ModelLine } from '../components/model-line';
 import { useVoiceActivity } from '../lib/voice-activity';
 import { MenuPage } from '../design/menu-page';
 import { BrowserPanel } from '../design/browser-panel';
@@ -2641,6 +2642,8 @@ export function Chat({
               )}
             </section>
           )}
+          {/* The room's own line about the model, above the face: it says what is happening with
+              the key or the download, and carries the action in the same breath. */}
           <ModelLine />
           {/* The product's face, above the transcript. The state comes from the same signals the
               header reads, plus the two the components below announce; waiting is asked before

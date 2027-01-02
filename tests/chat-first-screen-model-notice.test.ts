@@ -170,9 +170,16 @@ async function render(configuration, models = {}, messages = [failedReply], opti
           buttons: lineEl.querySelectorAll('button').length,
           alerts: lineEl.querySelectorAll('[role="alert"]').length,
           // Where it is mounted, which is the thing that keeps the composer still: the line sits
-          // between the room's header and the conversation it scrolls, never inside the box.
+          // between the room's header and the conversation it scrolls, never inside the box. What
+          // sits between the two is not fixed - the mascot's face does - so the test asks for
+          // "outside the box and above it", not for "the immediate next sibling".
           anchored: Boolean(
-            lineEl.nextElementSibling?.classList.contains('conversation-scroll'),
+            lineEl &&
+              !lineEl.closest('.conversation-scroll') &&
+              lineEl.compareDocumentPosition(
+                document.querySelector('.conversation-scroll') || document.body,
+              ) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
           ),
           classes: lineEl.className,
         }
