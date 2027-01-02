@@ -206,6 +206,10 @@ const ROWS: Row[] = [
     exempt:
       'it builds a folder with the real writer and compares it to a page in this tree, so the input it takes is the tree. The writer’s red cases are in tests/task-workspace.test.ts.',
   },
+  {
+    script: 'scripts/check-old-design.mjs',
+    provenBy: 'tests/old-design-ratchet.test.ts',
+  },
 ];
 
 for (const row of ROWS) {
