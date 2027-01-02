@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  RENDER_SILENCE_MS,
   RENDER_TICK_MS,
   RENDER_TICK_TOLERANCE_MS,
   rearmAfterBlock,
@@ -47,6 +48,6 @@ test('a block inside the grace does not fail a window the blocked loop could not
   );
   // The deadline is not removed by re-arming: a window that still has not presented by the end of the
   // grace, measured from when the loop came back, fails on a tick that can judge it.
-  const late = rearmed.listeningAt + 30_000;
+  const late = rearmed.listeningAt + RENDER_SILENCE_MS;
   assert.equal(renderVerdict({ listened: true, ...rearmed, now: late }).verdict, 'fail');
 });
