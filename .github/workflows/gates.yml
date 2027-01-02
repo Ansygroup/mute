@@ -16,6 +16,12 @@ name: gates
 # The rule the filter expressed lives in `scripts/ci-code-scope.mjs`, which decides here whether
 # the evidence step runs. A docs-only change still passes without being asked for a Verification
 # line, exactly as the filter made it pass, and the `gates` check now reports either way.
+#
+# The body is read from the pull request, not from the event payload. The payload is frozen at the
+# push, so a re-run of this workflow would read the body it refused rather than the one that was
+# repaired afterwards - and on a Dependabot pull request there is no `edited` event to start a new
+# run, because `pr-evidence-write.yml` writes the body with the same token. Reading it from the
+# pull request is what lets one re-run see the lines the writer just added.
 
 on:
   pull_request:
@@ -23,6 +29,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 # A newer event on the same pull request supersedes the older one: the body it reads is the same
 # body either way, so the last event wins and the earlier run is pointless.
@@ -49,8 +56,14 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/ci-code-scope.mjs "$BASE"
+      - name: Read the body the pull request carries now
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh pr view "$PR" --json body -q .body > "$RUNNER_TEMP/pr-body.md"
       - name: Refuse a change whose claims have no evidence under them
         if: steps.scope.outputs.code == 'true'
         run: node --experimental-transform-types scripts/pr-evidence.ts
         env:
-          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_BODY_FILE: ${{ runner.temp }}/pr-body.md
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}

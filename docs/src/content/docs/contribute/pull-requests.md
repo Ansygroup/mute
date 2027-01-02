@@ -104,6 +104,12 @@ GitHub doesn't trigger workflows from a merge made with `GITHUB_TOKEN`, so the w
 
 </details>
 
+### The evidence lines on a dependency pull request
+
+Dependabot rebuilds a pull request's body from its template every time it rebases the branch, so a `Verification:` or `Adversarial:` line written there by hand is gone at the next rebase. The pull request's own runs write them instead. [`pr-evidence-write.yml`](https://github.com/Ansygroup/mute/blob/main/.github/workflows/pr-evidence-write.yml) waits for the required checks on the head, writes both lines from what they printed, and replaces its own block each time the head moves, so the body carries the head it names and not an older one.
+
+The `gates` check reads the body from the pull request rather than from the event that started it, so re-running the check after a repair reads the repair. A line that names an older head is refused: a stale sha in the body is worse than no line at all.
+
 :::caution[Not every pin is covered]
 Dependabot doesn't update Python packages installed inline in Dockerfiles, tools downloaded by pinned workflow commands, or the desktop runtime's custom build lock. Update those by hand. It also skips `@composio/client`, which must match the exact version `@composio/core` depends on: change both together.
 :::

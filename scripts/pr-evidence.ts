@@ -3,7 +3,11 @@
 // A gate is only real when it refuses a case that skipped it, so this runs in CI on every
 // Pull request and fails with the two lines the body is missing.
 // Usage: PR_BODY="..." node --experimental-transform-types scripts/pr-evidence.ts
+//        PR_BODY_FILE=/tmp/pr-body.md HEAD_SHA=... node --experimental-transform-types scripts/pr-evidence.ts
 // Exits 0 when the body carries both lines, 1 when one is missing, and 2 when the body is empty.
+
+import { readFileSync } from 'node:fs';
+import { BEGIN, END } from './pr-evidence-body.mjs';
 
 export interface Requirement {
   key: string;
@@ -87,6 +91,18 @@ function inlineValue(line: string, key: string): string | null {
   return match ? match[1].trim() : null;
 }
 
+// The sha the written block names, or null when the body carries no block. The block belongs to
+// `pr-evidence-write.yml`, and the sha in it is a claim about the head it was written for: a
+// rebase moves the head and leaves the claim behind, so the claim has to be refused rather than
+// believed. A body written by hand is not held to this, because it names no block.
+function namedSha(body: string): string | null {
+  const start = body.indexOf(BEGIN);
+  if (start === -1) return null;
+  const end = body.indexOf(END, start + BEGIN.length);
+  const block = end === -1 ? body.slice(start) : body.slice(start, end);
+  return /(?<![0-9a-f])[0-9a-f]{7,40}(?![0-9a-f])/.exec(block)?.[0] ?? null;
+}
+
 // A line that starts a block of its own: a markdown heading, or another requirement. A block below
 // belongs to the heading directly above it, and to no earlier one.
 function isHeading(line: string): boolean {
@@ -137,7 +153,7 @@ function read(body: string, key: string): { found: boolean; value: string } {
   return { found: false, value: '' };
 }
 
-export function missingEvidence(text: string): string[] {
+export function missingEvidence(text: string, headSha = process.env.HEAD_SHA ?? ''): string[] {
   const missing: string[] = [];
   for (const { key, rule } of requirements) {
     const { found, value } = read(text, key);
@@ -147,11 +163,28 @@ export function missingEvidence(text: string): string[] {
       missing.push(`${key}: a claim without a command or an output line in backticks`);
     else if (value.length < 15) missing.push(`${key}: too short to show anything`);
   }
+  const named = namedSha(text);
+  if (named && headSha && !headSha.startsWith(named))
+    missing.push(
+      `Verification: names ${named} and the head is ${headSha.slice(0, 9)}, so the line is a claim about a commit that is no longer the one being merged`,
+    );
   return missing;
 }
 
+function bodyFrom(): string {
+  const inline = process.env.PR_BODY;
+  if (inline !== undefined) return inline;
+  const file = process.env.PR_BODY_FILE;
+  if (!file) return '';
+  try {
+    return readFileSync(file, 'utf8');
+  } catch {
+    return '';
+  }
+}
+
 function main(): number {
-  const body = process.env.PR_BODY ?? '';
+  const body = bodyFrom();
   if (!body.trim()) {
     console.error('pr-evidence: the pull request has no description, so it carries no evidence.');
     return 2;
