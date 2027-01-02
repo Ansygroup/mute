@@ -526,7 +526,9 @@ export async function openBrowser({
     cdp
       .send('Target.getTargets', {})
       .then(({ targetInfos = [] }) =>
-        targetInfos.filter((target) => target.type === 'page').map((target) => `${target.targetId} ${target.url}`),
+        targetInfos
+          .filter((target) => target.type === 'page')
+          .map((target) => `${target.targetId} ${target.url}`),
       )
       .catch(() => []);
   const withTargets = (error, attachedTo, seen) =>
@@ -562,8 +564,7 @@ export async function openBrowser({
        * by the page, so it still answers when the page does not, which is the whole point.
        */
       const targets = /timed out/.test(said) ? await pageAddressesNow() : null;
-      if (!attachTo || !replaced)
-        throw targets ? withTargets(error, targetId, targets) : error;
+      if (!attachTo || !replaced) throw targets ? withTargets(error, targetId, targets) : error;
       /*
        * One re-attach, one retry, and no loop: the retry is not wrapped in this recovery, so a second
        * failure ends the call. The 250 ms is a guess rather than a measurement - a short pause so the
