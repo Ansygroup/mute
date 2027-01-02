@@ -765,6 +765,21 @@ try {
        ring: a ring is a picture of the preparation and the state is the preparation. Either the
        local input leaves `not_downloaded`, or it starts reporting progress - both mean the press
        reached the engine. A press that changes neither is the press that used to do nothing. */
+    const modelLine = () =>
+      browser
+        .evaluate(
+          `(() => {
+            const text = document.body.innerText || '';
+            const line = (text.match(/[^\n]*(getting ready|downloading a model|download)[^\n]*/i) || [])[0] || '';
+            const bytes = (line.match(/([0-9.]+)\s*(GB|MB|KB)/i) || [])[0] || '';
+            return { line: line.slice(0, 200), bytes };
+          })()`,
+        )
+        .catch(() => ({ line: '', bytes: '' }));
+    /* The reader is declared before the first call to it. It used to be declared after, and the
+       walk died on `Cannot access 'modelLine' before initialization` - run 53247649132, OUTCOME:
+       unclassified (exit 24) - so the press this whole phase exists for was never made. A check
+       that cannot reach its own observable has to fail at that line, not at a line above it. */
     const before = await modelLine();
     await browser.evaluate(`(() => {
       const node = document.querySelector(${JSON.stringify(ptt)});
@@ -788,17 +803,6 @@ try {
      * fails is a page with no preparation line at all and no movement, because then the press
      * reached nothing.
      */
-    const modelLine = () =>
-      browser
-        .evaluate(
-          `(() => {
-            const text = document.body.innerText || '';
-            const line = (text.match(/[^\n]*(getting ready|downloading a model|download)[^\n]*/i) || [])[0] || '';
-            const bytes = (line.match(/([0-9.]+)\s*(GB|MB|KB)/i) || [])[0] || '';
-            return { line: line.slice(0, 200), bytes };
-          })()`,
-        )
-        .catch(() => ({ line: '', bytes: '' }));
     const after = await waitFor('the record press to reach the preparation', 25_000, async () => {
       const now = await modelLine();
       const moved = now.bytes !== before?.bytes || now.line !== before?.line;
