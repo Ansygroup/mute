@@ -81,10 +81,26 @@ const modules = (directory) => {
       2,
     );
   }
-  const found = names.filter((name) => name.endsWith('.mjs'));
+  /*
+   * Every file the packager copies, not every file with one extension. The build copies `main` and
+   * `preload` wholesale (`build-app.mjs:134`, `build-windows.mjs:66`), so the set to compare is the
+   * set on disk - and keying it on `.mjs` made the check refuse a directory that is entirely
+   * correct: `desktop/preload` holds `engine.cjs` and `index.cjs` and no `.mjs` at all, so every
+   * packaged Windows build exited 2 with "carries no .mjs file" and the tag build and the voice
+   * evidence both failed on a check that was looking for the wrong thing. The guard is still the
+   * guard - a directory with nothing in it is still a refusal - it is keyed on the files that are
+   * actually copied now.
+   */
+  const found = names.filter((name) => {
+    try {
+      return statSync(join(root, directory, name)).isFile();
+    } catch {
+      return false;
+    }
+  });
   if (!found.length)
     refuse(
-      `${directory} carries no .mjs file, so there is nothing there to compare and this check would pass on nothing`,
+      `${directory} carries no files at all, so there is nothing there to compare and this check would pass on nothing`,
       2,
     );
   return found.map((name) => `${directory}/${name}`);

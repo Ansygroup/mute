@@ -127,7 +127,28 @@ test('a checkout with an empty desktop/preload refuses rather than comparing the
     () => check(root, application),
     (error: { code: number; stderr: string }) => {
       assert.equal(error.code, 2);
-      assert.match(error.stderr, /desktop\/preload carries no \.mjs file/);
+      assert.match(error.stderr, /desktop\/preload carries no files at all/);
+      return true;
+    },
+  );
+});
+
+test('a preload directory of .cjs files is compared, not refused', async () => {
+  /*
+   * The real tree: desktop/preload holds engine.cjs and index.cjs and no .mjs at all, and the check
+   * used to refuse it - so every packaged Windows build failed on a directory that was correct. The
+   * set to compare is every file the packager copies, and this is the fixture that says so.
+   */
+  const { root, application } = tree();
+  rmSync(join(root, 'desktop/preload/preload.mjs'), { force: true });
+  writeFileSync(join(root, 'desktop/preload/engine.cjs'), 'module.exports = {};\n');
+  await assert.rejects(
+    () => check(root, application),
+    (error: { code: number; stderr: string }) => {
+      // Compared, not refused: the .cjs file is looked for in the package and named as missing,
+      // which is exit 1. A refusal would be exit 2 and would say the directory carries no files.
+      assert.equal(error.code, 1);
+      assert.match(error.stderr, /resources\/app\/preload\/engine\.cjs is missing/);
       return true;
     },
   );
