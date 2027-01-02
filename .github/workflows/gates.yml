@@ -54,7 +54,13 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/ci-code-scope.mjs "$BASE"
       - name: Refuse a change whose claims have no evidence under them
-        if: steps.scope.outputs.code == 'true'
+        # Not on a merge group: there is no `github.event.pull_request` there, so the body this step
+        # reads would be empty, `pr-evidence.ts` returns 2 for an empty body by design, and every
+        # queue entry would go red for a reason nobody would connect to the queue. The evidence was
+        # checked when the pull request opened and on every synchronise - which is what put it in
+        # the queue - and asking a merge commit about a body it does not have is a question the
+        # event cannot answer.
+        if: github.event_name == 'pull_request' && steps.scope.outputs.code == 'true'
         run: node --experimental-transform-types scripts/pr-evidence.ts
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
