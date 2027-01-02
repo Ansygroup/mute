@@ -50,7 +50,11 @@ def fetch(url: str) -> tuple[bytes, str]:
     if scheme not in ("http", "https"):
         raise ValueError(f"refusing to fetch {url!r}: only http and https URLs are allowed")
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
-    with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+    # B310 is a call-site rule: it flags urllib.request.urlopen wherever it appears and
+    # cannot see the guard above, so it re-reports on every analysis. The suppression stays
+    # on this line rather than becoming a rule exclusion, which would hide every future
+    # real use of urlopen in this repo.
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:  # nosec B310 -- scheme checked ("http", "https") above, no branch
         return resp.read(), resp.headers.get("Content-Type", "")
 
 
