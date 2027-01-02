@@ -9,7 +9,18 @@ import { pipeline } from 'node:stream/promises';
 import { SpeechProviderError, type LocalSpeechControls } from '../../ports/speech.ts';
 
 const revision = 'bb53ee204431c90d314c1cc08d28d23e5b7927cc';
-const origin = `https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/${revision}`;
+const publishedOrigin = `https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/${revision}`;
+/*
+ * Where the pinned files come from. The default is the published URL, so an unset environment is
+ * byte-identical in behaviour and no shipped install changes what it fetches.
+ *
+ * The first-run check points this at a local server so it can stage a download that stops mid-file.
+ * A firewall rule does not terminate a connection that is already up: run 53343604826 put the rule
+ * on at 19% and the engine finished the download through it (`prepare input status=200 ms=3475
+ * localInput=ready`), so the bar correctly returned to `Hold to talk` and the phase reported a bar
+ * that had behaved. A stall has to be staged where the bytes stop, and that is here.
+ */
+const origin = process.env.MUTE_MODEL_ORIGIN?.trim() || publishedOrigin;
 const files = [
   [
     'base-encoder.int8.onnx',
