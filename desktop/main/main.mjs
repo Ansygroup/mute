@@ -1520,8 +1520,20 @@ function protectWindow(window, origin) {
   window.webContents.on('will-attach-webview', (event) => event.preventDefault());
 }
 
-/* When the setup page last asked the main process for a file. Evidence that the page is alive. */
-let lastSetupServedAt;
+/*
+ * When each window last asked the main process for anything. Evidence that the page is alive, and
+ * per window because the two windows ask different things: the setup page fetches its document and
+ * calls `mute:status`, and the chat window loads the engine's own origin and polls `mute:status`.
+ * One app-wide clock meant the chat window's evidence never moved - run 53258707546 was called
+ * "stopped being served" 135 seconds after it opened because the last setup request was 169 seconds
+ * before, and the page had been asking its own questions the whole time.
+ */
+const lastServedAt = new WeakMap();
+
+function noteServed(event) {
+  const sender = event?.sender;
+  if (sender) lastServedAt.set(sender, Date.now());
+}
 
 function waitForRenderer(window, present, failed) {
   // The deadline follows the app's own startup record rather than the clock on the wall: see
@@ -1554,9 +1566,9 @@ function waitForRenderer(window, present, failed) {
       listeningAt,
       openedAt,
       now,
-      // The last time the page asked the app for anything. Undefined means it never has, which is a
-      // different fault from one that stopped being served, and the failure sentence says which.
-      servedAt: lastSetupServedAt,
+      // The last time this window asked the app for anything. Undefined means it never has, which is
+      // a different fault from one that stopped being served, and the failure sentence says which.
+      servedAt: lastServedAt.get(window.webContents),
     });
     if (verdict.verdict !== 'fail') return;
     clearInterval(timer);
@@ -4364,7 +4376,9 @@ else {
        * wrong, and the answer a page gets does not depend on which of the two addresses it used.
        */
       const serveSetup = async (request) => {
-        lastSetupServedAt = Date.now();
+        // A request for the setup document is the setup page asking, so it counts for that window.
+        if (setupWindow && !setupWindow.isDestroyed())
+          lastServedAt.set(setupWindow.webContents, Date.now());
         const file = setupResource(request.url);
         if (!file || !['GET', 'HEAD'].includes(request.method) || !setupServer)
           return new Response('Not found', { status: 404 });
@@ -4668,7 +4682,7 @@ else {
          * up there. What it still shows up in is exactly this - the page's question, queued behind
          * the same block.
          */
-        if (isSetup(event)) lastSetupServedAt = Date.now();
+        noteServed(event);
         const window = isSetup(event)
           ? setupWindow
           : isEngine(event)
@@ -4683,7 +4697,7 @@ else {
         if (!isSetup(event) && !isEngine(event)) throw new Error('This action is unavailable.');
         // The page polls this, so it is the clock the deadline reads: a thread that cannot answer it
         // is a thread that is not running, whatever the document's own server is doing.
-        if (isSetup(event)) lastSetupServedAt = Date.now();
+        noteServed(event);
         return status;
       });
       ipcMain.handle('mute:updates:status', (event) => {
