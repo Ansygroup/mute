@@ -96,3 +96,25 @@ test('a child that answers nothing and never exits still settles when it errors'
   const { fork } = fakeFork((child) => child.emit('error', new Error('spawn failed')));
   await assert.rejects(runPrepareImage({ fork, job }), /spawn failed/);
 });
+
+test('a child that dies says what it printed, not only its exit code', async () => {
+  const { fork } = fakeFork((child) => {
+    child.said = () => "Cannot find module '/x/engine/desktop/runtime/prepare-image-core.mjs'";
+    child.emit('exit', 1);
+  });
+  await assert.rejects(
+    runPrepareImage({ fork, job, attempts: 1 }),
+    /Cannot find module '\/x\/engine\/desktop\/runtime\/prepare-image-core\.mjs'/,
+  );
+});
+
+test('a child that died silently still names the step it died in', async () => {
+  const { fork } = fakeFork((child) => {
+    child.said = () => '';
+    child.emit('exit', 1);
+  });
+  await assert.rejects(
+    runPrepareImage({ fork, job, attempts: 1 }),
+    /stopped without answering \(exit 1\)/,
+  );
+});
