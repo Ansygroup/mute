@@ -15,6 +15,7 @@ import {
   voicePrepareShowsRefusal,
   voicePrepareStalledLine,
   voicePrepareStalledMs,
+  voicePrepareStoppedLine,
   voicePreparingLine,
   voicePreparingUnreportedLine,
   voiceSends,
@@ -336,4 +337,35 @@ test('the bar asks again a few times, on growing delays, and then stops', () => 
     'a failing prepare is retried, and a permanently failing one stops being retried',
   );
   assert.equal(voicePrepareRetryDelay(-1), 2000, 'a nonsense attempt still waits before asking');
+});
+
+test('a download that had a percentage and stopped says so, with the number', () => {
+  // Run 53323156686, 2027-01-02: the bar held `Getting the voice ready (18%)`, the network was
+  // cut, and twelve seconds later it drew `Hold to talk` - the resting line, which says nothing
+  // happened. This is the line it should have drawn instead.
+  assert.deepEqual(voiceHint({ ...idle, stopped: { progress: 18 } }), {
+    text: voicePrepareStoppedLine(18),
+    tone: 'error',
+  });
+  assert.match(voicePrepareStoppedLine(18), /stopped/);
+  assert.match(voicePrepareStoppedLine(18), /18%/);
+});
+
+test('a stopped download with no number names no number, and says it stopped', () => {
+  const line = voicePrepareStoppedLine();
+  assert.match(line, /stopped/);
+  assert.doesNotMatch(line, /undefined|NaN/);
+  assert.deepEqual(voiceHint({ ...idle, stopped: {} }), { text: line, tone: 'error' });
+});
+
+test('a stopped download does not invite a hold, and a running one outranks it', () => {
+  assert.equal(voiceHold({ ...idle, stopped: { progress: 18 } }), 'none');
+  // A retry that is downloading again is a wait, not a stop: the fresher fact wins.
+  assert.deepEqual(
+    voiceHint({ ...idle, preparing: { progress: 40, stalledMs: 0 }, stopped: { progress: 18 } }),
+    {
+      text: voicePreparingLine(40),
+      tone: 'hint',
+    },
+  );
 });
