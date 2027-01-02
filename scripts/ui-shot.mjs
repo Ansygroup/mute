@@ -6,6 +6,10 @@
  * Every selector it needs goes through `mustFind`, because this script once read a class that had
  * been deleted with its component and screenshotted nothing for as long as that lasted.
  *
+ * It picks its own debugging port and attaches over either loopback family: a fixed 9222 collides
+ * with whatever else is running, and on some boxes Chrome binds the port on [::1] only, so probing
+ * 127.0.0.1 alone waits on a browser that is running fine.
+ *
  * Usage: node scripts/ui-shot.mjs --url http://127.0.0.1:4310/ --out /tmp/shots
  */
 import { spawn } from 'node:child_process';
@@ -18,7 +22,9 @@ for (let index = 2; index < process.argv.length; index += 2)
 
 const url = args.get('url') ?? 'http://127.0.0.1:4310/';
 const out = args.get('out') ?? 'shots';
-const port = Number(args.get('port') ?? 9222);
+/* 0 means the OS picks a free port, and that is the default: a fixed port can already be held by
+ * another browser, and then the script attaches to a browser it did not open. */
+const wantedPort = args.has('port') ? Number(args.get('port')) : 0;
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -33,12 +39,13 @@ async function waitFor(check, label, timeoutMs = 120_000) {
 }
 
 function chrome(extra) {
+  const profile = `/tmp/chrome-${Math.random().toString(36).slice(2)}`;
   const child = spawn(
     process.env.CHROME_BIN ?? 'google-chrome',
     [
       '--headless=new',
-      `--remote-debugging-port=${port}`,
-      `--user-data-dir=/tmp/chrome-${Math.random().toString(36).slice(2)}`,
+      `--remote-debugging-port=${wantedPort}`,
+      `--user-data-dir=${profile}`,
       '--no-sandbox',
       '--disable-gpu',
       '--no-first-run',
@@ -51,22 +58,61 @@ function chrome(extra) {
       ...extra,
       'about:blank',
     ],
-    { stdio: 'ignore' },
+    // stderr is kept: when Chrome dies before it opens a port, its own words say why.
+    { stdio: ['ignore', 'ignore', 'pipe'] },
   );
-  return child;
+  let stderr = '';
+  child.stderr.setEncoding('utf8');
+  child.stderr.on('data', (chunk) => {
+    stderr = (stderr + chunk).slice(-4000);
+  });
+  return { child, profile, said: () => stderr.trim() };
 }
 
-async function target() {
-  const list = await waitFor(async () => {
-    try {
-      const response = await fetch(`http://127.0.0.1:${port}/json/list`);
-      const pages = await response.json();
-      return pages.find((page) => page.type === 'page');
-    } catch {
-      return undefined;
+const LOOPBACK = ['127.0.0.1', '[::1]'];
+
+/* A browser that died is not a browser that is slow: say so now instead of waiting two minutes. */
+function died(handle) {
+  if (handle.child.exitCode === null && handle.child.signalCode === null) return;
+  throw new Error(
+    `Chrome exited before the script could attach. It said: ${handle.said() || '(nothing)'}`,
+  );
+}
+
+/* Chrome writes the port it chose into DevToolsActivePort in its own profile; that file is the
+ * only reliable way to learn the port back when the OS picks it. */
+async function chosenPort(handle) {
+  if (wantedPort) return wantedPort;
+  const file = join(handle.profile, 'DevToolsActivePort');
+  return waitFor(async () => {
+    died(handle);
+    const text = await readFile(file, 'utf8').catch(() => '');
+    const port = Number((text.split('\n')[0] ?? '').trim());
+    return Number.isInteger(port) && port > 0 ? port : undefined;
+  }, 'Chrome to write the port it chose');
+}
+
+async function target(handle) {
+  const port = await chosenPort(handle);
+  /* Both loopback families: a headless Chrome can bind the debugging port on [::1] only, and then
+   * a probe of 127.0.0.1 alone waits on a browser that is running fine. */
+  const found = await waitFor(async () => {
+    died(handle);
+    for (const host of LOOPBACK) {
+      try {
+        const response = await fetch(`http://${host}:${port}/json/list`);
+        const pages = await response.json();
+        const page = pages.find((candidate) => candidate.type === 'page');
+        if (page?.webSocketDebuggerUrl) return { page, host, port };
+      } catch {
+        // Not open on this family yet, or not open at all yet.
+      }
     }
+    return undefined;
   }, 'the browser to open its debugging port');
-  return list.webSocketDebuggerUrl;
+  // The socket it reports names the host the browser prefers; dial the one that answered.
+  const path = new URL(found.page.webSocketDebuggerUrl).pathname;
+  return `ws://${found.host}:${found.port}${path}`;
 }
 
 function session(socket) {
@@ -89,17 +135,22 @@ function session(socket) {
 }
 
 async function open(extra) {
-  const browser = chrome(extra);
-  const ws = await target();
-  const socket = new WebSocket(ws);
-  await new Promise((done, fail) => {
-    socket.addEventListener('open', done, { once: true });
-    socket.addEventListener('error', fail, { once: true });
-  });
-  const send = session(socket);
-  await send('Page.enable');
-  await send('Runtime.enable');
-  return { browser, socket, send };
+  const handle = chrome(extra);
+  try {
+    const ws = await target(handle);
+    const socket = new WebSocket(ws);
+    await new Promise((done, fail) => {
+      socket.addEventListener('open', done, { once: true });
+      socket.addEventListener('error', fail, { once: true });
+    });
+    const send = session(socket);
+    await send('Page.enable');
+    await send('Runtime.enable');
+    return { browser: handle.child, socket, send };
+  } catch (error) {
+    handle.child.kill('SIGKILL');
+    throw error;
+  }
 }
 
 async function evaluate(send, expression) {
