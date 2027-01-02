@@ -617,6 +617,16 @@ export async function openBrowser({
       const shell = document.querySelector('.ob-screen');
       const text = (document.body?.innerText ?? '').replace(/\\s+/g, ' ');
       const busy = shell?.getAttribute('aria-busy') === 'true';
+      /*
+       * The window's own splash, which is not the onboarding's. Measured on walk 53234362802 at
+       * 02:35:47: after the last onboarding step the window showed a full-window "Getting ready…"
+       * with the loading mark and the line about the workspace staying on this computer, and the
+       * walk sat in it for 33 seconds counting against the unnamed budget - the budget that exists
+       * to catch a walk that is lost, spent on an app that was working. The shell's splash carries
+       * no class of its own in this build, so it is read by its words, and it is a preparation
+       * screen like the other two: it takes the preparation budget, and it says so in the note.
+       */
+      const splash = /Getting ready\u2026|Getting ready\.\.\./.test(text);
       const preparing = /Preparing your workspace and browser|will prepare in the background|Starting Mute/i.test(text);
       /*
        * The web app's own waiting screen, and the one 31 December sat on. After the last onboarding
@@ -631,8 +641,10 @@ export async function openBrowser({
        */
       const ready = document.querySelector('.setup-progress-status[role="status"]');
       return {
-        preparing: Boolean(busy || preparing || ready),
-        marker: busy
+        preparing: Boolean(busy || preparing || ready || splash),
+        marker: splash
+          ? 'the window is getting ready'
+          : busy
           ? 'setup shell busy'
           : preparing
             ? 'preparation copy'

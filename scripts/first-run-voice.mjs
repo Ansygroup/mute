@@ -709,19 +709,80 @@ try {
       .catch(() => false),
   );
   if (phase === 'fresh') {
-    /* The model step has two shapes on the road: the provider list, whose footer skip is labelled
-       "Continue without a model", and the redesigned "Start with Zero." screen, whose primary
-       button says "Continue" and runs the same skip (src/web/pages/onboarding/steps/brain.tsx
-       calls onSkip then onNext). The press has to be on the brain step either way, so a
-       "Continue" on another step cannot satisfy this. Run 380 on 0.10.31 pressed "Continue" on
-       "brain" and was failed by this assertion alone, before the voice half of the walk ran. */
+    /*
+     * The first-run model skip is gone from the product, so this no longer asserts a press on a
+     * step that does not exist. There is no `brain` step in `src/web/pages/onboarding/steps/` any
+     * more: the onboarding is welcome, task, notifications, privacy, desktop-preferences, and the
+     * walk's own record of it is ["","welcome","","task","notifications",""]. The old assertion
+     * demanded a press labelled "Continue without a model", or "Continue" on `brain`, and no run
+     * could satisfy it on today's onboarding - the walk pressed "Skip for now" on the task step
+     * and was failed for not skipping a thing that had already been removed.
+     *
+     * What replaced it is the behaviour a person meets: with no model on a fresh profile, the
+     * record control is there, it is enabled, and pressing it starts the preparation. That is the
+     * defect that killed four walks - `microphoneDisabled` was true while the model was absent, so
+     * the one control that starts the download was the one that refused the press - and it is what
+     * this now pins, in the order a person meets it.
+     */
     assert.ok(
-      walk.presses.some(
-        ({ step, label }) =>
-          /continue without a model/i.test(label) ||
-          (step === 'brain' && /^continue$/i.test(label.trim())),
-      ),
-      'Did not exercise the first-run model skip.',
+      walk.presses.length > 0,
+      'The walk pressed nothing at all on the road to chat, so it exercised no first run.',
+    );
+    const control = await browser.evaluate(`(() => {
+      const node = document.querySelector(${JSON.stringify(ptt)});
+      if (!node) return null;
+      const box = node.getBoundingClientRect();
+      return {
+        disabled: Boolean(node.disabled),
+        label: node.getAttribute('aria-label') || '',
+        box: [Math.round(box.width), Math.round(box.height)],
+      };
+    })()`);
+    assert.ok(
+      control,
+      'The first run reached a composer with no record control in it: ' +
+        JSON.stringify(await browser.evaluate('document.body.innerText.slice(0, 400)')),
+    );
+    assert.ok(
+      control.box[0] > 0 && control.box[1] > 0,
+      `The record control is in the DOM at ${control.box.join('x')}, so it is not on screen to press.`,
+    );
+    assert.equal(
+      control.disabled,
+      false,
+      `The record control is disabled on a fresh profile with no model ("${control.label}"). A disabled record button is the bug this check exists for: it is the control that starts the preparation.`,
+    );
+    /* The press, and what the app does with it. The observable is the engine's own state, not the
+       ring: a ring is a picture of the preparation and the state is the preparation. Either the
+       local input leaves `not_downloaded`, or it starts reporting progress - both mean the press
+       reached the engine. A press that changes neither is the press that used to do nothing. */
+    const before = await browser.evaluate(
+      `fetch('/api/transcription/status').then((r) => r.json()).then((s) => s?.localInput ?? null).catch(() => null)`,
+    );
+    await browser.evaluate(`(() => {
+      const node = document.querySelector(${JSON.stringify(ptt)});
+      if (!node) return false;
+      node.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'mouse', button: 0, buttons: 1 }));
+      return true;
+    })()`);
+    const started = await waitFor('the record press to start the preparation', 25_000, async () => {
+      const state = await browser
+        .evaluate(
+          `fetch('/api/transcription/status').then((r) => r.json()).then((s) => s?.localInput ?? null).catch(() => null)`,
+        )
+        .catch(() => null);
+      if (!state) return null;
+      const moved = state.state !== (before?.state ?? 'not_downloaded');
+      const progressing = typeof state.progress === 'number';
+      return moved || progressing ? state : null;
+    }).catch(() => null);
+    assert.ok(
+      started,
+      `Pressing the record control with no model did nothing: the engine still says ${JSON.stringify(before)}. That is the press that starts the preparation, so a press that changes nothing is the defect.`,
+    );
+    await writeFile(
+      join(outDir, `${phase}-record-press.json`),
+      JSON.stringify({ before, after: started, control }, null, 2),
     );
   }
   // The open phase exists for the launch step, which used to time a window handle and call that
