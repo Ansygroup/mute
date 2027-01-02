@@ -6,6 +6,8 @@ export declare function removeProfile(
 ): number;
 
 export declare function openBrowser(options: {
+  /** Attach to a page already listening on this debugging port instead of launching one. */
+  attachTo?: number;
   outDir: string;
   redact: (text: string) => string;
   carries: (text: string) => boolean;

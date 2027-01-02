@@ -315,7 +315,7 @@ test('the exit code is the result on every path, and a flake is visible in the c
   );
   assert.match(
     walkSource,
-    /Number\.isInteger\(error\.firstRunExit\) && error\.firstRunExit > 0/,
+    /Number\.isInteger\(carriedExit\) && carriedExit > 0/,
     'a missing or zero code falls back to unclassified rather than to success',
   );
   const workflow = readFileSync(

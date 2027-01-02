@@ -318,7 +318,7 @@ async function quit() {
   });
   console.log(
     `Teardown: app pid=${app.pid} application=${application} profile=${profile} ` +
-      `MUTE_DESKTOP_USER_DATA=${testEnvironment.MUTE_DESKTOP_USER_DATA ?? 'unset'} ` +
+      `MUTE_DESKTOP_USER_DATA=${process.env.MUTE_DESKTOP_USER_DATA ?? 'unset'} ` +
       `| ${quitPid()} argv=${JSON.stringify(quitArgs)} same profile, same environment`,
   );
   /*
@@ -334,6 +334,7 @@ async function quit() {
   });
   const quietBudgetMs = 35_000;
   let quietMs = 0;
+  /** @type {string|null} */
   let lastRecord = null;
   while (!stopped && quietMs < quietBudgetMs) {
     await delay(1_000);
@@ -552,6 +553,7 @@ function reachMessage(walk) {
 }
 
 /* Set by the walk and printed after teardown, because the profile is flushed on the quit path. */
+/** @type {null | { status: string, exit: number, named: unknown }} */
 let outcome = null;
 
 try {
@@ -635,7 +637,12 @@ try {
    * were recorded on the result and dropped here, so a red read "it reached 'brain' and stopped" and
    * someone had to go looking for the walk's own log to find out which it was.
    */
-  if (reach.status !== 'passed') {
+  /* `failed`, not `!== 'passed'`. The writer below reports a flake, and this block threw before it
+     for every status that was not a clean pass - so the flake branch could never run and a walk that
+     passed on its second attempt was reported as a failure with a failure's exit code. The type
+     checker found it as an unreachable comparison; the reason it matters is that `withRetry` exists
+     so a flake is named as one. */
+  if (reach.status === 'failed') {
     const record = await readFile(startupRecord, 'utf8').catch(() => '');
     const outcome = classifySafely({ walk, record, message: reach.attempts.at(-1)?.message });
     await writeFile(
@@ -646,6 +653,7 @@ try {
         2,
       ),
     );
+    /** @type {Error & { firstRunExit?: number, outcome?: unknown }} */
     const error = new Error(
       `${outcome.sentence}\n` +
         `outcome=${outcome.stage} exit=${FIRST_RUN_EXIT[outcome.stage]} ` +
@@ -817,10 +825,6 @@ try {
     assert.ok(
       after,
       `Pressing the record control with no model showed no preparation: the page carried no model line before (${JSON.stringify(before)}) and none after, so the press reached nothing.`,
-    );
-    await writeFile(
-      join(outDir, `${phase}-record-press.json`),
-      JSON.stringify({ before, after: started, control }, null, 2),
     );
   }
   // The open phase exists for the launch step, which used to time a window handle and call that
@@ -1016,7 +1020,7 @@ try {
       ),
     );
     console.log(
-      `open: chat reached with no key; window ${(windowMs / 1000).toFixed(1)} s, chat ${(chatMs / 1000).toFixed(1)} s after launch.`,
+      `open: chat reached with no key; window ${(windowMs / 1000).toFixed(1)} s, chat ${((chatMs ?? 0) / 1000).toFixed(1)} s after launch.`,
     );
   } else {
     const editor = await browser.openComposer();
@@ -1200,11 +1204,21 @@ try {
    * connect, 24 something this check does not name. The sentence is printed last so it is the line
    * a reader sees, and it is written to the artifact beside the evidence.
    */
-  const code =
-    Number.isInteger(error.firstRunExit) && error.firstRunExit > 0
+  /* The walk's own throws carry these two; an error from anywhere else does not, which is what the
+     `unclassified` fallbacks are for. Read off the thrown value directly - no cast, because a cast
+     is a promise to the checker and this is the same fact read at the only place that knows it. */
+  const carriedExit =
+    'firstRunExit' in error && typeof error.firstRunExit === 'number'
       ? error.firstRunExit
+      : undefined;
+  const code =
+    typeof carriedExit === 'number' && Number.isInteger(carriedExit) && carriedExit > 0
+      ? carriedExit
       : FIRST_RUN_EXIT.unclassified;
-  const named = error.outcome ?? { stage: 'unclassified', sentence: error.message };
+  const named =
+    'outcome' in error && error.outcome
+      ? error.outcome
+      : { stage: 'unclassified', sentence: error.message };
   outcome = { status: 'failed', exit: code, named };
 } finally {
   browser?.close();
