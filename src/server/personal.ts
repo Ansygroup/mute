@@ -425,7 +425,8 @@ export function createPersonalService(dependencies: PersonalDependencies) {
           message: episode.messageId,
         })),
         totalMatches: found?.totalMatches ?? 0,
-        complete: found?.complete ?? true,
+        // No store, or a store that did not say, is not a complete record.
+        complete: found?.complete === true,
       };
     });
     app.get('/api/memory/export', async (_request, reply) => {
