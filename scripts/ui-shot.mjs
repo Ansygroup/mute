@@ -1,7 +1,10 @@
 /**
- * Drives the running app in headless Chrome and captures the push to talk button in its two
- * states. Chrome runs with a fake microphone and auto-accepted media permission, so the
- * recording state is real UI state with no hardware and no dialog.
+ * Drives the running app in headless Chrome and captures dictation in its states. Chrome runs with
+ * a fake microphone and auto-accepted media permission, so the recording state is real UI state
+ * with no hardware and no dialog.
+ *
+ * Every selector it needs goes through `mustFind`, because this script once read a class that had
+ * been deleted with its component and screenshotted nothing for as long as that lasted.
  *
  * Usage: node scripts/ui-shot.mjs --url http://127.0.0.1:4310/ --out /tmp/shots
  */
@@ -109,6 +112,23 @@ async function evaluate(send, expression) {
   return result.result.value;
 }
 
+/*
+ * A selector the script depends on. If it matches nothing the script stops rather than screenshots
+ * an empty page: the push-to-talk class this script used to read went away with its component, and
+ * for however long that lasted the shot was silently of nothing.
+ */
+async function mustFind(send, selector, what) {
+  const count = await evaluate(
+    send,
+    `document.querySelectorAll(${JSON.stringify(selector)}).length`,
+  );
+  if (!count)
+    throw new Error(
+      `ui-shot needs ${what} (${selector}) and the page has none. The selector is stale, so any shot taken now would be a shot of nothing.`,
+    );
+  return count;
+}
+
 async function shot(send, path) {
   const { data } = await send('Page.captureScreenshot', { format: 'png' });
   await writeFile(path, Buffer.from(data, 'base64'));
@@ -158,34 +178,38 @@ try {
   const baseline = (
     await evaluate(first.send, `document.querySelector('.composer')?.innerText ?? ''`)
   ).length;
+  await mustFind(first.send, '[aria-label="Hold to dictate"]', 'the dictate button');
   const pressed = await evaluate(
     first.send,
     `(() => {
-      const button = document.querySelector('[aria-label="Push to talk"]');
+      const button = document.querySelector('[aria-label="Hold to dictate"]');
       if (!button) return false;
       button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
       return true;
     })()`,
   );
-  if (!pressed) throw new Error('The push to talk button is not on the page.');
-  // The indicator is the state while the session is open, so the shot lands inside the window.
+  if (!pressed) throw new Error('The dictate button is not on the page.');
+  // The recording state is the button itself: it is the only thing that says a session is open.
   await sleep(1200);
+  await mustFind(first.send, '.record-button.is-recording', 'the recording state');
   const indicator = await evaluate(
     first.send,
-    `document.querySelector('.push-to-talk-live')?.textContent ?? ''`,
+    `document.querySelector('.record-button.is-recording')?.getAttribute('aria-label') ?? ''`,
   );
   await shot(first.send, join(shots, '02-recording.png'));
   // A chunk is a four second window, and the words only land in the draft once it is heard.
   await sleep(Number(process.env.SHOT_WAIT_MS ?? 4000));
   const after = await evaluate(
     first.send,
-    `document.querySelector('.push-to-talk-live')?.textContent ?? ''`,
+    `document.querySelector('.record-button.is-recording') ? 'still recording' : 'stopped'`,
   );
   await shot(first.send, join(shots, '04-dictated.png'));
+  await mustFind(first.send, '.composer', 'the composer');
   const draft = await evaluate(first.send, `document.querySelector('.composer')?.innerText ?? ''`);
+  /* The error is optional - its absence is a session that worked - so it is read, not required. */
   const failed = await evaluate(
     first.send,
-    `document.querySelector('.push-to-talk-error')?.textContent ?? ''`,
+    `document.querySelector('.record-button.has-error')?.getAttribute('title') ?? ''`,
   );
   // What the words added to the draft: everything past what the composer already showed.
   const heard = draft.slice(baseline).trim();
@@ -214,10 +238,11 @@ const second = await open([]);
 try {
   await second.send('Page.navigate', { url });
   await reachComposer(second.send);
+  await mustFind(second.send, '[aria-label="Hold to dictate"]', 'the dictate button');
   await evaluate(
     second.send,
     `(() => {
-      const button = document.querySelector('[aria-label="Push to talk"]');
+      const button = document.querySelector('[aria-label="Hold to dictate"]');
       if (!button) return false;
       button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
       return true;
@@ -225,9 +250,10 @@ try {
   );
   await sleep(2500);
   await shot(second.send, join(shots, '03-permission-denied.png'));
+  /* What the page says when the microphone is refused: the button carries the failure. */
   const told = await evaluate(
     second.send,
-    `document.querySelector('.push-to-talk-error')?.textContent ?? ''`,
+    `document.querySelector('.record-button.has-error')?.getAttribute('title') ?? ''`,
   );
   console.log(`permission message: ${told}`);
   await writeFile(join(shots, 'permission.json'), JSON.stringify({ told }, null, 2));
@@ -236,10 +262,12 @@ try {
 }
 
 const files = await Promise.all(
-  ['01-composer.png', '02-recording.png', '03-permission-denied.png', '04-dictated.png'].map(async (name) => {
-    const info = await readFile(join(shots, name)).catch(() => undefined);
-    return { name, bytes: info?.length ?? 0 };
-  }),
+  ['01-composer.png', '02-recording.png', '03-permission-denied.png', '04-dictated.png'].map(
+    async (name) => {
+      const info = await readFile(join(shots, name)).catch(() => undefined);
+      return { name, bytes: info?.length ?? 0 };
+    },
+  ),
 );
 console.log(JSON.stringify({ files }, null, 2));
 if (files.some((file) => file.bytes < 1000))

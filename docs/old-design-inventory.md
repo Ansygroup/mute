@@ -7,7 +7,7 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 
 **Count: 0**
 
-## Surface edges kept on purpose (208)
+## Surface edges kept on purpose (215)
 
 - `src/web/components/action-card.css:8` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/components/action-card.css:151` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
@@ -77,6 +77,7 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/components/presentation-places.css:77` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/components/presentation-places.css:92` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/components/presentation-places.css:128` `border-inline-start: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/presentation-places.css:217` `border-top: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/components/presentation-travel.css:9` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/components/presentation-travel.css:424` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/components/presentation-travel.css:523` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
@@ -94,13 +95,15 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/components/search-picker.css:79` `border: 1px solid var(--input);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/components/settings-rows.css:348` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/components/survey-card.css:9` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/tabs.css:61` `border-bottom: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/components/telegram-setup.css:98` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/components/telegram-setup.css:149` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/components/time-picker.css:31` `border: 1px solid var(--input);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/trace-drawer.css:68` `border-bottom: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/components/trace-drawer.css:268` `border-left: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/components/vault-details.css:73` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/components/vault-details.css:337` `border-left: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/components/whatsapp-setup.css:285` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/components/whatsapp-setup.css:287` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/components/widen-request.css:5` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/components/work-panel.css:17` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/components/work-panel.css:52` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
@@ -140,23 +143,25 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/design/onboarding.css:20` `border: 1px solid rgba(255, 255, 255, 0.1);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/onboarding.css:37` `border-bottom: 1px solid var(--mute-line);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/onboarding.css:134` `border-top: 1px solid var(--mute-line);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/design/room.css:543` `border-right: 1px solid rgba(255, 255, 255, 0.06);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/design/room.css:1104` `border: 1px solid rgba(255, 255, 255, 0.11);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/design/room.css:1117` `border: 1px solid rgba(255, 255, 255, 0.11);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/design/room.css:1139` `border: 1.5px solid rgba(255, 255, 255, 0.28);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/design/room.css:1181` `border: 1px solid rgba(255, 255, 255, 0.11);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/design/room.css:1189` `border: 1px solid rgba(255, 255, 255, 0.11);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/design/room.css:1198` `border: 1px solid rgba(255, 255, 255, 0.11);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/design/room.css:1218` `border: 1px solid rgba(255, 255, 255, 0.12);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/design/room.css:1300` `border: 1px solid rgba(255, 255, 255, 0.14);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/design/room.css:1318` `border: 1px solid rgba(255, 255, 255, 0.26);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/design/room.css:1375` `border: 1px solid rgba(120, 200, 150, 0.2);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/design/room.css:1381` `border: 1px solid rgba(120, 170, 255, 0.16);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/onboarding.css:168` `border-top: 1px solid var(--mute-line);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/room.css:539` `border-right: 1px solid rgba(255, 255, 255, 0.06);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/room.css:1100` `border: 1px solid rgba(255, 255, 255, 0.11);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/room.css:1113` `border: 1px solid rgba(255, 255, 255, 0.11);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/room.css:1135` `border: 1.5px solid rgba(255, 255, 255, 0.28);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/room.css:1177` `border: 1px solid rgba(255, 255, 255, 0.11);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/room.css:1185` `border: 1px solid rgba(255, 255, 255, 0.11);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/room.css:1194` `border: 1px solid rgba(255, 255, 255, 0.11);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/room.css:1214` `border: 1px solid rgba(255, 255, 255, 0.12);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/room.css:1296` `border: 1px solid rgba(255, 255, 255, 0.14);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/room.css:1314` `border: 1px solid rgba(255, 255, 255, 0.26);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/room.css:1371` `border: 1px solid rgba(120, 200, 150, 0.2);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/room.css:1377` `border: 1px solid rgba(120, 170, 255, 0.16);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/settings-panel.css:59` `border: 1px solid rgba(255, 255, 255, 0.55);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/settings-panel.css:101` `border: 1px solid transparent;` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/settings-panel.css:165` `border: 1px solid rgba(var(--hue-rgb, 139, 107, 240), 0.5);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/settings-panel.css:184` `border: 1px solid rgba(255, 255, 255, 0.12);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/vault-page.css:13` `border: 1px solid rgba(255, 255, 255, 0.1);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/vault-page.css:29` `border-bottom: 1px solid var(--mute-line);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/vault-page.css:58` `border: 1px solid rgba(255, 255, 255, 0.1);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/vault-page.css:78` `border: 1px solid rgba(255, 255, 255, 0.1);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/vault-page.css:102` `border: 1px solid rgba(255, 255, 255, 0.1);` - a filled surface closed by a glass edge, which is the current language
@@ -164,11 +169,13 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/design/vault-page.css:118` `border: 1px solid rgba(255, 255, 255, 0.1);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/vault-page.css:137` `border: 1px solid rgba(255, 255, 255, 0.16);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/vault-page.css:207` `border: 1px solid rgba(255, 255, 255, 0.14);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/vault-page.css:235` `border-bottom: 1px solid var(--mute-line);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/workspace-desktop.css:78` `border: 1px solid rgba(255, 255, 255, 0.14);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/workspace-desktop.css:119` `border: 1px solid rgba(255, 255, 255, 0.12);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/workspace-desktop.css:206` `border: 1px solid rgba(255, 255, 255, 0.14);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/workspace-desktop.css:349` `border: 1px solid rgba(76, 184, 106, 0.5);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/workspace-desktop.css:375` `border: 1px solid rgba(255, 255, 255, 0.09);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/design/workspace-desktop.css:457` `border-top: 1px solid var(--mute-line);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/workspace-desktop.css:469` `border: 1px solid rgba(76, 184, 106, 0.5);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/workspace-desktop.css:499` `border: 1px solid rgba(255, 255, 255, 0.08);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/design/workspace-desktop.css:606` `border: 1px dashed rgba(255, 255, 255, 0.18);` - a filled surface closed by a glass edge, which is the current language
@@ -201,7 +208,7 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/pages/tasks.css:556` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/pages/tasks.css:593` `border-block-start: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/pages/templates.css:31` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/pages/usage.css:198` `border-left: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/pages/usage.css:206` `border-left: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/styles.css:305` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/styles.css:420` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/styles.css:425` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
@@ -214,19 +221,9 @@ cannot disagree: `node scripts/check-old-design.mjs --inventory`.
 - `src/web/styles.css:1263` `border-left: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/styles.css:1287` `border-left: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
 - `src/web/styles.css:1364` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/styles.css:1630` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/styles.css:2075` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
-- `src/web/styles.css:2202` `border-right: 1px solid var(--hairline);` - a filled surface closed by a glass edge, which is the current language
-
-## Kept, with a reason (7)
-
-- `src/web/components/presentation-places.css:217` `border-top: 1px solid var(--border);` - the edge two panes swap when they stack, declared as border-inline-start: 0 beside it
-- `src/web/components/tabs.css:61` `border-bottom: 1px solid var(--border);` - the track an active tab's indicator sits on, not a rule between rows
-- `src/web/components/trace-drawer.css:68` `border-bottom: 1px solid var(--border);` - the same track, under the trace drawer's tabs
-- `src/web/design/onboarding.css:168` `border-top: 1px solid var(--mute-line);` - the window's foot: the bar that closes the sheet, drawn as its glass edge
-- `src/web/design/vault-page.css:29` `border-bottom: 1px solid var(--mute-line);` - the window's own title bar, closed by its glass edge
-- `src/web/design/vault-page.css:235` `border-bottom: 1px solid var(--mute-line);` - the hero is a filled surface; this is its edge, not a rule between two rows
-- `src/web/design/workspace-desktop.css:457` `border-top: 1px solid var(--mute-line);` - the foot of a window, the same bar as every other window's
+- `src/web/styles.css:1632` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/styles.css:2077` `border: 1px solid var(--border);` - a filled surface closed by a glass edge, which is the current language
+- `src/web/styles.css:2204` `border-right: 1px solid var(--hairline);` - a filled surface closed by a glass edge, which is the current language
 
 ## Amber: not in this list, and why
 

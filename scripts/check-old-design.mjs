@@ -48,6 +48,16 @@ const SHAPE = /::?(?:before|after)\b/;
 /* A region that paints its own background is a surface, and its border is that surface's edge -
    the current language's glass - not a rule between two rows inside it. */
 const PAINTED = /background(?:-color)?\s*:/;
+/* The frame of a window and the track of a tab strip are shapes the language defines, not rules
+   between rows: a window's bar, its foot, a hero's edge, and the line an active tab's indicator sits
+   on. They are reported as surface edges and never counted, so the ratchet needs no exemption to
+   keep them. */
+const CHROME =
+  /(?:^|[\s.>])(?:[\w-]*-foot(?:er)?|[\w-]*-bar|secondary-heading|[\w-]*-hero)(?:[\s,:{]|$)/;
+/* Two panes that swap which edge they own when they stack: the rule zeroes the inline edge and
+   draws the block one, so the border is the pane boundary rather than a row separator. */
+const SWAPPED = /border-(?:inline-start|left)\s*:\s*0/;
+const TRACK = /(?:^|[\s.>])(?:[\w-]*tabs?|[\w-]*-underline)(?:[\s,:{]|$)/;
 /* A field draws its own edge. The underline of a search box is the shape of the box, not a rule
    between two rows, and sweeping it leaves a field with no bottom. */
 const FIELD = /\b(?:input|textarea|select)\b/;
@@ -100,6 +110,9 @@ function scan() {
             SIDE.test(line) &&
             !SHAPE.test(rule) &&
             !FIELD.test(rule) &&
+            !CHROME.test(rule) &&
+            !TRACK.test(rule) &&
+            !SWAPPED.test(whole) &&
             !(PAINTED.test(whole) || PAINTED.test(line)) &&
             !IS_RULE_BY_MEANING.test(rule) &&
             !IS_RULE_BY_MEANING.test(line)

@@ -214,3 +214,24 @@ test('a pill with a fill behind it is a surface, not an outline', async () => {
   );
   assert.equal(total, 1, 'a filled pill was counted, or the outline pill was not');
 });
+
+test('the frame of a window, a tab track and a swapped pane edge are not rows', async () => {
+  // Four shapes that read as hairlines and are not rules between rows. If the classifier stops
+  // telling them apart, the next sweep deletes a window's foot or the track under a tab strip.
+  await rm(baseline, { force: true });
+  await writeFile(exemptFile, JSON.stringify({ kept: [] }));
+  await write(
+    '.desk-foot {\n  border-top: 1px solid var(--mute-line);\n}\n' +
+      '.tabs-underline {\n  border-bottom: 1px solid var(--border);\n}\n' +
+      '.places-list {\n  border-inline-start: 0;\n  border-top: 1px solid var(--border);\n}\n' +
+      hairline('row'),
+  );
+  const first = await ratchet('--write');
+  assert.equal(first.code, 0, first.stderr);
+  const written = JSON.parse(await readFile(baseline, 'utf8'));
+  const total = Object.values<Record<string, number>>(written).reduce(
+    (sum, rules) => sum + Object.values(rules).reduce((inner, count) => inner + count, 0),
+    0,
+  );
+  assert.equal(total, 1, 'a window foot, a tab track or a pane edge counted as a row separator');
+});
