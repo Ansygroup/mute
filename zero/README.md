@@ -18,6 +18,15 @@ outside projects were ideas, no code or skills copied.
   explicit denominators, plus blank and noise controls.
 - `measure.py` and `results.json` — local synthetic measurement of our
   own new modules only.
+- `harness.py` — original recursive harness: eight versioned components,
+  invariant/domain Propose-Probe-Compose, behavioral contrast, Flywheel
+  experiment review, improvement lessons, Blood routing, heartbeat tick.
+- `harness_guard.rs` — Rust guard contract for harness activation.
+- `HARNESS.md`, `test_harness.py`, `measure_harness.py`,
+  `harness_results.json` — design, held-out tests, local measurement.
+- `senses.py` — six-sense frame (ear/eye/tongue/touch/context/memory,
+  no nose), Blood decision, eye layers, ear/tongue/touch gates.
+- `SENSES.md` and `test_senses.py` — design and held-out tests.
 
 ## Honest limits
 
