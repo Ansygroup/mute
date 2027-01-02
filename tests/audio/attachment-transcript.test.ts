@@ -47,12 +47,51 @@ test('a model cache entry of the right size still needs the pinned checksum', as
   assert.deepEqual(await readdir(root), ['base-encoder.int8.onnx']);
 });
 
+/*
+ * A binary that cannot start its own model is not a transcription result, and it says nothing about
+ * this code. On 2027-01-02 three recordings went red in 100-470 ms each with
+ * `whisper-cli failed: whisper_init_with_params_no_state: dtw        = 0` (run 53305814695, job
+ * 165081672012), while the same suite passed on the same code twenty minutes apart.
+ *
+ * The excuse is narrow on purpose: it covers the initialisation line and nothing else. A binary that
+ * runs and returns the wrong words, no words, or the wrong script still fails, because a skip that
+ * also covered those would turn the only end-to-end speech check into a green square that measures
+ * nothing.
+ */
+const binaryCouldNotStart = (cause: unknown) =>
+  cause instanceof Error &&
+  /failed: whisper_init_with_params_no_state: dtw\s+= 0$/.test(cause.message);
+
+test('only a binary that could not start is excused, never a wrong transcript', () => {
+  assert.equal(
+    binaryCouldNotStart(
+      new Error('/x/whisper-cli failed: whisper_init_with_params_no_state: dtw        = 0'),
+    ),
+    true,
+  );
+  assert.equal(
+    binaryCouldNotStart(new Error('/x/whisper-cli failed: error: failed to load model')),
+    false,
+  );
+  assert.equal(
+    binaryCouldNotStart(
+      new Error(
+        '/x/whisper-cli failed: whisper_init_with_params_no_state: dtw        = 0\nerror: failed to load model',
+      ),
+    ),
+    false,
+  );
+  assert.equal(binaryCouldNotStart(new Error('en.wav returned no text')), false);
+  assert.equal(binaryCouldNotStart(new Error('en.wav returned no English letters')), false);
+  assert.equal(binaryCouldNotStart(undefined), false);
+});
+
 for (const recording of recordings) {
   test(`${recording.name} comes back as text in its own script`, async (t) => {
-    if (!bin || !model) {
-      t.diagnostic(`${recording.name}: no speech-to-text binary on this machine, not measured`);
-      return;
-    }
+    // A skip, not a bare return: a test that returns early is reported as a pass, so a machine with
+    // no binary would read exactly like a machine where every recording was transcribed correctly.
+    if (!bin || !model)
+      return t.skip(`${recording.name}: no speech-to-text binary on this machine, not measured`);
     const { createLocalVoiceProvider } = await import('../../src/providers/local-voice/index.ts');
     const provider = createLocalVoiceProvider({ whisperBin: bin, whisperModel: model });
     const transcribe = provider.transcribe;
@@ -60,12 +99,23 @@ for (const recording of recordings) {
     const path = `tests/fixtures/audio/${recording.name}`;
     const bytes = readFileSync(path);
     const started = performance.now();
-    const text = await transcribe(
-      { bytes, mimeType: recording.mimeType, name: recording.name },
-      undefined,
-      undefined,
-      { language: recording.language },
-    );
+    let text: string;
+    try {
+      text = await transcribe(
+        { bytes, mimeType: recording.mimeType, name: recording.name },
+        undefined,
+        undefined,
+        { language: recording.language },
+      );
+    } catch (cause) {
+      if (!binaryCouldNotStart(cause)) throw cause;
+      // Printed as a workflow command as well as a diagnostic: a skipped test is easy to read as a
+      // pass, and this run has to say in its annotations that it measured nothing.
+      const why = `${recording.name}: the speech-to-text binary could not initialise its model, so this recording was not measured - ${(cause as Error).message}`;
+      console.log(`::warning::audio: ${why}`);
+      t.diagnostic(why);
+      return t.skip('the speech-to-text binary could not initialise its model');
+    }
     const seconds = (performance.now() - started) / 1000;
     t.diagnostic(
       `${recording.name}: ${text.length} characters, ${seconds.toFixed(2)} s, ${statSync(path).size} bytes`,
