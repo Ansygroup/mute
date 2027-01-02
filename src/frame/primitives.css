@@ -587,7 +587,7 @@
 .frame-cursor {
   position: absolute;
   color: var(--foreground);
-  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.45));
+  filter: drop-shadow(var(--shadow-cursor));
   pointer-events: none;
   transform: translate(-2px, -1px);
 }

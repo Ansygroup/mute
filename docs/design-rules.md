@@ -88,34 +88,69 @@ the answer to "how much old design is left", and it is the number to quote inste
 
 ## The count on 2 January 2027
 
-Against `main` at `4977ace`, 174 components and 84 stylesheets, sixteen routes: **104**.
+Against `design/consolidated@df1ab6f74`, sixteen routes: **71**, from
+`node scripts/check-design-rules.mjs --json`. Its `total` and its `findings` agree on that number.
+The per-route text report prints a finding once for each route it appears on, so its sections add up
+to more; that is the same fact counted a second way, and the heading carries the distinct count.
 
-| rule             | count | what it is                                                                                         |
-| ---------------- | ----- | -------------------------------------------------------------------------------------------------- |
-| `native-control` | 10    | three are the Add a note dialog; the other seven are selects in models, trace and artifact screens |
-| `spacing`        | 25    | padding and margins off the layer's scale, mostly 56/64/76/88px                                    |
-| `colour`         | 19    | the old settings page's remaining literals, three in `chat.css`, and scattered singles             |
-| `glass`          | 8     | surfaces drawing their own backdrop-filter instead of wearing `.glass`                             |
-| `fixed`          | 1     | the onboarding footer pins itself to the viewport                                                  |
-| `dialog-surface` | 1     | the vault's confirm dialog paints `background: none`                                               |
+| rule             | count | what it is                                                                                    |
+| ---------------- | ----- | --------------------------------------------------------------------------------------------- |
+| `native-control` | 0     | the select and the date field are gone on this branch, which is the complaint this lane began from |
+| `spacing`        | 35    | padding and margins off the layer's scale; `28px` on its own accounts for 26 findings          |
+| `colour`         | 27    | fourteen are the onboarding sheets' own palette, which this branch carries no conversion for; the rest are the old settings page, `chat.css` and scattered singles |
+| `glass`          | 7     | surfaces drawing their own backdrop-filter instead of wearing `.glass`                        |
+| `fixed`          | 1     | the onboarding footer pins itself to the viewport                                             |
+| `dialog-surface` | 1     | the vault confirm dialog paints `background: none`                                            |
+| **total**        | **71** |                                                                                               |
 
-What changed in this pass, and why the number is 64 and not 118:
+The heading, the table and the baseline are one fact and come from one run of `--json` on this
+branch. Regenerate rather than edit: a table measured on one branch and pasted onto another is how
+this doc came to say 104, 64 and 19 about the same thing.
 
-- **The onboarding sheets are the layer's palette now.** 36 findings, converted: the violet
-  gradients to `var(--primary)`/`var(--primary-pressed)`, the greys to `var(--ink)`,
-  `var(--ink-quiet)` and `var(--ink-dim)`, the row tints to `var(--hover)` and `var(--control)`,
-  the edges to `var(--border)`, the shadow to `var(--shadow-panel)`, the avatar disc to
-  `var(--gray-0)`/`var(--surface-subtle)`/`var(--surface-inset)`. That is a screen he sees on first
-  install, and the violet was a decision he made against. **It has not been rendered**: this box
-  cannot serve the app, so the first-run screens need a frame from a fresh profile before this is
-  called done.
+**The onboarding palette is not on this branch.** Fourteen of the colour findings are the first-run
+sheets. `onboarding.css:368-373` still declares `--ob-row` and `--ob-row-hover` as raw
+`rgba(0, 0, 0, 0.045)` and `rgba(255, 255, 255, 0.09)`, and `welcome.css:120` still paints
+`linear-gradient(180deg, #8062ff 0%, #5f3fe0 100%)`, which is the violet the owner made a decision
+against on a screen he sees on first install. The design lane owns those files and is rewriting
+them, so it holds the values and not a patch from here: the gradient to `var(--primary)`, the two
+row tints to `var(--hover)` and `var(--control)`. **None of it has been rendered**: this box cannot
+serve the app, so the first-run screens need a frame from a fresh profile before any of it is called
+done.
+
 - **The settings theme preview is declared, not converted.** `DECLARED_PALETTE` names
   `.account-theme-scene` in `account-settings.css` with the reason - it is a picture of a light
   theme and a dark one, so its greys are the subject rather than the paint. An entry that stops
   matching anything fails the run, so the declaration cannot rot.
-- Six more went in the earlier part of the night: four `var(--token, #literal)` fallbacks whose
-  literal was the previous generation's colour, and the shared `.dialog-content`, which is now the
-  layer's glass.
+- **The pointer's shadow is a token.** `.live-cursor` and `.frame-cursor` used to paint
+  `drop-shadow(0 1px 2px rgb(0 0 0 / 0.45))` as a literal. It is `var(--shadow-cursor)` now,
+  declared with the same value in both themes in `theme.css` and in `src/frame/tokens.css`: the one
+  shadow that does not change with the ground, because it has to read on white and on black. Same
+  pixels, two fewer findings, and the ceiling came down with `--write` rather than being argued down.
+
+## When the reading changes, the sweep waits
+
+A commit that changes how a check reads the tree must not also sweep in the same commit. Teach the
+new reading first, with fixtures that show what it now counts and what it now leaves alone, and let
+the count move in the open. Then sweep in the next commit, with the new reading watching the result.
+
+`caf1c26e` is why. It taught the old-design scan four things and swept 27 side borders in the same
+commit, so every deletion was judged by a rule that changed under it. Re-read afterwards against the
+reading as it now stands, 9 of the 27 were row rules and 18 were surface edges the sweep had no
+authority over. A deletion made while the reading moves cannot be reviewed, because nobody knows
+which reading applied to which line.
+
+That commit also shows why a count has to be reproducible. Its message says 28, the CSS diff
+removes 27, and the inventory lost 30 lines because three of them were reclassified into surface
+edges and kept in the tree. Read the number off the diff. A count in a message that nobody can
+reproduce is how the next person concludes a sweep was bigger than it was.
+
+## Reading the element, then spending a frame
+
+A stylesheet says what a border looks like; the element says what it is. `.presentation-sources` is
+a `<details>` block and `.loading-ghost` is a `<span>` skeleton, so a side border on either is the
+thing drawing its own boundary, not a line under the row above it. Both read as hairlines and
+neither is the previous design. Read the JSX first: it narrows a list of candidates without a
+render, and a frame is only worth spending where a picture can change the answer.
 
 ## Adding a route, or a rule
 

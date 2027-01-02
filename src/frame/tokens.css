@@ -39,6 +39,9 @@
   --warning: #c2410c;
   --overlay: rgba(29, 29, 31, 0.44);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  /* The pointer is the one shadow that does not change with the ground: it has to read on white
+     and on black, so it keeps its weight in both themes. */
+  --shadow-cursor: 0 1px 2px rgba(0, 0, 0, 0.45);
   --shadow-panel:
     0 1px 2px rgba(0, 0, 0, 0.06), 0 12px 32px -8px rgba(0, 0, 0, 0.18),
     0 32px 72px -24px rgba(0, 0, 0, 0.24);
@@ -75,6 +78,9 @@
   --warning: #ffb340;
   --overlay: rgba(0, 0, 0, 0.72);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  /* The pointer is the one shadow that does not change with the ground: it has to read on white
+     and on black, so it keeps its weight in both themes. */
+  --shadow-cursor: 0 1px 2px rgba(0, 0, 0, 0.45);
   --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.4), 0 24px 60px -20px rgba(0, 0, 0, 0.7);
 }
 
