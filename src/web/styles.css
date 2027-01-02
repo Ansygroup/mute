@@ -1523,13 +1523,6 @@ input[type='range']:disabled {
   padding: 32px 16px;
   gap: 18px;
 }
-.welcome h2 {
-  font-size: 26px;
-  font-weight: 600;
-  letter-spacing: -0.4px;
-  color: var(--foreground);
-  text-align: center;
-}
 .content-page {
   padding: var(--page-top) var(--page-inline) 64px;
   width: 100%;
