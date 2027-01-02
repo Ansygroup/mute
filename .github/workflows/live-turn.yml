@@ -124,19 +124,24 @@ jobs:
       - name: Show which host answered
         if: always()
         run: grep -h '\[call\]' mute.log | tail -10 || echo "no call lines in the log"
+      # The shared check, not a copy of it. This step used to redact by interpolating the token into
+      # a sed expression and to fail when the token was empty; measured 2027-01-02 on this step's own
+      # body, a token holding `/` made sed exit non-zero, `|| true` swallowed it, the evidence log was
+      # written empty, and the grep after it read that empty file as clean. An empty token failed the
+      # step, which is the behaviour first-run.yml was moved out of on 2 January, after three runs went
+      # red on the step that runs *after* their real failure.
       - name: Prove the evidence carries no access value
         id: sanitize
         if: always()
         run: |
           mkdir -p live-turn-evidence
-          key="$MUTE_AUTH_TOKEN"
-          test -n "$key" || { echo "::error::no access token, so the evidence cannot be cleared"; exit 1; }
-          sed -E "s/$key/REDACTED/g" mute.log > live-turn-evidence/mute.log || true
-          if grep -rlF -- "$key" live-turn-evidence/ 2>/dev/null; then
-            echo "::error::the access value is in the evidence; refusing to upload it"
+          sed -E 's/#access=[^[:space:]]+/#access=REDACTED/g' mute.log > live-turn-evidence/mute.log || true
+          bash scripts/check-evidence-access.sh mute.log live-turn-evidence
+          key="${MUTE_AUTH_TOKEN:-}"
+          if [ -n "$key" ] && grep -rlF -- "$key" live-turn-evidence/ 2>/dev/null; then
+            echo "::error::the access token is in the evidence; refusing to upload it"
             exit 1
           fi
-          echo "evidence carries no access value"
       - name: Record the first reply in the measure table
         # The number this job exists for is the time from the send to a painted reply, and until now
         # It died in an artifact nobody opens. The row names the provider and the model, so a keyed
