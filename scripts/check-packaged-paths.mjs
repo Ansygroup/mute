@@ -30,14 +30,16 @@ const refuse = (message, code = 1) => {
 const application = argument('application');
 if (!application) refuse('no --application was given, so there is no installed tree to read', 2);
 
-const resources = [join(resolve(application), 'resources'), join(resolve(application), 'Contents', 'Resources')]
-  .find((candidate) => {
-    try {
-      return statSync(candidate).isDirectory();
-    } catch {
-      return false;
-    }
-  });
+const resources = [
+  join(resolve(application), 'resources'),
+  join(resolve(application), 'Contents', 'Resources'),
+].find((candidate) => {
+  try {
+    return statSync(candidate).isDirectory();
+  } catch {
+    return false;
+  }
+});
 if (!resources) refuse(`the built app has no resources directory under ${resolve(application)}`, 2);
 
 const appRoot = join(resources, 'app');
@@ -72,7 +74,8 @@ const modules = (directory) => {
 };
 
 /* `const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')` - the app tree. */
-const APP_ROOT = /const\s+([A-Za-z_$][\w$]*)\s*=\s*resolve\(\s*dirname\(\s*fileURLToPath\(\s*import\.meta\.url\s*\)\s*\)\s*,\s*'\.\.'\s*\)/;
+const APP_ROOT =
+  /const\s+([A-Za-z_$][\w$]*)\s*=\s*resolve\(\s*dirname\(\s*fileURLToPath\(\s*import\.meta\.url\s*\)\s*\)\s*,\s*'\.\.'\s*\)/;
 /* `const engineRoot = app.isPackaged ? join(process.resourcesPath, 'engine') : ...` - the engine tree. */
 const ENGINE_ROOT =
   /const\s+([A-Za-z_$][\w$]*)\s*=\s*app\.isPackaged\s*\?\s*join\(\s*process\.resourcesPath\s*,\s*'engine'\s*\)/;
@@ -80,7 +83,11 @@ const ENGINE_ROOT =
 /** Every `join(` in the file, with its argument list split at the top level. */
 function calls(source) {
   const found = [];
-  for (let index = source.indexOf('join('); index !== -1; index = source.indexOf('join(', index + 1)) {
+  for (
+    let index = source.indexOf('join(');
+    index !== -1;
+    index = source.indexOf('join(', index + 1)
+  ) {
     if (index > 0 && /[\w$.]/.test(source[index - 1])) continue;
     let depth = 0;
     let end = index + 4;
@@ -133,7 +140,8 @@ const KNOWN_DEV_ONLY = [
   {
     file: 'app/main/main.mjs',
     segments: ['node_modules', 'agent-desktop', 'bin'],
-    reason: 'the development branch of `agentDesktop`; the packaged branch reads process.resourcesPath',
+    reason:
+      'the development branch of `agentDesktop`; the packaged branch reads process.resourcesPath',
   },
   {
     file: 'app/main/main.mjs',
@@ -146,7 +154,8 @@ const problems = [];
 const unresolved = [];
 let checked = 0;
 const files = modules(appRoot);
-if (!files.length) refuse(`the app tree at ${appRoot} holds no modules, so this check would pass on nothing`, 2);
+if (!files.length)
+  refuse(`the app tree at ${appRoot} holds no modules, so this check would pass on nothing`, 2);
 
 for (const file of files) {
   const source = readFileSync(file, 'utf8');
@@ -160,12 +169,16 @@ for (const file of files) {
     const [first, ...rest] = call.parts;
     const root = roots.get(first);
     if (!root) {
-      unresolved.push(`${where}:${call.line} join(${call.parts.join(', ')}) - no root this check can identify`);
+      unresolved.push(
+        `${where}:${call.line} join(${call.parts.join(', ')}) - no root this check can identify`,
+      );
       continue;
     }
     const segments = rest.map(literal);
     if (segments.some((segment) => segment === null)) {
-      unresolved.push(`${where}:${call.line} join(${call.parts.join(', ')}) - a segment is computed`);
+      unresolved.push(
+        `${where}:${call.line} join(${call.parts.join(', ')}) - a segment is computed`,
+      );
       continue;
     }
     const target = join(root, ...segments);
@@ -180,10 +193,14 @@ for (const file of files) {
         continue;
       }
       if (root === engineRoot && !enginePresent) {
-        unresolved.push(`${where}:${call.line} resources/${shown} - the engine tree is not here to check`);
+        unresolved.push(
+          `${where}:${call.line} resources/${shown} - the engine tree is not here to check`,
+        );
         continue;
       }
-      problems.push(`${where}:${call.line} needs resources/${shown}, and the installed tree has no such ${segments.at(-1)?.includes('.') ? 'file' : 'path'}`);
+      problems.push(
+        `${where}:${call.line} needs resources/${shown}, and the installed tree has no such ${segments.at(-1)?.includes('.') ? 'file' : 'path'}`,
+      );
       continue;
     }
     checked += 1;
