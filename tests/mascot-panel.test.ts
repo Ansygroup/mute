@@ -16,6 +16,18 @@ register('file://' + process.cwd() + '/tests/css-stub-loader.mjs');
 const dom = new JSDOM();
 
 const document = dom.window.document;
+/* The panel asks the media query, so the test answers it: motion on unless a case says otherwise. */
+let reducedMotion = false;
+dom.window.matchMedia = ((query: string) => ({
+  matches: query.includes('prefers-reduced-motion') ? reducedMotion : false,
+  media: query,
+  addEventListener() {},
+  removeEventListener() {},
+  addListener() {},
+  removeListener() {},
+  onchange: null,
+  dispatchEvent: () => false,
+})) as unknown as typeof window.matchMedia;
 Object.assign(globalThis, {
   window: dom.window,
   document,
@@ -53,22 +65,35 @@ test('every state has its own picture and its own word', async () => {
   for (const state of ['idle', 'listening', 'speaking', 'working', 'waiting']) {
     const read = await render({ state });
     assert.equal(read.state, state);
-    assert.equal(read.src, `/mute/${state}.png`, `${state} did not carry its own picture`);
+    assert.equal(read.src, `/mute/mascot/${state}.svg`, `${state} did not carry its own picture`);
     assert.ok(read.word && read.word.length > 0, `${state} had no word`);
     seen.add(read.word!);
   }
   assert.equal(seen.size, 5, 'two states said the same word');
+  const assets = new Set<string>();
+  for (const state of ['idle', 'listening', 'speaking', 'working', 'waiting'])
+    assets.add((await render({ state })).src!);
+  assert.equal(assets.size, 5, 'two states shared one file, so the face does not change');
 });
 
 test('the light face is a variant, not a second component', async () => {
   const read = await render({ state: 'listening', light: true });
-  assert.equal(read.src, '/mute/listening-light.png');
+  assert.equal(read.src, '/mute/mascot/listening-light.svg');
+});
+
+test('reduced motion takes the still, and motion takes the animated face', async () => {
+  reducedMotion = true;
+  const still = await render({ state: 'speaking' });
+  assert.equal(still.src, '/mute/mascot/speaking-still.svg', 'reduced motion kept the animation');
+  reducedMotion = false;
+  const moving = await render({ state: 'speaking' });
+  assert.equal(moving.src, '/mute/mascot/speaking.svg');
 });
 
 test('a state the component does not know settles on idle', async () => {
   const read = await render({ state: 'dancing' });
   assert.equal(read.state, 'idle');
-  assert.equal(read.src, '/mute/idle.png');
+  assert.equal(read.src, '/mute/mascot/idle.svg');
 });
 
 test('the word is written, not drawn, and the picture is not a label', async () => {

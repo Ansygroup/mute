@@ -1,12 +1,17 @@
+import { useEffect, useState } from 'react';
+import { prefersReducedMotion } from './motion';
 import '../design/mascot-panel.css';
 
 /*
  * The mascot over the transcript: the face that is always there, and the word under it.
  *
+ * The face is the glyph set, one shape per state, because the state has to be visible in the face
+ * and not only in the word. The plush render is the logo and stays one picture; it is not the face
+ * that moves, and dropping the glyph for the plush would take the states away.
+ *
  * It is the product's face rather than a status card: no glass, no accent, no control, and no
- * colour carrying a meaning - the state is in the word, and the dot only says whether the face is
- * at rest or moving. It takes no fixed position, so it belongs to the column it sits in and can
- * never cover the composer.
+ * colour carrying a meaning - the state is in the word and in the shape. It takes no fixed
+ * position, so it belongs to the column it sits in and can never cover the composer.
  */
 
 export type MascotState = 'idle' | 'listening' | 'speaking' | 'working' | 'waiting';
@@ -21,6 +26,14 @@ const WORDS: Record<MascotState, string> = {
 
 const STATES: MascotState[] = ['idle', 'listening', 'speaking', 'working', 'waiting'];
 
+/* Navy on the room, the brighter blue on a white ground, and the still of each for reduced motion. */
+export function mascotFace(
+  state: MascotState,
+  { light = false, still = false }: { light?: boolean; still?: boolean } = {},
+): string {
+  return `/mute/mascot/${state}${light ? '-light' : ''}${still ? '-still' : ''}.svg`;
+}
+
 export function MascotPanel({
   state = 'idle',
   light = false,
@@ -28,18 +41,27 @@ export function MascotPanel({
   className,
 }: {
   state?: MascotState;
-  /** The light face, for a ground that is white rather than the room. */
+  /** The brighter face, for a ground that is white rather than the room. */
   light?: boolean;
   /** Override the word; by default it is the state's own. */
   word?: string;
   className?: string;
 }) {
-  const settled = STATES.includes(state) ? state : 'idle';
+  const settled: MascotState = STATES.includes(state) ? state : 'idle';
+  const [still, setStill] = useState(() => prefersReducedMotion());
+  useEffect(() => {
+    const query = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    if (!query) return;
+    const apply = () => setStill(query.matches);
+    apply();
+    query.addEventListener?.('change', apply);
+    return () => query.removeEventListener?.('change', apply);
+  }, []);
   return (
     <div className={className ? `mascot-panel ${className}` : 'mascot-panel'} data-state={settled}>
       <span className="mascot-panel-face">
         <img
-          src={`/mute/${settled}${light ? '-light' : ''}.png`}
+          src={mascotFace(settled, { light, still })}
           alt=""
           draggable={false}
           width={96}

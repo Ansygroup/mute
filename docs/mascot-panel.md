@@ -27,7 +27,8 @@ Each has a `-light` variant for a ground that is white rather than the room, cho
 
 ## What it needs from the room
 
-- The plush assets that already exist in `public/mute/`; no new art.
+- The glyph set in `public/mute/mascot/`, twenty files, derived from the approved mascot SVGs and
+  not drawn here.
 - The room's ink for the word (`--ink`, `--ink-quiet`), with fallbacks so it renders on a white
   ground too.
 - `prefers-reduced-motion`: the dot stops pulsing and the face is a still frame.

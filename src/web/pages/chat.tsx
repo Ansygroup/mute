@@ -2638,7 +2638,7 @@ export function Chat({
           )}
           {/* The product's face, in the column above the transcript: it takes its own height and
               pushes the messages down rather than floating over them. */}
-          <MascotPanel state={muteState.sprite} word={muteState.word} />
+          <MascotPanel state={muteState.sprite} />
           <div
             className="conversation-scroll"
             ref={scroll}
