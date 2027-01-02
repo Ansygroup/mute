@@ -29,12 +29,18 @@ const repository = process.env.MUTE_RELEASE_REPOSITORY || 'Ansygroup/mute';
 const tag = process.argv[2];
 const allowBehind = process.argv.includes('--allow-behind');
 const noDownload = process.argv.includes('--no-download');
+/* The API base, so the same script can be run against a stub that serves one release exactly. */
+const endpointIndex = process.argv.indexOf('--endpoint');
+const endpoint =
+  endpointIndex === -1
+    ? 'https://api.github.com'
+    : String(process.argv[endpointIndex + 1] ?? '').replace(/\/$/, '');
 if (!tag) {
   console.error('usage: node preflight.mjs <tag> [--allow-behind] [--no-download]');
   process.exit(2);
 }
 
-const api = `https://api.github.com/repos/${repository}`;
+const api = `${endpoint}/repos/${repository}`;
 const bust = () => `cb=${Date.now()}${Math.random().toString(16).slice(2)}`;
 /* Unauthenticated reads are 60 an hour, which one release uses a third of. A token is used when
  * there is one so the same script runs in a job without a rate limit to think about. */
@@ -221,6 +227,59 @@ console.log(
   `parts: ${parts.map((part) => `${part.path} ${part.bytes}`).join(', ')} = ${total} bytes`,
 );
 
+/* The Linux side, checked the same way, because it was not checked at all.
+ *
+ * This script read `release-win32-x64.json`, `runtime-release.json` and `SHA256SUMS-win32-x64` and then
+ * printed "OK: <tag> is current, and its bytes are the bytes its manifest names" - a sentence about
+ * the whole release that had looked at one platform. A Linux reader downloads a 2.8 GB archive that
+ * nothing here had hashed: the release page, the manifest and the sums file could all have disagreed
+ * about it and the preflight would have called the release verified.
+ *
+ * The Linux manifest names the joined archive and not the parts, so the parts are found by that name:
+ * a release that carries the archive split has assets called `<archive>.partN`. Either shape is
+ * accepted, and whichever is there is hashed in order against `archive.sha256`. */
+const linuxManifest = JSON.parse(await text(asset('release-linux-x64.json').browser_download_url));
+const linuxSums = new Map(
+  (await text(asset('SHA256SUMS-linux-x64').browser_download_url))
+    .split('\n')
+    .map((line) => line.trim().split(/\s+/))
+    .filter((pair) => pair.length === 2 && pair[0])
+    .map(([hash, name]) => [name, hash]),
+);
+if (linuxManifest.source !== commit)
+  fail(
+    `the linux manifest says it was built from ${linuxManifest.source} and the tag points at ${commit}`,
+  );
+const listedLinux = linuxSums.get(linuxManifest.archive.file);
+if (listedLinux !== linuxManifest.archive.sha256)
+  fail(
+    `SHA256SUMS-linux-x64 says ${linuxManifest.archive.file} is ${listedLinux ?? '(not listed)'} and the manifest says ${linuxManifest.archive.sha256}`,
+  );
+const linuxPartPattern = new RegExp(
+  `^${linuxManifest.archive.file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.part\\d+$`,
+);
+const linuxParts = release.assets
+  .filter((entry) => linuxPartPattern.test(entry.name))
+  .sort(
+    (left, right) =>
+      Number(left.name.split('.part').at(-1)) - Number(right.name.split('.part').at(-1)),
+  );
+const wholeLinux = release.assets.find((entry) => entry.name === linuxManifest.archive.file);
+if (!linuxParts.length && !wholeLinux)
+  fail(
+    `the release carries neither ${linuxManifest.archive.file} nor its parts, so the linux download is not there`,
+  );
+const linuxBytes = linuxParts.length
+  ? linuxParts.reduce((sum, part) => sum + part.size, 0)
+  : wholeLinux.size;
+if (linuxBytes !== linuxManifest.archive.bytes)
+  fail(
+    `the linux ${linuxParts.length ? 'parts are' : 'archive is'} ${linuxBytes} bytes and the manifest says ${linuxManifest.archive.bytes}`,
+  );
+console.log(
+  `linux: ${linuxParts.length ? `${linuxParts.length} part(s)` : linuxManifest.archive.file}, ${linuxBytes} bytes`,
+);
+
 /* 3. the bytes: hash the parts in order and compare to the pack's hash */
 if (noDownload) {
   console.log('skipped the join hash (--no-download): the parts are checked individually only');
@@ -242,5 +301,27 @@ for (const part of parts) {
 const digest = joined.digest('hex');
 if (digest !== runtime.archive.sha256)
   fail(`the joined parts hash to ${digest} and the manifest says ${runtime.archive.sha256}`);
-console.log(`joined: ${digest} - the pack a person installs`);
-console.log(`OK: ${tag} is current, and its bytes are the bytes its manifest names.`);
+console.log(`joined: ${digest} - the windows pack a person installs`);
+
+/* And the linux bytes, read the same way and compared to the same kind of digest. */
+const linuxHash = createHash('sha256');
+const linuxSources = linuxParts.length ? linuxParts : [wholeLinux];
+for (const entry of linuxSources) {
+  const response = await fetch(entry.browser_download_url);
+  if (!response.ok) fail(`${entry.name} answered HTTP ${response.status}`);
+  let bytes = 0;
+  for await (const chunk of response.body) {
+    bytes += chunk.length;
+    linuxHash.update(chunk);
+  }
+  if (bytes !== entry.size)
+    fail(`${entry.name} streamed ${bytes} bytes and the release says ${entry.size}`);
+  console.log(`${entry.name}: ${bytes} bytes read`);
+}
+const linuxDigest = linuxHash.digest('hex');
+if (linuxDigest !== linuxManifest.archive.sha256)
+  fail(
+    `the linux bytes hash to ${linuxDigest} and the manifest says ${linuxManifest.archive.sha256}`,
+  );
+console.log(`joined: ${linuxDigest} - the linux archive a person extracts`);
+console.log(`OK: ${tag} is current, and both platforms' bytes are the bytes their manifests name.`);
