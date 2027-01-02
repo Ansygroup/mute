@@ -391,6 +391,18 @@ async function profileState() {
    * was added to prove.
    */
   const written = /Main thread profile over \d+s\./.test(record);
+  /*
+   * The raw profile is worth more than the ranked line: a run that quits through `--quit` stops before
+   * the profiler writes its summary, and the summary is what this check used to require. Run
+   * 53230929903 kept `startup-profile-2027-01-02T02-05-52-398Z.cpuprofile` at 1,152,767 bytes in the
+   * artifact while this file reported "it started and nothing was written" - the check could not see
+   * the evidence it had already collected. The file is now looked for, and a raw-only run says so.
+   */
+  const rawProfile = await readdir(join(profile, 'logs'))
+    .then((names) =>
+      names.find((name) => name.startsWith('startup-profile-') && name.endsWith('.cpuprofile')),
+    )
+    .catch(() => undefined);
   const state = !requested
     ? 'not requested'
     : written
@@ -399,7 +411,9 @@ async function profileState() {
         ? 'missing: the profiler could not be stopped'
         : /Main thread profile did not start/.test(record)
           ? 'missing: the profiler did not start'
-          : 'missing: it started and nothing was written';
+          : rawProfile
+            ? 'present: the raw profile was kept, the ranked summary was not written'
+            : 'missing: it started and nothing was written';
   return { requested, started, written, state };
 }
 
