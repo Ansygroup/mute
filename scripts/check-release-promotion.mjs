@@ -192,7 +192,8 @@ if (green.length) {
    * run that kept the artifact. */
   const candidates = [...green].reverse();
   const artifactsFor = async (run, index) => {
-    const file = artifactsFiles[index] ?? (artifactsFiles.length === 1 ? artifactsFiles[0] : undefined);
+    const file =
+      artifactsFiles[index] ?? (artifactsFiles.length === 1 ? artifactsFiles[0] : undefined);
     if (file) {
       try {
         return JSON.parse(readFileSync(String(file), 'utf8'));
