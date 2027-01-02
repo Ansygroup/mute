@@ -566,7 +566,7 @@
   font-size: 13px;
 }
 .settings-change-list > div + div {
-  border-top: 1px solid var(--border);
+  padding-top: 8px;
 }
 .settings-change-list dt {
   font-weight: 500;
