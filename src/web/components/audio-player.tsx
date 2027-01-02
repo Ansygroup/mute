@@ -5,6 +5,7 @@ import { loadAudioWaveform } from '../lib/audio-waveform';
 import { artifactDisplayUrl, localPreviewUrl, ownedArtifactUrl } from '../lib/attachment-url';
 import type { ImagePreview } from './attachment-images';
 import { Button } from './ui';
+import { setClipPlaying } from '../lib/audio-playing';
 
 function audioTime(seconds: number) {
   const value = Math.max(0, Math.floor(seconds));
@@ -129,6 +130,7 @@ function Player({ item, selected = false, onDuration }: AudioPlayerProps) {
           }
         }}
         onPlay={(event) => {
+          setClipPlaying(clip, true);
           document.querySelectorAll('audio').forEach((other) => {
             if (other !== event.currentTarget) other.pause();
           });
@@ -138,8 +140,14 @@ function Player({ item, selected = false, onDuration }: AudioPlayerProps) {
         }}
         onPlaying={() => setWaiting(false)}
         onWaiting={() => setWaiting(true)}
-        onPause={stopFollowing}
-        onEnded={stopFollowing}
+        onPause={() => {
+          setClipPlaying(clip, false);
+          stopFollowing();
+        }}
+        onEnded={() => {
+          setClipPlaying(clip, false);
+          stopFollowing();
+        }}
         onRateChange={(event) => setRate(event.currentTarget.playbackRate)}
         onTimeUpdate={(event) => setCurrent(event.currentTarget.currentTime)}
         onError={() => {

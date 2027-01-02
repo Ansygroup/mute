@@ -13,6 +13,9 @@ export const engineSourcePaths = [
   'LICENSES',
   'THIRD-PARTY-NOTICES.md',
   'desktop/main/engine.mjs',
+  /* The image-preparation child, beside the core it imports. It was forked out of the app tree
+     while its import lived here, so the package carried one half and the app looked for both. */
+  'desktop/main/prepare-image.mjs',
   'desktop/main/feedback.mjs',
   'desktop/main/system-certificates.mjs',
   'desktop/runtime/index.mjs',

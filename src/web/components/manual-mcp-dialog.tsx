@@ -13,6 +13,7 @@ import {
   Notice,
 } from './ui';
 import { inputClasses } from './shadcn/input';
+import { Select } from './fields';
 
 export function ManualMcpDialog({
   onClose,
@@ -99,17 +100,18 @@ export function ManualMcpDialog({
             />
           </Field>
           <Field label="Authentication">
-            <select
-              className={inputClasses()}
-              name="auth"
+            <Select
               value={auth}
-              onChange={(event) => setAuth(event.target.value)}
+              values={['oauth', 'bearer', 'x-api-key'] as const}
+              labels={{
+                oauth: 'Sign in through your browser',
+                bearer: 'Access token',
+                'x-api-key': 'API key',
+              }}
+              ariaLabel="Auth"
               disabled={saving}
-            >
-              <option value="oauth">Sign in through your browser</option>
-              <option value="bearer">Access token</option>
-              <option value="x-api-key">API key</option>
-            </select>
+              onChange={setAuth}
+            />
           </Field>
           {auth === 'oauth' && (
             <label className="app-discovery-client">

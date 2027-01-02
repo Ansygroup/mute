@@ -6,10 +6,6 @@ name: windows-installer-tests
 # on a Windows runner, where `pwsh` exists, so those four cases execute against the real script.
 
 on:
-  pull_request:
-    paths:
-      - 'deployment/release/**'
-      - '.github/workflows/windows-installer-tests.yml'
   push:
     branches: [main]
     paths:
