@@ -268,6 +268,75 @@ export function frameFileName(index, step) {
   return `${String(index).padStart(2, '0')}-${slug || 'chat'}.png`;
 }
 
+/**
+ * The most the composer wait may ever be, however long the app's own startup was.
+ *
+ * Eight minutes, the same outer bound the walk gives a runtime that is still importing
+ * (`preparationBudgetMs`). A number that is named is a number a reader can argue with; a bare
+ * `15_000` inside a loop was a guess nobody could see.
+ */
+export const composerCapMs = 8 * 60_000;
+
+/**
+ * How long the editor gets after the composer's control was clicked.
+ *
+ * The app writes down how long its own runtime took to prepare (`Local runtime prepared. ms=`), and
+ * a page that has just finished reconnecting to a three-minute runtime does not draw its editor in
+ * the fifteen seconds a fast start needs. So the budget is that measured time, floored at the old
+ * fifteen seconds and capped at `composerCapMs`.
+ *
+ * Run 566 is the measurement: `Local runtime prepared. ms=166655` (14:45:25.140Z), the walk's last
+ * check at 14:45:25.866Z, the editor on the page by 14:45:44.785Z, and a fixed fifteen seconds that
+ * had already run out - reported as "the composer circle opened no editor to type into" while the
+ * artifact's own `fresh-composer.json` said `"open": true, "controlDisabled": true`.
+ */
+export function composerBudget({ timeoutMs = 15_000, runtimeMs = 0, capMs = composerCapMs } = {}) {
+  const measured = Number.isFinite(runtimeMs) && runtimeMs > 0 ? runtimeMs : 0;
+  return Math.min(capMs, Math.max(timeoutMs, measured));
+}
+
+/**
+ * The wait after the composer's control was clicked, as a loop with no page in it.
+ *
+ * `editable` answers with the selector of a visible editor, or an empty string. `settling` answers
+ * whether the app's own startup record still says it is preparing, and is absent when the caller has
+ * no record to read.
+ *
+ * Time is charged to two buckets, and that split is the point: the budget is spent only while the
+ * app says it is not preparing, so a long import cannot eat the editor's time, and the preparing
+ * time has its own cap, so an app that prepares for ever still ends the wait. The two endings are
+ * different findings and only `timeout` is about the product: `preparing` is the app still starting.
+ */
+export async function composerWait({
+  editable,
+  settling,
+  budget,
+  capMs = composerCapMs,
+  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  now = Date.now,
+  tickMs = 250,
+}) {
+  let spentMs = 0;
+  let preparingMs = 0;
+  let lastPass = now();
+  for (;;) {
+    const selector = await editable();
+    if (selector) return { reached: true, selector, spentMs, preparingMs };
+    const at = now();
+    const slice = at - lastPass;
+    lastPass = at;
+    if (settling && (await settling().catch(() => false))) {
+      preparingMs += slice;
+      if (preparingMs >= capMs)
+        return { reached: false, reason: 'preparing', spentMs, preparingMs };
+    } else {
+      spentMs += slice;
+      if (spentMs >= budget) return { reached: false, reason: 'timeout', spentMs, preparingMs };
+    }
+    await sleep(tickMs);
+  }
+}
+
 export async function openBrowser({
   outDir,
   redact,
@@ -965,7 +1034,8 @@ export async function openBrowser({
   // (`src/web/pages/chat.tsx:2995`: `composerOpen` false renders `.composer-circle`). Typing into
   // That circle types into a button, which takes no text at all, so a check that stopped at
   // `composer()` said "message sent" while nothing had been sent (measured 2026-12-21).
-  async function openComposer(timeoutMs = 15_000) {
+  async function openComposer(timeoutMs = 15_000, options = {}) {
+    const { settling, runtimeMs = 0, capMs = composerCapMs } = options;
     /*
      * Presence is not readiness: the editor stays mounted at zero size behind the resting circle, so
      * after a reply the page still holds a `[contenteditable="true"]` that cannot be typed into.
@@ -1037,12 +1107,9 @@ export async function openBrowser({
       circle.click();
       return true;
     })()`);
-    const deadline = Date.now() + timeoutMs;
-    while (Date.now() < deadline) {
-      const found = await editable();
-      if (found) return found;
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    }
+    const budget = composerBudget({ timeoutMs, runtimeMs, capMs });
+    const waited = await composerWait({ editable, settling, budget, capMs });
+    if (waited.reached) return waited.selector;
     /*
      * This failure has two very different causes and the message cannot tell them apart: the composer
      * is not open, or the page is in a state where a composer cannot open. Measured 2026-12-24: this
@@ -1063,7 +1130,7 @@ export async function openBrowser({
         const circle = document.querySelector('.composer-circle');
         const pills = ${PILL_MATCHER};
         return {
-          circle: circle ? { text: text(circle), box: boxOf(circle) } : null,
+          circle: circle ? { text: text(circle), box: boxOf(circle), disabled: Boolean(circle.disabled), ariaDisabled: circle.getAttribute('aria-disabled'), ariaLabel: circle.getAttribute('aria-label') } : null,
           editors: editors.map((node) => ({ box: boxOf(node), ariaDisabled: node.getAttribute('aria-disabled'), editable: node.isContentEditable })),
           areas: areas.map((node) => ({ box: boxOf(node), disabled: node.disabled, readOnly: node.readOnly })),
           pills,
@@ -1075,7 +1142,66 @@ export async function openBrowser({
       state = { error: String(error && error.message ? error.message : error) };
     }
     console.log(JSON.stringify({ step: 'composer-unopened', ...state }));
-    throw new Error('the composer circle opened no editor to type into');
+    /*
+     * Which of the three this was, said in the sentence.
+     *
+     * Run 566's artifact carries `fresh-composer.json` with `"open": true` and
+     * `"controlDisabled": true` - the composer was open and the record button was there and
+     * disabled - while the outcome line said "the composer circle opened no editor to type into",
+     * a sentence that describes both of those as missing. A control that is present and disabled
+     * while the app starts is the app behaving; a page that drew no control at all is a page that
+     * did not draw. Those are different findings and only the second is about the product.
+     */
+    const appPreparing = settling ? await settling().catch(() => null) : null;
+    const control = state?.circle ?? null;
+    const record =
+      appPreparing === null
+        ? ''
+        : `, with the app's own startup record saying its runtime is ${appPreparing ? 'still preparing' : 'ready'}`;
+    const pills = Array.isArray(state?.pills) ? state.pills.filter(Boolean) : [];
+    const reconnecting = pills.length
+      ? ` and the page showing ${JSON.stringify(pills.join(' '))}`
+      : '';
+    const editor = Array.isArray(state?.editors)
+      ? state.editors[0]
+      : Array.isArray(state?.areas)
+        ? state.areas[0]
+        : null;
+    /*
+     * Every message below ends with a full stop, because the caller appends the cause clause to this
+     * sentence. Run 566 printed `the composer circle opened no editor to type into the app's main
+     * thread was idle for 35.6s ...` with no stop between them, so the cause read as part of the
+     * finding. 0048 fixed that seam for a classified sentence and left this path alone.
+     */
+    if (waited.reason === 'preparing')
+      throw new Error(
+        `The app was still preparing its computer after ${Math.round(waited.preparingMs / 1000)} s, which is this wait's own cap (${Math.round(capMs / 1000)} s), so the composer was never asked for: the app was still starting, which is not a composer that failed to open.`,
+      );
+    if (control && (control.disabled || control.ariaDisabled === 'true'))
+      throw new Error(
+        `The composer control is present and disabled (${JSON.stringify(control.ariaLabel ?? control.text ?? '')}${record}), so it was waiting rather than missing: a disabled control on a page that drew is not the composer failing to open.`,
+      );
+    /*
+     * The editor was on the page when this looked, and it was not there while the wait ran.
+     *
+     * Run 566's dump is `"circle": null, "editors": [{"box":[50,643,134,44],"editable":true}],
+     * "pills": ["Reconnecting…"]`, and the sentence it produced was "the composer circle opened no
+     * editor to type into" - a sentence that contradicts the payload printed above it. What that
+     * payload says is that the composer opened and the app was reconnecting to a runtime that had
+     * just come up, so the editor arrived after the wait and not before it. That is a different
+     * finding from a page that never drew one, and the sentence has to be the payload's.
+     */
+    if (editor)
+      throw new Error(
+        `The composer opened after this wait ran out: an editor is on the page now at box ${JSON.stringify(editor.box)}${reconnecting}${record}, so the page was still arriving rather than missing its composer.`,
+      );
+    if (!control)
+      throw new Error(
+        `No composer control and no editor on the page after ${Math.round(budget / 1000)} s${reconnecting}${record}, so the page drew neither.`,
+      );
+    throw new Error(
+      `The composer circle opened no editor to type into${record}: the control is on the page and enabled, and no editor was drawn behind it.`,
+    );
   }
 
   // Typing goes in through the browser's own text input after focusing the composer, so the page
