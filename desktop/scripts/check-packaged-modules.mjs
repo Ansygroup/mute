@@ -73,7 +73,8 @@ const carried = (file) => {
 };
 
 const imports = /(?:from|import)\s*\(?\s*['"](\.[^'"]+)['"]/g;
-const byPath = /join\(\s*desktopRoot\s*,\s*'([^']+)'(?:\s*,\s*'([^']+)')?(?:\s*,\s*'([^']+)')?\s*\)/g;
+const byPath =
+  /join\(\s*desktopRoot\s*,\s*'([^']+)'(?:\s*,\s*'([^']+)')?(?:\s*,\s*'([^']+)')?\s*\)/g;
 const seen = new Set();
 const problems = [];
 
